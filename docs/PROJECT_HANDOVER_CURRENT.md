@@ -9,12 +9,15 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 
 ## 1. Current verified baseline
 
-- Application code head: `70c7e1c899510233d3e15cdce324d9249b2bb756`.
-- [UI/runtime CI #46147780841](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147780841): 370 tests, Docker Compose validation, Python compile, browser JavaScript syntax, and Playwright interaction smoke passed.
-- [Supabase migration CI #46147781018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147781018): all 25 migrations replayed from an empty isolated database; privileged ACL assertions passed; schema lint returned no errors.
-- Last observed READY Vercel Preview: commit `38f817762e21e9766aa0745d7adb1ffdbacf6e83`, [Preview URL](https://neural-network-12vut9f9k-justinhblee-9540.vercel.app/). It predates the current hosted review API/UI and `workspace.html` template repair; do not present it as the current PR preview. A new Preview build was blocked by HTTP 402 `api-deployments-free-per-day` (retry after 24 hours); do not upgrade or retry before quota reset.
-- No Production deployment, PR merge, live migration, live account deletion, or live upload was performed.
-- Live OAuth/provider E2E, two-real-user tenant isolation, Windows Docker/FFmpeg, and approved-channel private upload remain unverified.
+- Latest application-code commit: `392d2ac7d1e75a16747056571022be0f2e128f8f`; exact PR CI validation head: `ca7340269f1f6fca378e17393127a8e59ee7e709`.
+- [UI/runtime CI #46151338756](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46151338756): **386 tests**, governance exact-head guard, Compose validation, Python compile, browser JS syntax, Playwright smoke, production Docker image build, and real offline MP4 render/QA all passed.
+- [Supabase migration CI #46151338767](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46151338767): all 26 repository migrations replayed from an empty isolated DB; privileged ACL assertions passed; schema lint had no errors.
+- Live Supabase remains 23/26 migrations. Three pending migrations are not applied. No live schema/data change was performed in this validation.
+- Last observed READY Vercel Preview is commit `38f817762e21e9766aa0745d7adb1ffdbacf6e83`, [Preview URL](https://neural-network-12vut9f9k-justinhblee-9540.vercel.app/). It predates current app-code commit `392d2ac...`. The latest Preview attempt was HTTP 402 `api-deployments-free-per-day` with a 24-hour retry window; do not retry early or upgrade/pay.
+- Preview branch environment variables for Google OAuth client ID/secret/redirect URI, hosted app URL, Supabase URL/publishable/secret keys, and token encryption key are present. Redirect URI and app URL host match the stable branch alias. Values were not exposed.
+- Vercel Preview SSO protection is enabled for non-custom domains and password protection is enabled. These protections can intercept Preview session/OAuth callback routes; do not disable or weaken them without explicit authorization.
+- No Production deployment, PR merge, live migration, live account deletion, live worker activation, or live YouTube upload was performed.
+- Real OAuth/provider E2E, two-real-user tenant isolation, approved-channel private upload, and Windows Docker/FFmpeg/backup-recovery remain unverified.
 
 ## 2. Product architecture
 
@@ -60,13 +63,14 @@ docker compose ps
 
 Default Compose ports bind to loopback: Streamlit `127.0.0.1:28502`, FastAPI `127.0.0.1:28503`; check `.env` overrides. Do not run destructive volume cleanup or delete `data/`, `output/`, `tokens/`, or `.env`. This task did not execute the local scripts on the user's Windows device; mark local runtime checks pending until observed.
 
-## 6. Current live Supabase state (read-only, 2026-11-28)
+## 6. Current live Supabase state (read-only, 2026-11-28 13:39 UTC)
 
 - Project is ACTIVE_HEALTHY, PostgreSQL 17.11, Seoul region (`ap-northeast-2`), Free plan.
-- Live migration ledger is 23/26. Pending: `20261128110000_nexus_multi_platform_social_accounts.sql`, `20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`, and `20261128130000_nexus_hosted_review_rejection_audit.sql`. All pass isolated CI but are not applied live.
-- Current counts: 1 Auth user, 1 workspace, 1 membership; no Shorts channels/jobs, YouTube connections, or saved topics.
-- Security advisors: 11 INFO private service-only RLS/no-policy findings, 2 WARN authenticated SECURITY DEFINER RPCs with intentional auth checks, 1 WARN leaked-password protection disabled. Performance: 35 INFO unused indexes; health: 0 findings.
-- `anon` has direct table privileges on `storage.objects`, but no anon Storage policies were found and inspected buckets are private. 52 default ACL grants to anon remain across postgres/supabase_admin owners. Privileged cleanup requires secure admin access and explicit live-change approval.
+- Live migration ledger is **23/26**. Pending: `20261128110000_nexus_multi_platform_social_accounts.sql`, `20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`, and `20261128130000_nexus_hosted_review_rejection_audit.sql`. All 26 replay successfully in isolated CI; the three pending migrations remain unapplied to live.
+- Live counts: **1 Auth user, 1 workspace, 1 workspace membership**; 0 Shorts channels, 0 Shorts jobs, 0 YouTube connections, 0 saved topics, and 0 job events. Four inspected Storage buckets are private.
+- Security advisors: 11 INFO notices for private service-only RLS/no-policy tables; 2 WARN notices for authenticated SECURITY DEFINER functions with reviewed in-function authorization; 1 WARN for leaked-password protection disabled. Performance: 35 INFO unused-index notices. Health: **0 findings**.
+- Direct anon privileges on `storage.objects` remain, although no anon Storage policies were found and inspected buckets are private. Privileged default ACL grants to anon also remain. Cleanup requires secure administrator access and explicit live-change approval; no role elevation or secret retrieval was attempted.
+- Supabase leaked-password protection is unavailable on the current Free plan. Do not upgrade or claim the warning is remediated.
 
 ## 7. Database and deployment boundaries
 
@@ -78,7 +82,8 @@ Default Compose ports bind to loopback: Streamlit `127.0.0.1:28502`, FastAPI `12
 
 ## 8. Remaining gates
 
-- Authorized real-user OAuth/provider consent, refresh, revoke tests.
+- Real Google OAuth consent/refresh/revoke round-trip remains pending; the Preview environment variables are already present and the callback/app URL host matches the branch alias. Do not ask the user to repeat OAuth setup.
+- Preview SSO and password protection are enabled and can intercept session/OAuth callback routes. Any relaxation requires explicit authorization.
 - Two-user tenant-isolation E2E (requires a second user-controlled test account and authorized test data).
 - Approved test-channel private YouTube upload E2E (explicit human approval required).
 - Windows Docker/FFmpeg startup, rendering, restart, backup, restore.

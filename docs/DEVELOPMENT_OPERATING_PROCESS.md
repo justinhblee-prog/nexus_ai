@@ -68,6 +68,7 @@ After feature implementation:
 - Exercise the full user journey: signup/session -> workspace -> discovery -> create -> render -> QA -> human approval -> private upload -> analytics.
 - Verify failure/retry/recovery paths and regression coverage.
 - Record environment and exact commit for every result.
+- For every PR, verify each required Actions run's `head_sha` exactly matches the current PR head SHA. A green run from an older SHA, a canceled run, or a run against a different source commit is not current evidence. Both UI/runtime and migration workflows must validate the GitHub event base/head against the checked-out PR source.
 - Keep unavailable real-user, provider-consent, Windows-device, and production-only tests explicitly pending; do not replace them with static tests.
 
 ## 7. Safety and user authorization boundaries
@@ -115,7 +116,7 @@ Update the ledger in the same change as implementation or documentation changes.
 - [ ] Read this procedure and `docs/DEVELOPMENT_WORK_LEDGER.md`.
 - [ ] Fetch current PR and branch state from GitHub.
 - [ ] Confirm exact PR head SHA and base SHA.
-- [ ] Inspect latest CI runs and ensure they test the exact head.
+- [ ] Inspect latest CI runs and ensure every required check's `head_sha` exactly matches the current PR head; ignore stale or canceled runs.
 - [ ] Check changed files and uncommitted/parallel work before editing.
 - [ ] Reconcile `docs/BUILD_STATUS.md` and `docs/PROJECT_HANDOVER_CURRENT.md` recency.
 - [ ] Build dependency graph and parallel-safe write sets.

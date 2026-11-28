@@ -10,23 +10,28 @@ PR base: `integration/nexus-full-stack-20261127`
 
 ## Current GitHub baseline
 
-- PR #11: Open / Draft / Unmerged.
-- Application safety-fix head: `70c7e1c899510233d3e15cdce324d9249b2bb756`; latest runtime configuration head: `4f411f01d180d7023c03d47532599486bdda4a42` (subsequent docs-only commits are recorded in Git history).
-- PR #11 remains Open / Draft / Unmerged; repository permission API reports admin/maintain/push access for the connected GitHub identity.
-- Current PR head UI run [#46148744241](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148744241) passed: **371 tests**, Docker Compose validation, Python compile, browser JS syntax, Playwright interaction smoke.
-- Latest 25-migration isolated replay [#46148482699](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148482699) passed: all migrations, privileged ACL assertions, and schema lint. No migration files changed between that verified runtime/config commit and current docs-only head.
-- Latest Vercel Preview observed is READY at commit `bbbd3232948f1e8ee278e97dad8fabafb3960c7f` (`neural-network-dxegdab60-justinhblee-9540.vercel.app`); there is no deployment record for current PR head `70c7e1c...`. Do not claim the current worker fix is present in the Preview until an exact-head deployment is observed.
-- CI does not prove live OAuth, live hosted worker, private upload, Windows-device, or two-user tenant-isolation E2E.
-- Live Supabase migration history was not changed; this task only replayed migrations in isolated CI.
+- PR #11: Open / Draft / Unmerged; base `integration/nexus-full-stack-20261127`.
+- Last fully verified PR source head: `ca7340269f1f6fca378e17393127a8e59ee7e709`. Latest application-code commit: `392d2ac7d1e75a16747056571022be0f2e128f8f`; subsequent commits in that validation window are governance/CI-only.
+- Exact-head UI/runtime run [#46151338756](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46151338756) passed: **386 Python tests**, governance guard, Docker Compose validation, Python compilation, browser JavaScript syntax, Playwright browser interaction smoke, production Docker image build, and real offline MP4 render + QA integration.
+- Exact-head migration run [#46151338767](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46151338767) passed: all **26 repository migrations** replayed from an empty isolated Supabase database; privileged ACL operation assertions passed; schema lint reported no errors.
+- The governance guard now compares the checked-out PR source/merge parents against the GitHub event's exact base/head SHA. Both UI/runtime and migration workflows invoke it. Stale/canceled runs are not accepted as evidence.
+- Latest Vercel Preview remains READY at commit `38f817762e21e9766aa0745d7adb1ffdbacf6e83`; it predates the latest app-code commit `392d2ac...`. A Preview deployment attempt was rejected with HTTP 402 `api-deployments-free-per-day` and a 24-hour retry window. Do not retry before that window or upgrade/pay.
+- Vercel Preview environment variables for Google OAuth client ID/secret, OAuth redirect URI, hosted app URL, Supabase URL/publishable/secret keys, and token encryption key are present and scoped to this branch. The OAuth redirect URI and hosted app URL host both match the stable branch alias. Values were not exposed.
+- Vercel project Preview protection currently has SSO enabled for all non-custom domains and password protection enabled. This can intercept Preview session/OAuth callback routes; do not weaken protection without explicit authorization.
+- Live Supabase read-only state: **23/26 migrations** applied. Pending migrations are `20261128110000_nexus_multi_platform_social_accounts.sql`, `20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`, and `20261128130000_nexus_hosted_review_rejection_audit.sql`. No live migration was applied.
+- Live counts: 1 Auth user, 1 workspace, 1 membership; 0 Shorts channels, jobs, YouTube connections, saved topics, and job events. Four inspected Storage buckets are private.
+- Current advisors: 11 INFO private service-only RLS/no-policy notices, 2 WARN authenticated SECURITY DEFINER functions with reviewed authorization checks, 1 WARN leaked-password protection disabled; 35 INFO unused-index notices; health 0 findings. Direct anon grants on `storage.objects` and privileged default ACL grants remain defense-in-depth blockers requiring secure administrator access.
+- Real Google consent/refresh/revocation, live hosted worker execution, private test-channel upload, two-user tenant E2E, Windows-device Docker/FFmpeg, and backup/restore remain unverified. CI does not substitute for these provider/device checks.
 
 ## Active work items
 
 | ID | Work item | Status | Acceptance / evidence required | Dependencies |
 |---|---|---|---|---|
-| GOV-001 | Mandatory development operating process | IMPLEMENTED_UNVERIFIED | Process committed; verify document links, branch protection constraints, and future session adherence | None |
+| GOV-001 | Mandatory development operating process | VERIFIED | Mandatory procedure, session-start checklist, exact-head CI verification, and Draft/safety boundaries are committed and enforced by CI | None |
 | GOV-002 | Reconcile build status and handover snapshots | VERIFIED | Build status and current handover are reconciled; current live ACL/migration findings are being recorded and historical snapshots labeled | Current branch/PR/CI/deployment and read-only Supabase inspection |
-| GOV-003 | CI governance guard | VERIFIED | PR CI checks operating process/ledger presence, Draft status, integration base, dedicated branch, .env tracking, and disabled worker defaults; exact-head run #46149236403 passed | Governance documents and PR event context |
-| PIPE-001 | Hosted content generation through render completion | IMPLEMENTED_UNVERIFIED | Trace authenticated request -> durable job -> worker claim -> render -> asset persistence -> QA state; run focused and hosted E2E | Auth/workspace APIs, queue contract |
+| GOV-003 | CI governance guard | VERIFIED | UI and migration workflows validate event base/head SHA against checked-out PR source; also enforce required docs, Draft status, integration base, dedicated branch, .env hygiene, and disabled worker defaults. Exact-head runs #46151338756 and #46151338767 passed | Governance documents and PR event context |
+| PIPE-001 | Hosted content generation through render completion | IMPLEMENTED_UNVERIFIED | Authenticated workspace job creation, durable queue, worker leases, render, private asset persistence, deterministic QA, and review_pending transition are implemented and covered by tests. Live hosted worker + real Supabase E2E remains pending because workers stay disabled | Auth/workspace APIs, queue contract, authorized hosted test environment |
+| PIPE-002 | Offline production-image MP4 render and QA | VERIFIED | Docker production image builds; real vertical MP4 rendered and inspected with H.264/AAC, 1080x1920, duration/cleanup assertions; exact-head run #46151338756 passed | Renderer and Docker image |
 | REV-001 | Human review and approval lifecycle | IMPLEMENTED_UNVERIFIED | Tenant-authorized preview and owner/admin approval are implemented; hosted rejection endpoint/UI and atomic approval/rejection audit trigger added and CI-verified. Live review/rejection E2E remains pending | PIPE-001 |
 | REV-002 | Hosted review rejection and audit trail | IMPLEMENTED_UNVERIFIED | Owner/admin-only conditional rejection from `review_pending`; stale-state conflicts; `review.rejected`/`review.approved` audit events inserted atomically by trigger; tests pass | REV-001, live migration approval |
 | PUB-001 | Private YouTube upload lifecycle | IMPLEMENTED_UNVERIFIED | Approval-only queue claim, selected channel identity and private visibility checks are covered by code/tests. New safeguard prevents retry after ambiguous provider upload: uncertain leases without persisted video IDs are quarantined after expiry; real approved test-channel E2E remains pending | REV-001, authorized test channel |
@@ -35,10 +40,18 @@ PR base: `integration/nexus-full-stack-20261127`
 | OPS-001 | Hosted workers, scheduler, operational observability | IMPLEMENTED_UNVERIFIED | Verify worker activation controls, health/leases/retries, logs/metrics, restart/recovery under approved environment | Worker deployment environment |
 | UX-001 | Seven-area workspace UI and responsive layouts | IMPLEMENTED_UNVERIFIED | Hosted Review reject UI and workspace template repair pass syntax/contract CI; current Preview is stale and desktop/mobile real-browser behavior remains pending | Vercel Preview quota reset |
 | DEPLOY-001 | Current PR Preview deployment | BLOCKED | Current PR head `392d2ac` has no Vercel deployment. API returns `api-deployments-free-per-day`, retry after 24h; keep Free plan and do not upgrade | Vercel Hobby daily deployment API quota reset |
-| DB-ACL-001 | Live Supabase anonymous ACL hardening | BLOCKED | Remove direct anon storage.objects grants and default ACL grants; read-only checks confirm 52 anon default grants remain and privileged cleanup needs secure administrator access | Secure admin/superuser access and explicit live-change approval |
-| DB-MIG-001 | Apply pending live migrations | BLOCKED | Live database has 23/26 migrations; three pending migrations are CI-validated but not applied. Apply only after explicit approval and live recovery review | Explicit live migration approval |
+| DB-ACL-001 | Live Supabase anonymous ACL hardening | BLOCKED | Direct anon privileges on storage.objects and privileged default ACL grants remain; secure administrator access and explicit live-change approval required | Secure admin/superuser access and explicit live-change approval |
+| DB-MIG-001 | Apply pending live migrations | BLOCKED | Live database has 23/26 migrations; three pending migrations are CI-validated on exact head but not applied. Apply only after explicit approval and live recovery review | Explicit live migration approval |
 | LOCAL-001 | Windows local runtime and recovery | BLOCKED | User-device Docker/FFmpeg startup, render, restart, backup and restore; this environment cannot operate local Windows host | User's local machine access |
 | SNS-001 | External SNS provider registration and app review | DEFERRED_BY_USER | Batch provider registrations/OAuth reviews in one later session as requested | Explicit user scheduling/authorization |
+
+## Latest governance and runtime verification (2026-11-28 13:49 UTC)
+
+- Exact-head UI/runtime run #46151338756 passed 386 tests, governance guard, Compose validation, Python compilation, browser JS syntax, Playwright interaction smoke, production Docker image build, and real offline MP4 render/QA integration.
+- Exact-head migration run #46151338767 replayed all 26 migrations in an empty isolated DB; privileged ACL operation assertions and schema lint passed. No live migration was applied.
+- Governance checks now fail closed if the CI checkout does not match the PR event's exact source head/base. This closes the stale-green-check gap that allowed old run results to be mistaken for current evidence.
+- Read-only Supabase recheck: 23/26 migrations; 1 Auth user/workspace/membership; no Shorts jobs/channels/YouTube connections/topics/events; health advisor 0. Security/performance findings and pending ACL cleanup are listed in the baseline above.
+- Vercel Preview environment variables are already configured for this branch; callback and hosted app URL host match the stable branch alias. Preview SSO/password protection is enabled. Latest READY deployment remains older than current app code; the last Preview attempt was rate-limited (HTTP 402, 24-hour retry window), so no retry or upgrade was made.
 
 ## Latest verified defect correction (2026-11-28)
 
