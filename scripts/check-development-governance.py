@@ -65,16 +65,20 @@ def verify_pull_request_checkout() -> None:
         # actions/checkout can check out the PR head directly for same-repository PRs.
         return
 
-    parents = subprocess.run(
-        ["git", "show", "-s", "--format=%P", "HEAD"],
+    commit_object = subprocess.run(
+        ["git", "cat-file", "-p", "HEAD"],
         cwd=ROOT,
         capture_output=True,
         text=True,
         check=False,
     )
-    if parents.returncode != 0:
+    if commit_object.returncode != 0:
         fail("could not inspect the checked-out pull request merge commit")
-    parent_shas = parents.stdout.strip().lower().split()
+    parent_shas = [
+        line.split()[1].lower()
+        for line in commit_object.stdout.splitlines()
+        if line.startswith("parent ") and len(line.split()) == 2
+    ]
     if len(parent_shas) != 2:
         fail("CI checkout is neither the exact PR head nor a two-parent GitHub merge commit")
     if parent_shas[0] != expected_base or parent_shas[1] != expected_head:
