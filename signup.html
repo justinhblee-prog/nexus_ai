@@ -15,7 +15,7 @@
     .panel{padding:clamp(22px,3vw,32px)}.eyebrow{font-size:11px;letter-spacing:.16em;color:#83aefb;font-weight:800}.panel h2{font-size:24px;margin:8px 0 5px}.tabs{display:flex;gap:6px;padding:5px;border-radius:12px;background:#060a14;margin:22px 0}.tabs button{flex:1;background:transparent;border:0;color:var(--muted);padding:10px;border-radius:9px;cursor:pointer;font:inherit}.tabs button[aria-selected=true]{background:#17243c;color:white}
     label{display:block;font-size:13px;color:#c4cede;margin:14px 0 6px}input{width:100%;background:#060a14;border:1px solid #29364c;border-radius:10px;padding:12px 13px;color:white;font:inherit;outline:none}input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #4d8dff22}
     .primary,.secondary{width:100%;border:0;border-radius:10px;padding:12px 14px;margin-top:18px;font:700 14px inherit;cursor:pointer}.primary{background:linear-gradient(100deg,#2563eb,#397eea);color:white}.secondary{background:#111a2b;color:#dce7fa;border:1px solid #263650;margin-top:10px}.primary:disabled,.secondary:disabled{opacity:.55;cursor:wait}
-    .message{min-height:44px;margin-top:14px;padding:10px 12px;border:1px solid transparent;border-radius:10px;color:var(--muted);font-size:13px}.message[data-kind=success]{border-color:#1d654d;background:#0b241d;color:#8df0c7}.message[data-kind=error]{border-color:#713c43;background:#2a1419;color:#ffb3bd}.message[data-kind=info]{border-color:#344765;background:#111d31;color:#c6d9fb}
+    .message{min-height:44px;margin-top:14px;padding:10px 12px;border:1px solid transparent;border-radius:10px;color:var(--muted);font-size:13px}.message[data-kind=success]{border-color:#1d654d;background:#0b241d;color:#8df0c7}.message[data-kind=error]{border-color:#713c43;background:#2a1419;color:#ffb3bd}.message[data-kind=info],.message[data-kind=loading]{border-color:#344765;background:#111d31;color:#c6d9fb}.message[data-kind=loading]::after{content:"";display:inline-block;width:12px;height:12px;margin-left:10px;vertical-align:-2px;border:2px solid #6f91c8;border-right-color:transparent;border-radius:50%;animation:nexus-spin .75s linear infinite}@keyframes nexus-spin{to{transform:rotate(360deg)}}
     .session{display:none;margin-top:18px;padding:16px;border:1px solid #245d4b;background:#0a201a;border-radius:12px}.session strong{color:#8df0c7}.studio-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}.studio-metric{min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:#080e19}.studio-metric span{display:block;color:var(--muted);font-size:11px}.studio-metric strong{display:block;color:var(--text);font-size:22px;margin-top:4px}@media(max-width:520px){.studio-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}.workspace{margin-top:12px;padding-top:12px;border-top:1px solid #245d4b;color:#d6e9e1;font-size:13px}.workspace-select{margin-top:10px}.workspace-select select{width:100%;background:#060a14;border:1px solid #29364c;border-radius:10px;padding:11px;color:white;font:inherit}.muted{font-size:12px;color:var(--muted);margin-top:18px}.hidden{display:none!important}
     @media(max-width:900px){body{padding:12px}.shell{grid-template-columns:1fr;gap:12px}.intro{padding:22px}.intro h1{margin:30px 0 14px}.features{grid-template-columns:1fr 1fr;margin-top:20px}.panel{padding:22px}}
     @media(max-width:420px){.features{grid-template-columns:1fr}}
@@ -963,13 +963,16 @@
         clearHostedSession();
         return;
       }
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      const [userResult, response] = await Promise.all([
+        supabase.auth.getUser(),
+        fetch("/api/hosted/session", {
+          headers: { Authorization: "Bearer " + session.access_token }
+        })
+      ]);
+      const { data: { user }, error: userError } = userResult;
       if (userError) throw userError;
       currentUserEmail = user.email || "";
       currentUserId = user.id || "";
-      const response = await fetch("/api/hosted/session", {
-        headers: { Authorization: "Bearer " + session.access_token }
-      });
       if (!response.ok) {
         if (response.status === 401) {
           activeAccessToken = session.access_token;
@@ -1012,14 +1015,20 @@
         !(activeWorkspaceRole === "owner" || activeWorkspaceRole === "admin");
       sessionPanel.style.display = "block";
       authForms.classList.add("hidden");
-      if (activeWorkspaceId) await loadConnections();
-      else {
+      if (activeWorkspaceId) {
+        // Do not hold the login transition open for secondary dashboard data.
+        // Authentication and workspace authorization are already verified above.
+        void loadConnections().catch(error => {
+          showMessage(error.message || "연결된 계정 정보를 불러오지 못했습니다.", "error");
+        });
+      } else {
         document.getElementById("connections").textContent = "접근 가능한 워크스페이스가 없습니다.";
         document.getElementById("social-platforms").replaceChildren();
         document.getElementById("social-channels").replaceChildren();
         document.getElementById("jobs").textContent = "";
       }
-      await loadAccountDeletionPreflight();
+      // Account-deletion checks are not required to enter the studio; load in background.
+      void loadAccountDeletionPreflight();
       const query = new URLSearchParams(window.location.search);
       const youtubeStatus = query.get("youtube");
       const tiktokStatus = query.get("tiktok");
@@ -1244,6 +1253,7 @@
       event.preventDefault();
       if (!supabase) return;
       setBusy(loginForm, true);
+      showMessage("로그인 확인 중입니다. 잠시만 기다려 주세요.", "loading");
       try {
         const { error } = await supabase.auth.signInWithPassword({
           email: document.getElementById("login-email").value.trim(),
