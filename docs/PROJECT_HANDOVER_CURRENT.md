@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Current Project Handover
 
-Last reconciled: 2026-11-28 13:07 UTC  
+Last reconciled: 2026-11-28 13:24 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
@@ -12,7 +12,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Application code head: `70c7e1c899510233d3e15cdce324d9249b2bb756`.
 - [UI/runtime CI #46147780841](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147780841): 370 tests, Docker Compose validation, Python compile, browser JavaScript syntax, and Playwright interaction smoke passed.
 - [Supabase migration CI #46147781018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147781018): all 25 migrations replayed from an empty isolated database; privileged ACL assertions passed; schema lint returned no errors.
-- Last observed READY Vercel Preview: commit `bbbd3232948f1e8ee278e97dad8fabafb3960c7f`, [Preview URL](https://neural-network-dxegdab60-justinhblee-9540.vercel.app/). A deployment for exact head `70c7e1c...` was not found. Do not assume the Preview contains the newest worker fix.
+- Last observed READY Vercel Preview: commit `bbbd3232948f1e8ee278e97dad8fabafb3960c7f`, [Preview URL](https://neural-network-dxegdab60-justinhblee-9540.vercel.app/). Its `workspace.html`, `signup.html`, `api_server.py`, and `vercel_entrypoint.py` hashes match the current branch. Worker and Compose files differ and are not part of the Vercel serverless runtime; do not claim the Preview contains the newest external worker fix.
 - No Production deployment, PR merge, live migration, live account deletion, or live upload was performed.
 - Live OAuth/provider E2E, two-real-user tenant isolation, Windows Docker/FFmpeg, and approved-channel private upload remain unverified.
 
@@ -58,7 +58,15 @@ docker compose ps
 
 Default Compose ports bind to loopback: Streamlit `127.0.0.1:28502`, FastAPI `127.0.0.1:28503`; check `.env` overrides. Do not run destructive volume cleanup or delete `data/`, `output/`, `tokens/`, or `.env`. This task did not execute the local scripts on the user's Windows device; mark local runtime checks pending until observed.
 
-## 6. Database and deployment boundaries
+## 6. Current live Supabase state (read-only, 2026-11-28)
+
+- Project is ACTIVE_HEALTHY, PostgreSQL 17.11, Seoul region (`ap-northeast-2`), Free plan.
+- Live migration ledger is 23/25. Pending: `20261128110000_nexus_multi_platform_social_accounts.sql` and `20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`. Both pass isolated CI but are not applied live.
+- Current counts: 1 Auth user, 1 workspace, 1 membership; no Shorts channels/jobs, YouTube connections, or saved topics.
+- Security advisors: 11 INFO private service-only RLS/no-policy findings, 2 WARN authenticated SECURITY DEFINER RPCs with intentional auth checks, 1 WARN leaked-password protection disabled. Performance: 35 INFO unused indexes; health: 0 findings.
+- `anon` has direct table privileges on `storage.objects`, but no anon Storage policies were found and inspected buckets are private. 52 default ACL grants to anon remain across postgres/supabase_admin owners. Privileged cleanup requires secure admin access and explicit live-change approval.
+
+## 7. Database and deployment boundaries
 
 - CI migration replay is isolated and does not apply changes to live Supabase. The new upload uncertainty migration is not applied live.
 - Before a live migration: perform a read-only live migration-ledger check, inspect SQL and recovery plan, and obtain explicit authorization.
@@ -66,7 +74,7 @@ Default Compose ports bind to loopback: Streamlit `127.0.0.1:28502`, FastAPI `12
 - PR #11 remains Draft/Open/Unmerged. No main push, merge, force-push, history rewrite, or Production deployment.
 - No live account deletion, hosted worker activation, or public publishing without explicit authorization. YouTube remains private-only and human-approved.
 
-## 7. Remaining gates
+## 8. Remaining gates
 
 - Authorized real-user OAuth/provider consent, refresh, revoke tests.
 - Two-user tenant-isolation E2E (requires a second user-controlled test account and authorized test data).
@@ -76,7 +84,7 @@ Default Compose ports bind to loopback: Streamlit `127.0.0.1:28502`, FastAPI `12
 - Supabase leaked-password protection is unavailable on the current Free plan; do not upgrade.
 - Social platform registration/app review deferred by user request.
 
-## 8. Source of truth
+## 9. Source of truth
 
 1. [DEVELOPMENT_OPERATING_PROCESS.md](DEVELOPMENT_OPERATING_PROCESS.md) — mandatory session-start, execution, verification, safety and communication rules.
 2. [DEVELOPMENT_WORK_LEDGER.md](DEVELOPMENT_WORK_LEDGER.md) — task status, dependencies, blockers, exact evidence.
