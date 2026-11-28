@@ -55,3 +55,18 @@ jobs:
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           node integration_tests/ui_smoke.mjs
+
+  render-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production runtime image
+        run: docker build --tag nexus-studio-ci .
+      - name: Render and inspect a real MP4 inside the production image
+        run: |
+          docker run --rm \\
+            --volume "${{ github.workspace }}:/app" \\
+            --workdir /app \\
+            nexus-studio-ci \\
+            python -m unittest discover -s integration_tests -p "test_*_integration.py" -v
