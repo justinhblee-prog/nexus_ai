@@ -28,6 +28,8 @@ jobs:
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python scripts/check-development-governance.py
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
