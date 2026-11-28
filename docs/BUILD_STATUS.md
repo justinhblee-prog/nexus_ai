@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — BUILD STATUS
 
-기준일: 2026-11-28 13:25 UTC  
+기준일: 2026-11-28 13:37 UTC  
 저장소: `justinhblee-prog/nexus_ai`
 
 ## 현재 기준선 — 증거 기반 상태
@@ -10,9 +10,9 @@
 - 작업 브랜치: `feat/nexus-user-onboarding-web-oauth-20261127`
 - 통합 PR: [PR #11](https://github.com/justinhblee-prog/nexus_ai/pull/11) — **Draft / Open / Unmerged**.
 - 기준 코드 커밋(업로드 중복 방지 수정 포함): `70c7e1c899510233d3e15cdce324d9249b2bb756`. 이후 문서 정합성 갱신 커밋은 코드 동작을 변경하지 않음.
-- 정확한 검증 head [UI/runtime run #46149236403](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46149236403) 성공 — **373 tests PASS**, governance guard, Docker Compose validation, Python compilation, browser JavaScript syntax, Playwright interaction smoke.
-- 동일 검증 head [Supabase migration run #46149236405](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46149236405) 성공 — 25개 migration replay, privileged ACL assertions, schema lint 통과. 이후 현재 PR head까지 migration 파일 변경 없음.
-- Vercel Preview 마지막 READY 배포는 commit `bbbd3232948f1e8ee278e97dad8fabafb3960c7f`, [Preview](https://neural-network-dxegdab60-justinhblee-9540.vercel.app/). `workspace.html`, `signup.html`, `api_server.py`, `vercel_entrypoint.py`의 blob SHA는 현재 브랜치와 일치한다. Worker/Compose 파일은 Preview에 포함되지 않으므로 외부 worker 변경은 별도 런타임 검증 대상이다.
+- 현재 application/UI head [UI/runtime run #46150383099](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46150383099) 성공 — **385 tests PASS**, governance guard, Docker Compose validation, Python compilation, browser JavaScript syntax (including `workspace.html`), Playwright smoke.
+- 현재 migration set **26개**는 [Supabase migration run #46150163902](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46150163902)에서 빈 격리 DB replay, privileged ACL assertions, schema lint 모두 통과. 해당 검증 이후 현재 PR head까지 migration 파일 변경 없음.
+- Vercel Preview 마지막 READY 배포는 commit `38f817762e21e9766aa0745d7adb1ffdbacf6e83`, [Preview](https://neural-network-12vut9f9k-justinhblee-9540.vercel.app/). 이 배포는 현재 PR head보다 이전이며, 새 hosted Review reject API/UI와 `workspace.html` 템플릿 수정이 포함되지 않는다. 최신 브랜치 코드가 배포된 Preview라고 안내하지 않는다.
 - 추가 Compose 수정: local API와 hosted render/account-deletion/upload/trend worker 모두에 선호 방식인 `NEXUS_SUPABASE_SECRET_KEY`를 전달한다. 기존 legacy `NEXUS_SUPABASE_SERVICE_ROLE_KEY` fallback은 유지한다. exact UI/runtime CI에 Compose validation과 회귀 테스트가 포함됐다.
 - 이번 수정의 핵심: YouTube 업로드 요청 이후 결과/영상 ID 기록이 불확실하면 자동 재시도하지 않는다. 만료된 업로드 lease 중 provider video ID가 저장되지 않은 작업은 `upload.quarantined` 이벤트와 함께 `failed`로 격리한다. 이미 provider video ID가 저장된 작업은 재업로드 없이 완료 단계만 재개할 수 있다.
 - 새 migration은 격리 CI에서만 replay했다. **Live Supabase에 적용하지 않았다.**
@@ -34,10 +34,11 @@
 ### Current live Supabase read-only verification — 2026-11-28 13:23 UTC
 
 - Project `ai_studio` (`lmdhgqfqvfyymfrovaty`) is **ACTIVE_HEALTHY**, PostgreSQL 17.11, region `ap-northeast-2`, organization plan **Free**.
-- Live migration ledger: **23 of 25** repository migrations applied. Pending live migrations:
+- Live migration ledger: **23 of 26** repository migrations applied. Pending live migrations:
   - `20261128110000_nexus_multi_platform_social_accounts.sql`
   - `20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`
-  Both were replayed successfully in isolated CI; neither has been applied to live.
+  - `20261128130000_nexus_hosted_review_rejection_audit.sql`
+  All three are replayed successfully in isolated CI; none has been applied to live.
 - Live row counts: **1 Auth user, 1 workspace, 1 workspace membership**; 0 Shorts channels, 0 Shorts jobs, 0 YouTube connections, and 0 saved topics.
 - Current advisors:
   - Security: 11 INFO findings for private service-only tables with RLS and no client policies; 2 WARN findings for authenticated-executable SECURITY DEFINER functions (`is_account_deletion_tombstoned`, `transfer_workspace_ownership`) that have intentional application call paths and auth checks; 1 WARN for leaked-password protection disabled.
