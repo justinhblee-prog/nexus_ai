@@ -69,6 +69,7 @@ def process_one_upload(
         daemon=True,
     )
     heartbeat.start()
+    upload_may_exist = False
     try:
         video_id = job.get("provider_video_id")
         if not video_id:
@@ -86,6 +87,9 @@ def process_one_upload(
                 raise RuntimeError("rendered media size is outside the upload limit")
             if lost_event.is_set():
                 raise RuntimeError("upload lease was lost before transfer")
+            # From this point onward, a timeout or lost response cannot prove
+            # that YouTube did not create the video. Never automatically retry.
+            upload_may_exist = True
             uploaded = config.upload_private_video(
                 access_token,
                 content,
@@ -115,6 +119,12 @@ def process_one_upload(
         logger.info("Approved Shorts job %s uploaded privately to YouTube", job_id)
         return True
     except GoogleOAuthReauthRequired as exc:
+        if upload_may_exist:
+            logger.error(
+                "YouTube upload outcome for job %s is uncertain; leaving lease to expire for quarantine",
+                job_id,
+            )
+            return True
         try:
             admin.update_connection(
                 str(job["connection_id"]),
@@ -133,6 +143,15 @@ def process_one_upload(
         logger.warning("YouTube connection for job %s requires reauthorization", job_id)
         return True
     except Exception as exc:
+        if upload_may_exist:
+            # Do not transition back to approved: that could duplicate a video
+            # when YouTube accepted the request but persistence/verification failed.
+            logger.error(
+                "YouTube upload outcome for job %s is uncertain (%s); leaving lease to expire for quarantine",
+                job_id,
+                type(exc).__name__,
+            )
+            return True
         try:
             admin.finish_shorts_upload(
                 job_id, lease_token, False, error=type(exc).__name__, max_attempts=max_attempts
