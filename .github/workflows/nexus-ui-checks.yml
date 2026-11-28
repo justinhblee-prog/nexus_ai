@@ -37,7 +37,9 @@ jobs:
         run: |
           python -c "from pathlib import Path; import re; html=Path('index.html').read_text(encoding='utf-8'); scripts=re.findall(r'<script>(.*?)</script>', html, re.S); assert scripts; Path('/tmp/nexus-studio.js').write_text(scripts[-1], encoding='utf-8'); signup=Path('signup.html').read_text(encoding='utf-8'); modules=re.findall(r'<script type=\"module\">(.*?)</script>', signup, re.S); assert modules; Path('/tmp/nexus-signup.mjs').write_text(modules[-1], encoding='utf-8')"
           node --check /tmp/nexus-studio.js
+          python -c "from pathlib import Path; import re; html=Path('workspace.html').read_text(encoding='utf-8'); scripts=re.findall(r'<script>(.*?)</script>', html, re.S); assert scripts; Path('/tmp/nexus-workspace.js').write_text(scripts[-1], encoding='utf-8')"
           node --check /tmp/nexus-signup.mjs
+          node --check /tmp/nexus-workspace.js
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
 
