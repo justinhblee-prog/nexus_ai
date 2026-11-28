@@ -1,6 +1,6 @@
 # NEXUS Development Work Ledger
 
-Last reconciled: 2026-11-28 13:18 UTC
+Last reconciled: 2026-11-28 13:24 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Integration PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`
@@ -24,7 +24,8 @@ PR base: `integration/nexus-full-stack-20261127`
 | ID | Work item | Status | Acceptance / evidence required | Dependencies |
 |---|---|---|---|---|
 | GOV-001 | Mandatory development operating process | IMPLEMENTED_UNVERIFIED | Process committed; verify document links, branch protection constraints, and future session adherence | None |
-| GOV-002 | Reconcile build status and handover snapshots | READY | Update current status docs from current GitHub, CI, Supabase read-only, and Vercel evidence; preserve historical snapshots clearly | Current branch/PR/CI/deployment inspection |
+| GOV-002 | Reconcile build status and handover snapshots | IN_PROGRESS | Build status and current handover are reconciled; current live ACL/migration findings are being recorded and historical snapshots labeled | Current branch/PR/CI/deployment and read-only Supabase inspection |
+| GOV-003 | CI governance guard | VERIFIED | PR CI checks operating process/ledger presence, Draft status, integration base, dedicated branch, .env tracking, and disabled worker defaults; exact-head run #46149236403 passed | Governance documents and PR event context |
 | PIPE-001 | Hosted content generation through render completion | IMPLEMENTED_UNVERIFIED | Trace authenticated request -> durable job -> worker claim -> render -> asset persistence -> QA state; run focused and hosted E2E | Auth/workspace APIs, queue contract |
 | REV-001 | Human review and approval lifecycle | IMPLEMENTED_UNVERIFIED | Verify tenant-authorized preview, QA gate, owner/admin approval, rejection/retry, race handling | PIPE-001 |
 | PUB-001 | Private YouTube upload lifecycle | IMPLEMENTED_UNVERIFIED | Approval-only queue claim, selected channel identity and private visibility checks are covered by code/tests. New safeguard prevents retry after ambiguous provider upload: uncertain leases without persisted video IDs are quarantined after expiry; real approved test-channel E2E remains pending | REV-001, authorized test channel |
@@ -32,6 +33,8 @@ PR base: `integration/nexus-full-stack-20261127`
 | ANA-001 | Hosted Analytics and Discovery data | IMPLEMENTED_UNVERIFIED | Verify real authorized provider metrics, missing/scope/reauth states, trend freshness/provenance, tenant boundaries | Authorized OAuth scopes and provider data |
 | OPS-001 | Hosted workers, scheduler, operational observability | IMPLEMENTED_UNVERIFIED | Verify worker activation controls, health/leases/retries, logs/metrics, restart/recovery under approved environment | Worker deployment environment |
 | UX-001 | Seven-area workspace UI and responsive layouts | IMPLEMENTED_UNVERIFIED | Verify latest branch code in current Preview and desktop/mobile real-browser behavior | Vercel Preview quota availability |
+| DB-ACL-001 | Live Supabase anonymous ACL hardening | BLOCKED | Remove direct anon storage.objects grants and default ACL grants; read-only checks confirm 52 anon default grants remain and privileged cleanup needs secure administrator access | Secure admin/superuser access and explicit live-change approval |
+| DB-MIG-001 | Apply pending live migrations | BLOCKED | Live database has 23/25 migrations; two pending migrations are CI-validated but not applied. Apply only after explicit approval and live recovery review | Explicit live migration approval |
 | LOCAL-001 | Windows local runtime and recovery | BLOCKED | User-device Docker/FFmpeg startup, render, restart, backup and restore; this environment cannot operate local Windows host | User's local machine access |
 | SNS-001 | External SNS provider registration and app review | DEFERRED_BY_USER | Batch provider registrations/OAuth reviews in one later session as requested | Explicit user scheduling/authorization |
 
@@ -42,6 +45,7 @@ PR base: `integration/nexus-full-stack-20261127`
 - Changed paths: `hosted_upload_worker.py`, `supabase_admin.py`, `supabase/migrations/20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`, `tests/test_hosted_upload_worker.py`, `tests/test_supabase_admin.py`, `tests/test_upload_uncertain_quarantine_migration.py`.
 - Verification: exact-head UI/runtime run #46147780841 (370 tests + Playwright) and Supabase migration run #46147781018 (25 migration replay + ACL + lint) passed at `70c7e1c...`.
 - Additional configuration defect: Docker Compose had not forwarded the preferred opaque `NEXUS_SUPABASE_SECRET_KEY` to the local API and three hosted workers, even though the admin adapter supports it. The key is now forwarded to all five runtime services (local API, render, account deletion, upload, trend); legacy key fallback remains. Regression test added in `tests/test_account_deletion_compose.py`.
+- Governance enforcement: `scripts/check-development-governance.py` now runs in PR CI and fails closed if required operating/ledger documents are missing, PR is not Draft, base/head branch violates the project rule, `.env` is tracked, or worker defaults are enabled. The negative non-Draft test and full governance check passed in run #46149236403.
 - Live database migration and live YouTube upload were intentionally not performed.
 
 ## Parallel execution plan
