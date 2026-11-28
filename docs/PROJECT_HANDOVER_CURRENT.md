@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Current Project Handover
 
-Last reconciled: 2026-11-28 13:40 UTC  
+Last reconciled: 2026-11-28 13:50 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
@@ -13,7 +13,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - [UI/runtime CI #46151338756](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46151338756): **386 tests**, governance exact-head guard, Compose validation, Python compile, browser JS syntax, Playwright smoke, production Docker image build, and real offline MP4 render/QA all passed.
 - [Supabase migration CI #46151338767](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46151338767): all 26 repository migrations replayed from an empty isolated DB; privileged ACL assertions passed; schema lint had no errors.
 - Live Supabase remains 23/26 migrations. Three pending migrations are not applied. No live schema/data change was performed in this validation.
-- The stable branch alias [NEXUS Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/) maps to READY deployment `dpl_9554tGLEHG9czoY4tQCJpahUqJAa`, commit `b265c0daba91c6bc0f1ae1b53d3f?`.
+- The stable branch alias [NEXUS Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/) maps to READY deployment `dpl_9554tGLEHG9czoY4tQCJpahUqJAa`, commit `b265c0daba91c6bc0f1ae1b53a77dc1f1d64620f`. It includes the current application code commit `392d2ac...`; later PR changes are governance/docs/CI-only.
 - Preview branch environment variables for Google OAuth client ID/secret/redirect URI, hosted app URL, Supabase URL/publishable/secret keys, and token encryption key are present. Redirect URI and app URL host match the stable branch alias. Values were not exposed.
 - Vercel Preview SSO protection is enabled for non-custom domains and password protection is enabled. These protections can intercept Preview session/OAuth callback routes; do not disable or weaken them without explicit authorization.
 - No Production deployment, PR merge, live migration, live account deletion, live worker activation, or live YouTube upload was performed.
