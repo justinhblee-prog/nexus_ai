@@ -303,3 +303,16 @@ This section supersedes older live-state counts and advisor snapshots above. Che
 - Public-schema default ACL inspection still shows anon grants owned by both `postgres` and `supabase_admin` (including table/sequence/function defaults). The documented privileged operation cannot be run from the ordinary database role. No role elevation, credential retrieval, or ACL mutation was attempted.
 - The hosted app still needs the separate external activation gates recorded above: secure Supabase Auth configuration (including leaked-password protection), administrator-controlled ACL cleanup, Preview SSO/OAuth-origin alignment, real Google consent/revocation, a second real account for tenant isolation, a real test channel for private-only upload, and Windows Docker/FFmpeg/backup-recovery verification.
 - No live data/schema write, worker activation, account deletion, OAuth change, upload, Production deployment, merge, main-branch write, or paid service use occurred during this read-only recheck.
+
+## Authoritative verification — 2026-11-29 00:53 KST
+
+This dated section supersedes older operational snapshots in this file.
+
+- Current PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), Draft/Open/Unmerged; exact head `3576b678c857027a86024f0ff8f7c72bea40d78c`.
+- Exact-head GitHub Actions: [UI/runtime validation](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46159467481) and [isolated Supabase migration validation](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46159467482) both **success**. UI/runtime includes 386 tests, Compose/Python/browser syntax checks, Playwright interaction smoke, production Docker image build, and a real offline vertical MP4 render + ffprobe QA. Migration validation replays all 26 migrations from an empty isolated database, validates privileged ACL operations, and passes schema lint.
+- Live Supabase read-only evidence: **26/26 migrations applied**; one connected YouTube account, one active YouTube channel, and one encrypted refresh-token credential are present for the same workspace connection; no valid unconsumed OAuth state remains.
+- Vercel Preview for this exact head is **READY**. The inspected 45-minute runtime-log window returned no matching records. Login UI now starts auth/session verification concurrently, defers noncritical account/connection preflight work, and displays an animated loading state during password login. No measured before/after login latency is available.
+- Interactive acceptance still needed: sign in to Preview, verify the connected channel is visible in the authenticated workspace, and execute a read-only Analytics refresh. Do not ask for a new OAuth consent unless the UI requests reauthorization.
+- Release gates not satisfied by CI: second real account for tenant-isolation E2E; explicit user-approved private test-channel upload; Windows-host Docker/FFmpeg and backup/restore; secure administrator session plus separate approval for privileged `storage.objects`/default-ACL cleanup.
+- Hosted render/upload/trend/account-deletion workers remain disabled. No live worker activation, account deletion, upload, SNS registration, Production deployment, merge, main write, or paid service use.
+
