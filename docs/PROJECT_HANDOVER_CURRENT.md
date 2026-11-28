@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Current Project Handover
 
-Last reconciled: 2026-11-28 13:24 UTC  
+Last reconciled: 2026-11-28 13:37 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
@@ -12,7 +12,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Application code head: `70c7e1c899510233d3e15cdce324d9249b2bb756`.
 - [UI/runtime CI #46147780841](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147780841): 370 tests, Docker Compose validation, Python compile, browser JavaScript syntax, and Playwright interaction smoke passed.
 - [Supabase migration CI #46147781018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147781018): all 25 migrations replayed from an empty isolated database; privileged ACL assertions passed; schema lint returned no errors.
-- Last observed READY Vercel Preview: commit `bbbd3232948f1e8ee278e97dad8fabafb3960c7f`, [Preview URL](https://neural-network-dxegdab60-justinhblee-9540.vercel.app/). Its `workspace.html`, `signup.html`, `api_server.py`, and `vercel_entrypoint.py` hashes match the current branch. Worker and Compose files differ and are not part of the Vercel serverless runtime; do not claim the Preview contains the newest external worker fix.
+- Last observed READY Vercel Preview: commit `38f817762e21e9766aa0745d7adb1ffdbacf6e83`, [Preview URL](https://neural-network-12vut9f9k-justinhblee-9540.vercel.app/). It predates the current hosted review API/UI and `workspace.html` template repair; do not present it as the current PR preview.
 - No Production deployment, PR merge, live migration, live account deletion, or live upload was performed.
 - Live OAuth/provider E2E, two-real-user tenant isolation, Windows Docker/FFmpeg, and approved-channel private upload remain unverified.
 
@@ -28,6 +28,8 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 ## 3. User journey and safety
 
 Signup/login → workspace → Discovery/topic queue → Shorts job → render → deterministic video QA → owner/admin human approval → private-only YouTube upload → official Analytics metrics.
+
+Hosted Review rejection (2026-11-28): owner/admin reviewers can reject only a job still in `review_pending` with `approval_status=pending`; the API uses conditional updates and returns conflict on stale state. The confirmation-gated UI removes the item from the pending list. An AFTER UPDATE trigger atomically records `review.approved` or `review.rejected` in `shorts_job_events` with actor and transition details. Live rollout waits for the pending migration approval.
 
 Upload uncertainty safeguard (2026-11-28): once an upload request may have reached YouTube, a timeout or failure to persist the video ID must not requeue the job. The worker leaves the lease unresolved. Before claiming more work, the admin adapter calls `quarantine_expired_shorts_uploads`. Expired `uploading` jobs without a persisted provider video ID become `failed` with an `upload.quarantined` audit event and no automatic retry. If a provider video ID was persisted, a retry finalizes without uploading again. Quarantined jobs require manual provider reconciliation.
 
@@ -61,7 +63,7 @@ Default Compose ports bind to loopback: Streamlit `127.0.0.1:28502`, FastAPI `12
 ## 6. Current live Supabase state (read-only, 2026-11-28)
 
 - Project is ACTIVE_HEALTHY, PostgreSQL 17.11, Seoul region (`ap-northeast-2`), Free plan.
-- Live migration ledger is 23/25. Pending: `20261128110000_nexus_multi_platform_social_accounts.sql` and `20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`. Both pass isolated CI but are not applied live.
+- Live migration ledger is 23/26. Pending: `20261128110000_nexus_multi_platform_social_accounts.sql`, `20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`, and `20261128130000_nexus_hosted_review_rejection_audit.sql`. All pass isolated CI but are not applied live.
 - Current counts: 1 Auth user, 1 workspace, 1 membership; no Shorts channels/jobs, YouTube connections, or saved topics.
 - Security advisors: 11 INFO private service-only RLS/no-policy findings, 2 WARN authenticated SECURITY DEFINER RPCs with intentional auth checks, 1 WARN leaked-password protection disabled. Performance: 35 INFO unused indexes; health: 0 findings.
 - `anon` has direct table privileges on `storage.objects`, but no anon Storage policies were found and inspected buckets are private. 52 default ACL grants to anon remain across postgres/supabase_admin owners. Privileged cleanup requires secure admin access and explicit live-change approval.
