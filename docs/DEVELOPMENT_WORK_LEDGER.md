@@ -24,7 +24,7 @@ PR base: `integration/nexus-full-stack-20261127`
 | ID | Work item | Status | Acceptance / evidence required | Dependencies |
 |---|---|---|---|---|
 | GOV-001 | Mandatory development operating process | IMPLEMENTED_UNVERIFIED | Process committed; verify document links, branch protection constraints, and future session adherence | None |
-| GOV-002 | Reconcile build status and handover snapshots | IN_PROGRESS | Build status and current handover are reconciled; current live ACL/migration findings are being recorded and historical snapshots labeled | Current branch/PR/CI/deployment and read-only Supabase inspection |
+| GOV-002 | Reconcile build status and handover snapshots | VERIFIED | Build status and current handover are reconciled; current live ACL/migration findings are being recorded and historical snapshots labeled | Current branch/PR/CI/deployment and read-only Supabase inspection |
 | GOV-003 | CI governance guard | VERIFIED | PR CI checks operating process/ledger presence, Draft status, integration base, dedicated branch, .env tracking, and disabled worker defaults; exact-head run #46149236403 passed | Governance documents and PR event context |
 | PIPE-001 | Hosted content generation through render completion | IMPLEMENTED_UNVERIFIED | Trace authenticated request -> durable job -> worker claim -> render -> asset persistence -> QA state; run focused and hosted E2E | Auth/workspace APIs, queue contract |
 | REV-001 | Human review and approval lifecycle | IMPLEMENTED_UNVERIFIED | Tenant-authorized preview and owner/admin approval are implemented; hosted rejection endpoint/UI and atomic approval/rejection audit trigger added and CI-verified. Live review/rejection E2E remains pending | PIPE-001 |
