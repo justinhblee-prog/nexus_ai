@@ -87,8 +87,9 @@ class HostedUploadWorkerTests(unittest.TestCase):
             decrypt_token=lambda ciphertext, version: "refresh-token",
         )
         self.assertTrue(result)
-        admin.finish_shorts_upload.assert_called_once()
-        self.assertFalse(admin.finish_shorts_upload.call_args.args[2])
+        # Once the provider upload request starts, a timeout/rejection may still
+        # mean YouTube created the video. Keep the lease for quarantine; do not requeue.
+        admin.finish_shorts_upload.assert_not_called()
 
 
     def test_revoked_refresh_token_marks_connection_for_reauthorization(self):
