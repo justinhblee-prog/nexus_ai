@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Current Project Handover
 
-Last reconciled: 2026-11-28 13:37 UTC  
+Last reconciled: 2026-11-28 13:40 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
@@ -12,7 +12,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Application code head: `70c7e1c899510233d3e15cdce324d9249b2bb756`.
 - [UI/runtime CI #46147780841](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147780841): 370 tests, Docker Compose validation, Python compile, browser JavaScript syntax, and Playwright interaction smoke passed.
 - [Supabase migration CI #46147781018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147781018): all 25 migrations replayed from an empty isolated database; privileged ACL assertions passed; schema lint returned no errors.
-- Last observed READY Vercel Preview: commit `38f817762e21e9766aa0745d7adb1ffdbacf6e83`, [Preview URL](https://neural-network-12vut9f9k-justinhblee-9540.vercel.app/). It predates the current hosted review API/UI and `workspace.html` template repair; do not present it as the current PR preview.
+- Last observed READY Vercel Preview: commit `38f817762e21e9766aa0745d7adb1ffdbacf6e83`, [Preview URL](https://neural-network-12vut9f9k-justinhblee-9540.vercel.app/). It predates the current hosted review API/UI and `workspace.html` template repair; do not present it as the current PR preview. A new Preview build was blocked by HTTP 402 `api-deployments-free-per-day` (retry after 24 hours); do not upgrade or retry before quota reset.
 - No Production deployment, PR merge, live migration, live account deletion, or live upload was performed.
 - Live OAuth/provider E2E, two-real-user tenant isolation, Windows Docker/FFmpeg, and approved-channel private upload remain unverified.
 
