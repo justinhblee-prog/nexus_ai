@@ -1,19 +1,21 @@
 # NEXUS STUDIO PRO — BUILD STATUS
 
-기준일: 2026-11-28  
+기준일: 2026-11-28 13:07 UTC  
 저장소: `justinhblee-prog/nexus_ai`
 
-## 최신 Hosted SaaS 릴리스 상태
+## 현재 기준선 — 증거 기반 상태
 
-**CODE + CI VERIFIED · LIVE SECURITY / PROVIDER / DEVICE E2E PENDING**
+**CODE + EXACT-HEAD CI VERIFIED · LIVE PROVIDER / DEVICE E2E PENDING**
 
 - 작업 브랜치: `feat/nexus-user-onboarding-web-oauth-20261127`
-- 통합 PR: [PR #11](https://github.com/justinhblee-prog/nexus_ai/pull/11) — **Draft / Open / Unmerged**. 코드·ACL hardening 검증 대상 commit `aa01181e15215f76b75b2564533e5b4de8fc6977`; Hosted app runtime source는 `9a1543de7823356ea9ffc9a2636f9cff2fe740fb`이며 이후 변경은 SQL operation/test/workflow/docs에 한정.
-- 최신 [UI/runtime run #640](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46128656522) 성공 — **359 tests PASS**, Docker Compose validation, Python compilation, browser JavaScript syntax, Playwright interaction smoke.
-- 최신 [Supabase migration run #85](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46128656549) 성공 — 전체 migration replay, privileged ACL operation에서 `storage.objects` anon ACL **0**, `postgres`/`supabase_admin`의 public table/sequence/function anon default ACL **0**, `supabase db lint --fail-on error`에서 `No schema errors found`.
-- Supabase `ai_studio` (`lmdhgqfqvfyymfrovaty`)는 ACTIVE_HEALTHY, PostgreSQL 17.11, Seoul region, Free plan. Live migration ledger는 **23개 적용** 상태이며 repository의 **24개 migration 중 1개** (`20261128110000_nexus_multi_platform_social_accounts.sql`)는 아직 live 미적용. 이 migration은 격리 CI에서 replay 검증했지만, live DDL은 별도 승인 전까지 적용하지 않음.
-- Live Preview: [NEXUS Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/) — deployment `dpl_33Kxvx5Yj4bMcaiAGyRYDnuvnBNK`, branch head `aa01181e15215f76b75b2564533e5b4de8fc6977`, READY / Preview. Runtime source is unchanged from app-code head above. Production 배포는 없음.
-- Issues #2 제작 파이프라인/큐, #3 QA·Human Approval·Private 업로드 안전성, #4 Discovery·Analytics·Operations API의 구현 내용은 PR #6 backend lineage와 PR #11 통합 코드에 반영되어 있다. 관련 issue comments 및 PR CI 증거를 기준으로 코드 범위를 검증한다.
+- 통합 PR: [PR #11](https://github.com/justinhblee-prog/nexus_ai/pull/11) — **Draft / Open / Unmerged**.
+- 기준 코드 커밋(업로드 중복 방지 수정 포함): `70c7e1c899510233d3e15cdce324d9249b2bb756`. 이후 문서 정합성 갱신 커밋은 코드 동작을 변경하지 않음.
+- 최신 정확한 커밋 기준 [UI/runtime run #46147780841](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147780841) 성공 — **370 tests PASS**, Docker Compose validation, Python compilation, browser JavaScript syntax, Playwright interaction smoke.
+- 동일 커밋 기준 [Supabase migration run #46147781018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147781018) 성공 — 빈 격리 DB에서 **25개 migration replay**, privileged ACL assertions 통과, `supabase db lint --fail-on error`에서 `No schema errors found`.
+- Vercel Preview에서 마지막으로 관측한 READY 배포는 commit `bbbd3232948f1e8ee278e97dad8fabafb3960c7f`, URL [Preview](https://neural-network-dxegdab60-justinhblee-9540.vercel.app/). 현재 코드 기준선 `70c7e1c...`에 대한 정확한 Preview 배포는 확인되지 않았으므로, 브랜치 별칭을 최신 코드라고 단정하지 않는다.
+- 이번 수정의 핵심: YouTube 업로드 요청 이후 결과/영상 ID 기록이 불확실하면 자동 재시도하지 않는다. 만료된 업로드 lease 중 provider video ID가 저장되지 않은 작업은 `upload.quarantined` 이벤트와 함께 `failed`로 격리한다. 이미 provider video ID가 저장된 작업은 재업로드 없이 완료 단계만 재개할 수 있다.
+- 새 migration은 격리 CI에서만 replay했다. **Live Supabase에 적용하지 않았다.**
+- CI/static Playwright는 실제 Google OAuth, 실제 승인된 YouTube 채널 업로드, Windows Docker/FFmpeg, 두 번째 실제 사용자에 대한 tenant-isolation E2E를 증명하지 않는다.
 
 ### 코드 및 자동 검증 완료 범위
 
@@ -28,7 +30,9 @@
 - Account-deletion flow is implemented but remains disabled by default; workers and public publishing remain disabled.
 - Full migration replay from an empty isolated local Supabase database and SQL lint pass. Historical ACS migrations are restored as version-matched source files; no migration history rewrite is required for the tested repository chain.
 
-### Current live Supabase read-only verification
+### Historical live Supabase read-only snapshot — not rechecked in this session
+
+아래 수치는 이전 읽기 전용 점검 시점의 스냅샷이다. 현재 live 상태로 간주하지 말고, 최신 migration/ACL 상태는 별도 읽기 전용 조회 후 갱신한다.
 
 - Live migration ledger: **23 of 24 repository migrations applied**. The sole pending live migration is `20261128110000_nexus_multi_platform_social_accounts.sql`; its SQL is included in the isolated 24-file CI replay but remains unapplied to live. Performance advisor reports no unindexed foreign keys; remaining unused-index findings are informational and indexes were not dropped.
 - Live row counts: **1 Auth user, 1 workspace, 1 workspace membership**; 0 Shorts channels, 0 Shorts jobs, 0 YouTube connections, 0 saved topics, 0 shared trend signals, and 0 trend scan records. No synthetic/test users or tenant data were created during this verification.
