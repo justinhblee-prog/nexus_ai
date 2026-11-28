@@ -104,10 +104,10 @@ Never use an old handover or conversational statement as proof of current runtim
 
 This section supersedes older snapshots in this handover.
 
-- PR #11 remains Draft/Open/Unmerged on `feat/nexus-user-onboarding-web-oauth-20261127`, exact head `3576b678c857027a86024f0ff8f7c72bea40d78c`.
-- Exact-head UI/runtime and isolated migration CI both pass: [UI/runtime run](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46159467481), [migration run](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46159467482). 386 tests, Playwright smoke, Docker image build, offline MP4/ffprobe QA, all 26 migration replay, privileged ACL assertions, and schema lint passed.
+- PR #11 remains Draft/Open/Unmerged on `feat/nexus-user-onboarding-web-oauth-20261127`, current PR head `f82a240bc3bed38fb58ae0fe7b1057c46aa83e95` (documentation-only commits after application-code head `3576b678c857027a86024f0ff8f7c72bea40d78c`).
+- Exact-head UI/runtime and isolated migration CI both pass: [UI/runtime run](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46162515022), [migration run](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46162515028). 386 tests, Playwright smoke, Docker image build, offline MP4/ffprobe QA, all 26 migration replay, privileged ACL assertions, and schema lint passed.
 - Live Supabase is at 26/26 migrations. One YouTube account/channel and one encrypted refresh-token credential are persisted for the same workspace; OAuth state is consumed. No new Google consent is required unless the UI asks for reauthorization.
-- Exact-head Vercel Preview is READY; inspected runtime logs returned no matching records. Latest login change parallelizes auth/session checks and defers noncritical loads; perceived latency still requires user-side sign-in measurement.
+- Vercel Preview for application-code head `3576b678...` is READY; inspected runtime logs returned no matching records. Latest login change parallelizes auth/session checks and defers noncritical loads; perceived latency still requires user-side sign-in measurement.
 - User-owned next acceptance: sign in to Preview, verify the connected YouTube channel is visible, and run Analytics refresh. External gates: second user account for tenant isolation; explicitly approved private test upload; Windows Docker/FFmpeg and backup/restore; privileged database ACL cleanup requiring secure admin access and approval.
 - Keep all hosted workers disabled until their safety gates are approved. Preserve Draft/Open/Unmerged, no main write, no Production deployment, no public upload, no paid services, and SNS registration deferred.
 
