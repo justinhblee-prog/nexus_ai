@@ -27,7 +27,7 @@ REQUIRED_LEDGER_MARKERS = (
     "acceptance criteria",
     "dependencies",
     "exact branch + commit sha",
-    "tests and exact ci run ids",
+    "exact github actions run ids",
     "blocker and next safe action",
 )
 DISABLED_DEFAULTS = (
