@@ -1,6 +1,6 @@
 # NEXUS Development Work Ledger
 
-Last reconciled: 2026-11-28 13:14 UTC
+Last reconciled: 2026-11-28 13:18 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Integration PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`
@@ -13,8 +13,8 @@ PR base: `integration/nexus-full-stack-20261127`
 - PR #11: Open / Draft / Unmerged.
 - Application safety-fix head: `70c7e1c899510233d3e15cdce324d9249b2bb756`; latest runtime configuration head: `4f411f01d180d7023c03d47532599486bdda4a42` (subsequent docs-only commits are recorded in Git history).
 - PR #11 remains Open / Draft / Unmerged; repository permission API reports admin/maintain/push access for the connected GitHub identity.
-- Latest runtime/config head UI run [#46148482625](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148482625) passed: **371 tests**, Docker Compose validation, Python compile, browser JS syntax, Playwright interaction smoke.
-- Latest 25-migration isolated replay [#46148482699](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148482699) is running for the runtime/config head; the immediately preceding run [#46148443871](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148443871) passed the same 25 migrations, privileged ACL assertions, and schema lint. No migration files changed between those runs.
+- Current PR head UI run [#46148744241](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148744241) passed: **371 tests**, Docker Compose validation, Python compile, browser JS syntax, Playwright interaction smoke.
+- Latest 25-migration isolated replay [#46148482699](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148482699) passed: all migrations, privileged ACL assertions, and schema lint. No migration files changed between that verified runtime/config commit and current docs-only head.
 - Latest Vercel Preview observed is READY at commit `bbbd3232948f1e8ee278e97dad8fabafb3960c7f` (`neural-network-dxegdab60-justinhblee-9540.vercel.app`); there is no deployment record for current PR head `70c7e1c...`. Do not claim the current worker fix is present in the Preview until an exact-head deployment is observed.
 - CI does not prove live OAuth, live hosted worker, private upload, Windows-device, or two-user tenant-isolation E2E.
 - Live Supabase migration history was not changed; this task only replayed migrations in isolated CI.
