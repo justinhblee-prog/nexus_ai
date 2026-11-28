@@ -1,6 +1,6 @@
 # NEXUS Development Work Ledger
 
-Last reconciled: 2026-11-28
+Last reconciled: 2026-11-28 13:07 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Integration PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`
@@ -11,12 +11,13 @@ PR base: `integration/nexus-full-stack-20261127`
 ## Current GitHub baseline
 
 - PR #11: Open / Draft / Unmerged.
-- Last reconciled application head before this governance-document change: `b62d5359618175735f880609274daef5a62d563a`.
-- This ledger and operating procedure are being added as follow-up documentation commits on the same PR branch; fetch the branch head again before further work.
-- Exact-head CI at `b62d535...`: UI/runtime run `46142985353` passed; Supabase isolated migration run `46142985358` passed.
-- Those CI results do not prove live OAuth, live hosted worker, private upload, Windows-device, or two-user tenant-isolation E2E.
-- The earlier `docs/BUILD_STATUS.md` snapshot references an older head/run and must be reconciled against the current branch and PR before it is used as a current release report.
-- Vercel free build-rate-limit was the last known Preview blocker. Recheck current deployment state and exact deployed SHA before claiming the latest code is previewed.
+- Current PR head: `70c7e1c899510233d3e15cdce324d9249b2bb756`.
+- PR #11 remains Open / Draft / Unmerged; repository permission API reports admin/maintain/push access for the connected GitHub identity.
+- Exact-head UI/runtime run [#46147780841](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147780841) passed: **370 tests**, Docker Compose validation, Python compile, browser JS syntax, Playwright interaction smoke.
+- Exact-head Supabase run [#46147781018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147781018) passed: all **25 migrations** replayed from an empty isolated database, privileged ACL assertions passed, schema lint reported no errors.
+- Latest Vercel Preview observed is READY at commit `bbbd3232948f1e8ee278e97dad8fabafb3960c7f` (`neural-network-dxegdab60-justinhblee-9540.vercel.app`); there is no deployment record for current PR head `70c7e1c...`. Do not claim the current worker fix is present in the Preview until an exact-head deployment is observed.
+- CI does not prove live OAuth, live hosted worker, private upload, Windows-device, or two-user tenant-isolation E2E.
+- Live Supabase migration history was not changed; this task only replayed migrations in isolated CI.
 
 ## Active work items
 
@@ -26,13 +27,21 @@ PR base: `integration/nexus-full-stack-20261127`
 | GOV-002 | Reconcile build status and handover snapshots | READY | Update current status docs from current GitHub, CI, Supabase read-only, and Vercel evidence; preserve historical snapshots clearly | Current branch/PR/CI/deployment inspection |
 | PIPE-001 | Hosted content generation through render completion | IMPLEMENTED_UNVERIFIED | Trace authenticated request -> durable job -> worker claim -> render -> asset persistence -> QA state; run focused and hosted E2E | Auth/workspace APIs, queue contract |
 | REV-001 | Human review and approval lifecycle | IMPLEMENTED_UNVERIFIED | Verify tenant-authorized preview, QA gate, owner/admin approval, rejection/retry, race handling | PIPE-001 |
-| PUB-001 | Private YouTube upload lifecycle | IMPLEMENTED_UNVERIFIED | Verify approval-only queue claim, selected channel identity, resumable upload, private visibility verification, retry/quarantine | REV-001, authorized test channel |
+| PUB-001 | Private YouTube upload lifecycle | IMPLEMENTED_UNVERIFIED | Approval-only queue claim, selected channel identity and private visibility checks are covered by code/tests. New safeguard prevents retry after ambiguous provider upload: uncertain leases without persisted video IDs are quarantined after expiry; real approved test-channel E2E remains pending | REV-001, authorized test channel |
 | ID-001 | OAuth lifecycle and account/workspace security | IMPLEMENTED_UNVERIFIED | Verify live consent/refresh/revoke, disconnect, account deletion safeguards, two-user tenant isolation | Authorized provider consent and second test account |
 | ANA-001 | Hosted Analytics and Discovery data | IMPLEMENTED_UNVERIFIED | Verify real authorized provider metrics, missing/scope/reauth states, trend freshness/provenance, tenant boundaries | Authorized OAuth scopes and provider data |
 | OPS-001 | Hosted workers, scheduler, operational observability | IMPLEMENTED_UNVERIFIED | Verify worker activation controls, health/leases/retries, logs/metrics, restart/recovery under approved environment | Worker deployment environment |
 | UX-001 | Seven-area workspace UI and responsive layouts | IMPLEMENTED_UNVERIFIED | Verify latest branch code in current Preview and desktop/mobile real-browser behavior | Vercel Preview quota availability |
 | LOCAL-001 | Windows local runtime and recovery | BLOCKED | User-device Docker/FFmpeg startup, render, restart, backup and restore; this environment cannot operate local Windows host | User's local machine access |
 | SNS-001 | External SNS provider registration and app review | DEFERRED_BY_USER | Batch provider registrations/OAuth reviews in one later session as requested | Explicit user scheduling/authorization |
+
+## Latest verified defect correction (2026-11-28)
+
+- Finding: if YouTube accepted an upload but persisting/receiving the provider video ID failed, the previous worker could return the job to `approved` and upload a duplicate.
+- Correction: worker now leaves the lease unresolved once an upload request may have reached YouTube; before any new claim, the admin adapter invokes `quarantine_expired_shorts_uploads`. The migration moves expired `uploading` jobs without a persisted provider video ID to `failed`, records `upload.quarantined`, and disables automatic retry. Jobs with a persisted provider video ID can safely resume finalization without re-upload.
+- Changed paths: `hosted_upload_worker.py`, `supabase_admin.py`, `supabase/migrations/20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`, `tests/test_hosted_upload_worker.py`, `tests/test_supabase_admin.py`, `tests/test_upload_uncertain_quarantine_migration.py`.
+- Verification: exact-head UI/runtime run #46147780841 (370 tests + Playwright) and Supabase migration run #46147781018 (25 migration replay + ACL + lint) passed at `70c7e1c...`.
+- Live database migration and live YouTube upload were intentionally not performed.
 
 ## Parallel execution plan
 
