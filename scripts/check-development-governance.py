@@ -26,7 +26,7 @@ REQUIRED_PROCESS_MARKERS = (
 REQUIRED_LEDGER_MARKERS = (
     "acceptance criteria",
     "dependencies",
-    "exact commit",
+    "exact branch + commit sha",
     "tests and exact ci run ids",
     "blocker and next safe action",
 )
