@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Fail-closed checks for the NEXUS development governance contract."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+REQUIRED_FILES = (
+    "docs/DEVELOPMENT_OPERATING_PROCESS.md",
+    "docs/DEVELOPMENT_WORK_LEDGER.md",
+    "docs/BUILD_STATUS.md",
+    "docs/PROJECT_HANDOVER_CURRENT.md",
+)
+REQUIRED_PROCESS_MARKERS = (
+    "inspect before answering or acting",
+    "source-of-truth hierarchy",
+    "dependency analysis and parallel execution",
+    "integration and final verification",
+    "safety and user authorization boundaries",
+    "session-start checklist",
+)
+REQUIRED_LEDGER_MARKERS = (
+    "acceptance criteria",
+    "dependencies",
+    "exact commit",
+    "tests and exact ci run ids",
+    "blocker and next safe action",
+)
+DISABLED_DEFAULTS = (
+    "NEXUS_HOSTED_WORKER_ENABLED=false",
+    "NEXUS_HOSTED_UPLOAD_ENABLED=false",
+    "NEXUS_TREND_WORKER_ENABLED=false",
+    "NEXUS_ACCOUNT_DELETION_WORKER_ENABLED=false",
+)
+
+
+def fail(message: str) -> None:
+    print(f"FAIL: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def main() -> None:
+    missing = [name for name in REQUIRED_FILES if not (ROOT / name).is_file()]
+    if missing:
+        fail("required governance documents missing: " + ", ".join(missing))
+
+    process = (ROOT / REQUIRED_FILES[0]).read_text(encoding="utf-8").lower()
+    ledger = (ROOT / REQUIRED_FILES[1]).read_text(encoding="utf-8").lower()
+    for marker in REQUIRED_PROCESS_MARKERS:
+        if marker not in process:
+            fail(f"operating process is missing required rule: {marker}")
+    for marker in REQUIRED_LEDGER_MARKERS:
+        if marker not in ledger:
+            fail(f"work ledger is missing required evidence field: {marker}")
+
+    draft = os.getenv("PR_DRAFT", "").strip().lower()
+    base_ref = os.getenv("PR_BASE_REF", "").strip()
+    head_ref = os.getenv("PR_HEAD_REF", "").strip()
+    if draft != "true":
+        fail("NEXUS pull requests must remain Draft until explicitly approved")
+    if base_ref != "integration/nexus-full-stack-20261127":
+        fail("unexpected PR base branch; expected integration/nexus-full-stack-20261127")
+    if not head_ref or head_ref in {"main", "master"}:
+        fail("development work must use a dedicated non-main branch")
+
+    tracked_env = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", ".env"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if tracked_env.returncode == 0:
+        fail(".env is tracked by Git; remove secrets from version control")
+
+    env_example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    for setting in DISABLED_DEFAULTS:
+        if setting not in env_example:
+            fail(f".env.example must keep {setting} disabled by default")
+    for setting in (
+        "NEXUS_HOSTED_WORKER_ENABLED: ${NEXUS_HOSTED_WORKER_ENABLED:-false}",
+        "NEXUS_HOSTED_UPLOAD_ENABLED: ${NEXUS_HOSTED_UPLOAD_ENABLED:-false}",
+        "NEXUS_TREND_WORKER_ENABLED: ${NEXUS_TREND_WORKER_ENABLED:-false}",
+        "NEXUS_ACCOUNT_DELETION_WORKER_ENABLED: ${NEXUS_ACCOUNT_DELETION_WORKER_ENABLED:-false}",
+    ):
+        if setting not in compose:
+            fail(f"Compose must keep {setting.split(':', 1)[0]} disabled by default")
+
+    print("PASS: NEXUS governance documents, Draft PR policy, secret hygiene, and worker safety defaults")
+
+
+if __name__ == "__main__":
+    main()
