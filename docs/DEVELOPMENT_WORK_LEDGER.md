@@ -1,6 +1,6 @@
 # NEXUS Development Work Ledger
 
-Last reconciled: 2026-11-28 13:07 UTC
+Last reconciled: 2026-11-28 13:08 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Integration PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`
@@ -11,7 +11,7 @@ PR base: `integration/nexus-full-stack-20261127`
 ## Current GitHub baseline
 
 - PR #11: Open / Draft / Unmerged.
-- Current PR head: `70c7e1c899510233d3e15cdce324d9249b2bb756`.
+- Current PR head after documentation reconciliation: `c56d2826469e78b83bf91a0c5a564c6604039ff7` (documentation-only commits after application code head `70c7e1c899510233d3e15cdce324d9249b2bb756`).
 - PR #11 remains Open / Draft / Unmerged; repository permission API reports admin/maintain/push access for the connected GitHub identity.
 - Exact-head UI/runtime run [#46147780841](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147780841) passed: **370 tests**, Docker Compose validation, Python compile, browser JS syntax, Playwright interaction smoke.
 - Exact-head Supabase run [#46147781018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147781018) passed: all **25 migrations** replayed from an empty isolated database, privileged ACL assertions passed, schema lint reported no errors.
