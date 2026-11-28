@@ -19,7 +19,7 @@ class HostedReviewUiContractTests(unittest.TestCase):
         self.assertIn('@app.post("/api/hosted/jobs/{job_id}/reject")', self.api)
 
     def test_rejection_requires_owner_admin_and_explicit_confirmation(self):
-        self.assertIn("反려 처리는 워크스페이스 소유자 또는 관리자만 할 수 있습니다.", self.ui)
+        self.assertIn("반려 처리는 워크스페이스 소유자 또는 관리자만 할 수 있습니다.", self.ui)
         self.assertIn("confirm('이 콘텐츠를 반려하시겠습니까?", self.ui)
         self.assertIn("if(!['owner','admin'].includes(active.member_role))", self.ui)
 
