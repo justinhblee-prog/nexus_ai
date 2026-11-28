@@ -1,6 +1,6 @@
 # NEXUS Development Work Ledger
 
-Last reconciled: 2026-11-28 13:40 UTC
+Last reconciled: 2026-11-28 13:50 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Integration PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`
@@ -15,7 +15,7 @@ PR base: `integration/nexus-full-stack-20261127`
 - Exact-head UI/runtime run [#46151338756](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46151338756) passed: **386 Python tests**, governance guard, Docker Compose validation, Python compilation, browser JavaScript syntax, Playwright browser interaction smoke, production Docker image build, and real offline MP4 render + QA integration.
 - Exact-head migration run [#46151338767](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46151338767) passed: all **26 repository migrations** replayed from an empty isolated Supabase database; privileged ACL operation assertions passed; schema lint reported no errors.
 - The governance guard now compares the checked-out PR source/merge parents against the GitHub event's exact base/head SHA. Both UI/runtime and migration workflows invoke it. Stale/canceled runs are not accepted as evidence.
-- Latest Vercel Preview remains READY at commit `38f817762e21e9766aa0745d7adb1ffdbacf6e83`; it predates the latest app-code commit `392d2ac...`. A Preview deployment attempt was rejected with HTTP 402 `api-deployments-free-per-day` and a 24-hour retry window. Do not retry before that window or upgrade/pay.
+- The stable branch alias `neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app` currently maps to READY deployment `dpl_9554tGLEHG9czoY4tQCJpahUqJAa`, commit `b265c0daba91c6bc0f1ae1b53a77dc1f1d64620f`. That deployment includes the current app-code commit `392d2ac...`; later PR commits are governance/docs/CI-only. An earlier manual Preview attempt returned HTTP 402, but the subsequent Git-linked Preview deployment succeeded, so the active branch alias is current and no new build is needed.
 - Vercel Preview environment variables for Google OAuth client ID/secret, OAuth redirect URI, hosted app URL, Supabase URL/publishable/secret keys, and token encryption key are present and scoped to this branch. The OAuth redirect URI and hosted app URL host both match the stable branch alias. Values were not exposed.
 - Vercel project Preview protection currently has SSO enabled for all non-custom domains and password protection enabled. This can intercept Preview session/OAuth callback routes; do not weaken protection without explicit authorization.
 - Live Supabase read-only state: **23/26 migrations** applied. Pending migrations are `20261128110000_nexus_multi_platform_social_accounts.sql`, `20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`, and `20261128130000_nexus_hosted_review_rejection_audit.sql`. No live migration was applied.
