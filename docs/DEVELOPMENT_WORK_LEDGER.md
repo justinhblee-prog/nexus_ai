@@ -1,6 +1,6 @@
 # NEXUS Development Work Ledger
 
-Last reconciled: 2026-11-28 13:08 UTC
+Last reconciled: 2026-11-28 13:14 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Integration PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`
@@ -11,10 +11,10 @@ PR base: `integration/nexus-full-stack-20261127`
 ## Current GitHub baseline
 
 - PR #11: Open / Draft / Unmerged.
-- Current PR head after documentation reconciliation: `c56d2826469e78b83bf91a0c5a564c6604039ff7` (documentation-only commits after application code head `70c7e1c899510233d3e15cdce324d9249b2bb756`).
+- Application safety-fix head: `70c7e1c899510233d3e15cdce324d9249b2bb756`; latest runtime configuration head: `4f411f01d180d7023c03d47532599486bdda4a42` (subsequent docs-only commits are recorded in Git history).
 - PR #11 remains Open / Draft / Unmerged; repository permission API reports admin/maintain/push access for the connected GitHub identity.
-- Exact-head UI/runtime run [#46147780841](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147780841) passed: **370 tests**, Docker Compose validation, Python compile, browser JS syntax, Playwright interaction smoke.
-- Exact-head Supabase run [#46147781018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147781018) passed: all **25 migrations** replayed from an empty isolated database, privileged ACL assertions passed, schema lint reported no errors.
+- Latest runtime/config head UI run [#46148482625](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148482625) passed: **371 tests**, Docker Compose validation, Python compile, browser JS syntax, Playwright interaction smoke.
+- Latest 25-migration isolated replay [#46148482699](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148482699) is running for the runtime/config head; the immediately preceding run [#46148443871](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148443871) passed the same 25 migrations, privileged ACL assertions, and schema lint. No migration files changed between those runs.
 - Latest Vercel Preview observed is READY at commit `bbbd3232948f1e8ee278e97dad8fabafb3960c7f` (`neural-network-dxegdab60-justinhblee-9540.vercel.app`); there is no deployment record for current PR head `70c7e1c...`. Do not claim the current worker fix is present in the Preview until an exact-head deployment is observed.
 - CI does not prove live OAuth, live hosted worker, private upload, Windows-device, or two-user tenant-isolation E2E.
 - Live Supabase migration history was not changed; this task only replayed migrations in isolated CI.
@@ -41,6 +41,7 @@ PR base: `integration/nexus-full-stack-20261127`
 - Correction: worker now leaves the lease unresolved once an upload request may have reached YouTube; before any new claim, the admin adapter invokes `quarantine_expired_shorts_uploads`. The migration moves expired `uploading` jobs without a persisted provider video ID to `failed`, records `upload.quarantined`, and disables automatic retry. Jobs with a persisted provider video ID can safely resume finalization without re-upload.
 - Changed paths: `hosted_upload_worker.py`, `supabase_admin.py`, `supabase/migrations/20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`, `tests/test_hosted_upload_worker.py`, `tests/test_supabase_admin.py`, `tests/test_upload_uncertain_quarantine_migration.py`.
 - Verification: exact-head UI/runtime run #46147780841 (370 tests + Playwright) and Supabase migration run #46147781018 (25 migration replay + ACL + lint) passed at `70c7e1c...`.
+- Additional configuration defect: Docker Compose had not forwarded the preferred opaque `NEXUS_SUPABASE_SECRET_KEY` to the local API and three hosted workers, even though the admin adapter supports it. The key is now forwarded to all five runtime services (local API, render, account deletion, upload, trend); legacy key fallback remains. Regression test added in `tests/test_account_deletion_compose.py`.
 - Live database migration and live YouTube upload were intentionally not performed.
 
 ## Parallel execution plan
