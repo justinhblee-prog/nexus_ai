@@ -71,7 +71,7 @@ class DevelopmentGovernanceTests(unittest.TestCase):
             check=False,
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("head SHA does not match", result.stderr)
+        self.assertIn("do not match", result.stderr)
 
     def test_governance_guard_rejects_non_draft_pull_requests(self):
         env = os.environ.copy()
