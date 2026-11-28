@@ -112,5 +112,53 @@ class HostedUploadWorkerTests(unittest.TestCase):
         admin.finish_shorts_upload.assert_called_once()
 
 
+    def test_uncertain_provider_response_does_not_requeue_for_duplicate_upload(self):
+        admin = Mock()
+        admin.claim_next_approved_shorts_job.return_value = JOB
+        admin.get_credential.return_value = {
+            "encrypted_refresh_token_hex": "aabb",
+            "encryption_key_version": "v1",
+        }
+        admin.download_storage_object.return_value = b"rendered-mp4"
+        config = Mock()
+        config.refresh_access_token.return_value = "fresh-access"
+        config.upload_private_video.return_value = {
+            "video_id": "video-uncertain",
+            "channel_id": "UC123",
+            "privacy_status": "private",
+        }
+        admin.record_shorts_upload_video_id.return_value = False
+
+        processed = process_one_upload(
+            admin, "upload-worker", oauth_config_factory=lambda: config,
+            decrypt_token=lambda ciphertext, version: "refresh-token",
+        )
+
+        self.assertTrue(processed)
+        config.upload_private_video.assert_called_once()
+        admin.record_shorts_upload_video_id.assert_called_once()
+        admin.finish_shorts_upload.assert_not_called()
+
+    def test_upload_timeout_does_not_requeue_potentially_created_video(self):
+        admin = Mock()
+        admin.claim_next_approved_shorts_job.return_value = JOB
+        admin.get_credential.return_value = {
+            "encrypted_refresh_token_hex": "aabb",
+            "encryption_key_version": "v1",
+        }
+        admin.download_storage_object.return_value = b"rendered-mp4"
+        config = Mock()
+        config.refresh_access_token.return_value = "fresh-access"
+        config.upload_private_video.side_effect = TimeoutError("response timed out")
+
+        processed = process_one_upload(
+            admin, "upload-worker", oauth_config_factory=lambda: config,
+            decrypt_token=lambda ciphertext, version: "refresh-token",
+        )
+
+        self.assertTrue(processed)
+        admin.finish_shorts_upload.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
