@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — BUILD STATUS
 
-기준일: 2026-11-28 13:07 UTC  
+기준일: 2026-11-28 13:15 UTC  
 저장소: `justinhblee-prog/nexus_ai`
 
 ## 현재 기준선 — 증거 기반 상태
@@ -10,9 +10,10 @@
 - 작업 브랜치: `feat/nexus-user-onboarding-web-oauth-20261127`
 - 통합 PR: [PR #11](https://github.com/justinhblee-prog/nexus_ai/pull/11) — **Draft / Open / Unmerged**.
 - 기준 코드 커밋(업로드 중복 방지 수정 포함): `70c7e1c899510233d3e15cdce324d9249b2bb756`. 이후 문서 정합성 갱신 커밋은 코드 동작을 변경하지 않음.
-- 최신 정확한 커밋 기준 [UI/runtime run #46147780841](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147780841) 성공 — **370 tests PASS**, Docker Compose validation, Python compilation, browser JavaScript syntax, Playwright interaction smoke.
-- 동일 커밋 기준 [Supabase migration run #46147781018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46147781018) 성공 — 빈 격리 DB에서 **25개 migration replay**, privileged ACL assertions 통과, `supabase db lint --fail-on error`에서 `No schema errors found`.
+- 업로드 worker 및 Compose key forwarding 수정 기준 [UI/runtime run #46148482625](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148482625) 성공 — **371 tests PASS**, Docker Compose validation, Python compilation, browser JavaScript syntax, Playwright interaction smoke.
+- [Supabase migration run #46148482699](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148482699)은 해당 기준선에서 실행 중이며, 직전 [run #46148443871](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46148443871)에서 동일한 25개 migration replay, privileged ACL assertions, schema lint가 성공했다. 두 run 사이 migration 파일 변경은 없다.
 - Vercel Preview에서 마지막으로 관측한 READY 배포는 commit `bbbd3232948f1e8ee278e97dad8fabafb3960c7f`, URL [Preview](https://neural-network-dxegdab60-justinhblee-9540.vercel.app/). 현재 코드 기준선 `70c7e1c...`에 대한 정확한 Preview 배포는 확인되지 않았으므로, 브랜치 별칭을 최신 코드라고 단정하지 않는다.
+- 추가 Compose 수정: local API와 hosted render/account-deletion/upload/trend worker 모두에 선호 방식인 `NEXUS_SUPABASE_SECRET_KEY`를 전달한다. 기존 legacy `NEXUS_SUPABASE_SERVICE_ROLE_KEY` fallback은 유지한다. exact UI/runtime CI에 Compose validation과 회귀 테스트가 포함됐다.
 - 이번 수정의 핵심: YouTube 업로드 요청 이후 결과/영상 ID 기록이 불확실하면 자동 재시도하지 않는다. 만료된 업로드 lease 중 provider video ID가 저장되지 않은 작업은 `upload.quarantined` 이벤트와 함께 `failed`로 격리한다. 이미 provider video ID가 저장된 작업은 재업로드 없이 완료 단계만 재개할 수 있다.
 - 새 migration은 격리 CI에서만 replay했다. **Live Supabase에 적용하지 않았다.**
 - CI/static Playwright는 실제 Google OAuth, 실제 승인된 YouTube 채널 업로드, Windows Docker/FFmpeg, 두 번째 실제 사용자에 대한 tenant-isolation E2E를 증명하지 않는다.
