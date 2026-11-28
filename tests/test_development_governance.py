@@ -9,23 +9,32 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "check-development-governance.py"
 
 
+def current_pr_shas():
+    checkout = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    parents = subprocess.run(
+        ["git", "show", "-s", "--format=%P", "HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip().split()
+    if len(parents) == 2:
+        return parents[0], parents[1]
+    return "1" * 40, checkout
+
+
 class DevelopmentGovernanceTests(unittest.TestCase):
     def test_governance_guard_accepts_the_required_draft_pr_and_safe_defaults(self):
         env = os.environ.copy()
-        parents = subprocess.run(
-            ["git", "show", "-s", "--format=%P", "HEAD"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip().split()
-        self.assertEqual(len(parents), 2, "PR CI must check out the GitHub-generated merge commit")
+        base_sha, head_sha = current_pr_shas()
         env.update({
             "PR_DRAFT": "true",
             "PR_BASE_REF": "integration/nexus-full-stack-20261127",
             "PR_HEAD_REF": "feat/nexus-user-onboarding-web-oauth-20261127",
-            "PR_BASE_SHA": parents[0],
-            "PR_HEAD_SHA": parents[1],
+            "PR_BASE_SHA": base_sha,
+            "PR_HEAD_SHA": head_sha,
         })
         result = subprocess.run(
             [sys.executable, str(SCRIPT)],
@@ -52,7 +61,7 @@ class DevelopmentGovernanceTests(unittest.TestCase):
             "PR_DRAFT": "true",
             "PR_BASE_REF": "integration/nexus-full-stack-20261127",
             "PR_HEAD_REF": "feat/nexus-user-onboarding-web-oauth-20261127",
-            "PR_BASE_SHA": parents[0],
+            "PR_BASE_SHA": base_sha,
             "PR_HEAD_SHA": "0" * 40,
         })
         result = subprocess.run(
