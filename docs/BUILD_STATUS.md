@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — BUILD STATUS
 
-기준일: 2026-11-28 13:37 UTC  
+기준일: 2026-11-28 13:40 UTC  
 저장소: `justinhblee-prog/nexus_ai`
 
 ## 현재 기준선 — 증거 기반 상태
@@ -12,7 +12,7 @@
 - 기준 코드 커밋(업로드 중복 방지 수정 포함): `70c7e1c899510233d3e15cdce324d9249b2bb756`. 이후 문서 정합성 갱신 커밋은 코드 동작을 변경하지 않음.
 - 현재 application/UI head [UI/runtime run #46150383099](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46150383099) 성공 — **385 tests PASS**, governance guard, Docker Compose validation, Python compilation, browser JavaScript syntax (including `workspace.html`), Playwright smoke.
 - 현재 migration set **26개**는 [Supabase migration run #46150163902](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46150163902)에서 빈 격리 DB replay, privileged ACL assertions, schema lint 모두 통과. 해당 검증 이후 현재 PR head까지 migration 파일 변경 없음.
-- Vercel Preview 마지막 READY 배포는 commit `38f817762e21e9766aa0745d7adb1ffdbacf6e83`, [Preview](https://neural-network-12vut9f9k-justinhblee-9540.vercel.app/). 이 배포는 현재 PR head보다 이전이며, 새 hosted Review reject API/UI와 `workspace.html` 템플릿 수정이 포함되지 않는다. 최신 브랜치 코드가 배포된 Preview라고 안내하지 않는다.
+- Vercel Preview 마지막 READY 배포는 commit `38f817762e21e9766aa0745d7adb1ffdbacf6e83`, [Preview](https://neural-network-12vut9f9k-justinhblee-9540.vercel.app/). 이 배포는 현재 PR head보다 이전이며 새 hosted Review reject API/UI와 `workspace.html` 템플릿 수정이 포함되지 않는다. 최신 Preview 생성을 한 차례 시도했으나 Vercel HTTP 402 `api-deployments-free-per-day` (24시간당 100회 초과)로 거부됐다. 무료 한도 초기화 전 재시도·플랜 업그레이드·결제는 하지 않는다.
 - 추가 Compose 수정: local API와 hosted render/account-deletion/upload/trend worker 모두에 선호 방식인 `NEXUS_SUPABASE_SECRET_KEY`를 전달한다. 기존 legacy `NEXUS_SUPABASE_SERVICE_ROLE_KEY` fallback은 유지한다. exact UI/runtime CI에 Compose validation과 회귀 테스트가 포함됐다.
 - 이번 수정의 핵심: YouTube 업로드 요청 이후 결과/영상 ID 기록이 불확실하면 자동 재시도하지 않는다. 만료된 업로드 lease 중 provider video ID가 저장되지 않은 작업은 `upload.quarantined` 이벤트와 함께 `failed`로 격리한다. 이미 provider video ID가 저장된 작업은 재업로드 없이 완료 단계만 재개할 수 있다.
 - 새 migration은 격리 CI에서만 replay했다. **Live Supabase에 적용하지 않았다.**
