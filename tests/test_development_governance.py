@@ -13,13 +13,18 @@ def current_pr_shas():
     checkout = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
     ).stdout.strip()
-    parents = subprocess.run(
-        ["git", "show", "-s", "--format=%P", "HEAD"],
+    commit_object = subprocess.run(
+        ["git", "cat-file", "-p", "HEAD"],
         cwd=ROOT,
         capture_output=True,
         text=True,
         check=True,
-    ).stdout.strip().split()
+    ).stdout
+    parents = [
+        line.split()[1]
+        for line in commit_object.splitlines()
+        if line.startswith("parent ") and len(line.split()) == 2
+    ]
     if len(parents) == 2:
         return parents[0], parents[1]
     return "1" * 40, checkout
