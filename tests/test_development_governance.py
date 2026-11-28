@@ -48,14 +48,7 @@ class DevelopmentGovernanceTests(unittest.TestCase):
         self.assertIn("PASS:", result.stdout)
 
     def test_governance_guard_rejects_a_stale_or_mismatched_head_sha(self):
-        parents = subprocess.run(
-            ["git", "show", "-s", "--format=%P", "HEAD"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip().split()
-        self.assertEqual(len(parents), 2, "PR CI must check out the GitHub-generated merge commit")
+        base_sha, head_sha = current_pr_shas()
         env = os.environ.copy()
         env.update({
             "PR_DRAFT": "true",
