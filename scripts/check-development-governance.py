@@ -43,6 +43,30 @@ def fail(message: str) -> None:
     raise SystemExit(1)
 
 
+def verify_pull_request_checkout() -> None:
+    expected_head = os.getenv("PR_HEAD_SHA", "").strip().lower()
+    expected_base = os.getenv("PR_BASE_SHA", "").strip().lower()
+    if not expected_head or not expected_base:
+        fail("PR head/base commit SHAs must be supplied by the GitHub pull_request event")
+
+    parents = subprocess.run(
+        ["git", "show", "-s", "--format=%P", "HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if parents.returncode != 0:
+        fail("could not inspect the checked-out pull request merge commit")
+    parent_shas = parents.stdout.strip().lower().split()
+    if len(parent_shas) != 2:
+        fail("pull_request CI must check out the GitHub-generated two-parent merge commit")
+    if parent_shas[0] != expected_base:
+        fail("CI checkout base SHA does not match the pull_request event base SHA")
+    if parent_shas[1] != expected_head:
+        fail("CI checkout head SHA does not match the pull_request event head SHA")
+
+
 def main() -> None:
     missing = [name for name in REQUIRED_FILES if not (ROOT / name).is_file()]
     if missing:
@@ -66,6 +90,8 @@ def main() -> None:
         fail("unexpected PR base branch; expected integration/nexus-full-stack-20261127")
     if not head_ref or head_ref in {"main", "master"}:
         fail("development work must use a dedicated non-main branch")
+
+    verify_pull_request_checkout()
 
     tracked_env = subprocess.run(
         ["git", "ls-files", "--error-unmatch", ".env"],
