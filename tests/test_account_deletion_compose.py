@@ -17,12 +17,14 @@ class AccountDeletionComposeTests(unittest.TestCase):
         self.assertIn("NEXUS_ACCOUNT_DELETION_ENABLED: ${NEXUS_ACCOUNT_DELETION_ENABLED:-false}", api_service)
 
 
-    def test_all_hosted_workers_receive_preferred_opaque_supabase_secret_key(self):
+    def test_all_runtime_services_receive_preferred_opaque_supabase_secret_key(self):
         source = COMPOSE.read_text(encoding="utf-8")
         for service in (
+            "shorts-center",
             "hosted-render-worker",
             "hosted-account-deletion-worker",
             "hosted-upload-worker",
+            "hosted-trend-worker",
         ):
             with self.subTest(service=service):
                 section = source.split(f"  {service}:", 1)[1].split("\n  hosted-", 1)[0]
