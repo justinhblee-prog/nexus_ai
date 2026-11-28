@@ -25,7 +25,7 @@ class AccountDeletionComposeTests(unittest.TestCase):
             "hosted-upload-worker",
         ):
             with self.subTest(service=service):
-                section = source.split(f"  {service}:", 1)[1].split("\\n  hosted-", 1)[0]
+                section = source.split(f"  {service}:", 1)[1].split("\n  hosted-", 1)[0]
                 self.assertIn("NEXUS_SUPABASE_SECRET_KEY: ${NEXUS_SUPABASE_SECRET_KEY:-}", section)
                 self.assertIn("NEXUS_SUPABASE_SERVICE_ROLE_KEY: ${NEXUS_SUPABASE_SERVICE_ROLE_KEY:-}", section)
 
