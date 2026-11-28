@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — BUILD STATUS
 
-기준일: 2026-11-28 13:18 UTC  
+기준일: 2026-11-28 13:24 UTC  
 저장소: `justinhblee-prog/nexus_ai`
 
 ## 현재 기준선 — 증거 기반 상태
@@ -31,27 +31,33 @@
 - Account-deletion flow is implemented but remains disabled by default; workers and public publishing remain disabled.
 - Full migration replay from an empty isolated local Supabase database and SQL lint pass. Historical ACS migrations are restored as version-matched source files; no migration history rewrite is required for the tested repository chain.
 
-### Historical live Supabase read-only snapshot — not rechecked in this session
+### Current live Supabase read-only verification — 2026-11-28 13:23 UTC
 
-아래 수치는 이전 읽기 전용 점검 시점의 스냅샷이다. 현재 live 상태로 간주하지 말고, 최신 migration/ACL 상태는 별도 읽기 전용 조회 후 갱신한다.
-
-- Live migration ledger: **23 of 24 repository migrations applied**. The sole pending live migration is `20261128110000_nexus_multi_platform_social_accounts.sql`; its SQL is included in the isolated 24-file CI replay but remains unapplied to live. Performance advisor reports no unindexed foreign keys; remaining unused-index findings are informational and indexes were not dropped.
-- Live row counts: **1 Auth user, 1 workspace, 1 workspace membership**; 0 Shorts channels, 0 Shorts jobs, 0 YouTube connections, 0 saved topics, 0 shared trend signals, and 0 trend scan records. No synthetic/test users or tenant data were created during this verification.
-- Health advisor: **0 findings**.
-- Security advisor: 11 INFO findings for private service-only tables with RLS/no client policies; 2 WARN findings for authenticated-callable SECURITY DEFINER application RPCs; 1 WARN because Supabase Auth leaked-password protection is disabled. Read-only ACL check confirms **0 existing public functions executable by `anon`**; the remaining function issue is future-object default ACL, not current function exposure.
-- Read-only function review confirms `transfer_workspace_ownership` checks `auth.uid()`, owner identity, new-owner admin membership, row locks, and exact membership update count. `is_account_deletion_tombstoned` rejects unauthenticated calls and scopes its lookup to `auth.uid()`. Do not revoke these RPCs without replacing their application call paths.
-- `anon` still has direct SELECT/INSERT/UPDATE/DELETE privileges on `storage.objects`; RLS is enabled, no anon object policy was observed in the previous policy audit, and the bucket is private. This remains defense-in-depth cleanup.
-- Public-schema default ACLs still include `anon` grants owned by `postgres` and `supabase_admin`, including table/sequence/function defaults. The hardened privileged script now removes all three default ACL classes for both owners plus existing `storage.objects` grants; isolated CI verified all resulting counts are zero. It remains unexecuted on live because the ordinary database role cannot perform the `supabase_admin` operations. No role elevation or credential retrieval was attempted.
+- Project `ai_studio` (`lmdhgqfqvfyymfrovaty`) is **ACTIVE_HEALTHY**, PostgreSQL 17.11, region `ap-northeast-2`, organization plan **Free**.
+- Live migration ledger: **23 of 25** repository migrations applied. Pending live migrations:
+  - `20261128110000_nexus_multi_platform_social_accounts.sql`
+  - `20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`
+  Both were replayed successfully in isolated CI; neither has been applied to live.
+- Live row counts: **1 Auth user, 1 workspace, 1 workspace membership**; 0 Shorts channels, 0 Shorts jobs, 0 YouTube connections, and 0 saved topics.
+- Current advisors:
+  - Security: 11 INFO findings for private service-only tables with RLS and no client policies; 2 WARN findings for authenticated-executable SECURITY DEFINER functions (`is_account_deletion_tombstoned`, `transfer_workspace_ownership`) that have intentional application call paths and auth checks; 1 WARN for leaked-password protection disabled.
+  - Performance: 35 INFO unused-index findings. No indexes were dropped.
+  - Health: **0 findings**.
+- Read-only Storage ACL check: `anon` has direct SELECT/INSERT/UPDATE/DELETE table privileges on `storage.objects`, but no `anon` policies were found. The inspected `acs-assets`, `acs-gallery`, `acs-outputs`, and `nexus-shorts` buckets are all private.
+- Read-only default-ACL check found **52 grants to anon** across `postgres` and `supabase_admin` owners in public/storage/graphql schemas. The repository's privileged hardening SQL has passed isolated CI but has not been executed on live. It requires secure administrator/superuser access; no role elevation or credential retrieval was attempted.
+- Supabase Auth leaked-password protection is disabled. The organization is on the Free plan; do not upgrade or describe this warning as remediated.
+- No synthetic users or test records were created. No live migration, live data mutation, hosted worker activation, account deletion, OAuth consent, or YouTube upload was performed.
 
 ### 남은 릴리스 게이트 — 코드 결함과 구분
 
-1. **Auth security setting:** Supabase Auth leaked-password protection is disabled. Current project is on the Free plan; Supabase documentation states this feature is available on Pro and above. Because paid plan upgrades are prohibited without approval and the current free-only policy remains in force, this setting cannot be enabled on the present plan. Do not upgrade or represent the warning as remediated. Revisit only if the plan policy changes. Reference: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
-2. **Privileged ACL cleanup:** run `supabase/operations/nexus_admin_anon_acl_hardening.sql` only through a secure administrator/superuser connection, then verify `storage.objects` anon privileges and `postgres`/`supabase_admin` public table, sequence, and function defaults are absent. Ordinary `postgres` session is insufficient. The isolated CI workflow #84 now passes all assertions; live cleanup remains pending administrator access.
-3. **Provider registration and OAuth E2E:** Google/TikTok/Meta/LinkedIn registration, app review, redirect alignment and real consent/refresh/revoke tests are deferred to the later single SNS registration session. Preview SSO/protection must remain enabled until a safe supported callback design is confirmed.
-4. **Tenant-isolation E2E:** requires a second real test account and owner-controlled test data; current live project has one user/workspace only. Do not create synthetic or persistent test users without authorization.
-5. **Private YouTube upload E2E:** requires an approved test channel and explicit human approval. Keep upload private; never public-publish automatically.
-6. **Windows local runtime:** Docker/FFmpeg startup, render, restart, backup and restore must be verified on the user's Windows machine; this environment has no direct local-machine access.
-7. **Hosted authenticated E2E:** CI/static Playwright and Preview route smoke do not prove real signup/session, two-tenant isolation, provider OAuth, hosted worker, or upload success.
+1. **Live migrations:** repository has 25 migrations while live has 23. The social-account model and upload-uncertainty quarantine migrations remain unapplied; apply neither without explicit authorization and a reviewed live recovery plan.
+2. **Auth security setting:** Supabase Auth leaked-password protection is disabled. Current project is on the Free plan; Supabase documentation states this feature is available on Pro and above. Because paid plan upgrades are prohibited without approval and the current free-only policy remains in force, this setting cannot be enabled on the present plan. Do not upgrade or represent the warning as remediated. Revisit only if the plan policy changes. Reference: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+3. **Privileged ACL cleanup:** run `supabase/operations/nexus_admin_anon_acl_hardening.sql` only through a secure administrator/superuser connection, then verify `storage.objects` anon privileges and `postgres`/`supabase_admin` public table, sequence, and function defaults are absent. Ordinary `postgres` session is insufficient. The isolated CI workflow #84 now passes all assertions; live cleanup remains pending administrator access.
+4. **Provider registration and OAuth E2E:** Google/TikTok/Meta/LinkedIn registration, app review, redirect alignment and real consent/refresh/revoke tests are deferred to the later single SNS registration session. Preview SSO/protection must remain enabled until a safe supported callback design is confirmed.
+5. **Tenant-isolation E2E:** requires a second real test account and owner-controlled test data; current live project has one user/workspace only. Do not create synthetic or persistent test users without authorization.
+6. **Private YouTube upload E2E:** requires an approved test channel and explicit human approval. Keep upload private; never public-publish automatically.
+7. **Windows local runtime:** Docker/FFmpeg startup, render, restart, backup and restore must be verified on the user's Windows machine; this environment has no direct local-machine access.
+8. **Hosted authenticated E2E:** CI/static Playwright and Preview route smoke do not prove real signup/session, two-tenant isolation, provider OAuth, hosted worker, or upload success.
 
 ### 안전 경계
 
