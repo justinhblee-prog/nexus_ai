@@ -1,6 +1,6 @@
 # NEXUS Development Work Ledger
 
-Last reconciled: 2026-11-28 13:37 UTC
+Last reconciled: 2026-11-28 13:40 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Integration PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`
@@ -33,7 +33,8 @@ PR base: `integration/nexus-full-stack-20261127`
 | ID-001 | OAuth lifecycle and account/workspace security | IMPLEMENTED_UNVERIFIED | Verify live consent/refresh/revoke, disconnect, account deletion safeguards, two-user tenant isolation | Authorized provider consent and second test account |
 | ANA-001 | Hosted Analytics and Discovery data | IMPLEMENTED_UNVERIFIED | Verify real authorized provider metrics, missing/scope/reauth states, trend freshness/provenance, tenant boundaries | Authorized OAuth scopes and provider data |
 | OPS-001 | Hosted workers, scheduler, operational observability | IMPLEMENTED_UNVERIFIED | Verify worker activation controls, health/leases/retries, logs/metrics, restart/recovery under approved environment | Worker deployment environment |
-| UX-001 | Seven-area workspace UI and responsive layouts | IMPLEMENTED_UNVERIFIED | Verify latest branch code in current Preview and desktop/mobile real-browser behavior | Vercel Preview quota availability |
+| UX-001 | Seven-area workspace UI and responsive layouts | IMPLEMENTED_UNVERIFIED | Hosted Review reject UI and workspace template repair pass syntax/contract CI; current Preview is stale and desktop/mobile real-browser behavior remains pending | Vercel Preview quota reset |
+| DEPLOY-001 | Current PR Preview deployment | BLOCKED | Current PR head `392d2ac` has no Vercel deployment. API returns `api-deployments-free-per-day`, retry after 24h; keep Free plan and do not upgrade | Vercel Hobby daily deployment API quota reset |
 | DB-ACL-001 | Live Supabase anonymous ACL hardening | BLOCKED | Remove direct anon storage.objects grants and default ACL grants; read-only checks confirm 52 anon default grants remain and privileged cleanup needs secure administrator access | Secure admin/superuser access and explicit live-change approval |
 | DB-MIG-001 | Apply pending live migrations | BLOCKED | Live database has 23/26 migrations; three pending migrations are CI-validated but not applied. Apply only after explicit approval and live recovery review | Explicit live migration approval |
 | LOCAL-001 | Windows local runtime and recovery | BLOCKED | User-device Docker/FFmpeg startup, render, restart, backup and restore; this environment cannot operate local Windows host | User's local machine access |
@@ -46,7 +47,8 @@ PR base: `integration/nexus-full-stack-20261127`
 - Hosted review gap: the hosted UI had no reject action or endpoint. Added owner/admin-only conditional reject route, a confirmation-gated Review button, and an AFTER UPDATE audit trigger that atomically records `review.approved`/`review.rejected` with actor and state. The new migration is isolated-CI verified; live rollout remains pending.
 - Hosted workspace script was malformed: a multiline HTML assignment used a single-quoted string, and `render()` redeclared `const an`. Converted the shell to a template literal and removed the duplicate declaration; `workspace.html` is now included in Node syntax validation.
 - Changed paths: `hosted_upload_worker.py`, `supabase_admin.py`, `supabase/migrations/20261128120000_nexus_upload_uncertain_outcome_quarantine.sql`, `tests/test_hosted_upload_worker.py`, `tests/test_supabase_admin.py`, `tests/test_upload_uncertain_quarantine_migration.py`.
-- Verification: current UI/runtime run #46150383099 (385 tests + Playwright) passed at `392d2ac...`; current 26-migration replay + ACL + lint passed in #46150163902. No live provider or device E2E was performed.
+- Verification: current UI/runtime run #46150383099 (385 tests + Playwright) passed at `392d2ac...`; exact current 26-migration replay + ACL + lint passed in #46150383085. No live provider or device E2E was performed.
+- Preview deployment attempt: Vercel returned HTTP 402 `api-deployments-free-per-day`, retry after 24 hours. No further attempt, plan upgrade, or payment was made.
 - Additional configuration defect: Docker Compose had not forwarded the preferred opaque `NEXUS_SUPABASE_SECRET_KEY` to the local API and three hosted workers, even though the admin adapter supports it. The key is now forwarded to all five runtime services (local API, render, account deletion, upload, trend); legacy key fallback remains. Regression test added in `tests/test_account_deletion_compose.py`.
 - Governance enforcement: `scripts/check-development-governance.py` now runs in PR CI and fails closed if required operating/ledger documents are missing, PR is not Draft, base/head branch violates the project rule, `.env` is tracked, or worker defaults are enabled. The negative non-Draft test and full governance check passed in run #46149236403.
 - Live database migration and live YouTube upload were intentionally not performed.
