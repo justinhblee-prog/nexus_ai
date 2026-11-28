@@ -48,6 +48,22 @@ def verify_pull_request_checkout() -> None:
     expected_base = os.getenv("PR_BASE_SHA", "").strip().lower()
     if not expected_head or not expected_base:
         fail("PR head/base commit SHAs must be supplied by the GitHub pull_request event")
+    for label, sha in (("head", expected_head), ("base", expected_base)):
+        if len(sha) != 40 or any(char not in "0123456789abcdef" for char in sha):
+            fail(f"PR {label} SHA from the GitHub event is malformed")
+
+    checkout = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if checkout.returncode != 0:
+        fail("could not inspect the checked-out pull request commit")
+    if checkout.stdout.strip().lower() == expected_head:
+        # actions/checkout can check out the PR head directly for same-repository PRs.
+        return
 
     parents = subprocess.run(
         ["git", "show", "-s", "--format=%P", "HEAD"],
@@ -60,11 +76,9 @@ def verify_pull_request_checkout() -> None:
         fail("could not inspect the checked-out pull request merge commit")
     parent_shas = parents.stdout.strip().lower().split()
     if len(parent_shas) != 2:
-        fail("pull_request CI must check out the GitHub-generated two-parent merge commit")
-    if parent_shas[0] != expected_base:
-        fail("CI checkout base SHA does not match the pull_request event base SHA")
-    if parent_shas[1] != expected_head:
-        fail("CI checkout head SHA does not match the pull_request event head SHA")
+        fail("CI checkout is neither the exact PR head nor a two-parent GitHub merge commit")
+    if parent_shas[0] != expected_base or parent_shas[1] != expected_head:
+        fail("CI checkout merge parents do not match the pull_request event base/head SHAs")
 
 
 def main() -> None:
