@@ -8,6 +8,7 @@ from gtts import gTTS
 from PIL import Image, ImageDraw, ImageFont
 from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
 from procedural_visuals import create_procedural_background
+from video_encoding import write_video_with_fallback
 
 VOICE_PROFILES = {
     "Future Leak": ("ko-KR-InJoonNeural", "+12%", "+2Hz"),
