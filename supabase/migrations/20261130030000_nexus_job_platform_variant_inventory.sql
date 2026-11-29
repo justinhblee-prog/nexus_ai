@@ -30,20 +30,11 @@ CREATE INDEX shorts_job_platform_variants_job_idx
   ON public.shorts_job_platform_variants(workspace_id, job_id, status);
 
 ALTER TABLE public.shorts_job_platform_variants ENABLE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE ON public.shorts_job_platform_variants TO authenticated;
+GRANT SELECT ON public.shorts_job_platform_variants TO authenticated;
 
 CREATE POLICY shorts_job_platform_variants_member_read
   ON public.shorts_job_platform_variants FOR SELECT TO authenticated
   USING ((SELECT private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor','viewer'])));
-
-CREATE POLICY shorts_job_platform_variants_editor_insert
-  ON public.shorts_job_platform_variants FOR INSERT TO authenticated
-  WITH CHECK ((SELECT private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor'])));
-
-CREATE POLICY shorts_job_platform_variants_editor_update
-  ON public.shorts_job_platform_variants FOR UPDATE TO authenticated
-  USING ((SELECT private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor'])))
-  WITH CHECK ((SELECT private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor'])));
 
 CREATE OR REPLACE FUNCTION public.create_hosted_shorts_job(
   p_workspace_id text,
@@ -55,7 +46,7 @@ CREATE OR REPLACE FUNCTION public.create_hosted_shorts_job(
 )
 RETURNS jsonb
 LANGUAGE plpgsql
-SECURITY INVOKER
+SECURITY DEFINER
 SET search_path = ''
 AS $function$
 DECLARE
