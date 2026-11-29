@@ -855,7 +855,7 @@ class SignedSessionTests(unittest.TestCase):
             {"job_id": "job-3", "output_storage_key": "private/job-3.mp4"},
         ]
         with patch.object(self.api, "SupabaseRestClient") as client_type:
-            client_type.return_value.select.return_value = rows
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], rows]
             result = self.api.hosted_workspace_jobs(workspace_id, request, limit=2, offset=4)
         params = client_type.return_value.select.call_args.args[1]
         self.assertEqual(params["workspace_id"], f"eq.{workspace_id}")
@@ -874,7 +874,7 @@ class SignedSessionTests(unittest.TestCase):
             hosted_access_token="verified.user.jwt",
         ))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
-            client_type.return_value.select.return_value = [{"job_id": "job-1", "output_storage_key": None}]
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], [{"job_id": "job-1", "output_storage_key": None}]]
             result = self.api.hosted_workspace_jobs(
                 "wsp_11111111-1111-4111-8111-111111111111", request, limit=50, offset=0
             )
@@ -890,7 +890,7 @@ class SignedSessionTests(unittest.TestCase):
         ))
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         with patch.object(self.api, "SupabaseRestClient") as client_type:
-            client_type.return_value.select.return_value = [{"topic_id": "22222222-2222-4222-8222-222222222222", "topic": "AI"}]
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], [{"topic_id": "22222222-2222-4222-8222-222222222222", "topic": "AI"}]]
             result = self.api.hosted_topic_queue_list(workspace_id, request)
         params = client_type.return_value.select.call_args.args[1]
         self.assertEqual(client_type.return_value.select.call_args.args[0], "shorts_topic_queue")
@@ -909,6 +909,7 @@ class SignedSessionTests(unittest.TestCase):
             region="KR", source_name="Example", source_url="https://example.test/story",
         )
         with patch.object(self.api, "SupabaseRestClient") as client_type:
+            client_type.return_value.select.return_value = [{"role": "owner"}]
             client_type.return_value.insert.return_value = [{"topic_id": "33333333-3333-4333-8333-333333333333", "topic": "AI workflow"}]
             result = self.api.hosted_topic_queue_add(
                 "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", req, request
@@ -976,6 +977,7 @@ class SignedSessionTests(unittest.TestCase):
         ))
         req = self.api.HostedTopicQueueCreateReq(topic="AI workflow")
         with patch.object(self.api, "SupabaseRestClient") as client_type:
+            client_type.return_value.select.return_value = [{"role": "owner"}]
             client_type.return_value.insert.side_effect = self.api.SupabaseRestError(409, "Workspace data conflicts with an existing record")
             with self.assertRaises(self.api.HTTPException) as raised:
                 self.api.hosted_topic_queue_add(
