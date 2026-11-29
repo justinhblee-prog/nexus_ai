@@ -442,8 +442,20 @@ try {
     throw new Error("Operations worker status does not fit the mobile workspace: " + JSON.stringify(mobileOperations));
   }
   await page.screenshot({ path: "artifacts/nexus-operations-mobile.png", fullPage: true });
-  await page.locator('[data-view="dashboard"]').click();
-  await page.screenshot({ path: "artifacts/nexus-dashboard-mobile.png", fullPage: true });
+  await page.locator("#header-layout").selectOption("intelligence");
+  await page.waitForFunction(() => document.documentElement.dataset.layout === "intelligence");
+  for (const view of ["dashboard", "discovery", "studio", "review", "publishing", "analytics", "settings"]) {
+    await page.locator('[data-view="' + view + '"]').click();
+    const mobileView = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      content: document.querySelector(".main")?.scrollWidth || 0
+    }));
+    if (mobileView.document > mobileView.viewport + 2 || mobileView.content > mobileView.viewport + 2) {
+      throw new Error("NEXUS " + view + " view has horizontal overflow on mobile: " + JSON.stringify(mobileView));
+    }
+    await page.screenshot({ path: "artifacts/nexus-" + view + "-mobile.png", fullPage: true });
+  }
   await page.setViewportSize({ width: 1365, height: 900 });
   await page.locator("#header-layout").selectOption("intelligence");
   await page.locator('[data-view="analytics"]').click();
@@ -504,6 +516,7 @@ try {
     desktopViewScreenshots: 8,
     mobileDashboardScreenshot: "captured",
     mobileOperationsWorkerStatus: "passed",
+    mobileAllViewsNoOverflow: "passed",
     navigationScrollToTop: "passed",
     fourLayoutThemesAndMobileWidth: "passed",
     explicitAnalyticsRefresh: "passed",
