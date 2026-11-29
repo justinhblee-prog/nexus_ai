@@ -32,7 +32,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(':root[data-layout="global"] .app{grid-template-columns:88px minmax(0,1fr)}', self.html)
         self.assertIn(':root[data-layout="operations"] .top{position:sticky', self.html)
         self.assertIn(':root[data-layout="intelligence"] #dashboard-main{grid-template-columns:minmax(0,1.6fr)', self.html)
-        self.assertIn('A/B/C/D별 독립 팔레트', self.html)
+        self.assertIn('메인 레이아웃', self.html)
+        self.assertIn('시각 테마', self.html)
 
     def test_preferences_load_and_save_through_authenticated_workspace_api(self):
         self.assertIn("async function loadWorkspaceSettings()", self.html)
@@ -58,6 +59,33 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_user_jwt_rest_allowlist_includes_only_public_preferences_table(self):
         self.assertIn('"workspace_preferences"', self.rest)
         self.assertNotIn('"private.workspace_preferences"', self.rest)
+
+
+    def test_four_awesome_design_md_visual_themes_are_selectable_and_distinct(self):
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('data-visual-theme="' + theme + '"', self.html)
+            self.assertIn(':root[data-theme="' + theme + '"]{', self.html)
+        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", self.html)
+        self.assertIn("document.querySelectorAll('[data-visual-theme]')", self.html)
+        self.assertIn("await persistWorkspaceSettings()", self.html)
+
+    def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
+        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
+        self.assertIn("themeNameFromStored", self.html)
+        self.assertIn("body:JSON.stringify({...settings,theme:themeStorageMap[settings.theme]||'navy'})", self.html)
+        self.assertIn('theme:themeNameFromStored(result.settings.theme)', self.html)
+        self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
+
+    def test_visual_theme_accent_defaults_follow_the_selected_reference(self):
+        for value in ("#1ed760", "#e60023", "#c9ccd1", "#0066cc"):
+            self.assertIn(value, self.html)
+        self.assertIn("settings.accent=themeAccentMap[next]", self.html)
+        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent)", self.html)
+
+    def test_theme_picker_is_responsive_and_accessible(self):
+        self.assertIn('aria-pressed="false"', self.html)
+        self.assertIn("@media(max-width:680px){.visual-theme-options{grid-template-columns:1fr}", self.html)
+        self.assertIn(".visual-theme-choice:hover,.visual-theme-choice[aria-pressed=\"true\"]", self.html)
 
 
 if __name__ == "__main__":
