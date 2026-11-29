@@ -237,6 +237,15 @@ quarantine_state="$("${psql_base[@]}" --command "
   WHERE j.workspace_id='$workspace_id' AND j.job_id='$job_quarantine';
 ")"
 test "$quarantine_state" = "failed|failed|upload_outcome_unknown_manual_reconciliation_required"
+# An ambiguous provider outcome still consumes today's quota even though
+# the job is quarantined; otherwise another upload could exceed the real cap.
+ambiguous_cap_count="$("${psql_base[@]}" --command "
+  BEGIN;
+  SELECT set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
+  SELECT count(*) FROM public.claim_next_approved_shorts_job('ambiguous-cap-check', 600, 2, 2);
+  COMMIT;
+")"
+test "$ambiguous_cap_count" = "0"
 # The quarantined outcome reserves today's cap because the provider may have
 # accepted the request. Backdate this synthetic fixture only so the independent
 # cross-queue cap test below starts with one published and one active reservation.
