@@ -65,6 +65,7 @@ let createdTopicCalls = 0;
 let approvedJobCalls = 0;
 let rejectedJobCalls = 0;
 let savedPreferences = null;
+let preferencesWriteCalls = 0;
 const reviewJobs = [
   { job_id: "55555555-5555-4555-8555-555555555555", title: "Approval fixture", topic: "Approval fixture", stage: "review_pending", approval_status: "pending", created_at: "2026-11-29T08:00:00Z" },
   { job_id: "66666666-6666-4666-8666-666666666666", title: "Rejection fixture", topic: "Rejection fixture", stage: "review_pending", approval_status: "pending", created_at: "2026-11-29T08:01:00Z" }
@@ -122,6 +123,7 @@ try {
     }
     if (path.endsWith("/preferences")) {
       if (request.method === "PUT") {
+        preferencesWriteCalls += 1;
         savedPreferences = request.postDataJSON();
         return json({ configured: true, settings: savedPreferences });
       }
@@ -252,10 +254,17 @@ try {
   await page.locator("#chart-style").selectOption("compact");
   await page.locator("#save-settings").click();
   await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("계정과 워크스페이스에 저장"));
-  if (savedPreferences?.accent !== "#123abc" || savedPreferences?.density !== "compact" ||
-      savedPreferences?.card !== "glass" || savedPreferences?.font !== "system" ||
-      savedPreferences?.chart !== "compact") {
-    throw new Error("Workspace appearance preferences were not persisted through the server API");
+  const expectedPreferences = await page.evaluate(() => ({
+    accent: document.querySelector("#accent-color")?.value,
+    density: document.querySelector("#density")?.value,
+    card: document.querySelector("#card-style")?.value,
+    font: document.querySelector("#font-family")?.value,
+    chart: document.querySelector("#chart-style")?.value
+  }));
+  if (preferencesWriteCalls !== 1 || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent?.toLowerCase() ||
+      savedPreferences?.density !== expectedPreferences.density || savedPreferences?.card !== expectedPreferences.card ||
+      savedPreferences?.font !== expectedPreferences.font || savedPreferences?.chart !== expectedPreferences.chart) {
+    throw new Error("Workspace preferences did not persist as selected: " + JSON.stringify({ preferencesWriteCalls, savedPreferences, expectedPreferences }));
   }
 
   // Create a Shorts job and a saved topic through the real UI forms (mocked API).
