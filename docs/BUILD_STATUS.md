@@ -314,3 +314,13 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - UI/runtime [#46307900077](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307900077): **SUCCESS** — 512 Python regression tests, browser interactions, Docker image build, and real MP4 render/inspection passed.
 - Isolated Supabase [#46307899994](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307899994): **SUCCESS** — migration replay, PKCE concurrency, workspace RLS, platform variant inventory/RLS, atomic review RPC, scheduled-upload recovery, privileged ACL validation, and DB lint passed.
 - No live database migration, worker activation, actual upload/publishing, Production deployment, paid service, merge, or main write. PR #11 remains Draft/Open/Unmerged.
+
+
+### Daily hybrid batch safeguards and local Ollama API wiring — 2026-11-30
+
+- Tightened production-batch request validation and the atomic batch RPC to enforce at least 30 platform outputs per batch and at least 5 outputs per selected platform. The declared plan, master-job count, variant count, and per-platform allocation must reconcile inside the database transaction.
+- Found a runtime wiring defect: `/production-batches/auto` executes in the `shorts-center` API container, but the Ollama environment had only been passed to the separate render-worker container. Added `NEXUS_OLLAMA_BASE_URL`, `NEXUS_OLLAMA_MODEL`, and `NEXUS_OLLAMA_TIMEOUT_SECONDS` to the API container environment.
+- Added a regression test asserting all three Ollama settings are passed to the API service.
+- Exact code/test head `89c97d179f28c58c6213c24a5098a69b62fad16b`: UI/runtime [#46313264710](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46313264710) **SUCCESS** — Docker Compose validation, Python regression suite, Playwright browser interactions, production Docker image, and real MP4 render/inspection.
+- Isolated Supabase [#46313264719](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46313264719) **SUCCESS** — full migration replay, PKCE concurrency, workspace RLS isolation, atomic batch/variant RPC checks, scheduled-upload recovery, privileged ACL checks, and database lint.
+- These are CI/isolated-environment results only. The user's Windows API/Ollama connectivity, generation quality/latency, hosted worker execution, and actual 30-output daily throughput remain unverified. No live migration, worker activation, upload/publishing, Production deployment, paid service, or merge was performed. PR #11 remains Draft/Open/Unmerged.
