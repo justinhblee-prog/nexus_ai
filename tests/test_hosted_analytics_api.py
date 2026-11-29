@@ -110,6 +110,7 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         render = self.workspace[render_start:render_end]
         self.assertIn('an.views', render)
         self.assertIn('an.watch_minutes', render)
+        self.assertIn("['구독자 수',fmt(an.subscriber_count)]", render)
         self.assertIn('analytics-status', render)
         self.assertIn('analytics-channels', render)
 
