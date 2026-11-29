@@ -129,6 +129,7 @@ class HostedWorkerTests(unittest.TestCase):
             "platform_id": "youtube",
             "locale": "en-US",
         }]
+        admin.get_channel_platform.return_value = "youtube"
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
         admin.create_asset.side_effect = [
             [{"asset_id": "master-asset"}],
@@ -173,6 +174,75 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertTrue(update_payload["metadata"]["requires_human_review"])
         self.assertEqual(admin.finish_shorts_job.call_args.args[2], True)
 
+    def test_cross_platform_variant_requires_local_creative_rewrite_and_renders_new_script(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.list_job_platform_variants.return_value = [{
+            "variant_id": "55555555-5555-4555-8555-555555555555",
+            "platform_id": "tiktok",
+            "locale": "ko-KR",
+        }]
+        admin.get_channel_platform.return_value = "youtube"
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.side_effect = [
+            [{"asset_id": "master-asset"}],
+            [{"asset_id": "variant-asset"}],
+        ]
+        admin.update_job_platform_variant.return_value = [{"variant_id": "variant-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"m" * 2048)
+            master_path = handle.name
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"a" * 2048)
+            adapted_path = handle.name
+        renderer = Mock(side_effect=[
+            (master_path, "Master title", "M" * 220),
+            (adapted_path, "Adapted title", "A" * 220),
+        ])
+        validator = Mock(return_value={
+            "ok": True, "errors": [], "checks": {"platform_dimensions": True},
+            "metadata": {"width": 1080, "height": 1920},
+        })
+        adaptation = {
+            "title": "Adapted title",
+            "hook": "A new hook for TikTok",
+            "script": "A" * 220,
+            "cta": "Save this for later",
+            "transformation_summary": "New hook, faster pacing, and a distinct ending.",
+            "platform_id": "tiktok",
+            "target_locale": "ko-KR",
+            "source_script_sha256": "a" * 64,
+            "transformation_type": "creative_rewrite_hook_pacing_structure",
+            "requires_human_review": True,
+        }
+
+        def render_variant(source, output, platform_id):
+            self.assertEqual(source, adapted_path)
+            with open(output, "wb") as handle:
+                handle.write(b"v" * 2048)
+            return {
+                "platform_id": platform_id, "width": 1080, "height": 1920,
+                "video_codec": "h264", "audio_codec": "aac",
+            }
+
+        try:
+            with patch("local_ollama.adapt_short_content_for_platform", return_value=adaptation) as adapt, \\
+                 patch("platform_adaptation.render_platform_variant", side_effect=render_variant):
+                processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
+        finally:
+            for path in (master_path, adapted_path):
+                if os.path.exists(path):
+                    os.remove(path)
+        self.assertTrue(processed)
+        adapt.assert_called_once()
+        self.assertEqual(renderer.call_count, 2)
+        self.assertEqual(renderer.call_args.kwargs["script_override"], "A" * 220)
+        metadata = admin.update_job_platform_variant.call_args.args[3]["metadata"]
+        self.assertEqual(metadata["creative_adaptation"]["transformation_type"], "creative_rewrite_hook_pacing_structure")
+        self.assertTrue(metadata["lineage"]["is_creatively_distinct"])
+        self.assertEqual(metadata["content"]["title"], "Adapted title")
+
     def test_failed_platform_variant_is_isolated_from_master_review(self):
         admin = Mock()
         admin.claim_next_shorts_job.return_value = JOB
@@ -180,6 +250,7 @@ class HostedWorkerTests(unittest.TestCase):
             "variant_id": "55555555-5555-4555-8555-555555555555",
             "platform_id": "tiktok",
         }]
+        admin.get_channel_platform.return_value = "tiktok"
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
         admin.create_asset.return_value = [{"asset_id": "master-asset"}]
         admin.update_job_platform_variant.return_value = [{"variant_id": "variant-1"}]
