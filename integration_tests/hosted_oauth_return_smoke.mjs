@@ -384,6 +384,31 @@ try {
       }
     }
   }
+  // Capture and verify all four real hosted workspace layout treatments on desktop.
+  const desktopThemeSnapshots = new Map();
+  for (const layout of ["intelligence", "creator", "global", "operations"]) {
+    await page.locator("#header-layout").selectOption(layout);
+    await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
+    await page.locator('[data-view="dashboard"]').click();
+    const visualProfile = await page.evaluate(() => ({
+      background: getComputedStyle(document.body).backgroundColor,
+      shellColumns: getComputedStyle(document.querySelector(".app")).gridTemplateColumns,
+      sidebarPosition: getComputedStyle(document.querySelector(".sidebar")).position,
+      navDirection: getComputedStyle(document.querySelector(".nav")).flexDirection
+    }));
+    if (!visualProfile.background || !visualProfile.shellColumns ||
+        visualProfile.shellColumns === "none") {
+      throw new Error("Workspace layout did not apply a complete visual profile: " + layout);
+    }
+    desktopThemeSnapshots.set(layout, visualProfile);
+    await page.screenshot({ path: "artifacts/nexus-theme-" + layout + "-desktop.png", fullPage: true });
+  }
+  if (new Set([...desktopThemeSnapshots.values()].map(value => value.background)).size !== 4 ||
+      new Set([...desktopThemeSnapshots.values()].map(value => value.shellColumns)).size !== 4) {
+    throw new Error("All four NEXUS layouts must produce distinct desktop palettes and shell geometry: " +
+      JSON.stringify(Object.fromEntries(desktopThemeSnapshots)));
+  }
+
   await page.evaluate(() => {
     window.scrollTo(0, 500);
     const main = document.querySelector(".main");
