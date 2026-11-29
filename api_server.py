@@ -1,6 +1,7 @@
 import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
 from datetime import date, datetime, timezone, timedelta
 from uuid import UUID
+from urllib.parse import urlparse
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -118,6 +119,27 @@ async def enforce_local_origin_and_session(request, call_next):
     if request.method not in ("GET", "HEAD", "OPTIONS") and origin and origin not in ALLOWED_UI_ORIGINS and origin != request_origin:
         return JSONResponse(status_code=403, content={"detail": "Cross-origin mutation rejected"})
     path = request.url.path
+    # Supabase browser sessions use origin-scoped sessionStorage. Always move
+    # hosted UI traffic to the configured canonical origin before loading the
+    # page, so a Google OAuth callback cannot return to a different host and
+    # appear to have lost the initiating login session.
+    if is_hosted_auth_enabled() and request.method in ("GET", "HEAD") and not path.startswith("/api/"):
+        canonical_app_url = os.getenv("NEXUS_HOSTED_APP_URL", "").strip().rstrip("/")
+        canonical = urlparse(canonical_app_url)
+        canonical_host = (canonical.hostname or "").lower()
+        request_host = (request.url.hostname or "").lower()
+        if (
+            canonical.scheme == "https"
+            and canonical_host
+            and not canonical.path
+            and not canonical.query
+            and not canonical.fragment
+            and request_host != canonical_host
+        ):
+            target = f"{canonical_app_url}{path}"
+            if request.url.query:
+                target += f"?{request.url.query}"
+            return RedirectResponse(url=target, status_code=307)
     if is_hosted_auth_enabled():
         if path in {"/api/hosted/auth-config", "/api/session/status"} and request.method == "GET":
             return await call_next(request)
