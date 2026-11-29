@@ -269,7 +269,7 @@ This section is authoritative over older narrative entries in this ledger and PR
 - TENANT-001 is now verified for database RLS using synthetic isolated identities. Existing live user/workspace data was not touched. OAUTH-001 remains unverified only for the actual authenticated Google provider refresh and saved-snapshot round-trip; current Preview is on an older source head and Vercel Free build-rate limit prevents a new deployment.
 
 
-### Documentation reconciliation and exact-head CI — 2026-11-29 22:30 KST
+### Documentation reconciliation and exact-head CI — 2026-11-29 20:00 KST
 
 - PR #11 current source head before this ledger note: `f07d63f1f5c85ca30fbb6cb41f111e467f3b8b03`; branch remains `feat/nexus-user-onboarding-web-oauth-20261127`, Draft/Open/Unmerged.
 - Reconciled `docs/BUILD_STATUS.md` to remove contradictory historical status snapshots and make the latest validated implementation head and remaining live-environment blockers explicit.
