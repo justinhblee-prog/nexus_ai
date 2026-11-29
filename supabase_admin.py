@@ -171,6 +171,28 @@ class SupabaseAdminRestClient:
             prefer="resolution=merge-duplicates,return=representation",
         ) or []
 
+    def save_analytics_snapshot(self, workspace_id, channel_id, metrics, period="month"):
+        """Persist provider-fetched metrics for a workspace channel without exposing service credentials."""
+        workspace = str(workspace_id or "")
+        channel = str(channel_id or "")
+        if not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", workspace):
+            raise ValueError("Analytics workspace ID is invalid")
+        if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", channel):
+            raise ValueError("Analytics channel ID is invalid")
+        if period not in {"day", "week", "month"} or not isinstance(metrics, dict):
+            raise ValueError("Analytics snapshot payload is invalid")
+        return self._call(
+            "POST",
+            "shorts_analytics_snapshots",
+            payload={
+                "workspace_id": workspace,
+                "channel_id": channel,
+                "period": period,
+                "metrics": metrics,
+            },
+            prefer="return=minimal",
+        )
+
     def upsert_public_trend_signals(self, rows):
         if not isinstance(rows, list) or not rows:
             return []
