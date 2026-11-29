@@ -93,6 +93,29 @@ class HostedUploadWorkerTests(unittest.TestCase):
         admin.claim_next_due_scheduled_shorts_job.assert_called_once()
         admin.claim_next_approved_shorts_job.assert_not_called()
 
+    def test_scheduled_claim_with_persisted_video_id_finalizes_without_reupload(self):
+        admin = Mock()
+        scheduled_job = {**JOB, "provider_video_id": "video-scheduled-recorded"}
+        admin.claim_next_due_scheduled_shorts_job.return_value = scheduled_job
+        admin.finish_shorts_upload.return_value = "published"
+        config_factory = Mock()
+
+        processed = process_one_upload(
+            admin, "upload-worker", oauth_config_factory=config_factory
+        )
+
+        self.assertTrue(processed)
+        admin.claim_next_due_scheduled_shorts_job.assert_called_once()
+        admin.claim_next_approved_shorts_job.assert_not_called()
+        admin.get_credential.assert_not_called()
+        admin.download_storage_object.assert_not_called()
+        config_factory.assert_not_called()
+        admin.finish_shorts_upload.assert_called_once_with(
+            JOB["job_id"], JOB["lease_token"], True,
+            video_id="video-scheduled-recorded",
+            max_attempts=DEFAULT_MAX_ATTEMPTS,
+        )
+
     def test_no_approved_jobs_does_not_refresh_or_upload(self):
         admin = Mock()
         admin.claim_next_due_scheduled_shorts_job.return_value = None
