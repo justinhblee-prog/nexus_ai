@@ -177,6 +177,15 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('data-studio-section="publishing"', self.html)
         self.assertIn('Settings의 계정 및 채널 관리', self.html)
 
+    def test_account_management_appearance_uses_workspace_server_preferences(self):
+        self.assertIn("async function loadStudioAppearancePreferences()", self.html)
+        self.assertIn("async function persistStudioAppearancePreferences()", self.html)
+        self.assertIn('"/api/hosted/workspaces/" + encodeURIComponent(activeWorkspaceId) + "/preferences"', self.html)
+        self.assertIn('method: "PUT"', self.html)
+        self.assertIn("await loadStudioAppearancePreferences()", self.html)
+        self.assertIn("void persistStudioAppearancePreferences()", self.html)
+        self.assertIn('localStorage.setItem("nexus-layout:" + activeWorkspaceId', self.html)
+
     def test_multi_platform_account_hub_lists_providers_and_multiple_connections(self):
         self.assertIn('id="social-account-hub"', self.html)
         self.assertIn('id="social-platforms"', self.html)
