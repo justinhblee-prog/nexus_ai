@@ -103,7 +103,7 @@ BEGIN
        WHERE selected.locale_code IS NULL
           OR NOT (selected.platform_id = ANY(v_platform_ids))
           OR length(btrim(selected.locale_code)) NOT BETWEEN 2 AND 32
-          OR btrim(selected.locale_code) !~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*
+          OR btrim(selected.locale_code) !~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$'
      ) THEN
     RAISE EXCEPTION 'platform locale selection is invalid' USING ERRCODE = '22023';
   END IF;
