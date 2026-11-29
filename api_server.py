@@ -2014,7 +2014,7 @@ def hosted_job_platform_variants(job_id: UUID, request: Request):
         workspace_id = jobs[0]["workspace_id"]
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
         rows = client.select("shorts_job_platform_variants", {
-            "select": "variant_id,platform_id,status,metadata,failure_code,storage_key,created_at,updated_at",
+            "select": "variant_id,platform_id,locale,status,metadata,failure_code,storage_key,created_at,updated_at",
             "workspace_id": f"eq.{workspace_id}",
             "job_id": f"eq.{job_id}",
             "order": "created_at.asc",
@@ -2025,6 +2025,7 @@ def hosted_job_platform_variants(job_id: UUID, request: Request):
             item = {
                 "variant_id": row["variant_id"],
                 "platform_id": row["platform_id"],
+                "locale": row.get("locale"),
                 "status": row["status"],
                 "metadata": row.get("metadata") or {},
                 "failure_code": row.get("failure_code"),
