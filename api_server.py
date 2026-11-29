@@ -1,4 +1,5 @@
 import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
+from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
 from uuid import UUID
 from urllib.parse import urlparse
@@ -186,7 +187,8 @@ async def enforce_local_origin_and_session(request, call_next):
 @app.get("/signup")
 def signup_page():
     """Serve the hosted account registration and login experience."""
-    return FileResponse("signup.html", media_type="text/html; charset=utf-8")
+    page_path = Path(__file__).resolve().parent / "signup.html"
+    return FileResponse(str(page_path), media_type="text/html; charset=utf-8")
 
 
 @app.get("/api/hosted/auth-config")
@@ -2437,14 +2439,20 @@ class RejectReq(BaseModel):
 
 @app.get("/")
 def serve_home():
+    # Resolve UI files relative to this module, not the process working directory.
+    # Vercel's serverless runtime and local test runners may start from different
+    # directories; a relative FileResponse path can otherwise fail after routing.
+    app_dir = Path(__file__).resolve().parent
     # Hosted SaaS users enter through the Supabase-authenticated workspace UI.
     # The legacy single-operator dashboard remains available only in local mode.
     if is_hosted_auth_enabled():
-        if os.path.exists("workspace.html"):
-            return FileResponse("workspace.html", media_type="text/html; charset=utf-8")
+        workspace_page = app_dir / "workspace.html"
+        if workspace_page.is_file():
+            return FileResponse(str(workspace_page), media_type="text/html; charset=utf-8")
         return RedirectResponse(url="/signup", status_code=307)
-    if os.path.exists("index.html"):
-        return FileResponse("index.html")
+    legacy_page = app_dir / "index.html"
+    if legacy_page.is_file():
+        return FileResponse(str(legacy_page))
     return {"status": "OK"}
 
 @app.get("/api/session/status")
