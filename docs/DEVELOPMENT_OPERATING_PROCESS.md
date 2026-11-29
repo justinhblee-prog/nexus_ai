@@ -36,6 +36,51 @@ For each request:
 - Separate code completion from live-provider, user-device, security, and release gates.
 - Do not re-open verified work unless a regression, changed requirement, or newer contradictory evidence exists.
 
+
+## 3A. Completion lock and anti-repeat control (mandatory)
+
+A task that has reached `VERIFIED` is closed to routine rework. It must remain verified across conversations, handoffs, status summaries, and branch sessions.
+
+Before asking the user to repeat an action or starting a previously completed task:
+1. Resolve its stable work-item ID in the ledger.
+2. Read the latest evidence linked to that ID (provider state, callback/audit logs, exact-head CI, Preview, or user-confirmed outcome).
+3. Compare evidence timestamps and the current code/configuration version.
+4. Re-open the task only when one of these is true:
+   - a new reproducible failure/regression exists;
+   - a relevant code/configuration change invalidates prior evidence;
+   - a provider explicitly reports reauthorization/credential invalidation;
+   - acceptance criteria materially changed.
+5. Record the new evidence and the specific reason for reopening before asking the user to repeat anything.
+
+No regression evidence = keep VERIFIED and proceed to the next unfinished dependency. Missing recent logs, a new chat, stale narrative text, or an empty log window are not regression evidence.
+
+### Status transition rules
+
+- `VERIFIED -> IN_PROGRESS/BLOCKED` is prohibited without a linked regression, changed requirement, or invalidated environment/evidence.
+- `IMPLEMENTED_UNVERIFIED -> VERIFIED` requires the exact acceptance evidence.
+- `BLOCKED -> READY/IN_PROGRESS` requires the blocker to be removed or a safe alternative to be established.
+- `DEFERRED_BY_USER` remains deferred until the user changes the decision.
+- If a broad task contains both completed and unfinished outcomes, split it into smaller IDs. Do not downgrade the completed subtask to reflect a different unfinished subtask.
+
+### User-action ledger
+
+When the user completes an external action (OAuth consent, account authentication, approval, device setup, or other interaction), record:
+- the action and affected work-item ID;
+- the user's confirmation and/or independent provider evidence;
+- timestamp/environment when available;
+- what remains unverified separately.
+
+Never request the same action again unless the provider explicitly requires it or a reproducible failure proves it must be repeated. In particular, Google OAuth consent already completed by the account owner is not a pending task merely because a later log query is empty.
+
+### Pre-response duplicate check
+
+Before every user-facing update, verify:
+- no VERIFIED item is being presented as pending;
+- no completed user action is being requested again;
+- no historical status line overrides a newer evidence entry;
+- any re-opened task names the regression and its evidence;
+- the next action is the highest-priority unfinished task whose dependencies are satisfied.
+
 ## 4. Dependency analysis and parallel execution
 
 Create a dependency graph before assigning parallel work.
