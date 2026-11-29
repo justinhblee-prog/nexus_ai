@@ -75,7 +75,7 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | ID | Area | Status | Evidence / acceptance still required |
 |---|---|---|---|
 | GOV-001 | Development guardrails and PR safety | VERIFIED | Governance guard passed on exact head; keep all PRs Draft/Open/Unmerged |
-| GOV-002 | Persistent completion state and anti-repeat controls | IN_PROGRESS | Added mandatory completion-lock/status-transition rules to `AGENTS.md` and `docs/DEVELOPMENT_OPERATING_PROCESS.md`; update this ledger and PR with user-completed OAuth evidence. Exact-head governance CI must pass before VERIFIED |
+| GOV-002 | Persistent completion state and anti-repeat controls | VERIFIED | Completion-lock/status-transition rules are in `AGENTS.md` and `docs/DEVELOPMENT_OPERATING_PROCESS.md`; OAUTH-003 is separated as VERIFIED and PR/ledger explicitly prohibit repeat consent. Exact-head UI/runtime run #46262468193 and isolated Supabase run #46262468171 both passed on `0c13cc6f201e66a0caf9c62fe0e6f91f9c1a41b1` (governance check included) |
 | CI-001 | Python, browser, Docker and MP4 CI | VERIFIED | Exact-head UI/runtime run #46252062379 and migration run #46252062326 both passed on validated code head |
 | AUTH-001 | Signup/login/session/workspace bootstrap | IMPLEMENTED_UNVERIFIED | Hosted auth code and real user/workspace rows exist; full user-visible session and recovery path needs Preview acceptance |
 | OAUTH-001 | OAuth provider token refresh/revocation and Analytics provider round-trip | IMPLEMENTED_UNVERIFIED | Existing connected account and encrypted refresh credential are present; actual token refresh, revocation, and Analytics metric persistence remain unverified. Do not repeat OAuth consent unless Google explicitly returns reauthorization-required |
@@ -202,3 +202,11 @@ This section is authoritative over older narrative entries in this ledger and PR
 1. Validate this documentation/governance change on the resulting exact PR head.
 2. Continue with the highest-priority unfinished safe work; do not repeat OAuth consent.
 3. Keep live Supabase read-only unless a separately specified maintenance action is explicitly approved. Do not perform privileged ACL/DB/Auth changes, worker activation, account deletion, or uploads.
+
+
+### GOV-002 verification — 2026-11-29
+- **Status:** VERIFIED.
+- **Validated governance head:** `0c13cc6f201e66a0caf9c62fe0e6f91f9c1a41b1`.
+- **UI/runtime:** [run #46262468193](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46262468193) — success; includes the repository development-governance check, regression/browser validation, production image build, and real offline MP4 render/inspection.
+- **Supabase migration validation:** [run #46262468171](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46262468171) — success; isolated local stack, migration replay, privileged ACL assertions, and schema lint.
+- PR #11 remained Draft/Open/Unmerged. No live Supabase mutation or Production deployment occurred.
