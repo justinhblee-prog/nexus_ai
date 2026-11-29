@@ -1066,13 +1066,11 @@
       if (youtubeStatus === "connected") {
         const destinationQuery = new URLSearchParams();
         destinationQuery.set("youtube", youtubeStatus);
-        destinationQuery.set("view", "studio");
-        const destination = destinationQuery.toString();
-        window.location.replace(destination ? "/?" + destination : "/");
+        const nextView = "studio";
+        destinationQuery.set("view", nextView);
+        const query = destinationQuery.toString();
+        window.location.replace(query ? "/?" + query : "/");
         return;
-      } else if (youtubeStatus === "connected_message") {
-        window.history.replaceState({}, "", "/signup");
-        showMessage("YouTube 채널이 연결되었습니다.", "success");
       } else if (youtubeStatus === "denied") {
         window.history.replaceState({}, "", "/signup");
         showMessage("YouTube 채널 연결이 취소되었습니다.", "info");
