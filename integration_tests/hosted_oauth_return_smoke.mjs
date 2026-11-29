@@ -258,6 +258,7 @@ try {
   await page.locator("#card-style").selectOption("glass");
   await page.locator("#font-family").selectOption("system");
   await page.locator("#chart-style").selectOption("compact");
+  await page.locator('[data-visual-theme="pinterest"]').click();
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
@@ -275,13 +276,14 @@ try {
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
     accent: document.querySelector("#accent-color")?.value,
     density: document.querySelector("#density")?.value,
     card: document.querySelector("#card-style")?.value,
     font: document.querySelector("#font-family")?.value,
     chart: document.querySelector("#chart-style")?.value
   }));
-  if (preferencesWriteCalls !== 1 || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent?.toLowerCase() ||
+  if (preferencesWriteCalls !== 1 || savedPreferences?.theme !== "light" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent?.toLowerCase() ||
       savedPreferences?.density !== expectedPreferences.density || savedPreferences?.card !== expectedPreferences.card ||
       savedPreferences?.font !== expectedPreferences.font || savedPreferences?.chart !== expectedPreferences.chart) {
     throw new Error("Workspace preferences did not persist as selected: " + JSON.stringify({ preferencesWriteCalls, savedPreferences, expectedPreferences, apiRequests: apiRequests.slice(-12), pageErrors, notice: await page.locator("#notice").textContent() }));
@@ -403,11 +405,35 @@ try {
     desktopThemeSnapshots.set(layout, visualProfile);
     await page.screenshot({ path: "artifacts/nexus-theme-" + layout + "-desktop.png", fullPage: true });
   }
-  if (new Set([...desktopThemeSnapshots.values()].map(value => value.background)).size !== 4 ||
+  if (new Set([...desktopThemeSnapshots.values()].map(value => value.background)).size !== 1 ||
       new Set([...desktopThemeSnapshots.values()].map(value => value.shellColumns)).size !== 4) {
-    throw new Error("All four NEXUS layouts must produce distinct desktop palettes and shell geometry: " +
+    throw new Error("The four NEXUS layouts must preserve the selected visual theme while keeping distinct shell geometry: " +
       JSON.stringify(Object.fromEntries(desktopThemeSnapshots)));
   }
+
+  // Visual themes are independent of the four structural layouts and each has its own palette.
+  await page.locator('[data-view="settings"]').click();
+  const visualThemeSnapshots = new Map();
+  for (const theme of ["spotify", "pinterest", "runwayml", "apple"]) {
+    await page.locator('[data-visual-theme="' + theme + '"]').click();
+    await page.waitForFunction(value => document.documentElement.dataset.theme === value, theme);
+    const profile = await page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      return {
+        background: style.getPropertyValue("--bg").trim(),
+        panel: style.getPropertyValue("--panel").trim(),
+        accent: style.getPropertyValue("--accent").trim(),
+        radius: style.getPropertyValue("--radius").trim()
+      };
+    });
+    visualThemeSnapshots.set(theme, profile);
+    await page.screenshot({ path: "artifacts/nexus-visual-" + theme + "-desktop.png", fullPage: true });
+  }
+  if (new Set([...visualThemeSnapshots.values()].map(value => JSON.stringify(value))).size !== 4) {
+    throw new Error("All four reference-based visual themes must have distinct palettes and surface geometry: " +
+      JSON.stringify(Object.fromEntries(visualThemeSnapshots)));
+  }
+  await page.locator('[data-visual-theme="spotify"]').click();
 
   await page.evaluate(() => {
     window.scrollTo(0, 500);
@@ -455,6 +481,21 @@ try {
   if (mobileWidth.brandHeight > 26 || mobileWidth.layoutPickerColumns !== 1) {
     throw new Error("NEXUS mobile navigation or layout picker is not compact and readable: " + JSON.stringify(mobileWidth));
   }
+  await page.locator('[data-view="settings"]').click();
+  for (const theme of ["spotify", "pinterest", "runwayml", "apple"]) {
+    const choice = page.locator('[data-visual-theme="' + theme + '"]');
+    await choice.click();
+    const state = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      width: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+      choiceWidth: document.querySelector('[data-visual-theme="' + document.documentElement.dataset.theme + '"]')?.getBoundingClientRect().width || 0
+    }));
+    if (state.theme !== theme || state.width > state.viewport + 2 || state.choiceWidth <= 0) {
+      throw new Error("Visual theme picker must remain usable on mobile: " + JSON.stringify(state));
+    }
+  }
+  await page.locator('[data-visual-theme="spotify"]').click();
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
     viewport: window.innerWidth,
