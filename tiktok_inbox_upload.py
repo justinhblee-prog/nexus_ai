@@ -75,8 +75,15 @@ def upload_video_to_inbox(
         raise TikTokPublishError("TikTok chunk size must be a positive integer")
     if size > MIN_CHUNK_BYTES and not MIN_CHUNK_BYTES <= chunk_size <= MAX_CHUNK_BYTES:
         raise TikTokPublishError("TikTok chunk size must be between 5 MB and 64 MB")
-    effective_chunk = min(size, chunk_size)
-    total_chunks = math.ceil(size / effective_chunk)
+    if size <= MAX_CHUNK_BYTES:
+        # TikTok requires files up to 64 MB to be sent as one whole chunk.
+        effective_chunk = size
+        total_chunks = 1
+    else:
+        # The provider expects floor(video_size / chunk_size) chunks. Any
+        # remainder is appended to the final chunk (up to 128 MB total).
+        effective_chunk = min(chunk_size, MAX_CHUNK_BYTES, size // 2)
+        total_chunks = size // effective_chunk
     if total_chunks > MAX_CHUNK_COUNT:
         raise TikTokPublishError("TikTok upload exceeds the provider chunk-count limit")
 
@@ -112,7 +119,7 @@ def upload_video_to_inbox(
     try:
         with open(video_path, "rb") as handle:
             for index in range(total_chunks):
-                chunk = handle.read(effective_chunk)
+                chunk = handle.read() if index == total_chunks - 1 else handle.read(effective_chunk)
                 if not chunk:
                     raise TikTokPublishError("TikTok upload file ended before all chunks were read")
                 first = uploaded_bytes
