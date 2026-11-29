@@ -119,5 +119,43 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         client.rpc.assert_not_called()
 
 
+    def test_variant_preview_is_workspace_authorized_and_signed(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": "44444444-4444-4444-8444-444444444444", "workspace_id": WORKSPACE_ID}],
+            [{"role": "owner"}],
+            [{
+                "variant_id": "55555555-5555-4555-8555-555555555555",
+                "platform_id": "youtube", "status": "review_pending",
+                "metadata": {"width": 1080, "height": 1920},
+                "failure_code": None, "storage_key": WORKSPACE_ID + "/44444444-4444-4444-8444-444444444444/" + "a" * 32 + ".mp4",
+                "updated_at": "2026-11-30T00:00:00Z",
+            }],
+        ]
+        admin = Mock()
+        admin.create_signed_url.return_value = "https://private.example/signed"
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+            result = self.api.hosted_job_platform_variants(
+                "44444444-4444-4444-8444-444444444444", self.request()
+            )
+        self.assertEqual(len(result["items"]), 1)
+        self.assertEqual(result["items"][0]["platform_id"], "youtube")
+        self.assertEqual(result["items"][0]["signed_url"], "https://private.example/signed")
+        admin.create_signed_url.assert_called_once()
+
+    def test_variant_preview_rejects_non_member_before_reading_variants(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": "44444444-4444-4444-8444-444444444444", "workspace_id": WORKSPACE_ID}],
+            [],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_job_platform_variants(
+                    "44444444-4444-4444-8444-444444444444", self.request()
+                )
+        self.assertEqual(raised.exception.status_code, 404)
+        self.assertEqual(client.select.call_count, 2)
+
 if __name__ == "__main__":
     unittest.main()
