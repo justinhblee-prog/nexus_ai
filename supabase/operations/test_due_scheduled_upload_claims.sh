@@ -332,14 +332,14 @@ test "$recorded_state" = "published|completed"
 "${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
-  SET LOCAL request.jwt.claims = json_build_object('sub','$user_id','role','authenticated')::text;
+  SELECT set_config('request.jwt.claims', json_build_object('sub','$user_id','role','authenticated')::text, true);
   INSERT INTO public.shorts_job_schedules(workspace_id, job_id, scheduled_at, created_by)
   VALUES ('$workspace_id', '$job_cap_due', now() + interval '2 seconds', '$user_id');
   COMMIT;
 "
 sleep 3
-cap_due_sql="BEGIN; SET LOCAL request.jwt.claims = json_build_object('role','service_role')::text; SELECT job_id FROM public.claim_next_due_scheduled_shorts_job('daily-cap-due', 600, 2, 3); COMMIT;"
-cap_immediate_sql="BEGIN; SET LOCAL request.jwt.claims = json_build_object('role','service_role')::text; SELECT job_id FROM public.claim_next_approved_shorts_job('daily-cap-immediate', 600, 2, 3); COMMIT;"
+cap_due_sql="BEGIN; SELECT set_config('request.jwt.claims', json_build_object('role','service_role')::text, true); SELECT job_id FROM public.claim_next_due_scheduled_shorts_job('daily-cap-due', 600, 2, 3); COMMIT;"
+cap_immediate_sql="BEGIN; SELECT set_config('request.jwt.claims', json_build_object('role','service_role')::text, true); SELECT job_id FROM public.claim_next_approved_shorts_job('daily-cap-immediate', 600, 2, 3); COMMIT;"
 "${psql_base[@]}" --command "$cap_due_sql" >"$first_output" &
 cap_due_pid=$!
 "${psql_base[@]}" --command "$cap_immediate_sql" >"$second_output" &
