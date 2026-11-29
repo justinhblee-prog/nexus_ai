@@ -42,8 +42,8 @@ class HostedSignupPageContractTests(unittest.TestCase):
             self.assertIn('value="' + layout + '"', self.html)
         self.assertIn('id="studio-accent"', self.html)
         self.assertIn("function applyStudioAppearance(layout, accent, persist = true)", self.html)
-        self.assertIn('localStorage.setItem("nexus-studio-layout"', self.html)
-        self.assertIn('localStorage.setItem("nexus-studio-accent"', self.html)
+        self.assertIn('localStorage.setItem("nexus-layout"', self.html)
+        self.assertIn('localStorage.setItem("nexus-accent"', self.html)
         self.assertIn('document.body.dataset.authenticated = "true"', self.html)
         self.assertIn(':root[data-layout="operations"]', self.html)
 
