@@ -18,7 +18,7 @@ BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'authenticated user required' USING ERRCODE = '42501';
   END IF;
-  IF p_decision NOT IN ('approve', 'reject') THEN
+  IF p_decision IS NULL OR p_decision NOT IN ('approve', 'reject') THEN
     RAISE EXCEPTION 'review decision is invalid' USING ERRCODE = '22023';
   END IF;
 
