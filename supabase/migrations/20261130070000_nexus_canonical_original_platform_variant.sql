@@ -2,6 +2,39 @@
 -- Subsequent platform targets must be creatively adapted by the local render worker.
 -- Repository-only migration; do not apply to live Supabase without explicit approval.
 
+-- Backfill existing queued variants: prefer the source-channel platform as original;
+-- if it is not among the selected targets, choose one deterministic canonical target.
+WITH ranked_variants AS (
+  SELECT
+    v.variant_id,
+    v.workspace_id,
+    v.job_id,
+    v.platform_id,
+    c.platform AS source_channel_platform_id,
+    row_number() OVER (
+      PARTITION BY v.workspace_id, v.job_id
+      ORDER BY (v.platform_id = c.platform) DESC, v.created_at ASC, v.platform_id ASC
+    ) AS output_rank,
+    first_value(v.platform_id) OVER (
+      PARTITION BY v.workspace_id, v.job_id
+      ORDER BY (v.platform_id = c.platform) DESC, v.created_at ASC, v.platform_id ASC
+    ) AS canonical_platform_id
+  FROM public.shorts_job_platform_variants AS v
+  JOIN public.shorts_jobs AS j
+    ON j.workspace_id = v.workspace_id AND j.job_id = v.job_id
+  JOIN public.shorts_channels AS c
+    ON c.workspace_id = j.workspace_id AND c.channel_id = j.channel_id
+)
+UPDATE public.shorts_job_platform_variants AS v
+SET metadata = COALESCE(v.metadata, '{}'::jsonb) || jsonb_build_object(
+  'output_role', CASE WHEN ranked.output_rank = 1 THEN 'original' ELSE 'adaptation' END,
+  'canonical_platform_id', ranked.canonical_platform_id,
+  'source_channel_platform_id', ranked.source_channel_platform_id,
+  'requires_creative_adaptation', ranked.output_rank <> 1
+)
+FROM ranked_variants AS ranked
+WHERE ranked.variant_id = v.variant_id;
+
 CREATE OR REPLACE FUNCTION public.create_hosted_shorts_job(
   p_workspace_id text,
   p_channel_id uuid,
