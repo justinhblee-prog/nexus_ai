@@ -11,7 +11,7 @@ This section supersedes older status snapshots and historical notes below. Use `
 
 ### Source, PR and CI
 - Canonical repository: `justinhblee-prog/nexus_ai`; active branch: `feat/nexus-user-onboarding-web-oauth-20261127`.
-- PR #11 remains **Draft / Open / Unmerged**. Current PR head: `5d1601457570ba1a5d6fe256483588c3782cb7a2`. This head contains documentation-only reconciliation commits after the fully validated application/test head `8e163d560b42b5f3c939cc1bebb42712c48812ee`.
+- PR #11 remains **Draft / Open / Unmerged**. Current PR head contains documentation-only reconciliation commits after the fully validated application/test head `8e163d560b42b5f3c939cc1bebb42712c48812ee`; check PR #11 for the live head SHA.
 - Exact application/test-head UI/runtime workflow [#46289278795](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289278795): **SUCCESS** — 460 regression tests, browser JS checks, Playwright interaction checks, desktop/mobile screenshots, production runtime image build and real MP4 render/inspection.
 - Exact application/test-head isolated Supabase workflow [#46289278824](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289278824): **SUCCESS** — full empty-database migration replay, PKCE concurrent consumption, two-user tenant RLS isolation, scheduled upload lifecycle/concurrency/cancellation/quarantine/provider-ID recovery, atomic cross-queue daily-cap reservation, privileged ACL assertions and DB lint.
 - Later commits `aca83060` and `5d160145` only reconcile documentation and PR metadata; they do not change app source, tests or migrations.
