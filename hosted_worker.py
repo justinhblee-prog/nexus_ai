@@ -10,6 +10,7 @@ import hashlib
 import logging
 import os
 import socket
+import tempfile
 import threading
 import time
 import uuid
@@ -43,6 +44,96 @@ def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_se
             logger.warning("Hosted worker heartbeat failed (%s)", type(exc).__name__)
             lost_event.set()
             return
+
+
+def _process_platform_variant(admin, job, variant, creator_id, validator):
+    """Render, QA, and persist one private derivative without affecting sibling variants."""
+    from platform_adaptation import render_platform_variant
+
+    job_id = str(job["job_id"])
+    workspace_id = str(job["workspace_id"])
+    variant_id = str(variant["variant_id"])
+    platform_id = str(variant["platform_id"])
+    storage_key = None
+    asset_created = False
+    persistence_attempted = False
+    with tempfile.TemporaryDirectory(prefix="nexus-platform-variant-") as folder:
+        output_path = os.path.join(folder, f"{platform_id}.mp4")
+        try:
+            rendered = render_platform_variant(job["_master_video_path"], output_path, platform_id)
+            qa = validator(output_path)
+            if not qa.get("ok"):
+                raise RenderQualityError(",".join(qa.get("errors") or ["platform_variant_quality_failed"]))
+            size_bytes = os.path.getsize(output_path)
+            if size_bytes <= 1024 or size_bytes > MAX_RENDER_BYTES:
+                raise RenderQualityError("platform_variant_size_out_of_range")
+            with open(output_path, "rb") as handle:
+                content = handle.read()
+            storage_key = f"{workspace_id}/{job_id}/{uuid.uuid4().hex}.mp4"
+            admin.upload_storage_object(storage_key, content, "video/mp4")
+            assets = admin.create_asset({
+                "workspace_id": workspace_id,
+                "created_by": creator_id,
+                "asset_kind": "rendered_video",
+                "storage_key": storage_key,
+                "media_type": "video/mp4",
+                "size_bytes": size_bytes,
+                "checksum_sha256": hashlib.sha256(content).hexdigest(),
+            })
+            if not assets or not assets[0].get("asset_id"):
+                raise SupabaseAdminError("Platform variant asset metadata could not be saved")
+            asset_created = True
+            metadata = {
+                "platform_id": platform_id,
+                "width": rendered["width"],
+                "height": rendered["height"],
+                "video_codec": rendered["video_codec"],
+                "audio_codec": rendered["audio_codec"],
+                "qa": {"ok": True, "errors": []},
+                "requires_human_review": True,
+                "upload_status": "not_uploaded",
+            }
+            persistence_attempted = True
+            rows = admin.update_job_platform_variant(
+                variant_id, job_id, workspace_id,
+                {
+                    "status": "review_pending",
+                    "asset_id": assets[0]["asset_id"],
+                    "storage_key": storage_key,
+                    "metadata": metadata,
+                    "failure_code": None,
+                    "updated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+                },
+            )
+            if not rows:
+                raise SupabaseAdminError("Platform variant inventory update was not confirmed")
+            return {"platform_id": platform_id, "status": "review_pending"}
+        except Exception as exc:
+            if not persistence_attempted:
+                if asset_created and storage_key:
+                    try:
+                        admin.delete_asset(storage_key)
+                    except Exception:
+                        logger.warning("Could not remove failed platform variant asset for job %s", job_id)
+                if storage_key:
+                    try:
+                        admin.delete_storage_object(storage_key)
+                    except Exception:
+                        logger.warning("Could not remove failed platform variant media for job %s", job_id)
+            else:
+                logger.error(
+                    "Platform variant persistence outcome for job %s is uncertain; preserving private media (%s)",
+                    job_id, type(exc).__name__,
+                )
+            try:
+                admin.update_job_platform_variant(
+                    variant_id, job_id, workspace_id,
+                    {"status": "failed", "failure_code": type(exc).__name__[:80]},
+                )
+            except Exception as update_exc:
+                logger.warning("Could not record platform variant failure (%s)", type(update_exc).__name__)
+            logger.warning("Platform variant %s failed for job %s (%s)", platform_id, job_id, type(exc).__name__)
+            return {"platform_id": platform_id, "status": "failed", "error": type(exc).__name__}
 
 
 def process_one_job(
@@ -132,6 +223,13 @@ def process_one_job(
         asset_created = True
         if lost_event.is_set():
             raise LeaseLostError("worker lease was lost before render completion")
+        # Variants are independently rendered and persisted. A single derivative
+        # failure is recorded on that variant and does not discard successful siblings.
+        job["_master_video_path"] = video_path
+        for variant in admin.list_job_platform_variants(job_id, workspace_id):
+            if lost_event.is_set():
+                raise LeaseLostError("worker lease was lost during platform adaptation")
+            _process_platform_variant(admin, job, variant, creator_id, validator)
         # Once the completion RPC is sent, a transport error is ambiguous: the
         # database may have committed review_pending even if its response was lost.
         # Preserve the referenced private media and asset for reconciliation.
