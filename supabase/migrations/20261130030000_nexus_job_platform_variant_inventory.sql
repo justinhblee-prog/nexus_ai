@@ -106,7 +106,7 @@ BEGIN
   RETURNING * INTO v_job;
 
   FOREACH v_platform IN ARRAY v_platform_ids LOOP
-    SELECT count(*), min(c.channel_id) INTO v_matches, v_target_channel_id
+    SELECT count(*), (array_agg(c.channel_id))[1] INTO v_matches, v_target_channel_id
     FROM public.shorts_channels AS c
     WHERE c.workspace_id = p_workspace_id
       AND c.platform = v_platform
