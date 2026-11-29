@@ -62,6 +62,11 @@ jobs:
           PGPASSWORD: postgres
         run: bash supabase/operations/test_oauth_pkce_concurrent_consume.sh
 
+      - name: Verify cross-workspace RLS isolation with two synthetic users
+        env:
+          PGPASSWORD: postgres
+        run: bash supabase/operations/test_workspace_rls_isolation.sh
+
       - name: Validate privileged admin ACL operation in the isolated database
         run: |
           PGPASSWORD=postgres psql \
