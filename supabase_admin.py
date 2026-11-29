@@ -802,6 +802,34 @@ class SupabaseAdminRestClient:
             raise SupabaseAdminError("Supabase Auth account deletion failed", response.status_code if 400 <= response.status_code < 500 else 502)
         return True
 
+    def list_job_platform_variants(self, job_id, workspace_id):
+        """List only the target variants belonging to the claimed tenant job."""
+        return self._call(
+            "GET",
+            "shorts_job_platform_variants",
+            params={
+                "select": "variant_id,workspace_id,job_id,platform_id,target_channel_id,status,metadata",
+                "job_id": f"eq.{job_id}",
+                "workspace_id": f"eq.{workspace_id}",
+                "status": "eq.queued",
+                "order": "created_at.asc",
+            },
+        ) or []
+
+    def update_job_platform_variant(self, variant_id, job_id, workspace_id, payload):
+        """Persist a derivative state transition within the exact job and workspace."""
+        return self._call(
+            "PATCH",
+            "shorts_job_platform_variants",
+            params={
+                "variant_id": f"eq.{variant_id}",
+                "job_id": f"eq.{job_id}",
+                "workspace_id": f"eq.{workspace_id}",
+            },
+            payload=payload,
+            prefer="return=representation",
+        ) or []
+
     def create_asset(self, payload):
         return self._call(
             "POST",
