@@ -67,6 +67,11 @@ jobs:
           PGPASSWORD: postgres
         run: bash supabase/operations/test_workspace_rls_isolation.sh
 
+      - name: Verify scheduled upload due-time claims, cancellation, and recovery
+        env:
+          PGPASSWORD: postgres
+        run: bash supabase/operations/test_due_scheduled_upload_claims.sh
+
       - name: Validate privileged admin ACL operation in the isolated database
         run: |
           PGPASSWORD=postgres psql \
