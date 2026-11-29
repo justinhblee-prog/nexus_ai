@@ -30,6 +30,7 @@ CREATE INDEX shorts_job_platform_variants_job_idx
   ON public.shorts_job_platform_variants(workspace_id, job_id, status);
 
 ALTER TABLE public.shorts_job_platform_variants ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.shorts_job_platform_variants FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.shorts_job_platform_variants TO authenticated;
 
 CREATE POLICY shorts_job_platform_variants_member_read
