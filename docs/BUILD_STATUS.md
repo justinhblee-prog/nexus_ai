@@ -211,3 +211,13 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
   - localization/editorial transformation beyond aspect-ratio transcode and safe metadata packaging is pending;
   - real Windows/GPU throughput for the 30/day hybrid target is not benchmarked.
 - The new migration has **not** been applied to live Supabase. Hosted workers remain disabled. No real upload, public publishing, OAuth re-consent, Production deployment, paid service, merge, main-branch write, force-push, or history rewrite occurred. PR #11 remains Draft/Open/Unmerged.
+
+
+### CI failure remediation and current verification gate — 2026-11-30
+
+- The first UI/runtime run on source head `2c754eb7dcdd214b8bc8357bc1fda9448518defb` was [#46303355004](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303355004): compile and browser JavaScript syntax passed; the Docker render-integration job passed; the Python regression job failed on three compatibility issues (legacy job-create test expected direct INSERT instead of the new RPC, the in-memory end-to-end worker fixture lacked the new empty-variant method, and an ambiguous-finish mock lacked an empty variant list).
+- Fixed those three test-contract issues in subsequent commits. Also corrected a substantive QA issue: the existing Shorts QA gate requires 1080×1920, so LinkedIn 1080×1350 derivatives now use a profile-aware QA wrapper that retains codec/audio/duration checks while validating the correct target dimensions. The real FFmpeg/ffprobe integration test now runs that QA wrapper against the generated LinkedIn file.
+- Final parent-job approval/rejection now synchronizes review-pending derivative states to approved/rejected through a tenant/job-scoped service-role update. If this secondary synchronization fails, the API returns an explicit pending status and the UI warns rather than claiming synchronization succeeded.
+- Added a PostgreSQL integration script for atomic job+variant creation, source-channel selection, cross-tenant RLS, and denial of direct authenticated variant writes; wired it into the isolated Supabase workflow.
+- Latest source/test head: `f3b1600f62ca2b140146787811a4b4098f4f8d03`. No completed GitHub Actions run is recorded for this exact head yet. The earlier Supabase workflow [#46303354984](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303354984) was cancelled before its jobs ran. Therefore the fixes and new SQL/FFmpeg tests remain **not yet CI-verified**.
+- Vercel status remains blocked by the Free deployment/build-rate quota. No Preview or Production deployment was created. Continue to keep PR #11 Draft/Open/Unmerged and do not apply the migration to live Supabase or activate workers.
