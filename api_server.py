@@ -1991,6 +1991,48 @@ def hosted_job_preview(job_id: UUID, request: Request):
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+@app.get("/api/hosted/jobs/{job_id}/platform-variants")
+def hosted_job_platform_variants(job_id: UUID, request: Request):
+    """Return tenant-authorized derivative metadata and short-lived private preview URLs."""
+    client = _hosted_rest_client(request)
+    try:
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,workspace_id",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Job not found")
+        workspace_id = jobs[0]["workspace_id"]
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        rows = client.select("shorts_job_platform_variants", {
+            "select": "variant_id,platform_id,status,metadata,failure_code,storage_key,created_at,updated_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "order": "created_at.asc",
+        }) or []
+        admin = SupabaseAdminRestClient()
+        items = []
+        for row in rows:
+            item = {
+                "variant_id": row["variant_id"],
+                "platform_id": row["platform_id"],
+                "status": row["status"],
+                "metadata": row.get("metadata") or {},
+                "failure_code": row.get("failure_code"),
+                "updated_at": row.get("updated_at"),
+            }
+            if row.get("status") == "review_pending" and row.get("storage_key"):
+                item["signed_url"] = admin.create_signed_url(row["storage_key"], 300)
+                item["expires_in"] = 300
+            items.append(item)
+        return {"items": items}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=502, detail="Platform variant previews are temporarily unavailable") from exc
+
+
 @app.post("/api/hosted/jobs/{job_id}/approve")
 def hosted_approve_job(job_id: UUID, request: Request):
     """Approve only a review-pending job in a workspace the caller administers."""
