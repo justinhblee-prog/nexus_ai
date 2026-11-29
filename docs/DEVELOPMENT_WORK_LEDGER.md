@@ -22,20 +22,20 @@ Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050
 
 ## 2. Exact source, CI, and deployment evidence
 
-- PR #11 remains Draft / Open / Unmerged. Current source head: `59d199c6eb3a8703a38bcf19f67521365b4c0ad1`; base remains `integration/nexus-full-stack-20261127`.
-- Latest exact-head UI/runtime workflow [#46253762435](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46253762435):
-  - Python regression test step: **success** (includes the API membership-guard matrix).
-  - Production Docker image build and offline MP4 render/inspection: **success**.
-  - Browser automation installation: still **in progress** at last inspection; Playwright UI flow and screenshot artifact have not yet completed on this head.
-- Latest exact-head Supabase migration workflow [#46253762439](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46253762439): **success**. All 27 repository migrations replayed from an empty isolated database; privileged ACL assertions and schema lint passed. No live Supabase migration was applied.
-- Prior fully green UI/runtime baseline [#46252062379](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379) and migration baseline [#46252062326](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326) passed on code head `bff6b0fee8dad2d20488a94a404dcc1dce59c7a5`. The run captured 8 desktop workspace screenshots and one 390px mobile Dashboard screenshot; artifact [#15306467908](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379/artifacts/15306467908) was visually inspected.
-- Stable Preview alias [NEXUS Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/) now maps to READY deployment `dpl_A2prSCASGHm4MLZCTsDDYFbqVJcj`, commit `3c61019d2f0eef6c40e03066be95c93bdc277bd5`. The deployment is newer than the prior `dpl_FtR8...` deployment and includes the Analytics snapshot lifecycle.
-- Preview root and public auth-config both returned HTTP 200. The root HTML contains all eight workspace views and the explicit Analytics refresh control; the obsolete `/signup?manage=1` path is absent. This is an HTML/API smoke check, not a screenshot of the user's live browser.
-- Current source head `59d199c` is ahead of the deployed Preview by the API membership-guard change and tests. Vercel's check for the current head is failing with `build-rate-limit`; keep the Free plan and wait for the quota reset. No upgrade or Production deployment was attempted.
-- The previous Analytics runtime error `ModuleNotFoundError: No module named 'google'` belongs to an older deployment (`dpl_AaPm...`). The current READY deployment has no runtime logs in the inspected 30-minute window; real authenticated Analytics refresh remains unverified until the updated code is deployed and invoked with the already-connected account.
-- Live Supabase RLS policies were read-only inspected: authenticated access to `shorts_channels`, `shorts_jobs`, `shorts_topic_queue`, `workspace_preferences`, and `youtube_connections` is already gated by `private.has_workspace_role`. The new API membership checks are defense-in-depth, not evidence that current tenant data was exposed.
-- Worker lifecycle E2E remains fixture-backed: queued → render/QA → private asset → review_pending → explicit human approval → token refresh → private upload → published. It is not a live YouTube upload.
-- Analytics snapshot work ANA-002 persists real provider metrics per workspace channel through the server-only Supabase admin client, validates exact provider-channel identity, and reuses a 12-hour workspace/channel cache. Real Google refresh and persisted live metrics remain unverified.
+- PR #11 remains Draft / Open / Unmerged. Current source head: `a2beedcc7f2d2abe7d443b5cc661458e2e0bb5ab`; base remains `integration/nexus-full-stack-20261127`.
+- Exact-head UI/runtime workflow [#46255679291](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46255679291): **success**.
+  - 428 Python regression tests passed.
+  - Python 3.12 runtime imports, Python compilation, browser JS syntax, Docker Compose validation, and development governance passed.
+  - Playwright passed all eight workspace views, all four layout themes, top-of-view navigation, account inventory partial-failure handling, workspace preferences, Shorts job creation, Discovery topic persistence, approve/reject, explicit Analytics refresh/failure recovery, and honest worker-status display.
+  - Mobile checks passed across all eight workspace views at 390px: no horizontal overflow, mobile Operations panels stack correctly, and short pages no longer leave a stretched blank gap below navigation.
+  - Artifact [#15307542657](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46255679291/artifacts/15307542657) contains 8 desktop and 8 mobile workspace screenshots; desktop and mobile pages were visually inspected.
+  - Production Docker image built; offline vertical MP4 render/inspection passed.
+- Exact-head Supabase migration workflow [#46255679313](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46255679313): **success**. All 27 repository migrations replayed from an empty isolated database; privileged ACL assertions and schema lint passed. No live Supabase migration was applied.
+- Stable Preview alias [NEXUS Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/) is READY at deployment `dpl_A2prSCASGHm4MLZCTsDDYFbqVJcj`, commit `3c61019d2f0eef6c40e03066be95c93bdc277bd5`. Preview root and public auth-config returned HTTP 200; root HTML contains all eight workspace views and the Analytics refresh control, with no obsolete `/signup?manage=1` route.
+- Current source head `a2beedc` is newer than the deployed Preview. Vercel reports `build-rate-limit` for the current head; wait for the Free quota reset. Do not upgrade or deploy to Production.
+- The previous `ModuleNotFoundError: No module named 'google'` belongs to an older deployment. The current READY deployment had no runtime logs in the inspected 30-minute window; real authenticated Analytics refresh remains unverified.
+- Live Supabase RLS policies already require `private.has_workspace_role` for authenticated access to channels, jobs, topic queue, preferences, and YouTube connections. The API membership checks are defense-in-depth; no evidence of current cross-tenant data exposure was found.
+- Worker UI distinguishes configured enablement from process health: current UI displays disabled workers and `관측 불가` until a real heartbeat exists. It does not claim a worker is healthy merely because an enable flag is set.
 
 ## 3. Live Supabase snapshot — read-only
 
@@ -81,8 +81,10 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | OAUTH-002 | PKCE verifier retention cleanup | BLOCKED | 7 consumed rows retain verifier; needs local Supabase CLI-generated migration, concurrency test, and separate live migration approval |
 | TENANT-001 | Multi-user tenant isolation | BLOCKED | Two users/workspaces exist, but two-user cross-tenant E2E has not been performed with authorized sessions |
 | TENANT-002 | API-layer workspace membership defense-in-depth | VERIFIED | Exact source head `59d199c6eb3a8703a38bcf19f67521365b4c0ad1`; regression test step in UI/runtime run #46253762435 passed; 11 workspace-scoped read/write/preview routes reject non-members before resource access or signed URL issuance |
-| CI-002 | Latest source-head full browser validation | IN_PROGRESS | Regression tests, Docker render integration, and migration workflow passed; Playwright installation/browser flow remains in progress on #46253762435 |
-| UI-001 | Eight-view workspace source UI and responsive layouts | VERIFIED | Exact-head #46252062379: all eight views, four layout themes, desktop/mobile screenshots, no-overflow and scroll-to-top assertions passed; screenshots are fixture-driven |
+| OPS-002 | Worker activation and health visibility | VERIFIED | Exact-head #46255679291 verifies render/upload/trend/account-deletion flags are displayed separately from process health; unknown heartbeat state is shown as `관측 불가`, never falsely `정상` |
+| MOBILE-001 | All-view mobile layout and short-page navigation spacing | VERIFIED | Exact-head #46255679291 checks all 8 views at 390px; Operations/global theme grids stack, all views avoid horizontal overflow, and short Review page has no stretched blank gap |
+| CI-002 | Latest source-head full validation | VERIFIED | Exact source head `a2beedc`; UI/runtime run #46255679291 and migration run #46255679313 both succeeded |
+| UI-001 | Eight-view workspace source UI and responsive layouts | VERIFIED | Exact-head #46255679291: all eight views, four themes, 8 desktop + 8 mobile screenshots, mobile no-overflow and scroll-to-top assertions passed; screenshots are fixture-driven |
 | UI-002 | Workspace-native social account management | IMPLEMENTED_UNVERIFIED | Exact-head #46252062379 verifies platform/connection/channel requests and partial-failure resilience with fixtures; real hosted display still needs Preview verification |
 | UI-RESP-001 | Layout picker and mobile navigation visual defects | VERIFIED | Exact-head #46252062379 captured and passed 2-column desktop / 1-column mobile layout picker, single-line mobile brand and no-overflow assertions |
 | TEST-001 | Playwright hosted-flow fixture correctness | VERIFIED | Exact-head #46252062379 passes API request-method, preferences, create/topic, and approve/reject response assertions after correcting Playwright method/context misuse |
@@ -98,10 +100,20 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | OPS-001 | Worker health, retries, observability and recovery | IMPLEMENTED_UNVERIFIED | Operational UI/API foundations exist; live workers are disabled and runtime end-to-end behavior is not verified |
 | DB-ACL-001 | Live anonymous/default ACL hardening | BLOCKED | 4 anon Storage grants and 40 default-ACL anon entries; requires secure DBA session and explicit approval |
 | AUTH-SEC-001 | Leaked-password protection | BLOCKED | Disabled on current Free plan; no paid upgrade without approval |
-| DEPLOY-001 | Latest source Preview deployment | BLOCKED | Current Preview is READY at `dpl_A2prSCASGHm4MLZCTsDDYFbqVJcj` on `3c61019`; current source `59d199c` is newer and Vercel reports `build-rate-limit`; wait for free quota reset, no upgrade |
-| UI-SCREEN-001 | Actual hosted Preview and user-browser visual inspection | BLOCKED | CI fixture screenshots were visually inspected and current Preview HTML smoke passed; no screenshot of the user's authenticated browser is available, and latest API security patch is not yet deployed |
+| DEPLOY-001 | Latest source Preview deployment | BLOCKED | Current Preview is READY at `dpl_A2prSCASGHm4MLZCTsDDYFbqVJcj` on `3c61019`; current source `a2beedc` is newer and Vercel reports `build-rate-limit`; wait for free quota reset, no upgrade |
+| UI-SCREEN-001 | Actual hosted Preview and user-browser visual inspection | BLOCKED | 8 desktop + 8 mobile fixture screenshots were visually inspected and Preview HTML smoke passed; no screenshot of the user's authenticated browser is available, and current source is not yet deployed |
 | LOCAL-001 | Windows Docker/FFmpeg/restart/backup/restore | BLOCKED | Requires user's Windows host; do not claim local verification |
 | SNS-001 | TikTok/Meta/LinkedIn provider registration and review | DEFERRED_BY_USER | User requested to batch provider registrations and app reviews for a later session |
+
+### Latest verified work — Operations worker-status visibility and mobile layout
+
+- **Tasks:** OPS-002 — expose worker configuration without implying process health; MOBILE-001 — validate all workspace views on mobile.
+- **Status:** VERIFIED at source/UI test level; live worker heartbeat/retry/recovery remains tracked separately as OPS-001.
+- **Branch / code SHA:** `feat/nexus-user-onboarding-web-oauth-20261127` / `a2beedcc7f2d2abe7d443b5cc661458e2e0bb5ab`.
+- **Changed paths:** `workspace.html`, `integration_tests/hosted_oauth_return_smoke.mjs`.
+- **Acceptance:** Operations shows render/upload/trend/account-deletion enable flags separately from actual process health; unknown health is labeled `관측 불가`. All eight workspace views render at 390px without horizontal overflow; Operations/global two-column panels stack; short views do not leave a stretched blank gap below navigation.
+- **Verification:** exact-head UI/runtime run #46255679291 passed 428 Python tests, Playwright, 8 desktop + 8 mobile screenshots, Docker image build and offline MP4 render/inspection. Screenshot artifact #15307542657 was inspected.
+- **Limit:** screenshot/API fixtures do not prove live worker processes are running; current workers remain disabled and no heartbeat was observed.
 
 ### Latest verified work — API-layer workspace membership defense-in-depth
 
