@@ -287,7 +287,7 @@ try {
 
   // Create a Shorts job and a saved topic through the real UI forms (mocked API).
   await page.locator('[data-view="studio"]').click();
-  if (!(await page.locator("#job-list").innerText()).includes("제작 대기")) {
+  if (!(await page.locator("#studio-jobs").innerText()).includes("제작 대기")) {
     throw new Error("A queued job was incorrectly labeled as awaiting human approval");
   }
   await page.locator("#topic").fill("NEXUS browser smoke topic");
@@ -306,7 +306,7 @@ try {
   await page.locator("#refresh").click();
   await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("데이터 동기화 완료"));
   await page.locator('[data-view="studio"]').click();
-  if (!(await page.locator("#job-list").innerText()).includes("승인 대기")) {
+  if (!(await page.locator("#studio-jobs").innerText()).includes("승인 대기")) {
     throw new Error("A rendered review_pending job was not labeled as awaiting human approval");
   }
   await page.locator('[data-view="review"]').click();
