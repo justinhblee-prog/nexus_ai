@@ -313,5 +313,15 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('showMessage(', self.html)
 
 
+    def test_workspace_settings_exposes_four_product_themes_and_layouts(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        self.assertIn('id="view-settings"', workspace)
+        self.assertIn('id="visual-theme-options"', workspace)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('data-visual-theme="' + theme + '"', workspace)
+        for layout in ("intelligence", "creator", "global", "operations"):
+            self.assertIn('data-layout-choice="' + layout + '"', workspace)
+
+
 if __name__ == "__main__":
     unittest.main()
