@@ -177,7 +177,9 @@ BEGIN
     )
   ORDER BY j.created_at ASC LIMIT 1 FOR UPDATE OF j SKIP LOCKED;
   IF NOT FOUND THEN RETURN; END IF;
-  v_attempts:=v_job.attempts+1; v_token:=gen_random_uuid()::text;
+  -- A persisted provider ID is finalized without another provider upload attempt.
+  v_attempts:=CASE WHEN v_job.provider_video_id IS NOT NULL THEN v_job.attempts ELSE v_job.attempts+1 END;
+  v_token:=gen_random_uuid()::text;
   INSERT INTO private.shorts_upload_leases(
     job_id,workspace_id,worker_id,lease_token,lease_until,attempts,
     provider_video_id,verified_channel_id,privacy_status,last_error,updated_at
@@ -238,7 +240,7 @@ BEGIN
     AND j.privacy_status='private' AND j.output_storage_key IS NOT NULL
     AND c.is_active=true AND c.connection_id IS NOT NULL AND yc.status='connected'
     AND (l.lease_until IS NULL OR l.lease_until<=now())
-    AND COALESCE(l.attempts,0)<p_max_attempts
+    AND (COALESCE(l.attempts,0)<p_max_attempts OR l.provider_video_id IS NOT NULL)
   ORDER BY s.scheduled_at ASC,s.schedule_id ASC
   LIMIT 1 FOR UPDATE OF s,j SKIP LOCKED;
   IF NOT FOUND THEN RETURN; END IF;
