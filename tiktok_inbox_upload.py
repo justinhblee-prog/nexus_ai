@@ -113,9 +113,13 @@ def upload_video_to_inbox(
     if not publish_id or not upload_url:
         raise TikTokPublishError("TikTok inbox initialization omitted upload metadata")
     parsed = urlparse(upload_url)
+    try:
+        trusted_port = parsed.port in (None, 443)
+    except ValueError:
+        trusted_port = False
     if (parsed.scheme != "https" or parsed.hostname != TIKTOK_UPLOAD_HOST
             or parsed.username or parsed.password or parsed.fragment or not parsed.query
-            or parsed.port not in (None, 443)):
+            or not trusted_port):
         raise TikTokPublishError("TikTok returned an untrusted upload URL")
 
     uploaded_bytes = 0
