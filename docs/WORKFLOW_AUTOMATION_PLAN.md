@@ -378,3 +378,51 @@ flowchart TD
 4. 위 항목이 통과된 뒤 Worker 분리와 다중 역할 자동화 착수
 
 **안전 원칙:** Draft PR 유지, main 변경·병합·운영 배포는 별도 승인 전까지 금지한다. YouTube 공개 게시 자동화는 구현하지 않는다.
+
+## 2026-11-30 — Daily 30-output production contract (approved product requirement)
+
+### Accepted production target
+
+The daily target is **at least 30 distinct publish-ready content outputs**, combining:
+
+1. **Original productions**: independently researched and authored concepts/scripts with their own narrative and source trail.
+2. **Platform-adapted editions**: meaningful edits of selected originals for each destination's audience and format (hook, pacing, aspect ratio, duration, captions, title/description, language/localization, CTA, and platform policy). A byte-identical repost or superficial title change does not count as a distinct edition.
+
+The mix is intentionally dynamic; do not hard-code a fixed original/derivative ratio. The planner must preserve lineage from every adapted edition to its source original and record exactly which transformations were applied. Avoid duplicate/cannibalized outputs across the daily slate.
+
+### Per-destination floor and capacity model
+
+- Default planning floor: **5 eligible outputs per configured destination per day**, subject to the actual destination count and account/platform capabilities. Do not assume six destinations merely because 30 / 5 = 6.
+- Daily output target and per-destination floors are separate constraints. The planner must calculate the required total from configured destinations and surface any infeasible target before scheduling.
+- Track planned, queued, generating, rendered, QA-passed, review-pending, approved, privately-published, failed, and blocked counts separately. A draft or failed render is not a completed output.
+- Do not silently lower the target when a source, model, worker, API, or platform quota is unavailable. Show the shortfall and its cause; use eligible fallback providers or local processing where available.
+
+### Throughput and worker architecture
+
+- Use a durable, idempotent job graph with independently retryable stages: research → original brief/script → originality and source checks → platform adaptation → voice/audio → captions → render → media QA → policy/licensing review → human approval → destination-specific publish.
+- Parallelize independent jobs and stages with bounded concurrency. Apply per-engine resource pools (CPU, GPU/VRAM, memory, disk, external API rate limits) rather than unbounded fan-out. Worker capacity is measured on the actual host; never promise 30 outputs/day until a sustained throughput test demonstrates it.
+- Cache reusable intermediate artifacts by content hash and exact configuration; retries must not duplicate outputs or external side effects. A failed derivative must not invalidate its original or sibling editions.
+- Support resumable jobs, leases/heartbeats, exponential backoff with jitter, dead-letter/quarantine states, and operator-visible retry reasons.
+- Include a capacity benchmark that records wall-clock time, GPU/CPU/RAM/VRAM peak, storage use, per-stage latency, success rate, and output quality for a representative 30-output batch and a repeated daily run.
+
+### Free/open-source provider strategy
+
+- Prefer local inference and open-source components where their code, model weights, voice assets, and transitive dependencies have compatible commercial-use terms. Store a component-level license/provenance record; unknown or incompatible rights block use.
+- Treat external free tiers as optional providers, never as guaranteed unlimited capacity. Respect provider terms, rate limits, quotas, and platform rules. No account rotation, key cycling, scraping behind access controls, or quota circumvention.
+- Use multiple independent source connectors and provider adapters with health/circuit-breaker status. A provider outage may trigger an eligible fallback, but no fabricated trend metrics, synthetic engagement counts, or unverified asset rights.
+- The system should remain useful in local-only mode for generation/rendering when external providers are rate-limited; source freshness and any reduced capability must be visible.
+
+### Originality, adaptation, and quality acceptance
+
+- Every output has a stable content ID, destination, language/locale, source references, rights manifest, script hash, media hash, and lineage (original or derived-from ID).
+- Adaptations must change meaningful creative dimensions, not merely metadata. Similarity checks should flag near-duplicates for review, not automatically claim copyright safety.
+- Each output must pass media integrity (duration, dimensions, codec, audio presence, subtitle timing), factual/source traceability, licensing/asset rights, platform-specific policy screening, and duplicate/reuse-risk checks before human review.
+- Unknown rights, unsupported claims, missing provenance, failed media QA, or policy uncertainty must fail closed into a review/blocked state. No quality bypass to satisfy the volume target.
+- Keep final human approval and current private-only publishing safeguards. This throughput requirement does not authorize public posting, worker activation, live database migrations, or changes to platform account settings.
+
+### Dashboard and reporting requirements
+
+- Show the daily target, configured destination count, per-destination floor, original count, adapted-edition count, total eligible outputs, QA pass rate, review backlog, publish status, and shortfall forecast.
+- Show per-stage queue depth, oldest job age, worker utilization, provider health/rate-limit state, retry/quarantine counts, and estimated time to finish.
+- Report both gross production and distinct eligible outputs; never count the same artifact multiple times because it is routed to multiple destinations.
+- This section defines the acceptance contract, not a claim that 30/day throughput is already implemented or operationally proven.
