@@ -1112,6 +1112,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
 
         admin = SupabaseAdminRestClient()
         config = GoogleOAuthConfig.from_env()
+        from google.auth.exceptions import RefreshError
         from google.auth.transport.requests import Request as GoogleRequest
         from google.oauth2.credentials import Credentials
         from googleapiclient.discovery import build
@@ -1227,6 +1228,25 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     "status": "connected",
                     "channel_id": matched_channels[0]["channel_id"] if matched_channels else None,
                     **{key: value for key, value in metric.items() if key not in {"period_start", "period_end"}},
+                })
+            except RefreshError as exc:
+                # Google auth wraps refresh-token invalid_grant responses in
+                # RefreshError. Distinguish revoked/expired credentials from
+                # transient provider failures without logging token material.
+                error_text = str(exc).lower()
+                reauth_required = (
+                    "invalid_grant" in error_text
+                    or ("refresh token" in error_text and ("expired" in error_text or "revoked" in error_text))
+                )
+                logger.warning(
+                    "Hosted YouTube Analytics token refresh failed (%s)",
+                    "reauthorization_required" if reauth_required else type(exc).__name__,
+                )
+                channel_results.append({
+                    "connection_id": connection_id,
+                    "display_name": connection.get("display_name") or "YouTube",
+                    "status": "reauth_required" if reauth_required else "error",
+                    "error_type": type(exc).__name__,
                 })
             except Exception as exc:
                 logger.warning("Hosted YouTube Analytics query failed (%s)", type(exc).__name__)
