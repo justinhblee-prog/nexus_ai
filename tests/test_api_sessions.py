@@ -378,6 +378,7 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(rpc_payload["p_title"], "Draft title")
         self.assertEqual(rpc_payload["p_script"], "Draft script")
         self.assertIsNone(rpc_payload["p_platform_ids"])
+        self.assertEqual(rpc_payload["p_platform_locales"], {})
         client_type.return_value.insert.assert_not_called()
         self.assertEqual(result["job"]["privacy_status"], "private")
 
