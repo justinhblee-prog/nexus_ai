@@ -53,6 +53,15 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn("analytics-status", self.workspace)
         self.assertIn("reauth_required", self.workspace)
 
+    def test_invalid_google_refresh_grant_is_reported_as_reauthorization_required(self):
+        start = self.api.index('def hosted_workspace_analytics(')
+        end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
+        route = self.api[start:end]
+        self.assertIn("from google.auth.exceptions import RefreshError", route)
+        self.assertIn('"invalid_grant" in error_text', route)
+        self.assertIn('"status": "reauth_required" if reauth_required else "error"', route)
+        self.assertIn('"status": "error"', route)
+
     def test_discovery_preserves_scan_metadata_and_source_rankings(self):
         self.assertIn("trends=tr", self.workspace)
         self.assertIn("result.scan||{}", self.workspace)
