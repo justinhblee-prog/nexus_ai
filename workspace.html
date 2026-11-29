@@ -159,6 +159,33 @@ body{background:var(--bg);color:var(--text)}
 }
 
 
+
+/* Layout picker and compact navigation: keep every option legible at desktop and mobile widths. */
+.layout-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.layout-choice{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:12px;width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--inset);color:var(--text);text-align:left;cursor:pointer}
+.layout-choice:hover,.layout-choice[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--inset))}
+.layout-choice strong{display:block;font-size:12px;line-height:1.4}
+.layout-choice small{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.45}
+.wireframe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,22px);gap:4px;height:48px;min-width:0}
+.wireframe i{display:block;min-width:0;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+.wireframe.a i:first-child,.wireframe.d i:first-child{grid-row:span 2}
+.wireframe.b i:nth-child(1){grid-column:span 2}
+.wireframe.c i:nth-child(2){grid-row:span 2}
+@media(max-width:680px){
+ .layout-options{grid-template-columns:1fr}
+ .layout-choice{grid-template-columns:72px minmax(0,1fr);padding:10px}
+ .sidebar{align-items:center;gap:8px;padding:8px 10px;overflow:hidden}
+ .brand{flex:0 0 auto;white-space:nowrap;font-size:12px;letter-spacing:.04em;padding:3px 5px}
+ .brand small{display:none}
+ .nav{flex:1;min-width:0;display:flex;overflow-x:auto;gap:4px}
+ .nav button{flex:0 0 auto;width:auto;white-space:nowrap;padding:8px 9px;font-size:11px}
+ .nav .nav-icon{width:auto;margin-right:3px}
+}
+@media(max-width:420px){
+ .brand{font-size:11px;letter-spacing:.02em}
+ .nav button{font-size:10px;padding:7px 8px}
+}
+
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
