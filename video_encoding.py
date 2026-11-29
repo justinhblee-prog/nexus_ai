@@ -1,10 +1,4 @@
-"""Safe CPU/NVIDIA video encoding selection for local NEXUS rendering.
-
-NEXUS_VIDEO_ENCODER accepts:
-- auto (default): try NVENC when FFmpeg advertises it, then fall back to libx264.
-- libx264: force the portable CPU encoder.
-- h264_nvenc: require NVIDIA NVENC; fail loudly instead of silently changing mode.
-"""
+"""Safe CPU/NVIDIA video encoding selection for local NEXUS rendering."""
 import os
 import shutil
 import subprocess
@@ -16,7 +10,11 @@ _ALLOWED = {"auto", "libx264", "h264_nvenc"}
 def _available_encoders(ffmpeg_binary=None, runner=subprocess.run):
     binary = ffmpeg_binary or shutil.which("ffmpeg")
     if not binary:
-        return set()
+        try:
+            import imageio_ffmpeg
+            binary = imageio_ffmpeg.get_ffmpeg_exe()
+        except (ImportError, OSError, RuntimeError):
+            return set()
     try:
         result = runner(
             [binary, "-hide_banner", "-encoders"],
@@ -52,7 +50,6 @@ def select_video_encoder(mode=None, ffmpeg_binary=None, runner=subprocess.run):
 
 
 def write_video_with_fallback(video, output_path, fps=24, logger=None, mode=None):
-    """Render using the selected encoder; auto mode retries with CPU on NVENC failure."""
     requested = (mode or os.getenv("NEXUS_VIDEO_ENCODER", "auto")).strip().lower()
     encoder = select_video_encoder(requested)
     options = {
