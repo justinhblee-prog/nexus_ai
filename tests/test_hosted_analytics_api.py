@@ -61,6 +61,7 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn('"invalid_grant" in error_text', route)
         self.assertIn('"status": "reauth_required" if reauth_required else "error"', route)
         self.assertIn('"status": "in.(connected,reauth_required)"', route)
+        self.assertIn('all(item.get("status") == "connected" for item in connections)', route)
         self.assertIn('admin.update_connection(', route)
         self.assertIn('{"status": "reauth_required"}', route)
         self.assertIn('if connection.get("status") == "reauth_required":', route)
