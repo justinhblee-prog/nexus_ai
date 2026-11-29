@@ -850,11 +850,21 @@
       }
       document.getElementById("create-job").disabled = !channelSelect.options.length ||
         !["owner", "admin", "editor"].includes(activeWorkspaceRole);
-      await loadJobs();
-      await loadWorkspaceMembers();
-      await loadWorkspaceOverview();
-      await renderSavedTopicQueue();
-      await loadWorkspaceTrends();
+      // Secondary workspace panels are independent. A failure in the review list
+      // or member panel must never prevent the dashboard metrics from loading.
+      const panelLoads = await Promise.allSettled([
+        loadJobs(),
+        loadWorkspaceMembers(),
+        loadWorkspaceOverview(),
+        renderSavedTopicQueue(),
+        loadWorkspaceTrends()
+      ]);
+      const failedPanels = panelLoads.filter(result => result.status === "rejected");
+      if (failedPanels.length) {
+        const firstError = failedPanels[0].reason;
+        console.warn("One or more secondary workspace panels failed to load", failedPanels);
+        showMessage(firstError?.message || "일부 워크스페이스 정보를 불러오지 못했습니다. 대시보드 현황은 별도로 갱신됩니다.", "error");
+      }
     }
 
     let currentUserId = "";
