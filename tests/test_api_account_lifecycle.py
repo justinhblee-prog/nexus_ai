@@ -89,7 +89,7 @@ class AccountLifecycleApiContractTests(unittest.TestCase):
 
     def test_rpc_client_is_allowlisted_and_uses_user_token(self):
         self.assertIn('"review_hosted_shorts_job"', self.rest)
-        self.assertIn('_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job"}', self.rest)
+        self.assertIn('_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "review_hosted_shorts_job"}', self.rest)
         self.assertIn('if name not in _ALLOWED_RPCS:', self.rest)
         self.assertIn('"Authorization": f"Bearer {self.access_token}"', self.rest)
         self.assertNotIn("NEXUS_SUPABASE_SERVICE_ROLE_KEY", self.rest)

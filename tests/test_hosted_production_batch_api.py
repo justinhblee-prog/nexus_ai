@@ -187,6 +187,46 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 422)
         client.rpc.assert_not_called()
 
+    def test_allows_multiple_source_platform_channels_when_the_source_is_explicit(self):
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], [
+            {"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True},
+            {"channel_id": "88888888-8888-4888-8888-888888888888", "platform": "youtube", "is_active": True},
+            {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True},
+        ]]
+        client.rpc.return_value = {
+            "batch_id": "88888888-8888-4888-8888-888888888889",
+            "job_ids": [],
+            "job_count": 15,
+            "variant_count": 30,
+            "status": "queued_for_render",
+            "idempotent_replay": False,
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            result = self.api.hosted_create_production_batch(
+                WORKSPACE_ID, self.build_request(), self.request()
+            )
+        self.assertEqual(result["batch"]["job_count"], 15)
+        client.rpc.assert_called_once()
+
+    def test_rejects_multiple_active_channels_for_a_non_source_target(self):
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], [
+            {"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True},
+            {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True},
+            {"channel_id": "99999999-9999-4999-8999-999999999999", "platform": "tiktok", "is_active": True},
+        ]]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_production_batch(
+                    WORKSPACE_ID, self.build_request(), self.request()
+                )
+        self.assertEqual(raised.exception.status_code, 422)
+        self.assertIn("Exactly one active target channel", raised.exception.detail)
+        client.rpc.assert_not_called()
+
     def test_rejects_missing_active_target_channel(self):
         client = Mock()
         client.select.side_effect = [
