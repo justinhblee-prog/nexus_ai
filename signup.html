@@ -1020,6 +1020,12 @@
       if (!workspaceResponse.ok) throw new Error("워크스페이스 확인 실패 (" + workspaceResponse.status + ")");
       const workspaceResult = await workspaceResponse.json();
       const workspaces = workspaceResult.items || [];
+      // The signup page is an account gateway, never the authenticated product home.
+      // Keep it available only for an explicit account-management visit.
+      if (new URLSearchParams(window.location.search).get("manage") !== "1") {
+        window.location.replace("/");
+        return;
+      }
       activeAccessToken = session.access_token;
       document.getElementById("session-email").textContent = user.email || "인증된 계정";
       const workspaceNode = document.getElementById("workspace");
