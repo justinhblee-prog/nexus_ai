@@ -17,6 +17,8 @@ job_cancelled="6f3d4a10-2c5b-4d8e-9f01-112233445570"
 job_quarantine="6f3d4a10-2c5b-4d8e-9f01-112233445571"
 job_recorded="6f3d4a10-2c5b-4d8e-9f01-112233445572"
 job_retry="6f3d4a10-2c5b-4d8e-9f01-112233445573"
+job_cap_due="6f3d4a10-2c5b-4d8e-9f01-112233445574"
+job_cap_immediate="6f3d4a10-2c5b-4d8e-9f01-112233445575"
 workspace_id=""
 tmpdir="$(mktemp -d)"
 first_output="$tmpdir/first.out"
@@ -304,5 +306,55 @@ recorded_state="$("${psql_base[@]}" --command "
   WHERE j.workspace_id='$workspace_id' AND j.job_id='$job_recorded';
 ")"
 test "$recorded_state" = "published|completed"
+
+# The daily cap must reserve slots for in-flight claims across both queues.
+# At this point one job is still uploading and one is published: with a cap of
+# three, exactly one additional claim may win even when the queues race.
+"${psql_base[@]}" --command "
+  INSERT INTO public.shorts_jobs (
+    job_id, workspace_id, channel_id, created_by, topic, title, script,
+    output_storage_key, stage, approval_status, privacy_status,
+    approved_by, approved_at
+  ) VALUES
+    ('$job_cap_due', '$workspace_id', '$channel_id', '$user_id', 'cap-due', 'Cap due job', 'fixture',
+     '$workspace_id/$job_cap_due/ffffffffffffffffffffffffffffffff.mp4', 'approved', 'approved', 'private', '$user_id', now()),
+    ('$job_cap_immediate', '$workspace_id', '$channel_id', '$user_id', 'cap-immediate', 'Cap immediate job', 'fixture',
+     '$workspace_id/$job_cap_immediate/11111111111111111111111111111111.mp4', 'approved', 'approved', 'private', '$user_id', now());
+"
+"${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\\"sub\\":\\"$user_id\\",\\"role\\":\\"authenticated\\"}';
+  INSERT INTO public.shorts_job_schedules(workspace_id, job_id, scheduled_at, created_by)
+  VALUES ('$workspace_id', '$job_cap_due', now() + interval '2 seconds', '$user_id');
+  COMMIT;
+"
+sleep 3
+cap_due_sql="BEGIN; SET LOCAL request.jwt.claims = '{\\"role\\":\\"service_role\\"}'; SELECT job_id FROM public.claim_next_due_scheduled_shorts_job('daily-cap-due', 600, 2, 3); COMMIT;"
+cap_immediate_sql="BEGIN; SET LOCAL request.jwt.claims = '{\\"role\\":\\"service_role\\"}'; SELECT job_id FROM public.claim_next_approved_shorts_job('daily-cap-immediate', 600, 2, 3); COMMIT;"
+"${psql_base[@]}" --command "$cap_due_sql" >"$first_output" &
+cap_due_pid=$!
+"${psql_base[@]}" --command "$cap_immediate_sql" >"$second_output" &
+cap_immediate_pid=$!
+wait "$cap_due_pid"
+wait "$cap_immediate_pid"
+cap_due_claim="$(grep -E '^[0-9a-f-]{36} not-before, single concurrent claim, cancelled exclusion, bounded retry, ambiguous-outcome quarantine, and recorded-provider-ID finalization and atomic cross-queue daily cap all passed."
+ "$first_output" | head -n 1 || true)"
+cap_immediate_claim="$(grep -E '^[0-9a-f-]{36} not-before, single concurrent claim, cancelled exclusion, bounded retry, ambiguous-outcome quarantine, and recorded-provider-ID finalization all passed."
+ "$second_output" | head -n 1 || true)"
+cap_claimed_count="$("${psql_base[@]}" --command "
+  SELECT count(*) FROM public.shorts_jobs
+  WHERE workspace_id='$workspace_id'
+    AND job_id IN ('$job_cap_due','$job_cap_immediate')
+    AND stage='uploading';
+")"
+test "$cap_claimed_count" = "1"
+if [ -n "$cap_due_claim" ]; then test "$cap_due_claim" = "$job_cap_due"; fi
+if [ -n "$cap_immediate_claim" ]; then test "$cap_immediate_claim" = "$job_cap_immediate"; fi
+if [ -n "$cap_due_claim" ] && [ -n "$cap_immediate_claim" ]; then
+  echo "Daily cap race allowed both queues to claim" >&2
+  exit 1
+fi
+echo "Daily upload cap: concurrent scheduled/immediate claims share one atomic reservation and cannot oversubscribe."
 
 echo "Scheduled upload claims: not-before, single concurrent claim, cancelled exclusion, bounded retry, ambiguous-outcome quarantine, and recorded-provider-ID finalization all passed."
