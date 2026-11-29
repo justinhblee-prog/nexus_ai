@@ -63,13 +63,13 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
 
     def test_get_returns_safe_defaults_when_no_saved_row_exists(self):
         client = Mock()
-        client.select.return_value = []
+        client.select.side_effect = [[{"role": "owner"}], []]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_workspace_preferences_get(WORKSPACE_ID, self.request())
         self.assertEqual(result["storage"], "server")
         self.assertFalse(result["configured"])
         self.assertEqual(result["settings"]["layout"], "intelligence")
-        client.select.assert_called_once_with("workspace_preferences", {
+        client.select.assert_called_with("workspace_preferences", {
             "select": "layout,theme,accent,card,density,font,chart,updated_at",
             "workspace_id": f"eq.{WORKSPACE_ID}",
             "user_id": f"eq.{USER_ID}",
@@ -78,7 +78,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
 
     def test_put_inserts_for_verified_user_and_workspace(self):
         client = Mock()
-        client.select.return_value = []
+        client.select.side_effect = [[{"role": "owner"}], []]
         client.insert.return_value = [{"layout": "global"}]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, self.payload(), self.request())
@@ -92,7 +92,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
 
     def test_put_updates_existing_row_without_changing_owner_scope(self):
         client = Mock()
-        client.select.return_value = [{"layout": "creator"}]
+        client.select.side_effect = [[{"role": "owner"}], [{"layout": "creator"}]]
         client.update.return_value = [{"layout": "global"}]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, self.payload(), self.request())
@@ -111,7 +111,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
 
     def test_missing_migration_fails_closed_with_actionable_status(self):
         client = Mock()
-        client.select.side_effect = SupabaseRestError(404, "missing relation")
+        client.select.side_effect = [[{"role": "owner"}], SupabaseRestError(404, "missing relation")]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_workspace_preferences_get(WORKSPACE_ID, self.request())
