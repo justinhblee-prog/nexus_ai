@@ -1543,12 +1543,6 @@ def hosted_create_production_batch(
         channels_by_platform = {}
         for channel_item in active_channels.values():
             channels_by_platform.setdefault(channel_item["platform"], []).append(channel_item)
-        for platform_id in req.platform_ids:
-            if len(channels_by_platform.get(platform_id, [])) != 1:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Exactly one active target channel is required for {platform_id}",
-                )
         actual_site_targets = {pid: 0 for pid in req.platform_ids}
         seen_topics = set()
         rpc_jobs = []
@@ -1568,6 +1562,12 @@ def hosted_create_production_batch(
             channel = active_channels.get(channel_id)
             if not channel:
                 raise HTTPException(status_code=422, detail="Every job must use an active channel in this workspace")
+            for target_platform in selected:
+                if target_platform != channel["platform"] and len(channels_by_platform.get(target_platform, [])) != 1:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Exactly one active target channel is required for {target_platform}",
+                    )
             locales = item.platform_locales or {}
             for platform_id, locale in locales.items():
                 if platform_id not in selected:
@@ -1683,13 +1683,6 @@ def hosted_generate_production_batch(
             if channel.get("channel_id") and channel.get("platform"):
                 active_channels.append(channel)
                 channels_by_platform.setdefault(channel["platform"], []).append(channel)
-        for platform_id in req.platform_ids:
-            if len(channels_by_platform.get(platform_id, [])) != 1:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Exactly one active target channel is required for {platform_id}",
-                )
-
         if req.source_channel_id:
             source_channel = next(
                 (item for item in active_channels if str(item["channel_id"]) == str(req.source_channel_id)),
@@ -1703,6 +1696,12 @@ def hosted_generate_production_batch(
             source_channel = preferred[0] if preferred else (active_channels[0] if active_channels else None)
         if not source_channel:
             raise HTTPException(status_code=422, detail="An active source channel is required to generate this batch")
+        for platform_id in req.platform_ids:
+            if platform_id != source_channel["platform"] and len(channels_by_platform.get(platform_id, [])) != 1:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Exactly one active target channel is required for {platform_id}",
+                )
 
         from hosted_trend_store import read_shared_trends
         trend_data = read_shared_trends(client, limit=60)
