@@ -36,7 +36,7 @@ def translate_with_ollama(
         is_private_ip = ipaddress.ip_address(host).is_private
     except ValueError:
         pass
-    if host not in {"localhost", "host.docker.internal"} and not is_private_ip and not host.endswith(".local"):
+    if host not in {"localhost", "host.docker.internal", "ollama"} and not is_private_ip and not host.endswith(".local"):
         raise RuntimeError("local_ollama_endpoint_must_be_private")
     model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5:7b")).strip()
     if not model:
