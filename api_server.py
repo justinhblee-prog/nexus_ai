@@ -992,6 +992,75 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
         end_date = today - timedelta(days=2)
         start_date = end_date - timedelta(days=27)
         start_text, end_text = start_date.isoformat(), end_date.isoformat()
+        connection_ids = [str(item["connection_id"]) for item in connections]
+        channel_rows = client.select("shorts_channels", {
+            "select": "channel_id,connection_id,provider_channel_id,display_name",
+            "workspace_id": f"eq.{workspace_id}",
+            "connection_id": "in.(" + ",".join(connection_ids) + ")",
+            "platform": "eq.youtube",
+            "is_active": "eq.true",
+        }) or [] if connection_ids else []
+        if connections and channel_rows and not refresh:
+            cutoff = (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat(timespec="seconds")
+            channel_ids = [str(item["channel_id"]) for item in channel_rows]
+            snapshots = client.select("shorts_analytics_snapshots", {
+                "select": "channel_id,metrics,fetched_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "channel_id": "in.(" + ",".join(channel_ids) + ")",
+                "period": "eq.month",
+                "fetched_at": f"gte.{cutoff}",
+                "order": "fetched_at.desc",
+            }) or []
+            latest = {}
+            for snapshot in snapshots:
+                latest.setdefault(str(snapshot["channel_id"]), snapshot)
+            if all(channel_id in latest for channel_id in channel_ids):
+                cached_channels = []
+                cached_totals = {key: 0.0 for key in (
+                    "views", "watch_minutes", "likes", "comments", "shares",
+                    "subscribers_gained", "subscribers_lost",
+                )}
+                cached_weighted_duration = 0.0
+                cached_views = 0.0
+                cached_subscribers = []
+                for channel in channel_rows:
+                    snapshot = latest[str(channel["channel_id"])]
+                    metric = snapshot.get("metrics") or {}
+                    for key in cached_totals:
+                        cached_totals[key] += float(metric.get(key) or 0)
+                    views = float(metric.get("views") or 0)
+                    cached_views += views
+                    cached_weighted_duration += float(metric.get("average_view_duration_seconds") or 0) * views
+                    if metric.get("subscriber_count") is not None:
+                        cached_subscribers.append(int(metric["subscriber_count"]))
+                    cached_channels.append({
+                        "channel_id": str(channel["channel_id"]),
+                        "display_name": channel.get("display_name") or "YouTube",
+                        "status": "connected",
+                        **{key: metric.get(key) for key in (
+                            "views", "watch_minutes", "average_view_duration_seconds",
+                            "likes", "comments", "shares", "subscribers_gained",
+                            "subscribers_lost", "subscriber_count",
+                        )},
+                    })
+                engagement = (
+                    (cached_totals["likes"] + cached_totals["comments"] + cached_totals["shares"])
+                    / cached_views * 100 if cached_views else 0.0
+                )
+                return {
+                    "status": "connected",
+                    "period_days": 28,
+                    "period_start": start_text,
+                    "period_end": end_text,
+                    **cached_totals,
+                    "average_view_duration_seconds": cached_weighted_duration / cached_views if cached_views else 0.0,
+                    "subscriber_count": sum(cached_subscribers) if cached_subscribers else None,
+                    "engagement_rate": engagement,
+                    "source": "YouTube Analytics API · saved snapshot",
+                    "updated_at": max(item["fetched_at"] for item in latest.values()),
+                    "channels": cached_channels,
+                    "note": "최근 12시간 이내 저장된 실제 YouTube Analytics API 스냅샷입니다. 새로고침을 누르면 최신 데이터를 다시 조회합니다.",
+                }
         if not connections:
             return {
                 "status": "not_connected", "period_days": 28,
@@ -1082,16 +1151,10 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     "period_start": start_text,
                     "period_end": end_text,
                 }
-                channel_rows = client.select("shorts_channels", {
-                    "select": "channel_id,provider_channel_id,display_name",
-                    "workspace_id": f"eq.{workspace_id}",
-                    "connection_id": f"eq.{connection_id}",
-                    "platform": "eq.youtube",
-                    "is_active": "eq.true",
-                }) or []
                 matched_channels = [
                     item for item in channel_rows
                     if item.get("provider_channel_id") == provider_channel_id
+                    and str(item.get("connection_id") or "") == connection_id
                 ]
                 if channel_rows and not matched_channels:
                     channel_results.append({
