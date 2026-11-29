@@ -299,6 +299,9 @@ try {
 
   // Human review must require the owner/admin confirmation and send approve/reject actions.
   reviewFixturesEnabled = true;
+  await page.locator('[data-view="dashboard"]').click();
+  await page.locator("#refresh").click();
+  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("데이터 동기화 완료"));
   await page.locator('[data-view="review"]').click();
   const approvalResponsePromise = page.waitForResponse(response =>
     response.url().endsWith("/approve") && response.request().method() === "POST"
