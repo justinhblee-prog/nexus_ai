@@ -219,7 +219,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Fixed those three test-contract issues in subsequent commits. Also corrected a substantive QA issue: the existing Shorts QA gate requires 1080×1920, so LinkedIn 1080×1350 derivatives now use a profile-aware QA wrapper that retains codec/audio/duration checks while validating the correct target dimensions. The real FFmpeg/ffprobe integration test now runs that QA wrapper against the generated LinkedIn file.
 - Final parent-job approval/rejection now synchronizes review-pending derivative states to approved/rejected through a tenant/job-scoped service-role update. If this secondary synchronization fails, the API returns an explicit pending status and the UI warns rather than claiming synchronization succeeded.
 - Added a PostgreSQL integration script for atomic job+variant creation, source-channel selection, cross-tenant RLS, and denial of direct authenticated variant writes; wired it into the isolated Supabase workflow.
-- Latest source/test head: `74bb7c33f6c87c1085a1e6f58d5cebf53fa23594`. No completed GitHub Actions run is recorded for this exact head yet. The earlier Supabase workflow [#46303354984](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303354984) was cancelled before its jobs ran. Therefore the fixes and new SQL/FFmpeg tests remain **not yet CI-verified**.
+- Latest source/test head: `d6335bf7a7742b4dbfc7e2fbda8685d9317679c9`. No completed GitHub Actions run is recorded for this exact head yet. The earlier Supabase workflow [#46303354984](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303354984) was cancelled before its jobs ran. Therefore the fixes and new SQL/FFmpeg tests remain **not yet CI-verified**.
 - Vercel status remains blocked by the Free deployment/build-rate quota. No Preview or Production deployment was created. Continue to keep PR #11 Draft/Open/Unmerged and do not apply the migration to live Supabase or activate workers.
 
 
@@ -250,3 +250,15 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Supabase: empty database replay of all migrations, PKCE concurrency, two-user workspace RLS, platform-variant atomic RPC + direct-write denial, scheduled-upload recovery, privileged ACL validation, and DB lint all passed.
 - This confirms the new variant schema/RPC and real FFmpeg LinkedIn derivative path in isolated CI only. No live Supabase migration was applied and no worker was activated.
 - Vercel remains blocked by the Free deployment/build quota. PR #11 remains Draft/Open/Unmerged.
+
+
+### Platform copy localization extension — 2026-11-30
+
+- Latest code/test head: `d6335bf7a7742b4dbfc7e2fbda8685d9317679c9`.
+- Added optional per-platform BCP-47 locale preferences to hosted job creation, persisted on each `shorts_job_platform_variants.locale`, and exposed in Review.
+- Added conservative internal platform copy targets for title/body/hashtag count and platform text-field mapping. These are NEXUS editorial targets, not claims about provider hard limits. Existing hashtags are deduplicated and capped; no tags or factual claims are invented.
+- Added optional `local_ollama.py` translator using a configured local Ollama service only. The endpoint is restricted to localhost, `host.docker.internal`, private IPs, or `.local` hosts. No hosted or paid translation API is called. If no local endpoint is configured or translation fails, source-language copy is preserved and the localization state is explicitly recorded. Human review remains required.
+- Added optional worker configuration: `NEXUS_OLLAMA_BASE_URL`, `NEXUS_OLLAMA_MODEL`, and `NEXUS_OLLAMA_TIMEOUT_SECONDS`. The worker was not activated and no Ollama process was started.
+- UI/runtime workflow [#46305394104](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46305394104) **SUCCESS** on code head `6cb9074`: 509 Python regression tests, compile, browser JavaScript syntax, Playwright browser interactions, production Docker image, and 3 real FFmpeg media integration tests passed. The only subsequent change to reach `d6335bf` corrected SQL JSON fixture quoting in the isolated DB test script.
+- Supabase workflow [#46305586431](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46305586431) is running for exact head `d6335bf`. A prior attempt failed because JSON double quotes were stripped by the shell in the SQL test fixture; the fixture now uses `jsonb_build_object` and is being revalidated. Do not mark exact-head Supabase validation complete until it finishes.
+- No live Supabase migration, worker activation, public upload, publishing, Production deployment, paid service, merge, main write, force-push, or history rewrite. Vercel Preview remains blocked by the Free build-rate limit. PR #11 remains Draft/Open/Unmerged.
