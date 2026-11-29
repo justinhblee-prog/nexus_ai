@@ -252,8 +252,12 @@ try {
   await page.locator("#card-style").selectOption("glass");
   await page.locator("#font-family").selectOption("system");
   await page.locator("#chart-style").selectOption("compact");
+  const preferenceResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/preferences") && response.request().method() === "PUT"
+  );
   await page.locator("#save-settings").click();
-  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("계정과 워크스페이스에 저장"));
+  const preferenceResponse = await preferenceResponsePromise;
+  if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = await page.evaluate(() => ({
     accent: document.querySelector("#accent-color")?.value,
     density: document.querySelector("#density")?.value,
