@@ -93,7 +93,7 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
         full_script = " ".join(sentences)
     paid_images_allowed = bool(openai_key and os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true")
     base_visual_prompt = img_prompt or f"{topic} {title}"
-    master_bg = create_cinematic_bg(openai_key if paid_images_allowed else "", base_visual_prompt)
+    master_bg = create_cinematic_bg(openai_key, base_visual_prompt) if paid_images_allowed else None
     font_sub = get_korean_font(62)
     font_badge = get_korean_font(34)
     font_head = get_korean_font(42)
