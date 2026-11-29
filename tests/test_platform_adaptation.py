@@ -53,9 +53,11 @@ class PlatformAdaptationTests(unittest.TestCase):
                 handle.write(b"master")
             with self.assertRaises(ValueError):
                 render_platform_variant(source, source, "youtube")
+            existing = source + ".mp4"
+            with open(existing, "wb") as handle:
+                handle.write(b"existing")
             with self.assertRaises(FileExistsError):
-                render_platform_variant(source, source + ".mp4", "youtube")
-                open(source + ".mp4", "wb").close()
+                render_platform_variant(source, existing, "youtube")
 
     def test_render_fails_closed_when_ffmpeg_is_unavailable(self):
         with tempfile.TemporaryDirectory() as folder:
