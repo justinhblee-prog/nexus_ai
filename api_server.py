@@ -1009,7 +1009,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
             "select": "connection_id,display_name,status,scopes",
             "workspace_id": f"eq.{workspace_id}",
             "provider": "eq.youtube",
-            "status": "eq.connected",
+            "status": "in.(connected,reauth_required)",
             "order": "created_at.asc",
         }) or []
         today = date.today()
@@ -1127,6 +1127,13 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
         subscribers = []
         for connection in connections:
             connection_id = str(connection["connection_id"])
+            if connection.get("status") == "reauth_required":
+                channel_results.append({
+                    "connection_id": connection_id,
+                    "display_name": connection.get("display_name") or "YouTube",
+                    "status": "reauth_required",
+                })
+                continue
             scopes = set(connection.get("scopes") or [])
             required_scopes = {
                 "https://www.googleapis.com/auth/yt-analytics.readonly",
@@ -1242,6 +1249,18 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     "Hosted YouTube Analytics token refresh failed (%s)",
                     "reauthorization_required" if reauth_required else type(exc).__name__,
                 )
+                if reauth_required:
+                    try:
+                        admin.update_connection(
+                            connection_id,
+                            workspace_id,
+                            {"status": "reauth_required"},
+                        )
+                    except Exception as status_exc:
+                        logger.warning(
+                            "Hosted YouTube connection status update failed (%s)",
+                            type(status_exc).__name__,
+                        )
                 channel_results.append({
                     "connection_id": connection_id,
                     "display_name": connection.get("display_name") or "YouTube",
