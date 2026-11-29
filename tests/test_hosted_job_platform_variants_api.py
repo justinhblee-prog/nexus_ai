@@ -100,8 +100,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             channel_id=CHANNEL_ID, topic="topic",
             platform_ids=["youtube", "youtube"],
         )
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 422)
@@ -113,8 +112,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         req = self.api.HostedJobCreateReq(
             channel_id=CHANNEL_ID, topic="topic", platform_ids=["instagram"]
         )
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 422)
