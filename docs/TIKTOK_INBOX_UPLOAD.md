@@ -16,7 +16,7 @@ It deliberately does **not** call Direct Post (`/v2/post/publish/video/init/`) a
 
 - Requires an explicit `video.upload` grant passed by the caller.
 - Accepts MP4 files up to TikTok's documented 4 GB maximum and enforces the 1,000-chunk provider limit.
-- Uses 5–64 MiB chunks for multi-chunk uploads.
+- Sends files up to 64 MiB in one whole-file request. Larger files use sequential 5–64 MiB chunks, with the trailing remainder merged into the final chunk as required by TikTok.
 - Accepts only HTTPS upload URLs returned from `open-upload.tiktokapis.com`.
 - Returns `requires_creator_action=true` and `publicly_published=false`.
 - TikTok limits each user access token to six inbox-init requests per minute and allows at most five pending inbox shares per user within a 24-hour period; this external quota can prevent 30/day delivery to one TikTok account.
