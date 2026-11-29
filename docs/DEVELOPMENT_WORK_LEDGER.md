@@ -1,5 +1,16 @@
 # NEXUS STUDIO PRO — Development Work Ledger
 
+## Latest update — 2026-11-30 (migration history alignment verified on exact PR head)
+
+- Current PR head at the time of this verification: `79131170fcf13ff2c299ce8d93dda47b4da6406e`; PR #11 remains Draft/Open/Unmerged.
+- Repository-only migration filename correction is complete. The three filenames now match the already-applied live versions `20261128141813`, `20261128141816`, and `20261128141818`; their SQL bodies were previously confirmed identical to the stored remote statements apart from the final newline. The live migration list now aligns for all 27 applied versions. No remote migration repair, live schema change, or database write was performed.
+- Exact-head UI/runtime CI [#46296865328](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46296865328) **SUCCESS**: regression suite, browser JavaScript checks, Playwright desktop/mobile browser interactions, Docker production image build, and real MP4 render/inspection passed.
+- Exact-head isolated Supabase CI [#46296865337](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46296865337) **SUCCESS**: all 32 repository migrations replayed from an empty PostgreSQL 17 database; two-session PKCE consume/clear concurrency, tenant RLS isolation, scheduled-upload due-time/cancellation/recovery, privileged ACL assertions, and DB lint passed.
+- Live Supabase remains 27 applied / 32 repository migrations. The five later migrations (PKCE verifier cleanup, approved-private schedule control plane, due-time scheduled upload worker, recorded-provider-ID recovery, atomic daily upload cap) are isolated-CI verified but remain unapplied to live Supabase. Seven consumed legacy OAuth state rows still retain `code_verifier`; live cleanup remains approval-gated.
+- Existing Preview deployment remains older than the validated source. The Free Vercel deployment quota was exhausted; wait for reset and do not upgrade or use Production deployment. Authenticated cached-Analytics visual acceptance remains unverified.
+- Workers remain disabled. No live upload, account deletion, worker activation, live migration, Production deployment, paid service, merge, main-branch write, force-push, or OAuth re-consent occurred.
+
+
 ## Latest update — 2026-11-30 (live-state and migration-history reconciliation)
 
 - Reconciled the three filename-only migration-history mismatches in the repository: renamed the migration files to the exact already-applied remote versions `20261128141813`, `20261128141816`, and `20261128141818`. Before the rename, the SQL bodies were confirmed identical to the stored remote migration statements after trimming the final newline. This was a repository-only filename correction; no live migration repair, schema change, or database write was performed. The five later unapplied migrations remain gated. Exact-head isolated Supabase CI is still pending; do not treat this filename correction as fully verified until that workflow passes.
