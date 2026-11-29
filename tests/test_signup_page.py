@@ -42,8 +42,10 @@ class HostedSignupPageContractTests(unittest.TestCase):
             self.assertIn('value="' + layout + '"', self.html)
         self.assertIn('id="studio-accent"', self.html)
         self.assertIn("function applyStudioAppearance(layout, accent, persist = true)", self.html)
-        self.assertIn('localStorage.setItem("nexus-layout"', self.html)
-        self.assertIn('localStorage.setItem("nexus-accent"', self.html)
+        self.assertIn('const layoutKey = activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout"', self.html)
+        self.assertIn('const accentKey = activeWorkspaceId ? "nexus-accent:" + activeWorkspaceId : "nexus-accent"', self.html)
+        self.assertIn("localStorage.setItem(layoutKey, safeLayout)", self.html)
+        self.assertIn("localStorage.setItem(accentKey, safeAccent)", self.html)
         self.assertIn('document.body.dataset.authenticated = "true"', self.html)
         self.assertIn(':root[data-layout="operations"]', self.html)
 
@@ -216,9 +218,9 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("grid-template-columns:minmax(0,1.18fr)", self.html)
 
     def test_account_and_workspace_share_layout_preferences(self):
-        self.assertIn('localStorage.setItem("nexus-layout"', self.html)
+        self.assertIn('activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout"', self.html)
+        self.assertIn('activeWorkspaceId ? "nexus-accent:" + activeWorkspaceId : "nexus-accent"', self.html)
         self.assertIn('localStorage.getItem("nexus-layout")', self.html)
-        self.assertIn('localStorage.setItem("nexus-accent"', self.html)
 
     def test_main_workspace_settings_exposes_account_and_channel_management(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
