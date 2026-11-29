@@ -1,9 +1,9 @@
 # NEXUS STUDIO PRO — Development Work Ledger
 
-Last reconciled: 2026-11-29
+Last reconciled: 2026-11-29 20:35 KST
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Current PR head: `9618eb6b0b0a34d879994531c9c5cf42514a8760`
+Current PR head: `185cf3c8e8518359ce827627f1ba8b809f69dbbb`
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -278,3 +278,17 @@ This section is authoritative over older narrative entries in this ledger and PR
 - These are documentation-only changes after the fully validated application/test head `dd35ee76834ba854cf995bc50083d6003eecb4b7`; no application runtime code changed.
 - No live Supabase migration, data/ACL/Auth change, worker activation, upload, merge, or Production deployment occurred.
 - Remaining release gates are not repository-only tasks: current-source Preview deployment is blocked by Vercel Free build-rate limiting; actual Google Analytics refresh/snapshot round-trip needs the current Preview and existing authenticated account; live PKCE legacy cleanup and ACL remediation need separate explicit approval; Windows runtime/recovery needs the user's Windows host; SNS provider registrations remain deferred by user.
+
+
+## Exact PR-head reconciliation — 2026-11-29 20:35 KST
+
+This entry supersedes any older current-head or workflow-status statements above.
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; active branch: `feat/nexus-user-onboarding-web-oauth-20261127`.
+- PR #11 current head: `185cf3c8e8518359ce827627f1ba8b809f69dbbb`; base: `integration/nexus-full-stack-20261127`. PR remains Draft/Open/Unmerged.
+- Exact-head UI/runtime workflow [#46267912945](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46267912945) completed SUCCESS. The runtime image build, offline MP4 render/inspection, regression validation, browser JS validation, Playwright browser interactions, and screenshot steps all completed successfully.
+- Exact-head isolated Supabase workflow [#46267912958](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46267912958) completed SUCCESS. Empty-database migration replay, two-session PKCE concurrent consumption, two-user workspace/channel RLS isolation, privileged ACL assertions, and schema lint all completed successfully.
+- These runs are associated with the exact current PR head. The previous entries citing earlier PR heads and runs remain historical only.
+- Scheduled publishing remains `NOT_STARTED`: no scheduling API, durable schedule queue, cancellation/reschedule lifecycle, or provider execution path is implemented. Any future implementation must preserve explicit human approval and private-only upload; provider execution remains separately gated.
+- Current hosted Preview is not assumed to contain this source head. Do not upgrade Vercel or deploy Production to overcome free-plan quota limits.
+- No live Supabase migration/data/ACL/Auth mutation, worker activation, upload, merge, main-branch write, force-push, paid service, or Production deployment was performed.
