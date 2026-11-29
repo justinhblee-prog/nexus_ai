@@ -239,6 +239,19 @@ class HostedTopicQueueCreateReq(BaseModel):
         extra = "forbid"
 
 
+class HostedWorkspacePreferencesReq(BaseModel):
+    layout: str = Field(default="intelligence", pattern="^(intelligence|creator|global|operations)$")
+    theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")
+    accent: str = Field(default="#4d8dff", pattern="^#[0-9A-Fa-f]{6}$")
+    card: str = Field(default="rounded", pattern="^(flat|rounded|glass)$")
+    density: str = Field(default="comfortable", pattern="^(comfortable|compact)$")
+    font: str = Field(default="pretendard", pattern="^(pretendard|malgun|system)$")
+    chart: str = Field(default="expanded", pattern="^(expanded|compact)$")
+
+    class Config:
+        extra = "forbid"
+
+
 class HostedJobCreateReq(BaseModel):
     channel_id: UUID
     topic: str = Field(min_length=1, max_length=300)
@@ -789,6 +802,98 @@ def hosted_topic_queue_delete(workspace_id: str, topic_id: UUID, request: Reques
             raise HTTPException(
                 status_code=503,
                 detail="서버 저장형 주제 큐의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/preferences")
+def hosted_workspace_preferences_get(workspace_id: str, request: Request):
+    """Read this verified user's appearance preferences for a member workspace."""
+    _validate_workspace_id(workspace_id)
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    defaults = {
+        "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
+        "card": "rounded", "density": "comfortable", "font": "pretendard",
+        "chart": "expanded",
+    }
+    try:
+        rows = client.select("workspace_preferences", {
+            "select": "layout,theme,accent,card,density,font,chart,updated_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not rows:
+            return {"settings": defaults, "configured": False, "storage": "server"}
+        settings = {key: rows[0][key] for key in defaults}
+        return {
+            "settings": settings,
+            "configured": True,
+            "updated_at": rows[0].get("updated_at"),
+            "storage": "server",
+        }
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="워크스페이스 설정 저장소의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+@app.put("/api/hosted/workspaces/{workspace_id}/preferences")
+def hosted_workspace_preferences_put(
+    workspace_id: str, req: HostedWorkspacePreferencesReq, request: Request
+):
+    """Persist allowlisted appearance settings under the verified user/workspace pair."""
+    _validate_workspace_id(workspace_id)
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    settings = req.dict()
+    payload = {
+        "workspace_id": workspace_id,
+        "user_id": user_id,
+        **settings,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    filters = {
+        "workspace_id": f"eq.{workspace_id}",
+        "user_id": f"eq.{user_id}",
+    }
+    try:
+        existing = client.select("workspace_preferences", {
+            "select": "preference_id",
+            **filters,
+            "limit": "1",
+        }) or []
+        if existing:
+            rows = client.update("workspace_preferences", filters, {
+                **settings, "updated_at": payload["updated_at"],
+            }) or []
+        else:
+            try:
+                rows = client.insert("workspace_preferences", payload) or []
+            except SupabaseRestError as insert_error:
+                # Resolve a concurrent first-save race without widening the RLS scope.
+                if insert_error.status_code != 409:
+                    raise
+                rows = client.update("workspace_preferences", filters, {
+                    **settings, "updated_at": payload["updated_at"],
+                }) or []
+        if not rows:
+            raise HTTPException(status_code=403, detail="워크스페이스 설정 저장 권한이 없습니다.")
+        return {
+            "saved": True,
+            "settings": settings,
+            "updated_at": payload["updated_at"],
+            "storage": "server",
+        }
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="워크스페이스 설정 저장소의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.",
             ) from exc
         _hosted_rest_error(exc)
 
