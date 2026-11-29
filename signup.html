@@ -855,7 +855,6 @@
       const panelLoads = await Promise.allSettled([
         loadJobs(),
         loadWorkspaceMembers(),
-        loadWorkspaceOverview(),
         renderSavedTopicQueue(),
         loadWorkspaceTrends()
       ]);
@@ -1036,6 +1035,9 @@
       sessionPanel.style.display = "block";
       authForms.classList.add("hidden");
       if (activeWorkspaceId) {
+        // Dashboard metrics are fetched independently of social connection,
+        // review, and membership panels so one panel cannot suppress the overview.
+        void loadWorkspaceOverview();
         // Do not hold the login transition open for secondary dashboard data.
         // Authentication and workspace authorization are already verified above.
         void loadConnections().catch(error => {
@@ -1094,6 +1096,7 @@
         }
         activeWorkspaceId = workspace.workspace_id;
         activeWorkspaceRole = workspace.member_role;
+        void loadWorkspaceOverview();
         document.getElementById("connect-youtube").hidden =
           !(activeWorkspaceRole === "owner" || activeWorkspaceRole === "admin");
         document.getElementById("connections").textContent = "워크스페이스 데이터를 불러오고 있습니다.";
