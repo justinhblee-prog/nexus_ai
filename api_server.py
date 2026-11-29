@@ -1467,11 +1467,9 @@ def hosted_youtube_callback(
 ):
     # Correlate OAuth failures without logging authorization codes, state,
     # PKCE verifiers, provider identities, or access/refresh tokens.
-    request_id = (
-        request.headers.get("x-vercel-id")
-        or request.headers.get("x-request-id")
-        or "unavailable"
-    )[:128]
+    request_id = request.headers.get("x-vercel-id", "")
+    if not re.fullmatch(r"[A-Za-z0-9:._-]{1,128}", request_id):
+        request_id = "unavailable"
     stage = "validate_callback"
     if not state:
         logger.warning("YouTube OAuth callback stopped stage=%s status=400 request_id=%s", stage, request_id)
