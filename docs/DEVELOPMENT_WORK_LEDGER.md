@@ -1,9 +1,9 @@
 # NEXUS STUDIO PRO — Development Work Ledger
 
-Last reconciled: 2026-11-29 12:20 UTC
+Last reconciled: 2026-11-29
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Current PR head before this governance update: `b255beef1a0269f1104b0e3615c67cf36be7029b`
+Current PR head: `22a4235c2e3e60030bb3e0cffbc0e338b039ffc9`
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -80,7 +80,7 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | AUTH-001 | Signup/login/session/workspace bootstrap | IMPLEMENTED_UNVERIFIED | Hosted auth code and real user/workspace rows exist; full user-visible session and recovery path needs Preview acceptance |
 | OAUTH-001 | OAuth provider token refresh/revocation and Analytics provider round-trip | IMPLEMENTED_UNVERIFIED | Read-only live checks: required YouTube Analytics + YouTube readonly scopes are present; 1 connected account, 1 active channel, 1 encrypted refresh credential; 0 saved Analytics snapshots. Provider refresh and metrics round-trip still require an authenticated Preview request; do not repeat OAuth consent unless Google explicitly returns reauthorization-required |
 | OAUTH-003 | Owner-completed Google OAuth consent and YouTube connection persistence | VERIFIED | Account owner completed Google consent/authentication; live state has 1 connection, 1 active channel, 1 encrypted refresh credential. Supabase request logs: OAuth state create HTTP 204 (2026-11-29 01:34:52 UTC), consume HTTP 200 (01:35:05), encrypted credential store HTTP 204 (01:35:08), credential read HTTP 200 (08:30:08). No repeat consent required unless a new provider error explicitly demands it |
-| OAUTH-004 | Google refresh-token error classification and persistent connection state | IMPLEMENTED_UNVERIFIED | api_server.py classifies invalid_grant as reauth_required, persists youtube_connections.status=reauth_required, includes that state on later reads, bypasses cached connected metrics after revocation, and avoids logging token material; regression contract covers all four behaviors. Exact-head CI pending; no live refresh or consent replay performed |
+| OAUTH-004 | Google refresh-token error classification and persistent connection state | VERIFIED | api_server.py classifies invalid_grant as reauth_required, persists youtube_connections.status=reauth_required, includes that state on later reads, bypasses cached connected metrics after revocation, and avoids logging token material. Exact-head 431-test regression suite and UI/runtime CI passed; workspace-scoped PATCH and snapshot-write adapter tests passed. Live Google refresh was not invoked and consent was not repeated |
 | OAUTH-002 | PKCE verifier retention cleanup | BLOCKED | 7 consumed rows retain verifier; needs local Supabase CLI-generated migration, concurrency test, and separate live migration approval |
 | TENANT-001 | Multi-user tenant isolation | BLOCKED | Two users/workspaces exist, but two-user cross-tenant E2E has not been performed with authorized sessions |
 | TENANT-002 | API-layer workspace membership defense-in-depth | VERIFIED | Exact source head `59d199c6eb3a8703a38bcf19f67521365b4c0ad1`; regression test step in UI/runtime run #46253762435 passed; 11 workspace-scoped read/write/preview routes reject non-members before resource access or signed URL issuance |
@@ -227,3 +227,11 @@ This section is authoritative over older narrative entries in this ledger and PR
 - Supabase security advisor reports 2 authenticated SECURITY DEFINER warnings. Read-only ACL checks confirm anon EXECUTE=false for both functions; authenticated EXECUTE is intentional. `is_account_deletion_tombstoned()` scopes to `auth.uid()`. `transfer_workspace_ownership()` verifies authenticated current owner, row-locks workspace and membership records, and only allows transfer to an existing admin member.
 - All 11 private-schema tables checked have zero anon and authenticated table privileges. RLS-enabled/no-policy notices on those private tables are intentional lockdown, not missing public policies.
 - No production database mutation was performed.
+
+
+### OAUTH-004 exact-head verification — 2026-11-29
+- Source head: `22a4235c2e3e60030bb3e0cffbc0e338b039ffc9`.
+- UI/runtime run [#46263975396](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46263975396) passed: 431 Python tests, browser checks, all view/theme screenshots (artifact [#15311327330](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46263975396/artifacts/15311327330)), production runtime image, and offline MP4 render/inspection.
+- Isolated Supabase migration validation [#46263975472](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46263975472) passed. This replayed repository migrations in an isolated local stack; it did not mutate live Supabase.
+- One earlier exact-head run failed only because a source-contract test still asserted the old connected-only filter. Updated the assertion to the new connected/reauth_required filter; the latest exact-head suite passed. No runtime failure remained.
+- The live connected account remains `connected`; the invalid_grant path was not forced against the user's real credential. The already-completed Google consent remains valid and untouched.
