@@ -3,7 +3,7 @@
 Last reconciled: 2026-11-29 22:25 KST  
 Repository: `justinhblee-prog/nexus_ai`  
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
-Current PR head: `16ed3db749c70e1df02da0a15e09d8d8f1d87fe7`  
+Current PR head: `418f3bdc4b71fc6bdd4f7e0253a6d9b42b52700c`  
 Latest fully validated application/test head: `dd35ee76834ba854cf995bc50083d6003eecb4b7`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
