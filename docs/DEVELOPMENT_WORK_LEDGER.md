@@ -548,3 +548,13 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - API routes use the verified user JWT and a strict RPC allowlist. Added API, allowlist, migration-contract, and isolated PostgreSQL integration coverage.
 - Code/test head: `0224f17d25813f46e777dfe7b00a9bf4e2bb5a01`. UI/runtime [#46307364304](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307364304) and isolated Supabase [#46307364300](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307364300) both **SUCCESS**. 512 Python regression tests, browser interactions, Docker/MP4 render integration, full migration replay, RLS, atomic platform review, scheduled upload recovery, ACL checks, and DB lint passed.
 - Safety unchanged: no live DB migration, worker activation, public upload/publishing, production deploy, paid service, merge, or main-branch write. PR #11 stays Draft/Open/Unmerged.
+
+
+
+## 2026-11-30 — Queue lease test determinism and final CI
+
+- Fixed a flaky one-second lease assumption in `tests/test_topic_queue.py`: use a 60-second lease for retry attempts and continue forcing the first lease expired explicitly. This preserves the stale-token and retry-limit assertions while removing wall-clock scheduling dependence.
+- Latest code/test head: `1425d88448f4ac4d56f057e6b3e747db4ed84870`.
+- UI/runtime [#46307900077](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307900077) **SUCCESS** — 512 regression tests, browser interactions, Docker build, and real MP4 integration passed.
+- Supabase [#46307899994](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307899994) **SUCCESS** — all migrations, tenant RLS, atomic platform review, scheduled upload lifecycle, ACL checks, and DB lint passed.
+- No live DB changes, worker activation, public uploads, publishing, Production deployment, paid services, merge, or main-branch writes. PR #11 remains Draft/Open/Unmerged.
