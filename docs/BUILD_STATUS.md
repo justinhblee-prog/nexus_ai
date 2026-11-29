@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Build Status
 
-Last reconciled: 2026-11-30 — latest exact-head CI reconciliation
+Last reconciled: 2026-11-30 — exact-head CI and live Analytics acceptance
 Repository: `justinhblee-prog/nexus_ai`
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`
 Latest fully validated application/test head: `0270608bb0cbd505543b6ef3c4b7e6586447c7c6`
@@ -37,7 +37,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Eight workspace views and four selectable themes are implemented. Fixture-driven desktop/mobile browser and screenshot checks pass; current hosted Preview/user-browser visual acceptance remains separate.
 - Google OAuth consent and account authentication were completed by the account owner. Existing provider evidence confirms the YouTube connection and encrypted refresh credential. Do not ask for repeat consent/authentication unless Google explicitly requires reauthorization.
 - PKCE verifier minimization and tenant RLS isolation are VERIFIED in isolated CI. Seven legacy consumed PKCE rows still need a separately approved live cleanup; do not apply it without approval.
-- Analytics refresh-token rotation persistence, revocation classification, provider-channel identity checks, snapshot failure visibility, and cache behavior are covered by code/tests. A fresh authenticated provider refresh and live snapshot round-trip remain IMPLEMENTED_UNVERIFIED.
+- Analytics provider refresh and live snapshot persistence are VERIFIED on 2026-11-30 after the account owner triggered the Preview refresh: 2 `shorts_analytics_snapshots` rows were read back for the same active workspace/channel; latest `fetched_at` was `2026-11-29 17:13:24.27117+00` UTC. The stored provider channel ID matches the active linked channel. The returned real metrics were 0 for views/likes/comments/shares/watch time and 3 subscribers; do not replace these with sample values. The GET cache path (12-hour saved-snapshot read) is implemented, but authenticated browser rendering of the cached response remains IMPLEMENTED_UNVERIFIED.
 - Workspace preferences, discovery/topic queue, create-render-QA, human review, private upload, and worker retry/recovery have implementation/test foundations but lack required live hosted acceptance. Hosted workers remain disabled.
 - Scheduled publishing control plane and execution integration are IMPLEMENTED_UNVERIFIED: durable owner/admin schedule management; due-time-only claim RPC; schedule-specific lease/claim; immediate-queue exclusion for all scheduled/cancelled jobs; provider-ID reuse to finalize without duplicate upload; and uncertain-outcome quarantine are implemented. The worker prioritizes due schedules and actual execution remains disabled by default. The isolated PostgreSQL test passed on exact head: not-before timing, overlapping concurrent claim, cancellation exclusion from due and immediate queues, ambiguous expired-lease quarantine, and recovery using a persisted provider video ID. Live hosted acceptance remains pending.
 - Live render/upload/trend workers remain disabled. The existing live job must not be automatically retried or deleted.
@@ -46,7 +46,8 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 
 | Area | Status | Required next acceptance / blocker |
 |---|---|---|
-| OAuth provider refresh + Analytics round-trip | IMPLEMENTED_UNVERIFIED | Authenticated read-only refresh and persisted snapshot/cache read on a current Preview |
+| OAuth provider refresh + snapshot persistence | VERIFIED | User-triggered authenticated Preview refresh returned provider metrics and wrote 2 workspace/channel-matched snapshots; latest fetch `2026-11-29 17:13:24 UTC` |
+| Analytics saved-snapshot cache/UI read | IMPLEMENTED_UNVERIFIED | Confirm the existing authenticated browser renders the saved 12-hour snapshot on a non-refresh page load |
 | Workspace preferences | IMPLEMENTED_UNVERIFIED | Hosted cross-device persistence acceptance |
 | Discovery and saved-topic queue | IMPLEMENTED_UNVERIFIED | Real trend ingestion and topic persistence; worker is disabled |
 | Create → render → QA | IMPLEMENTED_UNVERIFIED | Authorized hosted render and asset verification; worker is disabled |
@@ -88,3 +89,12 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Isolated Supabase [#46277734265](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46277734265): SUCCESS. Full empty-database migration replay, PKCE concurrency, tenant RLS isolation, scheduled-upload SQL lifecycle test, privileged ACL assertions, and DB lint passed.
 - Scheduled-upload test output: “not-before, single concurrent claim, cancelled exclusion, ambiguous-outcome quarantine, and recorded-provider-ID recovery all passed.”
 - The test uses disposable synthetic identities only. No live Supabase mutation, worker activation, YouTube upload, Production deployment, merge, main-branch write, force-push, or paid service occurred.
+
+
+## Live Analytics acceptance — 2026-11-30
+
+- The account owner completed the requested “실제 Analytics 새로고침” action in the authenticated NEXUS Preview.
+- Read-only Supabase verification found 2 rows in `public.shorts_analytics_snapshots`; both belong to the same active workspace and linked YouTube channel. Latest `fetched_at`: `2026-11-29 17:13:24.27117+00` UTC. Stored `provider_channel_id` matches the channel row.
+- The latest real provider result contains views/likes/comments/shares/watch minutes = 0 and subscriber count = 3. These are provider-returned values, not test fixtures.
+- This verifies the authenticated provider refresh and durable snapshot write. The route's non-refresh GET path selects matching snapshots fetched within 12 hours, but the authenticated browser's cache-read/render result has not yet been independently confirmed.
+- No OAuth re-consent, schema migration, worker activation, upload, merge, main write, paid plan, or Production deployment was performed. PR #11 remains Draft/Open/Unmerged.
