@@ -5,6 +5,7 @@ explicitly configures NEXUS_OLLAMA_BASE_URL for a reachable local Ollama service
 """
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 from difflib import SequenceMatcher
@@ -346,6 +347,7 @@ def adapt_short_content_for_platform(
         or not 180 <= len(result["script"]) <= 1000
         or not 5 <= len(result["cta"]) <= 120
         or not 10 <= len(result["transformation_summary"]) <= 200
+        or result["hook"].casefold() not in result["script"][:160].casefold()
         or SequenceMatcher(None, source_script.casefold(), result["script"].casefold()).ratio() > 0.82
         or result["script"].casefold() == source_script.casefold()
     ):
@@ -354,7 +356,7 @@ def adapt_short_content_for_platform(
         "platform_id": platform_id,
         "target_locale": target_locale,
         "source_title": source_title,
-        "source_script_sha256": __import__("hashlib").sha256(source_script.encode("utf-8")).hexdigest(),
+        "source_script_sha256": hashlib.sha256(source_script.encode("utf-8")).hexdigest(),
         "transformation_type": "creative_rewrite_hook_pacing_structure",
         "requires_human_review": True,
     })
