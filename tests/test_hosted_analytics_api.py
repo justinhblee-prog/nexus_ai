@@ -76,6 +76,7 @@ class HostedAnalyticsContractTests(unittest.TestCase):
     def test_dashboard_and_analytics_views_consume_tenant_metrics(self):
         self.assertIn("/api/hosted/workspaces/'+id+'/analytics", self.workspace)
         self.assertIn("an.views", self.workspace)
+        self.assertIn("an.subscriber_count", self.workspace)
         self.assertIn("an.watch_minutes", self.workspace)
         self.assertIn("dashboard-analytics", self.workspace)
         self.assertIn("analytics-status", self.workspace)
