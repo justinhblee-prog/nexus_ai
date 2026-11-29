@@ -1,6 +1,7 @@
 services:
   shorts-center:
     build: .
+    gpus: all
     container_name: nexus_ai_shorts_center
     environment:
       NEXUS_API_PASSWORD: ${NEXUS_API_PASSWORD:-}
@@ -53,6 +54,7 @@ services:
 
   hosted-render-worker:
     build: .
+    gpus: all
     container_name: nexus_ai_hosted_render_worker
     profiles: ["hosted"]
     environment:
