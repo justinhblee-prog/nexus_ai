@@ -53,8 +53,15 @@ BEGIN
     (SELECT count(*) FROM public.shorts_jobs AS j
       JOIN private.shorts_upload_leases AS l
         ON l.workspace_id=j.workspace_id AND l.job_id=j.job_id
-      WHERE j.stage='uploading'
-        AND (l.lease_until>now() OR l.provider_video_id IS NOT NULL))
+      WHERE (
+        (j.stage='uploading' AND (l.lease_until>now() OR l.provider_video_id IS NOT NULL))
+        OR (
+          j.stage='failed'
+          AND l.last_error='upload_outcome_unknown_manual_reconciliation_required'
+          AND l.updated_at >= (date_trunc('day',now() AT TIME ZONE 'America/Los_Angeles')
+            AT TIME ZONE 'America/Los_Angeles')
+        )
+      ))
   INTO v_daily_used;
   IF v_daily_used >= p_daily_limit THEN
     RETURN;
@@ -139,8 +146,15 @@ BEGIN
     (SELECT count(*) FROM public.shorts_jobs AS j
       JOIN private.shorts_upload_leases AS l
         ON l.workspace_id=j.workspace_id AND l.job_id=j.job_id
-      WHERE j.stage='uploading'
-        AND (l.lease_until>now() OR l.provider_video_id IS NOT NULL))
+      WHERE (
+        (j.stage='uploading' AND (l.lease_until>now() OR l.provider_video_id IS NOT NULL))
+        OR (
+          j.stage='failed'
+          AND l.last_error='upload_outcome_unknown_manual_reconciliation_required'
+          AND l.updated_at >= (date_trunc('day',now() AT TIME ZONE 'America/Los_Angeles')
+            AT TIME ZONE 'America/Los_Angeles')
+        )
+      ))
   INTO v_daily_used;
   IF v_daily_used >= p_daily_limit THEN
     RETURN;
