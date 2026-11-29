@@ -254,6 +254,20 @@ class HostedWorkspacePreferencesReq(BaseModel):
         extra = "forbid"
 
 
+class HostedScheduleCreateReq(BaseModel):
+    scheduled_at: datetime
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedScheduleUpdateReq(BaseModel):
+    scheduled_at: datetime
+
+    class Config:
+        extra = "forbid"
+
+
 class HostedJobCreateReq(BaseModel):
     channel_id: UUID
     topic: str = Field(min_length=1, max_length=300)
@@ -1986,6 +2000,139 @@ def hosted_reject_job(job_id: UUID, request: Request):
         if not rows:
             raise HTTPException(status_code=409, detail="Job state changed before rejection; refresh and review again")
         return {"job": rows[0]}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/schedules")
+def hosted_workspace_schedules(workspace_id: str, request: Request):
+    """List this workspace's durable private-publication schedule records."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        items = client.select("shorts_job_schedules", {
+            "select": "schedule_id,workspace_id,job_id,scheduled_at,status,created_at,updated_at,cancelled_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "scheduled_at.asc,schedule_id.asc",
+            "limit": "100",
+        }) or []
+        return {"items": items}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/schedule")
+def hosted_schedule_approved_job(
+    workspace_id: str, job_id: UUID, req: HostedScheduleCreateReq, request: Request
+):
+    """Schedule an already-approved job; scheduling never approves or uploads it."""
+    _validate_workspace_id(workspace_id)
+    scheduled_at = req.scheduled_at
+    if scheduled_at.tzinfo is None or scheduled_at.utcoffset() is None:
+        raise HTTPException(status_code=422, detail="scheduled_at must include a timezone offset")
+    scheduled_at = scheduled_at.astimezone(timezone.utc)
+    now = datetime.now(timezone.utc)
+    if scheduled_at <= now or scheduled_at > now + timedelta(days=365):
+        raise HTTPException(status_code=422, detail="scheduled_at must be within the next 365 days")
+    user = request.state.hosted_user
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,workspace_id,stage,approval_status,privacy_status",
+            "job_id": f"eq.{job_id}",
+            "workspace_id": f"eq.{workspace_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Job not found")
+        job = jobs[0]
+        if job.get("stage") != "approved" or job.get("approval_status") != "approved":
+            raise HTTPException(status_code=409, detail="Only explicitly approved jobs can be scheduled")
+        if job.get("privacy_status") != "private":
+            raise HTTPException(status_code=409, detail="Only private-visibility jobs can be scheduled")
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user['user_id']}",
+            "limit": "1",
+        }) or []
+        if not memberships or memberships[0].get("role") not in {"owner", "admin"}:
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        rows = client.insert("shorts_job_schedules", {
+            "workspace_id": workspace_id,
+            "job_id": str(job_id),
+            "scheduled_at": scheduled_at.isoformat(),
+            "created_by": user["user_id"],
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=409, detail="Schedule could not be created")
+        return {"schedule": rows[0], "execution_enabled": False}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.patch("/api/hosted/workspaces/{workspace_id}/schedules/{schedule_id}")
+def hosted_reschedule_job(
+    workspace_id: str, schedule_id: UUID, req: HostedScheduleUpdateReq, request: Request
+):
+    """Move a pending schedule; no provider execution is performed by this endpoint."""
+    _validate_workspace_id(workspace_id)
+    scheduled_at = req.scheduled_at
+    if scheduled_at.tzinfo is None or scheduled_at.utcoffset() is None:
+        raise HTTPException(status_code=422, detail="scheduled_at must include a timezone offset")
+    scheduled_at = scheduled_at.astimezone(timezone.utc)
+    now = datetime.now(timezone.utc)
+    if scheduled_at <= now or scheduled_at > now + timedelta(days=365):
+        raise HTTPException(status_code=422, detail="scheduled_at must be within the next 365 days")
+    user = request.state.hosted_user
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
+        memberships = client.select("workspace_members", {
+            "select": "role", "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user['user_id']}", "limit": "1",
+        }) or []
+        if not memberships or memberships[0].get("role") not in {"owner", "admin"}:
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        rows = client.update("shorts_job_schedules", {
+            "schedule_id": f"eq.{schedule_id}",
+            "workspace_id": f"eq.{workspace_id}",
+            "status": "eq.scheduled",
+        }, {"scheduled_at": scheduled_at.isoformat()}) or []
+        if not rows:
+            raise HTTPException(status_code=409, detail="Schedule is missing, cancelled, or already changed")
+        return {"schedule": rows[0], "execution_enabled": False}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.delete("/api/hosted/workspaces/{workspace_id}/schedules/{schedule_id}")
+def hosted_cancel_job_schedule(workspace_id: str, schedule_id: UUID, request: Request):
+    """Cancel a pending schedule without changing the approved job or uploading it."""
+    _validate_workspace_id(workspace_id)
+    user = request.state.hosted_user
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
+        memberships = client.select("workspace_members", {
+            "select": "role", "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user['user_id']}", "limit": "1",
+        }) or []
+        if not memberships or memberships[0].get("role") not in {"owner", "admin"}:
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        rows = client.update("shorts_job_schedules", {
+            "schedule_id": f"eq.{schedule_id}",
+            "workspace_id": f"eq.{workspace_id}",
+            "status": "eq.scheduled",
+        }, {
+            "status": "cancelled",
+            "cancelled_at": datetime.now(timezone.utc).isoformat(),
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=409, detail="Schedule is missing, cancelled, or already changed")
+        return {"schedule": rows[0], "execution_enabled": False}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
