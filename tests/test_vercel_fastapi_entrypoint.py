@@ -29,7 +29,8 @@ class VercelFastApiEntrypointTests(unittest.TestCase):
         self.assertIn('return RedirectResponse(url="/signup", status_code=307)', api)
 
     def test_hosted_and_legacy_ui_routes_resolve_files_independent_of_process_cwd(self):
-        import api_server
+        with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
+            import api_server
 
         original_cwd = Path.cwd()
         try:
