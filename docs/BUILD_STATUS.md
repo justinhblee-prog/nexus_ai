@@ -1,12 +1,19 @@
 # NEXUS STUDIO PRO — Build Status
 
-Last reconciled: 2026-11-30 15:30 KST
+Last reconciled: 2026-11-30 — latest exact-head CI reconciliation
 Repository: `justinhblee-prog/nexus_ai`
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Latest fully validated application/test head: `f476016ab9f762102c45654052219f8d872756ac`
+Latest fully validated application/test head: `a4081a8a37e087a20a746ff6d0c99cc6a0621d2a`
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
-> The development work ledger is authoritative for task-level acceptance and dependencies. This summary is reconciled against the live PR and exact-head CI on 2026-11-29.
+> The development work ledger is authoritative for task-level acceptance and dependencies. This summary is reconciled against the live PR and exact-head CI on 2026-11-30. The latest validation section below supersedes older historical run/head references.
+
+## Latest exact-head validation — 2026-11-30
+
+- Validated application/test head: `a4081a8a37e087a20a746ff6d0c99cc6a0621d2a`; UI/runtime [#46281188801](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46281188801) and isolated Supabase [#46281188885](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46281188885) both **SUCCESS**.
+- Added migration `20261130010000_nexus_preserve_recorded_upload_recovery.sql` to prevent the immediate-queue expiry sweep from failing an expired scheduled upload whose provider video ID is already persisted. The integration test now calls the immediate-queue fallback before due-queue recovery and verifies the recorded ID and `uploading` state survive, then finalizes the same video ID.
+- UI/runtime CI passed Python regression tests, browser interaction checks, production runtime image build, and real MP4 render/inspection. Supabase CI passed empty-database migration replay, PKCE concurrency, two-user tenant RLS, due scheduled claim/retry/cancellation/quarantine/provider-ID recovery, privileged ACL checks, and DB lint.
+- No live database mutation, worker activation, YouTube upload, Production deployment, merge, main-branch write, paid service, or repeat OAuth consent occurred. PR #11 remains Draft/Open/Unmerged.
 
 ## Verified source and CI
 
