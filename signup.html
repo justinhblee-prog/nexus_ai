@@ -342,19 +342,80 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
         } catch (_) {}
       }
     }
+    async function loadStudioAppearancePreferences() {
+      if (!activeWorkspaceId || !activeAccessToken) return;
+      try {
+        const response = await fetch(
+          "/api/hosted/workspaces/" + encodeURIComponent(activeWorkspaceId) + "/preferences",
+          { headers: { Authorization: "Bearer " + activeAccessToken }, cache: "no-store" }
+        );
+        const result = await response.json();
+        if (!response.ok) return;
+        if (result.configured && result.settings) {
+          applyStudioAppearance(result.settings.layout, result.settings.accent, false);
+          document.querySelectorAll("[data-layout-preset]").forEach(button =>
+            button.setAttribute("aria-pressed", String(button.dataset.layoutPreset === result.settings.layout))
+          );
+          try {
+            localStorage.setItem("nexus-layout:" + activeWorkspaceId, result.settings.layout);
+            localStorage.setItem("nexus-accent:" + activeWorkspaceId, result.settings.accent);
+          } catch (_) {}
+        }
+      } catch (_) {
+        // The account shell remains usable when the additive preference migration is not installed.
+      }
+    }
+
+    async function persistStudioAppearancePreferences() {
+      if (!activeWorkspaceId || !activeAccessToken) return;
+      const base = "/api/hosted/workspaces/" + encodeURIComponent(activeWorkspaceId) + "/preferences";
+      try {
+        const currentResponse = await fetch(base, {
+          headers: { Authorization: "Bearer " + activeAccessToken }, cache: "no-store"
+        });
+        const current = currentResponse.ok ? await currentResponse.json() : {};
+        const settings = {
+          layout: document.getElementById("studio-layout").value,
+          theme: current.settings?.theme || "navy",
+          accent: document.getElementById("studio-accent").value,
+          card: current.settings?.card || "rounded",
+          density: current.settings?.density || "comfortable",
+          font: current.settings?.font || "pretendard",
+          chart: current.settings?.chart || "expanded"
+        };
+        const response = await fetch(base, {
+          method: "PUT",
+          headers: { Authorization: "Bearer " + activeAccessToken, "Content-Type": "application/json" },
+          body: JSON.stringify(settings)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || "화면 설정을 서버에 저장하지 못했습니다.");
+        try {
+          localStorage.setItem("nexus-layout:" + activeWorkspaceId, settings.layout);
+          localStorage.setItem("nexus-accent:" + activeWorkspaceId, settings.accent);
+        } catch (_) {}
+        showMessage("화면 디자인을 워크스페이스 설정에 저장했습니다.", "success");
+      } catch (error) {
+        showMessage("현재 브라우저에 적용된 설정은 유지됩니다. 서버 동기화는 설정 저장소 마이그레이션 적용 후 가능합니다.", "error");
+      }
+    }
+
     const savedLayout = (() => { try { return localStorage.getItem("nexus-layout"); } catch (_) { return null; } })();
     const savedAccent = (() => { try { return localStorage.getItem("nexus-accent"); } catch (_) { return null; } })();
     applyStudioAppearance(savedLayout || "intelligence", savedAccent || "#4d8dff", false);
     document.getElementById("studio-layout").addEventListener("change", event => {
       applyStudioAppearance(event.currentTarget.value, document.getElementById("studio-accent").value);
+      void persistStudioAppearancePreferences();
     });
-    document.getElementById("studio-accent").addEventListener("input", event => {
+    document.getElementById("studio-accent").addEventListener("change", event => {
       applyStudioAppearance(document.getElementById("studio-layout").value, event.currentTarget.value);
+      void persistStudioAppearancePreferences();
     });
     document.querySelectorAll("[data-layout-preset]").forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.layoutPreset === (savedLayout || "intelligence")));
       button.addEventListener("click", () => {
         applyStudioAppearance(button.dataset.layoutPreset, document.getElementById("studio-accent").value);
+        void persistStudioAppearancePreferences();
         document.querySelectorAll("[data-layout-preset]").forEach(item =>
           item.setAttribute("aria-pressed", String(item === button))
         );
@@ -1135,6 +1196,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       workspacePicker.classList.toggle("hidden", workspaces.length < 2);
       activeWorkspaceId = workspaces[0]?.workspace_id || null;
       activeWorkspaceRole = workspaces[0]?.member_role || null;
+      await loadStudioAppearancePreferences();
       workspaceSelect.value = activeWorkspaceId || "";
       document.getElementById("connect-youtube").hidden =
         !(activeWorkspaceRole === "owner" || activeWorkspaceRole === "admin");
@@ -1202,6 +1264,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
         }
         activeWorkspaceId = workspace.workspace_id;
         activeWorkspaceRole = workspace.member_role;
+        await loadStudioAppearancePreferences();
         void loadWorkspaceOverview();
         document.getElementById("connect-youtube").hidden =
           !(activeWorkspaceRole === "owner" || activeWorkspaceRole === "admin");
