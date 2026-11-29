@@ -135,6 +135,24 @@ class SupabaseRestClientTests(unittest.TestCase):
         })
         self.assertEqual(rows, [{"topic": "AI"}])
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+    def test_workspace_preferences_are_accessible_only_through_verified_user_jwt(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = [{"layout": "global"}]
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        rows = client.select("workspace_preferences", {
+            "select": "layout",
+            "workspace_id": "eq.wsp_1",
+            "user_id": "eq.22222222-2222-4222-8222-222222222222",
+        })
+        self.assertEqual(rows, [{"layout": "global"}])
+        args, kwargs = http.call_args
+        self.assertTrue(args[1].endswith("/rest/v1/workspace_preferences"))
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+        self.assertEqual(kwargs["params"]["workspace_id"], "eq.wsp_1")
+        self.assertEqual(kwargs["params"]["user_id"], "eq.22222222-2222-4222-8222-222222222222")
+
     def test_topic_queue_delete_is_allowed_and_uses_user_jwt(self):
         http = Mock()
         http.return_value = Mock(status_code=204)
