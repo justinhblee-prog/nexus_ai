@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Development Work Ledger
 
-Last reconciled: 2026-11-29 (UTC)
+Last reconciled: 2026-11-29 10:25 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
@@ -88,11 +88,12 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | PREF-001 | Workspace appearance preferences | IMPLEMENTED_UNVERIFIED | Preference API/migration and tests pass; one live preference row exists; cross-device user acceptance not observed |
 | DISC-001 | Trend discovery and saved-topic queue | IMPLEMENTED_UNVERIFIED | API/store/worker code exists; live signals, scans and saved topics are all 0; trend worker is disabled |
 | PIPE-001 | Create → render → QA pipeline | IMPLEMENTED_UNVERIFIED | Mocked worker lifecycle E2E passes in #46249385112; one live job is still queued without an asset and hosted render worker is disabled |
-| PIPE-E2E-001 | Render → human approval → private upload worker lifecycle | VERIFIED | Exact-head #46249385112 passes mocked stateful lifecycle; upload worker is not eligible before explicit approval and final visibility remains private |
+| PIPE-E2E-001 | Render → human approval → private upload worker lifecycle | VERIFIED | Exact-head #46252062379 passes mocked stateful lifecycle; upload worker is not eligible before explicit approval and final visibility remains private |
 | REV-001 | Human review/approve/reject/audit | IMPLEMENTED_UNVERIFIED | UI approve/reject and worker lifecycle are fixture-tested in #46249385112; no live rendered review item or job event exists |
 | PUB-001 | Approved private YouTube upload | IMPLEMENTED_UNVERIFIED | Mocked end-to-end private upload and ambiguity quarantine tests pass in #46249385112; worker disabled, no provider video ID or live upload |
 | PUB-002 | Scheduled publishing | NOT_STARTED | UI explicitly labels scheduled posting as pending; scheduling API/queue/provider lifecycle not implemented |
-| ANA-001 | Real YouTube Analytics | IMPLEMENTED_UNVERIFIED | Scope and refresh credential exist; Google package omission fixed in source/Preview dependency manifest; authenticated real refresh and metric persistence still pending |
+| ANA-001 | Real YouTube Analytics provider refresh | IMPLEMENTED_UNVERIFIED | One real connection and encrypted refresh credential exist; provider token refresh, metric retrieval, and persistence from the real Google account remain unverified |
+| ANA-002 | Analytics snapshot persistence and 12-hour workspace cache | VERIFIED | Exact-head #46252062379: tenant/channel validation, service-role snapshot insert, non-member denial, cached response, provider-channel identity check, and explicit refresh UI flow are covered by unit/Playwright tests; live snapshot table remains empty until a real refresh is run |
 | OPS-001 | Worker health, retries, observability and recovery | IMPLEMENTED_UNVERIFIED | Operational UI/API foundations exist; live workers are disabled and runtime end-to-end behavior is not verified |
 | DB-ACL-001 | Live anonymous/default ACL hardening | BLOCKED | 4 anon Storage grants and 40 default-ACL anon entries; requires secure DBA session and explicit approval |
 | AUTH-SEC-001 | Leaked-password protection | BLOCKED | Disabled on current Free plan; no paid upgrade without approval |
@@ -100,6 +101,17 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | UI-SCREEN-001 | Actual hosted Preview and user-browser visual inspection | BLOCKED | CI screenshots are now visually inspected but fixture-driven; latest source is not deployed because of Vercel Free quota and no live user-browser screenshot is available |
 | LOCAL-001 | Windows Docker/FFmpeg/restart/backup/restore | BLOCKED | Requires user's Windows host; do not claim local verification |
 | SNS-001 | TikTok/Meta/LinkedIn provider registration and review | DEFERRED_BY_USER | User requested to batch provider registrations and app reviews for a later session |
+
+### Latest verified work — Analytics snapshot lifecycle
+
+- **Task:** ANA-002 — persist real provider metrics per workspace channel and serve a recent cache until explicit refresh.
+- **Status:** VERIFIED at code/test level; real provider execution is tracked separately as ANA-001.
+- **Branch / code SHA:** `feat/nexus-user-onboarding-web-oauth-20261127` / `410db6b16a43a0fdc84b43634c6d80437af3b7b7`.
+- **Changed paths:** `api_server.py`, `supabase_admin.py`, `tests/test_api_sessions.py`, `tests/test_supabase_admin.py`.
+- **Acceptance:** workspace membership is checked before connection/snapshot reads; metrics are associated only with the exact connected provider channel ID; snapshots are written through the server-only Supabase admin client; a workspace/channel-scoped snapshot younger than 12 hours is reused for ordinary reads; explicit `refresh=true` bypasses the cache; mismatched provider-channel IDs invalidate cache reuse.
+- **Verification:** UI/runtime run #46252062379 (427 Python tests; Playwright smoke; production container build and offline MP4 integration) and migration run #46252062326 both succeeded on this exact code SHA.
+- **Live state:** no real Analytics refresh was triggered by this audit; live `shorts_analytics_snapshots` remains 0 rows, one queued job remains queued, and no render/upload side effect occurred.
+- **Next:** when the latest code is available in Preview, use the already-connected Google account to perform one explicit Analytics refresh, verify snapshot creation and a subsequent cache read. Do not ask for another OAuth consent unless Google explicitly returns reauthorization-required.
 
 ## 5. Pull-request and branch organization
 
