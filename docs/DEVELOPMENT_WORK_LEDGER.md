@@ -580,3 +580,12 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Updated workspace UI with a local AI auto-batch action. It calls the local API on port 8503 with the authenticated user's access token. CORS includes the configured `NEXUS_HOSTED_APP_URL`; preview deployments with a different origin must be listed exactly in `NEXUS_CORS_ALLOWED_ORIGINS`.
 - Exact head `03ec90cf531b811aeb1c33f5ff3ca381b46f90ab`: UI/runtime #46312455694 **SUCCESS** (533 Python tests, compile, JS syntax, Playwright, Docker, MP4 render); Supabase #46312455700 **SUCCESS** (full migration replay, batch/variant RPC integration, idempotency, rollback, RLS, recovery, ACL, DB lint).
 - Not yet verified on the user's PC: local API port reachability, exact Vercel preview CORS origin, Ollama model availability, generation quality/latency, real worker render, and Windows/GPU daily throughput. Live migration remains unapplied; worker remains disabled; no upload, publish, paid service, or Production deploy occurred.
+
+
+## 2026-11-30 — Daily batch floor and local Ollama runtime wiring
+
+- Tightened API request bounds and the database batch RPC so a submitted hybrid batch cannot fall below 30 platform outputs or 5 outputs for any selected platform. The transaction still verifies exact platform allocations and matching master/variant counts.
+- Fixed the local auto-batch runtime configuration: the generation endpoint runs inside the `shorts-center` API container, so Ollama base URL, model, and timeout are now passed to that container (not only the separate render worker).
+- Added a regression test that guards all three API-container environment variables.
+- Exact code/test head `89c97d179f28c58c6213c24a5098a69b62fad16b`: UI/runtime [#46313264710](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46313264710) and isolated Supabase [#46313264719](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46313264719) both **SUCCESS**. Validation covered Python regression tests, browser interactions, Docker Compose, production image/real MP4 render, full migration replay, PKCE, RLS, batch atomicity, scheduled-upload recovery, privileged ACLs, and DB lint.
+- Not yet verified on the user's Windows host: API port reachability, Ollama model availability, local generation latency/quality, actual render-worker throughput, or the 30-output daily benchmark. No live migration, worker activation, upload/publish, Production deployment, or paid service was performed. Keep PR #11 Draft/Open/Unmerged.
