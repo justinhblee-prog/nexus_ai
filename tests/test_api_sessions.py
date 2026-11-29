@@ -1094,6 +1094,7 @@ class SignedSessionTests(unittest.TestCase):
             "likes": 8, "comments": 2, "shares": 1, "subscribers_gained": 3,
             "subscribers_lost": 1, "subscriber_count": 900,
             "period_start": "2026-10-01", "period_end": "2026-10-28",
+            "provider_channel_id": "UC_TEST",
         }
         client = Mock()
         def select(table, params):
