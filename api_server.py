@@ -289,6 +289,30 @@ class HostedProductionPlanReq(BaseModel):
         extra = "forbid"
 
 
+class HostedProductionBatchJobReq(BaseModel):
+    channel_id: UUID
+    topic: str = Field(min_length=1, max_length=300)
+    title: str = Field(default="", max_length=200)
+    script: str = Field(default="", max_length=12000)
+    platform_ids: list[str] = Field(min_length=1, max_length=5)
+    platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedProductionBatchReq(BaseModel):
+    idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
+    platform_ids: list[str] = Field(min_length=2, max_length=5)
+    total_target: int = Field(default=30, ge=2, le=1000)
+    minimum_per_platform: int = Field(default=5, ge=1, le=100)
+    original_share: float = Field(default=0.5, gt=0, lt=1)
+    jobs: list[HostedProductionBatchJobReq] = Field(min_length=1, max_length=100)
+
+    class Config:
+        extra = "forbid"
+
+
 
 def _hosted_rest_client(request: Request) -> SupabaseRestClient:
     token = getattr(request.state, "hosted_access_token", None)
@@ -1453,6 +1477,115 @@ def hosted_production_plan(workspace_id: str, req: HostedProductionPlanReq, requ
             for platform_id in req.platform_ids
         ]
         return plan
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/production-batches")
+def hosted_create_production_batch(
+    workspace_id: str, req: HostedProductionBatchReq, request: Request
+):
+    """Atomically enqueue a validated hybrid batch; rendering and publishing remain separate."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        role = _require_workspace_member(client, workspace_id, user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor permission required")
+        if len(set(req.platform_ids)) != len(req.platform_ids):
+            raise HTTPException(status_code=422, detail="platform_ids must be unique")
+        catalog = {item["id"]: item for item in get_social_platform_catalog()}
+        unknown = sorted(set(req.platform_ids) - set(catalog))
+        if unknown:
+            raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
+        unready = sorted(pid for pid in req.platform_ids if not catalog[pid]["adapter_ready"])
+        if unready:
+            raise HTTPException(status_code=422, detail="Platform adapters are not ready: " + ", ".join(unready))
+
+        from production_plan import build_daily_production_plan
+        plan = build_daily_production_plan(
+            req.platform_ids,
+            total_target=req.total_target,
+            minimum_per_site=req.minimum_per_platform,
+            original_share=req.original_share,
+        )
+        if len(req.jobs) != plan["original_content_count"]:
+            raise HTTPException(status_code=422, detail="Batch must contain one master job per planned original item")
+
+        channels = client.select("shorts_channels", {
+            "select": "channel_id,platform,is_active",
+            "workspace_id": f"eq.{workspace_id}",
+            "is_active": "eq.true",
+        }) or []
+        active_channels = {
+            str(item["channel_id"]): item
+            for item in channels if item.get("channel_id") and item.get("platform")
+        }
+        actual_site_targets = {pid: 0 for pid in req.platform_ids}
+        seen_topics = set()
+        rpc_jobs = []
+        variant_count = 0
+        for item in req.jobs:
+            topic = " ".join(item.topic.split())
+            normalized_topic = " ".join(topic.casefold().split())
+            if not topic or normalized_topic in seen_topics:
+                raise HTTPException(status_code=422, detail="Batch topics must be non-empty and unique")
+            seen_topics.add(normalized_topic)
+            selected = item.platform_ids
+            if len(set(selected)) != len(selected):
+                raise HTTPException(status_code=422, detail="A job cannot target a platform more than once")
+            if not set(selected).issubset(set(req.platform_ids)):
+                raise HTTPException(status_code=422, detail="Job targets must be included in the batch platform selection")
+            channel_id = str(item.channel_id)
+            channel = active_channels.get(channel_id)
+            if not channel:
+                raise HTTPException(status_code=422, detail="Every job must use an active channel in this workspace")
+            if channel["platform"] not in selected:
+                raise HTTPException(status_code=422, detail="Source channel platform must be included in the job targets")
+            locales = item.platform_locales or {}
+            for platform_id, locale in locales.items():
+                if platform_id not in selected:
+                    raise HTTPException(status_code=422, detail="A locale must match a job target")
+                if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale or ""):
+                    raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
+            for platform_id in selected:
+                actual_site_targets[platform_id] += 1
+            variant_count += len(selected)
+            rpc_jobs.append({
+                "channel_id": channel_id,
+                "topic": topic,
+                "title": item.title.strip(),
+                "script": item.script.strip(),
+                "platform_ids": selected,
+                "platform_locales": locales,
+            })
+
+        if variant_count != plan["daily_target"]:
+            raise HTTPException(status_code=422, detail="Platform-variant count must equal the daily production target")
+        if actual_site_targets != plan["site_targets"]:
+            raise HTTPException(status_code=422, detail="Platform allocations must exactly match the plan")
+        if variant_count - len(rpc_jobs) != plan["adapted_variant_count"]:
+            raise HTTPException(status_code=422, detail="Platform-specific adapted variant count does not match the plan")
+
+        result = client.rpc("create_hosted_shorts_job_batch", {
+            "p_workspace_id": workspace_id,
+            "p_idempotency_key": req.idempotency_key,
+            "p_plan": plan,
+            "p_jobs": rpc_jobs,
+        })
+        if not isinstance(result, dict) or not result.get("batch_id"):
+            raise HTTPException(status_code=403, detail="Workspace production batch creation was denied")
+        if result.get("error") == "idempotency_conflict":
+            raise HTTPException(status_code=409, detail="Idempotency key was already used for a different batch")
+        return {
+            "batch": result,
+            "plan": plan,
+            "execution_status": "queued_for_render",
+            "publishing_status": "requires_human_approval",
+        }
+    except HTTPException:
+        raise
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
