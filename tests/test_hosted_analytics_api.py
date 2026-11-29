@@ -81,6 +81,37 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn("analytics-status", self.workspace)
         self.assertIn("reauth_required", self.workspace)
 
+    def test_saved_analytics_snapshot_cache_is_workspace_channel_and_provider_scoped(self):
+        start = self.api.index('def hosted_workspace_analytics(')
+        end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
+        route = self.api[start:end]
+        self.assertIn('and channel_rows and not refresh', route)
+        self.assertIn('timedelta(hours=12)', route)
+        self.assertIn('client.select("shorts_analytics_snapshots"', route)
+        self.assertIn('"workspace_id": f"eq.{workspace_id}"', route)
+        self.assertIn('"channel_id": "in.(" + ",".join(channel_ids) + ")"', route)
+        self.assertIn('"period": "eq.month"', route)
+        self.assertIn('"fetched_at": f"gte.{cutoff}"', route)
+        self.assertIn('metric.get("provider_channel_id") != channel.get("provider_channel_id")', route)
+        self.assertIn('if len(cached_channels) == len(channel_rows) and len(cached_periods) == 1:', route)
+        self.assertIn('"source": "YouTube Analytics API · saved snapshot"', route)
+        self.assertIn('"updated_at": max(item["fetched_at"] for item in latest.values())', route)
+
+    def test_initial_workspace_load_reads_saved_analytics_and_renders_cached_metrics(self):
+        load_start = self.workspace.index('async function load(){')
+        load_end = self.workspace.index("$('refresh').onclick=load", load_start)
+        load = self.workspace[load_start:load_end]
+        self.assertIn("api('/api/hosted/workspaces/'+id+'/analytics')", load)
+        self.assertIn('analytics=analyticsResult.value', load)
+        self.assertIn('data={overview:o,channels:c.items||[],jobs:j.items||[],schedules,topics,trends,analytics}', load)
+        render_start = self.workspace.index('function render(){')
+        render_end = self.workspace.index('\n }', render_start)
+        render = self.workspace[render_start:render_end]
+        self.assertIn('an.views', render)
+        self.assertIn('an.watch_minutes', render)
+        self.assertIn('analytics-status', render)
+        self.assertIn('analytics-channels', render)
+
     def test_invalid_google_refresh_grant_is_reported_as_reauthorization_required(self):
         start = self.api.index('def hosted_workspace_analytics(')
         end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
