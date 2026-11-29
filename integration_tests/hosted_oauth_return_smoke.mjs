@@ -12,11 +12,18 @@ const session = {
 };
 const authShim = `
 const session = ${JSON.stringify(session)};
-function createClient() {
-  const currentSession = window.__NEXUS_MOCK_NO_SESSION__ ? null : session;
+const storageKey = "nexus-hosted-auth-session";
+function readSession(storage) {
+  if (window.__NEXUS_MOCK_NO_SESSION__) return null;
+  try { return JSON.parse(storage?.getItem(storageKey) || "null"); } catch (_) { return null; }
+}
+function createClient(_url, _key, options = {}) {
+  const storage = options.auth?.storage;
+  window.__NEXUS_MOCK_SHARED_STORAGE__ = storage === window.localStorage;
+  if (window.name === "nexus-oauth-initiator") storage?.setItem(storageKey, JSON.stringify(session));
   return { auth: {
-    getSession: async () => ({ data: { session: currentSession }, error: null }),
-    getUser: async () => ({ data: { user: currentSession?.user || null }, error: null }),
+    getSession: async () => ({ data: { session: readSession(storage) }, error: null }),
+    getUser: async () => ({ data: { user: readSession(storage)?.user || null }, error: null }),
     signOut: async () => ({ error: null }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
   }};
@@ -25,31 +32,39 @@ export { createClient };
 `;
 const globalAuthShim = `
 const session = ${JSON.stringify(session)};
-window.supabase = { createClient() {
-  const currentSession = window.__NEXUS_MOCK_NO_SESSION__ ? null : session;
+const storageKey = "nexus-hosted-auth-session";
+function readSession(storage) {
+  if (window.__NEXUS_MOCK_NO_SESSION__) return null;
+  try { return JSON.parse(storage?.getItem(storageKey) || "null"); } catch (_) { return null; }
+}
+window.supabase = { createClient(_url, _key, options = {}) {
+  const storage = options.auth?.storage;
+  window.__NEXUS_MOCK_SHARED_STORAGE__ = storage === window.localStorage;
+  if (window.name === "nexus-oauth-initiator") storage?.setItem(storageKey, JSON.stringify(session));
   return { auth: {
-    getSession: async () => ({ data: { session: currentSession }, error: null }),
-    getUser: async () => ({ data: { user: currentSession?.user || null }, error: null }),
+    getSession: async () => ({ data: { session: readSession(storage) }, error: null }),
+    getUser: async () => ({ data: { user: readSession(storage)?.user || null }, error: null }),
     signOut: async () => ({ error: null }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
   }};
 }};
 `;
-
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
+const page = await context.newPage();
+await page.addInitScript(() => { window.name = "nexus-oauth-initiator"; });
 const pageErrors = [];
 const apiCalls = [];
 page.on("pageerror", error => pageErrors.push(error.message));
 
 try {
-  await page.route("https://esm.sh/@supabase/supabase-js@2.119.2", route =>
+  await context.route("https://esm.sh/@supabase/supabase-js@2.119.2", route =>
     route.fulfill({ status: 200, contentType: "application/javascript", body: authShim })
   );
-  await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", route =>
+  await context.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", route =>
     route.fulfill({ status: 200, contentType: "application/javascript", body: globalAuthShim })
   );
-  await page.route("http://127.0.0.1:4173/**", async route => {
+  await context.route("http://127.0.0.1:4173/**", async route => {
     const url = new URL(route.request().url());
     if (url.pathname === "/" && url.searchParams.get("youtube") === "connected") {
       return route.fulfill({
@@ -67,7 +82,7 @@ try {
     }
     return route.continue();
   });
-  await page.route("**/api/**", async route => {
+  await context.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
@@ -135,25 +150,32 @@ try {
       !apiCalls.some(path => path.endsWith("/channels"))) {
     throw new Error("The OAuth return did not restore and verify the authenticated workspace session");
   }
-  // Simulate a browser/provider return where the app's tab session is absent.
-  // The workspace must preserve the OAuth result and the signup gateway must
-  // explain that the user can sign in again to resume the completed connection.
-  await page.addInitScript(() => { window.__NEXUS_MOCK_NO_SESSION__ = true; });
-  await page.goto("http://127.0.0.1:4173/?youtube=connected&view=studio", {
-    waitUntil: "domcontentloaded"
-  });
-  await page.waitForFunction(() =>
-    window.location.pathname === "/signup" &&
-    window.location.search.includes("youtube=connected") &&
-    window.location.search.includes("view=studio")
-  );
-  await page.waitForFunction(() =>
-    document.getElementById("message")?.textContent.includes("NEXUS 로그인 세션이 복원되지 않았습니다.")
-  );
-  if (!page.url().includes("youtube=connected") || !page.url().includes("view=studio")) {
-    throw new Error("The OAuth result was discarded when the workspace session was missing");
+    // A provider may resume the app in a separate same-origin tab. The
+  // initiating user session must be shared and the connected channel loaded.
+  const returnPage = await context.newPage();
+  returnPage.on("pageerror", error => pageErrors.push(error.message));
+  await returnPage.addInitScript(() => { window.name = "nexus-oauth-return"; });
+  await returnPage.goto("http://127.0.0.1:4173/signup?youtube=connected", { waitUntil: "domcontentloaded" });
+  await returnPage.waitForSelector("#view-studio.active", { timeout: 10000 });
+  await returnPage.waitForFunction(() => document.querySelector("#heading")?.textContent === "AI Content Studio");
+  const returnedChannelOptions = await returnPage.locator("#channel option").allTextContents();
+  if (!returnedChannelOptions.some(value => value.includes("NEXUS Test Channel"))) {
+    throw new Error("The cross-tab OAuth return did not load the connected YouTube channel");
+  }
+  if (await returnPage.evaluate(() => window.__NEXUS_MOCK_SHARED_STORAGE__) !== true) {
+    throw new Error("Hosted auth did not use cross-tab shared localStorage");
   }
 
+  // A genuinely missing session must still preserve OAuth status and offer sign-in recovery.
+  const missingPage = await context.newPage();
+  missingPage.on("pageerror", error => pageErrors.push(error.message));
+  await missingPage.addInitScript(() => { window.name = "nexus-oauth-missing-session"; window.__NEXUS_MOCK_NO_SESSION__ = true; });
+  await missingPage.goto("http://127.0.0.1:4173/?youtube=connected&view=studio", { waitUntil: "domcontentloaded" });
+  await missingPage.waitForFunction(() => window.location.pathname === "/signup" && window.location.search.includes("youtube=connected") && window.location.search.includes("view=studio"));
+  await missingPage.waitForFunction(() => document.getElementById("message")?.textContent.includes("NEXUS 로그인 세션이 복원되지 않았습니다."));
+  if (!missingPage.url().includes("youtube=connected") || !missingPage.url().includes("view=studio")) {
+    throw new Error("The OAuth result was discarded when the workspace session was genuinely missing");
+  }
   if (pageErrors.length) throw new Error("Hosted OAuth return browser errors: " + pageErrors.join(" | "));
 
   process.stdout.write(JSON.stringify({
@@ -162,6 +184,7 @@ try {
     workspaceSessionRestored: true,
     activeYouTubeChannelLoaded: true,
     shortsStudioSelected: true,
+    crossTabSessionRestored: true,
     missingSessionFallbackPreserved: true,
     providerConsent: "mocked; real Google consent remains an external E2E gate"
   }, null, 2));
