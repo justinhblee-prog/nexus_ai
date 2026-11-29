@@ -1156,6 +1156,36 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       if (error) throw error;
       if (!session) {
         clearHostedSession();
+        const callbackQuery = new URLSearchParams(window.location.search);
+        const youtubeStatus = callbackQuery.get("youtube");
+        const tiktokStatus = callbackQuery.get("tiktok");
+        if (youtubeStatus === "connected") {
+          showMessage(
+            "YouTube 계정 연결은 서버에서 완료되었지만 NEXUS 로그인 세션이 복원되지 않았습니다. 기존 NEXUS 계정으로 로그인하면 연결된 채널을 확인하고 AI Content Studio로 이동합니다.",
+            "warning"
+          );
+        } else if (youtubeStatus === "reauth_required") {
+          showMessage(
+            "Google 인증은 돌아왔지만 갱신 토큰을 받지 못했습니다. 기존 NEXUS 계정으로 로그인한 뒤 YouTube 재인증을 진행해 주세요.",
+            "warning"
+          );
+        } else if (youtubeStatus === "error") {
+          showMessage(
+            "YouTube 연결 처리 중 오류가 발생했습니다. 기존 NEXUS 계정으로 로그인한 뒤 연결 상태를 확인해 주세요.",
+            "error"
+          );
+        } else if (youtubeStatus === "denied") {
+          showMessage("YouTube 계정 연결이 취소되었습니다. 기존 NEXUS 계정으로 로그인해 계속할 수 있습니다.", "info");
+        } else if (tiktokStatus === "connected") {
+          showMessage(
+            "TikTok 계정 연결은 서버에서 완료되었지만 NEXUS 로그인 세션이 복원되지 않았습니다. 기존 NEXUS 계정으로 로그인해 연결 상태를 확인해 주세요.",
+            "warning"
+          );
+        } else if (tiktokStatus === "error") {
+          showMessage("TikTok 연결 처리 중 오류가 발생했습니다. 기존 NEXUS 계정으로 로그인한 뒤 연결 상태를 확인해 주세요.", "error");
+        } else if (callbackQuery.get("reason") === "session") {
+          showMessage("로그인 세션을 복원하지 못했습니다. 다시 로그인해 주세요.", "warning");
+        }
         return;
       }
       const [userResult, response] = await Promise.all([
