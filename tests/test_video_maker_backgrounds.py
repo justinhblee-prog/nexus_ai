@@ -18,6 +18,8 @@ class VideoMakerBackgroundTests(unittest.TestCase):
     def test_paid_image_generation_requires_explicit_opt_in(self):
         source = pathlib.Path("video_maker.py").read_text(encoding="utf-8")
         self.assertIn('os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true"', source)
+        env_example = pathlib.Path(".env.example").read_text(encoding="utf-8")
+        self.assertIn("NEXUS_ALLOW_PAID_AI=false", env_example)
 
 
 
