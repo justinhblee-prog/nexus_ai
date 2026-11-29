@@ -7,6 +7,7 @@ import sqlite3
 import tempfile
 import types
 import unittest
+from pathlib import Path
 from starlette.requests import Request
 from starlette.responses import Response
 from unittest.mock import Mock, patch
@@ -39,13 +40,13 @@ class SignedSessionTests(unittest.TestCase):
     def test_root_routes_hosted_mode_to_authenticated_workspace_studio(self):
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
             response = self.api.serve_home()
-        self.assertEqual(response.path, "workspace.html")
+        self.assertEqual(Path(response.path).name, "workspace.html")
         self.assertTrue(response.media_type.startswith("text/html"))
 
     def test_root_keeps_legacy_dashboard_in_local_mode(self):
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "false"}):
             response = self.api.serve_home()
-        self.assertEqual(response.path, "index.html")
+        self.assertEqual(Path(response.path).name, "index.html")
 
     def test_hosted_ui_redirects_unique_preview_host_to_canonical_origin(self):
         async def next_response(_request):
@@ -301,7 +302,7 @@ class SignedSessionTests(unittest.TestCase):
 
     def test_hosted_signup_page_is_served_from_api(self):
         response = self.api.signup_page()
-        self.assertEqual(response.path, "signup.html")
+        self.assertEqual(Path(response.path).name, "signup.html")
         self.assertTrue(response.media_type.startswith("text/html"))
 
 
