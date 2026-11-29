@@ -139,7 +139,10 @@ class HostedWorkerTests(unittest.TestCase):
             handle.write(b"m" * 2048)
             master_path = handle.name
         renderer = Mock(return_value=(master_path, "Generated title", "Generated script"))
-        validator = Mock(return_value={"ok": True, "errors": []})
+        validator = Mock(return_value={
+            "ok": True, "errors": [], "checks": {"platform_dimensions": True},
+            "metadata": {"width": 1080, "height": 1920},
+        })
 
         def render_variant(_source, output, platform_id):
             with open(output, "wb") as handle:
