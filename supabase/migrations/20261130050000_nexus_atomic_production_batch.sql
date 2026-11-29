@@ -55,6 +55,8 @@ DECLARE
   v_job_count integer := 0;
   v_site_targets jsonb;
   v_fingerprint text;
+  v_minimum_per_site integer := 0;
+  v_site_count integer := 0;
 BEGIN
   IF auth.uid() IS NULL
      OR NOT private.has_workspace_role(p_workspace_id, ARRAY['owner','admin','editor']) THEN
@@ -104,6 +106,19 @@ BEGIN
       CROSS JOIN LATERAL jsonb_array_elements_text(entry.value -> 'platform_ids') AS target(platform_id)
       GROUP BY target.platform_id
     ) AS totals;
+
+  v_minimum_per_site := COALESCE((p_plan ->> 'minimum_per_site')::integer, 0);
+  SELECT count(*)::integer INTO v_site_count FROM jsonb_object_keys(v_site_targets);
+  IF v_minimum_per_site NOT BETWEEN 5 AND 100
+     OR v_variant_count < GREATEST(30, v_site_count * v_minimum_per_site)
+     OR EXISTS (
+       SELECT 1
+       FROM jsonb_each_text(v_site_targets) AS site(site_id, output_count)
+       WHERE site.output_count::integer < v_minimum_per_site
+     ) THEN
+    RAISE EXCEPTION 'batch does not satisfy the daily 30-output and per-platform minimum floor'
+      USING ERRCODE = '22023';
+  END IF;
 
   IF COALESCE((p_plan ->> 'daily_target')::integer, -1) <> v_variant_count
      OR COALESCE((p_plan ->> 'original_content_count')::integer, -1) <> v_job_count

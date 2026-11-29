@@ -201,29 +201,43 @@ fi
 
 # Verify all-or-nothing hybrid batch creation and idempotent replay.
 batch_plan="jsonb_build_object(
-  'daily_target', 4,
-  'original_content_count', 2,
-  'adapted_variant_count', 2,
-  'site_targets', jsonb_build_object('youtube', 2, 'tiktok', 2)
+  'daily_target', 30,
+  'original_content_count', 15,
+  'adapted_variant_count', 15,
+  'minimum_per_site', 5,
+  'site_targets', jsonb_build_object('youtube', 15, 'tiktok', 15)
 )"
-batch_jobs="jsonb_build_array(
-  jsonb_build_object(
-    'channel_id', '$youtube_channel',
-    'topic', 'Atomic batch topic one',
-    'title', 'Batch one',
-    'script', 'Batch script one',
-    'platform_ids', jsonb_build_array('youtube','tiktok'),
-    'platform_locales', jsonb_build_object('tiktok','ja-JP')
-  ),
-  jsonb_build_object(
-    'channel_id', '$youtube_channel',
-    'topic', 'Atomic batch topic two',
-    'title', 'Batch two',
-    'script', 'Batch script two',
-    'platform_ids', jsonb_build_array('youtube','tiktok'),
-    'platform_locales', '{}'::jsonb
-  )
-)"
+batch_jobs="(SELECT jsonb_agg(jsonb_build_object(
+  'channel_id', '$youtube_channel',
+  'topic', 'Atomic batch topic ' || job_no,
+  'title', 'Batch ' || job_no,
+  'script', 'Batch script ' || job_no,
+  'platform_ids', jsonb_build_array('youtube','tiktok'),
+  'platform_locales', CASE WHEN job_no = 1 THEN jsonb_build_object('tiktok','ja-JP') ELSE '{}'::jsonb END
+) ORDER BY job_no) FROM generate_series(1,15) AS jobs(job_no))"
+mismatch_jobs="(SELECT jsonb_agg(jsonb_build_object(
+  'channel_id', '$youtube_channel',
+  'topic', 'Different payload topic ' || job_no,
+  'title', '',
+  'script', '',
+  'platform_ids', jsonb_build_array('youtube','tiktok')
+) ORDER BY job_no) FROM generate_series(1,15) AS jobs(job_no))"
+rollback_jobs="((SELECT jsonb_agg(jsonb_build_object(
+  'channel_id', '$youtube_channel',
+  'topic', 'Rollback valid topic ' || job_no,
+  'title', '',
+  'script', '',
+  'platform_ids', jsonb_build_array('youtube','tiktok'),
+  'platform_locales', '{}'::jsonb
+) ORDER BY job_no) FROM generate_series(1,14) AS jobs(job_no))
+|| jsonb_build_array(jsonb_build_object(
+  'channel_id', '$youtube_channel',
+  'topic', 'Rollback invalid fifteenth topic',
+  'title', '',
+  'script', '',
+  'platform_ids', jsonb_build_array('youtube','tiktok'),
+  'platform_locales', jsonb_build_object('instagram','ja-JP')
+)))"
 batch_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
@@ -240,7 +254,7 @@ batch_counts="$("${psql_base[@]}" --command "
     FROM public.shorts_production_batches
    WHERE batch_id = '$batch_id' AND workspace_id = '$workspace_a';
 ")"
-test "$batch_counts" = "2:4:2"
+test "$batch_counts" = "15:30:15"
 batch_variant_count="$("${psql_base[@]}" --command "
   SELECT count(*)
     FROM public.shorts_job_platform_variants AS variant
@@ -249,7 +263,7 @@ batch_variant_count="$("${psql_base[@]}" --command "
    WHERE batch.batch_id = '$batch_id'
      AND variant.workspace_id = '$workspace_a';
 ")"
-test "$batch_variant_count" = "4"
+test "$batch_variant_count" = "30"
 
 replayed_batch_id="$("${psql_base[@]}" --command "
   BEGIN;
@@ -275,16 +289,7 @@ mismatch_error="$("${psql_base[@]}" --command "
   SELECT public.create_hosted_shorts_job_batch(
     '$workspace_a', 'batch-idempotency-20261130',
     $batch_plan,
-    jsonb_build_array(
-      jsonb_build_object(
-        'channel_id', '$youtube_channel', 'topic', 'Different first topic',
-        'title', '', 'script', '', 'platform_ids', jsonb_build_array('youtube','tiktok')
-      ),
-      jsonb_build_object(
-        'channel_id', '$youtube_channel', 'topic', 'Different second topic',
-        'title', '', 'script', '', 'platform_ids', jsonb_build_array('youtube','tiktok')
-      )
-    )
+    $mismatch_jobs
   )->>'error';
   COMMIT;
 " 2>/dev/null
@@ -312,24 +317,8 @@ if "${psql_base[@]}" --command "
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job_batch(
     '$workspace_a', 'batch-rollback-20261130',
-    jsonb_build_object(
-      'daily_target', 3, 'original_content_count', 2, 'adapted_variant_count', 1,
-      'site_targets', jsonb_build_object('youtube', 2, 'tiktok', 1)
-    ),
-    jsonb_build_array(
-      jsonb_build_object(
-        'channel_id', '$youtube_channel', 'topic', 'Rollback first topic',
-        'title', '', 'script', '',
-        'platform_ids', jsonb_build_array('youtube','tiktok'),
-        'platform_locales', '{}'::jsonb
-      ),
-      jsonb_build_object(
-        'channel_id', '$youtube_channel', 'topic', 'Rollback invalid second topic',
-        'title', '', 'script', '',
-        'platform_ids', jsonb_build_array('youtube'),
-        'platform_locales', jsonb_build_object('tiktok','ja-JP')
-      )
-    )
+    $batch_plan,
+    $rollback_jobs
   );
   COMMIT;
 " >/dev/null 2>&1; then
