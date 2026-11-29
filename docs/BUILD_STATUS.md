@@ -3,10 +3,20 @@
 Last reconciled: 2026-11-30 — exact-head CI and live Analytics acceptance
 Repository: `justinhblee-prog/nexus_ai`
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Latest fully validated application/test head: `0270608bb0cbd505543b6ef3c4b7e6586447c7c6`
+Latest fully validated PR test head: `8e163d560b42b5f3c939cc1bebb42712c48812ee` (test-only follow-up); latest application-source head: `0270608bb0cbd505543b6ef3c4b7e6586447c7c6`
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
 > The development work ledger is authoritative for task-level acceptance and dependencies. This summary is reconciled against the live PR and exact-head CI on 2026-11-30. The latest validation section below supersedes older historical run/head references.
+
+## Latest exact PR-head validation — 2026-11-30 (Analytics cache read coverage)
+
+- Exact current PR head: `8e163d560b42b5f3c939cc1bebb42712c48812ee`; this follow-up changes only `tests/test_hosted_analytics_api.py`, not application source or migrations.
+- UI/runtime workflow [#46289278795](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289278795): **SUCCESS**. All 460 regression tests passed, including new assertions for workspace/channel/provider-scoped 12-hour Analytics snapshot reads and the initial workspace GET-to-render path. Playwright real browser interactions and desktop/mobile screenshot artifact passed; production runtime image build and MP4 render/inspection passed.
+- Isolated Supabase workflow [#46289278824](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289278824): **SUCCESS**. Empty-database migration replay, two-session PKCE consumption, two-user workspace RLS isolation, scheduled upload due-time/concurrency/cancellation/quarantine/provider-ID recovery and atomic daily-cap race, privileged ACL assertions, and schema lint all passed.
+- Preview deployment [`dpl_6QTpx6ZRXSeXGwjfqjcEUNz1ke6n`](https://vercel.com/justinhblee-9540/neural-network/6QTpx6ZRXSeXGwjfqjcEUNz1ke6n) is **READY** on application-source commit `ef413b8a5957bcad3e939f82c1d81d0b54d40df9`, which is unchanged by the later test-only commit. The stable branch alias resolves to this deployment.
+- Live Analytics readback remains 2 real snapshots for the same active workspace/channel; latest fetch `2026-11-29 17:13:24 UTC` (2026-11-30 02:13 KST), with provider channel identity matching. The authenticated non-refresh browser render is still not independently observable from the available tools; code and regression coverage now verify that the initial workspace load requests and renders the saved snapshot.
+- Live Supabase migration history remains **27/32**. The five later migrations (PKCE verifier cleanup, schedule control plane, scheduled execution worker, recorded-upload recovery, and atomic daily quota) are repository/CI-verified but not applied to the live project.
+- PR #11 remains Draft/Open/Unmerged. No live migration, worker activation, YouTube upload, Production deployment, merge, main write, paid service, or repeat OAuth consent occurred.
 
 ## Latest exact-head validation — 2026-11-30 (daily quota hardening)
 
