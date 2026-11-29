@@ -1,4 +1,4 @@
-import os, glob, json, asyncio, requests, textwrap
+import os, glob, json, asyncio, requests, textwrap, hashlib, random
 from io import BytesIO
 from datetime import datetime
 from openai import OpenAI
@@ -47,7 +47,7 @@ def get_korean_font(size):
     return ImageFont.load_default()
 
 def generate_script(channel_name, persona, topic, openai_key):
-    if openai_key:
+    if openai_key and os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true":
         try:
             client = OpenAI(api_key=openai_key)
             sys_p = f"Channel: {channel_name}, Persona: {persona}. Write 30s Korean Shorts script in 6 short sentences. Return JSON with title, image_prompt, sentences."
@@ -63,7 +63,8 @@ def generate_script(channel_name, persona, topic, openai_key):
     return fallback_script(channel_name, topic)
 
 def create_cinematic_bg(openai_key, image_prompt):
-    if openai_key and image_prompt:
+    # Paid image generation is disabled unless the operator explicitly enables it.
+    if openai_key and image_prompt and os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true":
         try:
             client = OpenAI(api_key=openai_key)
             img_res = client.images.generate(model="dall-e-3", prompt=image_prompt, size="1024x1792", n=1)
@@ -74,16 +75,53 @@ def create_cinematic_bg(openai_key, image_prompt):
             return Image.alpha_composite(raw_img.convert("RGBA"), overlay).convert("RGB")
         except Exception:
             pass
-    base = Image.new("RGB", (1200, 2133), (8, 12, 26))
+
+    # Free, deterministic, topic-specific procedural artwork keeps local-only
+    # rendering visually varied when no licensed image provider is configured.
+    prompt = " ".join(str(image_prompt or "NEXUS cinematic visual").casefold().split())
+    seed = int.from_bytes(hashlib.sha256(prompt.encode("utf-8")).digest()[:8], "big")
+    rng = random.Random(seed)
+    if any(word in prompt for word in ("money", "finance", "market", "business", "경제", "투자", "금융")):
+        palette = ((5, 18, 24), (12, 72, 63), (214, 160, 75), (37, 114, 102))
+    elif any(word in prompt for word in ("ai", "data", "robot", "technology", "tech", "인공지능", "데이터", "기술")):
+        palette = ((5, 12, 30), (21, 53, 112), (37, 190, 213), (109, 74, 211))
+    elif any(word in prompt for word in ("space", "science", "quantum", "physics", "우주", "과학", "양자")):
+        palette = ((12, 8, 36), (64, 32, 128), (49, 176, 208), (189, 82, 177))
+    elif any(word in prompt for word in ("health", "bio", "nature", "medical", "건강", "생명", "자연")):
+        palette = ((5, 25, 30), (20, 94, 91), (105, 190, 137), (37, 135, 169))
+    else:
+        palette = ((8, 12, 27), (34, 54, 105), (125, 55, 150), (42, 167, 190))
+
+    base = Image.new("RGB", (1200, 2133))
     draw = ImageDraw.Draw(base)
+    top, mid, glow, accent = palette
     for y in range(2133):
-        r = int(8 + (y / 2133) * 20)
-        g = int(14 + (y / 2133) * 32)
-        b = int(38 + (y / 2133) * 75)
-        draw.line([(0, y), (1200, y)], fill=(r, g, b))
-    draw.ellipse([(-180, 200), (760, 1140)], fill=(28, 78, 216))
-    draw.ellipse([(440, 980), (1380, 1920)], fill=(109, 40, 217))
-    return base.filter(ImageFilter.GaussianBlur(radius=85))
+        t = y / 2133
+        blend = min(1.0, t * 1.7)
+        color = tuple(int(top[i] * (1 - blend) + mid[i] * blend) for i in range(3))
+        draw.line([(0, y), (1200, y)], fill=color)
+
+    light = Image.new("RGBA", (1200, 2133), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(light)
+    for index in range(7):
+        cx = rng.randint(-160, 1360)
+        cy = rng.randint(120, 2050)
+        radius = rng.randint(180, 620)
+        color = glow if index % 2 == 0 else accent
+        alpha = rng.randint(24, 58)
+        ld.ellipse((cx-radius, cy-radius, cx+radius, cy+radius), fill=(*color, alpha))
+    light = light.filter(ImageFilter.GaussianBlur(radius=105))
+    base = Image.alpha_composite(base.convert("RGBA"), light)
+    draw = ImageDraw.Draw(base, "RGBA")
+    for index in range(14):
+        x1, y1 = rng.randint(-100, 1300), rng.randint(0, 2133)
+        x2, y2 = x1 + rng.randint(-420, 420), y1 + rng.randint(-500, 500)
+        draw.line((x1, y1, x2, y2), fill=(*accent, rng.randint(20, 55)), width=rng.randint(2, 6))
+    for index in range(4):
+        cx, cy = rng.randint(80, 1120), rng.randint(180, 1950)
+        radius = rng.randint(90, 420)
+        draw.ellipse((cx-radius, cy-radius, cx+radius, cy+radius), outline=(*glow, 75), width=rng.randint(3, 9))
+    return base.convert("RGB")
 
 def render_pro_short(channel_name, persona, topic, openai_key="", script_override=None,
                      title_override=None):
@@ -98,7 +136,9 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     else:
         title, sentences, img_prompt = generate_script(channel_name, persona, topic, openai_key)
         full_script = " ".join(sentences)
-    master_bg = create_cinematic_bg(openai_key, img_prompt)
+    paid_images_allowed = bool(openai_key and os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true")
+    base_visual_prompt = img_prompt or f"{topic} {title}"
+    master_bg = create_cinematic_bg(openai_key if paid_images_allowed else "", base_visual_prompt)
     font_sub = get_korean_font(62)
     font_badge = get_korean_font(34)
     font_head = get_korean_font(42)
@@ -121,7 +161,8 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
             crop_w, crop_h = int(1080 / zoom), int(1920 / zoom)
             left = (1200 - crop_w) // 2
             top = (2133 - crop_h) // 2
-            frame = master_bg.crop((left, top, left + crop_w, top + crop_h)).resize((1080, 1920), Image.Resampling.LANCZOS)
+            scene_bg = master_bg if paid_images_allowed else create_cinematic_bg("", f"{base_visual_prompt} {sent} scene {idx}")
+            frame = scene_bg.crop((left, top, left + crop_w, top + crop_h)).resize((1080, 1920), Image.Resampling.LANCZOS)
             draw = ImageDraw.Draw(frame, "RGBA")
             draw.rounded_rectangle([(56, 120), (1024, 295)], radius=28, fill=(10, 15, 30, 210), outline=(56, 189, 248, 160), width=3)
             draw.rounded_rectangle([(84, 145), (380, 192)], radius=12, fill=(37, 99, 235, 230))
