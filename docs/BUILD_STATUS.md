@@ -1,5 +1,17 @@
 # NEXUS STUDIO PRO — Build Status
 
+## Latest update — 2026-11-30 (atomic hybrid production batch)
+
+- Exact validated code/test head: `cd6454032512a0f76a3b9599b940090ec0ab546d`. PR #11 remains Draft/Open/Unmerged.
+- Added authenticated `POST /api/hosted/workspaces/{workspace_id}/production-batches` and the `create_hosted_shorts_job_batch` RPC. The API validates workspace editor access, ready platform adapters, unique topics, active source channels, BCP-47 locale mapping, master-job count, total platform-variant count, and exact per-platform output allocation before one database call.
+- Added repository migration `20261130050000_nexus_atomic_production_batch.sql`. The SECURITY DEFINER RPC uses an empty search path, workspace role checks, plan-vs-payload reconciliation, a per-workspace/user idempotency key and request fingerprint, and calls the existing atomic job/variant creation RPC inside one transaction. A failed item rolls back the batch and every earlier item; an identical retry returns the existing batch; a reused key with a different payload is rejected.
+- Added API tests for a 15-master/30-variant hybrid batch, role denial, single-platform hybrid rejection, unsupported adapter rejection, duplicate topics, wrong master count, and source-channel/target mismatch. The isolated PostgreSQL integration script checks tenant isolation, exact job/variant counts, idempotent replay, changed-payload rejection, and rollback after a later item fails.
+- Exact-head UI/runtime [#46310440796](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46310440796) **SUCCESS**: 519 Python tests, compile and browser syntax checks, Playwright browser interactions, production Docker image build, and three real FFmpeg/media integration tests passed.
+- Exact-head isolated Supabase [#46310440838](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46310440838) **SUCCESS**: empty-database migration replay, PKCE concurrency, tenant RLS, platform variant plus batch RPC integration, scheduled-upload lifecycle/recovery, privileged ACL validation, and DB lint passed.
+- Scope boundary: the batch API is implemented, but the dashboard still displays a plan-only panel; it is not yet wired to automatic trend-to-topic/script generation or a frontend batch-submit action. `local_ollama.py` currently supports optional local translation only. Do not count a plan as a generated batch.
+- The batch RPC was validated only in isolated CI. No live Supabase migration, worker activation, real render job, public upload, publishing, Production deployment, paid service, merge, or main-branch write occurred. Actual Windows/GPU throughput remains unmeasured; 30/day is a target, not a benchmarked guarantee.
+- Platform execution remains gated by ready adapters and active target channels. Instagram/Facebook/LinkedIn adapters are not ready; TikTok still requires its provider configuration and an active channel. PR #11 stays Draft/Open/Unmerged.
+
 ## Latest update — 2026-11-30 (migration history alignment verified on exact PR head)
 
 - Current PR head at the time of this verification: `79131170fcf13ff2c299ce8d93dda47b4da6406e`; PR #11 remains Draft/Open/Unmerged.

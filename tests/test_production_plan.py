@@ -1,6 +1,6 @@
 import unittest
 
-from production_plan import build_daily_production_plan
+from production_plan import allocate_platform_targets, build_daily_production_plan
 
 
 class DailyProductionPlanTests(unittest.TestCase):
@@ -45,6 +45,27 @@ class DailyProductionPlanTests(unittest.TestCase):
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 build_daily_production_plan(["youtube"], **kwargs)
+
+    def test_platform_allocator_matches_balanced_targets_for_two_to_six_sites(self):
+        for site_count in range(2, 7):
+            with self.subTest(site_count=site_count):
+                sites = [f"site-{index}" for index in range(site_count)]
+                plan = build_daily_production_plan(sites)
+                allocation = allocate_platform_targets(
+                    plan["site_targets"], plan["original_content_count"]
+                )
+                self.assertEqual(len(allocation), plan["original_content_count"])
+                self.assertTrue(all(1 <= len(targets) <= site_count for targets in allocation))
+                self.assertEqual(
+                    {site: sum(site in targets for targets in allocation) for site in sites},
+                    plan["site_targets"],
+                )
+                self.assertTrue(all(len(targets) == len(set(targets)) for targets in allocation))
+
+    def test_platform_allocator_rejects_unrealizable_original_share(self):
+        plan = build_daily_production_plan(["youtube", "tiktok"], original_share=0.2)
+        with self.assertRaisesRegex(ValueError, "more than one variant"):
+            allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
 
 
 if __name__ == "__main__":

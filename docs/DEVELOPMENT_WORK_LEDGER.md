@@ -558,3 +558,14 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - UI/runtime [#46307900077](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307900077) **SUCCESS** — 512 regression tests, browser interactions, Docker build, and real MP4 integration passed.
 - Supabase [#46307899994](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307899994) **SUCCESS** — all migrations, tenant RLS, atomic platform review, scheduled upload lifecycle, ACL checks, and DB lint passed.
 - No live DB changes, worker activation, public uploads, publishing, Production deployment, paid services, merge, or main-branch writes. PR #11 remains Draft/Open/Unmerged.
+
+
+## 2026-11-30 — Atomic hybrid production batch queue
+
+- Added authenticated API `POST /api/hosted/workspaces/{workspace_id}/production-batches` and strict user-JWT RPC allowlist entry `create_hosted_shorts_job_batch`.
+- Added `shorts_production_batches` inventory and a SECURITY DEFINER batch RPC with `search_path = ''`, workspace editor authorization, validated plan/payload totals, exact site target reconciliation, idempotency key + payload fingerprint, and atomic calls to `create_hosted_shorts_job`. Batch retries are idempotent; key reuse with a different payload is rejected; any later item failure rolls back the whole transaction.
+- The API validates one master job per planned original item, total variant count, per-platform allocation, unique topics, active source channel binding, adapter readiness, and BCP-47 locale mapping. It reports `queued_for_render` and `requires_human_approval`; it does not render, approve, or publish.
+- Added API and isolated PostgreSQL coverage. The API test exercises 15 master jobs / 30 platform variants. The database integration test uses a small 2-job / 4-variant fixture to verify atomic insertion, idempotent replay, changed-payload rejection, cross-tenant denial, and rollback after a later job fails.
+- Exact code/test head `cd6454032512a0f76a3b9599b940090ec0ab546d`: UI/runtime [#46310440796](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46310440796) **SUCCESS** (519 Python tests, Playwright, Docker, FFmpeg); isolated Supabase [#46310440838](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46310440838) **SUCCESS** (full migration replay, batch and variant RPC integration, RLS, recovery, ACL, DB lint).
+- Remaining: dashboard action wiring; automatic trend-seed to original topic/title/script generation; optional local Ollama generation path (currently translation-only); connected target-channel availability; Windows/GPU throughput benchmark. The batch endpoint currently requires the caller to supply the prepared jobs and does not activate workers.
+- No live migration, worker activation, rendering, uploads, publishing, paid services, Production deployment, PR merge, main write, force-push, or history rewrite. PR #11 remains Draft/Open/Unmerged.
