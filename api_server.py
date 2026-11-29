@@ -900,6 +900,11 @@ def hosted_workspace_preferences_put(
         _hosted_rest_error(exc)
 
 
+def _hosted_worker_enabled(variable: str) -> bool:
+    """Expose only safe worker activation flags; never expose credentials or claim process health."""
+    return os.getenv(variable, "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/overview")
 def hosted_workspace_overview(workspace_id: str, request: Request):
     _validate_workspace_id(workspace_id)
@@ -919,11 +924,23 @@ def hosted_workspace_overview(workspace_id: str, request: Request):
                 "shorts_jobs", {**workspace_filter, "stage": "eq.queued"}
             ),
             "review_pending_count": client.count(
-                "shorts_jobs", {**workspace_filter, "approval_status": "eq.pending"}
+                "shorts_jobs", {
+                    **workspace_filter,
+                    "stage": "eq.review_pending",
+                    "approval_status": "eq.pending",
+                }
             ),
             "published_count": client.count(
                 "shorts_jobs", {**workspace_filter, "stage": "eq.published"}
             ),
+            "worker_activation": {
+                "render": _hosted_worker_enabled("NEXUS_HOSTED_WORKER_ENABLED"),
+                "upload": _hosted_worker_enabled("NEXUS_HOSTED_UPLOAD_ENABLED"),
+                "trends": _hosted_worker_enabled("NEXUS_TREND_WORKER_ENABLED"),
+                "account_deletion": _hosted_worker_enabled("NEXUS_ACCOUNT_DELETION_WORKER_ENABLED"),
+            },
+            # No heartbeat table or process probe exists yet. Keep this explicitly unknown.
+            "worker_health": "not_observed",
         }
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
