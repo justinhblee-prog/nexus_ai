@@ -59,6 +59,15 @@ let failTopicQueue = false;
 let analyticsRefreshCalls = 0;
 let failAnalytics = false;
 let failSocialConnections = false;
+let createdJobCalls = 0;
+let createdTopicCalls = 0;
+let approvedJobCalls = 0;
+let rejectedJobCalls = 0;
+let savedPreferences = null;
+const reviewJobs = [
+  { job_id: "55555555-5555-4555-8555-555555555555", title: "Approval fixture", topic: "Approval fixture", stage: "review_pending", approval_status: "pending", created_at: "2026-11-29T08:00:00Z" },
+  { job_id: "66666666-6666-4666-8666-666666666666", title: "Rejection fixture", topic: "Rejection fixture", stage: "review_pending", approval_status: "pending", created_at: "2026-11-29T08:01:00Z" }
+];
 page.on("pageerror", error => pageErrors.push(error.message));
 
 try {
@@ -110,7 +119,13 @@ try {
         member_role: "owner"
       }] });
     }
-    if (path.endsWith("/preferences")) return json({ configured: false, settings: null });
+    if (path.endsWith("/preferences")) {
+      if (request.method === "PUT") {
+        savedPreferences = request.postDataJSON();
+        return json({ configured: true, settings: savedPreferences });
+      }
+      return json({ configured: false, settings: null });
+    }
     if (path.endsWith("/overview")) return json({
       job_count: 0, queued_count: 0, review_pending_count: 0,
       published_count: 0, active_channel_count: 1
@@ -134,9 +149,29 @@ try {
       display_name: "NEXUS Test Channel",
       is_active: true
     }] });
-    if (path.endsWith("/jobs")) return json({ items: [] });
+    if (path.endsWith("/jobs") && request.method === "POST") {
+      createdJobCalls += 1;
+      return json({ job_id: "77777777-7777-4777-8777-777777777777", stage: "queued" });
+    }
+    if (path.endsWith("/jobs")) return json({ items: reviewJobs });
+    if (path.endsWith("/approve") && request.method === "POST") {
+      approvedJobCalls += 1;
+      const job = reviewJobs.find(item => path.includes(item.job_id));
+      if (job) { job.stage = "approved"; job.approval_status = "approved"; }
+      return json({ approved: true });
+    }
+    if (path.endsWith("/reject") && request.method === "POST") {
+      rejectedJobCalls += 1;
+      const job = reviewJobs.find(item => path.includes(item.job_id));
+      if (job) { job.stage = "rejected"; job.approval_status = "rejected"; }
+      return json({ rejected: true });
+    }
     if (path.endsWith("/topic-queue") && failTopicQueue) {
       return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "topic queue unavailable" }) });
+    }
+    if (path.endsWith("/topic-queue") && request.method === "POST") {
+      createdTopicCalls += 1;
+      return json({ item: { topic_id: "88888888-8888-4888-8888-888888888888", topic: request.postDataJSON().topic } });
     }
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/analytics")) {
@@ -205,6 +240,43 @@ try {
   failSocialConnections = false;
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
+  // Workspace preferences must persist through the authenticated server API.
+  await page.locator("#accent-color").evaluate(node => {
+    node.value = "#123abc";
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.locator("#density").selectOption("compact");
+  await page.locator("#card-style").selectOption("glass");
+  await page.locator("#font-family").selectOption("system");
+  await page.locator("#chart-style").selectOption("compact");
+  await page.locator("#save-settings").click();
+  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("계정과 워크스페이스에 저장"));
+  if (savedPreferences?.accent !== "#123abc" || savedPreferences?.density !== "compact" ||
+      savedPreferences?.card !== "glass" || savedPreferences?.font !== "system" ||
+      savedPreferences?.chart !== "compact") {
+    throw new Error("Workspace appearance preferences were not persisted through the server API");
+  }
+
+  // Create a Shorts job and a saved topic through the real UI forms (mocked API).
+  await page.locator('[data-view="studio"]').click();
+  await page.locator("#topic").fill("NEXUS browser smoke topic");
+  await page.locator("#create-form button[type='submit']").click();
+  await page.waitForFunction(() => document.querySelector("#topic")?.value === "");
+  if (createdJobCalls !== 1) throw new Error("AI Content Studio did not submit a Shorts job request");
+  await page.locator('[data-view="discovery"]').click();
+  await page.locator("#saved-topic").fill("NEXUS saved topic smoke");
+  await page.locator("#topic-form button[type='submit']").click();
+  await page.waitForFunction(() => document.querySelector("#saved-topic")?.value === "");
+  if (createdTopicCalls !== 1) throw new Error("Discovery did not save a topic through the workspace API");
+
+  // Human review must require the owner/admin confirmation and send approve/reject actions.
+  await page.locator('[data-view="review"]').click();
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator('[data-approve="55555555-5555-4555-8555-555555555555"]').click();
+  await page.waitForFunction(() => approvedJobCalls === 1);
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator('[data-reject="66666666-6666-4666-8666-666666666666"]').click();
+  await page.waitForFunction(() => rejectedJobCalls === 1);
     // A failing optional topic queue must not blank the core dashboard.
   failTopicQueue = true;
   await page.locator('[data-view="dashboard"]').click();
@@ -306,6 +378,10 @@ try {
     allEightWorkspaceViews: "passed",
     optionalTopicQueueFailureIsolation: "passed",
     partialSocialAccountInventory: "passed",
+    workspacePreferencesPersistence: "passed",
+    studioJobCreation: "passed",
+    discoveryTopicPersistence: "passed",
+    humanReviewApproveReject: "passed",
     navigationScrollToTop: "passed",
     fourLayoutThemesAndMobileWidth: "passed",
     explicitAnalyticsRefresh: "passed",
