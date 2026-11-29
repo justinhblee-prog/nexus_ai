@@ -1,4 +1,4 @@
-import os, glob, json, asyncio, requests, textwrap
+import os, glob, json, asyncio, requests, textwrap, logging
 from io import BytesIO
 from datetime import datetime
 from openai import OpenAI
