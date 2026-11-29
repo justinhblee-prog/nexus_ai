@@ -64,7 +64,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
     master_script = str(job.get("_generated_script") or job.get("script") or "")
     creative_adaptation = {
         "source_master_job_id": job_id,
-        "source_platform_id": source_platform,
+        "source_platform_id": str((variant.get("metadata") or {}).get("source_channel_platform_id") or ""),
         "target_platform_id": platform_id,
     }
 
@@ -72,6 +72,8 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
         output_path = os.path.join(folder, f"{platform_id}.mp4")
         try:
             output_role = str((variant.get("metadata") or {}).get("output_role") or "")
+            if output_role not in {"original", "adaptation"}:
+                raise RenderQualityError("platform_variant_output_role_missing")
             if output_role == "original":
                 render_source_path = job["_master_video_path"]
                 variant_title = master_title
