@@ -67,6 +67,11 @@ jobs:
           PGPASSWORD: postgres
         run: bash supabase/operations/test_workspace_rls_isolation.sh
 
+      - name: Verify atomic tenant-scoped platform variant creation and RLS
+        env:
+          PGPASSWORD: postgres
+        run: bash supabase/operations/test_job_platform_variants.sh
+
       - name: Verify scheduled upload due-time claims, cancellation, and recovery
         env:
           PGPASSWORD: postgres
