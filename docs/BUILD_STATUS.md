@@ -1,22 +1,22 @@
 # NEXUS STUDIO PRO — Build Status
 
-Last reconciled: 2026-11-29 10:25 UTC  
+Last reconciled: 2026-11-29 10:34 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
-Validated functional code head: `410db6b16a43a0fdc84b43634c6d80437af3b7b7`  
+Validated functional code head: `bff6b0fee8dad2d20488a94a404dcc1dce59c7a5`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
 > Detailed tasks, dependencies, evidence and blockers are maintained in [DEVELOPMENT_WORK_LEDGER.md](DEVELOPMENT_WORK_LEDGER.md). This file is the current summary; older handover snapshots are historical.
 
 ## Exact-head CI and visual evidence
 
-- [NEXUS UI/runtime CI #46252062379](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379) passed on the exact validated code head:
+- [NEXUS UI/runtime CI #46252741560](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379) passed on the exact validated code head:
   - 427 Python tests passed.
   - Google Analytics runtime dependency imports, Python compilation, browser JavaScript syntax, Docker Compose validation and governance guard passed.
   - Playwright passed all eight workspace views, four layout themes, mobile-width checks, navigation scroll-to-top, partial social-account inventory failure isolation, workspace preference persistence, job creation, topic persistence, approve/reject, explicit Analytics refresh and failure recovery.
   - Production Docker image built and offline vertical MP4 render/inspection passed (2 integration tests).
-- [Supabase migration CI #46252062326](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326) passed on the same exact code head: all 27 migrations replayed from an empty isolated database; privileged ACL assertions and schema lint passed. No live database migration was applied.
-- Screenshot artifact [15306467908](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379/artifacts/15306467908) contains 8 desktop workspace screenshots and a 390px mobile dashboard screenshot. These were downloaded and visually inspected. The layouts are coherent and no obvious horizontal overflow is visible; fixture-backed empty states are expected. They are not screenshots of the user's authenticated hosted browser.
+- [Supabase migration CI #46252741601](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326) passed on the same exact code head: all 27 migrations replayed from an empty isolated database; privileged ACL assertions and schema lint passed. No live database migration was applied.
+- Screenshot artifact [15306459353](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379/artifacts/15306467908) contains 8 desktop workspace screenshots and a 390px mobile dashboard screenshot. These were downloaded and visually inspected. The layouts are coherent and no obvious horizontal overflow is visible; fixture-backed empty states are expected. They are not screenshots of the user's authenticated hosted browser.
 - PR #11 remains Draft/Open/Unmerged. PR #12 remains untouched and Draft/Open/Unmerged.
 
 ## Preview deployment — blocked by Free quota
