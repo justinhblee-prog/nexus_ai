@@ -22,6 +22,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             "NEXUS_HOSTED_AUTH_ENABLED": "true",
             "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
             "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key",
+            "NEXUS_HOSTED_APP_URL": "https://nexus.example.com",
         })
         cls.env_patch.start()
         cls.stubs = {
@@ -80,7 +81,10 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         return self.api.HostedProductionBatchReq(**values)
 
     def channel_rows(self):
-        return [{"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True}]
+        return [
+            {"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True},
+            {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True},
+        ]
 
     def test_creates_exact_hybrid_batch_through_one_atomic_rpc(self):
         client = Mock()
@@ -183,7 +187,110 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 422)
         client.rpc.assert_not_called()
 
-    def test_rejects_source_channel_not_in_job_target_set(self):
+    def test_rejects_missing_active_target_channel(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [{"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(), self.request())
+        self.assertEqual(raised.exception.status_code, 422)
+        self.assertIn("active target channel", raised.exception.detail)
+        client.rpc.assert_not_called()
+
+    def test_auto_batch_generates_trend_based_scripts_and_enqueues_one_hybrid_batch(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [],
+            self.channel_rows(),
+            [],
+        ]
+        generated = [
+            {"topic": f"Original generated angle {index}", "title": f"Unique title {index}", "script": "S" * 220}
+            for index in range(15)
+        ]
+        expected = {
+            "batch": {"batch_id": "66666666-6666-4666-8666-666666666666", "job_count": 15, "variant_count": 30},
+            "plan": {"daily_target": 30},
+            "execution_status": "queued_for_render",
+            "publishing_status": "requires_human_approval",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
+             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend", "region": "KR"}]}), \
+             patch("local_ollama.generate_short_content_batch", return_value=generated) as generator, \
+             patch.object(self.api, "hosted_create_production_batch", return_value=expected) as enqueue:
+            req = self.api.HostedProductionAutoBatchReq(
+                idempotency_key="auto-batch-20261130",
+                platform_ids=["youtube", "tiktok"],
+            )
+            result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
+
+        self.assertEqual(result["batch"]["job_count"], 15)
+        self.assertEqual(result["generation"]["provider"], "local_ollama")
+        self.assertEqual(result["generation"]["source"], "public_trend_signals")
+        self.assertEqual(result["generation"]["master_items"], 15)
+        generator.assert_called_once()
+        self.assertEqual(generator.call_args.kwargs["count"], 15)
+        self.assertEqual(generator.call_args.kwargs["language"], "ko-KR")
+        enqueue.assert_called_once()
+        batch_req = enqueue.call_args.args[1]
+        self.assertEqual(len(batch_req.jobs), 15)
+        self.assertEqual(sum(len(job.platform_ids) for job in batch_req.jobs), 30)
+        self.assertTrue(all(job.channel_id == YOUTUBE_CHANNEL for job in batch_req.jobs))
+        self.assertIn("https://nexus.example.com", self.api.ALLOWED_UI_ORIGINS)
+
+    def test_auto_batch_idempotent_replay_skips_local_generation(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [{
+                "batch_id": "77777777-7777-4777-8777-777777777777",
+                "job_ids": [YOUTUBE_CHANNEL],
+                "job_count": 1,
+                "variant_count": 2,
+                "status": "queued_for_render",
+                "plan": {"daily_target": 2},
+            }],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
+             patch("local_ollama.generate_short_content_batch") as generator:
+            req = self.api.HostedProductionAutoBatchReq(
+                idempotency_key="auto-batch-replay",
+                platform_ids=["youtube", "tiktok"],
+            )
+            result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
+        self.assertTrue(result["batch"]["idempotent_replay"])
+        self.assertEqual(result["generation"]["provider"], "existing_batch")
+        generator.assert_not_called()
+        self.assertEqual(client.select.call_count, 2)
+
+    def test_auto_batch_fails_closed_when_local_ollama_is_unavailable(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [],
+            self.channel_rows(),
+            [],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
+             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}), \
+             patch("local_ollama.generate_short_content_batch", side_effect=RuntimeError("local_ollama_not_configured")):
+            req = self.api.HostedProductionAutoBatchReq(
+                idempotency_key="auto-batch-no-ollama",
+                platform_ids=["youtube", "tiktok"],
+            )
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
+        self.assertEqual(raised.exception.status_code, 503)
+
+    def test_rejects_batch_with_incomplete_platform_allocations(self):
         client = Mock()
         client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
         jobs = [
