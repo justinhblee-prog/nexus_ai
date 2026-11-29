@@ -85,7 +85,7 @@ if "${psql_base[@]}" --command "
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   INSERT INTO public.shorts_job_platform_variants (
     workspace_id, job_id, platform_id, target_channel_id
-  ) VALUES ('$workspace_a', '$job_id', 'youtube', '$youtube_channel');
+  ) VALUES ('$workspace_a', '$job_id', 'facebook', '$youtube_channel');
   COMMIT;
 " >/dev/null 2>&1; then
   echo "Authenticated clients must not directly insert platform variant inventory." >&2
