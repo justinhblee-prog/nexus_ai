@@ -31,6 +31,7 @@ class JobPlatformVariantMigrationTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("CREATE OR REPLACE FUNCTION public.review_hosted_shorts_job", sql)
         self.assertIn("FOR UPDATE", sql)
+        self.assertIn("p_decision IS NULL OR p_decision NOT IN", sql)
         self.assertIn("private.has_workspace_role(v_job.workspace_id, ARRAY['owner','admin'])", sql)
         self.assertIn("UPDATE public.shorts_job_platform_variants", sql)
         self.assertIn("AND status = 'review_pending'", sql)
