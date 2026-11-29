@@ -275,6 +275,22 @@ def _hosted_rest_client(request: Request) -> SupabaseRestClient:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
+def _require_workspace_member(client: SupabaseRestClient, workspace_id: str, user_id: str) -> str:
+    """Verify membership before reading or mutating workspace-scoped resources."""
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    if not memberships:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    return str(memberships[0].get("role") or "")
+
+
 def _hosted_rest_error(exc: SupabaseRestError):
     status = exc.status_code if 400 <= exc.status_code < 500 else 502
     raise HTTPException(status_code=status, detail=exc.public_message) from exc
@@ -683,6 +699,7 @@ def hosted_workspace_channels(workspace_id: str, request: Request):
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
         items = client.select("shorts_channels", {
             "select": "channel_id,platform,provider_channel_id,display_name,persona,is_active,created_at,updated_at",
             "workspace_id": f"eq.{workspace_id}",
@@ -705,6 +722,7 @@ def hosted_workspace_jobs(
         raise HTTPException(status_code=422, detail="Invalid jobs pagination")
     client = _hosted_rest_client(request)
     try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
         # Fetch one extra row to determine whether another page exists without
         # requiring a separate count query or exposing rows outside this tenant.
         rows = client.select("shorts_jobs", {
@@ -733,6 +751,7 @@ def hosted_topic_queue_list(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
     try:
+        _require_workspace_member(client, workspace_id, user_id)
         items = client.select("shorts_topic_queue", {
             "select": "topic_id,topic,source,region,source_name,source_url,created_at",
             "workspace_id": f"eq.{workspace_id}",
@@ -764,6 +783,7 @@ def hosted_topic_queue_add(
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     try:
+        _require_workspace_member(client, workspace_id, user_id)
         rows = client.insert("shorts_topic_queue", {
             "workspace_id": workspace_id,
             "user_id": user_id,
@@ -793,6 +813,7 @@ def hosted_topic_queue_delete(workspace_id: str, topic_id: UUID, request: Reques
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     try:
+        _require_workspace_member(client, workspace_id, user_id)
         client.delete("shorts_topic_queue", {
             "topic_id": f"eq.{topic_id}",
             "workspace_id": f"eq.{workspace_id}",
@@ -820,6 +841,7 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
         "chart": "expanded",
     }
     try:
+        _require_workspace_member(client, workspace_id, user_id)
         rows = client.select("workspace_preferences", {
             "select": "layout,theme,accent,card,density,font,chart,updated_at",
             "workspace_id": f"eq.{workspace_id}",
@@ -864,6 +886,7 @@ def hosted_workspace_preferences_put(
         "user_id": f"eq.{user_id}",
     }
     try:
+        _require_workspace_member(client, workspace_id, user_id)
         existing = client.select("workspace_preferences", {
             "select": "preference_id",
             **filters,
@@ -910,6 +933,7 @@ def hosted_workspace_overview(workspace_id: str, request: Request):
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
         workspace_filter = {"workspace_id": f"eq.{workspace_id}"}
         return {
             "workspace_id": workspace_id,
@@ -1267,6 +1291,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
     if not payload["topic"]:
         raise HTTPException(status_code=422, detail="Topic is required")
     try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
         rows = client.insert("shorts_jobs", payload) or []
         if not rows:
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
@@ -1337,6 +1362,7 @@ def hosted_youtube_connections(workspace_id: str, request: Request):
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
         items = client.select("youtube_connections", {
             "select": "connection_id,provider,provider_account_id,display_name,status,scopes,created_at,updated_at,disconnected_at",
             "workspace_id": f"eq.{workspace_id}",
@@ -1807,6 +1833,7 @@ def hosted_job_preview(job_id: UUID, request: Request):
         }) or []
         if not rows or not rows[0].get("output_storage_key"):
             raise HTTPException(status_code=404, detail="Rendered preview is not available")
+        _require_workspace_member(client, rows[0]["workspace_id"], request.state.hosted_user["user_id"])
         signed_url = SupabaseAdminRestClient().create_signed_url(rows[0]["output_storage_key"], 300)
         return {"signed_url": signed_url, "expires_in": 300}
     except SupabaseRestError as exc:
