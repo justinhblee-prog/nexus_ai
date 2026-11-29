@@ -488,3 +488,12 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Exact acceptance still required: GitHub Actions UI/runtime and isolated Supabase workflows on the exact current source/test head; real FFmpeg integration result; Preview verification when free deployment quota permits.
 - Limits: current connected-channel schema supports YouTube/TikTok only; Instagram/Facebook/LinkedIn remain planning-only. A non-source target platform must have exactly one active channel; the explicitly selected source channel resolves multiple accounts on that source platform. Parent job approval is not yet an atomic per-variant approval/publishing workflow. Editorial localization and 30/day Windows GPU throughput are pending.
 - Safety: migration not applied to live Supabase; workers remain disabled; no upload, publish, Production deploy, paid service, OAuth re-consent, merge, main write, force-push, or history rewrite. PR #11 remains Draft/Open/Unmerged.
+
+
+### Follow-up: CI remediation and platform-aware QA — 2026-11-30
+
+- CI run `46303355004` on earlier source head `2c754eb7dcdd214b8bc8357bc1fda9448518defb` passed compile/browser-JS checks and the Docker real-master-render job, but regression tests exposed three compatibility failures. Updated the old hosted-job API test for the atomic RPC contract, added empty variant inventories to legacy worker mocks, and updated the in-memory end-to-end admin fixture.
+- Fixed LinkedIn derivative QA to accept its intended 1080×1350 profile while preserving H.264/AAC/duration checks. The FFmpeg integration test now exercises this profile-aware QA against a real output file.
+- Added post-human-decision synchronization for derivative inventory states. Parent job approval/rejection updates matching review-pending variants to approved/rejected; an unavailable admin sync is surfaced as pending in the API/UI.
+- Added an isolated PostgreSQL RPC/RLS integration script and wired it into Supabase migration validation.
+- Latest source/test head: `f3b1600f62ca2b140146787811a4b4098f4f8d03`. Exact-head CI has not completed; previous Supabase run `46303354984` was cancelled. Status remains `IMPLEMENTED_UNVERIFIED`.
