@@ -1142,6 +1142,8 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(result["status"], "connected")
         self.assertEqual(result["views"], 120)
         self.assertEqual(result["watch_minutes"], 34.5)
+        self.assertEqual(result["period_start"], "2026-10-01")
+        self.assertEqual(result["period_end"], "2026-10-28")
         self.assertEqual(result["engagement_rate"], 9.166666666666666)
         self.assertEqual(result["subscriber_count"], 900)
         self.assertEqual(result["channels"][0]["channel_id"], channel_id)
