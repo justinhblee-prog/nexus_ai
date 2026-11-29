@@ -1026,6 +1026,9 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 for channel in channel_rows:
                     snapshot = latest[str(channel["channel_id"])]
                     metric = snapshot.get("metrics") or {}
+                    if metric.get("provider_channel_id") != channel.get("provider_channel_id"):
+                        cached_channels = []
+                        break
                     for key in cached_totals:
                         cached_totals[key] += float(metric.get(key) or 0)
                     views = float(metric.get("views") or 0)
@@ -1043,15 +1046,18 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                             "subscribers_lost", "subscriber_count",
                         )},
                     })
-                engagement = (
-                    (cached_totals["likes"] + cached_totals["comments"] + cached_totals["shares"])
-                    / cached_views * 100 if cached_views else 0.0
-                )
-                return {
+                if len(cached_channels) == len(channel_rows):
+                    cached_period_start = str((latest[channel_ids[0]].get("metrics") or {}).get("period_start") or start_text)
+                    cached_period_end = str((latest[channel_ids[0]].get("metrics") or {}).get("period_end") or end_text)
+                    engagement = (
+                        (cached_totals["likes"] + cached_totals["comments"] + cached_totals["shares"])
+                        / cached_views * 100 if cached_views else 0.0
+                    )
+                    return {
                     "status": "connected",
                     "period_days": 28,
-                    "period_start": start_text,
-                    "period_end": end_text,
+                    "period_start": cached_period_start,
+                    "period_end": cached_period_end,
                     **cached_totals,
                     "average_view_duration_seconds": cached_weighted_duration / cached_views if cached_views else 0.0,
                     "subscriber_count": sum(cached_subscribers) if cached_subscribers else None,
@@ -1150,6 +1156,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     "subscriber_count": None if stats.get("hiddenSubscriberCount", False) else int(stats.get("subscriberCount") or 0),
                     "period_start": start_text,
                     "period_end": end_text,
+                    "provider_channel_id": provider_channel_id,
                 }
                 matched_channels = [
                     item for item in channel_rows
