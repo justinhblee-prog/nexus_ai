@@ -6,11 +6,11 @@
 - Fresh read-only live inventory: 2 workspaces / 2 memberships; 1 active YouTube channel; 1 queued/pending/private Shorts job with no rendered output or provider video ID; 2 Analytics snapshots; 0 trend signals, scans, or saved topics. Seven consumed legacy OAuth state rows retain PKCE verifiers. Do not retry/delete/upload the queued job or repeat completed Google OAuth consent.
 - Latest real Analytics snapshot remains channel-matched and fetched at `2026-11-29 17:13:24.27117+00 UTC`; real metrics are retained, not replaced with fixtures.
 - Security advisor: private-schema RLS/no-policy informational findings, two previously reviewed authenticated SECURITY DEFINER warnings, and leaked-password protection disabled on Free plan. No live ACL/Auth change or paid upgrade.
-- Validated application/test source head `1010b53381e2e6c68ca02b2b1a3c82dd56cda649`: UI/runtime #46292839934 and isolated Supabase #46292839965 **SUCCESS** on that exact code/test head (467 tests; browser desktop/mobile; runtime image/MP4; PostgreSQL 17.11 migration replay, PKCE concurrency, tenant RLS, schedule/recovery, ACL and DB lint). The later documentation-only PR head `3a91d0b348ed4ae9ff3dca9760a12d466662b572` also had successful runs #46293360583 and #46293360548. Current docs-only head `d6ad92a898bea55398d8a651a69a4bf6a3f02b99` has no application, test, or migration changes.
+- Validated application/test source head `1010b53381e2e6c68ca02b2b1a3c82dd56cda649`: UI/runtime #46292839934 and isolated Supabase #46292839965 **SUCCESS** on that exact code/test head (467 tests; browser desktop/mobile; runtime image/MP4; PostgreSQL 17.11 migration replay, PKCE concurrency, tenant RLS, schedule/recovery, ACL and DB lint). The later documentation-only PR head `3a91d0b348ed4ae9ff3dca9760a12d466662b572` also had successful runs #46293360583 and #46293360548. Subsequent branch updates are documentation-only; no application, test, or migration files changed.
 - PR #11 remains Draft/Open/Unmerged. PR description typo corrected and migration drift documented. Preview refresh remains gated by Vercel Free quota; no paid upgrade or Production deployment.
 - Hosted acceptance still pending: authenticated cached-Analytics browser render, cross-device preferences, trend ingestion, render/QA/review, private upload and live worker health/recovery. Workers remain disabled. Windows runtime/recovery requires the user's host; SNS provider registrations remain deferred.
 
-Last reconciled: 2026-11-30 — latest security fixes and exact-head CI
+Last reconciled: 2026-11-30 — live-state and migration-history reconciliation
 
 ## Latest update — 2026-11-30 (security review closure and TikTok account-deletion safeguard)
 
