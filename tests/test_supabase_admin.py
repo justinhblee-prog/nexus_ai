@@ -447,5 +447,43 @@ class SupabaseAdminClientTests(unittest.TestCase):
             client.set_account_deletion_oauth_state(user_id, fingerprint, "refresh-token")
 
 
+    def test_update_connection_is_workspace_scoped_and_sends_only_status_payload(self):
+        http = Mock()
+        http.return_value = Mock(status_code=204)
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        client.update_connection(
+            "11111111-1111-4111-8111-111111111111",
+            "wsp_22222222-2222-4222-8222-222222222222",
+            {"status": "reauth_required"},
+        )
+        self.assertEqual(http.call_args.args[0], "PATCH")
+        self.assertTrue(http.call_args.args[1].endswith("/rest/v1/youtube_connections"))
+        self.assertEqual(http.call_args.kwargs["params"], {
+            "connection_id": "eq.11111111-1111-4111-8111-111111111111",
+            "workspace_id": "eq.wsp_22222222-2222-4222-8222-222222222222",
+        })
+        self.assertEqual(http.call_args.kwargs["json"], {"status": "reauth_required"})
+
+    def test_analytics_snapshot_persistence_is_workspace_and_channel_validated(self):
+        http = Mock()
+        http.return_value = Mock(status_code=204)
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        workspace_id = "wsp_11111111-1111-4111-8111-111111111111"
+        channel_id = "22222222-2222-4222-8222-222222222222"
+        client.save_analytics_snapshot(workspace_id, channel_id, {"views": 42}, period="month")
+        self.assertEqual(http.call_args.args[0], "POST")
+        self.assertTrue(http.call_args.args[1].endswith("/rest/v1/shorts_analytics_snapshots"))
+        self.assertEqual(http.call_args.kwargs["json"], {
+            "workspace_id": workspace_id,
+            "channel_id": channel_id,
+            "period": "month",
+            "metrics": {"views": 42},
+        })
+        with self.assertRaises(ValueError):
+            client.save_analytics_snapshot("wsp_invalid", channel_id, {"views": 42})
+        with self.assertRaises(ValueError):
+            client.save_analytics_snapshot(workspace_id, "not-a-uuid", {"views": 42})
+
+
 if __name__ == "__main__":
     unittest.main()
