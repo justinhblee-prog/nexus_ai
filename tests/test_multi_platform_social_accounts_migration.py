@@ -3,7 +3,7 @@ import unittest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase" / "migrations" / "20261128110000_nexus_multi_platform_social_accounts.sql"
+MIGRATION = ROOT / "supabase" / "migrations" / "20261128141813_nexus_multi_platform_social_accounts.sql"
 
 
 class MultiPlatformSocialAccountsMigrationTests(unittest.TestCase):
