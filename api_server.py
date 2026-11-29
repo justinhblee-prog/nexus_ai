@@ -2012,7 +2012,7 @@ def hosted_workspace_schedules(workspace_id: str, request: Request):
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
         items = client.select("shorts_job_schedules", {
-            "select": "schedule_id,workspace_id,job_id,scheduled_at,status,created_at,updated_at,cancelled_at",
+            "select": "schedule_id,workspace_id,job_id,scheduled_at,status,execution_status,execution_started_at,execution_completed_at,execution_error,created_at,updated_at,cancelled_at",
             "workspace_id": f"eq.{workspace_id}",
             "order": "scheduled_at.asc,schedule_id.asc",
             "limit": "100",
