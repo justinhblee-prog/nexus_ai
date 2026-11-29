@@ -16,6 +16,8 @@ class JobPlatformVariantMigrationTests(unittest.TestCase):
         self.assertIn("SECURITY DEFINER", sql)
         self.assertIn("public.create_hosted_shorts_job", sql)
         self.assertIn("p_platform_locales jsonb", sql)
+        self.assertIn("not between 2 and 32", sql.lower())
+        self.assertIn("bcp", sql.lower())
         self.assertIn("locale text CHECK", sql)
         self.assertIn("GRANT EXECUTE ON FUNCTION public.create_hosted_shorts_job", sql)
         self.assertIn("REVOKE ALL ON FUNCTION public.create_hosted_shorts_job", sql)
