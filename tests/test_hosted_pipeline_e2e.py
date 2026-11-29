@@ -44,6 +44,10 @@ class PipelineAdmin:
     def heartbeat_shorts_job(self, job_id, lease_token, lease_seconds):
         return job_id == self.job["job_id"] and lease_token == self.job["render_lease"] and self.job["stage"] == "rendering"
 
+    def list_job_platform_variants(self, job_id, workspace_id):
+        # Legacy single-channel fixtures intentionally exercise the no-derivative path.
+        return []
+
     def upload_storage_object(self, key, content, content_type):
         self.storage[key] = bytes(content)
         self.events.append(("rendered_storage_upload", content_type))
