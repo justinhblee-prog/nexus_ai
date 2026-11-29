@@ -56,6 +56,7 @@ const page = await context.newPage();
 await page.addInitScript(() => { window.name = "nexus-oauth-initiator"; });
 const pageErrors = [];
 const apiCalls = [];
+const apiRequests = [];
 let failTopicQueue = false;
 let analyticsRefreshCalls = 0;
 let failAnalytics = false;
@@ -102,6 +103,7 @@ try {
     const url = new URL(request.url());
     const path = url.pathname;
     apiCalls.push(path);
+    apiRequests.push({ method: request.method(), path });
     const json = value => route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -276,7 +278,7 @@ try {
   if (preferencesWriteCalls !== 1 || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent?.toLowerCase() ||
       savedPreferences?.density !== expectedPreferences.density || savedPreferences?.card !== expectedPreferences.card ||
       savedPreferences?.font !== expectedPreferences.font || savedPreferences?.chart !== expectedPreferences.chart) {
-    throw new Error("Workspace preferences did not persist as selected: " + JSON.stringify({ preferencesWriteCalls, savedPreferences, expectedPreferences }));
+    throw new Error("Workspace preferences did not persist as selected: " + JSON.stringify({ preferencesWriteCalls, savedPreferences, expectedPreferences, apiRequests: apiRequests.slice(-12), pageErrors, notice: await page.locator("#notice").textContent() }));
   }
 
   // Create a Shorts job and a saved topic through the real UI forms (mocked API).
