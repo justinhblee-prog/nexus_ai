@@ -169,7 +169,7 @@ const statusText=v=>({pending:'승인 대기',approved:'승인 완료',rejected:
 try{
  if(!window.supabase?.createClient)throw Error('인증 라이브러리를 불러오지 못했습니다.');
  const cr=await fetch('/api/hosted/auth-config',{cache:'no-store'}),cfg=await cr.json();if(!cr.ok)throw Error(cfg.detail||'인증 설정 오류');
- const sb=window.supabase.createClient(cfg.supabase_url,cfg.publishable_key,{auth:{persistSession:true,storage:window.sessionStorage,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
+ const sb=window.supabase.createClient(cfg.supabase_url,cfg.publishable_key,{auth:{persistSession:true,storage: window.localStorage,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
  const {data:{session},error}=await sb.auth.getSession();if(error)throw error;if(!session){
  const returnParams=new URLSearchParams(window.location.search);
  const redirectParams=new URLSearchParams();
