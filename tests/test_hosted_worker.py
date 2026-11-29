@@ -127,6 +127,7 @@ class HostedWorkerTests(unittest.TestCase):
         admin.list_job_platform_variants.return_value = [{
             "variant_id": "55555555-5555-4555-8555-555555555555",
             "platform_id": "youtube",
+            "locale": "en-US",
         }]
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
         admin.create_asset.side_effect = [
@@ -153,7 +154,7 @@ class HostedWorkerTests(unittest.TestCase):
             }
 
         try:
-            with patch("platform_adaptation.render_platform_variant", side_effect=render_variant):
+            with patch.dict(os.environ, {"NEXUS_OLLAMA_BASE_URL": ""}), patch("platform_adaptation.render_platform_variant", side_effect=render_variant):
                 processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
         finally:
             if os.path.exists(master_path):
@@ -167,6 +168,8 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertEqual(update_payload["metadata"]["width"], 1080)
         self.assertEqual(update_payload["metadata"]["content"]["title"], "Generated title")
         self.assertEqual(update_payload["metadata"]["content"]["description"], "Generated script")
+        self.assertEqual(update_payload["metadata"]["content"]["requested_locale"], "en-US")
+        self.assertEqual(update_payload["metadata"]["content"]["localization_status"], "translation_unavailable_source_preserved")
         self.assertTrue(update_payload["metadata"]["requires_human_review"])
         self.assertEqual(admin.finish_shorts_job.call_args.args[2], True)
 
