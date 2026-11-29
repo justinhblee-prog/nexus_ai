@@ -3,7 +3,7 @@ import unittest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase" / "migrations" / "20261128120000_nexus_upload_uncertain_outcome_quarantine.sql"
+MIGRATION = ROOT / "supabase" / "migrations" / "20261128141816_nexus_upload_uncertain_outcome_quarantine.sql"
 ADMIN = ROOT / "supabase_admin.py"
 
 
