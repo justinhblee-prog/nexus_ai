@@ -470,3 +470,21 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Exact tested source head: \`60156268157b99e57161117473cc164075e98d01\`. UI/runtime CI [46301954330](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46301954330) passed 484 Python tests, browser validation, Docker build, and existing MP4 render integration. Isolated Supabase CI [46301954301](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46301954301) passed migration replay, PKCE race, RLS, scheduled-upload lifecycle, privileged ACL, and DB lint.
 - Not yet complete: platform variants are not wired into the hosted worker's job execution or review preview inventory; real FFmpeg derivative MP4 integration test is pending; platform-specific editorial/localization transformations need implementation; no 30/day benchmark has been run on the Windows GPU host. Do not claim production throughput.
 - No new live migration was applied. Hosted workers remain disabled, final approval remains mandatory, and no upload or Production deployment occurred. PR #11 stays Draft/Open/Unmerged.
+
+
+## Platform variant inventory and hosted worker integration — 2026-11-30
+
+- Work item: `NEXUS-PLATFORM-VARIANTS-001`
+- Status: `IMPLEMENTED_UNVERIFIED`
+- Source/test head: `2c754eb7dcdd214b8bc8357bc1fda9448518defb` (subsequent commits in this task update only the two status documents).
+- Implemented:
+  - migration `20261130030000_nexus_job_platform_variant_inventory.sql`;
+  - tenant-scoped variant table with workspace/job/channel foreign keys and RLS;
+  - atomic authenticated `create_hosted_shorts_job` RPC and optional `platform_ids` request contract;
+  - worker-side derivative render, QA, private upload, asset creation, per-platform metadata and failure isolation;
+  - authorized variant inventory endpoint with short-lived signed previews;
+  - Studio target-platform controls and Review derivative previews;
+  - worker/API/UI/migration tests, real FFmpeg integration test, and isolated PostgreSQL variant-RPC/RLS test script wired into the Supabase workflow.
+- Exact acceptance still required: GitHub Actions UI/runtime and isolated Supabase workflows on the exact current source/test head; real FFmpeg integration result; Preview verification when free deployment quota permits.
+- Limits: current connected-channel schema supports YouTube/TikTok only; Instagram/Facebook/LinkedIn remain planning-only. A non-source target platform must have exactly one active channel; the explicitly selected source channel resolves multiple accounts on that source platform. Parent job approval is not yet an atomic per-variant approval/publishing workflow. Editorial localization and 30/day Windows GPU throughput are pending.
+- Safety: migration not applied to live Supabase; workers remain disabled; no upload, publish, Production deploy, paid service, OAuth re-consent, merge, main write, force-push, or history rewrite. PR #11 remains Draft/Open/Unmerged.
