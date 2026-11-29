@@ -36,6 +36,8 @@ class TikTokInboxUploadTests(unittest.TestCase):
         self.assertEqual(self.init.call_args.args[0], TIKTOK_INBOX_INIT_URL)
         self.assertEqual(self.init.call_args.kwargs["json"]["source_info"]["source"], "FILE_UPLOAD")
         self.assertEqual(self.put.call_count, 1)
+        self.assertFalse(self.init.call_args.kwargs["allow_redirects"])
+        self.assertFalse(self.put.call_args.kwargs["allow_redirects"])
         self.assertEqual(self.put.call_args.kwargs["headers"]["Content-Range"], "bytes 0-10/11")
         self.assertEqual(result["status"], "uploaded_to_inbox")
         self.assertTrue(result["requires_creator_action"])
@@ -52,6 +54,15 @@ class TikTokInboxUploadTests(unittest.TestCase):
 
     def test_untrusted_upload_url_is_rejected_before_put(self):
         self.init.return_value.json.return_value["data"]["upload_url"] = "https://evil.example/upload?token=x"
+        with self.assertRaisesRegex(TikTokPublishError, "untrusted upload URL"):
+            upload_video_to_inbox(
+                "access-token", str(self.video), granted_scopes=["video.upload"],
+                http_post=self.init, http_put=self.put,
+            )
+        self.put.assert_not_called()
+
+    def test_nonstandard_upload_port_is_rejected(self):
+        self.init.return_value.json.return_value["data"]["upload_url"] = "https://open-upload.tiktokapis.com:444/video/?token=x"
         with self.assertRaisesRegex(TikTokPublishError, "untrusted upload URL"):
             upload_video_to_inbox(
                 "access-token", str(self.video), granted_scopes=["video.upload"],
