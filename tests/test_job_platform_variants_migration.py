@@ -24,6 +24,20 @@ class JobPlatformVariantMigrationTests(unittest.TestCase):
         self.assertNotIn("GRANT INSERT", sql)
         self.assertNotIn("GRANT UPDATE", sql)
 
+
+    def test_parent_and_variant_review_is_one_authenticated_atomic_rpc(self):
+        sql = Path(
+            "supabase/migrations/20261130040000_nexus_atomic_platform_variant_review.sql"
+        ).read_text(encoding="utf-8")
+        self.assertIn("CREATE OR REPLACE FUNCTION public.review_hosted_shorts_job", sql)
+        self.assertIn("FOR UPDATE", sql)
+        self.assertIn("private.has_workspace_role(v_job.workspace_id, ARRAY['owner','admin'])", sql)
+        self.assertIn("UPDATE public.shorts_job_platform_variants", sql)
+        self.assertIn("AND status = 'review_pending'", sql)
+        self.assertIn("GET DIAGNOSTICS v_variant_count = ROW_COUNT", sql)
+        self.assertIn("GRANT EXECUTE ON FUNCTION public.review_hosted_shorts_job(uuid, text) TO authenticated", sql)
+        self.assertNotIn("GRANT UPDATE ON public.shorts_job_platform_variants", sql)
+
     def test_review_pending_variant_requires_private_asset_reference(self):
         sql = Path(
             "supabase/migrations/20261130030000_nexus_job_platform_variant_inventory.sql"
