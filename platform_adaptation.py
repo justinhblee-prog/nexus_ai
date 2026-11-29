@@ -76,8 +76,9 @@ def render_platform_variant(source_path: str, output_path: str, platform_id: str
         f"scale={profile.width}:{profile.height}:force_original_aspect_ratio=increase,"
         f"crop={profile.width}:{profile.height},setsar=1"
     )
+    os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
     command = [
-        binary, "-hide_banner", "-nostdin", "-y", "-i", source,
+        binary, "-hide_banner", "-nostdin", "-n", "-i", source,
         "-map", "0:v:0", "-map", "0:a?",
         "-vf", scale_crop,
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
