@@ -400,3 +400,12 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Isolated Supabase workflow [#46289980237](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289980237): **SUCCESS** — full migration replay from empty DB, PKCE concurrent consumption, two-user workspace RLS isolation, scheduled upload lifecycle/recovery, privileged ACL checks, and DB lint.
 - Discovery persistence, trend feed, topic queue, and workspace preferences were reviewed against their API contracts and RLS migrations. The source enum mismatch was the concrete defect found; user/workspace scoping and viewer/editor role boundaries remain enforced by the API plus database RLS.
 - No live migration, data/ACL/Auth mutation, worker activation, YouTube upload, Production deployment, merge, main-branch write, force-push, OAuth re-consent, or paid service was performed. PR #11 remains Draft/Open/Unmerged.
+
+## Four reference-based visual themes — 2026-11-30
+
+- Added four independently selectable visual themes based on the source design guidance in `VoltAgent/awesome-design-md`: Spotify, Pinterest, RunwayML, and Apple. Reference files are linked in `docs/NEXUS_VISUAL_THEMES.md`.
+- Kept the existing A/B/C/D Intelligence, Creator, Global, and Operations structural layout selector independent from the new visual theme selector.
+- Implemented distinct palette/surface/shape/type treatments, theme-specific accent defaults, immediate preview, accessible pressed states, and a single-column mobile picker. Existing user-editable accent, card style, density, font, and chart settings remain.
+- Theme preferences continue to persist per authenticated user/workspace using the existing preferences API. A compatibility adapter maps the four new descriptive theme keys onto the existing database enum (`spotify→navy`, `pinterest→light`, `runwayml→black`, `apple→charcoal`), so no live schema migration or data mutation is needed.
+- Added regression tests for all four theme selectors, distinct theme tokens, accent defaults, responsive/accessibility behavior, and backwards-compatible preference storage.
+- No brand logos, proprietary font files, or brand artwork are bundled. No live DB changes, OAuth changes, paid services, Production deployment, merge, or main-branch write.
