@@ -11,7 +11,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 ## Verified source and CI
 
 - Product/repository identity is NEXUS STUDIO PRO in `justinhblee-prog/nexus_ai`. The separate `justinhblee-prog/shorts` repository is unrelated and must never be used for this project.
-- PR #11 head is `06528e3508d7b4e74ad891a64ed5bcf353e41b54`, base `integration/nexus-full-stack-20261127`; PR is Draft/Open/Unmerged.
+- Latest exact application/test CI head: `06528e3508d7b4e74ad891a64ed5bcf353e41b54`; later branch commits reconcile documentation only. PR #11 targets `integration/nexus-full-stack-20261127` and remains Draft/Open/Unmerged.
 - Exact-head UI/runtime workflow [#46268541982](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46268541982): SUCCESS. Production runtime image build, offline MP4 render/inspection, Python regression suite, browser JS syntax, Playwright interactions, and desktop/mobile screenshot steps passed.
 - Exact-head isolated Supabase workflow [#46268542018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46268542018): SUCCESS. Empty-database migration replay, concurrent one-time PKCE consumption, two-user workspace/channel RLS isolation, privileged ACL assertions, and schema lint passed.
 - These runs were triggered by and validate the exact PR head `06528e3508d7b4e74ad891a64ed5bcf353e41b54`. Both workflows and all jobs completed successfully. Any later documentation-only commit must be checked separately for exact-head CI before claiming it validated. The Vercel status remains subject to the Free-plan build-rate limit; do not upgrade or bypass it. No live Supabase mutation or Production deployment was made by these checks.
