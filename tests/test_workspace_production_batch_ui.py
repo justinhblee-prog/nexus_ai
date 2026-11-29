@@ -19,6 +19,12 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("게시 전 최종 승인은 유지됩니다", html)
 
 
+    def test_production_plan_distinguishes_account_connection_from_publishing(self):
+        html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
+        self.assertIn("계정 연결 가능", html)
+        self.assertIn("게시 어댑터 미완료", html)
+        self.assertIn("비공개 게시 어댑터 준비", html)
+
     def test_docker_api_service_receives_local_ollama_generation_settings(self):
         compose = pathlib.Path("docker-compose.yml").read_text(encoding="utf-8")
         api_service = compose.split("  hosted-render-worker:", 1)[0]
