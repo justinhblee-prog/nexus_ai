@@ -19,7 +19,7 @@ It deliberately does **not** call Direct Post (`/v2/post/publish/video/init/`) a
 - Sends files up to 64 MiB in one whole-file request. Larger files use sequential 5–64 MiB chunks, with the trailing remainder merged into the final chunk as required by TikTok.
 - Accepts only HTTPS upload URLs returned from `open-upload.tiktokapis.com`.
 - Returns `requires_creator_action=true` and `publicly_published=false`.
-- TikTok limits each user access token to six inbox-init requests per minute and allows at most five pending inbox shares per user within a 24-hour period; this external quota can prevent 30/day delivery to one TikTok account.
+- TikTok limits each user access token to six inbox-init requests per minute and allows at most five pending inbox shares per user within a 24-hour period; this is a cap on simultaneously pending inbox shares, not a fixed daily upload quota; completing or clearing drafts may allow subsequent uploads.
 - Does not persist credentials, schedule posts, retry uncertain transfers, or publish content.
 
 Official provider references:
