@@ -105,6 +105,20 @@ if "${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job(
+    '$workspace_a', '$youtube_channel', 'Invalid locale syntax attempt',
+    '', '', ARRAY['youtube']::text[], '{"youtube":"not a locale"}'::jsonb
+  );
+  COMMIT;
+" >/dev/null 2>&1; then
+  echo "Platform locale values must use BCP-47 language tags." >&2
+  exit 1
+fi
+
+if "${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   INSERT INTO public.shorts_job_platform_variants (
     workspace_id, job_id, platform_id, target_channel_id
   ) VALUES ('$workspace_a', '$job_id', 'facebook', '$youtube_channel');
