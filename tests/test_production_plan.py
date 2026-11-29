@@ -1,0 +1,51 @@
+import unittest
+
+from production_plan import build_daily_production_plan
+
+
+class DailyProductionPlanTests(unittest.TestCase):
+    def test_six_sites_meet_five_each_with_thirty_hybrid_outputs(self):
+        plan = build_daily_production_plan([f"site-{n}" for n in range(1, 7)])
+        self.assertEqual(plan["daily_target"], 30)
+        self.assertEqual(plan["original_content_count"], 15)
+        self.assertEqual(plan["adapted_variant_count"], 15)
+        self.assertEqual(set(plan["site_targets"].values()), {5})
+        self.assertTrue(plan["site_minimums_satisfied"])
+        self.assertEqual(plan["execution_status"], "plan_only")
+        self.assertEqual(plan["publishing_status"], "requires_human_approval")
+
+    def test_target_expands_when_site_minimum_requires_more_than_thirty(self):
+        plan = build_daily_production_plan([f"site-{n}" for n in range(1, 8)])
+        self.assertEqual(plan["daily_target"], 35)
+        self.assertEqual(sum(plan["site_targets"].values()), 35)
+        self.assertTrue(all(count >= 5 for count in plan["site_targets"].values()))
+
+    def test_site_allocations_are_balanced_when_target_does_not_divide_evenly(self):
+        plan = build_daily_production_plan(["a", "b", "c", "d"])
+        self.assertEqual(plan["daily_target"], 30)
+        self.assertEqual(sorted(plan["site_targets"].values()), [7, 7, 8, 8])
+
+    def test_mix_is_configurable(self):
+        plan = build_daily_production_plan(["a", "b"], original_share=0.7)
+        self.assertEqual(plan["original_content_count"], 21)
+        self.assertEqual(plan["adapted_variant_count"], 9)
+
+    def test_rejects_duplicate_or_empty_sites(self):
+        with self.assertRaises(ValueError):
+            build_daily_production_plan(["youtube", "youtube"])
+        with self.assertRaises(ValueError):
+            build_daily_production_plan(["youtube", " "])
+
+    def test_rejects_invalid_targets_and_mix(self):
+        for kwargs in (
+            {"total_target": 1},
+            {"minimum_per_site": 0},
+            {"original_share": 0},
+            {"original_share": 1},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                build_daily_production_plan(["youtube"], **kwargs)
+
+
+if __name__ == "__main__":
+    unittest.main()
