@@ -344,13 +344,24 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
     }
     async function loadStudioAppearancePreferences() {
       if (!activeWorkspaceId || !activeAccessToken) return;
+      const applyLocal = () => {
+        let localLayout = "intelligence", localAccent = "#4d8dff";
+        try {
+          localLayout = localStorage.getItem("nexus-layout:" + activeWorkspaceId) || localStorage.getItem("nexus-layout") || localLayout;
+          localAccent = localStorage.getItem("nexus-accent:" + activeWorkspaceId) || localStorage.getItem("nexus-accent") || localAccent;
+        } catch (_) {}
+        applyStudioAppearance(localLayout, localAccent, false);
+      };
       try {
         const response = await fetch(
           "/api/hosted/workspaces/" + encodeURIComponent(activeWorkspaceId) + "/preferences",
           { headers: { Authorization: "Bearer " + activeAccessToken }, cache: "no-store" }
         );
         const result = await response.json();
-        if (!response.ok) return;
+        if (!response.ok) {
+          applyLocal();
+          return;
+        }
         if (result.configured && result.settings) {
           applyStudioAppearance(result.settings.layout, result.settings.accent, false);
           document.querySelectorAll("[data-layout-preset]").forEach(button =>
@@ -361,15 +372,10 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
             localStorage.setItem("nexus-accent:" + activeWorkspaceId, result.settings.accent);
           } catch (_) {}
         } else {
-          let localLayout = "intelligence", localAccent = "#4d8dff";
-          try {
-            localLayout = localStorage.getItem("nexus-layout:" + activeWorkspaceId) || localStorage.getItem("nexus-layout") || localLayout;
-            localAccent = localStorage.getItem("nexus-accent:" + activeWorkspaceId) || localStorage.getItem("nexus-accent") || localAccent;
-          } catch (_) {}
-          applyStudioAppearance(localLayout, localAccent, false);
+          applyLocal();
         }
       } catch (_) {
-        // The account shell remains usable when the additive preference migration is not installed.
+        applyLocal();
       }
     }
 
