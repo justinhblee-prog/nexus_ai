@@ -62,6 +62,8 @@ Project: `lmdhgqfqvfyymfrovaty` (Seoul, Free plan). No live mutation was perform
 
 ## 4. Work items and acceptance status
 
+Every work item must retain these evidence fields: **acceptance criteria**, **dependencies**, **exact branch + commit SHA**, **exact GitHub Actions run IDs**, and **blocker and next safe action**. Do not mark a task VERIFIED without evidence for its stated acceptance criteria on the exact relevant commit/environment.
+
 Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_UNVERIFIED`, `VERIFIED`, `DEFERRED_BY_USER`.
 
 | ID | Area | Status | Evidence / acceptance still required |
