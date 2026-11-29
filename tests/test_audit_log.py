@@ -83,5 +83,33 @@ class AuditLogTests(unittest.TestCase):
             record_event("", db_path=self.db_path)
 
 
+    def test_nested_credentials_are_redacted_before_persistence(self):
+        record_event(
+            "worker.completed",
+            payload={
+                "job_id": "job-1",
+                "access_token": "access-secret",
+                "nested": {
+                    "refreshToken": "refresh-secret",
+                    "authorization": "Bearer secret",
+                    "safe_status": "ok",
+                },
+                "items": [{"api_key": "api-secret", "count": 2}],
+            },
+            db_path=self.db_path,
+        )
+        payload = list_events(self.db_path)[0]["payload"]
+        self.assertEqual(payload["job_id"], "job-1")
+        self.assertEqual(payload["access_token"], "[REDACTED]")
+        self.assertEqual(payload["nested"]["refreshToken"], "[REDACTED]")
+        self.assertEqual(payload["nested"]["authorization"], "[REDACTED]")
+        self.assertEqual(payload["nested"]["safe_status"], "ok")
+        self.assertEqual(payload["items"][0]["api_key"], "[REDACTED]")
+        with open(self.db_path, "rb") as handle:
+            raw_db = handle.read()
+        self.assertNotIn(b"access-secret", raw_db)
+        self.assertNotIn(b"refresh-secret", raw_db)
+
+
 if __name__ == "__main__":
     unittest.main()
