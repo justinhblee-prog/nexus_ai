@@ -58,6 +58,7 @@ const apiCalls = [];
 let failTopicQueue = false;
 let analyticsRefreshCalls = 0;
 let failAnalytics = false;
+let failSocialConnections = false;
 page.on("pageerror", error => pageErrors.push(error.message));
 
 try {
@@ -114,6 +115,19 @@ try {
       job_count: 0, queued_count: 0, review_pending_count: 0,
       published_count: 0, active_channel_count: 1
     });
+    if (path.endsWith("/social/platforms")) return json({ items: [
+      { id: "youtube", label: "YouTube", status: "ready", connected_account_count: 1, connectable: true },
+      { id: "tiktok", label: "TikTok", status: "coming_soon", connected_account_count: 0, connectable: false }
+    ] });
+    if (path.endsWith("/social/connections")) {
+      if (failSocialConnections) {
+        return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "connections unavailable" }) });
+      }
+      return json({ items: [{
+        provider: "youtube", connection_id: "44444444-4444-4444-8444-444444444444",
+        display_name: "NEXUS Test Account", status: "connected"
+      }] });
+    }
     if (path.endsWith("/channels")) return json({ items: [{
       channel_id: channelId,
       platform: "youtube",
@@ -181,6 +195,16 @@ try {
       !apiCalls.some(path => path.endsWith("/social/connections"))) {
     throw new Error("Workspace Settings did not load the authenticated social account inventory");
   }
+  failSocialConnections = true;
+  await page.locator("#refresh-accounts").click();
+  await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("연결 계정 조회 실패"));
+  if (!(await page.locator("#social-platforms").innerText()).includes("YouTube") ||
+      !(await page.locator("#social-channels").innerText()).includes("NEXUS Test Channel")) {
+    throw new Error("A failed connection-list request hid healthy platform and channel inventory");
+  }
+  failSocialConnections = false;
+  await page.locator("#refresh-accounts").click();
+  await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
     // A failing optional topic queue must not blank the core dashboard.
   failTopicQueue = true;
   await page.locator('[data-view="dashboard"]').click();
@@ -281,6 +305,7 @@ try {
     shortsStudioSelected: true,
     allEightWorkspaceViews: "passed",
     optionalTopicQueueFailureIsolation: "passed",
+    partialSocialAccountInventory: "passed",
     navigationScrollToTop: "passed",
     fourLayoutThemesAndMobileWidth: "passed",
     explicitAnalyticsRefresh: "passed",
