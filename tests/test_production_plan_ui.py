@@ -8,6 +8,8 @@ class ProductionPlanUiTests(unittest.TestCase):
         self.assertIn('id="production-planner"', html)
         self.assertIn('id="production-platforms"', html)
         self.assertIn('id="production-share"', html)
+        self.assertIn('placeholder="자동"', html)
+        self.assertNotIn('id="production-share" aria-label="독창 콘텐츠 비율(선택)" type="number" min="1" max="99" value="50"', html)
         self.assertIn("production-plan-form", html)
         self.assertIn("/production-plan", html)
         self.assertIn("PLAN ONLY", html)
