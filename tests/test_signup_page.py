@@ -59,7 +59,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
 
     def test_dashboard_metrics_load_independently_of_secondary_workspace_panels(self):
         self.assertIn("const panelLoads = await Promise.allSettled([", self.html)
-        self.assertIn("loadWorkspaceOverview(),", self.html)
+        self.assertIn("void loadWorkspaceOverview();", self.html)
         self.assertIn("loadWorkspaceMembers(),", self.html)
         self.assertIn("loadJobs(),", self.html)
         self.assertIn("const failedPanels = panelLoads.filter(result => result.status === \"rejected\")", self.html)
