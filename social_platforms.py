@@ -16,6 +16,8 @@ PLATFORM_DEFINITIONS = (
         "detail": "Google 계정을 여러 개 연결하고 각 계정의 YouTube 채널을 관리할 수 있습니다.",
         "capabilities": ["account_connect", "channel_inventory", "private_upload", "analytics"],
         "adapter_ready": True,
+        "publish_adapter_ready": True,
+        "publish_status": "private_upload_supported",
     },
     {
         "id": "tiktok",
@@ -23,6 +25,8 @@ PLATFORM_DEFINITIONS = (
         "detail": "계정 연결을 지원합니다. 실제 게시에는 video.publish 권한 승인과 TikTok 앱 심사가 추가로 필요합니다.",
         "capabilities": ["account_connect", "profile"],
         "adapter_ready": True,
+        "publish_adapter_ready": False,
+        "publish_status": "video_publish_scope_and_adapter_required",
     },
     {
         "id": "instagram",
@@ -30,6 +34,8 @@ PLATFORM_DEFINITIONS = (
         "detail": "Meta 계정 권한과 Instagram Reels 게시 API 검증을 준비하고 있습니다.",
         "capabilities": ["account_connect", "reels_publish", "insights"],
         "adapter_ready": False,
+        "publish_adapter_ready": False,
+        "publish_status": "meta_app_review_and_adapter_required",
     },
     {
         "id": "facebook",
@@ -37,6 +43,8 @@ PLATFORM_DEFINITIONS = (
         "detail": "Meta 페이지 연결 및 Reels 게시 권한 검증을 준비하고 있습니다.",
         "capabilities": ["page_connect", "reels_publish", "insights"],
         "adapter_ready": False,
+        "publish_adapter_ready": False,
+        "publish_status": "meta_page_permissions_and_adapter_required",
     },
     {
         "id": "linkedin",
@@ -44,6 +52,8 @@ PLATFORM_DEFINITIONS = (
         "detail": "조직·개인 계정 권한과 게시 API 승인을 검증한 뒤 연결을 제공합니다.",
         "capabilities": ["account_connect", "video_publish", "analytics"],
         "adapter_ready": False,
+        "publish_adapter_ready": False,
+        "publish_status": "linkedin_product_permissions_and_adapter_required",
     },
 )
 
@@ -73,6 +83,8 @@ def get_social_platform_catalog(env: Mapping[str, str] | None = None) -> list[di
     for definition in PLATFORM_DEFINITIONS:
         item = dict(definition)
         item["capabilities"] = list(definition["capabilities"])
+        item["publish_adapter_ready"] = bool(definition.get("publish_adapter_ready", False))
+        item["publish_status"] = definition.get("publish_status", "not_supported")
         if not definition["adapter_ready"]:
             item["status"] = "coming_soon"
             item["connectable"] = False
