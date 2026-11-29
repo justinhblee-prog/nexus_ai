@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import uuid
+from datetime import datetime, timezone
 
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 from video_qa import validate_video
@@ -102,7 +103,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator):
                     "storage_key": storage_key,
                     "metadata": metadata,
                     "failure_code": None,
-                    "updated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
                 },
             )
             if not rows:
