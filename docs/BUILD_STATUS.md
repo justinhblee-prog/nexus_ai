@@ -14,6 +14,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Added migration `20261130010000_nexus_preserve_recorded_upload_recovery.sql` to prevent the immediate-queue expiry sweep from failing an expired scheduled upload whose provider video ID is already persisted. The integration test now calls the immediate-queue fallback before due-queue recovery and verifies the recorded ID and `uploading` state survive, then finalizes the same video ID.
 - UI/runtime CI passed Python regression tests, browser interaction checks, production runtime image build, and real MP4 render/inspection. Supabase CI passed empty-database migration replay, PKCE concurrency, two-user tenant RLS, due scheduled claim/retry/cancellation/quarantine/provider-ID recovery, privileged ACL checks, and DB lint.
 - No live database mutation, worker activation, YouTube upload, Production deployment, merge, main-branch write, paid service, or repeat OAuth consent occurred. PR #11 remains Draft/Open/Unmerged.
+- Preview read-only reconciliation: the branch alias currently resolves to READY deployment `dpl_BEYU2bu1ctgnFuF8QUzioMta3DZz` (`neural-network-b0xn44q5y-justinhblee-9540.vercel.app`) built from commit `7391754926a2e2615a41339ba820128e8050a97a`. No deployment record exists for validated application/test head `a4081a8a37e087a20a746ff6d0c99cc6a0621d2a` or documentation head `f87f7cf389027c5d2c1b1929a8fe5f9f9544c051`. Commits after `7391754` contain the new SQL migration, its test-fixture corrections, and documentation only; the Preview is therefore not exact-head and does not include the latest migration. Do not treat it as hosted scheduled-upload acceptance. No manual deployment or paid quota action was attempted.
 
 ## Verified source and CI
 
@@ -48,7 +49,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 | Live PKCE legacy cleanup | BLOCKED | Seven legacy rows; separate explicit live-migration approval required |
 | Live anonymous/default ACL hardening | BLOCKED | Secure DBA session and explicit approval required |
 | Leaked-password protection | BLOCKED | Supabase Free-plan limitation; no paid upgrade authorized |
-| Current-source Preview deployment | BLOCKED | Vercel Free build-rate/quota; do not upgrade or bypass |
+| Current-source Preview deployment | BLOCKED | Branch alias is READY on older commit `7391754`; no deployment exists for exact validated source/test head `a4081a8` or current docs head `f87f7cf`. Latest SQL migration is not live. Wait for free quota/Git integration; do not manually bypass or upgrade. |
 | Windows local runtime / backup / restore | BLOCKED | Requires execution on the user's Windows host |
 | External SNS provider registrations | DEFERRED_BY_USER | Batch registration later, as requested |
 
