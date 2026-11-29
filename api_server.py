@@ -2069,7 +2069,15 @@ def hosted_approve_job(job_id: UUID, request: Request):
         }, payload) or []
         if not rows:
             raise HTTPException(status_code=409, detail="Job state changed before approval; refresh and review again")
-        return {"job": rows[0]}
+        variant_status_sync = "complete"
+        try:
+            SupabaseAdminRestClient().update_job_platform_variants_status(
+                str(job_id), job["workspace_id"], "review_pending", "approved"
+            )
+        except SupabaseAdminError as sync_exc:
+            variant_status_sync = "pending"
+            logger.warning("Approved job %s variant status sync deferred (%s)", job_id, type(sync_exc).__name__)
+        return {"job": rows[0], "variant_status_sync": variant_status_sync}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
@@ -2109,7 +2117,15 @@ def hosted_reject_job(job_id: UUID, request: Request):
         }) or []
         if not rows:
             raise HTTPException(status_code=409, detail="Job state changed before rejection; refresh and review again")
-        return {"job": rows[0]}
+        variant_status_sync = "complete"
+        try:
+            SupabaseAdminRestClient().update_job_platform_variants_status(
+                str(job_id), job["workspace_id"], "review_pending", "rejected"
+            )
+        except SupabaseAdminError as sync_exc:
+            variant_status_sync = "pending"
+            logger.warning("Rejected job %s variant status sync deferred (%s)", job_id, type(sync_exc).__name__)
+        return {"job": rows[0], "variant_status_sync": variant_status_sync}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
