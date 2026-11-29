@@ -176,7 +176,7 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         response.json.return_value = {"message": {"content": json.dumps({
             "title": "A sharper creator angle",
             "hook": "The detail everyone misses",
-            "script": " ".join(["A newly structured explanation with a different opening, reordered reasoning, and a distinct ending."] * 4),
+            "script": "The detail everyone misses: " + " ".join(["A newly structured explanation with reordered reasoning and a distinct ending."] * 4),
             "cta": "Save this useful breakdown",
             "transformation_summary": "Changed the opening hook, reordered the explanation, and replaced the closing payoff.",
         })}}
