@@ -91,6 +91,14 @@ class TikTokInboxUploadTests(unittest.TestCase):
         self.assertEqual(calls[1].kwargs["headers"]["Content-Range"], f"bytes {5*1024*1024}-{size-1}/{size}")
         self.assertEqual(result["uploaded_bytes"], size)
 
+    def test_invalid_chunk_size_is_rejected(self):
+        with self.assertRaisesRegex(TikTokPublishError, "positive integer"):
+            upload_video_to_inbox(
+                "token", str(self.video), granted_scopes=["video.upload"],
+                http_post=self.init, http_put=self.put, chunk_size=0,
+            )
+        self.init.assert_not_called()
+
     def test_empty_token_or_missing_file_is_rejected(self):
         with self.assertRaisesRegex(TikTokPublishError, "access token"):
             upload_video_to_inbox("", str(self.video), granted_scopes=["video.upload"])
