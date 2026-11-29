@@ -49,7 +49,7 @@ def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_se
 
 def _process_platform_variant(admin, job, variant, creator_id, validator):
     """Render, QA, and persist one private derivative without affecting sibling variants."""
-    from platform_adaptation import build_platform_metadata, render_platform_variant
+    from platform_adaptation import build_platform_metadata, render_platform_variant, validate_platform_variant
 
     job_id = str(job["job_id"])
     workspace_id = str(job["workspace_id"])
@@ -62,7 +62,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator):
         output_path = os.path.join(folder, f"{platform_id}.mp4")
         try:
             rendered = render_platform_variant(job["_master_video_path"], output_path, platform_id)
-            qa = validator(output_path)
+            qa = validate_platform_variant(output_path, platform_id, validator)
             if not qa.get("ok"):
                 raise RenderQualityError(",".join(qa.get("errors") or ["platform_variant_quality_failed"]))
             size_bytes = os.path.getsize(output_path)
@@ -96,7 +96,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator):
                 "height": rendered["height"],
                 "video_codec": rendered["video_codec"],
                 "audio_codec": rendered["audio_codec"],
-                "qa": {"ok": True, "errors": []},
+                "qa": {"ok": True, "errors": [], "checks": qa.get("checks") or {}},
                 "requires_human_review": True,
                 "upload_status": "not_uploaded",
             }
