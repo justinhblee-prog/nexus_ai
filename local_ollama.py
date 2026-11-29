@@ -5,6 +5,7 @@ explicitly configures NEXUS_OLLAMA_BASE_URL for a reachable local Ollama service
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 from typing import Mapping
@@ -25,8 +26,16 @@ def translate_with_ollama(
     values = os.environ if env is None else env
     base_url = str(values.get("NEXUS_OLLAMA_BASE_URL", "")).strip().rstrip("/")
     parsed = urlparse(base_url)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise RuntimeError("local_ollama_not_configured")
+    host = parsed.hostname.casefold()
+    is_private_ip = False
+    try:
+        is_private_ip = ipaddress.ip_address(host).is_private
+    except ValueError:
+        pass
+    if host not in {"localhost", "host.docker.internal"} and not is_private_ip and not host.endswith(".local"):
+        raise RuntimeError("local_ollama_endpoint_must_be_private")
     model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5:7b")).strip()
     if not model:
         raise RuntimeError("local_ollama_model_not_configured")
