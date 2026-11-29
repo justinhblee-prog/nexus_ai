@@ -1,9 +1,9 @@
 # NEXUS STUDIO PRO — Build Status
 
-Last reconciled: 2026-11-29 22:47 KST
+Last reconciled: 2026-11-29 23:20 KST
 Repository: `justinhblee-prog/nexus_ai`
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Latest fully validated application/test head: `06528e3508d7b4e74ad891a64ed5bcf353e41b54`
+Latest fully validated application/test head: `211242271bd449de1d84e5bf18e2f2168204e8c0`
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
 > The development work ledger is authoritative for task-level acceptance and dependencies. This summary is reconciled against the live PR and exact-head CI on 2026-11-29.
@@ -11,9 +11,9 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 ## Verified source and CI
 
 - Product/repository identity is NEXUS STUDIO PRO in `justinhblee-prog/nexus_ai`. The separate `justinhblee-prog/shorts` repository is unrelated and must never be used for this project.
-- Latest exact application/test CI head: `06528e3508d7b4e74ad891a64ed5bcf353e41b54`; later branch commits reconcile documentation only. PR #11 targets `integration/nexus-full-stack-20261127` and remains Draft/Open/Unmerged.
-- Exact-head UI/runtime workflow [#46268541982](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46268541982): SUCCESS. Production runtime image build, offline MP4 render/inspection, Python regression suite, browser JS syntax, Playwright interactions, and desktop/mobile screenshot steps passed.
-- Exact-head isolated Supabase workflow [#46268542018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46268542018): SUCCESS. Empty-database migration replay, concurrent one-time PKCE consumption, two-user workspace/channel RLS isolation, privileged ACL assertions, and schema lint passed.
+- Latest fully validated application/test head: `211242271bd449de1d84e5bf18e2f2168204e8c0`; later branch commits reconcile documentation only. PR #11 targets `integration/nexus-full-stack-20261127` and remains Draft/Open/Unmerged.
+- Latest application/test head UI/runtime workflow [#46269988418](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46269988418): SUCCESS; `validate` and `render-integration` jobs passed, including regression tests, browser interactions/screenshots, production runtime image, and real MP4 render/inspection.
+- New schedule migration replay on source head `9b6dc14c9217705102e301d86b850cf512b1c510` [#46269936456](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46269936456): SUCCESS; isolated local Supabase migration replay and lint passed. The later `21124227` commit only corrects a Python API-test fixture; no migration changed. A redundant exact-head Supabase workflow #46269988336 is still pending/in progress.
 - These runs were triggered by and validate the exact PR head `06528e3508d7b4e74ad891a64ed5bcf353e41b54`. Both workflows and all jobs completed successfully. Any later documentation-only commit must be checked separately for exact-head CI before claiming it validated. The Vercel status remains subject to the Free-plan build-rate limit; do not upgrade or bypass it. No live Supabase mutation or Production deployment was made by these checks.
 
 ## Current product status
@@ -36,8 +36,8 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 | Create → render → QA | IMPLEMENTED_UNVERIFIED | Authorized hosted render and asset verification; worker is disabled |
 | Human review lifecycle | IMPLEMENTED_UNVERIFIED | Live rendered review item, approve/reject, and audit event |
 | Private YouTube upload | IMPLEMENTED_UNVERIFIED | Explicit human approval and approved private test-channel upload; no public visibility |
-| Scheduled publishing | NOT_STARTED | Implement API/schema/queue/state lifecycle and tests; no provider execution until separately authorized |
-| Worker health/retry/recovery | IMPLEMENTED_UNVERIFIED | Live heartbeat, lease expiry, bounded retry, idempotency, and recovery evidence |
+| Scheduled publishing control plane | IMPLEMENTED_UNVERIFIED | API/schema and schedule lifecycle tests implemented; latest UI/runtime CI passed. Isolated migration replay passed on the migration-bearing commit. UI integration and hosted acceptance remain pending. |
+| Scheduled execution worker | NOT_STARTED | Due-time claim/lease, bounded retry, idempotent provider execution, failure recovery, and explicit operational enablement remain unimplemented |\n| Worker health/retry/recovery | IMPLEMENTED_UNVERIFIED | Live heartbeat, lease expiry, bounded retry, idempotency, and recovery evidence |
 | Live PKCE legacy cleanup | BLOCKED | Seven legacy rows; separate explicit live-migration approval required |
 | Live anonymous/default ACL hardening | BLOCKED | Secure DBA session and explicit approval required |
 | Leaked-password protection | BLOCKED | Supabase Free-plan limitation; no paid upgrade authorized |
