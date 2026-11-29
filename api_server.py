@@ -1459,24 +1459,42 @@ def hosted_tiktok_disconnect(workspace_id: str, connection_id: UUID, request: Re
 
 
 @app.get("/api/hosted/youtube/callback")
-def hosted_youtube_callback(code: str | None = None, state: str | None = None, error: str | None = None):
+def hosted_youtube_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    # Correlate OAuth failures without logging authorization codes, state,
+    # PKCE verifiers, provider identities, or access/refresh tokens.
+    request_id = (
+        request.headers.get("x-vercel-id")
+        or request.headers.get("x-request-id")
+        or "unavailable"
+    )[:128]
+    stage = "validate_callback"
     if not state:
+        logger.warning("YouTube OAuth callback stopped stage=%s status=400 request_id=%s", stage, request_id)
         raise HTTPException(status_code=400, detail="OAuth state is required")
     state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
     try:
+        stage = "consume_state"
         admin = SupabaseAdminRestClient()
         state_data = admin.consume_oauth_state(state_hash)
         if not state_data:
             raise HTTPException(status_code=400, detail="OAuth state is invalid, expired, or already consumed")
+        stage = "validate_oauth_configuration"
         config = GoogleOAuthConfig.from_env()
         expected_return_uri = f"{config.app_url}/signup"
         if state_data.get("redirect_uri") != config.redirect_uri or state_data.get("return_uri") != expected_return_uri:
             raise HTTPException(status_code=400, detail="OAuth redirect configuration mismatch")
         if error:
+            logger.info("YouTube OAuth callback ended stage=provider_denied request_id=%s", request_id)
             return RedirectResponse(f"{expected_return_uri}?youtube=denied", status_code=303)
         if not code:
             raise HTTPException(status_code=400, detail="OAuth authorization code is missing")
 
+        stage = "verify_membership_before_exchange"
         # OAuth may take several minutes. Re-check the initiating user's current
         # workspace role after the public callback returns; a previously valid
         # one-time state must not preserve admin rights after membership removal
@@ -1489,18 +1507,24 @@ def hosted_youtube_callback(code: str | None = None, state: str | None = None, e
         ):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
 
+        stage = "exchange_google_code"
         token_data = config.exchange_code(code, state_data["code_verifier"])
         refresh_token = token_data.get("refresh_token")
         if not refresh_token:
+            logger.warning("YouTube OAuth callback stopped stage=refresh_token_missing request_id=%s", request_id)
             return RedirectResponse(f"{expected_return_uri}?youtube=reauth_required", status_code=303)
+        stage = "verify_google_account"
         account = config.fetch_account(token_data["access_token"])
+        stage = "fetch_youtube_channels"
         channels = config.fetch_channels(token_data["access_token"])
+        stage = "encrypt_refresh_token"
         encrypted = encrypt_refresh_token(refresh_token)
         scopes = (token_data.get("scope") or "").split()
         expires_in = max(60, int(token_data.get("expires_in") or 3600))
         token_expires_at = (datetime.now(timezone.utc) + timedelta(seconds=expires_in)).isoformat()
         # Re-check immediately before privileged persistence as the Google round
         # trip may have outlived the initiator's workspace-admin membership.
+        stage = "verify_membership_before_persist"
         memberships = admin.list_account_user_memberships(state_data["user_id"])
         if not any(
             row.get("workspace_id") == state_data["workspace_id"]
@@ -1509,6 +1533,7 @@ def hosted_youtube_callback(code: str | None = None, state: str | None = None, e
         ):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
 
+        stage = "persist_connection"
         connections = admin.upsert_connection({
             "workspace_id": state_data["workspace_id"],
             "provider": "youtube",
@@ -1523,10 +1548,12 @@ def hosted_youtube_callback(code: str | None = None, state: str | None = None, e
             raise SupabaseAdminError("YouTube connection metadata could not be saved")
         connection_id = connections[0]["connection_id"]
         try:
+            stage = "persist_refresh_credential"
             admin.upsert_credential(
                 connection_id, state_data["workspace_id"], encrypted["ciphertext_hex"],
                 encrypted["key_version"], scopes, token_expires_at,
             )
+            stage = "persist_youtube_channels"
             for channel in channels:
                 admin.upsert_channel({
                     "workspace_id": state_data["workspace_id"],
@@ -1542,11 +1569,27 @@ def hosted_youtube_callback(code: str | None = None, state: str | None = None, e
                 "updated_at": datetime.now(timezone.utc).isoformat(),
             })
             raise
+        logger.info(
+            "YouTube OAuth callback completed stage=complete channel_count=%s request_id=%s",
+            len(channels),
+            request_id,
+        )
         return RedirectResponse(f"{expected_return_uri}?youtube=connected", status_code=303)
-    except HTTPException:
+    except HTTPException as exc:
+        logger.warning(
+            "YouTube OAuth callback stopped stage=%s status=%s request_id=%s",
+            stage,
+            exc.status_code,
+            request_id,
+        )
         raise
     except (GoogleOAuthError, SupabaseAdminError, TokenVaultError, ValueError) as exc:
-        logger.warning("YouTube OAuth callback failed (%s)", type(exc).__name__)
+        logger.warning(
+            "YouTube OAuth callback failed stage=%s exception_type=%s request_id=%s",
+            stage,
+            type(exc).__name__,
+            request_id,
+        )
         try:
             config = GoogleOAuthConfig.from_env()
             return RedirectResponse(f"{config.app_url}/signup?youtube=error", status_code=303)
