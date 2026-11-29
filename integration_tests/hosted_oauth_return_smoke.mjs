@@ -342,14 +342,24 @@ try {
     if (!(await page.locator("#view-" + view).evaluate(node => node.classList.contains("active")))) {
       throw new Error("NEXUS workspace navigation failed: " + view);
     }
+    await page.evaluate(() => window.getSelection()?.removeAllRanges());
     await page.screenshot({ path: "artifacts/nexus-" + view + "-desktop.png", fullPage: true });
     if (view === "settings") {
       const picker = await page.locator("#layout-options").evaluate(node => ({
-        choices: node.querySelectorAll(".layout-choice").length,
+        choices: [...node.querySelectorAll(".layout-choice")].map(button => {
+          const style = getComputedStyle(button);
+          return {
+            width: button.getBoundingClientRect().width,
+            borderWidth: style.borderTopWidth,
+            background: style.backgroundColor,
+            wireframeVisible: !!button.querySelector(".wireframe") && getComputedStyle(button.querySelector(".wireframe")).display !== "none"
+          };
+        }),
         columns: getComputedStyle(node).gridTemplateColumns.split(" ").length
       }));
-      if (picker.choices !== 4 || picker.columns !== 2) {
-        throw new Error("Desktop layout picker is not rendering four selectable cards in two columns: " + JSON.stringify(picker));
+      if (picker.choices.length !== 4 || picker.columns !== 2 ||
+          picker.choices.some(choice => choice.width < 250 || choice.borderWidth === "0px" || !choice.wireframeVisible)) {
+        throw new Error("Desktop layout picker cards are not visually distinct and readable: " + JSON.stringify(picker));
       }
     }
   }
