@@ -219,7 +219,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Fixed those three test-contract issues in subsequent commits. Also corrected a substantive QA issue: the existing Shorts QA gate requires 1080×1920, so LinkedIn 1080×1350 derivatives now use a profile-aware QA wrapper that retains codec/audio/duration checks while validating the correct target dimensions. The real FFmpeg/ffprobe integration test now runs that QA wrapper against the generated LinkedIn file.
 - Final parent-job approval/rejection now synchronizes review-pending derivative states to approved/rejected through a tenant/job-scoped service-role update. If this secondary synchronization fails, the API returns an explicit pending status and the UI warns rather than claiming synchronization succeeded.
 - Added a PostgreSQL integration script for atomic job+variant creation, source-channel selection, cross-tenant RLS, and denial of direct authenticated variant writes; wired it into the isolated Supabase workflow.
-- Latest source/test head: `54873d7ac945d750df8f0037ccbcc9a2ac2cad5d`. No completed GitHub Actions run is recorded for this exact head yet. The earlier Supabase workflow [#46303354984](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303354984) was cancelled before its jobs ran. Therefore the fixes and new SQL/FFmpeg tests remain **not yet CI-verified**.
+- Latest source/test head: `74bb7c33f6c87c1085a1e6f58d5cebf53fa23594`. No completed GitHub Actions run is recorded for this exact head yet. The earlier Supabase workflow [#46303354984](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303354984) was cancelled before its jobs ran. Therefore the fixes and new SQL/FFmpeg tests remain **not yet CI-verified**.
 - Vercel status remains blocked by the Free deployment/build-rate quota. No Preview or Production deployment was created. Continue to keep PR #11 Draft/Open/Unmerged and do not apply the migration to live Supabase or activate workers.
 
 
@@ -228,3 +228,16 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Updated the Review UI contract test to assert the new explicit variant-state synchronization result and warning message after owner/admin approval or rejection.
 - Latest source/test head: `54873d7ac945d750df8f0037ccbcc9a2ac2cad5d`. This is a test-only change after `f3b1600f62ca2b140146787811a4b4098f4f8d03`; application code is unchanged.
 - No exact-head GitHub Actions result is available yet. Status remains **IMPLEMENTED_UNVERIFIED** until both UI/runtime and isolated Supabase workflows pass on the current source/test head.
+
+
+### Exact-head UI/runtime verification and Supabase migration verification — 2026-11-30
+
+- Latest code/test head: `74bb7c33f6c87c1085a1e6f58d5cebf53fa23594`.
+- UI/runtime workflow [#46303920943](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303920943): **SUCCESS**.
+  - 500 Python regression tests passed.
+  - Python compile, browser JavaScript syntax, Playwright desktop/mobile interaction checks passed.
+  - Docker production image build and all 3 real media integration tests passed, including the new FFmpeg/ffprobe LinkedIn 1080×1350 derivative and profile-aware QA.
+- Isolated Supabase workflow [#46303845588](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303845588): **SUCCESS** on source head `887906aaac4d26d057e397e81a1a44bce291e349`. It replayed all repository migrations from an empty database and passed PKCE concurrency, workspace RLS, the new atomic platform-variant RPC/direct-write-denial test, scheduled-upload recovery, privileged ACL checks, and DB lint. The only code/test change between that source head and `74bb7c3` is a unit-test assertion updating the expected REST RPC allowlist string.
+- A second isolated Supabase workflow [#46303920955](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303920955) was started for exact head `74bb7c3` and remains in progress at local Supabase stack startup; do not mark exact-head Supabase verification complete until it finishes.
+- Vercel continues to report the Free build/deployment rate limit. No new Preview deployment was created.
+- The platform-variant migration remains repository-only and has not been applied to live Supabase. Hosted workers remain disabled. PR #11 remains Draft/Open/Unmerged.
