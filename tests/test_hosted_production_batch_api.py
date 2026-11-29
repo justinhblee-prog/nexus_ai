@@ -197,7 +197,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         client.rpc.return_value = {
             "batch_id": "88888888-8888-4888-8888-888888888889",
             "job_ids": [],
-            "job_count": 15,
+            "job_count": 21,
             "variant_count": 30,
             "status": "queued_for_render",
             "idempotent_replay": False,
@@ -251,7 +251,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         ]
         generated = [
             {"topic": f"Original generated angle {index}", "title": f"Unique title {index}", "script": "S" * 220}
-            for index in range(15)
+            for index in range(21)
         ]
         expected = {
             "batch": {"batch_id": "66666666-6666-4666-8666-666666666666", "job_count": 21, "variant_count": 30},
@@ -270,7 +270,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             )
             result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
 
-        self.assertEqual(result["batch"]["job_count"], 15)
+        self.assertEqual(result["batch"]["job_count"], 21)
         self.assertEqual(result["generation"]["provider"], "local_ollama")
         self.assertEqual(result["generation"]["source"], "public_trend_signals")
         self.assertEqual(result["generation"]["master_items"], 21)
@@ -339,7 +339,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
                 topic=f"Topic {index}",
                 platform_ids=["tiktok"],
             )
-            for index in range(15)
+            for index in range(21)
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
