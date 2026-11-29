@@ -32,6 +32,23 @@
     .appearance-controls select,.appearance-controls input{width:100%;min-height:40px;background:var(--inset);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:8px;font:inherit}
     .appearance-controls input[type=color]{padding:3px;cursor:pointer}
     .platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:12px 0}
+    .settings-intro,.settings-group{padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+    .settings-intro strong,.settings-group-heading strong{font-size:15px;font-weight:800}
+    .settings-intro p,.settings-group-heading span{display:block;margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
+    .settings-group{display:grid;gap:14px}
+    .settings-group-heading{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+    .layout-preview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+    .layout-preview-card{display:grid;gap:7px;text-align:left;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--inset);color:var(--text);cursor:pointer}
+    .layout-preview-card[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)}
+    .layout-preview-card b{font-size:11px}.layout-preview-card small{font-size:10px;line-height:1.4;color:var(--muted)}
+    .layout-mini{height:62px;display:grid;gap:4px;padding:5px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+    .layout-mini i{display:block;border-radius:3px;background:color-mix(in srgb,var(--accent) 45%,var(--panel))}
+    .layout-mini.intelligence{grid-template-columns:1.3fr .7fr;grid-template-rows:14px 1fr 1fr}.layout-mini.intelligence i:first-child{grid-column:1/3}
+    .layout-mini.creator{grid-template-columns:1fr 1fr;grid-template-rows:14px 1fr 1fr}.layout-mini.creator i:first-child{grid-column:1/3}
+    .layout-mini.global{grid-template-columns:repeat(3,1fr);grid-template-rows:14px 1fr}.layout-mini.global i:first-child{grid-column:1/4}
+    .layout-mini.operations{grid-template-columns:20px 1fr 1fr;grid-template-rows:14px 1fr}.layout-mini.operations i:first-child{grid-row:1/3}
+    @media(max-width:760px){.layout-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
     .platform-card{min-width:0;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--inset)}
     .platform-card strong{display:block;color:var(--text);font-size:14px}
     .platform-card .platform-status{display:inline-block;margin:6px 0 4px;padding:3px 8px;border-radius:999px;background:#18243a;color:#b9c9e3;font-size:11px}
@@ -150,17 +167,6 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       <div id="session" class="session">
         <strong>로그인 확인 완료</strong>
         <div id="session-email"></div>
-        <div class="appearance-controls" aria-label="스튜디오 화면 디자인 설정">
-          <label for="studio-layout">화면 디자인</label>
-          <label for="studio-accent">강조 색상</label>
-          <select id="studio-layout">
-            <option value="intelligence">A · Intelligence Dashboard</option>
-            <option value="creator">B · Modern Creator Workspace</option>
-            <option value="global">C · Global Analytics Dashboard</option>
-            <option value="operations">D · Operations Intelligence</option>
-          </select>
-          <input id="studio-accent" type="color" value="#4d8dff" aria-label="강조 색상">
-        </div>
         <div class="studio-shell"><aside class="studio-sidebar"><div class="studio-brand">NEXUS STUDIO PRO</div><nav class="studio-navigation" aria-label="NEXUS 스튜디오 메뉴">
           <button type="button" data-studio-view="dashboard" aria-current="page">대시보드</button>
           <button type="button" data-studio-view="discovery">Discovery</button>
@@ -169,6 +175,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
           <button type="button" data-studio-view="publishing">Publishing</button>
           <button type="button" data-studio-view="analytics">Analytics</button>
           <button type="button" data-studio-view="operations">Operations</button>
+          <button type="button" data-studio-view="settings">Settings</button>
         </nav></aside><main class="studio-main">
         <section class="studio-section" data-studio-section="dashboard">
         <div id="workspace" class="workspace">워크스페이스 정보를 확인하고 있습니다.</div>
@@ -182,28 +189,14 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
         <div class="workspace" id="dashboard-account-connect" style="margin-top:14px"><strong id="dashboard-account-title">소셜 계정 연결</strong><p class="muted" id="dashboard-account-description">YouTube 계정을 연결하면 채널 목록과 성과 분석을 불러올 수 있습니다.</p><div class="actions"><button class="primary" type="button" id="dashboard-connect-youtube">YouTube 계정 연결하기</button><button class="primary hidden" type="button" id="dashboard-next-step">Shorts 제작 시작</button></div><p class="muted" id="dashboard-connect-status" role="status">로그인 및 워크스페이스 확인 후 연결할 수 있습니다.</p></div>
         </section>
         <section class="studio-section" data-studio-section="publishing">
-        <div class="workspace" id="social-account-hub" style="margin-top:14px">
-          <strong>멀티 플랫폼 계정 관리</strong>
-          <p>하나의 워크스페이스에 플랫폼별 여러 계정을 연결하고, 각 계정에 속한 게시 채널을 관리합니다.</p>
-          <div id="social-platforms" class="platform-grid" aria-live="polite"></div>
-          <strong class="platform-section-title">연결된 계정</strong>
-          <div id="connections" class="connections"></div>
-          <strong class="platform-section-title">게시 채널</strong>
-          <div id="social-channels" class="connections"></div>
-        </div>
-        <div id="workspace-members-panel" class="workspace hidden" style="margin-top:12px">
-          <strong>워크스페이스 구성원 및 소유권</strong>
-          <p class="muted">계정을 삭제하기 전에 다른 구성원에게 소유권을 이전할 수 있습니다. 공유 작업과 채널은 유지됩니다.</p>
-          <div id="workspace-members" class="connections"></div>
-          <label for="workspace-member-select">구성원 선택</label>
-          <select id="workspace-member-select"></select>
-          <div class="actions">
-            <button class="secondary" type="button" id="member-promote-admin">관리자로 지정</button>
-            <button class="secondary" type="button" id="workspace-transfer-owner">소유권 이전</button>
+          <div class="workspace">
+            <strong>게시 및 배포</strong>
+            <p>승인된 Shorts의 채널별 배포 상태와 공개 전환 정책을 관리합니다. 계정 추가·연결 해제와 게시 채널 선택은 Settings의 계정 및 채널 관리에서 진행합니다.</p>
+            <div class="statline"><span>최종 승인</span><b>필수</b></div>
+            <div class="statline"><span>YouTube 업로드 기본값</span><b>비공개</b></div>
+            <div class="statline"><span>공개 게시</span><b>수동 확인</b></div>
+            <button class="secondary" type="button" data-settings-open="accounts">계정 및 채널 관리</button>
           </div>
-          <div id="workspace-members-status" class="muted" role="status"></div>
-        </div>
-        <button class="primary" type="button" id="connect-youtube">YouTube 계정 추가</button>
         </section>
         <section class="studio-section" data-studio-section="discovery">
         <div class="workspace" id="trend-panel" style="margin-top:16px">
@@ -233,6 +226,57 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
         </section>
         <section class="studio-section" data-studio-section="analytics">
           <div class="workspace"><strong>채널 성과 분석</strong><div class="studio-empty">실제 조회수·시청 시간·참여율은 YouTube Analytics 권한과 채널별 데이터 연결이 확인된 값만 표시합니다. 현재 호스팅 API에는 이 지표를 제공하는 테넌트 범위 분석 엔드포인트가 없어 임의의 수치나 샘플 성과를 표시하지 않습니다.</div></div>
+        </section>
+        <section class="studio-section" data-studio-section="settings">
+          <div class="settings-intro">
+            <div><strong>Workspace Settings</strong><p>연결 계정, 게시 채널, 워크스페이스 구성원과 전체 화면 구성을 한곳에서 관리합니다.</p></div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-heading"><strong>01 · 화면 디자인</strong><span>선택한 레이아웃은 대시보드와 각 작업 화면에 함께 적용됩니다.</span></div>
+        <div class="appearance-controls" aria-label="스튜디오 화면 디자인 설정">
+          <label for="studio-layout">화면 디자인</label>
+          <label for="studio-accent">강조 색상</label>
+          <select id="studio-layout">
+            <option value="intelligence">A · Intelligence Dashboard</option>
+            <option value="creator">B · Modern Creator Workspace</option>
+            <option value="global">C · Global Analytics Dashboard</option>
+            <option value="operations">D · Operations Intelligence</option>
+          </select>
+          <input id="studio-accent" type="color" value="#4d8dff" aria-label="강조 색상">
+        </div>
+            <div class="layout-preview-grid" aria-label="레이아웃 미리보기">
+              <button type="button" class="layout-preview-card" data-layout-preset="intelligence"><span class="layout-mini intelligence"><i></i><i></i><i></i><i></i><i></i></span><b>A · Intelligence</b><small>지표와 제작 큐의 균형형</small></button>
+              <button type="button" class="layout-preview-card" data-layout-preset="creator"><span class="layout-mini creator"><i></i><i></i><i></i><i></i></span><b>B · Creator</b><small>제작 공간과 요청 중심</small></button>
+              <button type="button" class="layout-preview-card" data-layout-preset="global"><span class="layout-mini global"><i></i><i></i><i></i><i></i></span><b>C · Global</b><small>시장·채널 분석 중심</small></button>
+              <button type="button" class="layout-preview-card" data-layout-preset="operations"><span class="layout-mini operations"><i></i><i></i><i></i><i></i></span><b>D · Operations</b><small>운영·검수 파이프라인 중심</small></button>
+            </div>
+          </div>
+          <div class="settings-group" id="settings-accounts">
+            <div class="settings-group-heading"><strong>02 · 계정 및 채널</strong><span>추가 YouTube 계정과 연결 가능한 SNS 계정, 게시 채널을 여기서 등록·관리합니다.</span></div>
+
+        <div class="workspace" id="social-account-hub" style="margin-top:14px">
+          <strong>멀티 플랫폼 계정 관리</strong>
+          <p>하나의 워크스페이스에 플랫폼별 여러 계정을 연결하고, 각 계정에 속한 게시 채널을 관리합니다.</p>
+          <div id="social-platforms" class="platform-grid" aria-live="polite"></div>
+          <strong class="platform-section-title">연결된 계정</strong>
+          <div id="connections" class="connections"></div>
+          <strong class="platform-section-title">게시 채널</strong>
+          <div id="social-channels" class="connections"></div>
+        </div>
+        <div id="workspace-members-panel" class="workspace hidden" style="margin-top:12px">
+          <strong>워크스페이스 구성원 및 소유권</strong>
+          <p class="muted">계정을 삭제하기 전에 다른 구성원에게 소유권을 이전할 수 있습니다. 공유 작업과 채널은 유지됩니다.</p>
+          <div id="workspace-members" class="connections"></div>
+          <label for="workspace-member-select">구성원 선택</label>
+          <select id="workspace-member-select"></select>
+          <div class="actions">
+            <button class="secondary" type="button" id="member-promote-admin">관리자로 지정</button>
+            <button class="secondary" type="button" id="workspace-transfer-owner">소유권 이전</button>
+          </div>
+          <div id="workspace-members-status" class="muted" role="status"></div>
+        </div>
+        <button class="primary" type="button" id="connect-youtube">YouTube 계정 추가</button>
+          </div>
         </section>
         <section class="studio-section" data-studio-section="operations">
         <div class="workspace" id="account-deletion-panel" style="margin-top:16px">
