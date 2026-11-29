@@ -70,8 +70,8 @@ def upload_video_to_inbox(
     size = os.path.getsize(video_path)
     if size <= 0 or size > MAX_VIDEO_BYTES:
         raise TikTokPublishError("TikTok upload file size is outside the supported limit")
-    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int):
-        raise TikTokPublishError("TikTok chunk size must be an integer")
+    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0:
+        raise TikTokPublishError("TikTok chunk size must be a positive integer")
     if size > MIN_CHUNK_BYTES and not MIN_CHUNK_BYTES <= chunk_size <= MAX_CHUNK_BYTES:
         raise TikTokPublishError("TikTok chunk size must be between 5 MB and 64 MB")
     effective_chunk = min(size, chunk_size)
