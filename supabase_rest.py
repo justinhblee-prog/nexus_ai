@@ -34,6 +34,7 @@ _ALLOWED_TABLES = {
     "shorts_job_events",
     "shorts_analytics_snapshots",
     "shorts_assets",
+    "shorts_job_platform_variants",
     "shorts_topic_queue",
     "workspace_preferences",
     "public_trend_signals",
