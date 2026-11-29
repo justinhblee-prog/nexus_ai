@@ -47,8 +47,9 @@ def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_se
             return
 
 
-def _process_platform_variant(admin, job, variant, creator_id, validator):
-    """Render, QA, and persist one private derivative without affecting sibling variants."""
+def _process_platform_variant(admin, job, variant, creator_id, validator, renderer):
+    """Render a source-original or a genuinely rewritten private platform edition."""
+    from local_ollama import adapt_short_content_for_platform, translate_with_ollama
     from platform_adaptation import build_platform_metadata, render_platform_variant, validate_platform_variant
 
     job_id = str(job["job_id"])
@@ -58,10 +59,53 @@ def _process_platform_variant(admin, job, variant, creator_id, validator):
     storage_key = None
     asset_created = False
     persistence_attempted = False
+    adapted_source_path = None
+    source_platform = str(job.get("_source_platform") or "")
+    master_title = str(job.get("_generated_title") or job.get("title") or job.get("topic") or "NEXUS")
+    master_script = str(job.get("_generated_script") or job.get("script") or "")
+    creative_adaptation = {
+        "source_master_job_id": job_id,
+        "source_platform_id": source_platform,
+        "target_platform_id": platform_id,
+    }
+
     with tempfile.TemporaryDirectory(prefix="nexus-platform-variant-") as folder:
         output_path = os.path.join(folder, f"{platform_id}.mp4")
         try:
-            rendered = render_platform_variant(job["_master_video_path"], output_path, platform_id)
+            if platform_id == source_platform:
+                render_source_path = job["_master_video_path"]
+                variant_title = master_title
+                variant_script = master_script
+                creative_adaptation.update({
+                    "type": "original_master",
+                    "transformation_type": "source_original",
+                    "requires_creative_rewrite": False,
+                })
+            else:
+                # A cross-platform output is not eligible merely because it was cropped.
+                # Require a genuinely distinct local-model script before rendering it.
+                adaptation = adapt_short_content_for_platform(
+                    title=master_title,
+                    script=master_script,
+                    platform_id=platform_id,
+                    target_locale=variant.get("locale"),
+                )
+                variant_title = adaptation["title"]
+                variant_script = adaptation["script"]
+                creative_adaptation = {**creative_adaptation, **adaptation}
+                adapted_source_path, _, _ = renderer(
+                    job.get("channel_name") or "NEXUS",
+                    job.get("persona") or "전문가 톤",
+                    job.get("topic") or variant_title,
+                    openai_key="",
+                    script_override=variant_script,
+                    title_override=variant_title,
+                )
+                if not isinstance(adapted_source_path, str) or not os.path.isfile(adapted_source_path):
+                    raise RenderQualityError("creative_variant_render_missing")
+                render_source_path = adapted_source_path
+
+            rendered = render_platform_variant(render_source_path, output_path, platform_id)
             qa = validate_platform_variant(output_path, platform_id, validator)
             if not qa.get("ok"):
                 raise RenderQualityError(",".join(qa.get("errors") or ["platform_variant_quality_failed"]))
@@ -86,18 +130,32 @@ def _process_platform_variant(admin, job, variant, creator_id, validator):
             asset_created = True
             platform_metadata = build_platform_metadata(
                 platform_id,
-                title=job.get("_generated_title") or job.get("title") or job.get("topic") or "NEXUS",
-                description=job.get("_generated_script") or job.get("script") or "",
-                locale=variant.get("locale"),
+                title=variant_title,
+                description=variant_script,
+                locale=variant.get("locale") if platform_id == source_platform else None,
                 translator=(
                     translate_with_ollama
-                    if variant.get("locale") and os.getenv("NEXUS_OLLAMA_BASE_URL")
+                    if platform_id == source_platform
+                    and variant.get("locale")
+                    and os.getenv("NEXUS_OLLAMA_BASE_URL")
                     else None
                 ),
             )
+            if platform_id != source_platform and variant.get("locale"):
+                platform_metadata["requested_locale"] = variant.get("locale")
+                platform_metadata["localization_status"] = "translated_requires_review"
             metadata = {
                 "platform_id": platform_id,
                 "content": platform_metadata,
+                "creative_adaptation": creative_adaptation,
+                "lineage": {
+                    "source_master_job_id": job_id,
+                    "source_master_script_sha256": hashlib.sha256(master_script.encode("utf-8")).hexdigest(),
+                    "variant_script_sha256": hashlib.sha256(variant_script.encode("utf-8")).hexdigest(),
+                    "is_creatively_distinct": platform_id == source_platform or bool(
+                        creative_adaptation.get("source_script_sha256")
+                    ),
+                },
                 "width": rendered["width"],
                 "height": rendered["height"],
                 "video_codec": rendered["video_codec"],
@@ -147,6 +205,12 @@ def _process_platform_variant(admin, job, variant, creator_id, validator):
                 logger.warning("Could not record platform variant failure (%s)", type(update_exc).__name__)
             logger.warning("Platform variant %s failed for job %s (%s)", platform_id, job_id, type(exc).__name__)
             return {"platform_id": platform_id, "status": "failed", "error": type(exc).__name__}
+        finally:
+            if adapted_source_path and adapted_source_path != job.get("_master_video_path") and os.path.isfile(adapted_source_path):
+                try:
+                    os.remove(adapted_source_path)
+                except OSError:
+                    logger.warning("Could not remove temporary creative variant source for job %s", job_id)
 
 
 def process_one_job(
@@ -241,10 +305,16 @@ def process_one_job(
         job["_master_video_path"] = video_path
         job["_generated_title"] = str(title)[:200]
         job["_generated_script"] = str(script)[:12000]
-        for variant in admin.list_job_platform_variants(job_id, workspace_id):
+        variants = admin.list_job_platform_variants(job_id, workspace_id)
+        if variants:
+            source_platform = admin.get_channel_platform(job.get("channel_id"), workspace_id)
+            if source_platform not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
+                raise SupabaseAdminError("Claimed source channel platform could not be resolved safely")
+            job["_source_platform"] = source_platform
+        for variant in variants:
             if lost_event.is_set():
                 raise LeaseLostError("worker lease was lost during platform adaptation")
-            _process_platform_variant(admin, job, variant, creator_id, validator)
+            _process_platform_variant(admin, job, variant, creator_id, validator, renderer)
         # Once the completion RPC is sent, a transport error is ambiguous: the
         # database may have committed review_pending even if its response was lost.
         # Preserve the referenced private media and asset for reconciliation.
