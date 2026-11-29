@@ -11,7 +11,6 @@ from starlette.requests import Request
 
 
 USER_ID = "11111111-1111-4111-8111-111111111111"
-WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
 JOB_ID = UUID("33333333-3333-4333-8333-333333333333")
 
 
@@ -44,84 +43,56 @@ class HostedReviewApiTests(unittest.TestCase):
 
     def request(self):
         return Request({
-            "type": "http",
-            "asgi": {"version": "3.0"},
-            "http_version": "1.1",
-            "method": "POST",
-            "scheme": "https",
+            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+            "method": "POST", "scheme": "https",
             "path": f"/api/hosted/jobs/{JOB_ID}/reject",
             "raw_path": f"/api/hosted/jobs/{JOB_ID}/reject".encode(),
-            "query_string": b"",
-            "headers": [],
-            "server": ("testserver", 443),
-            "client": ("127.0.0.1", 12345),
+            "query_string": b"", "headers": [],
+            "server": ("testserver", 443), "client": ("127.0.0.1", 12345),
             "state": {
                 "hosted_user": {"user_id": USER_ID, "role": "authenticated"},
                 "hosted_access_token": "verified.user.jwt",
             },
         })
 
-    def test_owner_can_reject_review_pending_job_with_conditional_state_update(self):
+    def test_owner_can_reject_job_and_all_variants_atomically(self):
         client = Mock()
-        original = {
-            "job_id": str(JOB_ID),
-            "workspace_id": WORKSPACE_ID,
-            "stage": "review_pending",
-            "approval_status": "pending",
+        rejected = {"job_id": str(JOB_ID), "approval_status": "rejected"}
+        client.rpc.return_value = {
+            "job": rejected, "decision": "reject",
+            "variant_count": 2, "variant_status_sync": "complete",
         }
-        rejected = {**original, "stage": "cancelled", "approval_status": "rejected"}
-        client.select.side_effect = [
-            [original],
-            [{"role": "owner"}],
-        ]
-        client.update.return_value = [rejected]
-        admin = Mock()
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_reject_job(JOB_ID, self.request())
-
-        self.assertEqual(result, {"job": rejected, "variant_status_sync": "complete"})
-        admin.update_job_platform_variants_status.assert_called_once_with(str(JOB_ID), WORKSPACE_ID, "review_pending", "rejected")
-        client.update.assert_called_once_with("shorts_jobs", {
-            "job_id": f"eq.{JOB_ID}",
-            "stage": "eq.review_pending",
-            "approval_status": "eq.pending",
-        }, {
-            "approval_status": "rejected",
-            "approved_by": None,
-            "approved_at": None,
+        self.assertEqual(result, {
+            "job": rejected, "variant_status_sync": "complete", "variant_count": 2,
         })
+        client.rpc.assert_called_once_with("review_hosted_shorts_job", {
+            "p_job_id": str(JOB_ID), "p_decision": "reject",
+        })
+        client.select.assert_not_called()
+        client.update.assert_not_called()
 
-    def test_owner_approval_synchronizes_all_review_pending_platform_variants(self):
+    def test_owner_can_approve_job_and_all_variants_atomically(self):
         client = Mock()
-        original = {
-            "job_id": str(JOB_ID),
-            "workspace_id": WORKSPACE_ID,
-            "stage": "review_pending",
-            "approval_status": "pending",
+        approved = {"job_id": str(JOB_ID), "approval_status": "approved"}
+        client.rpc.return_value = {
+            "job": approved, "decision": "approve",
+            "variant_count": 2, "variant_status_sync": "complete",
         }
-        approved = {**original, "approval_status": "approved"}
-        client.select.side_effect = [[original], [{"role": "owner"}]]
-        client.update.return_value = [approved]
-        admin = Mock()
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_approve_job(JOB_ID, self.request())
         self.assertEqual(result["job"], approved)
-        self.assertEqual(result["variant_status_sync"], "complete")
-        admin.update_job_platform_variants_status.assert_called_once_with(
-            str(JOB_ID), WORKSPACE_ID, "review_pending", "approved"
-        )
+        self.assertEqual(result["variant_count"], 2)
+        client.rpc.assert_called_once_with("review_hosted_shorts_job", {
+            "p_job_id": str(JOB_ID), "p_decision": "approve",
+        })
+        client.update.assert_not_called()
 
-    def test_editor_cannot_reject_and_job_is_not_mutated(self):
+    def test_non_admin_is_denied_by_database_rpc(self):
+        from supabase_rest import SupabaseRestError
         client = Mock()
-        client.select.side_effect = [
-            [{
-                "job_id": str(JOB_ID),
-                "workspace_id": WORKSPACE_ID,
-                "stage": "review_pending",
-                "approval_status": "pending",
-            }],
-            [{"role": "editor"}],
-        ]
+        client.rpc.side_effect = SupabaseRestError(403, "Workspace access denied by Supabase RLS")
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_reject_job(JOB_ID, self.request())
@@ -130,43 +101,20 @@ class HostedReviewApiTests(unittest.TestCase):
 
     def test_missing_job_returns_not_found(self):
         client = Mock()
-        client.select.return_value = []
+        client.rpc.return_value = {"error": "not_found"}
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_reject_job(JOB_ID, self.request())
         self.assertEqual(raised.exception.status_code, 404)
-        client.update.assert_not_called()
 
     def test_stale_job_state_returns_conflict_without_mutation(self):
         client = Mock()
-        client.select.return_value = [{
-            "job_id": str(JOB_ID),
-            "workspace_id": WORKSPACE_ID,
-            "stage": "approved",
-            "approval_status": "approved",
-        }]
+        client.rpc.return_value = {"error": "not_reviewable"}
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_reject_job(JOB_ID, self.request())
         self.assertEqual(raised.exception.status_code, 409)
         client.update.assert_not_called()
-
-    def test_concurrent_state_change_returns_conflict(self):
-        client = Mock()
-        client.select.side_effect = [
-            [{
-                "job_id": str(JOB_ID),
-                "workspace_id": WORKSPACE_ID,
-                "stage": "review_pending",
-                "approval_status": "pending",
-            }],
-            [{"role": "admin"}],
-        ]
-        client.update.return_value = []
-        with patch.object(self.api, "_hosted_rest_client", return_value=client):
-            with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_reject_job(JOB_ID, self.request())
-        self.assertEqual(raised.exception.status_code, 409)
 
 
 if __name__ == "__main__":
