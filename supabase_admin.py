@@ -383,21 +383,6 @@ class SupabaseAdminRestClient:
         ) or []
         return rows[0]["created_by"] if rows else None
 
-    def get_channel_platform(self, channel_id, workspace_id):
-        """Resolve the claimed source channel platform within the exact workspace."""
-        rows = self._call(
-            "GET",
-            "shorts_channels",
-            params={
-                "select": "platform",
-                "channel_id": f"eq.{channel_id}",
-                "workspace_id": f"eq.{workspace_id}",
-                "is_active": "eq.true",
-                "limit": "1",
-            },
-        ) or []
-        return rows[0].get("platform") if rows else None
-
     def delete_asset(self, storage_key):
         return self._call(
             "DELETE",
