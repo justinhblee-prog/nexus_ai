@@ -183,5 +183,40 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 404)
         self.assertEqual(client.select.call_count, 2)
 
+
+    def test_approve_and_reject_use_one_atomic_job_variant_review_rpc(self):
+        job_id = "44444444-4444-4444-8444-444444444444"
+        for decision, route in [
+            ("approve", self.api.hosted_approve_job),
+            ("reject", self.api.hosted_reject_job),
+        ]:
+            client = Mock()
+            client.rpc.return_value = {
+                "job": {"job_id": job_id, "approval_status": "approved" if decision == "approve" else "rejected"},
+                "decision": decision,
+                "variant_count": 2,
+                "variant_status_sync": "complete",
+            }
+            with patch.object(self.api, "_hosted_rest_client", return_value=client):
+                result = route(job_id, self.request())
+            self.assertEqual(result["variant_count"], 2)
+            self.assertEqual(result["variant_status_sync"], "complete")
+            client.rpc.assert_called_once_with("review_hosted_shorts_job", {
+                "p_job_id": job_id,
+                "p_decision": decision,
+            })
+            client.select.assert_not_called()
+            client.update.assert_not_called()
+
+    def test_atomic_review_rpc_conflict_is_reported_as_409(self):
+        client = Mock()
+        client.rpc.return_value = {"error": "not_reviewable"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_approve_job(
+                    "44444444-4444-4444-8444-444444444444", self.request()
+                )
+        self.assertEqual(raised.exception.status_code, 409)
+
 if __name__ == "__main__":
     unittest.main()
