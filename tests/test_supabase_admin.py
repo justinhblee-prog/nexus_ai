@@ -95,6 +95,31 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertEqual(http.call_args.kwargs["data"], b"video-bytes")
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
 
+    def test_platform_variant_review_sync_is_scoped_and_only_allows_human_outcomes(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = [{"variant_id": "variant-1", "status": "approved"}]
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        rows = client.update_job_platform_variants_status(
+            "22222222-2222-4222-8222-222222222222",
+            "wsp_11111111-1111-4111-8111-111111111111",
+            "review_pending",
+            "approved",
+        )
+        self.assertEqual(rows[0]["status"], "approved")
+        self.assertEqual(http.call_args.args[0], "PATCH")
+        self.assertIn("/rest/v1/shorts_job_platform_variants", http.call_args.args[1])
+        self.assertEqual(http.call_args.kwargs["params"]["workspace_id"], "eq.wsp_11111111-1111-4111-8111-111111111111")
+        self.assertEqual(http.call_args.kwargs["params"]["status"], "eq.review_pending")
+        with self.assertRaises(ValueError):
+            client.update_job_platform_variants_status(
+                "22222222-2222-4222-8222-222222222222",
+                "wsp_11111111-1111-4111-8111-111111111111",
+                "queued",
+                "approved",
+            )
+
     def test_storage_object_paths_are_tenant_scoped_and_canonical(self):
         client = SupabaseAdminRestClient(ENV, http_request=Mock())
         with self.assertRaises(ValueError):
