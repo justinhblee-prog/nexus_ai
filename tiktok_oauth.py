@@ -26,6 +26,7 @@ class TikTokOAuthConfig:
     client_secret: str
     redirect_uri: str
     app_url: str
+    inbox_upload_enabled: bool = False
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None):
@@ -44,13 +45,14 @@ class TikTokOAuthConfig:
         parsed_app = urlparse(app_url)
         if parsed_app.path or parsed_app.query or parsed_app.fragment:
             raise TikTokOAuthError("NEXUS_HOSTED_APP_URL must be an origin without a path")
-        return cls(client_key, client_secret, redirect_uri, app_url)
+        inbox_upload_enabled = values.get("NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        return cls(client_key, client_secret, redirect_uri, app_url, inbox_upload_enabled)
 
     def authorization_url(self, state: str) -> str:
         params = {
             "client_key": self.client_key,
             "response_type": "code",
-            "scope": ",".join(TIKTOK_SCOPES),
+            "scope": ",".join(TIKTOK_SCOPES + (("video.upload",) if self.inbox_upload_enabled else ())),
             "redirect_uri": self.redirect_uri,
             "state": state,
         }
