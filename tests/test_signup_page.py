@@ -241,8 +241,10 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("/social/platforms", workspace)
         self.assertIn("/social/connections", workspace)
         self.assertIn('data-open-account-management]', workspace)
-        self.assertNotIn('<select id="theme"><div class="setting">', workspace)
-        self.assertEqual(workspace.count('id="theme"'), 1)
+        self.assertIn('id="visual-theme-options"', workspace)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('data-visual-theme="' + theme + '"', workspace)
+        self.assertNotIn('id="theme"', workspace)
 
     def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
