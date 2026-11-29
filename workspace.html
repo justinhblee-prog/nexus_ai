@@ -188,7 +188,7 @@ body{background:var(--bg);color:var(--text)}
 
 /* Keep every workspace section reachable at mobile widths in all four layout themes. */
 @media(max-width:980px){
- :root[data-layout] .app{grid-template-columns:1fr}
+ :root[data-layout] .app{grid-template-columns:1fr;grid-auto-rows:max-content;align-content:start}
  :root[data-layout] .sidebar{display:flex;flex-direction:column;align-items:stretch;position:relative;width:100%;height:auto;padding:12px 14px;gap:10px;overflow:visible}
  :root[data-layout] .brand{width:100%;max-width:none;padding:3px 6px;white-space:nowrap}
  :root[data-layout] .brand h1{white-space:nowrap;font-size:14px}
