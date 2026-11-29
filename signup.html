@@ -1190,7 +1190,24 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       // The signup page is an account gateway, never the authenticated product home.
       // Keep it available only for an explicit account-management visit.
       if (new URLSearchParams(window.location.search).get("manage") !== "1") {
-        window.location.replace("/");
+        const callbackQuery = new URLSearchParams(window.location.search);
+        const youtubeStatus = callbackQuery.get("youtube");
+        const tiktokStatus = callbackQuery.get("tiktok");
+        const destinationQuery = new URLSearchParams();
+        if (["connected", "denied", "reauth_required", "error"].includes(youtubeStatus)) {
+          destinationQuery.set("youtube", youtubeStatus);
+        }
+        if (["connected", "denied", "error"].includes(tiktokStatus)) {
+          destinationQuery.set("tiktok", tiktokStatus);
+        }
+        if (youtubeStatus || tiktokStatus) {
+          const nextView = youtubeStatus === "connected"
+            ? "studio"
+            : (tiktokStatus === "connected" ? "publishing" : "dashboard");
+          destinationQuery.set("view", nextView);
+        }
+        const query = destinationQuery.toString();
+        window.location.replace(query ? "/?" + query : "/");
         return;
       }
       activeAccessToken = session.access_token;
