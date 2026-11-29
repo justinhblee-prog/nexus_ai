@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Current Project Handover
 
-Last reconciled: 2026-11-29 10:25 UTC  
+Last reconciled: 2026-11-29 10:34 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
@@ -12,10 +12,10 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 This section supersedes older status snapshots below. Detailed task status and acceptance evidence are in `docs/DEVELOPMENT_WORK_LEDGER.md`; release summary is `docs/BUILD_STATUS.md`.
 
 ### Source and exact-head CI
-- PR #11 remains Draft/Open/Unmerged. Validated functional code head: `410db6b16a43a0fdc84b43634c6d80437af3b7b7`.
-- UI/runtime CI [#46252062379](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379) passed on that exact code head: 427 Python tests; browser JS and Google Analytics dependency imports; all eight workspace views; four layouts; mobile width/navigation; account and topic failure isolation; workspace preferences; Shorts job creation; review approve/reject; Analytics refresh/failure recovery; Docker image build; offline MP4 render/inspection.
-- Supabase migration CI [#46252062326](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326) passed on the same exact code head: all 27 migrations replayed in an isolated empty DB, privileged ACL assertions and schema lint passed. No live migration was applied.
-- UI artifact [#15306467908](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379/artifacts/15306467908) contains 8 desktop screenshots and a 390px mobile Dashboard screenshot. They were downloaded and visually inspected. They use mocked fixture data and do not represent the user's live authenticated browser.
+- PR #11 remains Draft/Open/Unmerged. Validated functional code head: `bff6b0fee8dad2d20488a94a404dcc1dce59c7a5`.
+- UI/runtime CI [#46252741560](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379) passed on that exact code head: 427 Python tests; browser JS and Google Analytics dependency imports; all eight workspace views; four layouts; mobile width/navigation; account and topic failure isolation; workspace preferences; Shorts job creation; review approve/reject; Analytics refresh/failure recovery; Docker image build; offline MP4 render/inspection.
+- Supabase migration CI [#46252741601](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326) passed on the same exact code head: all 27 migrations replayed in an isolated empty DB, privileged ACL assertions and schema lint passed. No live migration was applied.
+- UI artifact [#15306459353](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379/artifacts/15306467908) contains 8 desktop screenshots and a 390px mobile Dashboard screenshot. They were downloaded and visually inspected. They use mocked fixture data and do not represent the user's live authenticated browser.
 - PR #12 remains untouched, Draft/Open/Unmerged. Its base SHA is older than PR #11; do not rebase or modify it without a separate instruction.
 
 ### Preview deployment and live provider acceptance
