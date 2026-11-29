@@ -585,9 +585,9 @@ $('production-auto-submit').onclick=async()=>{
   const adaptationCount=Math.max(0,outputCount-masterCount);
   const sourceLabel={public_trend_signals:'공개 트렌드',saved_topic_queue:'저장 주제 큐',curated_evergreen_fallback:'상시 주제 기반',existing_batch:'기존 배치 재사용'}[generation.source]||'로컬 생성';
   result.innerHTML='<div class="grid">'+
-   '<div class="item"><div class="item-main"><div class="meta">독창 원본</div><b>'+esc(masterCount)+'개</b></div></div>'+
-   '<div class="item"><div class="item-main"><div class="meta">창작적 재편집</div><b>'+esc(adaptationCount)+'개</b></div></div>'+
-   '<div class="item"><div class="item-main"><div class="meta">총 플랫폼 산출물</div><b>'+esc(outputCount)+'개</b></div></div>'+
+   '<div class="item"><div class="item-main"><div class="meta">원본 마스터 예정</div><b>'+esc(masterCount)+'개</b></div></div>'+
+   '<div class="item"><div class="item-main"><div class="meta">재편집 변형 예정</div><b>'+esc(adaptationCount)+'개</b></div></div>'+
+   '<div class="item"><div class="item-main"><div class="meta">총 플랫폼 산출물 예정</div><b>'+esc(outputCount)+'개</b></div></div>'+
    '<div class="item"><div class="item-main"><div class="meta">생성 엔진</div><b>Local Ollama</b></div></div></div>'+
    '<div class="notice">상태: '+esc(payload.execution_status||batch.status||'queued_for_render')+' · 주제 출처: '+esc(sourceLabel)+' · 게시: 최종 사용자 승인 필요 · 배치 ID: '+esc(batch.batch_id||'—')+'</div>';
   say('로컬 Ollama가 원본 대본을 생성하고 하이브리드 제작 배치를 큐에 등록했습니다. 게시하지 않았습니다.');
