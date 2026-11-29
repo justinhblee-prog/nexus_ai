@@ -48,6 +48,8 @@ jobs:
           node --check /tmp/nexus-workspace.js
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
+      - name: Verify safe 30-output benchmark dry run
+        run: python scripts/benchmark_nexus_daily_batch.py
 
       - name: Install Playwright browser automation
         run: |
