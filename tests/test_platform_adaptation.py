@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from platform_adaptation import build_platform_metadata, render_platform_variant
+from platform_adaptation import build_platform_metadata, render_platform_variant, render_platform_variants
 
 
 class PlatformAdaptationTests(unittest.TestCase):
@@ -58,6 +58,23 @@ class PlatformAdaptationTests(unittest.TestCase):
                 handle.write(b"existing")
             with self.assertRaises(FileExistsError):
                 render_platform_variant(source, existing, "youtube")
+
+    def test_batch_isolates_platform_failures(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = os.path.join(folder, "master.mp4")
+            with open(source, "wb") as handle:
+                handle.write(b"master")
+            def render(_source, _target, platform_id, **_kwargs):
+                if platform_id == "tiktok":
+                    raise RuntimeError("temporary render failure")
+                return {"platform_id": platform_id, "upload_status": "not_uploaded"}
+            with patch("platform_adaptation.render_platform_variant", side_effect=render):
+                result = render_platform_variants(source, folder, ["youtube", "tiktok"])
+            self.assertEqual(result["ready_count"], 1)
+            self.assertEqual(result["failed_count"], 1)
+            self.assertEqual(result["variants"]["youtube"]["status"], "ready")
+            self.assertEqual(result["variants"]["tiktok"]["status"], "failed")
+            self.assertEqual(result["upload_status"], "not_uploaded")
 
     def test_render_fails_closed_when_ffmpeg_is_unavailable(self):
         with tempfile.TemporaryDirectory() as folder:
