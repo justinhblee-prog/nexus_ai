@@ -57,9 +57,6 @@ class HostedProductionPlanApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
         req = self.api.HostedProductionPlanReq(
-            platform_ids=["youtube", "tiktok", "instagram", "facebook", "linkedin", "youtube"],
-        )
-        req = self.api.HostedProductionPlanReq(
             platform_ids=["youtube", "tiktok", "instagram", "facebook", "linkedin", "x"],
         )
         # Unknown platforms are rejected before a plan can be returned.
