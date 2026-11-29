@@ -97,15 +97,21 @@ BEGIN
   RETURNING * INTO v_job;
 
   FOREACH v_platform IN ARRAY v_platform_ids LOOP
-    SELECT count(*), (array_agg(c.channel_id))[1] INTO v_matches, v_target_channel_id
-    FROM public.shorts_channels AS c
-    WHERE c.workspace_id = p_workspace_id
-      AND c.platform = v_platform
-      AND c.is_active = true;
+    IF v_platform = v_source_platform THEN
+      -- The user explicitly selected this source channel, even if the workspace
+      -- has several accounts on the same platform.
+      v_target_channel_id := p_channel_id;
+    ELSE
+      SELECT count(*), (array_agg(c.channel_id))[1] INTO v_matches, v_target_channel_id
+      FROM public.shorts_channels AS c
+      WHERE c.workspace_id = p_workspace_id
+        AND c.platform = v_platform
+        AND c.is_active = true;
 
-    IF v_matches <> 1 THEN
-      RAISE EXCEPTION 'exactly one active connected channel is required for platform %', v_platform
-        USING ERRCODE = '22023';
+      IF v_matches <> 1 THEN
+        RAISE EXCEPTION 'exactly one active connected channel is required for platform %', v_platform
+          USING ERRCODE = '22023';
+      END IF;
     END IF;
 
     INSERT INTO public.shorts_job_platform_variants (
