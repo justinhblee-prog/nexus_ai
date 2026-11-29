@@ -58,3 +58,13 @@ If repository identity is unclear, inspect the connected Vercel Git source and G
 4. Make minimal, scoped changes on the authorized feature branch.
 5. Verify the exact resulting commit with relevant CI, browser tests, and Preview checks.
 6. Keep the PR Draft/Open/Unmerged and report exact commit, test evidence, Preview status, remaining blockers, and any user-only action.
+
+
+## Completion-state and anti-repeat enforcement
+
+- `docs/DEVELOPMENT_WORK_LEDGER.md` is the canonical task-state record; `docs/DEVELOPMENT_OPERATING_PROCESS.md` defines mandatory transitions.
+- A `VERIFIED` item stays verified across sessions. Never re-open it, ask the user to repeat it, or run it again merely because a new conversation starts or recent logs are empty.
+- Re-open only with a concrete regression, a relevant code/configuration change that invalidates evidence, an explicit provider reauthorization requirement, or changed acceptance criteria. Record the exact evidence and reason in the ledger first.
+- Split broad tasks so completed outcomes remain `VERIFIED` while distinct unfinished outcomes remain `IMPLEMENTED_UNVERIFIED` or `BLOCKED`.
+- Record user-completed external actions (including Google OAuth consent) and corroborating provider evidence. Do not ask for repeat consent unless Google explicitly requires reauthorization or a reproducible failure proves it is necessary.
+- Before any user-facing status, reconcile the current PR head and exact-head CI with the ledger; supersede stale statements instead of copying them forward.
