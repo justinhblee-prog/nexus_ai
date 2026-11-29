@@ -8,15 +8,19 @@ import subprocess
 _ALLOWED = {"auto", "libx264", "h264_nvenc"}
 
 
+def resolve_ffmpeg_binary(ffmpeg_binary=None):
+    """Resolve the same bundled FFmpeg binary used by MoviePy before PATH fallback."""
+    if ffmpeg_binary:
+        return ffmpeg_binary
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except (ImportError, OSError, RuntimeError):
+        return shutil.which("ffmpeg")
+
+
 def _available_encoders(ffmpeg_binary=None, runner=subprocess.run):
-    binary = ffmpeg_binary
-    if not binary:
-        try:
-            # MoviePy renders through imageio-ffmpeg; probe that exact binary first.
-            import imageio_ffmpeg
-            binary = imageio_ffmpeg.get_ffmpeg_exe()
-        except (ImportError, OSError, RuntimeError):
-            binary = shutil.which("ffmpeg")
+    binary = resolve_ffmpeg_binary(ffmpeg_binary)
     if not binary:
         return set()
     try:
