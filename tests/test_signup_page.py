@@ -172,6 +172,21 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('["youtube", "tiktok"].includes(item.provider)', self.html)
         self.assertIn('item.platform === "youtube"', self.html)
 
+    def test_authenticated_signup_gateway_redirects_to_main_workspace_unless_manage_mode(self):
+        self.assertIn('new URLSearchParams(window.location.search).get("manage") !== "1"', self.html)
+        self.assertIn('window.location.replace("/")', self.html)
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        self.assertIn('href="/signup?manage=1"', workspace)
+
+    def test_main_workspace_has_separate_dashboard_and_shorts_request_views(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        self.assertIn('id="view-dashboard"', workspace)
+        self.assertIn('id="view-studio"', workspace)
+        self.assertIn('id="create-form"', workspace)
+        self.assertIn('id="topic"', workspace)
+        self.assertIn('id="channel"', workspace)
+        self.assertIn('data-goto="studio"', workspace)
+
     def test_connected_youtube_account_is_clearly_shown_in_workspace_ui(self):
         self.assertIn('const youtubeConnectedCount = Number(youtube?.connected_account_count || 0)', self.html)
         self.assertIn('"연결됨 " + String(connectedCount) + "개"', self.html)
