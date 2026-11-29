@@ -57,7 +57,6 @@ await page.addInitScript(() => { window.name = "nexus-oauth-initiator"; });
 const pageErrors = [];
 const apiCalls = [];
 const apiRequests = [];
-const apiRequests = [];
 let failTopicQueue = false;
 let analyticsRefreshCalls = 0;
 let failAnalytics = false;
