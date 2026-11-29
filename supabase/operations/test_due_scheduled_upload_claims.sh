@@ -267,16 +267,13 @@ test "$recorded_first" = "$job_recorded"
 # The immediate queue may run as a fallback while the due queue is blocked
 # (for example by the daily cap). It must not fail a scheduled job whose provider
 # video ID is already durable; that job must remain available to the due queue.
-# The immediate queue may run as a fallback while the due queue is blocked
-# (for example by the daily cap). It must not fail a scheduled job whose provider
-# video ID is already durable; that job must remain available to the due queue.
-immediate_fallback_count="$(${psql_base[@]}" --command "
+immediate_fallback_count="${psql_base[@]}" --command "
   BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
   SELECT count(*) FROM public.claim_next_approved_shorts_job('schedule-immediate-fallback', 600, 1, 3);
   COMMIT;
 ")"
 test "$immediate_fallback_count" = "0"
-recorded_preserved="$(${psql_base[@]}" --command "
+recorded_preserved="${psql_base[@]}" --command "
   SELECT j.stage || '|' || l.attempts || '|' || l.provider_video_id
   FROM public.shorts_jobs j
   JOIN private.shorts_upload_leases l USING (workspace_id,job_id)
