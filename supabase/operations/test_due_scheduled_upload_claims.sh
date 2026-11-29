@@ -330,18 +330,16 @@ test "$recorded_state" = "published|completed"
   COMMIT;
 "
 sleep 3
-cap_due_sql="BEGIN; SET LOCAL request.jwt.claims = '{\\"role\\":\\"service_role\\"}'; SELECT job_id FROM public.claim_next_due_scheduled_shorts_job('daily-cap-due', 600, 2, 3); COMMIT;"
-cap_immediate_sql="BEGIN; SET LOCAL request.jwt.claims = '{\\"role\\":\\"service_role\\"}'; SELECT job_id FROM public.claim_next_approved_shorts_job('daily-cap-immediate', 600, 2, 3); COMMIT;"
+cap_due_sql="BEGIN; SET LOCAL request.jwt.claims = json_build_object('role','service_role')::text; SELECT job_id FROM public.claim_next_due_scheduled_shorts_job('daily-cap-due', 600, 2, 3); COMMIT;"
+cap_immediate_sql="BEGIN; SET LOCAL request.jwt.claims = json_build_object('role','service_role')::text; SELECT job_id FROM public.claim_next_approved_shorts_job('daily-cap-immediate', 600, 2, 3); COMMIT;"
 "${psql_base[@]}" --command "$cap_due_sql" >"$first_output" &
 cap_due_pid=$!
 "${psql_base[@]}" --command "$cap_immediate_sql" >"$second_output" &
 cap_immediate_pid=$!
 wait "$cap_due_pid"
 wait "$cap_immediate_pid"
-cap_due_claim="$(grep -E '^[0-9a-f-]{36} not-before, single concurrent claim, cancelled exclusion, bounded retry, ambiguous-outcome quarantine, and recorded-provider-ID finalization and atomic cross-queue daily cap all passed."
- "$first_output" | head -n 1 || true)"
-cap_immediate_claim="$(grep -E '^[0-9a-f-]{36} not-before, single concurrent claim, cancelled exclusion, bounded retry, ambiguous-outcome quarantine, and recorded-provider-ID finalization all passed."
- "$second_output" | head -n 1 || true)"
+cap_due_claim="$(grep -oE '[0-9a-f-]{36}' "$first_output" | head -n 1 || true)"
+cap_immediate_claim="$(grep -oE '[0-9a-f-]{36}' "$second_output" | head -n 1 || true)"
 cap_claimed_count="$("${psql_base[@]}" --command "
   SELECT count(*) FROM public.shorts_jobs
   WHERE workspace_id='$workspace_id'
