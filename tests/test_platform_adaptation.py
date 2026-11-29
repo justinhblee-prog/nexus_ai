@@ -113,7 +113,8 @@ class PlatformAdaptationTests(unittest.TestCase):
                 self.assertIn("scale=1080:1350:force_original_aspect_ratio=increase,crop=1080:1350,setsar=1", command)
                 self.assertEqual(command[command.index("-i") + 1], source)
                 return type("Completed", (), {"returncode": 0, "stdout": "", "stderr": ""})()
-            with patch("platform_adaptation.shutil.which", return_value="ffmpeg"), \
+            with patch("platform_adaptation.resolve_ffmpeg_binary", return_value="ffmpeg"), \
+                 patch("platform_adaptation.select_video_encoder", return_value="libx264"), \
                  patch("platform_adaptation.subprocess.run", side_effect=fake_run):
                 result = render_platform_variant(source, output, "linkedin")
             self.assertEqual(result["width"], 1080)
@@ -157,9 +158,50 @@ class PlatformAdaptationTests(unittest.TestCase):
             source = os.path.join(folder, "master.mp4")
             with open(source, "wb") as handle:
                 handle.write(b"master")
-            with patch("platform_adaptation.shutil.which", return_value=None):
+            with patch("platform_adaptation.resolve_ffmpeg_binary", return_value=None):
                 with self.assertRaisesRegex(RuntimeError, "ffmpeg_not_installed"):
                     render_platform_variant(source, os.path.join(folder, "out.mp4"), "youtube")
+
+
+    def test_auto_nvenc_transcode_failure_retries_cpu_and_reports_actual_codec(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = os.path.join(folder, "master.mp4")
+            output = os.path.join(folder, "youtube.mp4")
+            with open(source, "wb") as handle:
+                handle.write(b"master")
+            calls = []
+            def fake_run(command, **kwargs):
+                calls.append(command)
+                with open(output, "wb") as handle:
+                    handle.write((b"partial" if len(calls) == 1 else b"complete") * 400)
+                return type("Completed", (), {
+                    "returncode": 1 if len(calls) == 1 else 0,
+                    "stdout": "", "stderr": "no CUDA" if len(calls) == 1 else "",
+                })()
+            with patch.dict(os.environ, {"NEXUS_VIDEO_ENCODER": "auto"}), \
+                 patch("platform_adaptation.resolve_ffmpeg_binary", return_value="ffmpeg"), \
+                 patch("platform_adaptation.select_video_encoder", return_value="h264_nvenc"), \
+                 patch("platform_adaptation.subprocess.run", side_effect=fake_run):
+                result = render_platform_variant(source, output, "youtube")
+            self.assertEqual(len(calls), 2)
+            self.assertIn("h264_nvenc", calls[0])
+            self.assertIn("libx264", calls[1])
+            self.assertEqual(result["video_codec"], "libx264")
+
+    def test_explicit_nvenc_transcode_failure_does_not_silently_fallback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = os.path.join(folder, "master.mp4")
+            output = os.path.join(folder, "youtube.mp4")
+            with open(source, "wb") as handle:
+                handle.write(b"master")
+            failed = type("Completed", (), {"returncode": 1, "stdout": "", "stderr": "no CUDA"})()
+            with patch.dict(os.environ, {"NEXUS_VIDEO_ENCODER": "h264_nvenc"}), \
+                 patch("platform_adaptation.resolve_ffmpeg_binary", return_value="ffmpeg"), \
+                 patch("platform_adaptation.select_video_encoder", return_value="h264_nvenc"), \
+                 patch("platform_adaptation.subprocess.run", return_value=failed) as run:
+                with self.assertRaisesRegex(RuntimeError, "ffmpeg_variant_failed"):
+                    render_platform_variant(source, output, "youtube")
+            run.assert_called_once()
 
 
 if __name__ == "__main__":
