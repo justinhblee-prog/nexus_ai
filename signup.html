@@ -1189,7 +1189,16 @@
         if (!result.authorization_url || typeof result.authorization_url !== "string") {
           throw new Error("SNS 권한 승인 주소를 받지 못했습니다. 잠시 후 다시 시도하세요.");
         }
-        window.location.assign(result.authorization_url);
+        const authorizationUrl = new URL(result.authorization_url, window.location.origin);
+        const allowedAuthorizationHosts = provider === "youtube"
+          ? ["accounts.google.com"]
+          : ["www.tiktok.com"];
+        if (authorizationUrl.protocol !== "https:" ||
+            !allowedAuthorizationHosts.includes(authorizationUrl.hostname) ||
+            authorizationUrl.username || authorizationUrl.password) {
+          throw new Error("허용되지 않은 SNS 권한 승인 주소입니다. 보안을 위해 연결을 중단했습니다.");
+        }
+        window.location.assign(authorizationUrl.toString());
       } catch (error) {
         button.disabled = false;
         button.removeAttribute("aria-busy");
