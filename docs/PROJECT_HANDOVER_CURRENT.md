@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Current Project Handover
 
-Last reconciled: 2026-11-29 10:34 UTC  
+Last reconciled: 2026-11-29 10:50 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
@@ -12,18 +12,20 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 This section supersedes older status snapshots below. Detailed task status and acceptance evidence are in `docs/DEVELOPMENT_WORK_LEDGER.md`; release summary is `docs/BUILD_STATUS.md`.
 
 ### Source and exact-head CI
-- PR #11 remains Draft/Open/Unmerged. Validated functional code head: `bff6b0fee8dad2d20488a94a404dcc1dce59c7a5`.
-- UI/runtime CI [#46252741560](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379) passed on that exact code head: 427 Python tests; browser JS and Google Analytics dependency imports; all eight workspace views; four layouts; mobile width/navigation; account and topic failure isolation; workspace preferences; Shorts job creation; review approve/reject; Analytics refresh/failure recovery; Docker image build; offline MP4 render/inspection.
-- Supabase migration CI [#46252741601](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326) passed on the same exact code head: all 27 migrations replayed in an isolated empty DB, privileged ACL assertions and schema lint passed. No live migration was applied.
-- UI artifact [#15306459353](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379/artifacts/15306467908) contains 8 desktop screenshots and a 390px mobile Dashboard screenshot. They were downloaded and visually inspected. They use mocked fixture data and do not represent the user's live authenticated browser.
-- PR #12 remains untouched, Draft/Open/Unmerged. Its base SHA is older than PR #11; do not rebase or modify it without a separate instruction.
+- PR #11 remains Draft/Open/Unmerged. Current source head: `59d199c6eb3a8703a38bcf19f67521365b4c0ad1`; PR #12 remains untouched and Draft/Open/Unmerged.
+- Exact-head UI/runtime run [#46253762435](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46253762435): regression test step passed, production Docker image build and offline MP4 render/inspection passed; Playwright installation/browser flow was still in progress at last check.
+- Exact-head Supabase migration run [#46253762439](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46253762439) passed all 27 repository migrations in an isolated empty database, privileged ACL assertions and schema lint. No live migration was applied.
+- Prior fully green baseline [#46252062379](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379) and migration run [#46252062326](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326) passed on code head `bff6b0fee8dad2d20488a94a404dcc1dce59c7a5`. Screenshot artifact [#15306467908](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379/artifacts/15306467908) contains 8 desktop views and one 390px mobile Dashboard; fixture-driven screenshots were visually inspected.
+- The current source adds API-layer membership checks on 11 workspace-scoped resource routes. A regression matrix verifies non-members are rejected before resource access and before service-role signed preview URLs are created.
+- Live Supabase RLS policies were read-only inspected: authenticated access to `shorts_channels`, `shorts_jobs`, `shorts_topic_queue`, `workspace_preferences`, and `youtube_connections` is already gated by `private.has_workspace_role`. The API checks are defense-in-depth; no evidence of current cross-tenant data exposure was found.
 
 ### Preview deployment and live provider acceptance
 - Stable Preview alias: [NEXUS Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/).
-- Latest observed READY deployment: `dpl_FtR8M9jdMEELmX8aXzuEBaPhhPYk`, commit `d360c3f9d8cb26dc10184e82043062abb2081714`. It is behind the validated code head.
-- A new Preview deployment was rejected by Vercel Free daily deployment quota (HTTP 402 `api-deployments-free-per-day`). Do not pay, upgrade, or deploy to Production to bypass it.
-- The earlier deployed Analytics route logged `ModuleNotFoundError: No module named 'google'`. The source dependency manifest now includes `google-auth`, `google-auth-oauthlib`, and `google-api-python-client`; exact-head CI imports pass. Real authenticated Analytics refresh on the latest source Preview remains unverified.
-- HTML fetches and CI screenshots are not proof of the user's current browser screen, real Google consent, or live provider data.
+- Current READY Preview deployment: `dpl_A2prSCASGHm4MLZCTsDDYFbqVJcj`, source commit `3c61019d2f0eef6c40e03066be95c93bdc277bd5`. It contains the eight-view UI and explicit Analytics refresh control.
+- Preview root and public auth-config returned HTTP 200. Root HTML contains all eight workspace views and no obsolete `/signup?manage=1` path. This is an HTML/API smoke check, not a screenshot of the user's authenticated browser.
+- Current source head `59d199c` is newer than the deployed Preview. Vercel reports `build-rate-limit` for the current head; wait for Free quota reset. Do not pay, upgrade, or deploy to Production.
+- The earlier deployed Analytics route logged `ModuleNotFoundError: No module named 'google'`; that error group belongs to an older deployment. The current READY deployment had no runtime logs in the inspected 30-minute window. Real authenticated Analytics refresh on the updated source remains unverified.
+- HTML fetches and fixture screenshots are not proof of the user's current browser screen, real Google consent, or live provider data.
 
 ### Live Supabase — read-only snapshot
 - Migrations: **27/27**. Auth users/workspaces/memberships: **2/2/2**.
@@ -35,12 +37,12 @@ This section supersedes older status snapshots below. Detailed task status and a
 - ACL: `storage.objects` has 4 direct anon grants and 0 anon policies. Read-only default ACL inspection found 40 anon privilege entries across public/storage/graphql schemas. Secure DBA access and explicit approval are required before changes. Supabase Auth leaked-password protection remains disabled on the Free plan.
 
 ### Product readiness and remaining work
-- Eight workspace views and four layouts are implemented. Desktop and mobile fixture screenshots and navigation interactions pass; the actual hosted Preview visual acceptance is blocked by the deployment quota.
-- Workspace-native account/channel management and partial API failure isolation pass mocked tests; live browser acceptance remains pending.
+- Eight workspace views and four layouts have passed the prior exact-head Playwright UI suite; screenshots cover desktop and mobile fixture layouts. The current source head's Playwright rerun is still pending.
+- Workspace-native account/channel management and partial API failure isolation pass fixture tests; live browser acceptance remains pending.
 - Discovery/topic queue APIs and worker code exist, but live signals/scans/topics are empty and the worker is disabled.
 - Create → render → QA → review → private upload lifecycle passes mocked worker E2E, including human approval and private-only guardrails. The one live job remains queued with no asset; hosted workers are disabled and no live upload was performed.
 - Scheduled publishing is not implemented; schedule schema/API/queue/provider lifecycle is absent.
-- **Analytics snapshot/cache improvement:** server-side metrics persistence now validates workspace and channel identity, stores monthly snapshots through the server-only admin client, and reuses a workspace/channel-scoped snapshot for 12 hours. Explicit `refresh=true` bypasses the cache. Unit tests cover non-member denial, persistence validation, cache response, and channel identity. This code path is verified by exact-head CI, but the real Google refresh has not yet been run and the live snapshot table remains empty.
+- Analytics snapshot/cache persistence and 12-hour workspace/channel cache are verified at code/test level; the real Google refresh has not yet been run and the live snapshot table remains empty.
 - Multi-user cross-tenant authenticated E2E, Windows local runtime/recovery, and real Google Analytics refresh remain pending.
 - TikTok/Meta/LinkedIn provider registration and review remain deferred by user request.
 
