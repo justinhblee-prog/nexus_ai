@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class WorkspacePreferencesMigrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sql = (ROOT / "supabase/migrations/20261129100000_nexus_workspace_preferences.sql").read_text(encoding="utf-8")
+        cls.sql = (ROOT / "supabase/migrations/20261129050137_nexus_workspace_preferences.sql").read_text(encoding="utf-8")
 
     def test_preferences_are_scoped_to_user_and_workspace(self):
         self.assertIn("workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE", self.sql)
