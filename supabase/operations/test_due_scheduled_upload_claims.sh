@@ -244,7 +244,7 @@ ambiguous_cap_count="$("${psql_base[@]}" --command "
   SELECT set_config('request.jwt.claims', json_build_object('role','service_role')::text, true);
   SELECT count(*) FROM public.claim_next_approved_shorts_job('ambiguous-cap-check', 600, 2, 2);
   COMMIT;
-")"
+" | tail -n 1)"
 test "$ambiguous_cap_count" = "0"
 # The quarantined outcome reserves today's cap because the provider may have
 # accepted the request. Backdate this synthetic fixture only so the independent
