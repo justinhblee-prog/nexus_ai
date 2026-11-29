@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
+      - "feat/nexus-six-track-parallel-20261130"
 
 jobs:
   validate:
