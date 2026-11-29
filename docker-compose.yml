@@ -52,6 +52,22 @@ services:
     command: sh -c "uvicorn api_server:app --host 0.0.0.0 --port 8503 & exec streamlit run app.py --server.port=8502 --server.address=0.0.0.0"
     restart: unless-stopped
 
+
+  local-benchmark:
+    build: .
+    gpus: all
+    profiles: ["benchmark"]
+    working_dir: /app
+    entrypoint: ["python", "scripts/benchmark_nexus_daily_batch.py"]
+    environment:
+      NEXUS_OLLAMA_BASE_URL: ${NEXUS_OLLAMA_BASE_URL:-}
+      NEXUS_OLLAMA_MODEL: ${NEXUS_OLLAMA_MODEL:-qwen2.5:7b}
+      NEXUS_OLLAMA_TIMEOUT_SECONDS: ${NEXUS_OLLAMA_TIMEOUT_SECONDS:-180}
+      NEXUS_VIDEO_ENCODER: ${NEXUS_VIDEO_ENCODER:-auto}
+      NEXUS_ALLOW_PAID_AI: "false"
+    volumes:
+      - .:/app
+
   hosted-render-worker:
     build: .
     gpus: all
