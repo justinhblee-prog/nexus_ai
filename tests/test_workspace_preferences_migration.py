@@ -25,7 +25,7 @@ class WorkspacePreferencesMigrationTests(unittest.TestCase):
         self.assertIn("REVOKE ALL ON TABLE public.workspace_preferences FROM PUBLIC, anon, authenticated", self.sql)
         self.assertIn("GRANT SELECT, INSERT, UPDATE ON TABLE public.workspace_preferences TO authenticated", self.sql)
         self.assertEqual(self.sql.count("user_id = (SELECT auth.uid())"), 4)
-        self.assertEqual(self.sql.count("private.has_workspace_role("), 3)
+        self.assertEqual(self.sql.count("private.has_workspace_role("), 4)
         self.assertNotIn("service_role", self.sql.lower())
 
 
