@@ -161,6 +161,8 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertEqual(update_payload["status"], "review_pending")
         self.assertEqual(update_payload["asset_id"], "variant-asset")
         self.assertEqual(update_payload["metadata"]["width"], 1080)
+        self.assertEqual(update_payload["metadata"]["content"]["title"], "Generated title")
+        self.assertEqual(update_payload["metadata"]["content"]["description"], "Generated script")
         self.assertTrue(update_payload["metadata"]["requires_human_review"])
         self.assertEqual(admin.finish_shorts_job.call_args.args[2], True)
 
