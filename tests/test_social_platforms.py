@@ -38,6 +38,25 @@ class SocialPlatformCatalogTests(unittest.TestCase):
                 self.assertEqual(provider["status"], "coming_soon")
                 self.assertFalse(provider["connectable"])
 
+    def test_account_connectability_is_separate_from_publish_adapter_readiness(self):
+        items = get_social_platform_catalog({
+            "NEXUS_GOOGLE_OAUTH_CLIENT_ID": "configured",
+            "NEXUS_GOOGLE_OAUTH_CLIENT_SECRET": "configured",
+            "NEXUS_GOOGLE_OAUTH_REDIRECT_URI": "https://example.test/api/hosted/youtube/callback",
+            "NEXUS_TIKTOK_CLIENT_KEY": "configured",
+            "NEXUS_TIKTOK_CLIENT_SECRET": "configured",
+            "NEXUS_TIKTOK_OAUTH_REDIRECT_URI": "https://example.test/api/hosted/tiktok/callback",
+            "NEXUS_HOSTED_APP_URL": "https://example.test",
+        })
+        providers = {item["id"]: item for item in items}
+        self.assertTrue(providers["youtube"]["publish_adapter_ready"])
+        self.assertEqual(providers["youtube"]["publish_status"], "private_upload_supported")
+        self.assertTrue(providers["tiktok"]["connectable"])
+        self.assertFalse(providers["tiktok"]["publish_adapter_ready"])
+        self.assertEqual(providers["tiktok"]["publish_status"], "video_publish_scope_and_adapter_required")
+        for platform_id in ("instagram", "facebook", "linkedin"):
+            self.assertFalse(providers[platform_id]["publish_adapter_ready"])
+
     def test_tiktok_is_connectable_after_server_credentials_are_configured(self):
         env = {
             "NEXUS_TIKTOK_CLIENT_KEY": "configured",
