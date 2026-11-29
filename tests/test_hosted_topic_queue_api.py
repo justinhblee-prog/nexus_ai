@@ -65,11 +65,12 @@ class HostedTopicQueueApiTests(unittest.TestCase):
 
     def test_list_is_scoped_to_both_workspace_and_verified_user(self):
         client = Mock()
-        client.select.return_value = [{"topic_id": TOPIC_ID, "topic": "AI"}]
+        client.select.side_effect = [[{"role": "owner"}], [{"topic_id": TOPIC_ID, "topic": "AI"}]]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_topic_queue_list(WORKSPACE_ID, self.request())
         self.assertEqual(result, {"items": [{"topic_id": TOPIC_ID, "topic": "AI"}], "storage": "server"})
-        client.select.assert_called_once_with("shorts_topic_queue", {
+        self.assertEqual(client.select.call_args_list[0].args[0], "workspace_members")
+        client.select.assert_called_with("shorts_topic_queue", {
             "select": "topic_id,topic,source,region,source_name,source_url,created_at",
             "workspace_id": f"eq.{WORKSPACE_ID}",
             "user_id": f"eq.{USER_ID}",
@@ -80,6 +81,7 @@ class HostedTopicQueueApiTests(unittest.TestCase):
     def test_add_normalizes_topic_and_uses_verified_identity(self):
         client = Mock()
         row = {"topic_id": TOPIC_ID, "topic": "AI workflow"}
+        client.select.return_value = [{"role": "owner"}]
         client.insert.return_value = [row]
         req = self.api.HostedTopicQueueCreateReq(
             topic="  AI   workflow  ",
@@ -111,6 +113,7 @@ class HostedTopicQueueApiTests(unittest.TestCase):
 
     def test_add_maps_duplicate_to_conflict(self):
         client = Mock()
+        client.select.return_value = [{"role": "owner"}]
         client.insert.side_effect = SupabaseRestError(409, "duplicate")
         req = self.api.HostedTopicQueueCreateReq(topic="AI")
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
@@ -121,7 +124,7 @@ class HostedTopicQueueApiTests(unittest.TestCase):
 
     def test_missing_topic_queue_migration_is_reported_as_service_unavailable(self):
         client = Mock()
-        client.select.side_effect = SupabaseRestError(404, "missing relation")
+        client.select.side_effect = [[{"role": "owner"}], SupabaseRestError(404, "missing relation")]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_topic_queue_list(WORKSPACE_ID, self.request())
@@ -130,6 +133,7 @@ class HostedTopicQueueApiTests(unittest.TestCase):
 
     def test_delete_is_scoped_to_topic_workspace_and_verified_user(self):
         client = Mock()
+        client.select.return_value = [{"role": "owner"}]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_topic_queue_delete(WORKSPACE_ID, TOPIC_ID, self.request())
         self.assertEqual(result, {"deleted": True})
