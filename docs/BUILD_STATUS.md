@@ -270,5 +270,14 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - New authenticated SECURITY DEFINER RPC locks the parent job row, verifies owner/admin membership, rejects invalid or stale review decisions, and updates the parent approval state plus all `review_pending` platform variants in one database transaction.
 - Approval and rejection API routes now call only this RPC through the verified user JWT. The former two-request parent update + service-role variant synchronization path has been removed.
 - Added API tests for approve/reject RPC routing, REST RPC allowlist coverage, SQL migration contract assertions, and a PostgreSQL integration test for atomic parent/variant approval plus cross-workspace denial.
-- Exact code/test head: `9c58ad79a4237c1febc8b6ee27d0ad092c09a950`. UI/runtime workflow [#46307151764](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307151764) and isolated Supabase workflow [#46307151749](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307151749) are running; do not mark this change verified until both pass.
+- Exact code/test head: `0224f17d25813f46e777dfe7b00a9bf4e2bb5a01`. UI/runtime workflow [#46307364304](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307364304) **SUCCESS** and isolated Supabase workflow [#46307364300](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307364300) **SUCCESS**. The UI workflow passed 512 Python regression tests, browser interaction checks, production Docker image build, and real MP4 render/inspection. The Supabase workflow replayed all migrations from an empty database, passed PKCE concurrency, workspace RLS, platform-variant creation/RLS, atomic parent+variant review, scheduled-upload lifecycle/recovery, privileged ACL validation, and DB lint.
 - No live migration, worker activation, actual upload, publishing, merge, main write, or paid service. PR #11 remains Draft/Open/Unmerged.
+
+
+### Atomic review exact-head verification — 2026-11-30
+
+- Code/test head `0224f17d25813f46e777dfe7b00a9bf4e2bb5a01`.
+- UI/runtime [#46307364304](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307364304): **SUCCESS** — 512 Python regression tests, compile, browser JavaScript syntax, Playwright interactions, production Docker image build, and real MP4 render/inspection passed.
+- Isolated Supabase [#46307364300](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307364300): **SUCCESS** — full empty-database migration replay, PKCE concurrency, two-user RLS, platform variant RPC and direct-write denial, atomic parent/variant approval and tenant denial, scheduled-upload recovery, privileged ACL validation, and DB lint passed.
+- This verifies the atomic review RPC in an isolated database only. The new migration remains unapplied to live Supabase. Worker activation, actual upload/publishing, and Production deployment remain disabled.
+- PR #11 remains Draft/Open/Unmerged. No paid services or main-branch writes were used.
