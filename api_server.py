@@ -274,6 +274,7 @@ class HostedJobCreateReq(BaseModel):
     title: str = Field(default="", max_length=200)
     script: str = Field(default="", max_length=12000)
     platform_ids: list[str] | None = Field(default=None, max_length=5)
+    platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
 
     class Config:
         extra = "forbid"
@@ -1394,6 +1395,12 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                     status_code=422,
                     detail="Platform adapters are not ready: " + ", ".join(unavailable),
                 )
+        if req.platform_locales:
+            for platform_id, locale in req.platform_locales.items():
+                if req.platform_ids is not None and platform_id not in req.platform_ids:
+                    raise HTTPException(status_code=422, detail="A platform locale must match a selected platform")
+                if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale or ""):
+                    raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
         job = client.rpc("create_hosted_shorts_job", {
             "p_workspace_id": workspace_id,
             "p_channel_id": str(req.channel_id),
@@ -1401,6 +1408,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             "p_title": req.title.strip(),
             "p_script": req.script.strip(),
             "p_platform_ids": req.platform_ids,
+            "p_platform_locales": req.platform_locales or {},
         })
         if not isinstance(job, dict) or not job.get("job_id"):
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
