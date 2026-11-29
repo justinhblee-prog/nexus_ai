@@ -77,6 +77,20 @@ locale_count="$("${psql_base[@]}" --command "
 ")"
 test "$locale_count" = "1"
 
+original_role_count="$("${psql_base[@]}" --command "
+  SELECT count(*) FROM public.shorts_job_platform_variants
+   WHERE workspace_id = '$workspace_a' AND job_id = '$job_id'
+     AND platform_id = 'youtube' AND metadata ->> 'output_role' = 'original';
+")"
+adaptation_role_count="$("${psql_base[@]}" --command "
+  SELECT count(*) FROM public.shorts_job_platform_variants
+   WHERE workspace_id = '$workspace_a' AND job_id = '$job_id'
+     AND platform_id = 'tiktok' AND metadata ->> 'output_role' = 'adaptation'
+     AND (metadata ->> 'requires_creative_adaptation')::boolean = true;
+")"
+test "$original_role_count" = "1"
+test "$adaptation_role_count" = "1"
+
 
 # Put both derivatives into review_pending with private asset references, then
 # verify one authenticated RPC updates the parent job and every variant atomically.
@@ -264,6 +278,27 @@ batch_variant_count="$("${psql_base[@]}" --command "
      AND variant.workspace_id = '$workspace_a';
 ")"
 test "$batch_variant_count" = "30"
+batch_original_count="$("${psql_base[@]}" --command "
+  SELECT count(*)
+    FROM public.shorts_job_platform_variants AS variant
+    JOIN public.shorts_production_batches AS batch
+      ON variant.job_id = ANY(batch.job_ids)
+   WHERE batch.batch_id = '$batch_id'
+     AND variant.workspace_id = '$workspace_a'
+     AND variant.metadata ->> 'output_role' = 'original';
+")"
+batch_adaptation_count="$("${psql_base[@]}" --command "
+  SELECT count(*)
+    FROM public.shorts_job_platform_variants AS variant
+    JOIN public.shorts_production_batches AS batch
+      ON variant.job_id = ANY(batch.job_ids)
+   WHERE batch.batch_id = '$batch_id'
+     AND variant.workspace_id = '$workspace_a'
+     AND variant.metadata ->> 'output_role' = 'adaptation'
+     AND (variant.metadata ->> 'requires_creative_adaptation')::boolean = true;
+")"
+test "$batch_original_count" = "15"
+test "$batch_adaptation_count" = "15"
 
 replayed_batch_id="$("${psql_base[@]}" --command "
   BEGIN;
