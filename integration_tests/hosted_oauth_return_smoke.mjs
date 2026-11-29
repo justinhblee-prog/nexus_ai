@@ -135,7 +135,9 @@ try {
     }
     if (path.endsWith("/overview")) return json({
       job_count: 1, queued_count: 1, review_pending_count: 0,
-      published_count: 0, active_channel_count: 1
+      published_count: 0, active_channel_count: 1,
+      worker_activation: { render: false, upload: false, trends: false, account_deletion: false },
+      worker_health: "not_observed"
     });
     if (path.endsWith("/social/platforms")) return json({ items: [
       { id: "youtube", label: "YouTube", status: "ready", connected_account_count: 1, connectable: true },
@@ -354,6 +356,15 @@ try {
     }
     await page.evaluate(() => window.getSelection()?.removeAllRanges());
     await page.screenshot({ path: "artifacts/nexus-" + view + "-desktop.png", fullPage: true });
+    if (view === "operations") {
+      const workerStatus = await page.locator("#worker-status").innerText();
+      if (!workerStatus.includes("콘텐츠 렌더 워커") ||
+          !workerStatus.includes("비활성") ||
+          !workerStatus.includes("관측 불가") ||
+          workerStatus.includes("정상")) {
+        throw new Error("Operations must distinguish disabled workers from unobserved process health: " + workerStatus);
+      }
+    }
     if (view === "settings") {
       const picker = await page.locator("#layout-options").evaluate(node => ({
         choices: [...node.querySelectorAll(".layout-choice")].map(button => {
@@ -477,6 +488,7 @@ try {
     studioJobCreation: "passed",
     discoveryTopicPersistence: "passed",
     humanReviewApproveReject: "passed",
+    workerStatusHonestUnknown: "passed",
     desktopViewScreenshots: 8,
     mobileDashboardScreenshot: "captured",
     navigationScrollToTop: "passed",
