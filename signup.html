@@ -351,6 +351,23 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
     document.getElementById("studio-accent").addEventListener("input", event => {
       applyStudioAppearance(document.getElementById("studio-layout").value, event.currentTarget.value);
     });
+    document.querySelectorAll("[data-layout-preset]").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.layoutPreset === (savedLayout || "intelligence")));
+      button.addEventListener("click", () => {
+        applyStudioAppearance(button.dataset.layoutPreset, document.getElementById("studio-accent").value);
+        document.querySelectorAll("[data-layout-preset]").forEach(item =>
+          item.setAttribute("aria-pressed", String(item === button))
+        );
+      });
+    });
+    document.querySelectorAll("[data-settings-open]").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelector('[data-studio-view="settings"]').click();
+        if (button.dataset.settingsOpen === "accounts") {
+          document.getElementById("settings-accounts").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    });
     document.getElementById("refresh-trends").addEventListener("click", () => loadWorkspaceTrends());
     function setBusy(form, busy) {
       form.querySelectorAll("button").forEach(button => { button.disabled = busy; });
@@ -870,7 +887,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       dashboardNext.classList.toggle("hidden", !isYoutubeConnected);
       dashboardTitle.textContent = isYoutubeConnected ? "YouTube 연결 완료" : "소셜 계정 연결";
       dashboardDescription.textContent = isYoutubeConnected
-        ? "채널 연결이 확인되었습니다. 이제 AI Content Studio에서 첫 Shorts를 제작할 수 있습니다. 다른 계정은 Publishing에서 추가할 수 있습니다."
+        ? "채널 연결이 확인되었습니다. 이제 AI Content Studio에서 첫 Shorts를 제작할 수 있습니다. 다른 계정은 Settings의 계정 및 채널 관리에서 추가할 수 있습니다."
         : "YouTube 계정을 연결하면 채널 목록과 성과 분석을 불러올 수 있습니다.";
       const dashboardStatus = document.getElementById("dashboard-connect-status");
       dashboardStatus.textContent = youtube
