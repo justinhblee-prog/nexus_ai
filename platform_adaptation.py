@@ -9,6 +9,9 @@ import os
 import shutil
 import subprocess
 from dataclasses import dataclass
+import logging
+
+from video_encoding import resolve_ffmpeg_binary, select_video_encoder
 
 
 @dataclass(frozen=True)
@@ -156,10 +159,26 @@ def validate_platform_variant(path: str, platform_id: str, validator):
     return result
 
 
+def _platform_render_command(binary, source, target, scale_crop, profile, encoder):
+    if encoder == "h264_nvenc":
+        video_options = ["-c:v", "h264_nvenc", "-preset", "p4", "-cq", "22", "-b:v", "0"]
+    else:
+        video_options = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "22"]
+    return [
+        binary, "-hide_banner", "-nostdin", "-n", "-i", source,
+        "-map", "0:v:0", "-map", "0:a?",
+        "-vf", scale_crop,
+        *video_options,
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+        "-af", f"loudnorm=I={profile.audio_loudness_i}:TP=-1.5:LRA=11",
+        "-movflags", "+faststart", target,
+    ]
+
+
 def render_platform_variant(source_path: str, output_path: str, platform_id: str,
                             *, ffmpeg_bin: str | None = None,
                             timeout: int = 900) -> dict:
-    """Transcode a master video into the target platform's aspect profile."""
+    """Transcode a master into the platform profile, using NVENC with safe CPU fallback."""
     if platform_id not in PROFILES:
         raise ValueError("unsupported platform_id")
     if not isinstance(source_path, str) or not os.path.isfile(source_path):
@@ -172,7 +191,7 @@ def render_platform_variant(source_path: str, output_path: str, platform_id: str
         raise ValueError("source and output paths must be different")
     if os.path.exists(target):
         raise FileExistsError("output video already exists")
-    binary = ffmpeg_bin or shutil.which("ffmpeg")
+    binary = resolve_ffmpeg_binary(ffmpeg_bin)
     if not binary:
         raise RuntimeError("ffmpeg_not_installed")
     profile = PROFILES[platform_id]
@@ -181,29 +200,40 @@ def render_platform_variant(source_path: str, output_path: str, platform_id: str
         f"crop={profile.width}:{profile.height},setsar=1"
     )
     os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
-    command = [
-        binary, "-hide_banner", "-nostdin", "-n", "-i", source,
-        "-map", "0:v:0", "-map", "0:a?",
-        "-vf", scale_crop,
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
-        "-af", f"loudnorm=I={profile.audio_loudness_i}:TP=-1.5:LRA=11",
-        "-movflags", "+faststart", target,
-    ]
+    requested = os.getenv("NEXUS_VIDEO_ENCODER", "auto").strip().lower()
+    encoder = select_video_encoder(requested, ffmpeg_binary=binary)
+    command = _platform_render_command(binary, source, target, scale_crop, profile, encoder)
     completed = subprocess.run(
         command, capture_output=True, text=True, timeout=timeout, check=False
     )
+    if completed.returncode != 0 and requested == "auto" and encoder == "h264_nvenc":
+        logging.getLogger("nexus.video").warning(
+            "NVENC platform transcode failed; retrying with libx264 (%s)", platform_id
+        )
+        try:
+            if os.path.exists(target):
+                os.remove(target)
+        except OSError:
+            pass
+        encoder = "libx264"
+        command = _platform_render_command(binary, source, target, scale_crop, profile, encoder)
+        completed = subprocess.run(
+            command, capture_output=True, text=True, timeout=timeout, check=False
+        )
     if completed.returncode != 0:
         raise RuntimeError("ffmpeg_variant_failed")
     if not os.path.isfile(target) or os.path.getsize(target) <= 1024:
         raise RuntimeError("variant_output_missing_or_empty")
+    logging.getLogger("nexus.video").info(
+        "platform_variant_encoder=%s platform=%s", encoder, platform_id
+    )
     return {
         "platform_id": platform_id,
         "source_path": source,
         "output_path": target,
         "width": profile.width,
         "height": profile.height,
-        "video_codec": "h264",
+        "video_codec": encoder,
         "audio_codec": "aac",
         "requires_video_qa": True,
         "requires_human_review": True,
