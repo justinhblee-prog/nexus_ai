@@ -315,6 +315,7 @@ class SignedSessionTests(unittest.TestCase):
             client_type.return_value.select.side_effect = [
                 [{"workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "workspace_name": "Personal"}],
                 [{"workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "role": "owner"}],
+                [{"role": "owner"}],
                 [{"job_id": "job-1"}],
             ]
             result = self.api.hosted_workspaces(request)
@@ -336,7 +337,9 @@ class SignedSessionTests(unittest.TestCase):
         ))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.side_effect = [
+                [{"role": "owner"}],
                 [{"channel_id": "channel-a"}],
+                [{"role": "owner"}],
             ]
             client_type.return_value.count.side_effect = [1, 1, 1, 1, 1, 1]
             channels = self.api.hosted_workspace_channels(workspace_id, request)
@@ -362,6 +365,7 @@ class SignedSessionTests(unittest.TestCase):
             script="Draft script",
         )
         with patch.object(self.api, "SupabaseRestClient") as client_type:
+            client_type.return_value.select.return_value = [{"role": "owner"}]
             client_type.return_value.insert.return_value = [{"job_id": "job-1", "privacy_status": "private"}]
             result = self.api.hosted_create_job(
                 "wsp_11111111-1111-4111-8111-111111111111", payload, request
@@ -763,24 +767,25 @@ class SignedSessionTests(unittest.TestCase):
         ))
         with patch.object(self.api, "SupabaseRestClient") as client_type, \
              patch.object(self.api, "SupabaseAdminRestClient") as admin_type:
-            client_type.return_value.select.return_value = [{
+            client_type.return_value.select.side_effect = [[{
                 "job_id": "22222222-2222-4222-8222-222222222222",
                 "workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
                 "output_storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/render.mp4",
-            }]
+            }], [{"role": "owner"}]]
             admin_type.return_value.create_signed_url.return_value = "https://storage.example.test/signed"
             result = self.api.hosted_job_preview(
                 self.api.UUID("22222222-2222-4222-8222-222222222222"), request
             )
         self.assertEqual(client_type.call_args.args[0], "verified.user.jwt")
         self.assertEqual(
-            client_type.return_value.select.call_args.args[1],
+            client_type.return_value.select.call_args_list[0].args[1],
             {
                 "select": "job_id,workspace_id,output_storage_key",
                 "job_id": "eq.22222222-2222-4222-8222-222222222222",
                 "limit": "1",
             },
         )
+        self.assertEqual(client_type.return_value.select.call_args_list[1].args[0], "workspace_members")
         self.assertEqual(result["signed_url"], "https://storage.example.test/signed")
         self.assertEqual(result["expires_in"], 300)
         admin_type.return_value.create_signed_url.assert_called_once()
@@ -935,7 +940,10 @@ class SignedSessionTests(unittest.TestCase):
             hosted_access_token="verified.user.jwt",
         ))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
-            client_type.return_value.select.side_effect = self.api.SupabaseRestError(404, "Requested workspace data was not found")
+            client_type.return_value.select.side_effect = [
+                [{"role": "owner"}],
+                self.api.SupabaseRestError(404, "Requested workspace data was not found"),
+            ]
             with self.assertRaises(self.api.HTTPException) as raised:
                 self.api.hosted_topic_queue_list(
                     "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", request
@@ -951,6 +959,7 @@ class SignedSessionTests(unittest.TestCase):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         topic_id = self.api.UUID("22222222-2222-4222-8222-222222222222")
         with patch.object(self.api, "SupabaseRestClient") as client_type:
+            client_type.return_value.select.return_value = [{"role": "owner"}]
             result = self.api.hosted_topic_queue_delete(workspace_id, topic_id, request)
         self.assertEqual(result, {"deleted": True})
         params = client_type.return_value.delete.call_args.args[1]
