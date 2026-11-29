@@ -268,7 +268,7 @@ def adapt_short_content_for_platform(
         private_host = ipaddress.ip_address(host).is_private
     except ValueError:
         private_host = False
-    if host not in {"localhost", "host.docker.internal"} and not private_host and not host.endswith(".local"):
+    if host not in {"localhost", "host.docker.internal", "ollama"} and not private_host and not host.endswith(".local"):
         raise RuntimeError("local_ollama_endpoint_must_be_private")
     if platform_id not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
         raise ValueError("unsupported platform_id")
