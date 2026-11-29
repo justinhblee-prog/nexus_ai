@@ -44,7 +44,12 @@ def process_one_upload(
     max_attempts=DEFAULT_MAX_ATTEMPTS,
     daily_limit=3,
 ):
-    job = admin.claim_next_approved_shorts_job(worker_id, lease_seconds, max_attempts, daily_limit)
+    # Scheduled jobs are claimed only by the database function that enforces due time.
+    # The immediate queue explicitly excludes every job with a schedule record.
+    scheduled_claim = getattr(admin, "claim_next_due_scheduled_shorts_job", None)
+    job = scheduled_claim(worker_id, lease_seconds, max_attempts, daily_limit) if scheduled_claim else None
+    if not job:
+        job = admin.claim_next_approved_shorts_job(worker_id, lease_seconds, max_attempts, daily_limit)
     if not job:
         return False
     job_id = str(job["job_id"])
