@@ -102,3 +102,10 @@ Project: `lmdhgqfqvfyymfrovaty`, Seoul region, Free plan. No live mutation was m
 - Read-only live state: required Analytics scopes present, 1 connected YouTube account, 1 active channel, 1 encrypted refresh credential, 0 saved Analytics snapshots, and 7 consumed OAuth states retaining PKCE verifier.
 - Security advisor review: the 2 authenticated SECURITY DEFINER notices are guarded by `auth.uid()` and intentionally authenticated; anon execution is false. All 11 private tables checked have no anon/authenticated table privileges. Leaked-password protection remains disabled on the Free plan and is not changed.
 - Vercel Preview deployment was not attempted because the account's build-rate limit blocks new deployments; Production remains untouched.
+
+
+## PKCE verifier retention remediation — implementation pending CI
+
+- Added migration `20261129140000_nexus_oauth_pkce_verifier_cleanup.sql`: one-time OAuth state consumption now locks the row, returns the verifier from a local copy, and clears its persisted value in the same transaction. Previously consumed/expired verifier values are cleared by the migration.
+- The RPC remains service-role-only. Added static regression tests for concurrency-safe consume semantics and legacy cleanup.
+- Status: implementation awaiting isolated Supabase replay and exact-head CI. No live Supabase migration was applied. Production migration requires separate approval.
