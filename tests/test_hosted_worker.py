@@ -48,6 +48,7 @@ class HostedWorkerTests(unittest.TestCase):
 
     def test_ambiguous_finish_response_preserves_media_and_asset(self):
         admin = Mock()
+        admin.list_job_platform_variants.return_value = []
         admin.claim_next_shorts_job.return_value = JOB
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
         admin.create_asset.return_value = [{"asset_id": "asset-1"}]
