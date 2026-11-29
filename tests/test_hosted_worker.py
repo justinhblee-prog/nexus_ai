@@ -128,8 +128,8 @@ class HostedWorkerTests(unittest.TestCase):
             "variant_id": "55555555-5555-4555-8555-555555555555",
             "platform_id": "youtube",
             "locale": "en-US",
+            "metadata": {"output_role": "original"},
         }]
-        admin.get_channel_platform.return_value = "youtube"
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
         admin.create_asset.side_effect = [
             [{"asset_id": "master-asset"}],
@@ -181,8 +181,8 @@ class HostedWorkerTests(unittest.TestCase):
             "variant_id": "55555555-5555-4555-8555-555555555555",
             "platform_id": "tiktok",
             "locale": "ko-KR",
+            "metadata": {"output_role": "adaptation"},
         }]
-        admin.get_channel_platform.return_value = "youtube"
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
         admin.create_asset.side_effect = [
             [{"asset_id": "master-asset"}],
@@ -249,8 +249,8 @@ class HostedWorkerTests(unittest.TestCase):
         admin.list_job_platform_variants.return_value = [{
             "variant_id": "55555555-5555-4555-8555-555555555555",
             "platform_id": "tiktok",
+            "metadata": {"output_role": "original"},
         }]
-        admin.get_channel_platform.return_value = "tiktok"
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
         admin.create_asset.return_value = [{"asset_id": "master-asset"}]
         admin.update_job_platform_variant.return_value = [{"variant_id": "variant-1"}]
