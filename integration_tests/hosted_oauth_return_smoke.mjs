@@ -57,6 +57,7 @@ const pageErrors = [];
 const apiCalls = [];
 let failTopicQueue = false;
 let analyticsRefreshCalls = 0;
+let failAnalytics = false;
 page.on("pageerror", error => pageErrors.push(error.message));
 
 try {
@@ -125,7 +126,12 @@ try {
     }
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/analytics")) {
-      if (url.searchParams.get("refresh") === "true") analyticsRefreshCalls += 1;
+      if (url.searchParams.get("refresh") === "true") {
+        analyticsRefreshCalls += 1;
+        if (failAnalytics) {
+          return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "analytics unavailable" }) });
+        }
+      }
       return json({
         status: "not_connected",
         note: "Mocked Analytics is not connected.",
@@ -232,6 +238,12 @@ try {
   if (analyticsRefreshCalls !== 1) {
     throw new Error("The Analytics refresh control did not call the authenticated refresh endpoint");
   }
+  failAnalytics = true;
+  await page.locator("#refresh-analytics").click();
+  await page.waitForFunction(() => document.querySelector("#analytics-status")?.textContent.includes("analytics unavailable"));
+  if (await page.locator("#refresh-analytics").isDisabled()) {
+    throw new Error("The Analytics refresh control remained disabled after a failed request");
+  }
 
   // A provider may resume the app in a separate same-origin tab. The
   // initiating user session must be shared and the connected channel loaded.
@@ -272,6 +284,7 @@ try {
     navigationScrollToTop: "passed",
     fourLayoutThemesAndMobileWidth: "passed",
     explicitAnalyticsRefresh: "passed",
+    analyticsRefreshFailureRecovery: "passed",
     crossTabSessionRestored: true,
     missingSessionFallbackPreserved: true,
     providerConsent: "mocked; real Google consent remains an external E2E gate"
