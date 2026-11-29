@@ -23,16 +23,15 @@ class HostedReviewUiContractTests(unittest.TestCase):
         self.assertIn("confirm('이 콘텐츠를 반려하시겠습니까?", self.ui)
         self.assertIn("if(!['owner','admin'].includes(active.member_role))", self.ui)
 
-    def test_rejection_api_uses_workspace_membership_and_conditional_state_transition(self):
+    def test_rejection_api_uses_atomic_authenticated_review_rpc(self):
         route = self.api.split('def hosted_reject_job', 1)[1].split(
-            "# Local filesystem output is used only by the desktop/loopback studio.", 1
+            '@app.get("/api/hosted/workspaces/{workspace_id}/schedules")', 1
         )[0]
-        self.assertIn('"workspace_members"', route)
-        self.assertIn('{"owner", "admin"}', route)
-        self.assertIn('"stage": "eq.review_pending"', route)
-        self.assertIn('"approval_status": "eq.pending"', route)
-        self.assertIn('"approval_status": "rejected"', route)
-        self.assertIn("Job state changed before rejection", route)
+        self.assertIn('client.rpc("review_hosted_shorts_job"', route)
+        self.assertIn('"p_decision": "reject"', route)
+        self.assertIn('"not_reviewable"', route)
+        self.assertNotIn('client.update("shorts_jobs"', route)
+        self.assertNotIn("SupabaseAdminRestClient", route)
 
     def test_review_action_reports_success_only_after_server_confirmation(self):
         handler = self.ui.split("document.querySelectorAll('[data-reject]')", 1)[1].split(
