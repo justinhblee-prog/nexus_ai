@@ -273,6 +273,7 @@ class HostedJobCreateReq(BaseModel):
     topic: str = Field(min_length=1, max_length=300)
     title: str = Field(default="", max_length=200)
     script: str = Field(default="", max_length=12000)
+    platform_ids: list[str] | None = Field(default=None, max_length=5)
 
     class Config:
         extra = "forbid"
@@ -1368,25 +1369,44 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs")
 def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Request):
+    """Create a job and its target-platform inventory atomically under user RLS."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     user = request.state.hosted_user
-    payload = {
-        "workspace_id": workspace_id,
-        "channel_id": str(req.channel_id),
-        "created_by": user["user_id"],
-        "topic": req.topic.strip(),
-        "title": req.title.strip(),
-        "script": req.script.strip(),
-    }
-    if not payload["topic"]:
+    topic = req.topic.strip()
+    if not topic:
         raise HTTPException(status_code=422, detail="Topic is required")
     try:
         _require_workspace_member(client, workspace_id, user["user_id"])
-        rows = client.insert("shorts_jobs", payload) or []
-        if not rows:
+        if req.platform_ids is not None:
+            if len(set(req.platform_ids)) != len(req.platform_ids):
+                raise HTTPException(status_code=422, detail="platform_ids must be unique")
+            catalog = {item["id"]: item for item in get_social_platform_catalog()}
+            unknown = sorted(set(req.platform_ids) - set(catalog))
+            if unknown:
+                raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
+            unavailable = sorted(
+                platform_id for platform_id in req.platform_ids
+                if not catalog[platform_id]["adapter_ready"]
+            )
+            if unavailable:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Platform adapters are not ready: " + ", ".join(unavailable),
+                )
+        job = client.rpc("create_hosted_shorts_job", {
+            "p_workspace_id": workspace_id,
+            "p_channel_id": str(req.channel_id),
+            "p_topic": topic,
+            "p_title": req.title.strip(),
+            "p_script": req.script.strip(),
+            "p_platform_ids": req.platform_ids,
+        })
+        if not isinstance(job, dict) or not job.get("job_id"):
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
-        return {"job": rows[0]}
+        return {"job": job}
+    except HTTPException:
+        raise
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
