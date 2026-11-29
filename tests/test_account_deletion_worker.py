@@ -369,6 +369,57 @@ class AccountDeletionWorkerTests(unittest.TestCase):
             USER, "worker-1", "retry", "storage_cleanup", "supabaseadminerror", 120
         )
 
+    def test_tiktok_unconfirmed_revocation_blocks_account_deletion(self):
+        from tiktok_oauth import TikTokOAuthReauthRequired
+
+        admin = Mock()
+        admin.claim_next_account_deletion_request.return_value = {
+            "user_id": USER, "sessions_revoked": True,
+        }
+        admin.list_account_user_memberships.return_value = [{"workspace_id": SOLE, "role": "owner"}]
+        admin.list_account_owned_workspaces.return_value = [{"workspace_id": SOLE, "owner_id": USER}]
+        admin.list_account_workspace_members.return_value = [{"user_id": USER, "role": "owner"}]
+        admin.list_account_deletion_active_leases.return_value = []
+        admin.list_account_deletion_storage_objects.return_value = []
+        admin.list_account_personal_gallery_images.return_value = []
+        admin.list_social_connections_for_workspaces.return_value = [{
+            "connection_id": "55555555-5555-4555-8555-555555555555",
+            "workspace_id": SOLE,
+            "provider": "tiktok",
+            "provider_account_id": "tiktok-open-id",
+            "status": "connected",
+        }]
+        admin.get_account_deletion_oauth_state.return_value = None
+        admin.set_account_deletion_oauth_state.return_value = "revocation_started"
+        admin.has_active_connection_outside_workspaces.return_value = False
+        admin.get_credential.return_value = {
+            "encrypted_refresh_token_hex": "ciphertext",
+            "encryption_key_version": "v1",
+        }
+        admin.update_account_deletion_request.return_value = True
+        oauth = Mock()
+        oauth.refresh_access_token.side_effect = TikTokOAuthReauthRequired(
+            "TikTok refresh token requires reauthorization"
+        )
+
+        self.assertTrue(process_one_account_deletion(
+            admin,
+            "worker-1",
+            oauth_config_factory=Mock(),
+            decrypt_token=Mock(return_value="old-refresh"),
+            tiktok_oauth_config_factory=Mock(return_value=oauth),
+        ))
+
+        admin.delete_credential.assert_not_called()
+        admin.delete_storage_object_in_bucket.assert_not_called()
+        admin.delete_account_workspace.assert_not_called()
+        admin.delete_account_personal_rows.assert_not_called()
+        admin.delete_auth_user.assert_not_called()
+        admin.update_account_deletion_request.assert_called_once_with(
+            USER, "worker-1", "blocked", "oauth_cleanup",
+            "tiktok_refresh_token_reauth_required", 86400
+        )
+
     def test_oauth_revocation_failure_preserves_credentials_and_retries(self):
         from youtube_oauth import GoogleOAuthError
 
