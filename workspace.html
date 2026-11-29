@@ -201,6 +201,60 @@ body{background:var(--bg);color:var(--text)}
  :root[data-layout="operations"] #view-publishing .two{grid-template-columns:minmax(0,1fr)}
  :root[data-layout="creator"] #view-studio .form{grid-template-columns:minmax(0,1fr)}
 }
+
+/* NEXUS Design System implementation — four profiles, shared accessibility and data clarity. */
+:root{
+ --nexus-space-1:4px;--nexus-space-2:8px;--nexus-space-3:12px;--nexus-space-4:16px;
+ --nexus-space-5:24px;--nexus-space-6:32px;--nexus-space-7:48px;
+ --nexus-font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+ --nexus-motion-fast:140ms;
+}
+body{ text-rendering:optimizeLegibility; }
+.metric strong,.statline b,.bar-row,.trend b{font-variant-numeric:tabular-nums lining-nums;}
+:where(button,input,select,textarea,[role="button"],a):focus-visible{
+ outline:2px solid var(--accent);outline-offset:2px;
+ box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent);
+}
+:where(button,.btn,.layout-choice){transition:background-color var(--nexus-motion-fast) ease,border-color var(--nexus-motion-fast) ease,color var(--nexus-motion-fast) ease,transform var(--nexus-motion-fast) ease;}
+:where(button,.btn):disabled{cursor:not-allowed;opacity:.58;transform:none;}
+.card{min-width:0;}
+.item,.item-main,.setting{min-width:0;overflow-wrap:anywhere;}
+/* A — Linear/Vercel: quiet dark surfaces, hairline borders, precise hierarchy. */
+:root[data-layout="intelligence"] .card{background:#101c31;border-color:#263c5d;box-shadow:0 1px 0 #ffffff08;}
+:root[data-layout="intelligence"] .nav button{border-radius:8px;}
+:root[data-layout="intelligence"] .nav button.active{box-shadow:inset 2px 0 0 var(--accent);}
+/* B — Apple/Linear: warm paper, editorial spacing, restrained pill actions. */
+:root[data-layout="creator"] .card{background:#fffdf9;box-shadow:0 8px 28px #50331a0a;}
+:root[data-layout="creator"] .btn{border-radius:999px;padding:10px 16px;}
+:root[data-layout="creator"] .btn.primary{box-shadow:0 2px 5px #8c4b3020;}
+:root[data-layout="creator"] .metric{border-color:#e4d8c9;}
+/* C — Stripe: analytical hierarchy, aligned numerics, restrained data gradients. */
+:root[data-layout="global"] .metric strong{font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.035em;}
+:root[data-layout="global"] .bar i{background:linear-gradient(90deg,#37d6c0,#a4df78);}
+:root[data-layout="global"] .statline{border-color:#1b4b52;}
+:root[data-layout="global"] .pill{border:1px solid #1b4b52;}
+/* D — Vercel/Supabase: technical console, compact metadata, explicit states. */
+:root[data-layout="operations"] .metric strong,
+:root[data-layout="operations"] .item .meta,
+:root[data-layout="operations"] .statline b{font-family:var(--nexus-font-mono);font-variant-numeric:tabular-nums;}
+:root[data-layout="operations"] .card{box-shadow:none;}
+:root[data-layout="operations"] .nav button:focus-visible{outline-offset:1px;}
+@media(hover:hover){
+ :where(.btn,.layout-choice,.nav button):not(:disabled):hover{transform:translateY(-1px);}
+}
+@media(max-width:680px){
+ :root[data-layout] .main{min-width:0;width:100%;padding-left:12px;padding-right:12px;}
+ :root[data-layout] .card{padding:13px;}
+ :root[data-layout] .btn,:root[data-layout] .nav button{min-height:40px;}
+ :root[data-layout] .user-actions{width:100%;align-items:flex-start;}
+ :root[data-layout] .user-actions select{max-width:100%;}
+}
+@media(prefers-reduced-motion:reduce){
+ :root{scroll-behavior:auto!important;}
+ :where(button,.btn,.layout-choice){transition:none!important;}
+ :where(.btn,.layout-choice,.nav button):hover{transform:none!important;}
+}
+
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
