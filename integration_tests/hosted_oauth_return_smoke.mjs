@@ -56,6 +56,7 @@ await page.addInitScript(() => { window.name = "nexus-oauth-initiator"; });
 const pageErrors = [];
 const apiCalls = [];
 let failTopicQueue = false;
+let analyticsRefreshCalls = 0;
 page.on("pageerror", error => pageErrors.push(error.message));
 
 try {
@@ -123,11 +124,14 @@ try {
       return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "topic queue unavailable" }) });
     }
     if (path.endsWith("/topic-queue")) return json({ items: [] });
-    if (path.endsWith("/analytics")) return json({
-      status: "not_connected",
-      note: "Mocked Analytics is not connected.",
-      channels: []
-    });
+    if (path.endsWith("/analytics")) {
+      if (url.searchParams.get("refresh") === "true") analyticsRefreshCalls += 1;
+      return json({
+        status: "not_connected",
+        note: "Mocked Analytics is not connected.",
+        channels: []
+      });
+    }
     if (path.endsWith("/trends")) return json({
       items: [],
       scan: { status: "not_scanned", item_count: 0 }
@@ -222,6 +226,12 @@ try {
   }
   await page.setViewportSize({ width: 1365, height: 900 });
   await page.locator("#header-layout").selectOption("intelligence");
+  await page.locator('[data-view="analytics"]').click();
+  await page.locator("#refresh-analytics").click();
+  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("실제 데이터를 새로 조회했습니다"));
+  if (analyticsRefreshCalls !== 1) {
+    throw new Error("The Analytics refresh control did not call the authenticated refresh endpoint");
+  }
 
   // A provider may resume the app in a separate same-origin tab. The
   // initiating user session must be shared and the connected channel loaded.
@@ -261,6 +271,7 @@ try {
     optionalTopicQueueFailureIsolation: "passed",
     navigationScrollToTop: "passed",
     fourLayoutThemesAndMobileWidth: "passed",
+    explicitAnalyticsRefresh: "passed",
     crossTabSessionRestored: true,
     missingSessionFallbackPreserved: true,
     providerConsent: "mocked; real Google consent remains an external E2E gate"
