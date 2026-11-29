@@ -103,6 +103,7 @@ def upload_video_to_inbox(
                 }
             },
             timeout=15,
+            allow_redirects=False,
         )
     except requests.RequestException as exc:
         raise TikTokPublishError("TikTok inbox initialization is temporarily unavailable") from exc
@@ -112,7 +113,13 @@ def upload_video_to_inbox(
     if not publish_id or not upload_url:
         raise TikTokPublishError("TikTok inbox initialization omitted upload metadata")
     parsed = urlparse(upload_url)
-    if parsed.scheme != "https" or parsed.hostname != TIKTOK_UPLOAD_HOST or not parsed.query:
+    try:
+        trusted_port = parsed.port in (None, 443)
+    except ValueError:
+        trusted_port = False
+    if (parsed.scheme != "https" or parsed.hostname != TIKTOK_UPLOAD_HOST
+            or parsed.username or parsed.password or parsed.fragment or not parsed.query
+            or not trusted_port):
         raise TikTokPublishError("TikTok returned an untrusted upload URL")
 
     uploaded_bytes = 0
@@ -134,6 +141,7 @@ def upload_video_to_inbox(
                         "Content-Range": f"bytes {first}-{last}/{size}",
                     },
                     timeout=60,
+                    allow_redirects=False,
                 )
                 expected_status = 201 if is_last else 206
                 if result.status_code != expected_status:
