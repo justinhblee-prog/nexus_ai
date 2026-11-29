@@ -57,6 +57,11 @@ jobs:
       - name: Replay all repository migrations from an empty local database
         run: supabase migration up
 
+      - name: Verify concurrent one-time PKCE state consumption
+        env:
+          PGPASSWORD: postgres
+        run: bash supabase/operations/test_oauth_pkce_concurrent_consume.sh
+
       - name: Validate privileged admin ACL operation in the isolated database
         run: |
           PGPASSWORD=postgres psql \
