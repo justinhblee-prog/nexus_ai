@@ -11,9 +11,9 @@ This section supersedes older status snapshots and historical notes below. Use `
 
 ### Source, PR and CI
 - Canonical repository: `justinhblee-prog/nexus_ai`; active branch: `feat/nexus-user-onboarding-web-oauth-20261127`.
-- PR #11 remains **Draft / Open / Unmerged**. Current PR head includes the PostgreSQL 17 PKCE test assertion at `4576be83528fa51425a7f76362cdaf654b688ac9`; the prior application/browser-test head `123a593e6a9bf5de810e38d856b2ce65d2289d0a` passed both full workflows. The latest test-only assertion is awaiting exact-head CI.
-- Exact application/test-head UI/runtime workflow [#46289278795](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289278795): **SUCCESS** — 460 regression tests, browser JS checks, Playwright interaction checks, desktop/mobile screenshots, production runtime image build and real MP4 render/inspection.
-- Exact application/test-head isolated Supabase workflow [#46289278824](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289278824): **SUCCESS** — full empty-database migration replay, PKCE concurrent consumption, two-user tenant RLS isolation, scheduled upload lifecycle/concurrency/cancellation/quarantine/provider-ID recovery, atomic cross-queue daily-cap reservation, privileged ACL assertions and DB lint.
+- PR #11 remains **Draft / Open / Unmerged**. Current validated PR head: `1010b53381e2e6c68ca02b2b1a3c82dd56cda649`. UI/runtime [#46292839934](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46292839934) and isolated Supabase [#46292839965](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46292839965) both **SUCCESS**. The Supabase test asserted PostgreSQL 17.11 (`server_version_num=170011`) and passed the two-session PKCE verifier consume/clear test. The PR's PKCE review thread is resolved.
+- Exact validated-head UI/runtime workflow [#46292839934](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46292839934): **SUCCESS** — 467 regression tests, browser JS checks, Playwright desktop/mobile interactions, production runtime image build and real MP4 render/inspection.
+- Exact validated-head isolated Supabase workflow [#46292839965](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46292839965): **SUCCESS** — full empty-database migration replay, PostgreSQL 17.11 PKCE verifier cleanup/concurrency, two-user tenant RLS, scheduled upload lifecycle/recovery, privileged ACL assertions and DB lint.
 - Later commits `aca83060` and `5d160145` only reconcile documentation and PR metadata; they do not change app source, tests or migrations.
 
 ### Preview and Analytics
@@ -28,7 +28,7 @@ This section supersedes older status snapshots and historical notes below. Use `
 - Legacy consumed PKCE verifier cleanup and privileged live ACL follow-up remain gated. Supabase Free-plan leaked-password protection is unavailable; do not upgrade.
 
 ### Product and operational acceptance
-- Eight workspace views and four selectable layouts/themes are implemented. UI/runtime CI verifies navigation, browser interactions and desktop/mobile screenshots.
+- Eight workspace views, four independent structural layouts (A/B/C/D), and four independent visual themes (Spotify/Pinterest/RunwayML/Apple) are implemented. UI/runtime CI verifies navigation, theme/layout independence, browser interactions and desktop/mobile screenshots.
 - Schedule management and due-time upload execution are implemented and isolated-DB tested, including cancellation, concurrency, uncertain-outcome quarantine, recorded-provider-ID recovery and shared daily quota reservation. **Hosted worker execution remains disabled** and no actual YouTube upload was performed.
 - Live hosted acceptance remains pending for workspace preferences across devices, real discovery ingestion/topic persistence, hosted render/QA/review lifecycle, approved private test-channel upload, worker heartbeat/retry/recovery and scheduled provider execution.
 - Windows Docker/FFmpeg startup, local rendering, restart, backup and restore must be verified on the user's Windows host; this environment cannot execute commands on that device.
