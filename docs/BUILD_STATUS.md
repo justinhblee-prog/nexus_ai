@@ -1,9 +1,9 @@
 # NEXUS STUDIO PRO — Build Status
 
-Last reconciled: 2026-11-29 11:10 UTC  
+Last reconciled: 2026-11-29 12:20 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
-Current source head: `a2beedcc7f2d2abe7d443b5cc661458e2e0bb5ab`  
+Current source head: `55900f979dfd0dbe2feb71120e841cd219ee9eb6`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
 > Detailed tasks, dependencies, evidence and blockers are maintained in [DEVELOPMENT_WORK_LEDGER.md](DEVELOPMENT_WORK_LEDGER.md). This file is the current summary; older handover snapshots are historical.
@@ -81,3 +81,13 @@ Project: `lmdhgqfqvfyymfrovaty`, Seoul region, Free plan. No live mutation was m
 - YouTube upload remains private-only and requires human approval.
 - No paid APIs, infrastructure, plans, quota upgrades or paid restoration.
 - Do not equate CI fixtures, static HTML, or a READY Preview deployment with real provider, browser or device verification.
+
+
+## Superseding current-head and OAuth reconciliation — 2026-11-29 12:20 UTC
+
+- Current PR #11 head at this reconciliation: `55900f979dfd0dbe2feb71120e841cd219ee9eb6` (documentation/governance-only changes after the validated runtime head `b255beef1a0269f1104b0e3615c67cf36be7029b)).
+- The preceding runtime head `b255beef1a0269f1104b0e3615c67cf36be7029b` passed UI/runtime run [#46260668650](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46260668650) and isolated Supabase migration run [#46260668647](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46260668647). The governance-only head has new exact-head runs pending; do not call those runs passed until their own results are green.
+- Preview deployment `dpl_44ttT9rPYkmfKzrECvQp2yUkisQ5` is READY on the preceding runtime head. The new commits only change repository operating documentation and task evidence, not application runtime. Production remains untouched.
+- **Google OAuth consent/account authentication is complete.** Live evidence includes 1 YouTube connection, 1 active channel, 1 encrypted refresh credential, OAuth state creation (HTTP 204), state consumption (HTTP 200), encrypted credential persistence (HTTP 204), and later credential read (HTTP 200). Do not request another consent/authentication action unless Google explicitly requires reauthorization or a reproducible failure invalidates this evidence.
+- Remaining OAuth work is separated: actual provider refresh/revocation and Analytics snapshot retrieval remain unverified; PKCE verifier minimization remains a separate pending remediation.
+- Development completion lock is now documented in `AGENTS.md` and `docs/DEVELOPMENT_OPERATING_PROCESS.md`. See the ledger's OAUTH-003 and GOV-002 entries for acceptance and status.
