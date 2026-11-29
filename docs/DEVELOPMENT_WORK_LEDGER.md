@@ -1,9 +1,9 @@
 # NEXUS STUDIO PRO — Development Work Ledger
 
-Last reconciled: 2026-11-29 10:25 UTC
+Last reconciled: 2026-11-29 10:34 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Validated functional code head: `410db6b16a43a0fdc84b43634c6d80437af3b7b7`
+Validated functional code head: `bff6b0fee8dad2d20488a94a404dcc1dce59c7a5`
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -16,20 +16,20 @@ Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050
 - One live Shorts job remains `queued`; it has no rendered asset, provider upload ID, or job event. Hosted render/upload/trend workers remain disabled.
 - Live trend signals/scans, saved topics, and Analytics snapshots remain empty.
 - The source UI has eight workspace views and four selectable layouts. Exact-head Playwright covers all views, account inventory partial-failure isolation, preferences, job/topic creation, review approve/reject, Analytics refresh/failure recovery, scroll-to-top, desktop/mobile widths, and layout picker rendering.
-- Eight desktop view screenshots plus a 390px mobile Dashboard screenshot were captured in exact-head CI artifact #15306467908 and visually inspected. The screenshots use mocked workspace/provider data and a local static test server; they are not the user's hosted Preview or live browser.
+- Eight desktop view screenshots plus a 390px mobile Dashboard screenshot were captured in exact-head CI artifact #15306459353 and visually inspected. The screenshots use mocked workspace/provider data and a local static test server; they are not the user's hosted Preview or live browser.
 - Analytics now persists real provider metrics per workspace channel using the server-only Supabase admin client, checks exact provider channel identity, and reuses a channel-scoped snapshot for 12 hours unless explicit refresh is requested. This is verified at code/test level; no live provider refresh has been performed.
 - Stable Preview alias remains behind the latest source because Vercel's Free daily deployment quota returned HTTP 402. No upgrade or Production deployment was attempted.
 
 ## 2. Exact source, CI, and deployment evidence
 
 - PR #11 remains Draft / Open / Unmerged. Validated functional code head: `410db6b16a43a0fdc84b43634c6d80437af3b7b7`; subsequent documentation-only commits do not change this validated code head.
-- UI/runtime workflow [#46252062379](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379): **success** on the exact functional code head. Validate and render-integration jobs passed:
+- UI/runtime workflow [#46252741560](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379): **success** on the exact functional code head. Validate and render-integration jobs passed:
   - 427 Python regression tests.
   - Google Analytics runtime imports, Python 3.12, Docker Compose validation, Python compilation, browser JS syntax, and development governance guard.
   - Playwright passed all eight workspace views, four layouts, mobile width/navigation, account inventory partial-failure isolation, workspace preference persistence, Shorts job creation, Discovery topic persistence, approve/reject, explicit Analytics refresh, and Analytics failure recovery.
   - 8 desktop screenshots and 1 mobile Dashboard screenshot captured; artifact [#15306467908](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379/artifacts/15306467908) was visually inspected.
   - Production Docker image built; 2 container integration tests passed, including offline vertical MP4 render and inspection.
-- Supabase migration workflow [#46252062326](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326): **success** on the same exact functional code head; all 27 repository migrations replayed from an empty isolated database; privileged ACL assertions and schema lint passed. No live Supabase migration was applied.
+- Supabase migration workflow [#46252741601](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326): **success** on the same exact functional code head; all 27 repository migrations replayed from an empty isolated database; privileged ACL assertions and schema lint passed. No live Supabase migration was applied.
 - Worker lifecycle E2E remains fixture-backed: queued → render/QA → private asset → review_pending → explicit human approval → token refresh → private upload → published. It confirms no upload before approval and private visibility; it is not a live YouTube upload.
 - Analytics snapshot work ANA-002 changed `api_server.py`, `supabase_admin.py`, `tests/test_api_sessions.py`, and `tests/test_supabase_admin.py`. Exact-head tests cover membership denial before snapshot reads, channel identity matching, validated service-role snapshot writes, and 12-hour cache responses. Real Google refresh and persisted live metrics remain unverified.
 - Stable Preview alias [NEXUS Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/) maps to READY deployment `dpl_FtR8M9jdMEELmX8aXzuEBaPhhPYk`, commit `d360c3f9d8cb26dc10184e82043062abb2081714`; it is behind the validated code head. New Preview deployment request returned HTTP 402 `api-deployments-free-per-day`. Do not pay, upgrade, or deploy to Production to bypass.
