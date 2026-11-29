@@ -1,6 +1,15 @@
 # NEXUS STUDIO PRO — Build Status
 
-Last reconciled: 2026-11-30 — exact-head CI and live Analytics acceptance
+Last reconciled: 2026-11-30 — PKCE review closure and PostgreSQL 17 test hardening
+
+## Latest update — 2026-11-30 (PKCE review closure and PostgreSQL 17 assertion)
+
+- Current PR head at this reconciliation: `4576be83528fa51425a7f76362cdaf654b688ac9`. Application/browser-test baseline `123a593e6a9bf5de810e38d856b2ce65d2289d0a` passed UI/runtime workflow [#46291109023](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46291109023) (465 regression tests, desktop/mobile Playwright including four visual themes, Docker runtime image, real MP4 render) and isolated Supabase workflow [#46291108963](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46291108963) (full migration replay, PKCE concurrency, tenant RLS, schedule recovery, ACL checks, DB lint).
+- Resolved the outstanding PR #11 review thread on `consume_youtube_oauth_state`: migration `20261129140000_nexus_oauth_pkce_verifier_cleanup.sql` locks the eligible state row, copies the one-time verifier locally, clears the persisted verifier and marks the state consumed in the same transaction, and returns the verifier once. The isolated two-session integration test confirmed exactly one caller receives the verifier and the stored value is NULL.
+- Strengthened `supabase/operations/test_oauth_pkce_concurrent_consume.sh` with a PostgreSQL 17 version assertion because the review specifically cited PG17. This latest test-only change is awaiting its new exact-head CI run; do not call the new guard verified until that run passes.
+- Current PR #11 remains Draft/Open/Unmerged. Vercel Preview refresh remains blocked by the Free API deployment quota; the current browser alias still serves an older source than the four-theme changes. No upgrade, Production deploy, live DB migration, worker activation, upload, or OAuth re-consent.
+- Live Supabase remains 27/32 migrations. The PKCE cleanup migration is code/isolated-CI verified but is still not applied live; seven legacy consumed rows remain a separately approved live cleanup task.
+
 Repository: `justinhblee-prog/nexus_ai`
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`
 Latest fully validated PR test head: `8e163d560b42b5f3c939cc1bebb42712c48812ee` (test-only follow-up); latest application-source head: `0270608bb0cbd505543b6ef3c4b7e6586447c7c6`
