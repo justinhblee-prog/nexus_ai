@@ -3,7 +3,7 @@
 Last reconciled: 2026-11-29 12:20 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
-Latest validated application/runtime head: `22a4235c2e3e60030bb3e0cffbc0e338b039ffc9`  
+Latest validated application/runtime head: `9618eb6b0b0a34d879994531c9c5cf42514a8760`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
 > Detailed tasks, dependencies, evidence and blockers are maintained in [DEVELOPMENT_WORK_LEDGER.md](DEVELOPMENT_WORK_LEDGER.md). This file is the current summary; older handover snapshots are historical.
@@ -109,3 +109,13 @@ Project: `lmdhgqfqvfyymfrovaty`, Seoul region, Free plan. No live mutation was m
 - Added migration `20261129140000_nexus_oauth_pkce_verifier_cleanup.sql`: one-time OAuth state consumption now locks the row, returns the verifier from a local copy, and clears its persisted value in the same transaction. Previously consumed/expired verifier values are cleared by the migration.
 - The RPC remains service-role-only. Added static regression tests for concurrency-safe consume semantics and legacy cleanup.
 - Status: implementation awaiting isolated Supabase replay and exact-head CI. No live Supabase migration was applied. Production migration requires separate approval.
+
+
+## Analytics channel isolation and PKCE cleanup — 2026-11-29
+
+- Latest fully validated application head: `9618eb6b0b0a34d879994531c9c5cf42514a8760`.
+- Analytics now requires an active workspace channel whose provider channel ID and connection ID both match Google's verified account response before reporting or persisting metrics. Missing/mismatched mapping is `channel_mismatch`, not `connected`.
+- PKCE migration `20261129140000_nexus_oauth_pkce_verifier_cleanup.sql` locks the OAuth state row, returns verifier once from a local variable, clears stored verifier in the same transaction, and clears already-consumed/expired legacy verifier values. Runtime concurrent double-consume verification and live application remain pending.
+- Exact-head UI/runtime run [#46265080761](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46265080761) passed 434 Python tests, browser checks, 20 screenshots (artifact [#15311747077](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46265080761/artifacts/15311747077)), production runtime image, and offline MP4 render/inspection.
+- Exact-head isolated Supabase validation [#46265080724](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46265080724) passed migration replay from an empty DB, privileged ACL checks, and database lint. No live Supabase change was performed.
+- Live Analytics refresh and snapshot persistence are still unverified; the live DB previously showed zero saved snapshots. Google OAuth consent is already complete; no repeat consent was requested.
