@@ -79,16 +79,19 @@ class TikTokInboxUploadTests(unittest.TestCase):
         self.init.assert_not_called()
 
     def test_chunked_upload_tracks_exact_byte_ranges(self):
-        size = 5 * 1024 * 1024 + 9
-        self.video.write_bytes(b"x" * size)
+        size = 64 * 1024 * 1024 + 9
+        with open(self.video, "wb") as handle:
+            handle.truncate(size)
         self.put.side_effect = [Mock(status_code=206), Mock(status_code=201)]
+        chunk = 32 * 1024 * 1024
         result = upload_video_to_inbox(
             "access-token", str(self.video), granted_scopes=["video.upload"],
-            http_post=self.init, http_put=self.put, chunk_size=5 * 1024 * 1024,
+            http_post=self.init, http_put=self.put, chunk_size=chunk,
         )
         calls = self.put.call_args_list
-        self.assertEqual(calls[0].kwargs["headers"]["Content-Range"], f"bytes 0-{5*1024*1024-1}/{size}")
-        self.assertEqual(calls[1].kwargs["headers"]["Content-Range"], f"bytes {5*1024*1024}-{size-1}/{size}")
+        self.assertEqual(calls[0].kwargs["headers"]["Content-Range"], f"bytes 0-{chunk-1}/{size}")
+        self.assertEqual(calls[1].kwargs["headers"]["Content-Range"], f"bytes {chunk}-{size-1}/{size}")
+        self.assertEqual(len(calls[1].kwargs["data"]), chunk + 9)
         self.assertEqual(result["uploaded_bytes"], size)
 
     def test_invalid_chunk_size_is_rejected(self):
