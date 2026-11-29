@@ -68,3 +68,24 @@ If repository identity is unclear, inspect the connected Vercel Git source and G
 - Split broad tasks so completed outcomes remain `VERIFIED` while distinct unfinished outcomes remain `IMPLEMENTED_UNVERIFIED` or `BLOCKED`.
 - Record user-completed external actions (including Google OAuth consent) and corroborating provider evidence. Do not ask for repeat consent unless Google explicitly requires reauthorization or a reproducible failure proves it is necessary.
 - Before any user-facing status, reconcile the current PR head and exact-head CI with the ledger; supersede stale statements instead of copying them forward.
+
+
+## Ponytail development rules (upstream: DietrichGebert/ponytail, MIT)
+
+Apply Ponytail in **full** mode to every coding, debugging, refactoring, and review task in this repository. This is an instruction-layer integration for the existing local Ollama/Qwen workflow; do not install or invoke Claude Code or Codex.
+
+- Read the relevant implementation and trace callers, tests, fixtures, configuration, and exports before editing.
+- Prefer the smallest complete change that solves the requested behavior. Reuse existing project helpers, components, dependencies, conventions, and API contracts; avoid speculative abstractions and unnecessary dependencies.
+- Do not confuse minimal implementation with incomplete work: update all affected callers and tests, and preserve validation, error handling, security, accessibility, and data-loss safeguards.
+- For bug fixes, inspect all callers and fix the root cause at the shared source.
+- Add a focused regression test or assert-based check for non-trivial branches, loops, parsers, financial/security logic, or new scripts/apps.
+- Mark known shortcuts in code as shortcut: <the limit>, <when to upgrade>.
+- Before final reporting, review the diff for correctness, security, test coverage, unnecessary code, and compatibility. State what was not checked and remaining risks.
+- Never delete or weaken existing guardrails, tests, approval gates, tenant isolation, private-upload defaults, or user-requested functionality in the name of reducing code.
+
+### Parallel workstream boundaries
+
+- Core engine: real/provenance-backed trend ingestion and ranking; topic selection; script/voice/video/subtitle production; policy/copyright checks; approval-gated publishing and analytics feedback.
+- Frontend: continue independently; preserve the four selectable visual themes and four structural layouts, all workspace navigation, responsive behavior, accessibility, and existing user preferences. Connect to real API contracts; do not replace real data with fixtures in production paths.
+- Integration: define and test shared API contracts; avoid concurrent edits to the same files; integrate only through Draft PRs and exact-head CI.
+- Do not claim parallel agents are running unless an actual runner/agent dispatch is observable. The GitHub PR/CI workstreams are the source of truth.
