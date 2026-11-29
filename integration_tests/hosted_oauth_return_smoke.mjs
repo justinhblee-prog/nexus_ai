@@ -252,6 +252,14 @@ try {
   await page.locator("#card-style").selectOption("glass");
   await page.locator("#font-family").selectOption("system");
   await page.locator("#chart-style").selectOption("compact");
+  const settingsSaveState = await page.evaluate(() => ({
+    active: document.querySelector("#view-settings")?.classList.contains("active"),
+    hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
+    buttonText: document.querySelector("#save-settings")?.textContent
+  }));
+  if (!settingsSaveState.active || !settingsSaveState.hasHandler || !(await page.locator("#save-settings").isVisible())) {
+    throw new Error("Workspace settings save control is not active: " + JSON.stringify(settingsSaveState));
+  }
   const preferenceResponsePromise = page.waitForResponse(response =>
     response.url().includes("/preferences") && response.request().method() === "PUT"
   );
