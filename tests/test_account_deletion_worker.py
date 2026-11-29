@@ -142,6 +142,44 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         oauth.revoke_access_token.assert_called_once_with("fresh-access")
         admin.delete_credential.assert_called_once()
 
+    def test_tiktok_invalid_refresh_does_not_claim_revocation_or_delete_credential(self):
+        from tiktok_oauth import TikTokOAuthReauthRequired
+
+        admin = Mock()
+        admin.list_social_connections_for_workspaces.return_value = [{
+            "connection_id": "55555555-5555-4555-8555-555555555555",
+            "workspace_id": SOLE,
+            "provider": "tiktok",
+            "provider_account_id": "tiktok-open-id",
+            "status": "connected",
+        }]
+        admin.get_account_deletion_oauth_state.return_value = None
+        admin.set_account_deletion_oauth_state.return_value = "revocation_started"
+        admin.has_active_connection_outside_workspaces.return_value = False
+        admin.get_credential.return_value = {
+            "encrypted_refresh_token_hex": "ciphertext",
+            "encryption_key_version": "v1",
+        }
+        oauth = Mock()
+        oauth.refresh_access_token.side_effect = TikTokOAuthReauthRequired(
+            "TikTok refresh token requires reauthorization"
+        )
+
+        with self.assertRaises(AccountDeletionBlocked) as raised:
+            _cleanup_oauth(
+                admin, USER, [SOLE], oauth_config_factory=Mock(),
+                decrypt_token=Mock(return_value="old-refresh"),
+                tiktok_oauth_config_factory=Mock(return_value=oauth),
+            )
+
+        self.assertEqual(raised.exception.phase, "oauth_cleanup")
+        self.assertEqual(raised.exception.code, "tiktok_refresh_token_reauth_required")
+        admin.set_account_deletion_oauth_state.assert_called_once_with(
+            USER, hashlib.sha256(b"tiktok:tiktok-open-id").hexdigest(), "revocation_started"
+        )
+        admin.delete_credential.assert_not_called()
+        oauth.revoke_access_token.assert_not_called()
+
     def test_oauth_revocation_state_makes_retry_skip_completed_provider_call(self):
         admin = Mock()
         admin.list_social_connections_for_workspaces.return_value = [{
