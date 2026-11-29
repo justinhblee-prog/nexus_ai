@@ -277,6 +277,16 @@ class HostedJobCreateReq(BaseModel):
     class Config:
         extra = "forbid"
 
+class HostedProductionPlanReq(BaseModel):
+    platform_ids: list[str] = Field(min_length=1, max_length=20)
+    total_target: int = Field(default=30, ge=2, le=1000)
+    minimum_per_platform: int = Field(default=5, ge=1, le=100)
+    original_share: float = Field(default=0.5, gt=0, lt=1)
+
+    class Config:
+        extra = "forbid"
+
+
 
 def _hosted_rest_client(request: Request) -> SupabaseRestClient:
     token = getattr(request.state, "hosted_access_token", None)
@@ -1377,6 +1387,44 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
         if not rows:
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
         return {"job": rows[0]}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/production-plan")
+def hosted_production_plan(workspace_id: str, req: HostedProductionPlanReq, request: Request):
+    """Calculate a tenant-scoped hybrid production target without creating jobs."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
+        catalog = get_social_platform_catalog()
+        allowed = {item["id"]: item for item in catalog}
+        if len(set(req.platform_ids)) != len(req.platform_ids):
+            raise HTTPException(status_code=422, detail="platform_ids must be unique")
+        unknown = sorted(set(req.platform_ids) - set(allowed))
+        if unknown:
+            raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
+        from production_plan import build_daily_production_plan
+        plan = build_daily_production_plan(
+            req.platform_ids,
+            total_target=req.total_target,
+            minimum_per_site=req.minimum_per_platform,
+            original_share=req.original_share,
+        )
+        plan["platforms"] = [
+            {
+                "id": platform_id,
+                "label": allowed[platform_id]["label"],
+                "adapter_ready": allowed[platform_id]["adapter_ready"],
+                "connectable": allowed[platform_id]["connectable"],
+                "status": allowed[platform_id]["status"],
+                "planned_outputs": plan["site_targets"][platform_id],
+            }
+            for platform_id in req.platform_ids
+        ]
+        return plan
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
