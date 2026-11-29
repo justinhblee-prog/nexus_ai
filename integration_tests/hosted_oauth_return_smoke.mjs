@@ -57,6 +57,7 @@ await page.addInitScript(() => { window.name = "nexus-oauth-initiator"; });
 const pageErrors = [];
 const apiCalls = [];
 const apiRequests = [];
+const apiRequests = [];
 let failTopicQueue = false;
 let analyticsRefreshCalls = 0;
 let failAnalytics = false;
@@ -103,6 +104,7 @@ try {
     const url = new URL(request.url());
     const path = url.pathname;
     apiCalls.push(path);
+    apiRequests.push({ method: request.method(), path });
     apiRequests.push({ method: request.method(), path });
     const json = value => route.fulfill({
       status: 200,
@@ -257,7 +259,9 @@ try {
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
-    buttonText: document.querySelector("#save-settings")?.textContent
+    buttonText: document.querySelector("#save-settings")?.textContent,
+    disabled: document.querySelector("#save-settings")?.disabled,
+    handler: String(document.querySelector("#save-settings")?.onclick || "")
   }));
   if (!settingsSaveState.active || !settingsSaveState.hasHandler || !(await page.locator("#save-settings").isVisible())) {
     throw new Error("Workspace settings save control is not active: " + JSON.stringify(settingsSaveState));
