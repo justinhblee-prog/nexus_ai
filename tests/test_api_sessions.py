@@ -366,16 +366,19 @@ class SignedSessionTests(unittest.TestCase):
         )
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.return_value = [{"role": "owner"}]
-            client_type.return_value.insert.return_value = [{"job_id": "job-1", "privacy_status": "private"}]
+            client_type.return_value.rpc.return_value = {"job_id": "job-1", "privacy_status": "private"}
             result = self.api.hosted_create_job(
                 "wsp_11111111-1111-4111-8111-111111111111", payload, request
             )
-        inserted = client_type.return_value.insert.call_args.args[1]
-        self.assertEqual(inserted["created_by"], "11111111-1111-4111-8111-111111111111")
-        self.assertNotIn("owner_id", inserted)
-        self.assertNotIn("approval_status", inserted)
-        self.assertNotIn("privacy_status", inserted)
-        self.assertNotIn("stage", inserted)
+        rpc_name, rpc_payload = client_type.return_value.rpc.call_args.args
+        self.assertEqual(rpc_name, "create_hosted_shorts_job")
+        self.assertEqual(rpc_payload["p_workspace_id"], "wsp_11111111-1111-4111-8111-111111111111")
+        self.assertEqual(rpc_payload["p_channel_id"], "22222222-2222-4222-8222-222222222222")
+        self.assertEqual(rpc_payload["p_topic"], "New topic")
+        self.assertEqual(rpc_payload["p_title"], "Draft title")
+        self.assertEqual(rpc_payload["p_script"], "Draft script")
+        self.assertIsNone(rpc_payload["p_platform_ids"])
+        client_type.return_value.insert.assert_not_called()
         self.assertEqual(result["job"]["privacy_status"], "private")
 
     def test_hosted_trends_are_public_signals_scoped_to_verified_workspace_membership(self):
