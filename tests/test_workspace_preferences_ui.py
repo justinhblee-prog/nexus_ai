@@ -81,6 +81,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
             self.assertIn(value, self.html)
         self.assertIn("settings.accent=themeAccentMap[next]", self.html)
         self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent)", self.html)
+        self.assertIn("--on-accent:#121212", self.html)
+        self.assertIn("--on-accent:#ffffff", self.html)
+        self.assertIn("#trends{display:block;columns:2", self.html)
 
     def test_theme_picker_is_responsive_and_accessible(self):
         self.assertIn('aria-pressed="false"', self.html)
