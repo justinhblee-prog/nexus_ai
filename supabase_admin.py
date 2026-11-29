@@ -246,7 +246,7 @@ class SupabaseAdminRestClient:
             prefer="return=representation",
         ) or []
 
-    def claim_next_due_scheduled_shorts_job(self, worker_id, lease_seconds=600, max_attempts=2, daily_limit=3):
+    def claim_next_due_scheduled_shorts_job(self, worker_id, lease_seconds=600, max_attempts=2, daily_limit=30):
         self.rpc("quarantine_expired_shorts_uploads", {})
         rows = self.rpc("claim_next_due_scheduled_shorts_job", {
             "p_worker_id": worker_id,
@@ -256,7 +256,7 @@ class SupabaseAdminRestClient:
         }) or []
         return rows[0] if rows else None
 
-    def claim_next_approved_shorts_job(self, worker_id, lease_seconds=600, max_attempts=2, daily_limit=3):
+    def claim_next_approved_shorts_job(self, worker_id, lease_seconds=600, max_attempts=2, daily_limit=30):
         # Expired leases without a persisted provider ID are ambiguous: YouTube
         # may have accepted the upload before the worker lost its response.
         # Quarantine those jobs before claiming more work to prevent duplicates.
