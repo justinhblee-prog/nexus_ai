@@ -360,6 +360,13 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
             localStorage.setItem("nexus-layout:" + activeWorkspaceId, result.settings.layout);
             localStorage.setItem("nexus-accent:" + activeWorkspaceId, result.settings.accent);
           } catch (_) {}
+        } else {
+          let localLayout = "intelligence", localAccent = "#4d8dff";
+          try {
+            localLayout = localStorage.getItem("nexus-layout:" + activeWorkspaceId) || localStorage.getItem("nexus-layout") || localLayout;
+            localAccent = localStorage.getItem("nexus-accent:" + activeWorkspaceId) || localStorage.getItem("nexus-accent") || localAccent;
+          } catch (_) {}
+          applyStudioAppearance(localLayout, localAccent, false);
         }
       } catch (_) {
         // The account shell remains usable when the additive preference migration is not installed.
