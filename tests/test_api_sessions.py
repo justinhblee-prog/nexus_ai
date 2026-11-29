@@ -1082,5 +1082,52 @@ class SignedSessionTests(unittest.TestCase):
 
 
 
+    def test_hosted_analytics_reads_recent_workspace_scoped_snapshot_without_provider_refresh(self):
+        workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        channel_id = "22222222-2222-4222-8222-222222222222"
+        connection_id = "33333333-3333-4333-8333-333333333333"
+        request = self._request("/api/hosted/workspaces/" + workspace_id + "/analytics")
+        request.state.hosted_user = {"user_id": "11111111-1111-4111-8111-111111111111"}
+        request.state.hosted_access_token = "verified-user-token"
+        metrics = {
+            "views": 120, "watch_minutes": 34.5, "average_view_duration_seconds": 17.25,
+            "likes": 8, "comments": 2, "shares": 1, "subscribers_gained": 3,
+            "subscribers_lost": 1, "subscriber_count": 900,
+            "period_start": "2026-10-01", "period_end": "2026-10-28",
+        }
+        client = Mock()
+        def select(table, params):
+            if table == "workspace_members":
+                return [{"role": "owner"}]
+            if table == "youtube_connections":
+                return [{"connection_id": connection_id, "display_name": "NEXUS YouTube", "status": "connected", "scopes": []}]
+            if table == "shorts_channels":
+                self.assertEqual(params["workspace_id"], "eq." + workspace_id)
+                return [{
+                    "channel_id": channel_id, "connection_id": connection_id,
+                    "provider_channel_id": "UC_TEST", "display_name": "NEXUS Test Channel",
+                }]
+            if table == "shorts_analytics_snapshots":
+                self.assertEqual(params["workspace_id"], "eq." + workspace_id)
+                self.assertEqual(params["channel_id"], "in.(" + channel_id + ")")
+                self.assertEqual(params["period"], "eq.month")
+                return [{
+                    "channel_id": channel_id, "metrics": metrics,
+                    "fetched_at": "2026-11-29T08:00:00+00:00",
+                }]
+            raise AssertionError("Unexpected table read: " + table)
+        client.select.side_effect = select
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "SupabaseAdminRestClient") as admin_factory:
+            result = self.api.hosted_workspace_analytics(workspace_id, request, refresh=False)
+        self.assertEqual(result["status"], "connected")
+        self.assertEqual(result["views"], 120)
+        self.assertEqual(result["watch_minutes"], 34.5)
+        self.assertEqual(result["engagement_rate"], 9.166666666666666)
+        self.assertEqual(result["subscriber_count"], 900)
+        self.assertEqual(result["channels"][0]["channel_id"], channel_id)
+        self.assertEqual(result["source"], "YouTube Analytics API · saved snapshot")
+        admin_factory.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
