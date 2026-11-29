@@ -52,6 +52,25 @@ def build_platform_metadata(platform_id: str, *, title: str, description: str = 
     }
 
 
+def validate_platform_variant(path: str, platform_id: str, validator):
+    """Apply common codec/audio/duration QA with the selected platform's dimensions."""
+    if platform_id not in PROFILES:
+        raise ValueError("unsupported platform_id")
+    result = validator(path)
+    metadata = result.get("metadata") or {}
+    profile = PROFILES[platform_id]
+    dimensions_ok = metadata.get("width") == profile.width and metadata.get("height") == profile.height
+    checks = result.setdefault("checks", {})
+    checks.pop("vertical_1080x1920", None)
+    checks["platform_dimensions"] = dimensions_ok
+    errors = [error for error in result.get("errors", []) if error != "vertical_1080x1920"]
+    if not dimensions_ok and "platform_dimensions" not in errors:
+        errors.append("platform_dimensions")
+    result["errors"] = errors
+    result["ok"] = not errors
+    return result
+
+
 def render_platform_variant(source_path: str, output_path: str, platform_id: str,
                             *, ffmpeg_bin: str | None = None,
                             timeout: int = 900) -> dict:
