@@ -49,7 +49,7 @@ def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_se
 
 def _process_platform_variant(admin, job, variant, creator_id, validator):
     """Render, QA, and persist one private derivative without affecting sibling variants."""
-    from platform_adaptation import render_platform_variant
+    from platform_adaptation import build_platform_metadata, render_platform_variant
 
     job_id = str(job["job_id"])
     workspace_id = str(job["workspace_id"])
@@ -84,8 +84,14 @@ def _process_platform_variant(admin, job, variant, creator_id, validator):
             if not assets or not assets[0].get("asset_id"):
                 raise SupabaseAdminError("Platform variant asset metadata could not be saved")
             asset_created = True
+            platform_metadata = build_platform_metadata(
+                platform_id,
+                title=job.get("_generated_title") or job.get("title") or job.get("topic") or "NEXUS",
+                description=job.get("_generated_script") or job.get("script") or "",
+            )
             metadata = {
                 "platform_id": platform_id,
+                "content": platform_metadata,
                 "width": rendered["width"],
                 "height": rendered["height"],
                 "video_codec": rendered["video_codec"],
@@ -227,6 +233,8 @@ def process_one_job(
         # Variants are independently rendered and persisted. A single derivative
         # failure is recorded on that variant and does not discard successful siblings.
         job["_master_video_path"] = video_path
+        job["_generated_title"] = str(title)[:200]
+        job["_generated_script"] = str(script)[:12000]
         for variant in admin.list_job_platform_variants(job_id, workspace_id):
             if lost_event.is_set():
                 raise LeaseLostError("worker lease was lost during platform adaptation")
