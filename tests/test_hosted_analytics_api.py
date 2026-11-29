@@ -42,6 +42,16 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn('"status": "channel_mismatch"', route)
         self.assertNotIn('if channel_rows and not matched_channels:', route)
 
+    def test_rotated_google_refresh_tokens_are_reencrypted_and_persisted(self):
+        start = self.api.index('def hosted_workspace_analytics(')
+        end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
+        route = self.api[start:end]
+        self.assertIn('rotated_refresh_token = credentials.refresh_token', route)
+        self.assertIn('if rotated_refresh_token and rotated_refresh_token != refresh_token:', route)
+        self.assertIn('encrypted_refresh = encrypt_refresh_token(rotated_refresh_token)', route)
+        self.assertIn('admin.upsert_credential(', route)
+        self.assertIn('credentials.expiry.isoformat() if credentials.expiry else None', route)
+
     def test_analytics_reports_snapshot_persistence_failures_as_partial(self):
         start = self.api.index('def hosted_workspace_analytics(')
         end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
