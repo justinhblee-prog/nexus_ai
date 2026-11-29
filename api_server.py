@@ -1213,6 +1213,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                         "status": "channel_mismatch",
                     })
                     continue
+                snapshot_persisted = True
                 for channel in matched_channels:
                     try:
                         admin.save_analytics_snapshot(
@@ -1222,6 +1223,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                             period="month",
                         )
                     except Exception as snapshot_exc:
+                        snapshot_persisted = False
                         logger.warning(
                             "Hosted Analytics snapshot persistence failed (%s)",
                             type(snapshot_exc).__name__,
@@ -1237,6 +1239,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     "display_name": connection.get("display_name") or "YouTube",
                     "status": "connected",
                     "channel_id": matched_channels[0]["channel_id"] if matched_channels else None,
+                    "snapshot_persisted": snapshot_persisted,
                     **{key: value for key, value in metric.items() if key not in {"period_start", "period_end"}},
                 })
             except RefreshError as exc:
@@ -1281,6 +1284,10 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
 
         connected_count = sum(1 for item in channel_results if item["status"] == "connected")
         failed_count = len(channel_results) - connected_count
+        snapshot_persistence_failed = any(
+            item.get("status") == "connected" and item.get("snapshot_persisted") is False
+            for item in channel_results
+        )
         if not connected_count:
             status = ("scope_required" if any(x["status"] == "scope_required" for x in channel_results) else "reauth_required" if any(x["status"] == "reauth_required" for x in channel_results) else "error")
             return {
@@ -1295,7 +1302,8 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
             }
         engagement = (totals["likes"] + totals["comments"] + totals["shares"]) / total_views * 100 if total_views else 0.0
         return {
-            "status": "partial" if failed_count else "connected",
+            "status": "partial" if failed_count or snapshot_persistence_failed else "connected",
+            "snapshot_persistence": "partial" if snapshot_persistence_failed else "saved",
             "period_days": 28,
             "period_start": start_text,
             "period_end": end_text,
@@ -1306,7 +1314,10 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
             "source": "YouTube Analytics API",
             "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "channels": channel_results,
-            "note": "실제 YouTube Analytics API의 최근 완료된 28일 데이터입니다. 예상치나 샘플 수치는 포함하지 않습니다.",
+            "note": (
+                "실제 YouTube Analytics API의 최근 완료된 28일 데이터입니다. 예상치나 샘플 수치는 포함하지 않습니다."
+                + (" 일부 Analytics 스냅샷 저장에 실패해 최신 수치는 이번 응답에만 표시됩니다." if snapshot_persistence_failed else "")
+            ),
         }
     except HTTPException:
         raise
