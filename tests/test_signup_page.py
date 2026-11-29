@@ -237,5 +237,21 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("NEXUS 로그인 세션이 복원되지 않았습니다.", self.html)
         self.assertIn('showMessage(', self.html)
 
+    def test_workspace_settings_exposes_account_channels_themes_and_layouts(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        self.assertIn('id="view-settings"', workspace)
+        self.assertIn("Workspace Settings", workspace)
+        self.assertIn("계정 및 채널 관리", workspace)
+        self.assertIn("data-open-account-management", workspace)
+        self.assertIn('id="social-platforms"', workspace)
+        self.assertIn('id="connections"', workspace)
+        self.assertIn('id="social-channels"', workspace)
+        self.assertIn('id="visual-theme-options"', workspace)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('data-visual-theme="' + theme + '"', workspace)
+        for layout in ("intelligence", "creator", "global", "operations"):
+            self.assertIn('data-layout-choice="' + layout + '"', workspace)
+
+
 if __name__ == "__main__":
     unittest.main()
