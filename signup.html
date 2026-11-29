@@ -293,13 +293,13 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       document.getElementById("studio-accent").value = safeAccent;
       if (persist) {
         try {
-          localStorage.setItem("nexus-studio-layout", safeLayout);
-          localStorage.setItem("nexus-studio-accent", safeAccent);
+          localStorage.setItem("nexus-layout", safeLayout);
+          localStorage.setItem("nexus-accent", safeAccent);
         } catch (_) {}
       }
     }
-    const savedLayout = (() => { try { return localStorage.getItem("nexus-studio-layout"); } catch (_) { return null; } })();
-    const savedAccent = (() => { try { return localStorage.getItem("nexus-studio-accent"); } catch (_) { return null; } })();
+    const savedLayout = (() => { try { return localStorage.getItem("nexus-layout"); } catch (_) { return null; } })();
+    const savedAccent = (() => { try { return localStorage.getItem("nexus-accent"); } catch (_) { return null; } })();
     applyStudioAppearance(savedLayout || "intelligence", savedAccent || "#4d8dff", false);
     document.getElementById("studio-layout").addEventListener("change", event => {
       applyStudioAppearance(event.currentTarget.value, document.getElementById("studio-accent").value);
