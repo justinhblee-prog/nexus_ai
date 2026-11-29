@@ -12,6 +12,10 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("http://localhost:8503", html)
         self.assertIn("Authorization:'Bearer '+session.access_token", html)
         self.assertIn("Local Ollama", html)
+        self.assertIn("독창 원본", html)
+        self.assertIn("창작적 재편집", html)
+        self.assertIn("총 플랫폼 산출물", html)
+        self.assertIn("adaptationCount=Math.max(0,outputCount-masterCount)", html)
         self.assertIn("게시 전 최종 승인은 유지됩니다", html)
 
 
