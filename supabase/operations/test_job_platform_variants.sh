@@ -54,7 +54,7 @@ job_id="$("${psql_base[@]}" --command "
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', '$youtube_channel', 'Variant inventory integration test',
     'Variant title', 'Variant script', ARRAY['youtube','tiktok']::text[],
-    '{"tiktok":"ja-JP"}'::jsonb
+    jsonb_build_object('tiktok','ja-JP')
   )->>'job_id';
   COMMIT;
 ")"
@@ -93,7 +93,7 @@ if "${psql_base[@]}" --command "
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', '$youtube_channel', 'Mismatched locale attempt',
-    '', '', ARRAY['youtube']::text[], '{"tiktok":"ja-JP"}'::jsonb
+    '', '', ARRAY['youtube']::text[], jsonb_build_object('tiktok','ja-JP')
   );
   COMMIT;
 " >/dev/null 2>&1; then
@@ -107,7 +107,7 @@ if "${psql_base[@]}" --command "
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', '$youtube_channel', 'Invalid locale syntax attempt',
-    '', '', ARRAY['youtube']::text[], '{"youtube":"not a locale"}'::jsonb
+    '', '', ARRAY['youtube']::text[], jsonb_build_object('youtube','not a locale')
   );
   COMMIT;
 " >/dev/null 2>&1; then
