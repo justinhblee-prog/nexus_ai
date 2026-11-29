@@ -108,3 +108,12 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - The latest real provider result contains views/likes/comments/shares/watch minutes = 0 and subscriber count = 3. These are provider-returned values, not test fixtures.
 - This verifies the authenticated provider refresh and durable snapshot write. The route's non-refresh GET path selects matching snapshots fetched within 12 hours, but the authenticated browser's cache-read/render result has not yet been independently confirmed.
 - No OAuth re-consent, schema migration, worker activation, upload, merge, main write, paid plan, or Production deployment was performed. PR #11 remains Draft/Open/Unmerged.
+
+## Discovery trend-to-topic save correction — 2026-11-30
+
+- Fixed the Discovery “주제 저장” request to send the API/database-supported `trend_radar` source enum (previous UI value `trend-radar` was rejected by request validation).
+- Added a browser contract regression test. Validated application/test head: `9425590cdf60751ec4b2e32ae4713d18a8fa1d97`.
+- UI/runtime workflow [#46289980220](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289980220): **SUCCESS** — 461 Python regression tests, Playwright browser interactions, desktop/mobile checks, Docker runtime image, and real MP4 render/inspection.
+- Isolated Supabase workflow [#46289980237](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289980237): **SUCCESS** — empty-database migration replay, PKCE concurrency, tenant RLS isolation, scheduled-upload lifecycle/recovery, privileged ACL assertions, and DB lint.
+- Discovery/trend persistence, topic queue, and workspace preferences API/UI were reviewed against their migrations. No other actionable defect was confirmed in this pass.
+- Live Supabase remains unchanged; hosted workers remain disabled; no upload, Production deployment, merge, main write, force-push, OAuth re-consent, or paid service occurred. PR #11 remains Draft/Open/Unmerged.
