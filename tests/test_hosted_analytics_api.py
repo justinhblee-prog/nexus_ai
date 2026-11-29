@@ -34,6 +34,14 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertNotIn("youtube.upload", route)
         self.assertNotIn("refresh_token\": refresh_token", route)
 
+    def test_analytics_never_reports_metrics_without_workspace_channel_match(self):
+        start = self.api.index('def hosted_workspace_analytics(')
+        end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
+        route = self.api[start:end]
+        self.assertIn('if not matched_channels:', route)
+        self.assertIn('"status": "channel_mismatch"', route)
+        self.assertNotIn('if channel_rows and not matched_channels:', route)
+
     def test_metrics_are_real_and_unavailable_values_are_null(self):
         start = self.api.index('def hosted_workspace_analytics(')
         end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
