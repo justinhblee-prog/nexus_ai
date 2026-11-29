@@ -37,6 +37,15 @@ def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_se
             return
 
 
+def _configured_daily_limit(raw_value=None):
+    """Read the internal capacity setting without overriding provider quotas."""
+    value = os.getenv("NEXUS_HOSTED_UPLOAD_DAILY_LIMIT", str(DEFAULT_DAILY_LIMIT)) if raw_value is None else raw_value
+    try:
+        return max(1, min(MAX_DAILY_LIMIT, int(value)))
+    except (TypeError, ValueError):
+        return DEFAULT_DAILY_LIMIT
+
+
 def process_one_upload(
     admin,
     worker_id,
@@ -186,10 +195,10 @@ def run_worker():
     worker_id = os.getenv("NEXUS_HOSTED_UPLOAD_WORKER_ID", "").strip() or f"{socket.gethostname()}-upload-{os.getpid()}"
     try:
         poll_seconds = max(5, min(120, int(os.getenv("NEXUS_HOSTED_UPLOAD_POLL_SECONDS", "15"))))
-        daily_limit = max(1, min(MAX_DAILY_LIMIT, int(os.getenv("NEXUS_HOSTED_UPLOAD_DAILY_LIMIT", str(DEFAULT_DAILY_LIMIT)))))
         max_attempts = max(1, min(3, int(os.getenv("NEXUS_HOSTED_UPLOAD_MAX_ATTEMPTS", "2"))))
     except ValueError:
-        poll_seconds, daily_limit, max_attempts = 15, DEFAULT_DAILY_LIMIT, 2
+        poll_seconds, max_attempts = 15, 2
+    daily_limit = _configured_daily_limit()
     logger.info("Hosted private YouTube upload worker started (daily cap=%s).", daily_limit)
     while True:
         try:
