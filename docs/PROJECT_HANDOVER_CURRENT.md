@@ -9,18 +9,19 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 
 ## Authoritative whole-system audit — 2026-11-29
 
-This section supersedes older status snapshots below where branch heads, CI, Preview deployments, migration counts, account counts, or OAuth state differ. The detailed task register is `docs/DEVELOPMENT_WORK_LEDGER.md`; release summary is `docs/BUILD_STATUS.md`. Functional source baseline: `b67ab589fe6a8e648eabb449d0409725fc5ed3de`.
+This section supersedes older status snapshots below where branch heads, CI, Preview deployments, migration counts, account counts, or OAuth state differ. Detailed task status is in `docs/DEVELOPMENT_WORK_LEDGER.md`; release summary is `docs/BUILD_STATUS.md`. Functional source baseline: `482655ef37fdeccc5ae662a8837cba4fb34b500f`.
 
 ### Source and CI
-- PR #11 remains Draft/Open/Unmerged. Functional code baseline: `b67ab589fe6a8e648eabb449d0409725fc5ed3de`.
-- Exact-head UI/runtime CI [46248446926](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46248446926) passed: 422 Python tests; Google runtime imports; Docker Compose; Python compilation; browser JS validation; all eight views; four layouts; desktop/mobile responsiveness; account partial-failure recovery; preference persistence; job/topic creation; approve/reject; Analytics refresh/failure recovery; Docker image build; offline MP4 render/inspection.
-- Exact-head isolated Supabase migration CI [46248446923](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46248446923) passed all 27 migrations, privileged ACL assertions, and schema lint. No live DB changes were made.
-- CI generated eight desktop view screenshots and one mobile Dashboard screenshot. Artifact [#15304569369](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46248446926) expires 2026-12-06. Screenshots were downloaded and visually inspected; they use fixture data and a local static server, not the user's live hosted browser.
-- Visual review found two real UI defects: missing CSS made A/B/C/D layout choice cards overlap, and mobile brand/navigation wrapped. Both were fixed and exact-head desktop/mobile assertions passed.
-- Test review found two test-harness bugs: Playwright `Request.method` was compared as a property rather than called, and Node-side counters were read through browser `page.waitForFunction`. Both were corrected; exact-head tests now confirm preferences, create/topic requests, and review approve/reject API responses.
-- Stable Preview alias currently maps to READY deployment `dpl_FtR8M9jdMEELmX8aXzuEBaPhhPYk`, commit `d360c3f9d8cb26dc10184e82043062abb2081714`. Latest functional source is not deployed. Vercel Free daily quota returned HTTP 402 `api-deployments-free-per-day`; do not upgrade or pay to bypass. No Production deployment.
-- The previous deployed Analytics route logged `ModuleNotFoundError: No module named 'google'`. Source dependency manifests now include `google-auth`, `google-auth-oauthlib`, and `google-api-python-client`; exact-source CI import smoke passed. Real authenticated Analytics refresh on the latest hosted Preview remains unverified.
-- Current source browser tests use mocked provider/session/data. They are not proof of real Google consent, actual user data, or the user's current hosted browser.
+- PR #11 remains Draft/Open/Unmerged; functional source baseline is `482655ef37fdeccc5ae662a8837cba4fb34b500f`.
+- Exact-head UI/runtime CI [46249385112](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46249385112) passed: 423 Python tests; Python 3.12 Google dependency imports; Docker Compose validation; Python compilation; browser JS validation; all eight views; four layouts; mobile 4×2 navigation with all eight links visible; no horizontal overflow; preference persistence; account partial-failure recovery; Shorts job/topic creation; review approve/reject; Analytics refresh/failure recovery; Docker image build; offline MP4 render/inspection.
+- A mocked worker lifecycle E2E test now covers queued → render/QA → private asset → review_pending → explicit human approval → token refresh → private upload → published. It verifies no upload before approval and private visibility. This is not a live YouTube upload.
+- Eight desktop screenshots and one mobile Dashboard screenshot were generated and visually inspected. Artifact [#15304314616](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46249385112) expires 2026-12-06. Screenshots use mocked fixture data and a local static server, not the user's live hosted browser.
+- Visual inspection found and fixed the missing layout-choice CSS, duplicate Settings layout selector, mobile brand wrapping, and clipped mobile navigation. The current mobile nav displays all eight sections in a 4×2 grid.
+- The Playwright test harness bugs around `Request.method()`, Node/browser variable context, and stale review fixtures were corrected. Exact-head browser tests now verify the intended API requests rather than only checking static elements.
+- The migration workflow for this exact source commit was cancelled by Actions concurrency before producing a result. No migration files changed since [46248446923](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46248446923), which passed all 27 migrations, privileged ACL assertions, and schema lint in an isolated database. A fresh exact-head migration workflow is triggered by the current documentation reconciliation commit. No live DB change was made.
+- Stable Preview alias still maps to READY deployment `dpl_FtR8M9jdMEELmX8aXzuEBaPhhPYk`, commit `d360c3f9d8cb26dc10184e82043062abb2081714`. Latest source is not deployed. Vercel Free daily quota returned HTTP 402 `api-deployments-free-per-day`; do not upgrade or pay to bypass. No Production deployment.
+- Previous deployed Analytics route logged `ModuleNotFoundError: No module named 'google'`. Source manifests now include `google-auth`, `google-auth-oauthlib`, and `google-api-python-client`; exact-source CI import smoke passed. Real authenticated Analytics refresh on the latest hosted Preview remains unverified.
+- Current browser tests use mocked provider/session/data. They are not proof of real Google consent, real user data, or the user's current hosted browser.
 
 ### Live Supabase — read-only
 - Migration ledger: **27/27**.
@@ -33,15 +34,15 @@ This section supersedes older status snapshots below where branch heads, CI, Pre
 - ACL: `storage.objects` has 4 direct anon grants and 0 anon policies. Read-only default ACL inspection found 40 anon privilege entries across public/storage/graphql schemas. Secure DBA access and separate approval are required before changes. Supabase Auth leaked-password protection remains disabled on the Free plan.
 
 ### Product readiness and incomplete work
-- Workspace source UI has eight views: Dashboard, Discovery, AI Content Studio, Review, Publishing, Analytics, Operations, Settings. Four layouts and appearance preferences are implemented; source UI interactions and desktop/mobile layout tests pass.
-- Account management remains inside authenticated Settings and uses tenant-scoped platform/connection/channel APIs. Fixture-driven tests cover partial API failure; actual hosted display still needs Preview acceptance.
-- Discovery and topic queue APIs/workers exist, but live trend signals/scans and saved topics are all zero; trend worker is disabled.
-- The one live Shorts job remains queued without rendered output. Render worker is disabled. Render/QA unit/integration code passes CI, but hosted job-to-review lifecycle is not complete.
+- Workspace source UI has eight views: Dashboard, Discovery, AI Content Studio, Review, Publishing, Analytics, Operations, Settings. Four layout themes and workspace appearance preferences are implemented; mocked desktop/mobile UI and interactions pass.
+- Settings manages YouTube/TikTok platform state, connections, and channels inside the authenticated workspace. Partial API failures do not hide healthy platform/channel data; actual hosted screen acceptance remains pending.
+- Discovery/topic queue APIs and worker code exist, but live trend signals/scans and saved topics are zero; trend worker is disabled.
+- The one live Shorts job remains queued without rendered output. Worker lifecycle is now covered by a mocked E2E test, but the hosted render worker is disabled; no live job-to-review lifecycle has been run.
 - Review approve/reject and private upload code exists. No live rendered review or approved private upload has been exercised. YouTube upload remains private-only and human-approved.
 - Scheduled publishing is not implemented: live `shorts_jobs` has no schedule timestamp/state columns and there is no scheduling API/queue/provider lifecycle.
 - Analytics UI refresh and failure recovery are tested; real refresh-token renewal and metrics retrieval remain unverified.
 - Multi-user cross-tenant authenticated E2E, Windows local runtime/recovery, and actual hosted Preview visual acceptance remain pending.
-- PR #12 remains untouched; its base SHA is older than the current PR #11 line. Do not rebase or modify it without a separate instruction.
+- PR #12 remains untouched; its base SHA is older than current PR #11. Do not rebase or modify it without a separate instruction.
 - TikTok/Meta/LinkedIn provider registration and app review remain deferred by user request.
 
 ### Non-negotiable safety
