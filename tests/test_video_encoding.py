@@ -65,8 +65,10 @@ class VideoEncodingTests(unittest.TestCase):
     def test_uses_moviepy_bundled_ffmpeg_when_system_ffmpeg_is_not_on_path(self):
         fake_ffmpeg = Mock(return_value="bundled-ffmpeg")
         fake_module = SimpleNamespace(get_ffmpeg_exe=fake_ffmpeg)
-        with patch("video_encoding.shutil.which", return_value=None), \\
-             patch.dict(sys.modules, {"imageio_ffmpeg": fake_module}):
+        with (
+            patch("video_encoding.shutil.which", return_value=None),
+            patch.dict(sys.modules, {"imageio_ffmpeg": fake_module}),
+        ):
             result = select_video_encoder(
                 "auto", runner=runner_for(" V..... h264_nvenc NVIDIA NVENC encoder")
             )
