@@ -833,8 +833,10 @@ class SupabaseAdminRestClient:
 
     def update_job_platform_variants_status(self, job_id, workspace_id, from_status, to_status):
         """Synchronize derivative review state after an owner/admin parent-job decision."""
-        allowed = {"queued", "rendering", "review_pending", "failed", "approved", "rejected"}
-        if from_status not in allowed or to_status not in allowed:
+        if (from_status, to_status) not in {
+            ("review_pending", "approved"),
+            ("review_pending", "rejected"),
+        }:
             raise ValueError("Platform variant status transition is invalid")
         return self._call(
             "PATCH",
