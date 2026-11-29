@@ -1,7 +1,10 @@
 import unittest
 from unittest.mock import Mock
 
-from hosted_upload_worker import DEFAULT_MAX_ATTEMPTS, process_one_upload
+from hosted_upload_worker import (
+    DEFAULT_DAILY_LIMIT, DEFAULT_MAX_ATTEMPTS, MAX_DAILY_LIMIT,
+    _configured_daily_limit, process_one_upload,
+)
 from youtube_oauth import GoogleOAuthReauthRequired
 
 
@@ -21,6 +24,25 @@ JOB = {
 
 
 class HostedUploadWorkerTests(unittest.TestCase):
+    def test_daily_capacity_is_configurable_above_legacy_three_upload_cap(self):
+        self.assertEqual(DEFAULT_DAILY_LIMIT, 30)
+        self.assertEqual(_configured_daily_limit("12"), 12)
+        self.assertEqual(_configured_daily_limit("30"), 30)
+        self.assertEqual(_configured_daily_limit(str(MAX_DAILY_LIMIT + 1)), MAX_DAILY_LIMIT)
+        self.assertEqual(_configured_daily_limit("invalid"), DEFAULT_DAILY_LIMIT)
+
+    def test_configured_daily_capacity_is_forwarded_to_both_claim_queues(self):
+        admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
+        admin.claim_next_approved_shorts_job.return_value = None
+        self.assertFalse(process_one_upload(admin, "upload-worker", daily_limit=17))
+        admin.claim_next_due_scheduled_shorts_job.assert_called_once_with(
+            "upload-worker", 600, DEFAULT_MAX_ATTEMPTS, 17
+        )
+        admin.claim_next_approved_shorts_job.assert_called_once_with(
+            "upload-worker", 600, DEFAULT_MAX_ATTEMPTS, 17
+        )
+
     def test_approved_job_uploads_private_to_exactly_connected_channel(self):
         admin = Mock()
         admin.claim_next_due_scheduled_shorts_job.return_value = None
