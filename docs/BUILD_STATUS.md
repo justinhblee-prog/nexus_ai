@@ -324,3 +324,14 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Exact code/test head `89c97d179f28c58c6213c24a5098a69b62fad16b`: UI/runtime [#46313264710](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46313264710) **SUCCESS** — Docker Compose validation, Python regression suite, Playwright browser interactions, production Docker image, and real MP4 render/inspection.
 - Isolated Supabase [#46313264719](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46313264719) **SUCCESS** — full migration replay, PKCE concurrency, workspace RLS isolation, atomic batch/variant RPC checks, scheduled-upload recovery, privileged ACL checks, and database lint.
 - These are CI/isolated-environment results only. The user's Windows API/Ollama connectivity, generation quality/latency, hosted worker execution, and actual 30-output daily throughput remain unverified. No live migration, worker activation, upload/publishing, Production deployment, paid service, or merge was performed. PR #11 remains Draft/Open/Unmerged.
+
+
+### Exact-head parallel completion — 2026-11-30
+
+- Code/test head: `3008c3b2d336a2d6df209a7870dda9919e3c1715`.
+- UI/runtime [#46318678911](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46318678911) **SUCCESS** — 551 regression tests, Python compile, Docker Compose, browser JS syntax, Playwright, desktop/mobile screenshots, production Docker build, real MP4 render/inspection.
+- Supabase [#46318678914](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46318678914) **SUCCESS** — all 37 migrations replayed from empty local DB; PKCE concurrency; two-user RLS; canonical original/adaptation variant RPC; scheduled upload lifecycle/recovery; privileged ACL; DB lint.
+- Upload internal cap 3/day removed; defaults 30/day and configurable; original/adaptation ratio dynamic; creative platform variants now require a local Ollama rewrite and lineage; local-only procedural visuals are topic/scene-specific; paid AI is opt-in only.
+- Vercel Preview for this exact head is READY and returns HTTP 200.
+- Live Supabase remains 27/37 migrations applied (10 pending). No live migration, worker activation, upload/publishing, Production deployment, paid service, or merge. PR #11 remains Draft/Open/Unmerged.
+- Still unverified: Windows host/Ollama/GPU sustained throughput, 30 distinct eligible outputs/day, and actual provider publishing. Platform publishing adapters beyond YouTube remain incomplete; TikTok needs `video.publish` approval, and Meta/LinkedIn require their permissions/app reviews and adapters.
