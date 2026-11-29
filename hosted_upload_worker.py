@@ -19,6 +19,8 @@ from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, GoogleOAuthReauth
 logger = logging.getLogger("nexus.hosted_upload_worker")
 DEFAULT_LEASE_SECONDS = 600
 DEFAULT_MAX_ATTEMPTS = 2
+DEFAULT_DAILY_LIMIT = 30
+MAX_DAILY_LIMIT = 10000
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 
 
@@ -42,7 +44,7 @@ def process_one_upload(
     decrypt_token=decrypt_refresh_token,
     lease_seconds=DEFAULT_LEASE_SECONDS,
     max_attempts=DEFAULT_MAX_ATTEMPTS,
-    daily_limit=3,
+    daily_limit=DEFAULT_DAILY_LIMIT,
 ):
     # Scheduled jobs are claimed only by the database function that enforces due time.
     # The immediate queue explicitly excludes every job with a schedule record.
@@ -184,10 +186,10 @@ def run_worker():
     worker_id = os.getenv("NEXUS_HOSTED_UPLOAD_WORKER_ID", "").strip() or f"{socket.gethostname()}-upload-{os.getpid()}"
     try:
         poll_seconds = max(5, min(120, int(os.getenv("NEXUS_HOSTED_UPLOAD_POLL_SECONDS", "15"))))
-        daily_limit = max(1, min(3, int(os.getenv("NEXUS_HOSTED_UPLOAD_DAILY_LIMIT", "3"))))
+        daily_limit = max(1, min(MAX_DAILY_LIMIT, int(os.getenv("NEXUS_HOSTED_UPLOAD_DAILY_LIMIT", str(DEFAULT_DAILY_LIMIT)))))
         max_attempts = max(1, min(3, int(os.getenv("NEXUS_HOSTED_UPLOAD_MAX_ATTEMPTS", "2"))))
     except ValueError:
-        poll_seconds, daily_limit, max_attempts = 15, 3, 2
+        poll_seconds, daily_limit, max_attempts = 15, DEFAULT_DAILY_LIMIT, 2
     logger.info("Hosted private YouTube upload worker started (daily cap=%s).", daily_limit)
     while True:
         try:
