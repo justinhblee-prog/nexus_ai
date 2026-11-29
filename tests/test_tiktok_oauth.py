@@ -78,5 +78,19 @@ class TikTokOAuthTests(unittest.TestCase):
             TikTokOAuthConfig.from_env(ENV).refresh_access_token("expired", http_post=http)
 
 
+    def test_video_upload_scope_is_opt_in_and_not_requested_by_default(self):
+        default_url = TikTokOAuthConfig.from_env(ENV).authorization_url("state")
+        self.assertEqual(parse_qs(urlparse(default_url).query)["scope"], ["user.info.basic"])
+        enabled = TikTokOAuthConfig.from_env({
+            **ENV,
+            "NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED": "true",
+        })
+        enabled_url = enabled.authorization_url("state")
+        self.assertEqual(
+            parse_qs(urlparse(enabled_url).query)["scope"],
+            ["user.info.basic,video.upload"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
