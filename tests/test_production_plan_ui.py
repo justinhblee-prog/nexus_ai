@@ -19,6 +19,9 @@ class ProductionPlanUiTests(unittest.TestCase):
         self.assertIn("platform_ids", html)
         self.assertIn("/platform-variants", html)
         self.assertIn("data-platform-variants", html)
+        self.assertIn('id="target-locale"', html)
+        self.assertIn("platform_locales", html)
+        self.assertIn("localization_status", html)
         self.assertIn("비공개 서명 미리보기", html)
         self.assertIn("활성 채널 중복", html)
 
