@@ -1064,9 +1064,11 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 headers = [item.get("name") for item in report.get("columnHeaders", [])]
                 row = (report.get("rows") or [[]])[0]
                 values = dict(zip(headers, row))
-                stats_response = youtube.channels().list(part="statistics", mine=True).execute()
+                stats_response = youtube.channels().list(part="id,statistics", mine=True).execute()
                 stats_items = stats_response.get("items") or []
-                stats = (stats_items[0].get("statistics") or {}) if stats_items else {}
+                stats_item = stats_items[0] if stats_items else {}
+                stats = stats_item.get("statistics") or {}
+                provider_channel_id = str(stats_item.get("id") or "")
                 metric = {
                     "views": int(float(values.get("views") or 0)),
                     "watch_minutes": float(values.get("estimatedMinutesWatched") or 0),
@@ -1077,7 +1079,40 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     "subscribers_gained": int(float(values.get("subscribersGained") or 0)),
                     "subscribers_lost": int(float(values.get("subscribersLost") or 0)),
                     "subscriber_count": None if stats.get("hiddenSubscriberCount", False) else int(stats.get("subscriberCount") or 0),
+                    "period_start": start_text,
+                    "period_end": end_text,
                 }
+                channel_rows = client.select("shorts_channels", {
+                    "select": "channel_id,provider_channel_id,display_name",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "connection_id": f"eq.{connection_id}",
+                    "platform": "eq.youtube",
+                    "is_active": "eq.true",
+                }) or []
+                matched_channels = [
+                    item for item in channel_rows
+                    if item.get("provider_channel_id") == provider_channel_id
+                ]
+                if channel_rows and not matched_channels:
+                    channel_results.append({
+                        "connection_id": connection_id,
+                        "display_name": connection.get("display_name") or "YouTube",
+                        "status": "channel_mismatch",
+                    })
+                    continue
+                for channel in matched_channels:
+                    try:
+                        admin.save_analytics_snapshot(
+                            workspace_id,
+                            str(channel["channel_id"]),
+                            metric,
+                            period="month",
+                        )
+                    except Exception as snapshot_exc:
+                        logger.warning(
+                            "Hosted Analytics snapshot persistence failed (%s)",
+                            type(snapshot_exc).__name__,
+                        )
                 for key in totals:
                     totals[key] += metric[key]
                 weighted_duration += metric["average_view_duration_seconds"] * metric["views"]
@@ -1088,7 +1123,8 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     "connection_id": connection_id,
                     "display_name": connection.get("display_name") or "YouTube",
                     "status": "connected",
-                    **metric,
+                    "channel_id": matched_channels[0]["channel_id"] if matched_channels else None,
+                    **{key: value for key, value in metric.items() if key not in {"period_start", "period_end"}},
                 })
             except Exception as exc:
                 logger.warning("Hosted YouTube Analytics query failed (%s)", type(exc).__name__)
