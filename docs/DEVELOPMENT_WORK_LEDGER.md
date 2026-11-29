@@ -538,3 +538,13 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - UI/runtime workflow [#46305394104](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46305394104) **SUCCESS** on code head `6cb9074`: 509 Python regression tests, compile, browser JavaScript syntax, Playwright browser interactions, production Docker image, and 3 real FFmpeg media integration tests passed. The only subsequent change to reach `d6335bf` corrected SQL JSON fixture quoting in the isolated DB test script.
 - Supabase workflow [#46305586431](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46305586431) is running for exact head `d6335bf`. A prior attempt failed because JSON double quotes were stripped by the shell in the SQL test fixture; the fixture now uses `jsonb_build_object` and is being revalidated. Do not mark exact-head Supabase validation complete until it finishes.
 - No live Supabase migration, worker activation, public upload, publishing, Production deployment, paid service, merge, main write, force-push, or history rewrite. Vercel Preview remains blocked by the Free build-rate limit. PR #11 remains Draft/Open/Unmerged.
+
+
+
+## 2026-11-30 — Atomic platform review
+
+- Replaced the two-step parent-job approval/rejection plus service-role variant status sync with authenticated RPC `review_hosted_shorts_job`.
+- The SQL function locks the job row, checks workspace owner/admin membership, rejects stale/invalid decisions, and updates the parent and all pending platform variants in one transaction.
+- API routes use the verified user JWT and a strict RPC allowlist. Added API, allowlist, migration-contract, and isolated PostgreSQL integration coverage.
+- Code/test head: `9c58ad79a4237c1febc8b6ee27d0ad092c09a950`. Exact-head UI/runtime and Supabase workflows are running; status is pending until both finish.
+- Safety unchanged: no live DB migration, worker activation, public upload/publishing, production deploy, paid service, merge, or main-branch write. PR #11 stays Draft/Open/Unmerged.
