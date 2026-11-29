@@ -11,6 +11,7 @@ class JobPlatformVariantMigrationTests(unittest.TestCase):
         self.assertIn("FOREIGN KEY (workspace_id, job_id)", sql)
         self.assertIn("FOREIGN KEY (workspace_id, target_channel_id)", sql)
         self.assertIn("ALTER TABLE public.shorts_job_platform_variants ENABLE ROW LEVEL SECURITY", sql)
+        self.assertIn("REVOKE ALL ON TABLE public.shorts_job_platform_variants FROM PUBLIC, anon, authenticated", sql)
         self.assertIn("private.has_workspace_role(workspace_id", sql)
         self.assertIn("SECURITY DEFINER", sql)
         self.assertIn("public.create_hosted_shorts_job", sql)
