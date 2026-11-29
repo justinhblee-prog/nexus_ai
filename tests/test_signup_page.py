@@ -207,7 +207,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
 
     def test_authenticated_signup_gateway_redirects_to_main_workspace_unless_manage_mode(self):
         self.assertIn('new URLSearchParams(window.location.search).get("manage") !== "1"', self.html)
-        self.assertIn('window.location.replace("/")', self.html)
+        self.assertIn('window.location.replace(query ? "/?" + query : "/")', self.html)
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('href="/signup?manage=1"', workspace)
 
