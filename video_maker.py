@@ -7,6 +7,7 @@ from script_templates import fallback_script, normalize_script_payload, split_ma
 from gtts import gTTS
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
+from video_encoding import write_video_with_fallback
 
 VOICE_PROFILES = {
     "Future Leak": ("ko-KR-InJoonNeural", "+12%", "+2Hz"),
