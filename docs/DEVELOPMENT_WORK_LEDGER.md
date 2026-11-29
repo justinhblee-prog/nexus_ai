@@ -1,9 +1,9 @@
 # NEXUS STUDIO PRO — Development Work Ledger
 
-Last reconciled: 2026-11-29 23:20 KST
+Last reconciled: 2026-11-30 15:00 KST
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Latest fully validated application/test head: `aa5bd9302c0eb67db281df28fde9a6c77e92ad31`
+Latest previously validated application/test head: `f4f4d0ba418d5713eb91e04b8aa9839baf3cf96a`; current scheduled-worker integration-test head `6221fa8c2186340fafa8d086492fd88d5e18ff0b` awaits exact-head CI
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -97,7 +97,7 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | PIPE-E2E-001 | Render → human approval → private upload worker lifecycle | VERIFIED | Exact-head #46252062379 passes mocked stateful lifecycle; upload worker is not eligible before explicit approval and final visibility remains private |
 | REV-001 | Human review/approve/reject/audit | IMPLEMENTED_UNVERIFIED | UI approve/reject and worker lifecycle are fixture-tested in #46252062379; no live rendered review item or job event exists |
 | PUB-001 | Approved private YouTube upload | IMPLEMENTED_UNVERIFIED | Mocked end-to-end private upload and ambiguity quarantine tests pass in #46252062379; worker disabled, no provider video ID or live upload |
-| PUB-002 | Scheduled publishing | NOT_STARTED | UI explicitly labels scheduled posting as pending; scheduling API/queue/provider lifecycle not implemented |
+| PUB-002 | Scheduled publishing and due-time worker integration | IMPLEMENTED_UNVERIFIED | Schedule API/UI and SQL due-time claim/lease integration are implemented. Immediate queue excludes all schedule history; due queue enforces approval/private/channel/connection and not-before checks. New isolated PostgreSQL tests for concurrency, cancellation, quarantine and persisted provider-ID recovery are wired into CI; exact-head result pending. Worker remains disabled and live provider execution is not accepted |
 | ANA-001 | Real YouTube Analytics provider refresh | IMPLEMENTED_UNVERIFIED | One real connection and encrypted refresh credential exist; provider token refresh, metric retrieval, and persistence from the real Google account remain unverified |
 | ANA-002 | Analytics snapshot persistence and 12-hour workspace cache | VERIFIED | Exact-head #46252062379: tenant/channel validation, service-role snapshot insert, non-member denial, cached response, provider-channel identity check, and explicit refresh UI flow are covered by unit/Playwright tests; live snapshot table remains empty until a real refresh is run |
 | OPS-001 | Worker health, retries, observability and recovery | IMPLEMENTED_UNVERIFIED | Operational UI/API foundations exist; live workers are disabled and runtime end-to-end behavior is not verified |
@@ -327,3 +327,13 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Exact-head isolated Supabase workflow [#46270561730](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46270561730): SUCCESS. Empty-database migration replay and schema lint passed, including the approved/private schedule migration.
 - Schedule management UI and API are now implemented and CI-verified. Due-time publisher/worker execution, lease/claim, retry/idempotency, provider upload, and live hosted acceptance remain unimplemented or unverified. No automatic upload is enabled.
 - No live Supabase mutation, worker activation, YouTube upload, merge, main-branch write, force-push, paid service, or Production deployment occurred.
+
+
+### Scheduled upload worker integration tests — 2026-11-30 15:00 KST
+
+- Previously validated source head: `f4f4d0ba418d5713eb91e04b8aa9839baf3cf96a`; UI/runtime [#46271736062](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46271736062) and isolated Supabase [#46271736124](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46271736124) passed on that source.
+- Added `supabase/operations/test_due_scheduled_upload_claims.sh`, then wired it into `.github/workflows/supabase-local-migrations.yml`. Current test-harness head before this ledger update: `6221fa8c2186340fafa8d086492fd88d5e18ff0b`; exact-head Supabase CI is pending.
+- The isolated PostgreSQL test creates one synthetic user/workspace and four synthetic approved/private jobs. It asserts not-before timing, one concurrent claimant under an overlapping row lock, cancellation exclusion from both due and immediate queues, quarantine of expired leases without a provider ID, and recovery of an expired lease with a persisted provider ID without a second provider upload.
+- The DB schedule execution status follows job transitions through the existing trigger. Ambiguous outcomes without a durable provider video ID become terminal failed/quarantined; a durable provider ID is reclaimed only to finalize the same video.
+- These tests do not activate a worker or call YouTube. All test identities are synthetic and cascade-cleaned. Live Supabase remains read-only; PR #11 remains Draft/Open/Unmerged; no merge, main write, force push, Production deployment, paid plan, or provider upload occurred.
+- Status: `PUB-002 = IMPLEMENTED_UNVERIFIED` until the new exact-head PostgreSQL integration test passes. Live authenticated provider execution and operational activation remain separate approval gates.
