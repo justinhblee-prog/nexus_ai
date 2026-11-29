@@ -100,7 +100,8 @@ BEGIN
      OR EXISTS (
        SELECT 1
        FROM jsonb_each_text(p_platform_locales) AS selected(platform_id, locale_code)
-       WHERE NOT (selected.platform_id = ANY(v_platform_ids))
+       WHERE selected.locale_code IS NULL
+          OR NOT (selected.platform_id = ANY(v_platform_ids))
           OR length(btrim(selected.locale_code)) NOT BETWEEN 2 AND 32
      ) THEN
     RAISE EXCEPTION 'platform locale selection is invalid' USING ERRCODE = '22023';
