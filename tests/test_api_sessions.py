@@ -47,6 +47,53 @@ class SignedSessionTests(unittest.TestCase):
             response = self.api.serve_home()
         self.assertEqual(response.path, "index.html")
 
+    def test_hosted_ui_redirects_unique_preview_host_to_canonical_origin(self):
+        async def next_response(_request):
+            return Response(status_code=204)
+
+        with patch.dict(os.environ, {
+            "NEXUS_HOSTED_AUTH_ENABLED": "true",
+            "NEXUS_HOSTED_APP_URL": "https://nexus-stable.vercel.app",
+        }):
+            response = asyncio.run(self.api.enforce_local_origin_and_session(
+                self._request(
+                    "/signup", host="nexus-unique.vercel.app", scheme="https",
+                    query_string=b"youtube=connected",
+                ),
+                next_response,
+            ))
+            canonical_response = asyncio.run(self.api.enforce_local_origin_and_session(
+                self._request("/signup", host="nexus-stable.vercel.app", scheme="https"),
+                next_response,
+            ))
+            callback_response = asyncio.run(self.api.enforce_local_origin_and_session(
+                self._request("/api/hosted/youtube/callback", host="nexus-unique.vercel.app", scheme="https"),
+                next_response,
+            ))
+
+        self.assertEqual(response.status_code, 307)
+        self.assertEqual(
+            response.headers["location"],
+            "https://nexus-stable.vercel.app/signup?youtube=connected",
+        )
+        self.assertEqual(canonical_response.status_code, 204)
+        self.assertEqual(callback_response.status_code, 204)
+
+    def test_hosted_ui_does_not_redirect_to_invalid_or_non_https_canonical_origin(self):
+        async def next_response(_request):
+            return Response(status_code=204)
+
+        for canonical in ("http://nexus-stable.vercel.app", "https://nexus-stable.vercel.app/path"):
+            with patch.dict(os.environ, {
+                "NEXUS_HOSTED_AUTH_ENABLED": "true",
+                "NEXUS_HOSTED_APP_URL": canonical,
+            }):
+                response = asyncio.run(self.api.enforce_local_origin_and_session(
+                    self._request("/signup", host="nexus-unique.vercel.app", scheme="https"),
+                    next_response,
+                ))
+                self.assertEqual(response.status_code, 204)
+
     def test_signed_cookie_round_trip_and_expiry(self):
         now = 1_800_000_000
         cookie = self.api.create_session_cookie(now=now)
@@ -60,7 +107,7 @@ class SignedSessionTests(unittest.TestCase):
         self.assertFalse(self.api.verify_session_cookie("not-a-session", now=now))
         self.assertFalse(self.api.verify_session_cookie(None, now=now))
 
-    def _request(self, path, method='GET', cookie=None, origin=None, authorization=None):
+    def _request(self, path, method='GET', cookie=None, origin=None, authorization=None, host='testserver', scheme='http', query_string=b''):
         headers = []
         if cookie:
             headers.append((b'cookie', f'nexus_session={cookie}'.encode('ascii')))
@@ -70,8 +117,8 @@ class SignedSessionTests(unittest.TestCase):
             headers.append((b'authorization', authorization.encode('ascii')))
         scope = {
             'type': 'http', 'asgi': {'version': '3.0'}, 'http_version': '1.1',
-            'method': method, 'scheme': 'http', 'path': path, 'raw_path': path.encode('ascii'),
-            'query_string': b'', 'headers': headers, 'server': ('testserver', 80),
+            'method': method, 'scheme': scheme, 'path': path, 'raw_path': path.encode('ascii'),
+            'query_string': query_string, 'headers': headers, 'server': (host, 443 if scheme == 'https' else 80),
             'client': ('127.0.0.1', 12345),
         }
         return Request(scope)
