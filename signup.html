@@ -1273,6 +1273,9 @@
         }
       });
       await loadSession();
+      if (new URLSearchParams(window.location.search).get("reason") === "session") {
+        showMessage("NEXUS 로그인 세션이 복원되지 않았습니다. 다시 로그인해 주세요.", "info");
+      }
       if (new URLSearchParams(window.location.search).get("reset") === "1") {
         passwordForm.classList.remove("hidden");
         signupForm.classList.add("hidden");
