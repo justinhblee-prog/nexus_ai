@@ -76,6 +76,25 @@ class SupabaseRestClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.rpc("delete_auth_user", {"p_user_id": "any"})
 
+    def test_atomic_hosted_job_rpc_is_allowlisted_and_uses_verified_user_jwt(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"job_id": "job-1"}
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        result = client.rpc("create_hosted_shorts_job", {
+            "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+            "p_channel_id": "22222222-2222-4222-8222-222222222222",
+            "p_topic": "topic",
+            "p_title": "",
+            "p_script": "",
+            "p_platform_ids": ["youtube"],
+        })
+        self.assertEqual(result["job_id"], "job-1")
+        self.assertTrue(http.call_args.args[1].endswith("/rest/v1/rpc/create_hosted_shorts_job"))
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+        self.assertEqual(http.call_args.kwargs["json"]["p_platform_ids"], ["youtube"])
+
     def test_network_errors_become_safe_gateway_errors(self):
         http = Mock(side_effect=requests.Timeout("private connection details"))
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
