@@ -459,3 +459,14 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - The browser suite confirms four distinct visual theme palettes and mobile selection, while the existing A/B/C/D layout compositions remain independently selectable.
 - Vercel Preview deployment creation was blocked by the Free API deployment quota (more than 100 deployments; retry after 24 hours). Existing branch Preview remains on prior deployment source `2b337ab6`; latest theme changes are validated in GitHub CI but are not yet served by the Preview URL.
 - No paid plan/upgrade, Production deployment, live database mutation, or merge was attempted. Keep PR #11 Draft/Open/Unmerged.
+
+
+## Hybrid content production capacity and platform variant foundation — 2026-11-30
+
+- User confirmed the 30/day target is a hybrid: independently original content plus platform-specific re-edited derivatives. Do not interpret this as 30 fully unique master videos or 30 copies of one master.
+- Added a pure daily planner with configurable original share, default 30/day, minimum 5 per selected platform, balanced distribution, and automatic expansion when the platform minimum exceeds 30.
+- Added a workspace-member-verified plan API and Dashboard control. This endpoint is intentionally read-only with respect to jobs and publishing.
+- Added a local FFmpeg derivative module with per-platform output profiles, metadata envelope, and isolated batch failures. Unit tests cover profile selection, overwrite protection, unavailable FFmpeg, and failure isolation.
+- Exact tested source head: \`60156268157b99e57161117473cc164075e98d01\`. UI/runtime CI [46301954330](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46301954330) passed 484 Python tests, browser validation, Docker build, and existing MP4 render integration. Isolated Supabase CI [46301954301](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46301954301) passed migration replay, PKCE race, RLS, scheduled-upload lifecycle, privileged ACL, and DB lint.
+- Not yet complete: platform variants are not wired into the hosted worker's job execution or review preview inventory; real FFmpeg derivative MP4 integration test is pending; platform-specific editorial/localization transformations need implementation; no 30/day benchmark has been run on the Windows GPU host. Do not claim production throughput.
+- No new live migration was applied. Hosted workers remain disabled, final approval remains mandatory, and no upload or Production deployment occurred. PR #11 stays Draft/Open/Unmerged.
