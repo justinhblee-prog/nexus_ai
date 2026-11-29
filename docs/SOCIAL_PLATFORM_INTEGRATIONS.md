@@ -33,7 +33,7 @@ The provider catalogue must never mark a provider connectable unless its server-
 4. Keep the client secret in Vercel's encrypted environment-variable store. Never commit it or paste it into chat.
 5. Test with an owner/admin account. The NEXUS UI should change TikTok from “운영자 설정 필요” to “연결 가능”; then the owner/admin can add more than one TikTok account to the same workspace.
 
-TikTok OAuth initially requests only `user.info.basic` for account identity. It does not request or imply publishing permission. Before enabling TikTok publishing, implement the Content Posting API flow, obtain the required `video.publish` scope and provider approval, and keep the NEXUS human approval gate before every publish operation.
+TikTok OAuth requests only `user.info.basic` by default. The optional `NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED=true` flag adds the `video.upload` scope only after the NEXUS developer app has Content Posting API approval. The inbox adapter uploads a video into the creator inbox and does not publish publicly; the creator must finish the post in TikTok. Direct Post remains disabled and requires separate `video.publish` approval, a dedicated adapter, and the NEXUS human approval gate.
 
 ## Customer experience
 
