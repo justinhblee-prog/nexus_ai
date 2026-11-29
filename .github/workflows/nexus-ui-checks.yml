@@ -55,6 +55,7 @@ jobs:
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           node integration_tests/ui_smoke.mjs
+          node integration_tests/hosted_oauth_return_smoke.mjs
 
   render-integration:
     runs-on: ubuntu-latest
