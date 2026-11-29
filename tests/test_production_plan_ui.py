@@ -12,6 +12,16 @@ class ProductionPlanUiTests(unittest.TestCase):
         self.assertIn("/production-plan", html)
         self.assertIn("PLAN ONLY", html)
 
+    def test_studio_can_select_platform_targets_and_review_derivative_previews(self):
+        html = Path("workspace.html").read_text(encoding="utf-8")
+        self.assertIn('id="platform-targets"', html)
+        self.assertIn("data-target-platform", html)
+        self.assertIn("platform_ids", html)
+        self.assertIn("/platform-variants", html)
+        self.assertIn("data-platform-variants", html)
+        self.assertIn("비공개 서명 미리보기", html)
+        self.assertIn("활성 채널 중복", html)
+
     def test_planner_does_not_submit_jobs_or_publish_content(self):
         html = Path("workspace.html").read_text(encoding="utf-8")
         start = html.index("$('production-plan-form').onsubmit")
