@@ -514,6 +514,15 @@ This entry supersedes older workflow-status statements above. The current PR hea
   - Python compile, browser JavaScript syntax, Playwright desktop/mobile interaction checks passed.
   - Docker production image build and all 3 real media integration tests passed, including the new FFmpeg/ffprobe LinkedIn 1080×1350 derivative and profile-aware QA.
 - Isolated Supabase workflow [#46303845588](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303845588): **SUCCESS** on source head `887906aaac4d26d057e397e81a1a44bce291e349`. It replayed all repository migrations from an empty database and passed PKCE concurrency, workspace RLS, the new atomic platform-variant RPC/direct-write-denial test, scheduled-upload recovery, privileged ACL checks, and DB lint. The only code/test change between that source head and `74bb7c3` is a unit-test assertion updating the expected REST RPC allowlist string.
-- A second isolated Supabase workflow [#46303920955](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303920955) was started for exact head `74bb7c3` and remains in progress at local Supabase stack startup; do not mark exact-head Supabase verification complete until it finishes.
+- The exact-head isolated Supabase workflow [#46303920955](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303920955) also **SUCCESS** on `74bb7c3`: empty-database migration replay, PKCE concurrency, workspace RLS, atomic platform-variant RPC/direct-write denial, scheduled-upload lifecycle/recovery, privileged ACL checks, and DB lint all passed.
 - Vercel continues to report the Free build/deployment rate limit. No new Preview deployment was created.
 - The platform-variant migration remains repository-only and has not been applied to live Supabase. Hosted workers remain disabled. PR #11 remains Draft/Open/Unmerged.
+
+
+### Final exact-head CI result — 2026-11-30
+
+- Code/test head `74bb7c33f6c87c1085a1e6f58d5cebf53fa23594`: UI/runtime [#46303920943](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303920943) **SUCCESS** and isolated Supabase [#46303920955](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303920955) **SUCCESS**.
+- UI/runtime: 500 Python regression tests, compile checks, browser JavaScript syntax, Playwright interactions, production Docker image, and 3 real media integration tests all passed.
+- Supabase: empty database replay of all migrations, PKCE concurrency, two-user workspace RLS, platform-variant atomic RPC + direct-write denial, scheduled-upload recovery, privileged ACL validation, and DB lint all passed.
+- This confirms the new variant schema/RPC and real FFmpeg LinkedIn derivative path in isolated CI only. No live Supabase migration was applied and no worker was activated.
+- Vercel remains blocked by the Free deployment/build quota. PR #11 remains Draft/Open/Unmerged.
