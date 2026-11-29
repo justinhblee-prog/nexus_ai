@@ -54,7 +54,15 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('detail.textContent = region + item.topic', self.html)
         self.assertIn('rel = "noopener noreferrer"', self.html)
         self.assertIn('useTopic.textContent = "큐에 저장"', self.html)
-        self.assertIn('await loadWorkspaceTrends()', self.html)
+        self.assertIn('loadWorkspaceTrends()', self.html)
+        self.assertIn('Promise.allSettled([', self.html)
+
+    def test_dashboard_metrics_load_independently_of_secondary_workspace_panels(self):
+        self.assertIn("const panelLoads = await Promise.allSettled([", self.html)
+        self.assertIn("loadWorkspaceOverview(),", self.html)
+        self.assertIn("loadWorkspaceMembers(),", self.html)
+        self.assertIn("loadJobs(),", self.html)
+        self.assertIn("const failedPanels = panelLoads.filter(result => result.status === \"rejected\")", self.html)
 
     def test_saved_topic_queue_is_scoped_to_user_and_workspace_with_deduplication(self):
         self.assertIn('id="saved-topic-queue"', self.html)
