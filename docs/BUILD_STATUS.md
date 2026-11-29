@@ -1,31 +1,28 @@
 # NEXUS STUDIO PRO — Build Status
 
-Last reconciled: 2026-11-29 10:34 UTC  
+Last reconciled: 2026-11-29 10:50 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
-Validated functional code head: `bff6b0fee8dad2d20488a94a404dcc1dce59c7a5`  
+Current source head: `59d199c6eb3a8703a38bcf19f67521365b4c0ad1`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
 > Detailed tasks, dependencies, evidence and blockers are maintained in [DEVELOPMENT_WORK_LEDGER.md](DEVELOPMENT_WORK_LEDGER.md). This file is the current summary; older handover snapshots are historical.
 
 ## Exact-head CI and visual evidence
 
-- [NEXUS UI/runtime CI #46252741560](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379) passed on the exact validated code head:
-  - 427 Python tests passed.
-  - Google Analytics runtime dependency imports, Python compilation, browser JavaScript syntax, Docker Compose validation and governance guard passed.
-  - Playwright passed all eight workspace views, four layout themes, mobile-width checks, navigation scroll-to-top, partial social-account inventory failure isolation, workspace preference persistence, job creation, topic persistence, approve/reject, explicit Analytics refresh and failure recovery.
-  - Production Docker image built and offline vertical MP4 render/inspection passed (2 integration tests).
-- [Supabase migration CI #46252741601](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326) passed on the same exact code head: all 27 migrations replayed from an empty isolated database; privileged ACL assertions and schema lint passed. No live database migration was applied.
-- Screenshot artifact [15306459353](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379/artifacts/15306467908) contains 8 desktop workspace screenshots and a 390px mobile dashboard screenshot. These were downloaded and visually inspected. The layouts are coherent and no obvious horizontal overflow is visible; fixture-backed empty states are expected. They are not screenshots of the user's authenticated hosted browser.
-- PR #11 remains Draft/Open/Unmerged. PR #12 remains untouched and Draft/Open/Unmerged.
-
-## Preview deployment — blocked by Free quota
-
-- Stable Preview alias: [NEXUS Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/).
-- Latest observed READY deployment: `dpl_FtR8M9jdMEELmX8aXzuEBaPhhPYk`, commit `d360c3f9d8cb26dc10184e82043062abb2081714`; it is behind the validated code head.
-- A new Preview deployment for current source was rejected with HTTP 402 `api-deployments-free-per-day`. Do not pay, upgrade, or deploy to Production to bypass the quota.
-- The previous deployed Analytics route logged `ModuleNotFoundError: No module named 'google'`. The source dependency manifest now includes `google-auth`, `google-auth-oauthlib`, and `google-api-python-client`; exact-head runtime imports pass. Real authenticated Analytics refresh on the updated Preview remains unverified until Preview deployment is available.
-- Static HTML fetch and CI fixture screenshots are not proof of the live user's current browser screen or real provider interactions.
+- Current source head: `59d199c6eb3a8703a38bcf19f67521365b4c0ad1`; PR #11 remains Draft/Open/Unmerged and PR #12 remains untouched.
+- Exact-head UI/runtime run [#46253762435](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46253762435):
+  - Python regression test step passed, including the new workspace-membership denial matrix.
+  - Production Docker image and offline MP4 render/inspection passed.
+  - Playwright installation was still running at last check; browser flow and screenshot artifact are pending.
+- Exact-head Supabase migration run [#46253762439](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46253762439) passed: all 27 migrations replayed from an empty isolated database; privileged ACL assertions and schema lint passed. No live database migration was applied.
+- Previous fully green UI/runtime baseline [#46252062379](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379) and migration baseline [#46252062326](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326) passed on code head `bff6b0fee8dad2d20488a94a404dcc1dce59c7a5`: 427 Python tests, all eight workspace views, four layout themes, mobile checks, Analytics refresh/failure recovery, and Docker/MP4 integration.
+- Screenshot artifact [#15306467908](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379/artifacts/15306467908) contains 8 desktop workspace screenshots and one 390px mobile Dashboard screenshot; they were visually inspected. These are fixture-backed screenshots, not the user's authenticated browser.
+- Current Preview alias [NEXUS Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/) is READY at deployment `dpl_A2prSCASGHm4MLZCTsDDYFbqVJcj`, source commit `3c61019d2f0eef6c40e03066be95c93bdc277bd5`.
+- Preview root and public auth-config both returned HTTP 200. The root HTML contains all eight workspace views and the Analytics refresh control; the legacy `/signup?manage=1` path is absent. HTML/API smoke is not visual screenshot proof.
+- Current source head `59d199c` is ahead of the deployed Preview. Vercel reports `build-rate-limit` for the new head; wait for the Free quota reset. Do not upgrade or deploy to Production.
+- The old `ModuleNotFoundError: No module named 'google'` belongs to an earlier deployment. The current READY deployment had no runtime logs in the inspected 30-minute window; real authenticated Analytics refresh remains unverified.
+- Live RLS policies already require `private.has_workspace_role` for authenticated access to channels, jobs, topic queue, preferences, and YouTube connections. The new API membership checks add defense-in-depth; no current data exposure was established.
 
 ## Live Supabase — read-only snapshot
 
@@ -70,6 +67,7 @@ Project: `lmdhgqfqvfyymfrovaty`, Seoul region, Free plan. No live mutation was m
 | Operations/recovery | UI/API foundations exist; live worker health/retry/recovery not proven |
 | OAuth PKCE verifier cleanup | Blocked: 7 consumed states retain verifier; migration not created/applied |
 | Multi-user tenant isolation | Blocked: full two-user cross-tenant authenticated E2E not performed |
+| API-layer workspace membership checks | Verified at code/test level on `59d199c`; 11 workspace-scoped routes reject non-members before protected resource access; live two-user E2E remains pending |
 | Windows local runtime/recovery | Not verified on user's device |
 | TikTok/Meta/LinkedIn provider registration | Deferred by user |
 
