@@ -11,7 +11,7 @@ Social connections and publishing destinations are scoped to the workspace. Prov
 | Platform | Account connection | Multiple accounts | Publishing status |
 | --- | --- | --- | --- |
 | YouTube | Google Web OAuth | Supported by the workspace connection model | Existing private-upload workflow; final human approval remains required |
-| TikTok | TikTok Login Kit Web OAuth v2 | Supported by the workspace connection model | Account/profile connection only. Video publishing is not enabled |
+| TikTok | TikTok Login Kit Web OAuth v2 | Supported by the workspace connection model | Optional creator-inbox upload adapter; `video.upload` is opt-in and requires app approval. Not Direct Post or worker-ready |
 | Instagram | Not enabled | Schema/catalog prepared | Planned; Meta app and Instagram publishing permissions required |
 | Facebook | Not enabled | Schema/catalog prepared | Planned; Meta Page and Reels permissions required |
 | LinkedIn | Not enabled | Schema/catalog prepared | Planned; LinkedIn app and posting permissions required |
@@ -23,7 +23,7 @@ The provider catalogue must never mark a provider connectable unless its server-
 1. In TikTok for Developers, create one NEXUS application and enable Login Kit for Web.
 2. Register this exact Preview redirect URI in the app's Web redirect URI list:
 
-   `https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/api/hosted/tiktok/callback`
+   `https://neural-network-q96u86958-justinhblee-9540.vercel.app/api/hosted/tiktok/callback`
 
 3. In Vercel, set these variables for the NEXUS Preview project/branch only:
    - `NEXUS_TIKTOK_CLIENT_KEY`
@@ -33,7 +33,7 @@ The provider catalogue must never mark a provider connectable unless its server-
 4. Keep the client secret in Vercel's encrypted environment-variable store. Never commit it or paste it into chat.
 5. Test with an owner/admin account. The NEXUS UI should change TikTok from “운영자 설정 필요” to “연결 가능”; then the owner/admin can add more than one TikTok account to the same workspace.
 
-TikTok OAuth requests only `user.info.basic` by default. The optional `NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED=true` flag adds the `video.upload` scope only after the NEXUS developer app has Content Posting API approval. The inbox adapter uploads a video into the creator inbox and does not publish publicly; the creator must finish the post in TikTok. TikTok also limits each user access token to six inbox-init requests per minute and allows at most five pending inbox shares within 24 hours; this is a provider-enforced pending-share cap, not a fixed daily upload quota; completing or clearing drafts may allow subsequent uploads. Direct Post remains disabled and requires separate `video.publish` approval, a dedicated adapter, and the NEXUS human approval gate.
+The daily production planner currently targets 30 outputs across five catalogued destinations (six per destination), with the original/adaptation mix calculated dynamically. YouTube `videos.insert` has a default 100-calls-per-day upload bucket per API project, so a 30-upload target fits that bucket when other uploads do not consume it; see [YouTube videos.insert quota](https://developers.google.com/youtube/data/reference/rest/v3/videos/insert). TikTok OAuth requests only `user.info.basic` by default. The optional `NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED=true` flag adds the `video.upload` scope only after the NEXUS developer app has Content Posting API approval. The inbox adapter uploads a video into the creator inbox and does not publish publicly; the creator must finish the post in TikTok. TikTok also limits each user access token to six inbox-init requests per minute and allows at most five pending inbox shares within 24 hours; this is a provider-enforced pending-share cap, not a fixed daily upload quota; completing or clearing drafts may allow subsequent uploads. Direct Post remains disabled and requires separate `video.publish` approval, a dedicated adapter, and the NEXUS human approval gate.
 
 ## Customer experience
 
