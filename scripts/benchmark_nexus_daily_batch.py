@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import statistics
 import tempfile
 import time
@@ -82,7 +81,9 @@ def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
         output_root = Path(artifact_dir).resolve()
         output_root.mkdir(parents=True, exist_ok=True)
     elif keep_artifacts:
-        output_root = Path("output/nexus-daily-benchmark").resolve()
+        run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
+        output_root = Path("output/nexus-daily-benchmark") / run_id
+        output_root = output_root.resolve()
         output_root.mkdir(parents=True, exist_ok=True)
     else:
         temp = tempfile.TemporaryDirectory(prefix="nexus-daily-benchmark-")
