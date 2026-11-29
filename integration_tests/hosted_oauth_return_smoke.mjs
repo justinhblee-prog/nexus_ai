@@ -260,12 +260,12 @@ try {
   // Create a Shorts job and a saved topic through the real UI forms (mocked API).
   await page.locator('[data-view="studio"]').click();
   await page.locator("#topic").fill("NEXUS browser smoke topic");
-  await page.locator("#create-form button[type='submit']").click();
+  await page.locator("#create-form button").click();
   await page.waitForFunction(() => document.querySelector("#topic")?.value === "");
   if (createdJobCalls !== 1) throw new Error("AI Content Studio did not submit a Shorts job request");
   await page.locator('[data-view="discovery"]').click();
   await page.locator("#saved-topic").fill("NEXUS saved topic smoke");
-  await page.locator("#topic-form button[type='submit']").click();
+  await page.locator("#topic-form button").click();
   await page.waitForFunction(() => document.querySelector("#saved-topic")?.value === "");
   if (createdTopicCalls !== 1) throw new Error("Discovery did not save a topic through the workspace API");
 
