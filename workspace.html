@@ -195,6 +195,11 @@ body{background:var(--bg);color:var(--text)}
  :root[data-layout] .sidebar .nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;min-width:0;flex:none;gap:6px;overflow:visible}
  :root[data-layout] .sidebar .nav button{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;flex:none;white-space:normal;text-align:center;padding:8px 4px;font-size:10px;line-height:1.2}
 }
+@media(max-width:680px){
+ :root[data-layout="global"] .two,
+ :root[data-layout="operations"] .two{grid-template-columns:minmax(0,1fr)}
+ :root[data-layout="creator"] #view-studio .form{grid-template-columns:minmax(0,1fr)}
+}
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
