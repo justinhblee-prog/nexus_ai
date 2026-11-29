@@ -42,6 +42,16 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn('"status": "channel_mismatch"', route)
         self.assertNotIn('if channel_rows and not matched_channels:', route)
 
+    def test_analytics_reports_snapshot_persistence_failures_as_partial(self):
+        start = self.api.index('def hosted_workspace_analytics(')
+        end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
+        route = self.api[start:end]
+        self.assertIn('snapshot_persisted = True', route)
+        self.assertIn('snapshot_persisted = False', route)
+        self.assertIn('"snapshot_persisted": snapshot_persisted', route)
+        self.assertIn('"snapshot_persistence": "partial" if snapshot_persistence_failed else "saved"', route)
+        self.assertIn('"status": "partial" if failed_count or snapshot_persistence_failed else "connected"', route)
+
     def test_metrics_are_real_and_unavailable_values_are_null(self):
         start = self.api.index('def hosted_workspace_analytics(')
         end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
