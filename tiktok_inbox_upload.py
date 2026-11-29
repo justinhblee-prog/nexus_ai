@@ -16,7 +16,8 @@ TIKTOK_INBOX_INIT_URL = "https://open.tiktokapis.com/v2/post/publish/inbox/video
 TIKTOK_UPLOAD_HOST = "open-upload.tiktokapis.com"
 MIN_CHUNK_BYTES = 5 * 1024 * 1024
 MAX_CHUNK_BYTES = 64 * 1024 * 1024
-MAX_VIDEO_BYTES = 100 * 1024 * 1024
+MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024
+MAX_CHUNK_COUNT = 1000
 
 
 class TikTokPublishError(RuntimeError):
@@ -76,6 +77,8 @@ def upload_video_to_inbox(
         raise TikTokPublishError("TikTok chunk size must be between 5 MB and 64 MB")
     effective_chunk = min(size, chunk_size)
     total_chunks = math.ceil(size / effective_chunk)
+    if total_chunks > MAX_CHUNK_COUNT:
+        raise TikTokPublishError("TikTok upload exceeds the provider chunk-count limit")
 
     try:
         response = http_post(
