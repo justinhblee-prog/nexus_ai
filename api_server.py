@@ -2044,97 +2044,52 @@ def hosted_job_platform_variants(job_id: UUID, request: Request):
 
 @app.post("/api/hosted/jobs/{job_id}/approve")
 def hosted_approve_job(job_id: UUID, request: Request):
-    """Approve only a review-pending job in a workspace the caller administers."""
+    """Atomically approve a review-pending job and all its pending platform variants."""
     client = _hosted_rest_client(request)
-    user = request.state.hosted_user
     try:
-        jobs = client.select("shorts_jobs", {
-            "select": "job_id,workspace_id,stage,approval_status",
-            "job_id": f"eq.{job_id}",
-            "limit": "1",
-        }) or []
-        if not jobs:
+        result = client.rpc("review_hosted_shorts_job", {
+            "p_job_id": str(job_id),
+            "p_decision": "approve",
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="Review result could not be confirmed")
+        if result.get("error") == "not_found":
             raise HTTPException(status_code=404, detail="Job not found")
-        job = jobs[0]
-        if job.get("stage") != "review_pending" or job.get("approval_status") != "pending":
+        if result.get("error") == "not_reviewable":
             raise HTTPException(status_code=409, detail="Only jobs awaiting final review can be approved")
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{job['workspace_id']}",
-            "user_id": f"eq.{user['user_id']}",
-            "limit": "1",
-        }) or []
-        if not memberships or memberships[0].get("role") not in {"owner", "admin"}:
-            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
-        payload = {
-            "approval_status": "approved",
-            "approved_by": user["user_id"],
-            "approved_at": datetime.now(timezone.utc).isoformat(),
+        return {
+            "job": result.get("job"),
+            "variant_status_sync": result.get("variant_status_sync", "complete"),
+            "variant_count": result.get("variant_count", 0),
         }
-        rows = client.update("shorts_jobs", {
-            "job_id": f"eq.{job_id}",
-            "stage": "eq.review_pending",
-            "approval_status": "eq.pending",
-        }, payload) or []
-        if not rows:
-            raise HTTPException(status_code=409, detail="Job state changed before approval; refresh and review again")
-        variant_status_sync = "complete"
-        try:
-            SupabaseAdminRestClient().update_job_platform_variants_status(
-                str(job_id), job["workspace_id"], "review_pending", "approved"
-            )
-        except SupabaseAdminError as sync_exc:
-            variant_status_sync = "pending"
-            logger.warning("Approved job %s variant status sync deferred (%s)", job_id, type(sync_exc).__name__)
-        return {"job": rows[0], "variant_status_sync": variant_status_sync}
+    except HTTPException:
+        raise
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
 
 @app.post("/api/hosted/jobs/{job_id}/reject")
 def hosted_reject_job(job_id: UUID, request: Request):
-    """Reject only a review-pending job in a workspace the caller administers."""
+    """Atomically reject a review-pending job and all its pending platform variants."""
     client = _hosted_rest_client(request)
-    user = request.state.hosted_user
     try:
-        jobs = client.select("shorts_jobs", {
-            "select": "job_id,workspace_id,stage,approval_status",
-            "job_id": f"eq.{job_id}",
-            "limit": "1",
-        }) or []
-        if not jobs:
+        result = client.rpc("review_hosted_shorts_job", {
+            "p_job_id": str(job_id),
+            "p_decision": "reject",
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="Review result could not be confirmed")
+        if result.get("error") == "not_found":
             raise HTTPException(status_code=404, detail="Job not found")
-        job = jobs[0]
-        if job.get("stage") != "review_pending" or job.get("approval_status") != "pending":
+        if result.get("error") == "not_reviewable":
             raise HTTPException(status_code=409, detail="Only jobs awaiting final review can be rejected")
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{job['workspace_id']}",
-            "user_id": f"eq.{user['user_id']}",
-            "limit": "1",
-        }) or []
-        if not memberships or memberships[0].get("role") not in {"owner", "admin"}:
-            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
-        rows = client.update("shorts_jobs", {
-            "job_id": f"eq.{job_id}",
-            "stage": "eq.review_pending",
-            "approval_status": "eq.pending",
-        }, {
-            "approval_status": "rejected",
-            "approved_by": None,
-            "approved_at": None,
-        }) or []
-        if not rows:
-            raise HTTPException(status_code=409, detail="Job state changed before rejection; refresh and review again")
-        variant_status_sync = "complete"
-        try:
-            SupabaseAdminRestClient().update_job_platform_variants_status(
-                str(job_id), job["workspace_id"], "review_pending", "rejected"
-            )
-        except SupabaseAdminError as sync_exc:
-            variant_status_sync = "pending"
-            logger.warning("Rejected job %s variant status sync deferred (%s)", job_id, type(sync_exc).__name__)
-        return {"job": rows[0], "variant_status_sync": variant_status_sync}
+        return {
+            "job": result.get("job"),
+            "variant_status_sync": result.get("variant_status_sync", "complete"),
+            "variant_count": result.get("variant_count", 0),
+        }
+    except HTTPException:
+        raise
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
