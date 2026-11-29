@@ -13,6 +13,8 @@ class LocalRuntimeComposeTests(unittest.TestCase):
             "NEXUS_OLLAMA_TIMEOUT_SECONDS",
             "NEXUS_ALLOW_PAID_AI",
             "NEXUS_VIDEO_ENCODER",
+            "NEXUS_ALLOW_PAID_AI",
+            "NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED",
         ):
             self.assertIn(key + ":", compose)
             self.assertIn(key + "=", example)
