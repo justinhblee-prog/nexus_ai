@@ -5,12 +5,23 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PAGE = ROOT / "signup.html"
 INDEX = ROOT / "index.html"
+WORKSPACE = ROOT / "workspace.html"
 
 
 class HostedSignupPageContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.html = PAGE.read_text(encoding="utf-8")
+
+    def test_button_font_declarations_use_valid_css_properties(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        for page in (self.html, workspace):
+            self.assertNotIn("font:700 14px inherit", page)
+            self.assertNotIn("font:600 12px/1.2 inherit", page)
+            self.assertNotIn("font:600 12px inherit", page)
+        self.assertIn("font-family:inherit;font-size:14px;font-weight:700", self.html)
+        self.assertIn("font-family:inherit;font-size:12px;line-height:1.2;font-weight:600", self.html)
+        self.assertIn("font-family:inherit;font-size:12px;font-weight:600", workspace)
 
     def test_supabase_client_is_pinned_and_uses_browser_safe_config_endpoint(self):
         self.assertIn("@supabase/supabase-js@2.119.2", self.html)
