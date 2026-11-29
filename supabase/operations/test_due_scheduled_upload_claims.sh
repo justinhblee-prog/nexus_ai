@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-set -x
 
 PGHOST="${PGHOST:-127.0.0.1}"
 PGPORT="${PGPORT:-55432}"
@@ -67,10 +66,7 @@ test -n "$workspace_id"
      '$workspace_id/$job_due/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp4', 'approved', 'approved', 'private', '$user_id', now()),
     ('$job_cancelled', '$workspace_id', '$channel_id', '$user_id', 'cancelled', 'Cancelled job', 'fixture',
      '$workspace_id/$job_cancelled/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.mp4', 'approved', 'approved', 'private', '$user_id', now()),
-    ('$job_quarantine', '$workspace_id', '$channel_id', '$user_id', 'quarantine', 'Quarantine job', 'fixture',
-     '$workspace_id/$job_quarantine/cccccccccccccccccccccccccccccccc.mp4', 'approved', 'approved', 'private', '$user_id', now()),
-    ('$job_recorded', '$workspace_id', '$channel_id', '$user_id', 'recorded', 'Recorded job', 'fixture',
-     '$workspace_id/$job_recorded/dddddddddddddddddddddddddddddddd.mp4', 'approved', 'approved', 'private', '$user_id', now());
+);
 "
 
 # Insert one due-test schedule as its workspace owner. It must not be claimable early.
@@ -135,6 +131,20 @@ cancelled_immediate="$("${psql_base[@]}" --command "
 ")"
 test "$cancelled_due" = "0"
 test "$cancelled_immediate" = "0"
+
+# Add the remaining fixtures only after the immediate-queue assertion so they
+# cannot be mistaken for eligible manual uploads before their schedules exist.
+"${psql_base[@]}" --command "
+  INSERT INTO public.shorts_jobs (
+    job_id, workspace_id, channel_id, created_by, topic, title, script,
+    output_storage_key, stage, approval_status, privacy_status,
+    approved_by, approved_at
+  ) VALUES
+    ('$job_quarantine', '$workspace_id', '$channel_id', '$user_id', 'quarantine', 'Quarantine job', 'fixture',
+     '$workspace_id/$job_quarantine/cccccccccccccccccccccccccccccccc.mp4', 'approved', 'approved', 'private', '$user_id', now()),
+    ('$job_recorded', '$workspace_id', '$channel_id', '$user_id', 'recorded', 'Recorded job', 'fixture',
+     '$workspace_id/$job_recorded/dddddddddddddddddddddddddddddddd.mp4', 'approved', 'approved', 'private', '$user_id', now());
+"
 
 # An expired lease without a provider ID is ambiguous. Quarantine it and ensure
 # both the job and schedule become terminal rather than automatically retrying.
