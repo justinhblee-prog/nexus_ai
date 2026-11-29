@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from hosted_worker import process_one_job
 
@@ -21,6 +21,7 @@ JOB = {
 class HostedWorkerTests(unittest.TestCase):
     def test_successful_render_uses_free_fallback_and_stops_for_human_review(self):
         admin = Mock()
+        admin.list_job_platform_variants.return_value = []
         admin.claim_next_shorts_job.return_value = JOB
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
         admin.create_asset.return_value = [{"asset_id": "asset-1"}]
@@ -118,6 +119,78 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertTrue(processed)
         admin.upload_storage_object.assert_not_called()
 
+
+    def test_platform_variant_is_rendered_qa_checked_and_saved_for_review(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.list_job_platform_variants.return_value = [{
+            "variant_id": "55555555-5555-4555-8555-555555555555",
+            "platform_id": "youtube",
+        }]
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.side_effect = [
+            [{"asset_id": "master-asset"}],
+            [{"asset_id": "variant-asset"}],
+        ]
+        admin.update_job_platform_variant.return_value = [{"variant_id": "variant-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"m" * 2048)
+            master_path = handle.name
+        renderer = Mock(return_value=(master_path, "Generated title", "Generated script"))
+        validator = Mock(return_value={"ok": True, "errors": []})
+
+        def render_variant(_source, output, platform_id):
+            with open(output, "wb") as handle:
+                handle.write(b"v" * 2048)
+            return {
+                "platform_id": platform_id, "width": 1080, "height": 1920,
+                "video_codec": "h264", "audio_codec": "aac",
+            }
+
+        try:
+            with patch("platform_adaptation.render_platform_variant", side_effect=render_variant):
+                processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
+        finally:
+            if os.path.exists(master_path):
+                os.remove(master_path)
+        self.assertTrue(processed)
+        self.assertEqual(admin.upload_storage_object.call_count, 2)
+        self.assertEqual(admin.create_asset.call_count, 2)
+        update_payload = admin.update_job_platform_variant.call_args.args[3]
+        self.assertEqual(update_payload["status"], "review_pending")
+        self.assertEqual(update_payload["asset_id"], "variant-asset")
+        self.assertEqual(update_payload["metadata"]["width"], 1080)
+        self.assertTrue(update_payload["metadata"]["requires_human_review"])
+        self.assertEqual(admin.finish_shorts_job.call_args.args[2], True)
+
+    def test_failed_platform_variant_is_isolated_from_master_review(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.list_job_platform_variants.return_value = [{
+            "variant_id": "55555555-5555-4555-8555-555555555555",
+            "platform_id": "tiktok",
+        }]
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.return_value = [{"asset_id": "master-asset"}]
+        admin.update_job_platform_variant.return_value = [{"variant_id": "variant-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"m" * 2048)
+            master_path = handle.name
+        renderer = Mock(return_value=(master_path, "Generated title", "Generated script"))
+        validator = Mock(return_value={"ok": True, "errors": []})
+        try:
+            with patch("platform_adaptation.render_platform_variant", side_effect=RuntimeError("ffmpeg failed")):
+                processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
+        finally:
+            if os.path.exists(master_path):
+                os.remove(master_path)
+        self.assertTrue(processed)
+        self.assertEqual(admin.update_job_platform_variant.call_args.args[3]["status"], "failed")
+        self.assertEqual(admin.finish_shorts_job.call_args.args[2], True)
+        admin.upload_storage_object.assert_called_once()
+        admin.create_asset.assert_called_once()
 
 if __name__ == "__main__":
     unittest.main()
