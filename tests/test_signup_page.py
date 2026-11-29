@@ -178,6 +178,17 @@ class HostedSignupPageContractTests(unittest.TestCase):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('href="/signup?manage=1"', workspace)
 
+    def test_account_access_uses_refreshed_premium_split_layout(self):
+        self.assertIn("NEXUS 2026 account experience", self.html)
+        self.assertIn(".intro:before", self.html)
+        self.assertIn(".tabs button[aria-selected=\\"true\\"]", self.html)
+        self.assertIn("grid-template-columns:minmax(0,1.18fr)", self.html)
+
+    def test_account_and_workspace_share_layout_preferences(self):
+        self.assertIn('localStorage.setItem("nexus-layout"', self.html)
+        self.assertIn('localStorage.getItem("nexus-layout")', self.html)
+        self.assertIn('localStorage.setItem("nexus-accent"', self.html)
+
     def test_main_workspace_has_separate_dashboard_and_shorts_request_views(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-dashboard"', workspace)
