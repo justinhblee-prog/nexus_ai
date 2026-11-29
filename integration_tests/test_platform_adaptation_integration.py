@@ -5,7 +5,8 @@ import subprocess
 import tempfile
 import unittest
 
-from platform_adaptation import render_platform_variant
+from platform_adaptation import render_platform_variant, validate_platform_variant
+from video_qa import validate_video
 
 
 class PlatformAdaptationIntegrationTests(unittest.TestCase):
@@ -26,6 +27,8 @@ class PlatformAdaptationIntegrationTests(unittest.TestCase):
             ], check=True, capture_output=True, timeout=60)
 
             result = render_platform_variant(source, output, "linkedin", timeout=120)
+            qa = validate_platform_variant(output, "linkedin", validate_video)
+            self.assertTrue(qa["ok"], qa["errors"])
             probe = subprocess.run([
                 ffprobe, "-v", "error", "-show_streams", "-of", "json", output,
             ], check=True, capture_output=True, text=True, timeout=30)
