@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+from datetime import datetime, timezone
 import os
 import re
 from typing import Mapping
@@ -827,6 +828,26 @@ class SupabaseAdminRestClient:
                 "workspace_id": f"eq.{workspace_id}",
             },
             payload=payload,
+            prefer="return=representation",
+        ) or []
+
+    def update_job_platform_variants_status(self, job_id, workspace_id, from_status, to_status):
+        """Synchronize derivative review state after an owner/admin parent-job decision."""
+        allowed = {"queued", "rendering", "review_pending", "failed", "approved", "rejected"}
+        if from_status not in allowed or to_status not in allowed:
+            raise ValueError("Platform variant status transition is invalid")
+        return self._call(
+            "PATCH",
+            "shorts_job_platform_variants",
+            params={
+                "job_id": f"eq.{job_id}",
+                "workspace_id": f"eq.{workspace_id}",
+                "status": f"eq.{from_status}",
+            },
+            payload={
+                "status": to_status,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
             prefer="return=representation",
         ) or []
 
