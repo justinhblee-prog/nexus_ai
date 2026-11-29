@@ -113,7 +113,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("verified.user.user_id !== user.id", self.html)
 
     def test_local_session_storage_and_text_only_status_rendering(self):
-        self.assertIn("storage: window.sessionStorage", self.html)
+        self.assertIn("storage: window.localStorage", self.html)
         self.assertIn("message.textContent = text", self.html)
         self.assertNotIn("innerHTML =", self.html)
 
