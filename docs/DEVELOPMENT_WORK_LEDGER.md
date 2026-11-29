@@ -1,9 +1,9 @@
 # NEXUS STUDIO PRO — Development Work Ledger
 
-Last reconciled: 2026-11-29 10:34 UTC
+Last reconciled: 2026-11-29 12:20 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Validated functional code head: `bff6b0fee8dad2d20488a94a404dcc1dce59c7a5`
+Current PR head before this governance update: `b255beef1a0269f1104b0e3615c67cf36be7029b`
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -12,7 +12,7 @@ Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050
 
 **The SaaS shell and major backend foundations exist, but the end-to-end Shorts product is not complete or release-ready.**
 
-- One real YouTube connection, one active channel, and one encrypted refresh credential are persisted in live Supabase.
+- Google OAuth consent and account authentication were completed by the account owner. One real YouTube connection, one active channel, and one encrypted refresh credential are persisted in live Supabase; do not request repeat consent. Provider token refresh/revocation and Analytics data retrieval remain separate verification items.
 - One live Shorts job remains `queued`; it has no rendered asset, provider upload ID, or job event. Hosted render/upload/trend workers remain disabled.
 - Live trend signals/scans, saved topics, and Analytics snapshots remain empty.
 - The source UI has eight workspace views and four selectable layouts. Exact-head Playwright covers all views, account inventory partial-failure isolation, preferences, job/topic creation, review approve/reject, Analytics refresh/failure recovery, scroll-to-top, desktop/mobile widths, and layout picker rendering.
@@ -75,9 +75,11 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | ID | Area | Status | Evidence / acceptance still required |
 |---|---|---|---|
 | GOV-001 | Development guardrails and PR safety | VERIFIED | Governance guard passed on exact head; keep all PRs Draft/Open/Unmerged |
+| GOV-002 | Persistent completion state and anti-repeat controls | IN_PROGRESS | Added mandatory completion-lock/status-transition rules to `AGENTS.md` and `docs/DEVELOPMENT_OPERATING_PROCESS.md`; update this ledger and PR with user-completed OAuth evidence. Exact-head governance CI must pass before VERIFIED |
 | CI-001 | Python, browser, Docker and MP4 CI | VERIFIED | Exact-head UI/runtime run #46252062379 and migration run #46252062326 both passed on validated code head |
 | AUTH-001 | Signup/login/session/workspace bootstrap | IMPLEMENTED_UNVERIFIED | Hosted auth code and real user/workspace rows exist; full user-visible session and recovery path needs Preview acceptance |
-| OAUTH-001 | Google OAuth, channel persistence and token refresh | IMPLEMENTED_UNVERIFIED | One real connection/channel/credential and required Analytics scopes exist; post-fix refresh/revoke round-trip not yet verified |
+| OAUTH-001 | OAuth provider token refresh/revocation and Analytics provider round-trip | IMPLEMENTED_UNVERIFIED | Existing connected account and encrypted refresh credential are present; actual token refresh, revocation, and Analytics metric persistence remain unverified. Do not repeat OAuth consent unless Google explicitly returns reauthorization-required |
+| OAUTH-003 | Owner-completed Google OAuth consent and YouTube connection persistence | VERIFIED | Account owner completed Google consent/authentication; live state has 1 connection, 1 active channel, 1 encrypted refresh credential. Supabase request logs: OAuth state create HTTP 204 (2026-11-29 01:34:52 UTC), consume HTTP 200 (01:35:05), encrypted credential store HTTP 204 (01:35:08), credential read HTTP 200 (08:30:08). No repeat consent required unless a new provider error explicitly demands it |
 | OAUTH-002 | PKCE verifier retention cleanup | BLOCKED | 7 consumed rows retain verifier; needs local Supabase CLI-generated migration, concurrency test, and separate live migration approval |
 | TENANT-001 | Multi-user tenant isolation | BLOCKED | Two users/workspaces exist, but two-user cross-tenant E2E has not been performed with authorized sessions |
 | TENANT-002 | API-layer workspace membership defense-in-depth | VERIFIED | Exact source head `59d199c6eb3a8703a38bcf19f67521365b4c0ad1`; regression test step in UI/runtime run #46253762435 passed; 11 workspace-scoped read/write/preview routes reject non-members before resource access or signed URL issuance |
@@ -170,3 +172,33 @@ Several stacked PRs intentionally touch common paths (`api_server.py`, `index.ht
 - No paid API, infrastructure, plan, quota upgrade, or paid restoration.
 - Do not ask the user to repeat a completed Google setup or consent unless the UI explicitly requests reauthorization.
 - Never report CI mocks, static HTML, or a READY deployment as proof of real provider/browser/device behavior.
+
+
+## Superseding state reconciliation — 2026-11-29 12:20 UTC
+
+This section is authoritative over older narrative entries in this ledger and PR description when they conflict.
+
+### Current source and validation baseline before this governance-only change
+- Repository: `justinhblee-prog/nexus_ai`; active branch: `feat/nexus-user-onboarding-web-oauth-20261127`; PR #11 was Draft/Open/Unmerged.
+- Exact pre-change PR head: `b255beef1a0269f1104b0e3615c67cf36be7029b`.
+- UI/runtime Actions [#46260668650](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46260668650) and isolated Supabase migration Actions [#46260668647](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46260668647) both completed successfully on that exact head.
+- Preview deployment `dpl_44ttT9rPYkmfKzrECvQp2yUkisQ5` was READY on the exact pre-change head. Production was not touched.
+- PR #11 remains the only active integration branch for this work. Keep it Draft/Open/Unmerged.
+
+### Google OAuth completion — CLOSED / VERIFIED
+- The account owner already completed Google OAuth consent and account authentication. This is a completed user action, not a pending request.
+- Live Supabase contains one YouTube connection, one active channel, and one encrypted refresh credential.
+- Provider request logs show OAuth state creation (HTTP 204), one-time state consumption (HTTP 200), encrypted credential persistence (HTTP 204), and later credential read (HTTP 200), with timestamps recorded in OAUTH-003 above.
+- Therefore interactive consent, callback state consumption, and connection/credential persistence are closed as completed. Do not ask the user to repeat Google consent or account authentication.
+- Separate unfinished work remains: actual refresh-token rotation/revocation and a real YouTube Analytics refresh/snapshot. These are provider-runtime tasks, not OAuth consent tasks.
+- Seven consumed/expired OAuth rows retaining PKCE verifiers remain a distinct data-minimization task (OAUTH-002). No live cleanup has been applied.
+
+### Completion-lock implementation
+- Added persistent rules to `AGENTS.md` and `docs/DEVELOPMENT_OPERATING_PROCESS.md`: verified tasks cannot be reopened without concrete regression/invalidated evidence/changed acceptance; empty recent logs and new conversations do not qualify.
+- Split the OAuth outcome into OAUTH-003 (consent + connection persistence, VERIFIED) and OAUTH-001 (provider refresh/revocation/Analytics, still unverified), preventing a broad incomplete task from making completed consent appear pending.
+- GOV-002 remains IN_PROGRESS until the governance checks pass on the resulting exact PR head. Do not mark it complete from documentation presence alone.
+
+### Next safe work
+1. Validate this documentation/governance change on the resulting exact PR head.
+2. Continue with the highest-priority unfinished safe work; do not repeat OAuth consent.
+3. Keep live Supabase read-only unless a separately specified maintenance action is explicitly approved. Do not perform privileged ACL/DB/Auth changes, worker activation, account deletion, or uploads.
