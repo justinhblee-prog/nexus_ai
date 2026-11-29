@@ -24,7 +24,6 @@ class HostedUploadWorkerTests(unittest.TestCase):
     def test_approved_job_uploads_private_to_exactly_connected_channel(self):
         admin = Mock()
         admin.claim_next_due_scheduled_shorts_job.return_value = None
-        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_approved_shorts_job.return_value = JOB
         admin.get_credential.return_value = {
             "encrypted_refresh_token_hex": "aabb",
@@ -71,6 +70,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
 
     def test_due_scheduled_job_is_preferred_to_immediate_queue(self):
         admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_due_scheduled_shorts_job.return_value = JOB
         admin.get_credential.return_value = {
             "encrypted_refresh_token_hex": "aabb",
@@ -96,15 +96,14 @@ class HostedUploadWorkerTests(unittest.TestCase):
 
     def test_no_approved_jobs_does_not_refresh_or_upload(self):
         admin = Mock()
-        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_approved_shorts_job.return_value = None
         config_factory = Mock()
-        admin.claim_next_due_scheduled_shorts_job.return_value = None
         self.assertFalse(process_one_upload(admin, "upload-worker", oauth_config_factory=config_factory))
         config_factory.assert_not_called()
 
     def test_upload_failure_is_recorded_without_public_fallback(self):
         admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_approved_shorts_job.return_value = JOB
         admin.get_credential.return_value = {
             "encrypted_refresh_token_hex": "aabb",
@@ -126,6 +125,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
 
     def test_revoked_refresh_token_marks_connection_for_reauthorization(self):
         admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_approved_shorts_job.return_value = JOB
         admin.get_credential.return_value = {
             "encrypted_refresh_token_hex": "aabb",
@@ -147,6 +147,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
 
     def test_uncertain_provider_response_does_not_requeue_for_duplicate_upload(self):
         admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_approved_shorts_job.return_value = JOB
         admin.get_credential.return_value = {
             "encrypted_refresh_token_hex": "aabb",
@@ -174,6 +175,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
 
     def test_upload_timeout_does_not_requeue_potentially_created_video(self):
         admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_approved_shorts_job.return_value = JOB
         admin.get_credential.return_value = {
             "encrypted_refresh_token_hex": "aabb",
