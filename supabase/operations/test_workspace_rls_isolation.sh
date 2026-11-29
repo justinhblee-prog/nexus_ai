@@ -37,6 +37,14 @@ test -n "$workspace_a"
 test -n "$workspace_b"
 test "$workspace_a" != "$workspace_b"
 
+"${psql_base[@]}" --command "
+  INSERT INTO public.shorts_channels (
+    workspace_id, platform, provider_channel_id, display_name, created_by
+  ) VALUES
+    ('$workspace_a', 'youtube', 'tenant-a-fixture-channel', 'Tenant A fixture', '$user_a'),
+    ('$workspace_b', 'youtube', 'tenant-b-fixture-channel', 'Tenant B fixture', '$user_b');
+"
+
 as_user_a_own="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
@@ -70,4 +78,38 @@ test "$as_user_a_own" = "1"
 test "$as_user_a_foreign" = "0"
 test "$as_user_b_own" = "1"
 test "$as_user_b_foreign" = "0"
-echo "Workspace RLS isolation: each synthetic user sees its own membership and zero rows from the other workspace."
+
+channel_a_own="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT count(*) FROM public.shorts_channels WHERE workspace_id = '$workspace_a';
+  COMMIT;
+")"
+channel_a_foreign="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT count(*) FROM public.shorts_channels WHERE workspace_id = '$workspace_b';
+  COMMIT;
+")"
+channel_b_own="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_b\",\"role\":\"authenticated\"}';
+  SELECT count(*) FROM public.shorts_channels WHERE workspace_id = '$workspace_b';
+  COMMIT;
+")"
+channel_b_foreign="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_b\",\"role\":\"authenticated\"}';
+  SELECT count(*) FROM public.shorts_channels WHERE workspace_id = '$workspace_a';
+  COMMIT;
+")"
+
+test "$channel_a_own" = "1"
+test "$channel_a_foreign" = "0"
+test "$channel_b_own" = "1"
+test "$channel_b_foreign" = "0"
+echo "Workspace RLS isolation: each synthetic user sees its own membership and channel, and zero foreign rows."
