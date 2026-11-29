@@ -9,6 +9,17 @@ PGPASSWORD="${PGPASSWORD:-postgres}"
 export PGHOST PGPORT PGUSER PGDATABASE PGPASSWORD
 
 psql_base=(psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1)
+
+# The review specifically targets PostgreSQL 17 semantics. Fail closed if the
+# disposable integration database is not PG17 so CI cannot silently test a
+# different RETURNING/locking implementation.
+server_version_num="$(${psql_base[@]} --command "SHOW server_version_num;")"
+if (( server_version_num < 170000 || server_version_num >= 180000 )); then
+  echo "PKCE concurrency test requires PostgreSQL 17; found server_version_num=${server_version_num}" >&2
+  exit 1
+fi
+echo "PostgreSQL 17 PKCE integration: server_version_num=${server_version_num}"
+
 fixture_user="9d7e6d2a-81b4-4b9c-9e62-2d8b6c8f1a01"
 fixture_state="9d7e6d2a81b44b9c9e622d8b6c8f1a019d7e6d2a81b44b9c9e622d8b6c8f1a01"
 fixture_verifier="fixture-verifier-not-a-secret"
