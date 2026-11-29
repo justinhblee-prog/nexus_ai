@@ -11,9 +11,9 @@ class ConfigurableUploadCapacityMigrationTests(unittest.TestCase):
     def setUpClass(cls):
         cls.sql = MIGRATION.read_text(encoding="utf-8").lower()
 
-    def test_both_claim_queues_use_configurable_capacity_above_legacy_cap(self):
+    def test_both_claim_queues_have_no_arbitrary_daily_maximum(self):
         self.assertEqual(self.sql.count("p_daily_limit integer default 30"), 2)
-        self.assertEqual(self.sql.count("p_daily_limit not between 1 and 10000"), 2)
+        self.assertEqual(self.sql.count("p_daily_limit < 1"), 2)
         self.assertIn("claim_next_approved_shorts_job", self.sql)
         self.assertIn("claim_next_due_scheduled_shorts_job", self.sql)
 
