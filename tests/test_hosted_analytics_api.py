@@ -60,6 +60,10 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn("from google.auth.exceptions import RefreshError", route)
         self.assertIn('"invalid_grant" in error_text', route)
         self.assertIn('"status": "reauth_required" if reauth_required else "error"', route)
+        self.assertIn('"status": "in.(connected,reauth_required)"', route)
+        self.assertIn('admin.update_connection(', route)
+        self.assertIn('{"status": "reauth_required"}', route)
+        self.assertIn('if connection.get("status") == "reauth_required":', route)
         self.assertIn('"status": "error"', route)
 
     def test_discovery_preserves_scan_metadata_and_source_rankings(self):
