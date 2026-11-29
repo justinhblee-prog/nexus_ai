@@ -88,6 +88,12 @@ def _process_platform_variant(admin, job, variant, creator_id, validator):
                 platform_id,
                 title=job.get("_generated_title") or job.get("title") or job.get("topic") or "NEXUS",
                 description=job.get("_generated_script") or job.get("script") or "",
+                locale=variant.get("locale"),
+                translator=(
+                    translate_with_ollama
+                    if variant.get("locale") and os.getenv("NEXUS_OLLAMA_BASE_URL")
+                    else None
+                ),
             )
             metadata = {
                 "platform_id": platform_id,
