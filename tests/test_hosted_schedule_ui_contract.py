@@ -28,6 +28,11 @@ class HostedScheduleUiContractTests(unittest.TestCase):
         self.assertIn("method:'PATCH'", self.html)
         self.assertIn("method:'DELETE'", self.html)
 
+    def test_execution_lifecycle_is_visible_and_claimed_schedules_are_not_editable(self):
+        self.assertIn("s.execution_status||'pending'", self.html)
+        self.assertIn("execution==='claimed'?'실행 중'", self.html)
+        self.assertIn("editable=activeSchedule&&execution==='pending'", self.html)
+
     def test_ui_explicitly_discloses_that_schedule_execution_is_disabled(self):
         self.assertIn("실제 자동 업로드는 아직 비활성화되어 있습니다", self.html)
         self.assertIn("자동 업로드는 실행되지 않습니다", self.html)
