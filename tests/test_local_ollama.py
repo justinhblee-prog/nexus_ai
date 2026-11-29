@@ -51,6 +51,17 @@ class LocalOllamaTranslationTests(unittest.TestCase):
             )
         http.assert_not_called()
 
+    def test_public_translation_endpoint_is_rejected_to_keep_processing_local(self):
+        http = Mock()
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_endpoint_must_be_private"):
+            translate_with_ollama(
+                title="Title", description="Body", target_locale="en-US",
+                platform_id="youtube",
+                env={"NEXUS_OLLAMA_BASE_URL": "https://translate.example.com"},
+                http_request=http,
+            )
+        http.assert_not_called()
+
     def test_translation_errors_fail_closed_without_returning_partial_copy(self):
         http = Mock(side_effect=TimeoutError("private host detail"))
         with self.assertRaisesRegex(RuntimeError, "local_ollama_translation_failed"):
