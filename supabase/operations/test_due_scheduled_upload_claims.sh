@@ -324,7 +324,7 @@ test "$recorded_state" = "published|completed"
 "${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
-  SET LOCAL request.jwt.claims = '{\\"sub\\":\\"$user_id\\",\\"role\\":\\"authenticated\\"}';
+  SET LOCAL request.jwt.claims = json_build_object('sub','$user_id','role','authenticated')::text;
   INSERT INTO public.shorts_job_schedules(workspace_id, job_id, scheduled_at, created_by)
   VALUES ('$workspace_id', '$job_cap_due', now() + interval '2 seconds', '$user_id');
   COMMIT;
