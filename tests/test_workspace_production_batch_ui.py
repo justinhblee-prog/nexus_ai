@@ -15,5 +15,12 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("게시 전 최종 승인은 유지됩니다", html)
 
 
+    def test_docker_api_service_receives_local_ollama_generation_settings(self):
+        compose = pathlib.Path("docker-compose.yml").read_text(encoding="utf-8")
+        api_service = compose.split("  hosted-render-worker:", 1)[0]
+        self.assertIn("NEXUS_OLLAMA_BASE_URL: ${NEXUS_OLLAMA_BASE_URL:-}", api_service)
+        self.assertIn("NEXUS_OLLAMA_MODEL: ${NEXUS_OLLAMA_MODEL:-qwen2.5:7b}", api_service)
+        self.assertIn("NEXUS_OLLAMA_TIMEOUT_SECONDS: ${NEXUS_OLLAMA_TIMEOUT_SECONDS:-180}", api_service)
+
 if __name__ == "__main__":
     unittest.main()
