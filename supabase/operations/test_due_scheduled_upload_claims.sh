@@ -237,6 +237,14 @@ quarantine_state="$("${psql_base[@]}" --command "
   WHERE j.workspace_id='$workspace_id' AND j.job_id='$job_quarantine';
 ")"
 test "$quarantine_state" = "failed|failed|upload_outcome_unknown_manual_reconciliation_required"
+# The quarantined outcome reserves today's cap because the provider may have
+# accepted the request. Backdate this synthetic fixture only so the independent
+# cross-queue cap test below starts with one published and one active reservation.
+"${psql_base[@]}" --command "
+  UPDATE private.shorts_upload_leases
+  SET updated_at=now()-interval '1 day'
+  WHERE workspace_id='$workspace_id' AND job_id='$job_quarantine';
+"
 
 # If a provider ID was durably recorded before a crash, expiry must not quarantine
 # the job. The due queue may reclaim the lease solely to finalize that same ID.
