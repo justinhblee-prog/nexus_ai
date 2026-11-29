@@ -496,4 +496,11 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Fixed LinkedIn derivative QA to accept its intended 1080×1350 profile while preserving H.264/AAC/duration checks. The FFmpeg integration test now exercises this profile-aware QA against a real output file.
 - Added post-human-decision synchronization for derivative inventory states. Parent job approval/rejection updates matching review-pending variants to approved/rejected; an unavailable admin sync is surfaced as pending in the API/UI.
 - Added an isolated PostgreSQL RPC/RLS integration script and wired it into Supabase migration validation.
-- Latest source/test head: `f3b1600f62ca2b140146787811a4b4098f4f8d03`. Exact-head CI has not completed; previous Supabase run `46303354984` was cancelled. Status remains `IMPLEMENTED_UNVERIFIED`.
+- Latest source/test head: `54873d7ac945d750df8f0037ccbcc9a2ac2cad5d`. Exact-head CI has not completed; previous Supabase run `46303354984` was cancelled. Status remains `IMPLEMENTED_UNVERIFIED`.
+
+
+### Final review-state test alignment — 2026-11-30
+
+- Updated the Review UI contract test to assert the new explicit variant-state synchronization result and warning message after owner/admin approval or rejection.
+- Latest source/test head: `54873d7ac945d750df8f0037ccbcc9a2ac2cad5d`. This is a test-only change after `f3b1600f62ca2b140146787811a4b4098f4f8d03`; application code is unchanged.
+- No exact-head GitHub Actions result is available yet. Status remains **IMPLEMENTED_UNVERIFIED** until both UI/runtime and isolated Supabase workflows pass on the current source/test head.
