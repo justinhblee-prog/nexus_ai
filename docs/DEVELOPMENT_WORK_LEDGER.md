@@ -3,7 +3,7 @@
 Last reconciled: 2026-11-29 20:35 KST
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Current PR head: `185cf3c8e8518359ce827627f1ba8b809f69dbbb`
+Latest fully validated application/test head: `185cf3c8e8518359ce827627f1ba8b809f69dbbb`
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -282,13 +282,13 @@ This section is authoritative over older narrative entries in this ledger and PR
 
 ## Exact PR-head reconciliation — 2026-11-29 20:35 KST
 
-This entry supersedes any older current-head or workflow-status statements above.
+This entry supersedes older workflow-status statements above. The current PR head is a documentation-only follow-up after the validated application/test head recorded here; do not describe the documentation commits as independently CI-verified.
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; active branch: `feat/nexus-user-onboarding-web-oauth-20261127`.
 - PR #11 current head: `185cf3c8e8518359ce827627f1ba8b809f69dbbb`; base: `integration/nexus-full-stack-20261127`. PR remains Draft/Open/Unmerged.
 - Exact-head UI/runtime workflow [#46267912945](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46267912945) completed SUCCESS. The runtime image build, offline MP4 render/inspection, regression validation, browser JS validation, Playwright browser interactions, and screenshot steps all completed successfully.
 - Exact-head isolated Supabase workflow [#46267912958](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46267912958) completed SUCCESS. Empty-database migration replay, two-session PKCE concurrent consumption, two-user workspace/channel RLS isolation, privileged ACL assertions, and schema lint all completed successfully.
-- These runs are associated with the exact current PR head. The previous entries citing earlier PR heads and runs remain historical only.
+- These runs are associated with the exact application/test head recorded above. Subsequent commits only update documentation; the latest documentation-only commit has no new Actions run, and its Vercel status is blocked by the Free-plan build-rate limit. The previous entries citing earlier PR heads and runs remain historical only.
 - Scheduled publishing remains `NOT_STARTED`: no scheduling API, durable schedule queue, cancellation/reschedule lifecycle, or provider execution path is implemented. Any future implementation must preserve explicit human approval and private-only upload; provider execution remains separately gated.
 - Current hosted Preview is not assumed to contain this source head. Do not upgrade Vercel or deploy Production to overcome free-plan quota limits.
 - No live Supabase migration/data/ACL/Auth mutation, worker activation, upload, merge, main-branch write, force-push, paid service, or Production deployment was performed.
