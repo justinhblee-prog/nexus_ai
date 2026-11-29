@@ -1,11 +1,48 @@
 # NEXUS STUDIO PRO — Current Project Handover
 
-Last reconciled: 2026-11-28 13:50 UTC  
+Last reconciled: 2026-11-29 (UTC)  
 Repository: `justinhblee-prog/nexus_ai`  
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
 > This is the current hosted SaaS handover. Follow [DEVELOPMENT_OPERATING_PROCESS.md](DEVELOPMENT_OPERATING_PROCESS.md) and [DEVELOPMENT_WORK_LEDGER.md](DEVELOPMENT_WORK_LEDGER.md) before any development task. Older local single-user instructions are historical and are not the hosted SaaS baseline.
+
+## Authoritative whole-system audit — 2026-11-29
+
+This section supersedes older status snapshots below where branch heads, CI, Preview deployments, migration counts, account counts, or OAuth state differ. The current detailed task register is `docs/DEVELOPMENT_WORK_LEDGER.md`; release summary is `docs/BUILD_STATUS.md`.
+
+### Source and CI
+- Functional source head audited: `018550247dae5df8791efebc84a84485b9287074`; PR #11 remains Draft/Open/Unmerged. Later commits on this branch update only the work ledger, build status, and handover documents.
+- Exact-head UI/runtime CI [46245621336](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46245621336) passed: 422 Python tests, Google Analytics runtime import smoke, Python 3.12, browser JS validation, Playwright hosted workspace flow, all eight views, four layouts, mobile width, navigation scroll-to-top, optional topic-queue failure isolation, Docker image build, and offline MP4 render/inspection.
+- Exact-head isolated Supabase migration CI [46245621322](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46245621322) passed all 27 migrations, ACL assertions, and schema lint. No live DB changes were made.
+- The stable Preview alias currently maps to READY deployment `dpl_FtR8M9jdMEELmX8aXzuEBaPhhPYk`, commit `d360c3f9d8cb26dc10184e82043062abb2081714`. The latest source head is not deployed. A Preview deployment request returned HTTP 402 `api-deployments-free-per-day`; retry after 24 hours. Keep the Free plan and do not upgrade.
+- The previous deployed Analytics route failed with `ModuleNotFoundError: No module named 'google'`. The source dependency manifest is fixed and the READY Preview includes the Google dependency change; real authenticated Analytics refresh remains unverified.
+- The current source branch also contains a UI fix that isolates optional topic/trend/Analytics failures from core dashboard loading. That UI change is not yet in the current Preview because of the deployment quota.
+
+### Live Supabase — read-only
+- Migration ledger: **27/27**.
+- Current counts: **2 Auth users, 2 workspaces, 2 memberships, 1 active YouTube connection, 1 active YouTube channel, 1 encrypted refresh credential**.
+- The existing YouTube connection has `youtube.readonly`, `youtube.upload`, and `yt-analytics.readonly` scopes. The stored access token is expired; an encrypted refresh credential exists. A real post-fix refresh has not been observed.
+- Shorts pipeline: **1 queued job**, approval pending, private by default; **0 rendered assets**, **0 provider upload IDs**, **0 job events**. Hosted render/upload workers remain disabled.
+- Discovery/Analytics data: **0 saved topics, 0 trend signals, 0 trend scans, 0 Analytics snapshots**. Trend worker remains disabled.
+- Workspace preferences: **1** server-persisted row.
+- OAuth retention: **7 consumed OAuth states still retain `code_verifier`**; 0 valid unconsumed states. Cleanup requires a CLI-generated migration, atomic consume/replay/concurrency tests, and explicit live migration approval.
+- ACL: `storage.objects` has 4 direct anon grants and 0 anon policies. Current read-only default ACL inspection found 40 anon privilege entries across `public`, `storage`, and `graphql` schemas. Secure DBA access and separate approval are required before changes. Supabase Auth leaked-password protection remains disabled on the Free plan.
+
+### Product readiness
+- Hosted workspace contains eight views: Dashboard, Discovery, AI Content Studio, Review, Publishing, Analytics, Operations, Settings. Four layouts and appearance preferences are implemented.
+- Current source Playwright tests pass all eight navigation views, mobile-width checks, layout selection, top-of-view navigation, and simulated optional topic-queue failure handling. The browser test uses mocked provider/session/data; it is not a real Google consent or actual user-data test.
+- The actual user's in-app browser screenshot was not captured by this audit. HTML fetch and CI Playwright are not substitutes for a visual screenshot.
+- The SaaS content pipeline is not end-to-end ready: the one live job remains queued with no render; workers are intentionally disabled. Review and private upload code exists but has no live end-to-end evidence. Scheduled publishing is not implemented.
+- PR stack and task-by-task completion/blockers are recorded in `DEVELOPMENT_WORK_LEDGER.md`. PR #12 remains untouched; its base SHA is older than the current PR #11 head. Do not rebase or modify it without a separate instruction.
+
+### Non-negotiable safety
+- All PRs remain Draft/Open/Unmerged. No main push, merge, force-push, history rewrite, or Production deployment.
+- No live migration/data/ACL/Auth change, worker activation, account deletion, or upload without explicit approval.
+- No paid APIs, infrastructure, plan or quota upgrade.
+- SNS provider registration/review remains deferred by user request.
+
+> The historical setup and operational notes below are retained for reference. Where they conflict with this authoritative audit, use this section, `DEVELOPMENT_WORK_LEDGER.md`, and `BUILD_STATUS.md`.
 
 ## 1. Current verified baseline
 
