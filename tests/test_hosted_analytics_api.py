@@ -102,7 +102,7 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         load_end = self.workspace.index("$('refresh').onclick=load", load_start)
         load = self.workspace[load_start:load_end]
         self.assertIn("api('/api/hosted/workspaces/'+id+'/analytics')", load)
-        self.assertIn('analytics=analyticsResult.value', load)
+        self.assertIn("analytics=analyticsResult.status==='fulfilled'?analyticsResult.value", load)
         self.assertIn('data={overview:o,channels:c.items||[],jobs:j.items||[],schedules,topics,trends,analytics}', load)
         render_start = self.workspace.index('function render(){')
         render_end = self.workspace.index('\n }', render_start)
