@@ -146,10 +146,7 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
             clip = ImageClip(seg_png).with_duration(dur).with_audio(ac)
             clips.append(clip)
         final_vid = concatenate_videoclips(clips, method="chain")
-        final_vid.write_videofile(
-            mp4_path, fps=24, codec="libx264", audio_codec="aac",
-            ffmpeg_params=["-pix_fmt", "yuv420p"], logger=None,
-        )
+        write_video_with_fallback(final_vid, mp4_path, fps=24, logger=None)
         completed = True
         return mp4_path, title, full_script
     finally:
