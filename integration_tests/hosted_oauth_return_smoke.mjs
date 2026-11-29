@@ -1,7 +1,8 @@
 import { chromium } from "playwright";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 
 const workspaceHtml = await readFile(new URL("../workspace.html", import.meta.url), "utf8");
+await mkdir("artifacts", { recursive: true });
 const signupHtml = await readFile(new URL("../signup.html", import.meta.url), "utf8");
 const userId = "11111111-1111-4111-8111-111111111111";
 const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
@@ -298,6 +299,7 @@ try {
     if (!(await page.locator("#view-" + view).evaluate(node => node.classList.contains("active")))) {
       throw new Error("NEXUS workspace navigation failed: " + view);
     }
+    await page.screenshot({ path: "artifacts/nexus-" + view + "-desktop.png", fullPage: true });
   }
   await page.evaluate(() => {
     window.scrollTo(0, 500);
@@ -326,6 +328,8 @@ try {
   if (mobileWidth.document > mobileWidth.viewport + 2) {
     throw new Error("NEXUS mobile workspace has horizontal page overflow: " + JSON.stringify(mobileWidth));
   }
+  await page.locator('[data-view="dashboard"]').click();
+  await page.screenshot({ path: "artifacts/nexus-dashboard-mobile.png", fullPage: true });
   await page.setViewportSize({ width: 1365, height: 900 });
   await page.locator("#header-layout").selectOption("intelligence");
   await page.locator('[data-view="analytics"]').click();
@@ -382,6 +386,8 @@ try {
     studioJobCreation: "passed",
     discoveryTopicPersistence: "passed",
     humanReviewApproveReject: "passed",
+    desktopViewScreenshots: 8,
+    mobileDashboardScreenshot: "captured",
     navigationScrollToTop: "passed",
     fourLayoutThemesAndMobileWidth: "passed",
     explicitAnalyticsRefresh: "passed",
