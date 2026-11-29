@@ -1,5 +1,15 @@
 # NEXUS STUDIO PRO — Build Status
 
+## Latest update — 2026-11-30 (live-state and migration-history reconciliation)
+
+- Read-only live Supabase confirms PostgreSQL 17.11 and 27 applied migration versions. The branch has 32 migration files. Three live-applied migration versions differ from the corresponding local filenames: live `20261128141813 / nexus_multi_platform_social_accounts`, `20261128141816 / nexus_upload_uncertain_outcome_quarantine`, and `20261128141818 / nexus_hosted_review_rejection_audit`; branch filenames use `20261128110000`, `20261128120000`, and `20261128130000`. This is an additional migration-history blocker. Do not run `supabase db push`, `migration up`, or remote migration operations until a reviewed `supabase migration list` and explicit `migration repair` plan reconciles local/remote versions. No live history or schema was changed.
+- Fresh read-only live inventory: 2 workspaces / 2 memberships; 1 active YouTube channel; 1 queued/pending/private Shorts job with no rendered output or provider video ID; 2 Analytics snapshots; 0 trend signals, scans, or saved topics. Seven consumed legacy OAuth state rows retain PKCE verifiers. Do not retry/delete/upload the queued job or repeat completed Google OAuth consent.
+- Latest real Analytics snapshot remains channel-matched and fetched at `2026-11-29 17:13:24.27117+00 UTC`; real metrics are retained, not replaced with fixtures.
+- Security advisor: private-schema RLS/no-policy informational findings, two previously reviewed authenticated SECURITY DEFINER warnings, and leaked-password protection disabled on Free plan. No live ACL/Auth change or paid upgrade.
+- Exact validated application/test head `1010b53381e2e6c68ca02b2b1a3c82dd56cda649`: UI/runtime #46293360583 and isolated Supabase #46293360548 **SUCCESS** (467 tests; browser desktop/mobile; runtime image/MP4; PostgreSQL 17.11 migration replay, PKCE concurrency, tenant RLS, schedule/recovery, ACL and DB lint). Current branch updates are documentation-only.
+- PR #11 remains Draft/Open/Unmerged. PR description typo corrected and migration drift documented. Preview refresh remains gated by Vercel Free quota; no paid upgrade or Production deployment.
+- Hosted acceptance still pending: authenticated cached-Analytics browser render, cross-device preferences, trend ingestion, render/QA/review, private upload and live worker health/recovery. Workers remain disabled. Windows runtime/recovery requires the user's host; SNS provider registrations remain deferred.
+
 Last reconciled: 2026-11-30 — latest security fixes and exact-head CI
 
 ## Latest update — 2026-11-30 (security review closure and TikTok account-deletion safeguard)
