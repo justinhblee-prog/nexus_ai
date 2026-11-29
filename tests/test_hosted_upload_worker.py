@@ -70,7 +70,6 @@ class HostedUploadWorkerTests(unittest.TestCase):
 
     def test_due_scheduled_job_is_preferred_to_immediate_queue(self):
         admin = Mock()
-        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_due_scheduled_shorts_job.return_value = JOB
         admin.get_credential.return_value = {
             "encrypted_refresh_token_hex": "aabb",
@@ -96,6 +95,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
 
     def test_no_approved_jobs_does_not_refresh_or_upload(self):
         admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_approved_shorts_job.return_value = None
         config_factory = Mock()
         self.assertFalse(process_one_upload(admin, "upload-worker", oauth_config_factory=config_factory))
