@@ -7,6 +7,7 @@ CREATE TABLE public.shorts_job_platform_variants (
   job_id uuid NOT NULL,
   platform_id text NOT NULL CHECK (platform_id IN ('youtube', 'tiktok', 'instagram', 'facebook', 'linkedin')),
   target_channel_id uuid NOT NULL,
+  locale text CHECK (locale IS NULL OR length(btrim(locale)) BETWEEN 2 AND 32),
   status text NOT NULL DEFAULT 'queued'
     CHECK (status IN ('queued', 'rendering', 'review_pending', 'failed', 'approved', 'rejected')),
   asset_id uuid REFERENCES public.shorts_assets(asset_id) ON DELETE SET NULL,
@@ -37,13 +38,16 @@ CREATE POLICY shorts_job_platform_variants_member_read
   ON public.shorts_job_platform_variants FOR SELECT TO authenticated
   USING ((SELECT private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor','viewer'])));
 
+DROP FUNCTION IF EXISTS public.create_hosted_shorts_job(text, uuid, text, text, text, text[]);
+
 CREATE OR REPLACE FUNCTION public.create_hosted_shorts_job(
   p_workspace_id text,
   p_channel_id uuid,
   p_topic text,
   p_title text DEFAULT '',
   p_script text DEFAULT '',
-  p_platform_ids text[] DEFAULT NULL
+  p_platform_ids text[] DEFAULT NULL,
+  p_platform_locales jsonb DEFAULT '{}'::jsonb
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -89,6 +93,19 @@ BEGIN
     RAISE EXCEPTION 'platform selection is invalid' USING ERRCODE = '22023';
   END IF;
 
+  IF p_platform_locales IS NULL THEN
+    p_platform_locales := '{}'::jsonb;
+  END IF;
+  IF jsonb_typeof(p_platform_locales) <> 'object'
+     OR EXISTS (
+       SELECT 1
+       FROM jsonb_each_text(p_platform_locales) AS selected(platform_id, locale_code)
+       WHERE NOT (selected.platform_id = ANY(v_platform_ids))
+          OR length(btrim(selected.locale_code)) NOT BETWEEN 2 AND 32
+     ) THEN
+    RAISE EXCEPTION 'platform locale selection is invalid' USING ERRCODE = '22023';
+  END IF;
+
   INSERT INTO public.shorts_jobs (
     workspace_id, channel_id, created_by, topic, title, script
   ) VALUES (
@@ -116,9 +133,10 @@ BEGIN
     END IF;
 
     INSERT INTO public.shorts_job_platform_variants (
-      workspace_id, job_id, platform_id, target_channel_id
+      workspace_id, job_id, platform_id, target_channel_id, locale
     ) VALUES (
-      p_workspace_id, v_job.job_id, v_platform, v_target_channel_id
+      p_workspace_id, v_job.job_id, v_platform, v_target_channel_id,
+      p_platform_locales ->> v_platform
     );
   END LOOP;
 
@@ -126,5 +144,5 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.create_hosted_shorts_job(text, uuid, text, text, text, text[]) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.create_hosted_shorts_job(text, uuid, text, text, text, text[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.create_hosted_shorts_job(text, uuid, text, text, text, text[], jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_hosted_shorts_job(text, uuid, text, text, text, text[], jsonb) TO authenticated;
