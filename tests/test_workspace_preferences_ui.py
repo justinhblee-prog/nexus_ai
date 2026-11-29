@@ -19,6 +19,10 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("$('header-layout').onchange=async()=>", self.html)
         self.assertIn("await persistWorkspaceSettings()", self.html)
 
+    def test_switching_navigation_views_resets_the_page_to_top(self):
+        self.assertIn("window.scrollTo({top:0,behavior:'smooth'})", self.html)
+        self.assertIn("function go(name)", self.html)
+
     def test_preferences_load_and_save_through_authenticated_workspace_api(self):
         self.assertIn("async function loadWorkspaceSettings()", self.html)
         self.assertIn("async function persistWorkspaceSettings()", self.html)
