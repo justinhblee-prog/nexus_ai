@@ -4,7 +4,6 @@ Last reconciled: 2026-11-29 10:25 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
 Validated functional code head: `410db6b16a43a0fdc84b43634c6d80437af3b7b7`
-PR #11 current documentation head after reconciliation: `0e95acefeeed37c54074457ab2da9dbab7041a15`
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -23,7 +22,7 @@ Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050
 
 ## 2. Exact source, CI, and deployment evidence
 
-- PR #11 remains Draft / Open / Unmerged. Validated functional code head: `410db6b16a43a0fdc84b43634c6d80437af3b7b7`; subsequent commits through `0e95acefeeed37c54074457ab2da9dbab7041a15` update documentation only.
+- PR #11 remains Draft / Open / Unmerged. Validated functional code head: `410db6b16a43a0fdc84b43634c6d80437af3b7b7`; subsequent documentation-only commits do not change this validated code head.
 - UI/runtime workflow [#46252062379](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379): **success** on the exact functional code head. Validate and render-integration jobs passed:
   - 427 Python regression tests.
   - Google Analytics runtime imports, Python 3.12, Docker Compose validation, Python compilation, browser JS syntax, and development governance guard.
@@ -75,21 +74,21 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | ID | Area | Status | Evidence / acceptance still required |
 |---|---|---|---|
 | GOV-001 | Development guardrails and PR safety | VERIFIED | Governance guard passed on exact head; keep all PRs Draft/Open/Unmerged |
-| CI-001 | Python, browser, Docker and MP4 CI | VERIFIED | Exact-head UI/runtime run #46249385112 passed; fresh exact-head migration run is pending after documentation reconciliation |
+| CI-001 | Python, browser, Docker and MP4 CI | VERIFIED | Exact-head UI/runtime run #46252062379 and migration run #46252062326 both passed on validated code head |
 | AUTH-001 | Signup/login/session/workspace bootstrap | IMPLEMENTED_UNVERIFIED | Hosted auth code and real user/workspace rows exist; full user-visible session and recovery path needs Preview acceptance |
 | OAUTH-001 | Google OAuth, channel persistence and token refresh | IMPLEMENTED_UNVERIFIED | One real connection/channel/credential and required Analytics scopes exist; post-fix refresh/revoke round-trip not yet verified |
 | OAUTH-002 | PKCE verifier retention cleanup | BLOCKED | 7 consumed rows retain verifier; needs local Supabase CLI-generated migration, concurrency test, and separate live migration approval |
 | TENANT-001 | Multi-user tenant isolation | BLOCKED | Two users/workspaces exist, but two-user cross-tenant E2E has not been performed with authorized sessions |
-| UI-001 | Eight-view workspace source UI and responsive layouts | VERIFIED | Exact-head #46248446926: all eight views, four layout themes, desktop/mobile screenshots, no-overflow and scroll-to-top assertions passed; screenshots are fixture-driven |
-| UI-002 | Workspace-native social account management | IMPLEMENTED_UNVERIFIED | Exact-head #46248446926 verifies platform/connection/channel requests and partial-failure resilience with fixtures; real hosted display still needs Preview verification |
-| UI-RESP-001 | Layout picker and mobile navigation visual defects | VERIFIED | Exact-head #46248446926 captured and passed 2-column desktop / 1-column mobile layout picker, single-line mobile brand and no-overflow assertions |
-| TEST-001 | Playwright hosted-flow fixture correctness | VERIFIED | Exact-head #46248446926 passes API request-method, preferences, create/topic, and approve/reject response assertions after correcting Playwright method/context misuse |
+| UI-001 | Eight-view workspace source UI and responsive layouts | VERIFIED | Exact-head #46252062379: all eight views, four layout themes, desktop/mobile screenshots, no-overflow and scroll-to-top assertions passed; screenshots are fixture-driven |
+| UI-002 | Workspace-native social account management | IMPLEMENTED_UNVERIFIED | Exact-head #46252062379 verifies platform/connection/channel requests and partial-failure resilience with fixtures; real hosted display still needs Preview verification |
+| UI-RESP-001 | Layout picker and mobile navigation visual defects | VERIFIED | Exact-head #46252062379 captured and passed 2-column desktop / 1-column mobile layout picker, single-line mobile brand and no-overflow assertions |
+| TEST-001 | Playwright hosted-flow fixture correctness | VERIFIED | Exact-head #46252062379 passes API request-method, preferences, create/topic, and approve/reject response assertions after correcting Playwright method/context misuse |
 | PREF-001 | Workspace appearance preferences | IMPLEMENTED_UNVERIFIED | Preference API/migration and tests pass; one live preference row exists; cross-device user acceptance not observed |
 | DISC-001 | Trend discovery and saved-topic queue | IMPLEMENTED_UNVERIFIED | API/store/worker code exists; live signals, scans and saved topics are all 0; trend worker is disabled |
-| PIPE-001 | Create → render → QA pipeline | IMPLEMENTED_UNVERIFIED | Mocked worker lifecycle E2E passes in #46249385112; one live job is still queued without an asset and hosted render worker is disabled |
+| PIPE-001 | Create → render → QA pipeline | IMPLEMENTED_UNVERIFIED | Mocked worker lifecycle E2E passes in #46252062379; one live job is still queued without an asset and hosted render worker is disabled |
 | PIPE-E2E-001 | Render → human approval → private upload worker lifecycle | VERIFIED | Exact-head #46252062379 passes mocked stateful lifecycle; upload worker is not eligible before explicit approval and final visibility remains private |
-| REV-001 | Human review/approve/reject/audit | IMPLEMENTED_UNVERIFIED | UI approve/reject and worker lifecycle are fixture-tested in #46249385112; no live rendered review item or job event exists |
-| PUB-001 | Approved private YouTube upload | IMPLEMENTED_UNVERIFIED | Mocked end-to-end private upload and ambiguity quarantine tests pass in #46249385112; worker disabled, no provider video ID or live upload |
+| REV-001 | Human review/approve/reject/audit | IMPLEMENTED_UNVERIFIED | UI approve/reject and worker lifecycle are fixture-tested in #46252062379; no live rendered review item or job event exists |
+| PUB-001 | Approved private YouTube upload | IMPLEMENTED_UNVERIFIED | Mocked end-to-end private upload and ambiguity quarantine tests pass in #46252062379; worker disabled, no provider video ID or live upload |
 | PUB-002 | Scheduled publishing | NOT_STARTED | UI explicitly labels scheduled posting as pending; scheduling API/queue/provider lifecycle not implemented |
 | ANA-001 | Real YouTube Analytics provider refresh | IMPLEMENTED_UNVERIFIED | One real connection and encrypted refresh credential exist; provider token refresh, metric retrieval, and persistence from the real Google account remain unverified |
 | ANA-002 | Analytics snapshot persistence and 12-hour workspace cache | VERIFIED | Exact-head #46252062379: tenant/channel validation, service-role snapshot insert, non-member denial, cached response, provider-channel identity check, and explicit refresh UI flow are covered by unit/Playwright tests; live snapshot table remains empty until a real refresh is run |
