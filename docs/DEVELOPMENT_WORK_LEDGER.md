@@ -80,6 +80,7 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | AUTH-001 | Signup/login/session/workspace bootstrap | IMPLEMENTED_UNVERIFIED | Hosted auth code and real user/workspace rows exist; full user-visible session and recovery path needs Preview acceptance |
 | OAUTH-001 | OAuth provider token refresh/revocation and Analytics provider round-trip | IMPLEMENTED_UNVERIFIED | Existing connected account and encrypted refresh credential are present; actual token refresh, revocation, and Analytics metric persistence remain unverified. Do not repeat OAuth consent unless Google explicitly returns reauthorization-required |
 | OAUTH-003 | Owner-completed Google OAuth consent and YouTube connection persistence | VERIFIED | Account owner completed Google consent/authentication; live state has 1 connection, 1 active channel, 1 encrypted refresh credential. Supabase request logs: OAuth state create HTTP 204 (2026-11-29 01:34:52 UTC), consume HTTP 200 (01:35:05), encrypted credential store HTTP 204 (01:35:08), credential read HTTP 200 (08:30:08). No repeat consent required unless a new provider error explicitly demands it |
+| OAUTH-004 | Google refresh-token error classification | IMPLEMENTED_UNVERIFIED | api_server.py now distinguishes Google RefreshError containing invalid_grant (reauth_required) from transient refresh/provider failures (error), without logging token material; regression contract added in tests/test_hosted_analytics_api.py; exact-head CI pending. Does not repeat consent or claim live refresh success |
 | OAUTH-002 | PKCE verifier retention cleanup | BLOCKED | 7 consumed rows retain verifier; needs local Supabase CLI-generated migration, concurrency test, and separate live migration approval |
 | TENANT-001 | Multi-user tenant isolation | BLOCKED | Two users/workspaces exist, but two-user cross-tenant E2E has not been performed with authorized sessions |
 | TENANT-002 | API-layer workspace membership defense-in-depth | VERIFIED | Exact source head `59d199c6eb3a8703a38bcf19f67521365b4c0ad1`; regression test step in UI/runtime run #46253762435 passed; 11 workspace-scoped read/write/preview routes reject non-members before resource access or signed URL issuance |
@@ -210,3 +211,10 @@ This section is authoritative over older narrative entries in this ledger and PR
 - **UI/runtime:** [run #46262468193](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46262468193) — success; includes the repository development-governance check, regression/browser validation, production image build, and real offline MP4 render/inspection.
 - **Supabase migration validation:** [run #46262468171](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46262468171) — success; isolated local stack, migration replay, privileged ACL assertions, and schema lint.
 - PR #11 remained Draft/Open/Unmerged. No live Supabase mutation or Production deployment occurred.
+
+
+### OAUTH-004 implementation note — 2026-11-29
+- A code-path review found that Google's google.auth.exceptions.RefreshError was caught by the generic Analytics exception handler. Consequently, a revoked/expired refresh token returning invalid_grant could be shown as a generic provider error rather than a clear reauthorization requirement.
+- Updated api_server.py to classify invalid_grant (and explicit expired/revoked refresh-token messages) as reauth_required; other refresh errors remain error. No token or exception payload is logged.
+- Added a regression contract in tests/test_hosted_analytics_api.py.
+- This is a code-path fix only. Live token refresh was not executed; the user's already-completed Google consent is unchanged and must not be repeated unless Google explicitly requires it.
