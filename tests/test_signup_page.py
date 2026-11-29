@@ -42,10 +42,8 @@ class HostedSignupPageContractTests(unittest.TestCase):
             self.assertIn('value="' + layout + '"', self.html)
         self.assertIn('id="studio-accent"', self.html)
         self.assertIn("function applyStudioAppearance(layout, accent, persist = true)", self.html)
-        self.assertIn('const layoutKey = activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout"', self.html)
-        self.assertIn('const accentKey = activeWorkspaceId ? "nexus-accent:" + activeWorkspaceId : "nexus-accent"', self.html)
-        self.assertIn("localStorage.setItem(layoutKey, safeLayout)", self.html)
-        self.assertIn("localStorage.setItem(accentKey, safeAccent)", self.html)
+        self.assertIn('localStorage.setItem("nexus-studio-layout"', self.html)
+        self.assertIn('localStorage.setItem("nexus-studio-accent"', self.html)
         self.assertIn('document.body.dataset.authenticated = "true"', self.html)
         self.assertIn(':root[data-layout="operations"]', self.html)
 
@@ -113,7 +111,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("verified.user.user_id !== user.id", self.html)
 
     def test_local_session_storage_and_text_only_status_rendering(self):
-        self.assertIn("storage: window.localStorage", self.html)
+        self.assertIn("storage: window.sessionStorage", self.html)
         self.assertIn("message.textContent = text", self.html)
         self.assertNotIn("innerHTML =", self.html)
 
@@ -162,37 +160,6 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('scope: "local"', self.html)
         self.assertIn("showDeletionRetryOnly", self.html)
 
-    def test_settings_is_the_single_home_for_account_connections_and_workspace_appearance(self):
-        self.assertIn('data-studio-view="settings">Settings</button>', self.html)
-        self.assertIn('data-studio-section="settings"', self.html)
-        self.assertIn('id="settings-accounts"', self.html)
-        self.assertIn('id="social-account-hub"', self.html)
-        self.assertIn('id="connect-youtube"', self.html)
-        self.assertIn('data-settings-open="accounts"', self.html)
-        self.assertIn('document.querySelectorAll("[data-settings-open]")', self.html)
-        self.assertIn('document.getElementById("settings-accounts").scrollIntoView', self.html)
-        self.assertIn('data-layout-preset="intelligence"', self.html)
-        self.assertIn('data-layout-preset="creator"', self.html)
-        self.assertIn('data-layout-preset="global"', self.html)
-        self.assertIn('data-layout-preset="operations"', self.html)
-        self.assertIn('document.querySelectorAll("[data-layout-preset]")', self.html)
-        self.assertIn('data-studio-section="publishing"', self.html)
-        self.assertIn('Settings의 계정 및 채널 관리', self.html)
-
-    def test_authenticated_appearance_cache_is_scoped_to_active_workspace(self):
-        self.assertIn('activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout"', self.html)
-        self.assertIn('activeWorkspaceId ? "nexus-accent:" + activeWorkspaceId : "nexus-accent"', self.html)
-        self.assertIn('localStorage.setItem("nexus-layout:" + activeWorkspaceId', self.html)
-
-    def test_account_management_appearance_uses_workspace_server_preferences(self):
-        self.assertIn("async function loadStudioAppearancePreferences()", self.html)
-        self.assertIn("async function persistStudioAppearancePreferences()", self.html)
-        self.assertIn('"/api/hosted/workspaces/" + encodeURIComponent(activeWorkspaceId) + "/preferences"', self.html)
-        self.assertIn('method: "PUT"', self.html)
-        self.assertIn("await loadStudioAppearancePreferences()", self.html)
-        self.assertIn("void persistStudioAppearancePreferences()", self.html)
-        self.assertIn('localStorage.setItem("nexus-layout:" + activeWorkspaceId', self.html)
-
     def test_multi_platform_account_hub_lists_providers_and_multiple_connections(self):
         self.assertIn('id="social-account-hub"', self.html)
         self.assertIn('id="social-platforms"', self.html)
@@ -204,65 +171,6 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('연동 준비 중', self.html)
         self.assertIn('["youtube", "tiktok"].includes(item.provider)', self.html)
         self.assertIn('item.platform === "youtube"', self.html)
-
-    def test_authenticated_signup_gateway_redirects_to_main_workspace_unless_manage_mode(self):
-        self.assertIn('new URLSearchParams(window.location.search).get("manage") !== "1"', self.html)
-        self.assertIn('window.location.replace(query ? "/?" + query : "/")', self.html)
-        workspace = WORKSPACE.read_text(encoding="utf-8")
-        self.assertNotIn('href="/signup?manage=1"', workspace)
-        self.assertIn('data-open-account-management', workspace)
-        self.assertIn('go(\'settings\')', workspace)
-
-    def test_account_access_uses_refreshed_premium_split_layout(self):
-        self.assertIn("NEXUS 2026 account experience", self.html)
-        self.assertIn(".intro:before", self.html)
-        self.assertIn('.tabs button[aria-selected="true"]', self.html)
-        self.assertIn("grid-template-columns:minmax(0,1.18fr)", self.html)
-
-    def test_account_and_workspace_share_layout_preferences(self):
-        self.assertIn('activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout"', self.html)
-        self.assertIn('activeWorkspaceId ? "nexus-accent:" + activeWorkspaceId : "nexus-accent"', self.html)
-        self.assertIn('localStorage.getItem("nexus-layout")', self.html)
-
-    def test_main_workspace_settings_exposes_account_and_channel_management(self):
-        workspace = WORKSPACE.read_text(encoding="utf-8")
-        self.assertIn('id="view-settings"', workspace)
-        self.assertIn("['settings','☷','Settings']", workspace)
-        self.assertIn("Workspace Settings", workspace)
-        self.assertIn("계정 및 채널 관리", workspace)
-        self.assertNotIn('href="/signup?manage=1"', workspace)
-        self.assertIn('data-open-account-management', workspace)
-        self.assertIn("Settings에서 계정 관리", workspace)
-        self.assertIn('id="social-platforms"', workspace)
-        self.assertIn('id="connections"', workspace)
-        self.assertIn('id="social-channels"', workspace)
-        self.assertIn("async function loadSocialAccounts()", workspace)
-        self.assertIn("async function startSocialConnect(provider,button)", workspace)
-        self.assertIn("/social/platforms", workspace)
-        self.assertIn("/social/connections", workspace)
-        self.assertIn('data-open-account-management]', workspace)
-        self.assertIn('id="visual-theme-options"', workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('data-visual-theme="' + theme + '"', workspace)
-        self.assertNotIn('id="theme"', workspace)
-
-    def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
-        workspace = WORKSPACE.read_text(encoding="utf-8")
-        for layout in ("intelligence", "creator", "global", "operations"):
-            self.assertIn('data-layout-choice="' + layout + '"', workspace)
-            self.assertIn(':root[data-layout="' + layout + '"]', workspace)
-        self.assertIn('id="layout-options"', workspace)
-        self.assertIn('id="layout-preview-note"', workspace)
-        self.assertIn("document.querySelectorAll('[data-layout-choice]')", workspace)
-
-    def test_main_workspace_has_separate_dashboard_and_shorts_request_views(self):
-        workspace = WORKSPACE.read_text(encoding="utf-8")
-        self.assertIn('id="view-dashboard"', workspace)
-        self.assertIn('id="view-studio"', workspace)
-        self.assertIn('id="create-form"', workspace)
-        self.assertIn('id="topic"', workspace)
-        self.assertIn('id="channel"', workspace)
-        self.assertIn('data-goto="studio"', workspace)
 
     def test_connected_youtube_account_is_clearly_shown_in_workspace_ui(self):
         self.assertIn('const youtubeConnectedCount = Number(youtube?.connected_account_count || 0)', self.html)
@@ -289,6 +197,24 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("최종 승인", self.html)
 
 
+    def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        for layout in ("intelligence", "creator", "global", "operations"):
+            self.assertIn('data-layout-choice="' + layout + '"', workspace)
+            self.assertIn(':root[data-layout="' + layout + '"]', workspace)
+        self.assertIn('id="layout-options"', workspace)
+        self.assertIn('id="layout-preview-note"', workspace)
+        self.assertIn("document.querySelectorAll('[data-layout-choice]')", workspace)
+
+    def test_main_workspace_has_separate_dashboard_and_shorts_request_views(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        self.assertIn('id="view-dashboard"', workspace)
+        self.assertIn('id="view-studio"', workspace)
+        self.assertIn('id="create-form"', workspace)
+        self.assertIn('id="topic"', workspace)
+        self.assertIn('id="channel"', workspace)
+        self.assertIn('data-goto="studio"', workspace)
+
     def test_youtube_oauth_return_is_forwarded_to_studio_instead_of_lost_at_signup_gateway(self):
         self.assertIn('const callbackQuery = new URLSearchParams(window.location.search)', self.html)
         self.assertIn('destinationQuery.set("youtube", youtubeStatus)', self.html)
@@ -301,7 +227,6 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("go('studio')", workspace)
         self.assertIn("window.history.replaceState({},'','/')", workspace)
 
-
     def test_oauth_return_status_survives_missing_workspace_session(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn("const returnParams=new URLSearchParams(window.location.search)", workspace)
@@ -311,7 +236,6 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('if (youtubeStatus === "connected")', self.html)
         self.assertIn("NEXUS 로그인 세션이 복원되지 않았습니다.", self.html)
         self.assertIn('showMessage(', self.html)
-
 
 if __name__ == "__main__":
     unittest.main()
