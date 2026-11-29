@@ -1,0 +1,110 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock
+
+from tiktok_inbox_upload import (
+    TikTokPublishError,
+    TIKTOK_INBOX_INIT_URL,
+    upload_video_to_inbox,
+)
+
+
+class TikTokInboxUploadTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.video = Path(self.folder.name) / "clip.mp4"
+        self.video.write_bytes(b"nexus-video")
+        self.init = Mock(return_value=Mock(status_code=200))
+        self.init.return_value.json.return_value = {
+            "data": {
+                "publish_id": "v_inbox_file~v2.test",
+                "upload_url": "https://open-upload.tiktokapis.com/video/?upload_id=1&upload_token=opaque",
+            },
+            "error": {"code": "ok"},
+        }
+        self.put = Mock(return_value=Mock(status_code=201))
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def test_uploads_to_inbox_and_never_claims_publication(self):
+        result = upload_video_to_inbox(
+            "access-token", str(self.video), granted_scopes="user.info.basic video.upload",
+            http_post=self.init, http_put=self.put,
+        )
+        self.assertEqual(self.init.call_args.args[0], TIKTOK_INBOX_INIT_URL)
+        self.assertEqual(self.init.call_args.kwargs["json"]["source_info"]["source"], "FILE_UPLOAD")
+        self.assertEqual(self.put.call_count, 1)
+        self.assertEqual(self.put.call_args.kwargs["headers"]["Content-Range"], "bytes 0-10/11")
+        self.assertEqual(result["status"], "uploaded_to_inbox")
+        self.assertTrue(result["requires_creator_action"])
+        self.assertFalse(result["publicly_published"])
+
+    def test_missing_video_upload_scope_fails_before_network(self):
+        with self.assertRaisesRegex(TikTokPublishError, "video.upload scope"):
+            upload_video_to_inbox(
+                "access-token", str(self.video), granted_scopes="user.info.basic",
+                http_post=self.init, http_put=self.put,
+            )
+        self.init.assert_not_called()
+        self.put.assert_not_called()
+
+    def test_untrusted_upload_url_is_rejected_before_put(self):
+        self.init.return_value.json.return_value["data"]["upload_url"] = "https://evil.example/upload?token=x"
+        with self.assertRaisesRegex(TikTokPublishError, "untrusted upload URL"):
+            upload_video_to_inbox(
+                "access-token", str(self.video), granted_scopes=["video.upload"],
+                http_post=self.init, http_put=self.put,
+            )
+        self.put.assert_not_called()
+
+    def test_provider_error_is_not_treated_as_success(self):
+        self.init.return_value.json.return_value = {"error": {"code": "scope_not_authorized"}}
+        with self.assertRaisesRegex(TikTokPublishError, "scope_not_authorized"):
+            upload_video_to_inbox(
+                "access-token", str(self.video), granted_scopes=["video.upload"],
+                http_post=self.init, http_put=self.put,
+            )
+        self.put.assert_not_called()
+
+    def test_non_mp4_file_is_rejected(self):
+        other = Path(self.folder.name) / "clip.mov"
+        other.write_bytes(b"video")
+        with self.assertRaisesRegex(TikTokPublishError, "MP4"):
+            upload_video_to_inbox(
+                "access-token", str(other), granted_scopes=["video.upload"],
+                http_post=self.init, http_put=self.put,
+            )
+        self.init.assert_not_called()
+
+    def test_chunked_upload_tracks_exact_byte_ranges(self):
+        size = 5 * 1024 * 1024 + 9
+        self.video.write_bytes(b"x" * size)
+        self.put.side_effect = [Mock(status_code=206), Mock(status_code=201)]
+        result = upload_video_to_inbox(
+            "access-token", str(self.video), granted_scopes=["video.upload"],
+            http_post=self.init, http_put=self.put, chunk_size=5 * 1024 * 1024,
+        )
+        calls = self.put.call_args_list
+        self.assertEqual(calls[0].kwargs["headers"]["Content-Range"], f"bytes 0-{5*1024*1024-1}/{size}")
+        self.assertEqual(calls[1].kwargs["headers"]["Content-Range"], f"bytes {5*1024*1024}-{size-1}/{size}")
+        self.assertEqual(result["uploaded_bytes"], size)
+
+    def test_invalid_chunk_size_is_rejected(self):
+        with self.assertRaisesRegex(TikTokPublishError, "positive integer"):
+            upload_video_to_inbox(
+                "token", str(self.video), granted_scopes=["video.upload"],
+                http_post=self.init, http_put=self.put, chunk_size=0,
+            )
+        self.init.assert_not_called()
+
+    def test_empty_token_or_missing_file_is_rejected(self):
+        with self.assertRaisesRegex(TikTokPublishError, "access token"):
+            upload_video_to_inbox("", str(self.video), granted_scopes=["video.upload"])
+        with self.assertRaisesRegex(TikTokPublishError, "file is missing"):
+            upload_video_to_inbox("token", str(self.video) + ".missing", granted_scopes=["video.upload"])
+
+
+if __name__ == "__main__":
+    unittest.main()
