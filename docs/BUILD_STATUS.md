@@ -332,3 +332,33 @@ This entry supersedes older snapshots in this file where they report an earlier 
 - **User-owned acceptance only:** sign in to the Preview, confirm the already-connected YouTube channel appears, and run the read-only Analytics refresh. Do not repeat Google consent unless the UI explicitly requests reauthorization.
 - Remaining external gates: second test account for tenant-isolation E2E; explicit approval and a test channel for a private-only upload; the user's Windows host for Docker/FFmpeg and backup/restore checks; secure administrator access plus separate approval for live privileged ACL cleanup. Hosted workers remain disabled; SNS provider registration/reviews remain deferred as requested.
 - Governance preserved: no merge, no main-branch write, no force-push/rewrite, no Production deployment, no public upload, no paid service/plan use, and no live data mutation.
+
+## Authoritative security and OAuth recheck — 2026-11-29
+
+This section supersedes earlier live counts and Preview/OAuth notes where they differ.
+
+### Branch, CI, and Preview
+- PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11) remains Draft/Open/Unmerged at exact head `ad96ffba6e85eff8f307785dacfda7f638a83561`. PR #12 was not modified.
+- Exact-head UI/runtime run [46234588705](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46234588705) passed **419 Python tests**, Docker Compose validation, Python compilation, browser JS syntax, Playwright interaction checks, hosted OAuth-return browser smoke, production runtime image build, and offline MP4 render/QA.
+- Exact-head migration run [46234588693](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46234588693) completed successfully, replaying the repository migrations from an empty isolated Supabase database, executing the privileged ACL follow-up in that disposable database, and passing schema lint. This did not mutate live Supabase.
+- Latest READY Preview deployment is `dpl_D298F9V5VBVDkgffkjLdhhjAYufz`, application-code commit `97ff38d1d260834f22af56cc11dfcb45d7e230ff`, on the stable branch alias. Comparing this deployment commit to PR head shows the four later commits only changed tests/workflow files; no application runtime source is missing from the Preview.
+- The inspected latest 30-minute Vercel runtime-log query returned no records. Hobby runtime-log retention is limited to one hour, so older callback requests cannot be reconstructed from Vercel runtime logs.
+
+### Live Supabase — read-only
+- Live migration ledger: **27/27** repository migrations are applied.
+- Current counts: **2 Auth users, 2 workspaces, 2 memberships, 1 connected YouTube connection, 1 active YouTube channel, and 1 encrypted refresh-token credential**. No data was changed during this audit.
+- The latest YouTube OAuth state was created at `2026-11-29 01:34:52 UTC` and consumed at `01:35:05 UTC`. Its initiating user still has the owner role, and the same workspace already has one connected account/channel/credential. The existing connection's last update remains `2026-11-28 15:13 UTC`; the latest callback attempt did not produce a newer connection update.
+- All 10 recent OAuth states use the configured stable Preview callback and return URLs. Three older states reference the prior unique Preview hostname; all three are expired and unconsumed. The six remaining unconsumed states are expired.
+- **OAuth state retention finding:** the live `consume_youtube_oauth_state` function sets `consumed_at` but leaves `code_verifier` stored. All seven consumed states still retain the PKCE verifier. The state and credential tables deny direct table access to anon/authenticated; the state RPCs are executable only by service_role. This is a server-side data-minimization/retention issue, not evidence of client-readable credentials. Fix through a new CLI-generated migration; do not rewrite the historical OAuth migration or mutate live schema without approval.
+
+### Security advisor and ACL findings
+- Health advisor: **0 findings**.
+- Security advisor: 11 INFO notices for private service-only tables with RLS and no client policies; these are intentional. Two WARN notices concern authenticated-callable SECURITY DEFINER functions. Both were inspected: `is_account_deletion_tombstoned()` requires `auth.uid()` and checks only that user's tombstone; `transfer_workspace_ownership(...)` verifies the authenticated current owner, the new owner's existing admin membership, row locks, and both membership updates. Their authenticated execution is intentional and should not be revoked without replacing the application call paths.
+- Supabase Auth leaked-password protection is **disabled**. Enabling it is an account-security setting change and remains a separate owner-controlled action.
+- Direct anon privileges on the 14 public tenant/legacy tables are **0**. `storage.objects` still has direct anon SELECT/INSERT/UPDATE/DELETE grants (**4 ACL entries**), but no anon Storage policies were found; the bucket remains private and RLS is enabled. No anonymous object access was demonstrated.
+- Public-schema default ACLs still contain **16 anon grants** owned by `postgres` and `supabase_admin` for future tables/sequences/functions. The exact follow-up is maintained in `supabase/operations/nexus_admin_anon_acl_hardening.sql` and `docs/SUPABASE_ADMIN_DEFAULT_PRIVILEGES.md`; it has passed only in isolated CI and has **not** been executed on live Supabase. It requires an administrator-controlled privileged session and separate approval.
+
+### OAuth acceptance boundary
+- The browser smoke test mocks Supabase session and Google consent. It proves the client-side return/navigation path when a session is present; it does not prove real Google consent, token exchange, channel discovery, or refresh-token persistence.
+- Live data confirms an earlier successful YouTube connection, but the latest consumed state did not update that connection. The callback's precise failure stage is unknown because the relevant Vercel runtime logs are outside Hobby retention. Do not claim the latest reconnect succeeded or ask the owner to repeat consent until safe callback-stage diagnostics are available.
+- No live schema/data write, ACL change, user/account mutation, worker activation, account deletion, upload, Production deployment, merge, main-branch write, or paid service use occurred during this audit.
