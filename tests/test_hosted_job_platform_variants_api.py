@@ -71,8 +71,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             channel_id=CHANNEL_ID, topic=" topic ",
             platform_ids=["youtube", "tiktok"],
         )
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             result = self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
         self.assertEqual(result, {"job": expected})
         client.rpc.assert_called_once_with("create_hosted_shorts_job", {
