@@ -241,7 +241,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         batch_req = enqueue.call_args.args[1]
         self.assertEqual(len(batch_req.jobs), 15)
         self.assertEqual(sum(len(job.platform_ids) for job in batch_req.jobs), 30)
-        self.assertTrue(all(job.channel_id == YOUTUBE_CHANNEL for job in batch_req.jobs))
+        self.assertTrue(all(str(job.channel_id) == YOUTUBE_CHANNEL for job in batch_req.jobs))
         self.assertIn("https://nexus.example.com", self.api.ALLOWED_UI_ORIGINS)
 
     def test_auto_batch_idempotent_replay_skips_local_generation(self):
