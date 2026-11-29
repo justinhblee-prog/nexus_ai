@@ -286,7 +286,7 @@ class HostedProductionPlanReq(BaseModel):
     platform_ids: list[str] = Field(min_length=1, max_length=20)
     total_target: int = Field(default=30, ge=30, le=1000)
     minimum_per_platform: int = Field(default=5, ge=5, le=100)
-    original_share: float = Field(default=0.5, gt=0, lt=1)
+    original_share: float | None = Field(default=None, gt=0, lt=1)
 
     class Config:
         extra = "forbid"
@@ -309,7 +309,7 @@ class HostedProductionBatchReq(BaseModel):
     platform_ids: list[str] = Field(min_length=1, max_length=5)
     total_target: int = Field(default=30, ge=2, le=1000)
     minimum_per_platform: int = Field(default=5, ge=1, le=100)
-    original_share: float = Field(default=0.5, gt=0, lt=1)
+    original_share: float | None = Field(default=None, gt=0, lt=1)
     jobs: list[HostedProductionBatchJobReq] = Field(min_length=1, max_length=100)
 
     class Config:
@@ -321,7 +321,7 @@ class HostedProductionAutoBatchReq(BaseModel):
     platform_ids: list[str] = Field(min_length=2, max_length=5)
     total_target: int = Field(default=30, ge=30, le=200)
     minimum_per_platform: int = Field(default=5, ge=5, le=100)
-    original_share: float = Field(default=0.5, gt=0, lt=1)
+    original_share: float | None = Field(default=None, gt=0, lt=1)
     source_channel_id: UUID | None = None
     source_locale: str = Field(default="ko-KR", pattern="^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 
