@@ -24,7 +24,7 @@ BEGIN
   IF p_worker_id IS NULL OR length(p_worker_id) NOT BETWEEN 1 AND 80
      OR p_lease_seconds NOT BETWEEN 60 AND 1800
      OR p_max_attempts NOT BETWEEN 1 AND 3
-     OR p_daily_limit < 1 THEN
+     OR p_daily_limit IS NULL OR p_daily_limit < 1 THEN
     RAISE EXCEPTION 'Upload worker lease request is invalid' USING ERRCODE='22023';
   END IF;
   -- Never fail an expired lease that already has a durable provider video ID.
@@ -130,7 +130,7 @@ BEGIN
   IF p_worker_id IS NULL OR length(p_worker_id) NOT BETWEEN 1 AND 80
      OR p_lease_seconds NOT BETWEEN 60 AND 1800
      OR p_max_attempts NOT BETWEEN 1 AND 3
-     OR p_daily_limit < 1 THEN
+     OR p_daily_limit IS NULL OR p_daily_limit < 1 THEN
     RAISE EXCEPTION 'Scheduled upload worker lease request is invalid' USING ERRCODE='22023';
   END IF;
   -- Serialize every upload claim across both queues and reserve capacity for
