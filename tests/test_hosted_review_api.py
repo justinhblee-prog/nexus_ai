@@ -75,10 +75,12 @@ class HostedReviewApiTests(unittest.TestCase):
             [{"role": "owner"}],
         ]
         client.update.return_value = [rejected]
-        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+        admin = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
             result = self.api.hosted_reject_job(JOB_ID, self.request())
 
-        self.assertEqual(result, {"job": rejected})
+        self.assertEqual(result, {"job": rejected, "variant_status_sync": "complete"})
+        admin.update_job_platform_variants_status.assert_called_once_with(str(JOB_ID), WORKSPACE_ID, "review_pending", "rejected")
         client.update.assert_called_once_with("shorts_jobs", {
             "job_id": f"eq.{JOB_ID}",
             "stage": "eq.review_pending",
@@ -88,6 +90,26 @@ class HostedReviewApiTests(unittest.TestCase):
             "approved_by": None,
             "approved_at": None,
         })
+
+    def test_owner_approval_synchronizes_all_review_pending_platform_variants(self):
+        client = Mock()
+        original = {
+            "job_id": str(JOB_ID),
+            "workspace_id": WORKSPACE_ID,
+            "stage": "review_pending",
+            "approval_status": "pending",
+        }
+        approved = {**original, "approval_status": "approved"}
+        client.select.side_effect = [[original], [{"role": "owner"}]]
+        client.update.return_value = [approved]
+        admin = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+            result = self.api.hosted_approve_job(JOB_ID, self.request())
+        self.assertEqual(result["job"], approved)
+        self.assertEqual(result["variant_status_sync"], "complete")
+        admin.update_job_platform_variants_status.assert_called_once_with(
+            str(JOB_ID), WORKSPACE_ID, "review_pending", "approved"
+        )
 
     def test_editor_cannot_reject_and_job_is_not_mutated(self):
         client = Mock()
