@@ -16,6 +16,7 @@ job_due="6f3d4a10-2c5b-4d8e-9f01-112233445569"
 job_cancelled="6f3d4a10-2c5b-4d8e-9f01-112233445570"
 job_quarantine="6f3d4a10-2c5b-4d8e-9f01-112233445571"
 job_recorded="6f3d4a10-2c5b-4d8e-9f01-112233445572"
+job_retry="6f3d4a10-2c5b-4d8e-9f01-112233445573"
 workspace_id=""
 tmpdir="$(mktemp -d)"
 first_output="$tmpdir/first.out"
@@ -142,8 +143,64 @@ test "$cancelled_immediate" = "0"
     ('$job_quarantine', '$workspace_id', '$channel_id', '$user_id', 'quarantine', 'Quarantine job', 'fixture',
      '$workspace_id/$job_quarantine/cccccccccccccccccccccccccccccccc.mp4', 'approved', 'approved', 'private', '$user_id', now()),
     ('$job_recorded', '$workspace_id', '$channel_id', '$user_id', 'recorded', 'Recorded job', 'fixture',
-     '$workspace_id/$job_recorded/dddddddddddddddddddddddddddddddd.mp4', 'approved', 'approved', 'private', '$user_id', now());
+     '$workspace_id/$job_recorded/dddddddddddddddddddddddddddddddd.mp4', 'approved', 'approved', 'private', '$user_id', now()),
+    ('$job_retry', '$workspace_id', '$channel_id', '$user_id', 'retry', 'Retry job', 'fixture',
+     '$workspace_id/$job_retry/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.mp4', 'approved', 'approved', 'private', '$user_id', now());
 "
+
+# A pre-transfer failure may retry only within the configured attempt bound.
+"${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_id\",\"role\":\"authenticated\"}';
+  INSERT INTO public.shorts_job_schedules(workspace_id, job_id, scheduled_at, created_by)
+  VALUES ('$workspace_id', '$job_retry', now() + interval '2 seconds', '$user_id');
+  COMMIT;
+"
+sleep 3
+retry_first="$("${psql_base[@]}" --command "
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT job_id || '|' || attempts || '|' || lease_token
+  FROM public.claim_next_due_scheduled_shorts_job('schedule-retry-a', 600, 2, 3);
+  COMMIT;
+")"
+IFS='|' read -r retry_first_job retry_first_attempt retry_first_token <<< "$retry_first"
+test "$retry_first_job" = "$job_retry"
+test "$retry_first_attempt" = "1"
+test -n "$retry_first_token"
+retry_first_result="$("${psql_base[@]}" --command "
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT public.finish_shorts_upload('$job_retry', '$retry_first_token', false, NULL, 'fixture_pre_transfer_failure', 2);
+  COMMIT;
+")"
+test "$retry_first_result" = "approved"
+retry_pending="$("${psql_base[@]}" --command "
+  SELECT j.stage || '|' || s.execution_status
+  FROM public.shorts_jobs j JOIN public.shorts_job_schedules s USING (workspace_id,job_id)
+  WHERE j.workspace_id='$workspace_id' AND j.job_id='$job_retry';
+")"
+test "$retry_pending" = "approved|pending"
+retry_second="$("${psql_base[@]}" --command "
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT job_id || '|' || attempts || '|' || lease_token
+  FROM public.claim_next_due_scheduled_shorts_job('schedule-retry-b', 600, 2, 3);
+  COMMIT;
+")"
+IFS='|' read -r retry_second_job retry_second_attempt retry_second_token <<< "$retry_second"
+test "$retry_second_job" = "$job_retry"
+test "$retry_second_attempt" = "2"
+retry_second_result="$("${psql_base[@]}" --command "
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT public.finish_shorts_upload('$job_retry', '$retry_second_token', false, NULL, 'fixture_pre_transfer_failure', 2);
+  COMMIT;
+")"
+test "$retry_second_result" = "failed"
+retry_terminal="$("${psql_base[@]}" --command "
+  SELECT j.stage || '|' || s.execution_status
+  FROM public.shorts_jobs j JOIN public.shorts_job_schedules s USING (workspace_id,job_id)
+  WHERE j.workspace_id='$workspace_id' AND j.job_id='$job_retry';
+")"
+test "$retry_terminal" = "failed|failed"
 
 # An expired lease without a provider ID is ambiguous. Quarantine it and ensure
 # both the job and schedule become terminal rather than automatically retrying.
@@ -214,11 +271,21 @@ recorded_claim="$("${psql_base[@]}" --command "
   COMMIT;
 ")"
 test "$recorded_claim" = "$job_recorded|fixture-provider-video-id"
+recorded_lease_token="$("${psql_base[@]}" --command "
+  SELECT lease_token FROM private.shorts_upload_leases
+  WHERE workspace_id='$workspace_id' AND job_id='$job_recorded';
+")"
+recorded_finish="$("${psql_base[@]}" --command "
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT public.finish_shorts_upload('$job_recorded', '$recorded_lease_token', true, 'fixture-provider-video-id', NULL, 1);
+  COMMIT;
+")"
+test "$recorded_finish" = "published"
 recorded_state="$("${psql_base[@]}" --command "
   SELECT j.stage || '|' || s.execution_status
   FROM public.shorts_jobs j JOIN public.shorts_job_schedules s USING (workspace_id,job_id)
   WHERE j.workspace_id='$workspace_id' AND j.job_id='$job_recorded';
 ")"
-test "$recorded_state" = "uploading|claimed"
+test "$recorded_state" = "published|completed"
 
-echo "Scheduled upload claims: not-before, single concurrent claim, cancelled exclusion, ambiguous-outcome quarantine, and recorded-provider-ID recovery all passed."
+echo "Scheduled upload claims: not-before, single concurrent claim, cancelled exclusion, bounded retry, ambiguous-outcome quarantine, and recorded-provider-ID finalization all passed."
