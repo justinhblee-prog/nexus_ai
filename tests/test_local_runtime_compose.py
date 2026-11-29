@@ -19,6 +19,11 @@ class LocalRuntimeComposeTests(unittest.TestCase):
             self.assertIn(key + ":", compose)
             self.assertIn(key + "=", example)
         self.assertIn("host.docker.internal:11434", example)
+        services = compose.split("services:", 1)[1]
+        studio = services.split("  hosted-render-worker:", 1)[0]
+        hosted_renderer = services.split("  hosted-render-worker:", 1)[1].split("  hosted-account-deletion-worker:", 1)[0]
+        self.assertIn("gpus: all", studio)
+        self.assertIn("gpus: all", hosted_renderer)
         self.assertIn("NEXUS_ALLOW_PAID_AI=false", example)
 
 
