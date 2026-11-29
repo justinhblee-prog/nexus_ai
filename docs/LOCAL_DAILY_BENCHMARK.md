@@ -7,23 +7,23 @@ This is a local acceptance harness for the hybrid daily plan: original scripts g
 Run a planning-only check first:
 
 ```powershell
-python scripts/benchmark_nexus_daily_batch.py
+docker compose exec shorts-center python scripts/benchmark_nexus_daily_batch.py
 ```
 
 The default plan is 30 outputs across the five currently catalogued destinations (six outputs per destination, at least five each). It reports the original/adaptation split and performs no model calls, renders, queue writes, uploads, or publishing.
 
 ## Full local acceptance run
 
-Configure Ollama in `.env` and ensure the local model is available. Then run:
+Set `NEXUS_OLLAMA_BASE_URL=http://host.docker.internal:11434` and the model name in `.env`, ensure Ollama is running on the Windows host and the model is pulled, then start the API container if needed (`docker compose up -d shorts-center`). Run the benchmark inside that container so Compose supplies the `.env` values:
 
 ```powershell
-python scripts/benchmark_nexus_daily_batch.py --execute --report nexus-daily-benchmark-report.json
+docker compose exec shorts-center python scripts/benchmark_nexus_daily_batch.py --execute --report output/nexus-daily-benchmark-report.json
 ```
 
 To retain rendered files for manual review:
 
 ```powershell
-python scripts/benchmark_nexus_daily_batch.py --execute --keep-artifacts --report nexus-daily-benchmark-report.json
+docker compose exec shorts-center python scripts/benchmark_nexus_daily_batch.py --execute --keep-artifacts --report output/nexus-daily-benchmark-report.json
 ```
 
 The full run creates 30 platform-ready MP4s, including genuinely rewritten adaptations, and validates each output's codec, audio, duration, and platform dimensions. It records elapsed time, outputs/hour, median and p95 render time, failures, and per-platform counts.
