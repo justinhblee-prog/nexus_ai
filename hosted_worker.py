@@ -88,6 +88,7 @@ def process_one_job(
     storage_key = None
     uploaded = False
     asset_created = False
+    finish_attempted = False
     try:
         # Empty key is deliberate: hosted free tier must not trigger paid OpenAI/DALL-E calls.
         video_path, title, script = renderer(
@@ -131,6 +132,10 @@ def process_one_job(
         asset_created = True
         if lost_event.is_set():
             raise LeaseLostError("worker lease was lost before render completion")
+        # Once the completion RPC is sent, a transport error is ambiguous: the
+        # database may have committed review_pending even if its response was lost.
+        # Preserve the referenced private media and asset for reconciliation.
+        finish_attempted = True
         result = admin.finish_shorts_job(
             job_id,
             lease_token,
@@ -145,26 +150,33 @@ def process_one_job(
         logger.info("Hosted Shorts job %s rendered and queued for human review", job_id)
         return True
     except Exception as exc:
-        if asset_created and storage_key:
+        if not finish_attempted and asset_created and storage_key:
             try:
                 admin.delete_asset(storage_key)
             except Exception:
                 logger.warning("Could not remove orphan asset for job %s", job_id)
-        if uploaded and storage_key:
+        if not finish_attempted and uploaded and storage_key:
             try:
                 admin.delete_storage_object(storage_key)
             except Exception:
                 logger.warning("Could not remove orphan media for job %s", job_id)
-        try:
-            admin.finish_shorts_job(
+        if not finish_attempted:
+            try:
+                admin.finish_shorts_job(
+                    job_id,
+                    lease_token,
+                    False,
+                    error=type(exc).__name__,
+                    max_attempts=max_attempts,
+                )
+            except Exception as finish_exc:
+                logger.warning("Could not finalize failed job %s (%s)", job_id, type(finish_exc).__name__)
+        else:
+            logger.error(
+                "Render completion outcome for job %s is uncertain; preserving private media for reconciliation (%s)",
                 job_id,
-                lease_token,
-                False,
-                error=type(exc).__name__,
-                max_attempts=max_attempts,
+                type(exc).__name__,
             )
-        except Exception as finish_exc:
-            logger.warning("Could not finalize failed job %s (%s)", job_id, type(finish_exc).__name__)
         logger.warning("Hosted Shorts job %s failed (%s)", job_id, type(exc).__name__)
         return True
     finally:
