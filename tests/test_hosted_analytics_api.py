@@ -20,7 +20,7 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn('"user_id": f"eq.{user[\'user_id\']}"', route)
         self.assertIn('client.select("youtube_connections"', route)
         self.assertIn('"provider": "eq.youtube"', route)
-        self.assertIn('"status": "eq.connected"', route)
+        self.assertIn('"status": "in.(connected,reauth_required)"', route)
 
     def test_analytics_uses_encrypted_server_credentials_and_read_only_scopes(self):
         start = self.api.index('def hosted_workspace_analytics(')
