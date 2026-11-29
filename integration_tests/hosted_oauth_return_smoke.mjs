@@ -124,7 +124,7 @@ try {
       }] });
     }
     if (path.endsWith("/preferences")) {
-      if (request.method === "PUT") {
+      if (request.method() === "PUT") {
         preferencesWriteCalls += 1;
         savedPreferences = request.postDataJSON();
         return json({ configured: true, settings: savedPreferences });
@@ -154,18 +154,18 @@ try {
       display_name: "NEXUS Test Channel",
       is_active: true
     }] });
-    if (path.endsWith("/jobs") && request.method === "POST") {
+    if (path.endsWith("/jobs") && request.method() === "POST") {
       createdJobCalls += 1;
       return json({ job_id: "77777777-7777-4777-8777-777777777777", stage: "queued" });
     }
     if (path.endsWith("/jobs")) return json({ items: reviewJobs });
-    if (path.endsWith("/approve") && request.method === "POST") {
+    if (path.endsWith("/approve") && request.method() === "POST") {
       approvedJobCalls += 1;
       const job = reviewJobs.find(item => path.includes(item.job_id));
       if (job) { job.stage = "approved"; job.approval_status = "approved"; }
       return json({ approved: true });
     }
-    if (path.endsWith("/reject") && request.method === "POST") {
+    if (path.endsWith("/reject") && request.method() === "POST") {
       rejectedJobCalls += 1;
       const job = reviewJobs.find(item => path.includes(item.job_id));
       if (job) { job.stage = "rejected"; job.approval_status = "rejected"; }
@@ -174,7 +174,7 @@ try {
     if (path.endsWith("/topic-queue") && failTopicQueue) {
       return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "topic queue unavailable" }) });
     }
-    if (path.endsWith("/topic-queue") && request.method === "POST") {
+    if (path.endsWith("/topic-queue") && request.method() === "POST") {
       createdTopicCalls += 1;
       return json({ item: { topic_id: "88888888-8888-4888-8888-888888888888", topic: request.postDataJSON().topic } });
     }
