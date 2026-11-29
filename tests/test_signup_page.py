@@ -206,6 +206,16 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('localStorage.getItem("nexus-layout")', self.html)
         self.assertIn('localStorage.setItem("nexus-accent"', self.html)
 
+    def test_main_workspace_settings_exposes_account_and_channel_management(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        self.assertIn('id="view-settings"', workspace)
+        self.assertIn("Workspace Settings", workspace)
+        self.assertIn("계정 및 채널 관리", workspace)
+        self.assertIn('href="/signup?manage=1"', workspace)
+        self.assertIn("Settings에서 계정 관리", workspace)
+        self.assertNotIn('<select id="theme"><div class="setting">', workspace)
+        self.assertEqual(workspace.count('id="theme"'), 1)
+
     def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         for layout in ("intelligence", "creator", "global", "operations"):
