@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
 
 const workspaceHtml = await readFile(new URL("../workspace.html", import.meta.url), "utf8");
+const signupHtml = await readFile(new URL("../signup.html", import.meta.url), "utf8");
 const userId = "11111111-1111-4111-8111-111111111111";
 const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
 const channelId = "33333333-3333-4333-8333-333333333333";
@@ -12,9 +13,10 @@ const session = {
 const authShim = `
 const session = ${JSON.stringify(session)};
 function createClient() {
+  const currentSession = window.__NEXUS_MOCK_NO_SESSION__ ? null : session;
   return { auth: {
-    getSession: async () => ({ data: { session }, error: null }),
-    getUser: async () => ({ data: { user: session.user }, error: null }),
+    getSession: async () => ({ data: { session: currentSession }, error: null }),
+    getUser: async () => ({ data: { user: currentSession?.user || null }, error: null }),
     signOut: async () => ({ error: null }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
   }};
@@ -24,9 +26,10 @@ export { createClient };
 const globalAuthShim = `
 const session = ${JSON.stringify(session)};
 window.supabase = { createClient() {
+  const currentSession = window.__NEXUS_MOCK_NO_SESSION__ ? null : session;
   return { auth: {
-    getSession: async () => ({ data: { session }, error: null }),
-    getUser: async () => ({ data: { user: session.user }, error: null }),
+    getSession: async () => ({ data: { session: currentSession }, error: null }),
+    getUser: async () => ({ data: { user: currentSession?.user || null }, error: null }),
     signOut: async () => ({ error: null }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
   }};
@@ -53,6 +56,13 @@ try {
         status: 200,
         contentType: "text/html; charset=utf-8",
         body: workspaceHtml
+      });
+    }
+    if (url.pathname === "/signup" && url.searchParams.get("youtube") === "connected") {
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        body: signupHtml
       });
     }
     return route.continue();
@@ -125,6 +135,25 @@ try {
       !apiCalls.some(path => path.endsWith("/channels"))) {
     throw new Error("The OAuth return did not restore and verify the authenticated workspace session");
   }
+  // Simulate a browser/provider return where the app's tab session is absent.
+  // The workspace must preserve the OAuth result and the signup gateway must
+  // explain that the user can sign in again to resume the completed connection.
+  await page.addInitScript(() => { window.__NEXUS_MOCK_NO_SESSION__ = true; });
+  await page.goto("http://127.0.0.1:4173/?youtube=connected&view=studio", {
+    waitUntil: "domcontentloaded"
+  });
+  await page.waitForFunction(() =>
+    window.location.pathname === "/signup" &&
+    window.location.search.includes("youtube=connected") &&
+    window.location.search.includes("view=studio")
+  );
+  await page.waitForFunction(() =>
+    document.getElementById("message")?.textContent.includes("NEXUS 로그인 세션이 복원되지 않았습니다.")
+  );
+  if (!page.url().includes("youtube=connected") || !page.url().includes("view=studio")) {
+    throw new Error("The OAuth result was discarded when the workspace session was missing");
+  }
+
   if (pageErrors.length) throw new Error("Hosted OAuth return browser errors: " + pageErrors.join(" | "));
 
   process.stdout.write(JSON.stringify({
@@ -133,6 +162,7 @@ try {
     workspaceSessionRestored: true,
     activeYouTubeChannelLoaded: true,
     shortsStudioSelected: true,
+    missingSessionFallbackPreserved: true,
     providerConsent: "mocked; real Google consent remains an external E2E gate"
   }, null, 2));
 } finally {
