@@ -7,23 +7,23 @@ This is a local acceptance harness for the hybrid daily plan: original scripts g
 Run a planning-only check first:
 
 ```powershell
-docker compose exec shorts-center python scripts/benchmark_nexus_daily_batch.py
+docker compose run --rm --no-deps local-benchmark
 ```
 
 The default plan is 30 outputs across the five currently catalogued destinations (six outputs per destination, at least five each). It reports the original/adaptation split and performs no model calls, renders, queue writes, uploads, or publishing.
 
 ## Full local acceptance run
 
-Set `NEXUS_OLLAMA_BASE_URL=http://host.docker.internal:11434` and the model name in `.env`, ensure Ollama is running on the Windows host and the model is pulled, then start the API container if needed (`docker compose up -d shorts-center`). Run the benchmark inside that container so Compose supplies the `.env` values:
+Set `NEXUS_OLLAMA_BASE_URL=http://host.docker.internal:11434` and the model name in `.env`, ensure Ollama is running on the Windows host and the model is pulled, then use the isolated `local-benchmark` profile so the test does not start the API, queue workers, or hosted workers. The one-off container receives `.env` values and has no database or publishing actions:
 
 ```powershell
-docker compose exec shorts-center python scripts/benchmark_nexus_daily_batch.py --execute --report output/nexus-daily-benchmark-report.json
+docker compose run --rm --no-deps local-benchmark --execute --report output/nexus-daily-benchmark-report.json
 ```
 
 To retain rendered files for manual review:
 
 ```powershell
-docker compose exec shorts-center python scripts/benchmark_nexus_daily_batch.py --execute --keep-artifacts --report output/nexus-daily-benchmark-report.json
+docker compose run --rm --no-deps local-benchmark --execute --keep-artifacts --report output/nexus-daily-benchmark-report.json
 ```
 
 The full run creates 30 platform-ready MP4s, including genuinely rewritten adaptations, and validates each output's codec, audio, duration, and platform dimensions. The `shorts-center` and `hosted-render-worker` Compose services request `gpus: all`; Docker Desktop must have WSL2/NVIDIA GPU support enabled. `NEXUS_VIDEO_ENCODER=auto` probes MoviePy's FFmpeg and falls back to CPU if NVENC is unavailable or cannot initialize. It records elapsed time, outputs/hour, median and p95 render time, failures, and per-platform counts.
