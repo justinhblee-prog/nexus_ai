@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import Mock
 
-from local_ollama import generate_short_content_batch, translate_with_ollama
+from local_ollama import adapt_short_content_for_platform, generate_short_content_batch, translate_with_ollama
 
 
 class LocalOllamaTranslationTests(unittest.TestCase):
@@ -169,6 +169,61 @@ class LocalOllamaTranslationTests(unittest.TestCase):
                 env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
                 http_request=http,
             )
+
+    def test_platform_adaptation_rewrites_hook_structure_and_returns_lineage(self):
+        http = Mock()
+        response = Mock()
+        response.json.return_value = {"message": {"content": json.dumps({
+            "title": "A sharper creator angle",
+            "hook": "The detail everyone misses",
+            "script": " ".join(["A newly structured explanation with a different opening, reordered reasoning, and a distinct ending."] * 4),
+            "cta": "Save this useful breakdown",
+            "transformation_summary": "Changed the opening hook, reordered the explanation, and replaced the closing payoff.",
+        })}}
+        http.return_value = response
+        source = " ".join(["The original source explains a topic with a different opening and a simple sequence of factual details."] * 3)
+        result = adapt_short_content_for_platform(
+            title="Original title",
+            script=source,
+            platform_id="tiktok",
+            target_locale="ko-KR",
+            env={"NEXUS_OLLAMA_BASE_URL": "http://host.docker.internal:11434"},
+            http_request=http,
+        )
+        self.assertEqual(result["platform_id"], "tiktok")
+        self.assertEqual(result["transformation_type"], "creative_rewrite_hook_pacing_structure")
+        self.assertNotEqual(result["script"], source)
+        self.assertTrue(result["source_script_sha256"])
+        self.assertTrue(result["requires_human_review"])
+        payload = json.loads(http.call_args.kwargs["json"]["messages"][1]["content"])
+        self.assertIn("faster beats", payload["platform_guidance"])
+
+    def test_platform_adaptation_fails_closed_for_near_duplicate_script(self):
+        http = Mock()
+        response = Mock()
+        source = " ".join(["A source script with a clear explanation and a factual sequence."] * 5)
+        response.json.return_value = {"message": {"content": json.dumps({
+            "title": "A different title",
+            "hook": "A fresh opening hook",
+            "script": source,
+            "cta": "Save this for later",
+            "transformation_summary": "Changed only the title and kept the original script.",
+        })}}
+        http.return_value = response
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_adaptation_quality_gate_failed"):
+            adapt_short_content_for_platform(
+                title="Original title", script=source, platform_id="instagram",
+                env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+                http_request=http,
+            )
+
+    def test_platform_adaptation_requires_private_local_ollama(self):
+        http = Mock()
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_not_configured"):
+            adapt_short_content_for_platform(
+                title="Title", script="S" * 220, platform_id="youtube", env={}, http_request=http
+            )
+        http.assert_not_called()
 
     def test_translation_errors_fail_closed_without_returning_partial_copy(self):
         http = Mock(side_effect=TimeoutError("private host detail"))
