@@ -160,6 +160,23 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('scope: "local"', self.html)
         self.assertIn("showDeletionRetryOnly", self.html)
 
+    def test_settings_is_the_single_home_for_account_connections_and_workspace_appearance(self):
+        self.assertIn('data-studio-view="settings">Settings</button>', self.html)
+        self.assertIn('data-studio-section="settings"', self.html)
+        self.assertIn('id="settings-accounts"', self.html)
+        self.assertIn('id="social-account-hub"', self.html)
+        self.assertIn('id="connect-youtube"', self.html)
+        self.assertIn('data-settings-open="accounts"', self.html)
+        self.assertIn('document.querySelectorAll("[data-settings-open]")', self.html)
+        self.assertIn('document.getElementById("settings-accounts").scrollIntoView', self.html)
+        self.assertIn('data-layout-preset="intelligence"', self.html)
+        self.assertIn('data-layout-preset="creator"', self.html)
+        self.assertIn('data-layout-preset="global"', self.html)
+        self.assertIn('data-layout-preset="operations"', self.html)
+        self.assertIn('document.querySelectorAll("[data-layout-preset]")', self.html)
+        self.assertIn('data-studio-section="publishing"', self.html)
+        self.assertIn('Settings의 계정 및 채널 관리', self.html)
+
     def test_multi_platform_account_hub_lists_providers_and_multiple_connections(self):
         self.assertIn('id="social-account-hub"', self.html)
         self.assertIn('id="social-platforms"', self.html)
