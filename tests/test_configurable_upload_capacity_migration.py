@@ -13,7 +13,7 @@ class ConfigurableUploadCapacityMigrationTests(unittest.TestCase):
 
     def test_both_claim_queues_have_no_arbitrary_daily_maximum(self):
         self.assertEqual(self.sql.count("p_daily_limit integer default 30"), 2)
-        self.assertEqual(self.sql.count("p_daily_limit < 1"), 2)
+        self.assertEqual(self.sql.count("p_daily_limit is null or p_daily_limit < 1"), 2)
         self.assertIn("claim_next_approved_shorts_job", self.sql)
         self.assertIn("claim_next_due_scheduled_shorts_job", self.sql)
 
