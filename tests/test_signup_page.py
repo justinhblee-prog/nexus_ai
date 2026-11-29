@@ -181,13 +181,22 @@ class HostedSignupPageContractTests(unittest.TestCase):
     def test_account_access_uses_refreshed_premium_split_layout(self):
         self.assertIn("NEXUS 2026 account experience", self.html)
         self.assertIn(".intro:before", self.html)
-        self.assertIn(".tabs button[aria-selected=\\"true\\"]", self.html)
+        self.assertIn('.tabs button[aria-selected="true"]', self.html)
         self.assertIn("grid-template-columns:minmax(0,1.18fr)", self.html)
 
     def test_account_and_workspace_share_layout_preferences(self):
         self.assertIn('localStorage.setItem("nexus-layout"', self.html)
         self.assertIn('localStorage.getItem("nexus-layout")', self.html)
         self.assertIn('localStorage.setItem("nexus-accent"', self.html)
+
+    def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        for layout in ("intelligence", "creator", "global", "operations"):
+            self.assertIn('data-layout-choice="' + layout + '"', workspace)
+            self.assertIn(':root[data-layout="' + layout + '"]', workspace)
+        self.assertIn('id="layout-options"', workspace)
+        self.assertIn('id="layout-preview-note"', workspace)
+        self.assertIn("document.querySelectorAll('[data-layout-choice]')", workspace)
 
     def test_main_workspace_has_separate_dashboard_and_shorts_request_views(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
