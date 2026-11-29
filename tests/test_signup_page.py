@@ -276,5 +276,18 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("최종 승인", self.html)
 
 
+    def test_youtube_oauth_return_is_forwarded_to_studio_instead_of_lost_at_signup_gateway(self):
+        self.assertIn('const callbackQuery = new URLSearchParams(window.location.search)', self.html)
+        self.assertIn('destinationQuery.set("youtube", youtubeStatus)', self.html)
+        self.assertIn('destinationQuery.set("view", nextView)', self.html)
+        self.assertIn('window.location.replace(query ? "/?" + query : "/")', self.html)
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        self.assertIn("const requestedView=returnParams.get('view')", workspace)
+        self.assertIn("if(requestedView&&validViews.has(requestedView))go(requestedView)", workspace)
+        self.assertIn("if(youtubeReturn==='connected')", workspace)
+        self.assertIn("go('studio')", workspace)
+        self.assertIn("window.history.replaceState({},'','/')", workspace)
+
+
 if __name__ == "__main__":
     unittest.main()
