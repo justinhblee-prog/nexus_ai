@@ -151,5 +151,12 @@ class HostedTopicQueueApiTests(unittest.TestCase):
         make_client.assert_not_called()
 
 
+    def test_discovery_save_uses_supported_topic_queue_source_enum(self):
+        from pathlib import Path
+        workspace_html = Path(__file__).resolve().parents[1].joinpath("workspace.html").read_text(encoding="utf-8")
+        self.assertIn("source:'trend_radar'", workspace_html)
+        self.assertNotIn("source:'trend-radar'", workspace_html)
+
+
 if __name__ == "__main__":
     unittest.main()
