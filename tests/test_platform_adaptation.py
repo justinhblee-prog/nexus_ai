@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from platform_adaptation import build_platform_metadata, render_platform_variant, render_platform_variants, validate_platform_variant
 
