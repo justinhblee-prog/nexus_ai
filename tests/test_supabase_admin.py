@@ -102,6 +102,38 @@ class SupabaseAdminClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.create_signed_url("wsp_11111111-1111-4111-8111-111111111111/other/video.mp4")
 
+    def test_analytics_snapshot_is_persisted_with_validated_tenant_channel_and_period(self):
+        http = Mock()
+        response = Mock(status_code=204)
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        client.save_analytics_snapshot(
+            "wsp_11111111-1111-4111-8111-111111111111",
+            "22222222-2222-4222-8222-222222222222",
+            {"views": 42, "period_start": "2026-10-01", "period_end": "2026-10-28"},
+            period="month",
+        )
+        self.assertEqual(http.call_args.args[0], "POST")
+        self.assertIn("/rest/v1/shorts_analytics_snapshots", http.call_args.args[1])
+        self.assertEqual(http.call_args.kwargs["json"]["workspace_id"], "wsp_11111111-1111-4111-8111-111111111111")
+        self.assertEqual(http.call_args.kwargs["json"]["channel_id"], "22222222-2222-4222-8222-222222222222")
+        self.assertEqual(http.call_args.kwargs["json"]["period"], "month")
+        self.assertEqual(http.call_args.kwargs["json"]["metrics"]["views"], 42)
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
+
+    def test_analytics_snapshot_rejects_invalid_ids_period_and_metrics(self):
+        client = SupabaseAdminRestClient(ENV, http_request=Mock())
+        valid_workspace = "wsp_11111111-1111-4111-8111-111111111111"
+        valid_channel = "22222222-2222-4222-8222-222222222222"
+        with self.assertRaises(ValueError):
+            client.save_analytics_snapshot("other-tenant", valid_channel, {"views": 1})
+        with self.assertRaises(ValueError):
+            client.save_analytics_snapshot(valid_workspace, "../../channel", {"views": 1})
+        with self.assertRaises(ValueError):
+            client.save_analytics_snapshot(valid_workspace, valid_channel, {"views": 1}, period="year")
+        with self.assertRaises(ValueError):
+            client.save_analytics_snapshot(valid_workspace, valid_channel, ["not", "a", "dict"])
+
 
 
 
