@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Build Status
 
-Last reconciled: 2026-11-29 13:15 UTC  
+Last reconciled: 2026-11-29 13:25 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
 Latest validated application/runtime head: `9618eb6b0b0a34d879994531c9c5cf42514a8760`  
@@ -129,3 +129,15 @@ Project: `lmdhgqfqvfyymfrovaty`, Seoul region, Free plan. No live mutation was m
 - Exact-head Supabase [#46265843950](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46265843950) passed full empty-database migration replay, concurrent PKCE consumption integration test, privileged ACL checks and DB lint.
 - OAUTH-002 implementation is verified in isolated CI. Live Supabase remains unchanged; the 7 legacy consumed verifier values require a separately approved production migration.
 - Actual authenticated Google Analytics refresh and snapshot persistence remain unverified (0 saved live snapshots in the last read-only audit). OAuth consent/account authentication is already complete; do not request it again.
+
+
+## Analytics persistence and two-user tenant isolation — 2026-11-29
+
+- Latest fully validated implementation/test head: `dd35ee76834ba854cf995bc50083d6003eecb4b7`.
+- Google refresh-token rotation is persisted encrypted via the existing service-role RPC before further provider calls when Google returns a replacement token.
+- Analytics snapshot write failures are explicit (`snapshot_persisted` per channel, top-level `snapshot_persistence`, overall `partial` status); workspace UI shows the save result rather than implying every live metric was persisted.
+- Added isolated RLS integration test using two synthetic auth users/workspaces/channels. Under each user's authenticated JWT, each sees its own membership and channel and zero foreign-workspace rows.
+- Exact-head UI/runtime [#46266820619](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46266820619) passed 436 Python tests, browser checks, screenshots, production image and MP4 render.
+- Exact-head Supabase [#46266820637](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46266820637) passed full migration replay, two-session PKCE consume concurrency, two-user workspace/channel RLS isolation, privileged ACL assertions and DB lint.
+- OAUTH-002 and TENANT-001 are verified in isolated CI. No live Supabase mutation was made; legacy PKCE verifier cleanup still needs separate production approval.
+- Actual authenticated Google Analytics refresh and saved-snapshot round-trip remain unverified. The current Preview is on an older source head, no authenticated requests appeared in the latest available runtime-log window, and Vercel Free build-rate limit blocks deploying current source. Do not upgrade or repeat OAuth consent.
