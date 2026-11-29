@@ -53,7 +53,8 @@ job_id="$("${psql_base[@]}" --command "
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', '$youtube_channel', 'Variant inventory integration test',
-    'Variant title', 'Variant script', ARRAY['youtube','tiktok']::text[]
+    'Variant title', 'Variant script', ARRAY['youtube','tiktok']::text[],
+    '{"tiktok":"ja-JP"}'::jsonb
   )->>'job_id';
   COMMIT;
 ")"
@@ -69,6 +70,13 @@ own_variant_count="$("${psql_base[@]}" --command "
 ")"
 test "$own_variant_count" = "2"
 
+locale_count="$("${psql_base[@]}" --command "
+  SELECT count(*) FROM public.shorts_job_platform_variants
+   WHERE workspace_id = '$workspace_a' AND job_id = '$job_id'
+     AND platform_id = 'tiktok' AND locale = 'ja-JP';
+")"
+test "$locale_count" = "1"
+
 foreign_variant_count="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
@@ -78,6 +86,20 @@ foreign_variant_count="$("${psql_base[@]}" --command "
   COMMIT;
 ")"
 test "$foreign_variant_count" = "0"
+
+if "${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job(
+    '$workspace_a', '$youtube_channel', 'Mismatched locale attempt',
+    '', '', ARRAY['youtube']::text[], '{"tiktok":"ja-JP"}'::jsonb
+  );
+  COMMIT;
+" >/dev/null 2>&1; then
+  echo "A locale must map to one of the selected target platforms." >&2
+  exit 1
+fi
 
 if "${psql_base[@]}" --command "
   BEGIN;
