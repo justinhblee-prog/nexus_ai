@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PGHOST="${PGHOST:-127.0.0.1}"
+PGPORT="${PGPORT:-55432}"
+PGUSER="${PGUSER:-supabase_admin}"
+PGDATABASE="${PGDATABASE:-postgres}"
+PGPASSWORD="${PGPASSWORD:-postgres}"
+export PGHOST PGPORT PGUSER PGDATABASE PGPASSWORD
+
+psql_base=(psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1)
+user_id="6f3d4a10-2c5b-4d8e-9f01-112233445566"
+connection_id="6f3d4a10-2c5b-4d8e-9f01-112233445567"
+channel_id="6f3d4a10-2c5b-4d8e-9f01-112233445568"
+job_due="6f3d4a10-2c5b-4d8e-9f01-112233445569"
+job_cancelled="6f3d4a10-2c5b-4d8e-9f01-112233445570"
+job_quarantine="6f3d4a10-2c5b-4d8e-9f01-112233445571"
+job_recorded="6f3d4a10-2c5b-4d8e-9f01-112233445572"
+workspace_id=""
+tmpdir="$(mktemp -d)"
+first_output="$tmpdir/first.out"
+second_output="$tmpdir/second.out"
+
+cleanup() {
+  "${psql_base[@]}" --command "DELETE FROM auth.users WHERE id = '$user_id';" >/dev/null 2>&1 || true
+  rm -rf "$tmpdir"
+}
+trap cleanup EXIT
+
+"${psql_base[@]}" --command "DELETE FROM auth.users WHERE id = '$user_id';"
+"${psql_base[@]}" --command "
+  INSERT INTO auth.users (
+    id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  ) VALUES (
+    '$user_id', 'authenticated', 'authenticated',
+    'scheduled-upload-claims@nexus.invalid', '', now(),
+    '{\"provider\":\"email\",\"providers\":[\"email\"]}'::jsonb,
+    '{}'::jsonb, now(), now()
+  );
+"
+workspace_id="$("${psql_base[@]}" --command "SELECT workspace_id FROM public.workspaces WHERE owner_id = '$user_id' ORDER BY created_at DESC LIMIT 1;")"
+test -n "$workspace_id"
+
+"${psql_base[@]}" --command "
+  INSERT INTO public.youtube_connections (
+    connection_id, workspace_id, provider, provider_account_id,
+    display_name, status, scopes, connected_by
+  ) VALUES (
+    '$connection_id', '$workspace_id', 'youtube', 'scheduled-fixture-account',
+    'Scheduled fixture', 'connected', ARRAY['youtube.upload'], '$user_id'
+  );
+  INSERT INTO public.shorts_channels (
+    channel_id, workspace_id, connection_id, platform, provider_channel_id,
+    display_name, created_by
+  ) VALUES (
+    '$channel_id', '$workspace_id', '$connection_id', 'youtube',
+    'UC_SCHEDULED_FIXTURE', 'Scheduled fixture channel', '$user_id'
+  );
+  INSERT INTO public.shorts_jobs (
+    job_id, workspace_id, channel_id, created_by, topic, title, script,
+    output_storage_key, stage, approval_status, privacy_status,
+    approved_by, approved_at
+  ) VALUES
+    ('$job_due', '$workspace_id', '$channel_id', '$user_id', 'due', 'Due job', 'fixture',
+     '$workspace_id/$job_due/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp4', 'approved', 'approved', 'private', '$user_id', now()),
+    ('$job_cancelled', '$workspace_id', '$channel_id', '$user_id', 'cancelled', 'Cancelled job', 'fixture',
+     '$workspace_id/$job_cancelled/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.mp4', 'approved', 'approved', 'private', '$user_id', now()),
+    ('$job_quarantine', '$workspace_id', '$channel_id', '$user_id', 'quarantine', 'Quarantine job', 'fixture',
+     '$workspace_id/$job_quarantine/cccccccccccccccccccccccccccccccc.mp4', 'approved', 'approved', 'private', '$user_id', now()),
+    ('$job_recorded', '$workspace_id', '$channel_id', '$user_id', 'recorded', 'Recorded job', 'fixture',
+     '$workspace_id/$job_recorded/dddddddddddddddddddddddddddddddd.mp4', 'approved', 'approved', 'private', '$user_id', now());
+"
+
+# Insert one due-test schedule as its workspace owner. It must not be claimable early.
+"${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_id\",\"role\":\"authenticated\"}';
+  INSERT INTO public.shorts_job_schedules(workspace_id, job_id, scheduled_at, created_by)
+  VALUES ('$workspace_id', '$job_due', now() + interval '4 seconds', '$user_id');
+  COMMIT;
+"
+early_count="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT count(*) FROM public.claim_next_due_scheduled_shorts_job('schedule-early-check', 600, 2, 3);
+  COMMIT;
+")"
+test "$early_count" = "0"
+
+sleep 5
+
+# Hold the first claim transaction open while a second worker attempts the same
+# due row. SKIP LOCKED plus the active lease must ensure exactly one claimant.
+first_sql="BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}'; SELECT job_id FROM public.claim_next_due_scheduled_shorts_job('schedule-concurrency-a', 600, 2, 3); SELECT pg_sleep(2); COMMIT;"
+second_sql="BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}'; SELECT job_id FROM public.claim_next_due_scheduled_shorts_job('schedule-concurrency-b', 600, 2, 3); COMMIT;"
+"${psql_base[@]}" --command "$first_sql" >"$first_output" &
+first_pid=$!
+sleep 0.2
+"${psql_base[@]}" --command "$second_sql" >"$second_output"
+wait "$first_pid"
+first_value="$(grep -E '^[0-9a-f-]{36}$' "$first_output" | head -n 1 || true)"
+second_value="$(grep -E '^[0-9a-f-]{36}$' "$second_output" | head -n 1 || true)"
+test "$first_value" = "$job_due"
+test -z "$second_value"
+
+claimed_state="$("${psql_base[@]}" --command "SELECT execution_status FROM public.shorts_job_schedules WHERE job_id='$job_due' AND workspace_id='$workspace_id';")"
+test "$claimed_state" = "claimed"
+
+# A cancelled schedule must be excluded from both the due queue and the
+# immediate/manual queue, even after its scheduled time has elapsed.
+"${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_id\",\"role\":\"authenticated\"}';
+  INSERT INTO public.shorts_job_schedules(workspace_id, job_id, scheduled_at, created_by)
+  VALUES ('$workspace_id', '$job_cancelled', now() + interval '2 seconds', '$user_id');
+  UPDATE public.shorts_job_schedules
+  SET status='cancelled', cancelled_at=now()
+  WHERE workspace_id='$workspace_id' AND job_id='$job_cancelled' AND status='scheduled';
+  COMMIT;
+"
+sleep 3
+cancelled_due="$("${psql_base[@]}" --command "
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT count(*) FROM public.claim_next_due_scheduled_shorts_job('schedule-cancel-check', 600, 2, 3);
+  COMMIT;
+")"
+cancelled_immediate="$("${psql_base[@]}" --command "
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT count(*) FROM public.claim_next_approved_shorts_job('schedule-immediate-check', 600, 2, 3);
+  COMMIT;
+")"
+test "$cancelled_due" = "0"
+test "$cancelled_immediate" = "0"
+
+# An expired lease without a provider ID is ambiguous. Quarantine it and ensure
+# both the job and schedule become terminal rather than automatically retrying.
+"${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_id\",\"role\":\"authenticated\"}';
+  INSERT INTO public.shorts_job_schedules(workspace_id, job_id, scheduled_at, created_by)
+  VALUES ('$workspace_id', '$job_quarantine', now() + interval '2 seconds', '$user_id');
+  COMMIT;
+"
+sleep 3
+quarantine_claim="$("${psql_base[@]}" --command "
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT job_id FROM public.claim_next_due_scheduled_shorts_job('schedule-quarantine', 600, 2, 3);
+  COMMIT;
+")"
+test "$quarantine_claim" = "$job_quarantine"
+"${psql_base[@]}" --command "
+  UPDATE private.shorts_upload_leases
+  SET lease_until=now()-interval '1 second'
+  WHERE workspace_id='$workspace_id' AND job_id='$job_quarantine';
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT public.quarantine_expired_shorts_uploads();
+  COMMIT;
+"
+quarantine_state="$("${psql_base[@]}" --command "
+  SELECT j.stage || '|' || s.execution_status || '|' || COALESCE(l.last_error,'')
+  FROM public.shorts_jobs j
+  JOIN public.shorts_job_schedules s USING (workspace_id,job_id)
+  JOIN private.shorts_upload_leases l USING (workspace_id,job_id)
+  WHERE j.workspace_id='$workspace_id' AND j.job_id='$job_quarantine';
+")"
+test "$quarantine_state" = "failed|failed|upload_outcome_unknown_manual_reconciliation_required"
+
+# If a provider ID was durably recorded before a crash, expiry must not quarantine
+# the job. The due queue may reclaim the lease solely to finalize that same ID.
+"${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_id\",\"role\":\"authenticated\"}';
+  INSERT INTO public.shorts_job_schedules(workspace_id, job_id, scheduled_at, created_by)
+  VALUES ('$workspace_id', '$job_recorded', now() + interval '2 seconds', '$user_id');
+  COMMIT;
+"
+sleep 3
+recorded_first="$("${psql_base[@]}" --command "
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT job_id FROM public.claim_next_due_scheduled_shorts_job('schedule-recorded-a', 600, 1, 3);
+  COMMIT;
+")"
+test "$recorded_first" = "$job_recorded"
+"${psql_base[@]}" --command "
+  UPDATE private.shorts_upload_leases
+  SET provider_video_id='fixture-provider-video-id',
+      verified_channel_id='UC_SCHEDULED_FIXTURE',
+      privacy_status='private',
+      lease_until=now()-interval '1 second'
+  WHERE workspace_id='$workspace_id' AND job_id='$job_recorded';
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT public.quarantine_expired_shorts_uploads();
+  COMMIT;
+"
+recorded_claim="$("${psql_base[@]}" --command "
+  BEGIN; SET LOCAL request.jwt.claims = '{\"role\":\"service_role\"}';
+  SELECT job_id || '|' || provider_video_id
+  FROM public.claim_next_due_scheduled_shorts_job('schedule-recorded-b', 600, 1, 3);
+  COMMIT;
+")"
+test "$recorded_claim" = "$job_recorded|fixture-provider-video-id"
+recorded_state="$("${psql_base[@]}" --command "
+  SELECT j.stage || '|' || s.execution_status
+  FROM public.shorts_jobs j JOIN public.shorts_job_schedules s USING (workspace_id,job_id)
+  WHERE j.workspace_id='$workspace_id' AND j.job_id='$job_recorded';
+")"
+test "$recorded_state" = "uploading|claimed"
+
+echo "Scheduled upload claims: not-before, single concurrent claim, cancelled exclusion, ambiguous-outcome quarantine, and recorded-provider-ID recovery all passed."
