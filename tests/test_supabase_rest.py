@@ -95,6 +95,27 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
         self.assertEqual(http.call_args.kwargs["json"]["p_platform_ids"], ["youtube"])
 
+    def test_atomic_job_review_rpc_is_allowlisted_and_uses_verified_user_jwt(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "job": {"job_id": "job-1", "approval_status": "approved"},
+            "decision": "approve",
+            "variant_count": 2,
+            "variant_status_sync": "complete",
+        }
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        result = client.rpc("review_hosted_shorts_job", {
+            "p_job_id": "22222222-2222-4222-8222-222222222222",
+            "p_decision": "approve",
+        })
+        self.assertEqual(result["variant_count"], 2)
+        self.assertTrue(http.call_args.args[1].endswith("/rest/v1/rpc/review_hosted_shorts_job"))
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+        with self.assertRaises(ValueError):
+            client.rpc("unapproved_review_rpc", {"p_job_id": "job-1"})
+
     def test_network_errors_become_safe_gateway_errors(self):
         http = Mock(side_effect=requests.Timeout("private connection details"))
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
