@@ -390,3 +390,13 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Vercel branch alias currently resolves to READY deployment `dpl_6QTpx6ZRXSeXGwjfqjcEUNz1ke6n`, source commit `ef413b8a5957bcad3e939cc1bebb42712c48812ee`. The later `8e163d56` change is test-only; deployed application source is unchanged.
 - Live Supabase remains read-only at 27/32 repository migrations. Five later migrations are not applied live and require separate explicit approval. Analytics table readback still shows 2 real workspace/channel-matched snapshots; latest `fetched_at` is `2026-11-29 17:13:24.27117+00` UTC with provider channel ID match. Browser rendering of the cached response is not independently confirmed; the code path and regression coverage are verified.
 - PR #11 remains Draft/Open/Unmerged. No live schema/data/ACL/Auth mutation, worker activation, YouTube upload, Production deployment, merge, main write, force-push, paid service, or OAuth re-consent occurred.
+
+## Discovery trend-to-topic save contract fix — 2026-11-30
+
+- Review found that the Workspace Discovery UI sent `source: "trend-radar"` while the authenticated topic-queue API and database constraint accept only `manual` or `trend_radar`. The visible “주제 저장” action therefore failed validation for discovered trends.
+- Corrected the browser payload to `source: "trend_radar"` and added a regression test that checks the exact UI/API enum contract.
+- Exact application/test head: `9425590cdf60751ec4b2e32ae4713d18a8fa1d97`.
+- UI/runtime workflow [#46289980220](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289980220): **SUCCESS** — 461 Python regression tests, JS validation, Playwright workspace/browser checks, desktop/mobile screenshots, Docker production runtime image build, and real MP4 render/inspection.
+- Isolated Supabase workflow [#46289980237](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289980237): **SUCCESS** — full migration replay from empty DB, PKCE concurrent consumption, two-user workspace RLS isolation, scheduled upload lifecycle/recovery, privileged ACL checks, and DB lint.
+- Discovery persistence, trend feed, topic queue, and workspace preferences were reviewed against their API contracts and RLS migrations. The source enum mismatch was the concrete defect found; user/workspace scoping and viewer/editor role boundaries remain enforced by the API plus database RLS.
+- No live migration, data/ACL/Auth mutation, worker activation, YouTube upload, Production deployment, merge, main-branch write, force-push, OAuth re-consent, or paid service was performed. PR #11 remains Draft/Open/Unmerged.
