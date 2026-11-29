@@ -28,29 +28,114 @@ PROFILES = {
 }
 
 
-def build_platform_metadata(platform_id: str, *, title: str, description: str = "",
-                            hashtags: list[str] | None = None) -> dict:
-    """Build a safe per-platform metadata envelope without inventing claims."""
+# Conservative NEXUS editorial targets, not claims about provider hard limits.
+# Provider APIs may change; a later publish adapter must revalidate against live specs.
+EDITORIAL_LIMITS = {
+    "youtube": {"title": 100, "body": 5000, "hashtags": 15, "text_field": "description"},
+    "tiktok": {"title": 150, "body": 2200, "hashtags": 5, "text_field": "caption"},
+    "instagram": {"title": 150, "body": 2200, "hashtags": 30, "text_field": "caption"},
+    "facebook": {"title": 200, "body": 5000, "hashtags": 5, "text_field": "post_text"},
+    "linkedin": {"title": 150, "body": 3000, "hashtags": 5, "text_field": "post_text"},
+}
+
+
+def _truncate_editorial_text(value: str, limit: int) -> tuple[str, bool]:
+    text = " ".join(str(value or "").split())
+    if len(text) <= limit:
+        return text, False
+    clipped = text[:max(1, limit - 1)]
+    if " " in clipped:
+        clipped = clipped.rsplit(" ", 1)[0]
+    return clipped.rstrip(" ,;:-") + "…", True
+
+
+def build_platform_metadata(
+    platform_id: str,
+    *,
+    title: str,
+    description: str = "",
+    hashtags: list[str] | None = None,
+    locale: str | None = None,
+    translator=None,
+) -> dict:
+    """Build conservative platform copy; never invent claims or silently claim translation."""
     if platform_id not in PROFILES:
         raise ValueError("unsupported platform_id")
-    clean_title = " ".join(str(title or "").split())
-    if not clean_title:
+    source_title = " ".join(str(title or "").split())
+    if not source_title:
         raise ValueError("title is required")
-    clean_description = str(description or "").strip()
+    source_description = str(description or "").strip()
+    clean_title, title_truncated = _truncate_editorial_text(
+        source_title, EDITORIAL_LIMITS[platform_id]["title"]
+    )
+    clean_description, body_truncated = _truncate_editorial_text(
+        source_description, EDITORIAL_LIMITS[platform_id]["body"]
+    )
+
+    localization_status = "not_requested"
+    requested_locale = str(locale).strip()[:32] if locale else None
+    if requested_locale and translator is None:
+        localization_status = "translation_unavailable_source_preserved"
+    elif requested_locale and callable(translator):
+        try:
+            translated = translator(
+                title=source_title,
+                description=source_description,
+                target_locale=requested_locale,
+                platform_id=platform_id,
+            )
+            if not isinstance(translated, dict):
+                raise ValueError("translator_result_invalid")
+            translated_title = str(translated.get("title") or "").strip()
+            translated_description = str(translated.get("description") or "").strip()
+            if not translated_title:
+                raise ValueError("translator_title_missing")
+            clean_title, title_truncated = _truncate_editorial_text(
+                translated_title, EDITORIAL_LIMITS[platform_id]["title"]
+            )
+            clean_description, body_truncated = _truncate_editorial_text(
+                translated_description, EDITORIAL_LIMITS[platform_id]["body"]
+            )
+            localization_status = "translated_requires_review"
+        except Exception:
+            clean_title, title_truncated = _truncate_editorial_text(
+                source_title, EDITORIAL_LIMITS[platform_id]["title"]
+            )
+            clean_description, body_truncated = _truncate_editorial_text(
+                source_description, EDITORIAL_LIMITS[platform_id]["body"]
+            )
+            localization_status = "translation_failed_source_preserved"
+
     clean_tags = []
+    seen_tags = set()
     for tag in hashtags or []:
-        normalized = str(tag).strip().lstrip("#")
-        if normalized and normalized not in clean_tags:
-            clean_tags.append(normalized[:64])
+        normalized = str(tag).strip().lstrip("#")[:64]
+        key = normalized.casefold()
+        if normalized and key not in seen_tags:
+            clean_tags.append(normalized)
+            seen_tags.add(key)
+        if len(clean_tags) >= EDITORIAL_LIMITS[platform_id]["hashtags"]:
+            break
+
     return {
         "platform_id": platform_id,
-        "title": clean_title[:200],
-        "description": clean_description[:5000],
-        "hashtags": clean_tags[:30],
-        "source_title": clean_title,
+        "title": clean_title,
+        "description": clean_description,
+        "hashtags": clean_tags,
+        "text_field": EDITORIAL_LIMITS[platform_id]["text_field"],
+        "copy_text": clean_description,
+        "source_title": source_title,
+        "source_description": source_description,
+        "requested_locale": requested_locale,
+        "localization_status": localization_status,
+        "editorial": {
+            "title_truncated": title_truncated,
+            "body_truncated": body_truncated,
+            "hashtag_limit": EDITORIAL_LIMITS[platform_id]["hashtags"],
+            "uses_conservative_internal_limits": True,
+        },
         "requires_human_review": True,
     }
-
 
 def validate_platform_variant(path: str, platform_id: str, validator):
     """Apply common codec/audio/duration QA with the selected platform's dimensions."""
