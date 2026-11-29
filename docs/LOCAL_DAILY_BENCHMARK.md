@@ -26,7 +26,7 @@ To retain rendered files for manual review:
 docker compose exec shorts-center python scripts/benchmark_nexus_daily_batch.py --execute --keep-artifacts --report output/nexus-daily-benchmark-report.json
 ```
 
-The full run creates 30 platform-ready MP4s, including genuinely rewritten adaptations, and validates each output's codec, audio, duration, and platform dimensions. It records elapsed time, outputs/hour, median and p95 render time, failures, and per-platform counts.
+The full run creates 30 platform-ready MP4s, including genuinely rewritten adaptations, and validates each output's codec, audio, duration, and platform dimensions. The `shorts-center` and `hosted-render-worker` Compose services request `gpus: all`; Docker Desktop must have WSL2/NVIDIA GPU support enabled. `NEXUS_VIDEO_ENCODER=auto` probes MoviePy's FFmpeg and falls back to CPU if NVENC is unavailable or cannot initialize. It records elapsed time, outputs/hour, median and p95 render time, failures, and per-platform counts.
 
 ## Safety and interpretation
 
