@@ -170,7 +170,23 @@ try{
  if(!window.supabase?.createClient)throw Error('인증 라이브러리를 불러오지 못했습니다.');
  const cr=await fetch('/api/hosted/auth-config',{cache:'no-store'}),cfg=await cr.json();if(!cr.ok)throw Error(cfg.detail||'인증 설정 오류');
  const sb=window.supabase.createClient(cfg.supabase_url,cfg.publishable_key,{auth:{persistSession:true,storage:window.sessionStorage,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
- const {data:{session},error}=await sb.auth.getSession();if(error)throw error;if(!session){location.replace('/signup');return}
+ const {data:{session},error}=await sb.auth.getSession();if(error)throw error;if(!session){
+ const returnParams=new URLSearchParams(window.location.search);
+ const redirectParams=new URLSearchParams();
+ const youtubeReturn=returnParams.get('youtube');
+ const tiktokReturn=returnParams.get('tiktok');
+ if(['connected','denied','reauth_required','error'].includes(youtubeReturn))redirectParams.set('youtube',youtubeReturn);
+ if(['connected','denied','error'].includes(tiktokReturn))redirectParams.set('tiktok',tiktokReturn);
+ const allowedViews=new Set(['dashboard','discovery','studio','review','publishing','analytics','operations','settings']);
+ const requestedView=returnParams.get('view');
+ if(allowedViews.has(requestedView))redirectParams.set('view',requestedView);
+ else if(youtubeReturn==='connected')redirectParams.set('view','studio');
+ else if(tiktokReturn==='connected')redirectParams.set('view','publishing');
+ if(returnParams.get('reason')==='session')redirectParams.set('reason','session');
+ const query=redirectParams.toString();
+ location.replace(query?'/signup?'+query:'/signup');
+ return;
+}
  let headers={Authorization:'Bearer '+session.access_token};
  const [vr,wr]=await Promise.all([fetch('/api/hosted/session',{headers,cache:'no-store'}),fetch('/api/hosted/workspaces',{headers,cache:'no-store'})]);
  if(!vr.ok||!wr.ok){await sb.auth.signOut();location.replace('/signup?reason=session');return}
