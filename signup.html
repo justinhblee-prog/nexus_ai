@@ -337,8 +337,10 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       document.getElementById("studio-accent").value = safeAccent;
       if (persist) {
         try {
-          localStorage.setItem("nexus-layout", safeLayout);
-          localStorage.setItem("nexus-accent", safeAccent);
+          const layoutKey = activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout";
+          const accentKey = activeWorkspaceId ? "nexus-accent:" + activeWorkspaceId : "nexus-accent";
+          localStorage.setItem(layoutKey, safeLayout);
+          localStorage.setItem(accentKey, safeAccent);
         } catch (_) {}
       }
     }
