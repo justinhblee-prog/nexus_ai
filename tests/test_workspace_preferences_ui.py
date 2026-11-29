@@ -27,7 +27,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("workspaceSettingsCacheKey", self.html)
         self.assertIn("verify.user.user_id+':'+active.workspace_id", self.html)
         self.assertIn("다른 기기에서도 복원됩니다.", self.html)
-        self.assertIn("서버 동기화는 설정 저장소 마이그레이션 적용 후 가능합니다.", self.html)
+        self.assertIn("서버 저장은 실패했습니다:", self.html)
 
     def test_switching_workspace_reloads_its_own_preferences(self):
         self.assertIn("active=workspaces.find(w=>w.workspace_id===e.target.value)||active;await loadWorkspaceSettings();await load()", self.html)
