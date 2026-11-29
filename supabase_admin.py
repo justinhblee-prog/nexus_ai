@@ -809,7 +809,7 @@ class SupabaseAdminRestClient:
             "GET",
             "shorts_job_platform_variants",
             params={
-                "select": "variant_id,workspace_id,job_id,platform_id,target_channel_id,status,metadata",
+                "select": "variant_id,workspace_id,job_id,platform_id,target_channel_id,locale,status,metadata",
                 "job_id": f"eq.{job_id}",
                 "workspace_id": f"eq.{workspace_id}",
                 "status": "eq.queued",
