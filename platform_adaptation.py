@@ -105,3 +105,41 @@ def render_platform_variant(source_path: str, output_path: str, platform_id: str
         "requires_human_review": True,
         "upload_status": "not_uploaded",
     }
+
+
+def render_platform_variants(source_path: str, output_dir: str, platform_ids: list[str],
+                             *, ffmpeg_bin: str | None = None,
+                             timeout: int = 900) -> dict:
+    """Render each requested derivative independently; one failure won't hide others."""
+    if not isinstance(platform_ids, list) or not platform_ids:
+        raise ValueError("platform_ids must be a non-empty list")
+    if len(set(platform_ids)) != len(platform_ids):
+        raise ValueError("platform_ids must be unique")
+    os.makedirs(output_dir, exist_ok=True)
+    results = {}
+    for platform_id in platform_ids:
+        if platform_id not in PROFILES:
+            results[platform_id] = {"status": "failed", "error": "unsupported_platform"}
+            continue
+        output_path = os.path.join(output_dir, f"{platform_id}.mp4")
+        try:
+            results[platform_id] = {
+                "status": "ready",
+                **render_platform_variant(
+                    source_path, output_path, platform_id,
+                    ffmpeg_bin=ffmpeg_bin, timeout=timeout,
+                ),
+            }
+        except Exception as exc:
+            results[platform_id] = {
+                "status": "failed",
+                "error": str(exc)[:200],
+            }
+    return {
+        "source_path": os.path.realpath(source_path),
+        "variants": results,
+        "ready_count": sum(item["status"] == "ready" for item in results.values()),
+        "failed_count": sum(item["status"] == "failed" for item in results.values()),
+        "upload_status": "not_uploaded",
+        "requires_human_review": True,
+    }
