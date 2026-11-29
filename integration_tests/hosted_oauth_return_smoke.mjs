@@ -150,6 +150,23 @@ try {
       !apiCalls.some(path => path.endsWith("/channels"))) {
     throw new Error("The OAuth return did not restore and verify the authenticated workspace session");
   }
+
+  // Account management must remain inside the authenticated workspace. The
+  // Settings/Publishing entry points must never expose the legacy signup page.
+  if (await page.locator('a[href="/signup?manage=1"]').count()) {
+    throw new Error("A legacy account-management link still routes into signup?manage=1");
+  }
+  await page.locator('[data-view="publishing"]').click();
+  await page.locator('[data-open-account-management]').click();
+  await page.waitForFunction(() => document.querySelector("#heading")?.textContent === "Settings");
+  await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
+  if (new URL(page.url()).pathname !== "/") {
+    throw new Error("Account management left the authenticated NEXUS workspace");
+  }
+  if (!apiCalls.some(path => path.endsWith("/social/platforms")) ||
+      !apiCalls.some(path => path.endsWith("/social/connections"))) {
+    throw new Error("Workspace Settings did not load the authenticated social account inventory");
+  }
     // A provider may resume the app in a separate same-origin tab. The
   // initiating user session must be shared and the connected channel loaded.
   const returnPage = await context.newPage();
