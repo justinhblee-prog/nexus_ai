@@ -3,8 +3,8 @@
 Last reconciled: 2026-11-29 10:25 UTC
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
-Functional source commit at reconciliation: `482655ef37fdeccc5ae662a8837cba4fb34b500f`
+Validated functional code head: `410db6b16a43a0fdc84b43634c6d80437af3b7b7`
+PR #11 current documentation head after reconciliation: `0e95acefeeed37c54074457ab2da9dbab7041a15`
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -13,30 +13,29 @@ Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050
 
 **The SaaS shell and major backend foundations exist, but the end-to-end Shorts product is not complete or release-ready.**
 
-- The user has one real YouTube connection, one active channel, and one encrypted refresh credential persisted in live Supabase.
-- Live Supabase contains one Shorts job in `queued`; it has no rendered asset, no upload ID, and no job event. Hosted render/upload/trend workers remain disabled.
-- Trend signals/scans, saved topics, and Analytics snapshots currently contain zero rows.
-- The source UI has eight workspace views and four selectable layouts. Exact-head Playwright now covers all eight views, account inventory partial-failure isolation, workspace preference persistence, Shorts job creation, topic persistence, approve/reject actions, Analytics refresh and failure recovery, scroll-to-top, desktop/mobile widths, and layout picker rendering.
-- The CI browser captured eight desktop view screenshots plus a mobile Dashboard screenshot. The visual review found and fixed two real layout defects: unstyled/overlapping A/B/C/D layout choices and a wrapping mobile brand/navigation header. Updated screenshots show a two-column desktop layout picker, one-column mobile picker, single-line mobile brand, and no horizontal page overflow.
-- These screenshots use mocked workspace/provider data and a local static test server. They verify source layout and interaction, not the current hosted Preview or the user's live browser. The stable Preview alias remains behind the latest source head because Vercel's Free daily deployment quota returned HTTP 402. No upgrade or Production deployment was attempted.
+- One real YouTube connection, one active channel, and one encrypted refresh credential are persisted in live Supabase.
+- One live Shorts job remains `queued`; it has no rendered asset, provider upload ID, or job event. Hosted render/upload/trend workers remain disabled.
+- Live trend signals/scans, saved topics, and Analytics snapshots remain empty.
+- The source UI has eight workspace views and four selectable layouts. Exact-head Playwright covers all views, account inventory partial-failure isolation, preferences, job/topic creation, review approve/reject, Analytics refresh/failure recovery, scroll-to-top, desktop/mobile widths, and layout picker rendering.
+- Eight desktop view screenshots plus a 390px mobile Dashboard screenshot were captured in exact-head CI artifact #15306467908 and visually inspected. The screenshots use mocked workspace/provider data and a local static test server; they are not the user's hosted Preview or live browser.
+- Analytics now persists real provider metrics per workspace channel using the server-only Supabase admin client, checks exact provider channel identity, and reuses a channel-scoped snapshot for 12 hours unless explicit refresh is requested. This is verified at code/test level; no live provider refresh has been performed.
+- Stable Preview alias remains behind the latest source because Vercel's Free daily deployment quota returned HTTP 402. No upgrade or Production deployment was attempted.
 
 ## 2. Exact source, CI, and deployment evidence
 
-- PR #11: Draft / Open / Unmerged; current functional source commit `482655ef37fdeccc5ae662a8837cba4fb34b500f`.
-- UI/runtime workflow [#46249385112](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46249385112): **success** on the exact functional source commit. Validate and render-integration jobs both passed:
-  - 423 Python regression tests.
-  - Google Auth / Google API runtime dependency import smoke, Python 3.12, Docker Compose validation, Python compilation, and browser JS syntax.
-  - Playwright passed all eight workspace views, account inventory partial-failure isolation, workspace preference persistence, Shorts job creation, Discovery topic persistence, Human Review approve/reject, Analytics refresh success/failure recovery, four layout themes, desktop/mobile widths, all eight mobile navigation links visible, compact mobile header, and scroll-to-top.
-  - Eight desktop view screenshots and one mobile Dashboard screenshot captured and visually inspected. The mobile menu now presents all eight links in a readable 4×2 grid.
-  - Production runtime image built; offline vertical MP4 render and ffprobe inspection passed.
-- Worker lifecycle integration test `tests/test_hosted_pipeline_e2e.py` was added and is included in the 423 passing tests. It drives a fake admin through queued → render/QA → private storage/asset → review_pending → explicit human approval → refresh-token exchange → private upload → published, and confirms the upload worker does not claim the job before approval. This is mocked integration, not a live YouTube upload.
-- Screenshot artifact: `nexus-workspace-ui-screenshots`, GitHub Actions artifact ID `15304314616`, generated for exact commit `482655ef...`, expires 2026-12-06. Screenshots use fixture-driven local static preview; they are not the user's hosted Preview or real provider data.
-- Visual review found and fixed layout defects: missing styles for A/B/C/D layout cards, duplicate layout selector in Settings, mobile brand wrapping, and mobile navigation clipping. Current screenshots show styled layout cards, one-line brand, all eight mobile links visible, and no horizontal overflow.
-- The Playwright harness had defects that previously hid API interaction coverage: `Request.method` was compared as a property rather than called as `Request.method()`, and Node-side counters were read through browser `page.waitForFunction`. Both were corrected. The review fixture also now refreshes its mocked jobs before testing approve/reject.
-- The latest Supabase migration workflow for this commit was cancelled by GitHub Actions concurrency before producing a result. The immediately preceding functional baseline [#46248446923](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46248446923) passed all 27 migrations, privileged ACL assertions, and schema lint; no migration files changed between that baseline and this commit. A fresh exact-head migration run is required after the documentation reconciliation commit.
-- Vercel READY Preview deployment `dpl_FtR8M9jdMEELmX8aXzuEBaPhhPYk` is for commit `d360c3f9d8cb26dc10184e82043062abb2081714`, not the latest source. The latest Preview deployment request remains blocked by Vercel Free daily quota (HTTP 402 `api-deployments-free-per-day`). Do not upgrade or pay to bypass; do not deploy to Production.
-- The previous deployed Analytics route emitted `ModuleNotFoundError: No module named 'google'`. Source/dependency manifests now include `google-auth`, `google-auth-oauthlib`, and `google-api-python-client`; exact-source CI import smoke passed. Real authenticated Analytics refresh on the latest hosted Preview remains unverified because that source is not deployed.
-- The latest Playwright run uses mocked auth/provider/data. It does not prove real Google consent, actual user data, or the user's current hosted browser.
+- PR #11 remains Draft / Open / Unmerged. Validated functional code head: `410db6b16a43a0fdc84b43634c6d80437af3b7b7`; subsequent commits through `0e95acefeeed37c54074457ab2da9dbab7041a15` update documentation only.
+- UI/runtime workflow [#46252062379](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379): **success** on the exact functional code head. Validate and render-integration jobs passed:
+  - 427 Python regression tests.
+  - Google Analytics runtime imports, Python 3.12, Docker Compose validation, Python compilation, browser JS syntax, and development governance guard.
+  - Playwright passed all eight workspace views, four layouts, mobile width/navigation, account inventory partial-failure isolation, workspace preference persistence, Shorts job creation, Discovery topic persistence, approve/reject, explicit Analytics refresh, and Analytics failure recovery.
+  - 8 desktop screenshots and 1 mobile Dashboard screenshot captured; artifact [#15306467908](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062379/artifacts/15306467908) was visually inspected.
+  - Production Docker image built; 2 container integration tests passed, including offline vertical MP4 render and inspection.
+- Supabase migration workflow [#46252062326](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46252062326): **success** on the same exact functional code head; all 27 repository migrations replayed from an empty isolated database; privileged ACL assertions and schema lint passed. No live Supabase migration was applied.
+- Worker lifecycle E2E remains fixture-backed: queued → render/QA → private asset → review_pending → explicit human approval → token refresh → private upload → published. It confirms no upload before approval and private visibility; it is not a live YouTube upload.
+- Analytics snapshot work ANA-002 changed `api_server.py`, `supabase_admin.py`, `tests/test_api_sessions.py`, and `tests/test_supabase_admin.py`. Exact-head tests cover membership denial before snapshot reads, channel identity matching, validated service-role snapshot writes, and 12-hour cache responses. Real Google refresh and persisted live metrics remain unverified.
+- Stable Preview alias [NEXUS Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/) maps to READY deployment `dpl_FtR8M9jdMEELmX8aXzuEBaPhhPYk`, commit `d360c3f9d8cb26dc10184e82043062abb2081714`; it is behind the validated code head. New Preview deployment request returned HTTP 402 `api-deployments-free-per-day`. Do not pay, upgrade, or deploy to Production to bypass.
+- The previous deployed Analytics route emitted `ModuleNotFoundError: No module named 'google'`. Source/dependency manifests now include `google-auth`, `google-auth-oauthlib`, and `google-api-python-client`; exact-head import smoke passed. Authenticated Analytics refresh on the updated Preview remains pending.
+- HTML fetches and fixture-driven Playwright screenshots are not proof of the user's current hosted screen, real Google consent, or real provider data.
 
 ## 3. Live Supabase snapshot — read-only
 
