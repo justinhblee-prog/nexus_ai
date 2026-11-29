@@ -97,6 +97,7 @@ def generate_short_content_batch(
     trend_seeds: list[dict],
     count: int,
     language: str = "ko-KR",
+    exclude_topics: list[str] | None = None,
     env: Mapping[str, str] | None = None,
     http_request=None,
 ) -> list[dict]:
@@ -148,6 +149,14 @@ def generate_short_content_batch(
             })
     if not safe_seeds:
         raise ValueError("at least one usable trend seed is required")
+    safe_exclusions = []
+    seen_exclusions = set()
+    for value in (exclude_topics or [])[:200]:
+        topic = " ".join(str(value or "").split())[:180]
+        normalized = topic.casefold()
+        if topic and normalized not in seen_exclusions:
+            seen_exclusions.add(normalized)
+            safe_exclusions.append(topic)
 
     try:
         timeout = max(10, min(int(values.get("NEXUS_OLLAMA_TIMEOUT_SECONDS", "180")), 300))
@@ -163,6 +172,7 @@ def generate_short_content_batch(
         "copyrighted lyrics, scripts, or recognizable character dialogue. Write naturally for the "
         "requested language and a 45-60 second vertical video. Each script should have a strong "
         "first-line hook, clear explanation, and concise ending without fabricated calls to action. "
+        "Do not reuse or closely paraphrase any excluded topic. "
         "Return only valid JSON with one top-level key 'items'; its value must be an array containing "
         "exactly the requested number of objects. Each object must have string keys 'topic', 'title', "
         "and 'script'. Topic must be an original angle and must not exactly repeat a supplied seed."
@@ -172,6 +182,7 @@ def generate_short_content_batch(
         "count": count,
         "target_duration_seconds": 45,
         "trend_seeds": safe_seeds,
+        "excluded_topics": safe_exclusions,
         "output_constraints": {
             "topic_characters": "8-100",
             "title_characters": "5-70",
@@ -207,6 +218,7 @@ def generate_short_content_batch(
 
     normalized_topics = set()
     seed_topics = {" ".join(seed["topic"].casefold().split()) for seed in safe_seeds}
+    seed_topics.update(" ".join(topic.casefold().split()) for topic in safe_exclusions)
     validated = []
     for item in items:
         if not isinstance(item, dict):

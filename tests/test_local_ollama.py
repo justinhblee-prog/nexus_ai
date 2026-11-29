@@ -137,6 +137,29 @@ class LocalOllamaTranslationTests(unittest.TestCase):
                 http_request=http,
             )
 
+
+    def test_generation_excludes_recently_used_topics(self):
+        http = Mock()
+        response = Mock()
+        response.json.return_value = {
+            "message": {"content": json.dumps({
+                "items": [
+                    {"topic": "A different and original angle", "title": "A different title", "script": "D" * 220},
+                ]
+            })}
+        }
+        http.return_value = response
+        result = generate_short_content_batch(
+            trend_seeds=[{"topic": "current trend"}],
+            exclude_topics=["Previously used topic"],
+            count=1,
+            env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+            http_request=http,
+        )
+        self.assertEqual(len(result), 1)
+        payload = json.loads(http.call_args.kwargs["json"]["messages"][1]["content"])
+        self.assertEqual(payload["excluded_topics"], ["Previously used topic"])
+
     def test_generation_errors_fail_closed_without_partial_items(self):
         http = Mock(side_effect=TimeoutError("private host detail"))
         with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_failed"):
