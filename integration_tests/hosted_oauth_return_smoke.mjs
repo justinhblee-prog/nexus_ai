@@ -385,6 +385,20 @@ try {
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
     await page.locator("#header-layout").selectOption(layout);
     await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
+    const mobileNavigation = await page.locator(".nav").evaluate(node => {
+      const buttons = [...node.querySelectorAll("[data-view]")];
+      return {
+        count: buttons.length,
+        columns: getComputedStyle(node).gridTemplateColumns.split(" ").length,
+        allVisible: buttons.every(button => {
+          const rect = button.getBoundingClientRect();
+          return rect.width > 0 && rect.left >= 0 && rect.right <= window.innerWidth;
+        })
+      };
+    });
+    if (mobileNavigation.count !== 8 || mobileNavigation.columns !== 4 || !mobileNavigation.allVisible) {
+      throw new Error("All eight workspace navigation items must remain visible on mobile for layout " + layout + ": " + JSON.stringify(mobileNavigation));
+    }
   }
   const mobileWidth = await page.evaluate(() => ({
     viewport: window.innerWidth,
@@ -394,20 +408,6 @@ try {
   }));
   if (mobileWidth.document > mobileWidth.viewport + 2) {
     throw new Error("NEXUS mobile workspace has horizontal page overflow: " + JSON.stringify(mobileWidth));
-  }
-  const mobileNavigation = await page.locator(".nav").evaluate(node => {
-    const buttons = [...node.querySelectorAll("[data-view]")];
-    return {
-      count: buttons.length,
-      columns: getComputedStyle(node).gridTemplateColumns.split(" ").length,
-      allVisible: buttons.every(button => {
-        const rect = button.getBoundingClientRect();
-        return rect.width > 0 && rect.left >= 0 && rect.right <= window.innerWidth;
-      })
-    };
-  });
-  if (mobileNavigation.count !== 8 || mobileNavigation.columns !== 4 || !mobileNavigation.allVisible) {
-    throw new Error("All eight workspace navigation items must remain visible on mobile: " + JSON.stringify(mobileNavigation));
   }
   if (mobileWidth.brandHeight > 26 || mobileWidth.layoutPickerColumns !== 1) {
     throw new Error("NEXUS mobile navigation or layout picker is not compact and readable: " + JSON.stringify(mobileWidth));
