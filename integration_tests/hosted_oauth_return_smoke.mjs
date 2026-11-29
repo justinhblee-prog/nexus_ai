@@ -295,12 +295,24 @@ try {
 
   // Human review must require the owner/admin confirmation and send approve/reject actions.
   await page.locator('[data-view="review"]').click();
+  const approvalResponsePromise = page.waitForResponse(response =>
+    response.url().endsWith("/approve") && response.request().method() === "POST"
+  );
   page.once("dialog", dialog => dialog.accept());
   await page.locator('[data-approve="55555555-5555-4555-8555-555555555555"]').click();
-  await page.waitForFunction(() => approvedJobCalls === 1);
+  const approvalResponse = await approvalResponsePromise;
+  if (!approvalResponse.ok() || approvedJobCalls !== 1) {
+    throw new Error("Human review approval did not reach the workspace API");
+  }
+  const rejectionResponsePromise = page.waitForResponse(response =>
+    response.url().endsWith("/reject") && response.request().method() === "POST"
+  );
   page.once("dialog", dialog => dialog.accept());
   await page.locator('[data-reject="66666666-6666-4666-8666-666666666666"]').click();
-  await page.waitForFunction(() => rejectedJobCalls === 1);
+  const rejectionResponse = await rejectionResponsePromise;
+  if (!rejectionResponse.ok() || rejectedJobCalls !== 1) {
+    throw new Error("Human review rejection did not reach the workspace API");
+  }
     // A failing optional topic queue must not blank the core dashboard.
   failTopicQueue = true;
   await page.locator('[data-view="dashboard"]').click();
