@@ -175,3 +175,18 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - The browser suite confirms four distinct visual theme palettes and mobile selection, while the existing A/B/C/D layout compositions remain independently selectable.
 - Vercel Preview deployment creation was blocked by the Free API deployment quota (more than 100 deployments; retry after 24 hours). Existing branch Preview remains on prior deployment source `2b337ab6`; latest theme changes are validated in GitHub CI but are not yet served by the Preview URL.
 - No paid plan/upgrade, Production deployment, live database mutation, or merge was attempted. Keep PR #11 Draft/Open/Unmerged.
+
+
+## Hybrid daily production planning and platform adaptation — 2026-11-30
+
+- Added \`production_plan.py\`: deterministic hybrid production planning with a default target of 30 outputs/day, minimum 5 per selected platform, balanced allocation, and configurable original-content share. The target expands to \`max(30, platform_count × 5)\`.
+- Added authenticated tenant-scoped \`POST /api/hosted/workspaces/{workspace_id}/production-plan\`. It verifies workspace membership and rejects duplicate/unknown platform IDs. It is plan-only and does not insert jobs, render media, approve content, or publish.
+- Added a Dashboard production-planner panel for platform IDs and original-content share. The panel displays planned totals and each platform's current adapter/connectability state.
+- Added \`platform_adaptation.py\`: local FFmpeg transcode profiles for vertical platforms (1080×1920) and LinkedIn (1080×1350), H.264/AAC output, audio loudness normalization, safe output-path handling, metadata packaging, and per-platform failure isolation. It explicitly leaves upload and final review to existing guarded workflows.
+- Added unit/API/UI contract tests and included both new modules in the CI compile list.
+- Exact PR head \`60156268157b99e57161117473cc164075e98d01\`:
+  - UI/runtime workflow [#46301954330](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46301954330): **SUCCESS** — 484 Python regression tests, browser JavaScript syntax, Playwright browser interactions, Docker production runtime build, and existing real MP4 render/inspection.
+  - Isolated Supabase workflow [#46301954301](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46301954301): **SUCCESS** — empty-database migration replay, PKCE concurrency, two-user workspace RLS isolation, scheduled-upload lifecycle/recovery, privileged ACL validation, and DB lint.
+- Important remaining integration gap: the platform adaptation module is implemented and unit-tested with mocked FFmpeg invocation, but it is not yet connected to the hosted render worker, job/asset review UI, or a persistent per-platform variant inventory. The current Docker MP4 integration test validates the existing master renderer, not a real multi-platform derivative render. Thirty-per-day throughput has not been benchmarked on the user's Windows/GPU machine.
+- The current platform list is a provider capability catalogue, not a claim that every platform is connected or publish-ready. Instagram, Facebook, and LinkedIn are currently planning-only until their adapters and approvals are implemented.
+- No live Supabase migration/data/ACL/Auth mutation, worker activation, actual upload, Production deployment, merge, main-branch write, force-push, OAuth re-consent, or paid service was performed. PR #11 remains Draft/Open/Unmerged.
