@@ -1,11 +1,22 @@
 # NEXUS STUDIO PRO — Development Work Ledger
 
-Last reconciled: 2026-11-30 15:30 KST
+Last reconciled: 2026-11-30 15:30 KST — latest security fixes and exact-head CI
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Latest fully validated application/browser-test head: `123a593e6a9bf5de810e38d856b2ce65d2289d0a`; UI/runtime #46291109023 and isolated Supabase #46291108963 passed. Latest test-only head: `4576be83528fa51425a7f76362cdaf654b688ac9` (PostgreSQL 17 assertion pending CI)
+Latest fully validated application/test head: `1010b53381e2e6c68ca02b2b1a3c82dd56cda649`; UI/runtime #46292839934 and isolated Supabase #46292839965 passed.
 
-## Latest update — 2026-11-30 (PKCE review closure and PostgreSQL 17 assertion)
+## Latest update — 2026-11-30 (security review closure and TikTok account-deletion safeguard)
+
+- Exact validated application/test head: `1010b53381e2e6c68ca02b2b1a3c82dd56cda649`.
+- UI/runtime workflow [#46292839934](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46292839934): **SUCCESS** — 467 Python regression tests, browser JavaScript validation, Playwright desktop/mobile checks (four visual themes and independent A/B/C/D layouts), Docker production runtime image, and real MP4 render/inspection.
+- Isolated Supabase workflow [#46292839965](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46292839965): **SUCCESS** — full empty-database migration replay; PostgreSQL 17.11 assertion (`server_version_num=170011`); two-session PKCE consumption (exactly one caller receives the verifier and persisted value is cleared); two-user tenant RLS; scheduled-upload due-time/concurrency/cancellation/quarantine/provider-ID recovery; privileged ACL assertions; and DB lint.
+- Closed the outstanding PR #11 PKCE verifier-retention review thread after confirming the row-lock/consume/clear transaction and the exact PostgreSQL 17.11 concurrency test. Seven legacy consumed PKCE rows remain in live Supabase because the cleanup migration has not been applied there.
+- Fixed a separate account-deletion security defect: TikTok refresh-token `invalid_grant` no longer counts as confirmed grant revocation. The worker retains encrypted credentials, blocks the deletion request, and does not proceed to Storage/workspace/Auth deletion. Helper-level and full-worker regression tests are included in the 467 passing tests.
+- Live Supabase remains **27/32** migrations. The PKCE cleanup and four schedule/upload migrations are code/isolated-CI verified but not applied live. Hosted workers remain disabled.
+- Vercel Preview remains on an older deployment because the Free API deployment quota is exhausted; the four new visual themes are CI-verified but not yet served by the Preview alias. No upgrade or Production deploy.
+- PR #11 remains Draft/Open/Unmerged. No live DB mutation, account deletion, worker activation, provider credential change, YouTube upload, paid service, Production deployment, merge, or OAuth re-consent.
+
+## Previous update — 2026-11-30 (PKCE review closure and PostgreSQL 17 assertion)
 
 - Current PR head at this reconciliation: `4576be83528fa51425a7f76362cdaf654b688ac9`. Application/browser-test baseline `123a593e6a9bf5de810e38d856b2ce65d2289d0a` passed UI/runtime workflow [#46291109023](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46291109023) (465 regression tests, desktop/mobile Playwright including four visual themes, Docker runtime image, real MP4 render) and isolated Supabase workflow [#46291108963](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46291108963) (full migration replay, PKCE concurrency, tenant RLS, schedule recovery, ACL checks, DB lint).
 - Resolved the outstanding PR #11 review thread on `consume_youtube_oauth_state`: migration `20261129140000_nexus_oauth_pkce_verifier_cleanup.sql` locks the eligible state row, copies the one-time verifier locally, clears the persisted verifier and marks the state consumed in the same transaction, and returns the verifier once. The isolated two-session integration test confirmed exactly one caller receives the verifier and the stored value is NULL.
