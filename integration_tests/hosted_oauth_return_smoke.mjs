@@ -67,6 +67,8 @@ let approvedJobCalls = 0;
 let rejectedJobCalls = 0;
 let savedPreferences = null;
 let preferencesWriteCalls = 0;
+let reviewFixturesEnabled = false;
+const queuedJobFixture = { job_id: "77777777-7777-4777-8777-777777777777", title: "Queued Shorts fixture", topic: "NEXUS queued topic", stage: "queued", approval_status: "pending", created_at: "2026-11-29T07:59:00Z" };
 const reviewJobs = [
   { job_id: "55555555-5555-4555-8555-555555555555", title: "Approval fixture", topic: "Approval fixture", stage: "review_pending", approval_status: "pending", created_at: "2026-11-29T08:00:00Z" },
   { job_id: "66666666-6666-4666-8666-666666666666", title: "Rejection fixture", topic: "Rejection fixture", stage: "review_pending", approval_status: "pending", created_at: "2026-11-29T08:01:00Z" }
@@ -104,7 +106,6 @@ try {
     const path = url.pathname;
     apiCalls.push(path);
     apiRequests.push({ method: request.method(), path });
-    apiRequests.push({ method: request.method(), path });
     const json = value => route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -133,7 +134,7 @@ try {
       return json({ configured: false, settings: null });
     }
     if (path.endsWith("/overview")) return json({
-      job_count: 0, queued_count: 0, review_pending_count: 0,
+      job_count: 1, queued_count: 1, review_pending_count: 0,
       published_count: 0, active_channel_count: 1
     });
     if (path.endsWith("/social/platforms")) return json({ items: [
@@ -159,7 +160,7 @@ try {
       createdJobCalls += 1;
       return json({ job_id: "77777777-7777-4777-8777-777777777777", stage: "queued" });
     }
-    if (path.endsWith("/jobs")) return json({ items: reviewJobs });
+    if (path.endsWith("/jobs")) return json({ items: reviewFixturesEnabled ? reviewJobs : [queuedJobFixture] });
     if (path.endsWith("/approve") && request.method() === "POST") {
       approvedJobCalls += 1;
       const job = reviewJobs.find(item => path.includes(item.job_id));
@@ -297,6 +298,7 @@ try {
   if (createdTopicCalls !== 1) throw new Error("Discovery did not save a topic through the workspace API");
 
   // Human review must require the owner/admin confirmation and send approve/reject actions.
+  reviewFixturesEnabled = true;
   await page.locator('[data-view="review"]').click();
   const approvalResponsePromise = page.waitForResponse(response =>
     response.url().endsWith("/approve") && response.request().method() === "POST"
@@ -329,6 +331,9 @@ try {
     throw new Error("A failed topic queue was incorrectly presented as an empty queue");
   }
   failTopicQueue = false;
+  reviewFixturesEnabled = false;
+  await page.locator("#refresh").click();
+  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("데이터 동기화 완료"));
 
   // Exercise every SaaS workspace section and the required top-of-view navigation.
   const workspaceViews = ["dashboard", "discovery", "studio", "review", "publishing", "analytics", "operations", "settings"];
@@ -376,6 +381,20 @@ try {
   }));
   if (mobileWidth.document > mobileWidth.viewport + 2) {
     throw new Error("NEXUS mobile workspace has horizontal page overflow: " + JSON.stringify(mobileWidth));
+  }
+  const mobileNavigation = await page.locator(".nav").evaluate(node => {
+    const buttons = [...node.querySelectorAll("[data-view]")];
+    return {
+      count: buttons.length,
+      columns: getComputedStyle(node).gridTemplateColumns.split(" ").length,
+      allVisible: buttons.every(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.width > 0 && rect.left >= 0 && rect.right <= window.innerWidth;
+      })
+    };
+  });
+  if (mobileNavigation.count !== 8 || mobileNavigation.columns !== 4 || !mobileNavigation.allVisible) {
+    throw new Error("All eight workspace navigation items must remain visible on mobile: " + JSON.stringify(mobileNavigation));
   }
   if (mobileWidth.brandHeight > 26 || mobileWidth.layoutPickerColumns !== 1) {
     throw new Error("NEXUS mobile navigation or layout picker is not compact and readable: " + JSON.stringify(mobileWidth));
