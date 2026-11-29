@@ -9,6 +9,11 @@ ALTER TABLE public.shorts_job_schedules
   ADD COLUMN IF NOT EXISTS execution_completed_at timestamptz,
   ADD COLUMN IF NOT EXISTS execution_error text;
 
+DROP INDEX IF EXISTS public.shorts_job_schedules_one_active_per_job;
+CREATE UNIQUE INDEX shorts_job_schedules_one_active_per_job
+  ON public.shorts_job_schedules(workspace_id, job_id)
+  WHERE status = 'scheduled' AND execution_status IN ('pending', 'claimed');
+
 CREATE INDEX IF NOT EXISTS shorts_job_schedules_due_execution
   ON public.shorts_job_schedules(scheduled_at, schedule_id)
   WHERE status = 'scheduled' AND execution_status IN ('pending', 'claimed');
@@ -59,13 +64,16 @@ BEGIN
   IF NOT (SELECT private.has_workspace_role(NEW.workspace_id, ARRAY['owner','admin'])) THEN
     RAISE EXCEPTION 'Workspace owner or admin permission required' USING ERRCODE = '42501';
   END IF;
-  IF OLD.status <> 'scheduled' OR OLD.execution_status <> 'pending'
+  IF OLD.status <> 'scheduled' OR OLD.execution_status NOT IN ('pending','failed')
      OR NEW.execution_status IS DISTINCT FROM OLD.execution_status
      OR NEW.execution_started_at IS DISTINCT FROM OLD.execution_started_at
      OR NEW.execution_completed_at IS DISTINCT FROM OLD.execution_completed_at
      OR NEW.execution_error IS DISTINCT FROM OLD.execution_error
      OR NEW.status NOT IN ('scheduled', 'cancelled') THEN
     RAISE EXCEPTION 'Only pending active schedules may be rescheduled or cancelled' USING ERRCODE = '23514';
+  END IF;
+  IF OLD.execution_status = 'failed' AND NEW.status <> 'cancelled' THEN
+    RAISE EXCEPTION 'Failed schedules may only be cancelled before replacement' USING ERRCODE = '23514';
   END IF;
   IF NEW.status = 'scheduled' AND NEW.scheduled_at <= now() THEN
     RAISE EXCEPTION 'Scheduled time must remain in the future' USING ERRCODE = '23514';
