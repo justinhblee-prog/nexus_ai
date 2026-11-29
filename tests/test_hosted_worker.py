@@ -227,9 +227,9 @@ class HostedWorkerTests(unittest.TestCase):
             }
 
         try:
-            with patch("local_ollama.adapt_short_content_for_platform", return_value=adaptation) as adapt, \\
-                 patch("platform_adaptation.render_platform_variant", side_effect=render_variant):
-                processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
+            with patch("local_ollama.adapt_short_content_for_platform", return_value=adaptation) as adapt:
+                with patch("platform_adaptation.render_platform_variant", side_effect=render_variant):
+                    processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
         finally:
             for path in (master_path, adapted_path):
                 if os.path.exists(path):
