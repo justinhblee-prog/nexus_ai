@@ -25,6 +25,59 @@ class PlatformAdaptationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_platform_metadata("youtube", title="  ")
 
+    def test_platform_editorial_limits_and_copy_fields_are_platform_specific(self):
+        long_title = "A very long factual title " * 20
+        long_description = "Source-backed detail " * 400
+        tags = [f"tag{i}" for i in range(40)]
+        youtube = build_platform_metadata(
+            "youtube", title=long_title, description=long_description, hashtags=tags
+        )
+        instagram = build_platform_metadata(
+            "instagram", title=long_title, description=long_description, hashtags=tags
+        )
+        self.assertLessEqual(len(youtube["title"]), 100)
+        self.assertLessEqual(len(youtube["description"]), 5000)
+        self.assertEqual(len(youtube["hashtags"]), 15)
+        self.assertEqual(youtube["text_field"], "description")
+        self.assertLessEqual(len(instagram["description"]), 2200)
+        self.assertEqual(len(instagram["hashtags"]), 30)
+        self.assertEqual(instagram["text_field"], "caption")
+        self.assertTrue(youtube["editorial"]["title_truncated"])
+        self.assertTrue(instagram["editorial"]["body_truncated"])
+
+    def test_requested_localization_is_never_claimed_without_a_translator(self):
+        result = build_platform_metadata(
+            "linkedin", title="원문 제목", description="원문 설명", locale="en-US"
+        )
+        self.assertEqual(result["title"], "원문 제목")
+        self.assertEqual(result["description"], "원문 설명")
+        self.assertEqual(result["requested_locale"], "en-US")
+        self.assertEqual(result["localization_status"], "translation_unavailable_source_preserved")
+
+    def test_injected_local_translator_is_applied_and_still_requires_review(self):
+        translator = Mock(return_value={
+            "title": "Translated title",
+            "description": "Translated description",
+        })
+        result = build_platform_metadata(
+            "youtube", title="원문 제목", description="원문 설명",
+            locale="en-US", translator=translator,
+        )
+        self.assertEqual(result["title"], "Translated title")
+        self.assertEqual(result["copy_text"], "Translated description")
+        self.assertEqual(result["localization_status"], "translated_requires_review")
+        self.assertTrue(result["requires_human_review"])
+        translator.assert_called_once()
+
+    def test_translator_failure_preserves_original_language_and_marks_pending(self):
+        translator = Mock(side_effect=RuntimeError("local model unavailable"))
+        result = build_platform_metadata(
+            "tiktok", title="원문 제목", description="원문 설명",
+            locale="ja-JP", translator=translator,
+        )
+        self.assertEqual(result["title"], "원문 제목")
+        self.assertEqual(result["localization_status"], "translation_failed_source_preserved")
+
     def test_linkedin_qa_accepts_its_own_1080x1350_profile(self):
         validator = Mock(return_value={
             "ok": False,
