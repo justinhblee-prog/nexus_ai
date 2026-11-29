@@ -1,9 +1,9 @@
 # NEXUS STUDIO PRO — Development Work Ledger
 
-Last reconciled: 2026-11-29 20:35 KST
+Last reconciled: 2026-11-29 22:47 KST
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Latest fully validated application/test head: `185cf3c8e8518359ce827627f1ba8b809f69dbbb`
+Latest fully validated application/test head: `06528e3508d7b4e74ad891a64ed5bcf353e41b54`
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -285,10 +285,21 @@ This section is authoritative over older narrative entries in this ledger and PR
 This entry supersedes older workflow-status statements above. The current PR head is a documentation-only follow-up after the validated application/test head recorded here; do not describe the documentation commits as independently CI-verified.
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; active branch: `feat/nexus-user-onboarding-web-oauth-20261127`.
-- PR #11 current head: `185cf3c8e8518359ce827627f1ba8b809f69dbbb`; base: `integration/nexus-full-stack-20261127`. PR remains Draft/Open/Unmerged.
+- PR #11 current head: `06528e3508d7b4e74ad891a64ed5bcf353e41b54`; base: `integration/nexus-full-stack-20261127`. PR remains Draft/Open/Unmerged.
 - Exact-head UI/runtime workflow [#46267912945](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46267912945) completed SUCCESS. The runtime image build, offline MP4 render/inspection, regression validation, browser JS validation, Playwright browser interactions, and screenshot steps all completed successfully.
 - Exact-head isolated Supabase workflow [#46267912958](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46267912958) completed SUCCESS. Empty-database migration replay, two-session PKCE concurrent consumption, two-user workspace/channel RLS isolation, privileged ACL assertions, and schema lint all completed successfully.
 - These runs are associated with the exact application/test head recorded above. Subsequent commits only update documentation; the latest documentation-only commit has no new Actions run, and its Vercel status is blocked by the Free-plan build-rate limit. The previous entries citing earlier PR heads and runs remain historical only.
 - Scheduled publishing remains `NOT_STARTED`: no scheduling API, durable schedule queue, cancellation/reschedule lifecycle, or provider execution path is implemented. Any future implementation must preserve explicit human approval and private-only upload; provider execution remains separately gated.
 - Current hosted Preview is not assumed to contain this source head. Do not upgrade Vercel or deploy Production to overcome free-plan quota limits.
 - No live Supabase migration/data/ACL/Auth mutation, worker activation, upload, merge, main-branch write, force-push, paid service, or Production deployment was performed.
+
+
+## Exact-head CI reconciliation — 2026-11-29 22:47 KST
+
+- Re-read live PR #11 and confirmed it targets `integration/nexus-full-stack-20261127`, remains Draft/Open/Unmerged, and uses the canonical repository `justinhblee-prog/nexus_ai`.
+- Exact PR head before this documentation-only reconciliation: `06528e3508d7b4e74ad891a64ed5bcf353e41b54`.
+- UI/runtime workflow [#46268541982](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46268541982): SUCCESS; both `validate` and `render-integration` jobs completed successfully.
+- Isolated Supabase workflow [#46268542018](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46268542018): SUCCESS; the migration replay/lint job completed successfully.
+- The previous build-status record referenced an older source head and older workflow IDs. `docs/BUILD_STATUS.md` was reconciled to the exact current validation evidence. This follow-up changes documentation only; it does not change application code, migrations, runtime configuration, live database state, or deployment state.
+- Scheduled publishing remains `NOT_STARTED`. Current implementation has no scheduling API, durable schedule queue, cancellation/reschedule lifecycle, or due-time execution path. Do not describe it as implemented. Any future implementation must bind execution to a previously approved job, retain private-only visibility, and require a separate operational enablement gate.
+- No live Supabase mutation, worker activation, upload, merge, main-branch write, force-push, paid service, or Production deployment occurred.
