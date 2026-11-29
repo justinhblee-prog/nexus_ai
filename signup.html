@@ -1483,7 +1483,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       supabase = createClient(config.supabase_url, config.publishable_key, {
         auth: {
           persistSession: true,
-          storage: window.sessionStorage,
+          storage: window.localStorage,
           autoRefreshToken: true,
           detectSessionInUrl: true,
           flowType: "pkce"
