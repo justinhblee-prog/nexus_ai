@@ -131,7 +131,15 @@ class HostedScheduleApiTests(unittest.TestCase):
 
     def test_editor_cannot_schedule(self):
         client = Mock()
-        client.select.return_value = [{"role": "editor"}]
+        client.select.side_effect = [
+            [{"role": "editor"}],
+            [{
+                "job_id": str(JOB_ID), "workspace_id": WORKSPACE_ID,
+                "stage": "approved", "approval_status": "approved",
+                "privacy_status": "private",
+            }],
+            [{"role": "editor"}],
+        ]
         req = self.api.HostedScheduleCreateReq(
             scheduled_at=datetime.now(timezone.utc) + timedelta(days=1)
         )
