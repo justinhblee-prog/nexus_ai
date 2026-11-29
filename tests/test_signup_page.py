@@ -289,5 +289,16 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("window.history.replaceState({},'','/')", workspace)
 
 
+    def test_oauth_return_status_survives_missing_workspace_session(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        self.assertIn("const returnParams=new URLSearchParams(window.location.search)", workspace)
+        self.assertIn("redirectParams.set('youtube',youtubeReturn)", workspace)
+        self.assertIn("redirectParams.set('tiktok',tiktokReturn)", workspace)
+        self.assertIn("location.replace(query?'/signup?'+query:'/signup')", workspace)
+        self.assertIn('if (youtubeStatus === "connected")', self.html)
+        self.assertIn("NEXUS 로그인 세션이 복원되지 않았습니다.", self.html)
+        self.assertIn('showMessage(', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
