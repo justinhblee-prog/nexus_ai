@@ -1082,6 +1082,24 @@ class SignedSessionTests(unittest.TestCase):
 
 
 
+    def test_hosted_analytics_denies_non_member_before_reading_connections_or_snapshots(self):
+        workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        request = self._request("/api/hosted/workspaces/" + workspace_id + "/analytics")
+        request.state.hosted_user = {"user_id": "11111111-1111-4111-8111-111111111111"}
+        request.state.hosted_access_token = "verified-user-token"
+        client = Mock()
+        client.select.return_value = []
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(self.api.HTTPException) as denied:
+                self.api.hosted_workspace_analytics(workspace_id, request, refresh=False)
+        self.assertEqual(denied.exception.status_code, 404)
+        client.select.assert_called_once_with("workspace_members", {
+            "select": "role",
+            "workspace_id": "eq." + workspace_id,
+            "user_id": "eq.11111111-1111-4111-8111-111111111111",
+            "limit": "1",
+        })
+
     def test_hosted_analytics_reads_recent_workspace_scoped_snapshot_without_provider_refresh(self):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         channel_id = "22222222-2222-4222-8222-222222222222"
