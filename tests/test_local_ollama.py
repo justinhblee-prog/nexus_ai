@@ -33,7 +33,7 @@ class LocalOllamaTranslationTests(unittest.TestCase):
             "description": "Translated description",
         })
         args, kwargs = http.call_args
-        self.assertEqual(args[0], "http://host.docker.internal:11434/api/chat")
+        self.assertEqual(args[0], "http://ollama:11434/api/chat")
         self.assertEqual(kwargs["json"]["model"], "qwen2.5:7b")
         self.assertEqual(kwargs["json"]["format"], "json")
         user_payload = json.loads(kwargs["json"]["messages"][1]["content"])
