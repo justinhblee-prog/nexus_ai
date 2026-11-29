@@ -15,6 +15,8 @@ class JobPlatformVariantMigrationTests(unittest.TestCase):
         self.assertIn("private.has_workspace_role(workspace_id", sql)
         self.assertIn("SECURITY DEFINER", sql)
         self.assertIn("public.create_hosted_shorts_job", sql)
+        self.assertIn("p_platform_locales jsonb", sql)
+        self.assertIn("locale text CHECK", sql)
         self.assertIn("GRANT EXECUTE ON FUNCTION public.create_hosted_shorts_job", sql)
         self.assertIn("REVOKE ALL ON FUNCTION public.create_hosted_shorts_job", sql)
         self.assertNotIn("GRANT INSERT", sql)
