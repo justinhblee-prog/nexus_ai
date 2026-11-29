@@ -36,6 +36,17 @@ class ApprovedPrivateScheduleMigrationTests(unittest.TestCase):
         self.assertIn("only active schedules may be rescheduled or cancelled", self.sql)
         self.assertIn("cancellation must transition an active schedule", self.sql)
 
+    def test_due_worker_is_separate_and_schedule_rows_are_excluded_from_immediate_queue(self):
+        worker_migration = (ROOT / "supabase" / "migrations" / "20261129180000_nexus_due_scheduled_private_upload_worker.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("claim_next_due_scheduled_shorts_job", worker_migration)
+        self.assertIn("s.scheduled_at<=now()", worker_migration)
+        self.assertIn("s.status='scheduled'", worker_migration)
+        self.assertIn("not exists (", worker_migration)
+        self.assertIn("from public.shorts_job_schedules as s", worker_migration)
+        self.assertIn("execution_status='claimed'", worker_migration)
+        self.assertIn("when new.stage = 'published' then 'completed'", worker_migration)
+        self.assertIn("when new.stage = 'failed' then 'failed'", worker_migration)
+
     def test_migration_does_not_activate_or_implement_a_publisher(self):
         self.assertNotIn("pg_cron", self.sql)
         self.assertNotIn("http_post", self.sql)
