@@ -117,3 +117,12 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Isolated Supabase workflow [#46289980237](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289980237): **SUCCESS** — empty-database migration replay, PKCE concurrency, tenant RLS isolation, scheduled-upload lifecycle/recovery, privileged ACL assertions, and DB lint.
 - Discovery/trend persistence, topic queue, and workspace preferences API/UI were reviewed against their migrations. No other actionable defect was confirmed in this pass.
 - Live Supabase remains unchanged; hosted workers remain disabled; no upload, Production deployment, merge, main write, force-push, OAuth re-consent, or paid service occurred. PR #11 remains Draft/Open/Unmerged.
+
+## Four reference-based visual themes — 2026-11-30
+
+- Added four independently selectable visual themes based on the source design guidance in `VoltAgent/awesome-design-md`: Spotify, Pinterest, RunwayML, and Apple. Reference files are linked in `docs/NEXUS_VISUAL_THEMES.md`.
+- Kept the existing A/B/C/D Intelligence, Creator, Global, and Operations structural layout selector independent from the new visual theme selector.
+- Implemented distinct palette/surface/shape/type treatments, theme-specific accent defaults, immediate preview, accessible pressed states, and a single-column mobile picker. Existing user-editable accent, card style, density, font, and chart settings remain.
+- Theme preferences continue to persist per authenticated user/workspace using the existing preferences API. A compatibility adapter maps the four new descriptive theme keys onto the existing database enum (`spotify→navy`, `pinterest→light`, `runwayml→black`, `apple→charcoal`), so no live schema migration or data mutation is needed.
+- Added regression tests for all four theme selectors, distinct theme tokens, accent defaults, responsive/accessibility behavior, and backwards-compatible preference storage.
+- No brand logos, proprietary font files, or brand artwork are bundled. No live DB changes, OAuth changes, paid services, Production deployment, merge, or main-branch write.
