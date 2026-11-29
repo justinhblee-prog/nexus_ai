@@ -65,20 +65,29 @@ BEGIN
      OR p_idempotency_key !~ '^[A-Za-z0-9._:-]+$' THEN
     RAISE EXCEPTION 'batch idempotency key is invalid' USING ERRCODE = '22023';
   END IF;
-  IF p_jobs IS NULL OR jsonb_typeof(p_jobs) <> 'array'
-     OR jsonb_array_length(p_jobs) NOT BETWEEN 1 AND 100 THEN
-    RAISE EXCEPTION 'batch jobs must be an array of 1 to 100 items' USING ERRCODE = '22023';
+  IF p_jobs IS NULL OR jsonb_typeof(p_jobs) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'batch jobs must be an array' USING ERRCODE = '22023';
   END IF;
-  IF p_plan IS NULL OR jsonb_typeof(p_plan) <> 'object'
-     OR jsonb_typeof(p_plan -> 'site_targets') <> 'object' THEN
+  IF jsonb_array_length(p_jobs) NOT BETWEEN 1 AND 100 THEN
+    RAISE EXCEPTION 'batch jobs must contain 1 to 100 items' USING ERRCODE = '22023';
+  END IF;
+  IF p_plan IS NULL
+     OR jsonb_typeof(p_plan) IS DISTINCT FROM 'object'
+     OR jsonb_typeof(p_plan -> 'site_targets') IS DISTINCT FROM 'object' THEN
     RAISE EXCEPTION 'production plan is invalid' USING ERRCODE = '22023';
   END IF;
   IF EXISTS (
     SELECT 1
     FROM jsonb_array_elements(p_jobs) AS entry(value)
-    WHERE jsonb_typeof(entry.value) <> 'object'
-       OR jsonb_typeof(entry.value -> 'platform_ids') <> 'array'
-       OR jsonb_array_length(entry.value -> 'platform_ids') NOT BETWEEN 1 AND 5
+    WHERE jsonb_typeof(entry.value) IS DISTINCT FROM 'object'
+       OR jsonb_typeof(entry.value -> 'platform_ids') IS DISTINCT FROM 'array'
+  ) THEN
+    RAISE EXCEPTION 'each batch job must contain a platform_ids array' USING ERRCODE = '22023';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(p_jobs) AS entry(value)
+    WHERE jsonb_array_length(entry.value -> 'platform_ids') NOT BETWEEN 1 AND 5
   ) THEN
     RAISE EXCEPTION 'each batch job must target 1 to 5 platforms' USING ERRCODE = '22023';
   END IF;
@@ -99,7 +108,7 @@ BEGIN
   IF COALESCE((p_plan ->> 'daily_target')::integer, -1) <> v_variant_count
      OR COALESCE((p_plan ->> 'original_content_count')::integer, -1) <> v_job_count
      OR COALESCE((p_plan ->> 'adapted_variant_count')::integer, -1) <> v_variant_count - v_job_count
-     OR p_plan -> 'site_targets' <> v_site_targets THEN
+     OR p_plan -> 'site_targets' IS DISTINCT FROM v_site_targets THEN
     RAISE EXCEPTION 'batch items do not match the declared production plan' USING ERRCODE = '22023';
   END IF;
 
@@ -120,7 +129,7 @@ BEGIN
     AND idempotency_key = p_idempotency_key
   FOR UPDATE;
 
-  IF v_batch.request_fingerprint <> v_fingerprint THEN
+  IF v_batch.request_fingerprint IS DISTINCT FROM v_fingerprint THEN
     RETURN jsonb_build_object('error', 'idempotency_conflict');
   END IF;
   IF cardinality(v_batch.job_ids) > 0 THEN

@@ -268,7 +268,7 @@ batch_total="$("${psql_base[@]}" --command "
 ")"
 test "$batch_total" = "1"
 
-if "${psql_base[@]}" --command "
+mismatch_error="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
@@ -288,7 +288,8 @@ if "${psql_base[@]}" --command "
   )->>'error';
   COMMIT;
 " 2>/dev/null
-)
+)"
+test "$mismatch_error" = "idempotency_conflict"
 
 if "${psql_base[@]}" --command "
   BEGIN;
