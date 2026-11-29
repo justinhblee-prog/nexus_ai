@@ -70,6 +70,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         req = self.api.HostedJobCreateReq(
             channel_id=CHANNEL_ID, topic=" topic ",
             platform_ids=["youtube", "tiktok"],
+            platform_locales={"youtube": "en-US", "tiktok": "ja-JP"},
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             result = self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
@@ -81,6 +82,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             "p_title": "",
             "p_script": "",
             "p_platform_ids": ["youtube", "tiktok"],
+            "p_platform_locales": {"youtube": "en-US", "tiktok": "ja-JP"},
         })
         client.insert.assert_not_called()
 
@@ -92,6 +94,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
         self.assertIsNone(client.rpc.call_args.args[1]["p_platform_ids"])
+        self.assertEqual(client.rpc.call_args.args[1]["p_platform_locales"], {})
 
     def test_duplicate_platforms_are_rejected_before_rpc(self):
         client = Mock()
@@ -118,6 +121,29 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 422)
         client.rpc.assert_not_called()
 
+
+    def test_platform_locale_must_be_valid_and_match_selected_platform(self):
+        client = Mock()
+        client.select.return_value = [{"role": "owner"}]
+        invalid = self.api.HostedJobCreateReq(
+            channel_id=CHANNEL_ID, topic="topic",
+            platform_ids=["youtube"], platform_locales={"youtube": "not a locale"},
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_job(WORKSPACE_ID, invalid, self.request())
+        self.assertEqual(raised.exception.status_code, 422)
+        client.rpc.assert_not_called()
+
+        mismatch = self.api.HostedJobCreateReq(
+            channel_id=CHANNEL_ID, topic="topic",
+            platform_ids=["youtube"], platform_locales={"tiktok": "ja-JP"},
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_job(WORKSPACE_ID, mismatch, self.request())
+        self.assertEqual(raised.exception.status_code, 422)
+        client.rpc.assert_not_called()
 
     def test_variant_preview_is_workspace_authorized_and_signed(self):
         client = Mock()
