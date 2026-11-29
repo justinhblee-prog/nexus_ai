@@ -115,7 +115,7 @@ try{
 </main></div>`;
 const $=id=>document.getElementById(id),api=async(path,opts={})=>{const r=await fetch(path,{...opts,headers:{...headers,...(opts.headers||{})},cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'요청 실패 ('+r.status+')');return j};
 const say=(m,isErr=false)=>{$('notice').textContent=m;$('notice').classList.toggle('error',isErr)};
-function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('heading').textContent=({dashboard:'Dashboard',discovery:'Discovery',studio:'AI Content Studio',review:'Review',publishing:'Publishing',analytics:'Analytics',operations:'Operations',settings:'Settings'})[name]||name; if(name==='settings')syncSettings();}
+function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('heading').textContent=({dashboard:'Dashboard',discovery:'Discovery',studio:'AI Content Studio',review:'Review',publishing:'Publishing',analytics:'Analytics',operations:'Operations',settings:'Settings'})[name]||name; if(name==='settings')syncSettings();window.scrollTo({top:0,behavior:'smooth'});}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>go(b.dataset.view));
 document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>go(b.dataset.goto));
 $('settings-shortcut').onclick=()=>go('settings');$('logout').onclick=async()=>{await sb.auth.signOut();location.replace('/signup')};
