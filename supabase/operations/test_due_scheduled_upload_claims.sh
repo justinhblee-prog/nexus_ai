@@ -65,7 +65,7 @@ test -n "$workspace_id"
     ('$job_due', '$workspace_id', '$channel_id', '$user_id', 'due', 'Due job', 'fixture',
      '$workspace_id/$job_due/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp4', 'approved', 'approved', 'private', '$user_id', now()),
     ('$job_cancelled', '$workspace_id', '$channel_id', '$user_id', 'cancelled', 'Cancelled job', 'fixture',
-     '$workspace_id/$job_cancelled/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.mp4', 'approved', 'approved', 'private', '$user_id', now()),
+     '$workspace_id/$job_cancelled/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.mp4', 'approved', 'approved', 'private', '$user_id', now());
 );
 "
 
