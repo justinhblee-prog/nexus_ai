@@ -1168,6 +1168,20 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     scopes=sorted(required_scopes),
                 )
                 credentials.refresh(GoogleRequest())
+                # Google may rotate a refresh token during refresh. Persist a
+                # replacement encrypted before issuing further provider calls;
+                # otherwise the next request could be left with a revoked token.
+                rotated_refresh_token = credentials.refresh_token
+                if rotated_refresh_token and rotated_refresh_token != refresh_token:
+                    encrypted_refresh = encrypt_refresh_token(rotated_refresh_token)
+                    admin.upsert_credential(
+                        connection_id,
+                        workspace_id,
+                        encrypted_refresh["ciphertext_hex"],
+                        encrypted_refresh["key_version"],
+                        sorted(required_scopes),
+                        credentials.expiry.isoformat() if credentials.expiry else None,
+                    )
                 analytics = build("youtubeAnalytics", "v2", credentials=credentials, cache_discovery=False)
                 youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
                 report = analytics.reports().query(
