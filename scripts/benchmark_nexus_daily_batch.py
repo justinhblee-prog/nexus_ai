@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import statistics
 import tempfile
@@ -62,6 +63,7 @@ def _percentile(values, percentile):
 
 def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
                   keep_artifacts=False, artifact_dir=None, report_path=None):
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     from local_ollama import adapt_short_content_for_platform, generate_short_content_batch
     from platform_adaptation import render_platform_variant, validate_platform_variant
     from video_maker import render_pro_short
