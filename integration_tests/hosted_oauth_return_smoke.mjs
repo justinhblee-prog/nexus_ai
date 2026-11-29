@@ -338,6 +338,15 @@ try {
       throw new Error("NEXUS workspace navigation failed: " + view);
     }
     await page.screenshot({ path: "artifacts/nexus-" + view + "-desktop.png", fullPage: true });
+    if (view === "settings") {
+      const picker = await page.locator("#layout-options").evaluate(node => ({
+        choices: node.querySelectorAll(".layout-choice").length,
+        columns: getComputedStyle(node).gridTemplateColumns.split(" ").length
+      }));
+      if (picker.choices !== 4 || picker.columns !== 2) {
+        throw new Error("Desktop layout picker is not rendering four selectable cards in two columns: " + JSON.stringify(picker));
+      }
+    }
   }
   await page.evaluate(() => {
     window.scrollTo(0, 500);
@@ -361,10 +370,15 @@ try {
   }
   const mobileWidth = await page.evaluate(() => ({
     viewport: window.innerWidth,
-    document: document.documentElement.scrollWidth
+    document: document.documentElement.scrollWidth,
+    brandHeight: document.querySelector(".brand")?.getBoundingClientRect().height,
+    layoutPickerColumns: getComputedStyle(document.querySelector("#layout-options")).gridTemplateColumns.split(" ").length
   }));
   if (mobileWidth.document > mobileWidth.viewport + 2) {
     throw new Error("NEXUS mobile workspace has horizontal page overflow: " + JSON.stringify(mobileWidth));
+  }
+  if (mobileWidth.brandHeight > 26 || mobileWidth.layoutPickerColumns !== 1) {
+    throw new Error("NEXUS mobile navigation or layout picker is not compact and readable: " + JSON.stringify(mobileWidth));
   }
   await page.locator('[data-view="dashboard"]').click();
   await page.screenshot({ path: "artifacts/nexus-dashboard-mobile.png", fullPage: true });
