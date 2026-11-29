@@ -55,6 +55,7 @@ const page = await context.newPage();
 await page.addInitScript(() => { window.name = "nexus-oauth-initiator"; });
 const pageErrors = [];
 const apiCalls = [];
+let failTopicQueue = false;
 page.on("pageerror", error => pageErrors.push(error.message));
 
 try {
@@ -118,6 +119,9 @@ try {
       is_active: true
     }] });
     if (path.endsWith("/jobs")) return json({ items: [] });
+    if (path.endsWith("/topic-queue") && failTopicQueue) {
+      return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "topic queue unavailable" }) });
+    }
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/analytics")) return json({
       status: "not_connected",
@@ -167,7 +171,59 @@ try {
       !apiCalls.some(path => path.endsWith("/social/connections"))) {
     throw new Error("Workspace Settings did not load the authenticated social account inventory");
   }
-    // A provider may resume the app in a separate same-origin tab. The
+    // A failing optional topic queue must not blank the core dashboard.
+  failTopicQueue = true;
+  await page.locator('[data-view="dashboard"]').click();
+  await page.locator("#refresh").click();
+  await page.waitForFunction(() => document.querySelector("#metrics")?.children.length === 4);
+  if (!(await page.locator("#view-dashboard").evaluate(node => node.classList.contains("active")))) {
+    throw new Error("The dashboard did not remain available when the optional topic queue failed");
+  }
+  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("주제 큐 조회 실패"));
+  if (!(await page.locator("#topic-list").innerText()).includes("불러오지 못했습니다")) {
+    throw new Error("A failed topic queue was incorrectly presented as an empty queue");
+  }
+  failTopicQueue = false;
+
+  // Exercise every SaaS workspace section and the required top-of-view navigation.
+  const workspaceViews = ["dashboard", "discovery", "studio", "review", "publishing", "analytics", "operations", "settings"];
+  for (const view of workspaceViews) {
+    await page.locator('[data-view="' + view + '"]').click();
+    if (!(await page.locator("#view-" + view).evaluate(node => node.classList.contains("active")))) {
+      throw new Error("NEXUS workspace navigation failed: " + view);
+    }
+  }
+  await page.evaluate(() => {
+    window.scrollTo(0, 500);
+    const main = document.querySelector(".main");
+    if (main) main.scrollTop = 500;
+  });
+  await page.locator('[data-view="discovery"]').click();
+  const scrollState = await page.evaluate(() => ({
+    windowY: window.scrollY,
+    mainY: document.querySelector(".main")?.scrollTop || 0
+  }));
+  if (scrollState.windowY > 2 || scrollState.mainY > 2) {
+    throw new Error("Left navigation did not return the workspace content to the top");
+  }
+
+  // Check the four selectable layout themes at a narrow mobile viewport.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const layout of ["intelligence", "creator", "global", "operations"]) {
+    await page.locator("#header-layout").selectOption(layout);
+    await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
+  }
+  const mobileWidth = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth
+  }));
+  if (mobileWidth.document > mobileWidth.viewport + 2) {
+    throw new Error("NEXUS mobile workspace has horizontal page overflow: " + JSON.stringify(mobileWidth));
+  }
+  await page.setViewportSize({ width: 1365, height: 900 });
+  await page.locator("#header-layout").selectOption("intelligence");
+
+  // A provider may resume the app in a separate same-origin tab. The
   // initiating user session must be shared and the connected channel loaded.
   const returnPage = await context.newPage();
   returnPage.on("pageerror", error => pageErrors.push(error.message));
@@ -201,6 +257,10 @@ try {
     workspaceSessionRestored: true,
     activeYouTubeChannelLoaded: true,
     shortsStudioSelected: true,
+    allEightWorkspaceViews: "passed",
+    optionalTopicQueueFailureIsolation: "passed",
+    navigationScrollToTop: "passed",
+    fourLayoutThemesAndMobileWidth: "passed",
     crossTabSessionRestored: true,
     missingSessionFallbackPreserved: true,
     providerConsent: "mocked; real Google consent remains an external E2E gate"
