@@ -1203,7 +1203,10 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     if item.get("provider_channel_id") == provider_channel_id
                     and str(item.get("connection_id") or "") == connection_id
                 ]
-                if channel_rows and not matched_channels:
+                if not matched_channels:
+                    # Never report a provider account's metrics as workspace
+                    # analytics unless its verified provider channel is linked
+                    # to an active channel row in this exact workspace.
                     channel_results.append({
                         "connection_id": connection_id,
                         "display_name": connection.get("display_name") or "YouTube",
