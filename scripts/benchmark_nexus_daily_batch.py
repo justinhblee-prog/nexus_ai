@@ -14,6 +14,12 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
+
+# Executing this file directly sets sys.path[0] to scripts/, not the repository root.
+_REPO_ROOT = str(Path(__file__).resolve().parents[1])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 from production_plan import allocate_platform_targets, build_daily_production_plan
 
