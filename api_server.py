@@ -1046,9 +1046,17 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                             "subscribers_lost", "subscriber_count",
                         )},
                     })
-                if len(cached_channels) == len(channel_rows):
-                    cached_period_start = str((latest[channel_ids[0]].get("metrics") or {}).get("period_start") or start_text)
-                    cached_period_end = str((latest[channel_ids[0]].get("metrics") or {}).get("period_end") or end_text)
+                cached_periods = {
+                    (
+                        str((latest[channel_id].get("metrics") or {}).get("period_start") or ""),
+                        str((latest[channel_id].get("metrics") or {}).get("period_end") or ""),
+                    )
+                    for channel_id in channel_ids
+                }
+                if len(cached_channels) == len(channel_rows) and len(cached_periods) == 1:
+                    cached_period_start, cached_period_end = next(iter(cached_periods))
+                    cached_period_start = cached_period_start or start_text
+                    cached_period_end = cached_period_end or end_text
                     engagement = (
                         (cached_totals["likes"] + cached_totals["comments"] + cached_totals["shares"])
                         / cached_views * 100 if cached_views else 0.0
