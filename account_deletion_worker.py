@@ -185,10 +185,14 @@ def _cleanup_oauth(
                     for connection, credential, refresh_token in decrypted:
                         try:
                             token_data = oauth.refresh_access_token(refresh_token)
-                        except TikTokOAuthReauthRequired:
-                            # An invalid/expired/revoked refresh token cannot be used
-                            # to access this account; continue to any other stored grant.
-                            continue
+                        except TikTokOAuthReauthRequired as exc:
+                            # A failed refresh does not prove that every access token
+                            # for this provider grant has been revoked. Keep the
+                            # encrypted credential and stop account deletion until
+                            # revocation can be positively confirmed.
+                            raise AccountDeletionBlocked(
+                                "oauth_cleanup", "tiktok_refresh_token_reauth_required"
+                            ) from exc
                         rotated_refresh = token_data.get("refresh_token") or refresh_token
                         encrypted = encrypt_token(rotated_refresh)
                         refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
