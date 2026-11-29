@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Build Status
 
-Last reconciled: 2026-11-29 12:20 UTC  
+Last reconciled: 2026-11-29 13:15 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
 Latest validated application/runtime head: `9618eb6b0b0a34d879994531c9c5cf42514a8760`  
@@ -119,3 +119,13 @@ Project: `lmdhgqfqvfyymfrovaty`, Seoul region, Free plan. No live mutation was m
 - Exact-head UI/runtime run [#46265080761](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46265080761) passed 434 Python tests, browser checks, 20 screenshots (artifact [#15311747077](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46265080761/artifacts/15311747077)), production runtime image, and offline MP4 render/inspection.
 - Exact-head isolated Supabase validation [#46265080724](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46265080724) passed migration replay from an empty DB, privileged ACL checks, and database lint. No live Supabase change was performed.
 - Live Analytics refresh and snapshot persistence are still unverified; the live DB previously showed zero saved snapshots. Google OAuth consent is already complete; no repeat consent was requested.
+
+
+## Concurrent PKCE consume verification — 2026-11-29
+
+- Latest fully verified source head: `032520e9d5a04f9f9b30f79a86a55a1455caca55`.
+- Added isolated two-session PostgreSQL test `supabase/operations/test_oauth_pkce_concurrent_consume.sh`: transaction A consumes and holds the row lock; transaction B waits and must receive no verifier. The test also confirms the stored verifier is null after commit and removes all fixture rows.
+- Exact-head UI/runtime [#46265843905](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46265843905) passed 434 Python tests, browser checks, screenshot captures, production runtime image build and MP4 render/inspection.
+- Exact-head Supabase [#46265843950](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46265843950) passed full empty-database migration replay, concurrent PKCE consumption integration test, privileged ACL checks and DB lint.
+- OAUTH-002 implementation is verified in isolated CI. Live Supabase remains unchanged; the 7 legacy consumed verifier values require a separately approved production migration.
+- Actual authenticated Google Analytics refresh and snapshot persistence remain unverified (0 saved live snapshots in the last read-only audit). OAuth consent/account authentication is already complete; do not request it again.
