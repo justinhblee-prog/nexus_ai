@@ -198,4 +198,142 @@ if "${psql_base[@]}" --command "
   exit 1
 fi
 
-echo "Platform variant RPC: atomic job/variant creation, explicit source-channel binding, RLS isolation, and direct-write denial passed."
+
+# Verify all-or-nothing hybrid batch creation and idempotent replay.
+batch_plan="jsonb_build_object(
+  'daily_target', 4,
+  'original_content_count', 2,
+  'adapted_variant_count', 2,
+  'site_targets', jsonb_build_object('youtube', 2, 'tiktok', 2)
+)"
+batch_jobs="jsonb_build_array(
+  jsonb_build_object(
+    'channel_id', '$youtube_channel',
+    'topic', 'Atomic batch topic one',
+    'title', 'Batch one',
+    'script', 'Batch script one',
+    'platform_ids', jsonb_build_array('youtube','tiktok'),
+    'platform_locales', jsonb_build_object('tiktok','ja-JP')
+  ),
+  jsonb_build_object(
+    'channel_id', '$youtube_channel',
+    'topic', 'Atomic batch topic two',
+    'title', 'Batch two',
+    'script', 'Batch script two',
+    'platform_ids', jsonb_build_array('youtube','tiktok'),
+    'platform_locales', '{}'::jsonb
+  )
+)"
+batch_id="$("${psql_base[@]" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job_batch(
+    '$workspace_a', 'batch-idempotency-20261130',
+    $batch_plan, $batch_jobs
+  )->>'batch_id';
+  COMMIT;
+")"
+test -n "$batch_id"
+batch_counts="$("${psql_base[@]" --command "
+  SELECT job_count || ':' || variant_count || ':' || cardinality(job_ids)
+    FROM public.shorts_production_batches
+   WHERE batch_id = '$batch_id' AND workspace_id = '$workspace_a';
+")"
+test "$batch_counts" = "2:4:2"
+batch_variant_count="$("${psql_base[@]" --command "
+  SELECT count(*) FROM public.shorts_job_platform_variants
+   WHERE workspace_id = '$workspace_a'
+     AND job_id = ANY ((SELECT job_ids FROM public.shorts_production_batches WHERE batch_id = '$batch_id'));
+")"
+test "$batch_variant_count" = "4"
+
+replayed_batch_id="$("${psql_base[@]" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job_batch(
+    '$workspace_a', 'batch-idempotency-20261130',
+    $batch_plan, $batch_jobs
+  )->>'batch_id';
+  COMMIT;
+")"
+test "$replayed_batch_id" = "$batch_id"
+batch_total="$("${psql_base[@]" --command "
+  SELECT count(*) FROM public.shorts_production_batches
+   WHERE workspace_id = '$workspace_a' AND idempotency_key = 'batch-idempotency-20261130';
+")"
+test "$batch_total" = "1"
+
+if "${psql_base[@]" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job_batch(
+    '$workspace_a', 'batch-idempotency-20261130',
+    $batch_plan,
+    jsonb_build_array(jsonb_build_object(
+      'channel_id', '$youtube_channel',
+      'topic', 'Different payload with same key',
+      'title', '', 'script', '',
+      'platform_ids', jsonb_build_array('youtube','tiktok')
+    ))
+  );
+  COMMIT;
+" >/dev/null 2>&1; then
+  echo "A reused idempotency key with a different payload must be rejected." >&2
+  exit 1
+fi
+
+if "${psql_base[@]" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_b\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job_batch(
+    '$workspace_a', 'foreign-batch-20261130', $batch_plan, $batch_jobs
+  );
+  COMMIT;
+" >/dev/null 2>&1; then
+  echo "A user outside the workspace must not create a production batch." >&2
+  exit 1
+fi
+
+# A later invalid item must roll back the earlier job and the batch row.
+jobs_before_rollback="$("${psql_base[@]" --command "SELECT count(*) FROM public.shorts_jobs WHERE workspace_id = '$workspace_a';")"
+if "${psql_base[@]" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job_batch(
+    '$workspace_a', 'batch-rollback-20261130',
+    jsonb_build_object(
+      'daily_target', 4, 'original_content_count', 2, 'adapted_variant_count', 2,
+      'site_targets', jsonb_build_object('youtube', 2, 'tiktok', 2)
+    ),
+    jsonb_build_array(
+      jsonb_build_object(
+        'channel_id', '$youtube_channel', 'topic', 'Rollback first topic',
+        'title', '', 'script', '',
+        'platform_ids', jsonb_build_array('youtube','tiktok'),
+        'platform_locales', '{}'::jsonb
+      ),
+      jsonb_build_object(
+        'channel_id', '$youtube_channel', 'topic', 'Rollback invalid second topic',
+        'title', '', 'script', '',
+        'platform_ids', jsonb_build_array('youtube'),
+        'platform_locales', jsonb_build_object('tiktok','ja-JP')
+      )
+    )
+  );
+  COMMIT;
+" >/dev/null 2>&1; then
+  echo "An invalid later batch item must roll back the entire batch." >&2
+  exit 1
+fi
+jobs_after_rollback="$("${psql_base[@]" --command "SELECT count(*) FROM public.shorts_jobs WHERE workspace_id = '$workspace_a';")"
+rollback_batches="$("${psql_base[@]" --command "SELECT count(*) FROM public.shorts_production_batches WHERE workspace_id = '$workspace_a' AND idempotency_key = 'batch-rollback-20261130';")"
+test "$jobs_before_rollback" = "$jobs_after_rollback"
+test "$rollback_batches" = "0"
+
+
+echo "Platform variant and production batch RPCs: atomic creation, idempotent replay, rollback, and tenant isolation passed."
