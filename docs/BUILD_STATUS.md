@@ -190,3 +190,24 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Important remaining integration gap: the platform adaptation module is implemented and unit-tested with mocked FFmpeg invocation, but it is not yet connected to the hosted render worker, job/asset review UI, or a persistent per-platform variant inventory. The current Docker MP4 integration test validates the existing master renderer, not a real multi-platform derivative render. Thirty-per-day throughput has not been benchmarked on the user's Windows/GPU machine.
 - The current platform list is a provider capability catalogue, not a claim that every platform is connected or publish-ready. Instagram, Facebook, and LinkedIn are currently planning-only until their adapters and approvals are implemented.
 - No live Supabase migration/data/ACL/Auth mutation, worker activation, actual upload, Production deployment, merge, main-branch write, force-push, OAuth re-consent, or paid service was performed. PR #11 remains Draft/Open/Unmerged.
+
+
+## Hosted platform-variant pipeline integration — 2026-11-30
+
+- Application/test source head before documentation reconciliation: `2c754eb7dcdd214b8bc8357bc1fda9448518defb`.
+- Added repository migration `20261130030000_nexus_job_platform_variant_inventory.sql`:
+  - tenant-scoped `shorts_job_platform_variants` inventory, composite workspace/job/channel foreign keys, RLS read isolation, and a review-pending asset-reference constraint;
+  - authenticated `create_hosted_shorts_job` SECURITY DEFINER RPC checks workspace editor membership and creates the parent job plus platform targets atomically;
+  - direct authenticated variant INSERT/UPDATE grants are withheld; writes occur through the validated RPC or server-side service role.
+- Hosted job API accepts optional `platform_ids` and calls the atomic RPC. Existing clients that omit the field default to the explicitly selected source channel's platform. Duplicate, unknown, and not-yet-ready platform adapters are rejected before RPC execution.
+- Hosted render worker now reads queued platform targets, runs the FFmpeg profile for each target, validates each derivative, uploads each file to private Storage, creates a `rendered_video` asset row, and records per-platform metadata/QA/status. A failed derivative is isolated and does not discard a valid master or successful sibling derivatives.
+- Added a workspace-authorized variant inventory API that issues 5-minute signed preview URLs only for review-pending private assets. Studio UI now allows selecting connected target platforms; Review UI can display original and per-platform previews.
+- Added API, worker, UI-contract, and migration tests, plus a real FFmpeg/ffprobe integration test for the LinkedIn 1080×1350 H.264/AAC profile. Added an isolated PostgreSQL shell test for atomic RPC creation, cross-workspace RLS, and denial of direct authenticated variant writes; wired it into the Supabase migration workflow.
+- Verification status: **IMPLEMENTED_UNVERIFIED**. Exact current source head `2c754eb7dcdd214b8bc8357bc1fda9448518defb` has no completed exact-head GitHub Actions run recorded yet. The Vercel status remains blocked by the Free build-rate limit; no new Preview was deployed.
+- Remaining integration gaps:
+  - only YouTube and TikTok currently have channel schema/adapter foundations; Instagram, Facebook, and LinkedIn remain unavailable for hosted job targeting until provider/channel support is implemented;
+  - non-source target platforms require exactly one active connected channel; the explicitly selected source channel disambiguates multiple accounts on the source platform;
+  - Review can preview variants, but the existing parent-job approval lifecycle has not yet been made an atomic per-variant approval workflow, and variants are not independently publishable;
+  - localization/editorial transformation beyond aspect-ratio transcode and safe metadata packaging is pending;
+  - real Windows/GPU throughput for the 30/day hybrid target is not benchmarked.
+- The new migration has **not** been applied to live Supabase. Hosted workers remain disabled. No real upload, public publishing, OAuth re-consent, Production deployment, paid service, merge, main-branch write, force-push, or history rewrite occurred. PR #11 remains Draft/Open/Unmerged.
