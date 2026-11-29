@@ -1,9 +1,44 @@
 # NEXUS STUDIO PRO — Current Project Handover
 
-Last reconciled: 2026-11-29 11:10 UTC  
+Last reconciled: 2026-11-30 — authoritative status reconciliation  
 Repository: `justinhblee-prog/nexus_ai`  
 Working branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
+
+## Authoritative current status — 2026-11-30
+
+This section supersedes older status snapshots and historical notes below. Use `docs/DEVELOPMENT_WORK_LEDGER.md` for task-level evidence and `docs/BUILD_STATUS.md` for exact CI and release evidence.
+
+### Source, PR and CI
+- Canonical repository: `justinhblee-prog/nexus_ai`; active branch: `feat/nexus-user-onboarding-web-oauth-20261127`.
+- PR #11 remains **Draft / Open / Unmerged**. Current PR head: `5d1601457570ba1a5d6fe256483588c3782cb7a2`. This head contains documentation-only reconciliation commits after the fully validated application/test head `8e163d560b42b5f3c939cc1bebb42712c48812ee`.
+- Exact application/test-head UI/runtime workflow [#46289278795](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289278795): **SUCCESS** — 460 regression tests, browser JS checks, Playwright interaction checks, desktop/mobile screenshots, production runtime image build and real MP4 render/inspection.
+- Exact application/test-head isolated Supabase workflow [#46289278824](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46289278824): **SUCCESS** — full empty-database migration replay, PKCE concurrent consumption, two-user tenant RLS isolation, scheduled upload lifecycle/concurrency/cancellation/quarantine/provider-ID recovery, atomic cross-queue daily-cap reservation, privileged ACL assertions and DB lint.
+- Later commits `aca83060` and `5d160145` only reconcile documentation and PR metadata; they do not change app source, tests or migrations.
+
+### Preview and Analytics
+- Latest READY branch Preview deployment: `dpl_6QTpx6ZRXSeXGwjfqjcEUNz1ke6n`, source commit `ef413b8a5957bcad3e939cc1bebb42712c48812ee`; stable alias: [NEXUS Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/). The later validated commit is test-only, so deployed application source is unchanged.
+- The account owner has already completed Google OAuth consent and account authentication. Never ask for repeat consent/login unless Google explicitly reports reauthorization is required.
+- Live Analytics refresh has been performed. Read-only Supabase verification found **2 real saved snapshots** for the same active workspace/channel; latest `fetched_at` is `2026-11-29 17:13:24.27117+00` UTC (`2026-11-30 02:13 KST`). Provider channel identity matches the active YouTube channel. Real returned values include views/likes/comments/shares/watch minutes = 0 and subscriber count = 3.
+- The non-refresh Analytics GET reads matching snapshots fetched within 12 hours and verifies provider-channel identity/common period. The initial workspace load calls this GET and renders the returned metrics. Exact-head regression tests now cover this code path. The authenticated browser's actual cached-response visual rendering has not yet been independently observed through available browser automation.
+
+### Live database and remaining migrations
+- Live Supabase migration history is **27/32**. Five later migrations are repository/isolated-CI verified but **not applied live**: PKCE verifier cleanup, approved-private schedule control plane, due-time scheduled upload worker, recorded-provider-ID recovery, and atomic daily upload quota.
+- Do not apply these live migrations without separate explicit approval. CI replay uses an isolated disposable database and does not mutate the live project.
+- Legacy consumed PKCE verifier cleanup and privileged live ACL follow-up remain gated. Supabase Free-plan leaked-password protection is unavailable; do not upgrade.
+
+### Product and operational acceptance
+- Eight workspace views and four selectable layouts/themes are implemented. UI/runtime CI verifies navigation, browser interactions and desktop/mobile screenshots.
+- Schedule management and due-time upload execution are implemented and isolated-DB tested, including cancellation, concurrency, uncertain-outcome quarantine, recorded-provider-ID recovery and shared daily quota reservation. **Hosted worker execution remains disabled** and no actual YouTube upload was performed.
+- Live hosted acceptance remains pending for workspace preferences across devices, real discovery ingestion/topic persistence, hosted render/QA/review lifecycle, approved private test-channel upload, worker heartbeat/retry/recovery and scheduled provider execution.
+- Windows Docker/FFmpeg startup, local rendering, restart, backup and restore must be verified on the user's Windows host; this environment cannot execute commands on that device.
+
+### Non-negotiable safety
+- Keep PR #11 Draft/Open/Unmerged. No main push, merge, force-push, history rewrite or Production deployment.
+- No live Supabase schema/data/ACL/Auth mutation, worker activation, account deletion or YouTube upload without explicit approval.
+- No paid APIs, infrastructure, plan upgrades or quota purchases. Existing OAuth consent is complete.
+- YouTube publishing remains private-only and requires final human approval. External SNS registrations remain deferred by user request.
+- Do not use Work mode, Claude, Codex or the separate Shorts repository for this NEXUS project.
 
 > This is the current hosted SaaS handover. Follow [DEVELOPMENT_OPERATING_PROCESS.md](DEVELOPMENT_OPERATING_PROCESS.md) and [DEVELOPMENT_WORK_LEDGER.md](DEVELOPMENT_WORK_LEDGER.md) before any development task. Older local single-user instructions are historical and are not the hosted SaaS baseline.
 
