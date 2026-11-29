@@ -24,5 +24,13 @@ class DailyBenchmarkPlanTests(unittest.TestCase):
             build_benchmark_plan(("youtube", "youtube"))
 
 
+    def test_cli_defaults_to_dry_run_without_calling_renderer(self):
+        from unittest.mock import patch
+        from scripts.benchmark_nexus_daily_batch import main
+        with patch("scripts.benchmark_nexus_daily_batch.run_benchmark") as execute:
+            self.assertEqual(main([]), 0)
+        execute.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
