@@ -8,6 +8,9 @@ class CanonicalOriginalVariantMigrationTests(unittest.TestCase):
             "supabase/migrations/20261130070000_nexus_canonical_original_platform_variant.sql"
         ).read_text(encoding="utf-8")
         self.assertIn("CREATE OR REPLACE FUNCTION public.create_hosted_shorts_job", sql)
+        self.assertIn("WITH ranked_variants AS", sql)
+        self.assertIn("row_number() OVER", sql)
+        self.assertIn("first_value(v.platform_id)", sql)
         self.assertIn("v_output_role := CASE", sql)
         self.assertIn("WHEN v_platform = v_platform_ids[1] THEN 'original'", sql)
         self.assertIn("ELSE 'adaptation'", sql)
