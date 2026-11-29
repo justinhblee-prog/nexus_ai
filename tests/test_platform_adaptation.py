@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from platform_adaptation import build_platform_metadata, render_platform_variant, render_platform_variants
+from platform_adaptation import build_platform_metadata, render_platform_variant, render_platform_variants, validate_platform_variant
 
 
 class PlatformAdaptationTests(unittest.TestCase):
@@ -24,6 +24,29 @@ class PlatformAdaptationTests(unittest.TestCase):
             build_platform_metadata("unknown", title="A title")
         with self.assertRaises(ValueError):
             build_platform_metadata("youtube", title="  ")
+
+    def test_linkedin_qa_accepts_its_own_1080x1350_profile(self):
+        validator = Mock(return_value={
+            "ok": False,
+            "errors": ["vertical_1080x1920"],
+            "checks": {"vertical_1080x1920": False, "h264_video": True, "aac_audio": True},
+            "metadata": {"width": 1080, "height": 1350},
+        })
+        result = validate_platform_variant("linkedin.mp4", "linkedin", validator)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["errors"], [])
+        self.assertTrue(result["checks"]["platform_dimensions"])
+        self.assertNotIn("vertical_1080x1920", result["checks"])
+
+    def test_platform_qa_rejects_dimensions_that_do_not_match_selected_profile(self):
+        validator = Mock(return_value={
+            "ok": True, "errors": [],
+            "checks": {"h264_video": True},
+            "metadata": {"width": 720, "height": 1280},
+        })
+        result = validate_platform_variant("wrong.mp4", "linkedin", validator)
+        self.assertFalse(result["ok"])
+        self.assertIn("platform_dimensions", result["errors"])
 
     def test_render_uses_vertical_profile_and_does_not_overwrite_master(self):
         with tempfile.TemporaryDirectory() as folder:
