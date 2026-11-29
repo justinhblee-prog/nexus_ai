@@ -250,19 +250,24 @@ async function loadSocialAccounts(){
  const canManage=['owner','admin'].includes(active.member_role);
  $('connect-youtube').hidden=!canManage;$('connect-tiktok').hidden=!canManage;
  notice.textContent='계정 및 채널 정보를 불러오는 중…';notice.classList.remove('error');
- try{
-  const base='/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id);
-  const [pr,cr,chr]=await Promise.all([api(base+'/social/platforms'),api(base+'/social/connections'),api(base+'/channels')]);
-  const platforms=pr.items||[],connections=cr.items||[],channels=chr.items||[];
-  const labels=Object.fromEntries(platforms.map(p=>[p.id,p.label]));
-  for(const p of platforms){
-   const card=document.createElement('article');card.className='card';
-   const title=document.createElement('h3');title.textContent=p.label||p.id;
-   const status=document.createElement('span');status.className='pill '+(Number(p.connected_account_count||0)>0?'green':'amber');
-   status.textContent=Number(p.connected_account_count||0)>0?'연결됨 '+Number(p.connected_account_count||0)+'개':({ready:'연결 가능',setup_required:'운영자 설정 필요',coming_soon:'연동 준비 중'}[p.status]||'상태 확인 필요');
-   const detail=document.createElement('p');detail.className='muted';detail.textContent=(p.detail||'')+' · 연결 계정 '+Number(p.connected_account_count||0)+'개';
-   card.append(title,status,detail);platformNode.appendChild(card);
-  }
+ const base='/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id);
+ const results=await Promise.allSettled([api(base+'/social/platforms'),api(base+'/social/connections'),api(base+'/channels')]);
+ const [platformResult,connectionResult,channelResult]=results;
+ const platforms=platformResult.status==='fulfilled'?(platformResult.value.items||[]):null;
+ const connections=connectionResult.status==='fulfilled'?(connectionResult.value.items||[]):null;
+ const channels=channelResult.status==='fulfilled'?(channelResult.value.items||[]):null;
+ const labels=Object.fromEntries((platforms||[]).map(p=>[p.id,p.label]));
+ if(platforms===null){platformNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'플랫폼 상태를 불러오지 못했습니다.'}))}
+ else for(const p of platforms){
+  const card=document.createElement('article');card.className='card';
+  const title=document.createElement('h3');title.textContent=p.label||p.id;
+  const status=document.createElement('span');status.className='pill '+(Number(p.connected_account_count||0)>0?'green':'amber');
+  status.textContent=Number(p.connected_account_count||0)>0?'연결됨 '+Number(p.connected_account_count||0)+'개':({ready:'연결 가능',setup_required:'운영자 설정 필요',coming_soon:'연동 준비 중'}[p.status]||'상태 확인 필요');
+  const detail=document.createElement('p');detail.className='muted';detail.textContent=(p.detail||'')+' · 연결 계정 '+Number(p.connected_account_count||0)+'개';
+  card.append(title,status,detail);platformNode.appendChild(card);
+ }
+ if(connections===null)connectionNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'연결 계정 목록을 불러오지 못했습니다.'}));
+ else{
   for(const item of connections){
    const row=document.createElement('div');row.className='item';
    const detail=document.createElement('div');detail.className='item-main';
@@ -275,21 +280,29 @@ async function loadSocialAccounts(){
    }
    connectionNode.appendChild(row);
   }
-  if(!connections.length){const emptyNode=document.createElement('div');emptyNode.className='empty';emptyNode.textContent='연결된 소셜 계정이 없습니다.';connectionNode.appendChild(emptyNode)}
+  if(!connections.length)connectionNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'연결된 소셜 계정이 없습니다.'}));
+ }
+ if(channels===null)channelNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'게시 채널 목록을 불러오지 못했습니다.'}));
+ else{
   for(const channel of channels){
    const row=document.createElement('div');row.className='item';
    const detail=document.createElement('div');detail.className='item-main';
    const name=document.createElement('b');name.textContent=(labels[channel.platform]||channel.platform||'SNS')+' · '+(channel.display_name||'채널');
    const meta=document.createElement('div');meta.className='meta';meta.textContent=channel.is_active?'활성':'비활성';detail.append(name,meta);row.appendChild(detail);channelNode.appendChild(row);
   }
-  if(!channels.length){const emptyNode=document.createElement('div');emptyNode.className='empty';emptyNode.textContent='연결 계정에서 확인된 게시 채널이 없습니다.';channelNode.appendChild(emptyNode)}
-  for(const provider of ['youtube','tiktok']){
-   const p=platforms.find(item=>item.id===provider),button=$('connect-'+provider);
-   button.hidden=!canManage||!p?.connectable;
-   button.textContent=(Number(p?.connected_account_count||0)>0?(provider==='youtube'?'YouTube':'TikTok')+' 계정 추가':(provider==='youtube'?'YouTube':'TikTok')+' 계정 연결하기');
-  }
-  notice.textContent='계정 및 채널 상태 동기화 완료 · '+new Date().toLocaleTimeString('ko-KR');
- }catch(error){notice.textContent=error.message||'계정 및 채널 정보를 불러오지 못했습니다.';notice.classList.add('error')}
+  if(!channels.length)channelNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'연결 계정에서 확인된 게시 채널이 없습니다.'}));
+ }
+ for(const provider of ['youtube','tiktok']){
+  const p=(platforms||[]).find(item=>item.id===provider),button=$('connect-'+provider);
+  button.hidden=!canManage||!p?.connectable;
+  button.textContent=(Number(p?.connected_account_count||0)>0?(provider==='youtube'?'YouTube':'TikTok')+' 계정 추가':(provider==='youtube'?'YouTube':'TikTok')+' 계정 연결하기');
+ }
+ const errors=[];
+ if(platformResult.status==='rejected')errors.push('플랫폼 상태 조회 실패');
+ if(connectionResult.status==='rejected')errors.push('연결 계정 조회 실패');
+ if(channelResult.status==='rejected')errors.push('게시 채널 조회 실패');
+ notice.textContent=errors.length?'일부 계정 정보만 불러왔습니다. '+errors.join(' · '):'계정 및 채널 상태 동기화 완료 · '+new Date().toLocaleTimeString('ko-KR');
+ notice.classList.toggle('error',errors.length>0);
 }
 async function startSocialConnect(provider,button){
  if(!['youtube','tiktok'].includes(provider)||!['owner','admin'].includes(active.member_role)){say('SNS 계정 연결은 워크스페이스 소유자 또는 관리자만 할 수 있습니다.',true);return}
