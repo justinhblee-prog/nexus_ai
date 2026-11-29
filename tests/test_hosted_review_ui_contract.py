@@ -39,7 +39,8 @@ class HostedReviewUiContractTests(unittest.TestCase):
             "document.querySelectorAll('[data-preview]')", 1
         )[0]
         self.assertIn("await api(", handler)
-        self.assertIn("say('콘텐츠를 반려했습니다.", handler)
+        self.assertIn("say(result.variant_status_sync", handler)
+        self.assertIn("파생본 상태 동기화", handler)
         self.assertIn("catch(e){say(e.message,true);b.disabled=false}", handler)
 
 
