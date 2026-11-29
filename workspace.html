@@ -41,43 +41,123 @@ select,input{background:var(--inset);border:1px solid var(--line);border-radius:
 @media(max-width:620px){.top{align-items:flex-start;flex-direction:column}.grid,.three,.split,.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric strong{font-size:25px}.card{padding:13px}.view-head{align-items:flex-start;flex-direction:column}}
 @media(max-width:390px){.grid,.three,.split,.settings-grid{grid-template-columns:1fr}}
 
-/* Distinct, product-wide layout systems */
+/* Four genuinely different NEXUS product themes: shell, hierarchy, density and color */
+:root[data-layout="intelligence"]{color-scheme:dark;--bg:#070d1a;--panel:#101c31;--inset:#091426;--line:#263c5d;--text:#f2f6ff;--muted:#91a7c8;--accent:#5b91ff;--green:#3dd6b0;--amber:#ffc66d;--rose:#ff8197;--radius:18px}
+:root[data-layout="creator"]{color-scheme:light;--bg:#f4efe7;--panel:#fffdf9;--inset:#f8f3eb;--line:#e4d8c9;--text:#28231f;--muted:#81756b;--accent:#ef7656;--green:#39866d;--amber:#c68a34;--rose:#cb5b63;--radius:24px}
+:root[data-layout="global"]{color-scheme:dark;--bg:#061b20;--panel:#0b2a31;--inset:#071f26;--line:#1b4b52;--text:#e7fbf7;--muted:#8eb8b3;--accent:#37d6c0;--green:#a4df78;--amber:#f0c36c;--rose:#ff8c91;--radius:10px}
+:root[data-layout="operations"]{color-scheme:dark;--bg:#101214;--panel:#1a1e21;--inset:#131719;--line:#343b3f;--text:#f1f3f2;--muted:#9aa5a3;--accent:#f0aa47;--green:#83c99a;--amber:#f0aa47;--rose:#f07878;--radius:5px}
+body{background:var(--bg);color:var(--text)}
+.card{background:var(--panel);border-color:var(--line);border-radius:var(--radius)}
+.item,.setting{background:var(--inset);border-color:var(--line)}
+.btn{background:var(--inset);border-color:var(--line);color:var(--text)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#101418}
+.nav button{color:var(--muted)}
+.nav button:hover,.nav button.active{background:color-mix(in srgb,var(--accent) 16%,var(--panel));border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--text)}
+.nav .nav-icon{color:var(--accent)}
+.bar{background:color-mix(in srgb,var(--accent) 16%,var(--inset))}
+.pill{color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--inset))}
+:root[data-layout="intelligence"] .app{grid-template-columns:252px minmax(0,1fr)}
+:root[data-layout="intelligence"] .sidebar{background:#091426;border-right:1px solid #263c5d}
+:root[data-layout="intelligence"] .main{max-width:1720px;padding:30px clamp(20px,3vw,48px) 64px}
+:root[data-layout="intelligence"] .top{padding-bottom:18px;border-bottom:1px solid var(--line)}
 :root[data-layout="intelligence"] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
-:root[data-layout="intelligence"] #dashboard-main{grid-template-columns:minmax(0,1.55fr) minmax(280px,.85fr)}
+:root[data-layout="intelligence"] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}
+:root[data-layout="intelligence"] #view-dashboard>.three{grid-template-columns:1fr 1fr 1fr}
+:root[data-layout="intelligence"] .metric strong{font-size:34px}
+:root[data-layout="creator"] .app{grid-template-columns:minmax(0,1fr)}
+:root[data-layout="creator"] .sidebar{position:sticky;top:0;height:auto;min-height:74px;flex-direction:row;align-items:center;justify-content:space-between;padding:12px clamp(14px,3vw,42px);gap:20px;background:#fffaf3;border-right:0;border-bottom:1px solid #e4d8c9}
+:root[data-layout="creator"] .brand{white-space:nowrap;color:#28231f}
+:root[data-layout="creator"] .brand small{color:#9b7565}
+:root[data-layout="creator"] .nav{display:flex;flex:1;justify-content:center;gap:5px}
+:root[data-layout="creator"] .nav button{width:auto;padding:10px 13px;color:#75665b}
+:root[data-layout="creator"] .nav button.active{background:#f9e4d9;border-color:#efc2ae;color:#693a2b}
+:root[data-layout="creator"] .sidefoot{display:none}
+:root[data-layout="creator"] .main{max-width:1500px;padding:28px clamp(16px,4vw,60px) 70px}
+:root[data-layout="creator"] .top{align-items:flex-end;padding:22px 26px;margin-bottom:24px;border-radius:26px;background:#29231f;color:#fffaf3}
+:root[data-layout="creator"] .top .subline,:root[data-layout="creator"] .top .user{color:#d7c8bb}
+:root[data-layout="creator"] .top .eyebrow{color:#ffad8e}
+:root[data-layout="creator"] .top .btn{background:#3a312a;border-color:#65564b;color:#fffaf3}
+:root[data-layout="creator"] .top .btn.primary{background:var(--accent);color:#fff}
 :root[data-layout="creator"] #metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 :root[data-layout="creator"] #dashboard-main{grid-template-columns:minmax(0,1fr)}
-:root[data-layout="creator"] #dashboard-main>article:first-child{order:0;min-height:280px}
-:root[data-layout="creator"] #view-studio>.card:first-of-type{border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent)}
-:root[data-layout="creator"] #view-studio .form{grid-template-columns:1fr}
+:root[data-layout="creator"] #dashboard-main>article:first-child{min-height:300px}
+:root[data-layout="creator"] #view-dashboard>.two:not(#dashboard-main){grid-template-columns:1fr 1fr}
+:root[data-layout="creator"] .metric{padding:24px}
+:root[data-layout="creator"] .metric strong{font-size:40px;color:#c45c40}
+:root[data-layout="creator"] #view-studio>.card:first-of-type{padding:28px;border:2px solid #efc2ae;box-shadow:0 12px 36px #8e60401a}
+:root[data-layout="creator"] #view-studio .form{display:grid;grid-template-columns:minmax(180px,.65fr) minmax(240px,1.6fr) auto}
+:root[data-layout="creator"] .view-head h2{font-size:24px;letter-spacing:-.04em}
+:root[data-layout="creator"] .card h3{font-size:15px}
+:root[data-layout="creator"] .item{padding:15px;border-radius:15px}
+:root[data-layout="global"] .app{grid-template-columns:88px minmax(0,1fr)}
+:root[data-layout="global"] .sidebar{align-items:center;padding:22px 9px;background:#041519;border-right:1px solid #1b4b52}
+:root[data-layout="global"] .brand{font-size:0;padding:8px 0}
+:root[data-layout="global"] .brand:before{content:"N";font-size:25px;color:#37d6c0;font-weight:950}
+:root[data-layout="global"] .brand small{display:none}
+:root[data-layout="global"] .nav{width:100%;gap:10px}
+:root[data-layout="global"] .nav button{height:54px;padding:8px 2px;text-align:center;font-size:0;border-radius:12px}
+:root[data-layout="global"] .nav .nav-icon{width:auto;margin:0;font-size:20px}
+:root[data-layout="global"] .sidefoot{display:none}
+:root[data-layout="global"] .main{max-width:1900px;padding:26px clamp(18px,2.4vw,42px) 60px}
+:root[data-layout="global"] .top{border-bottom:1px solid #1b4b52;padding-bottom:20px}
+:root[data-layout="global"] .top h1{font-size:30px;letter-spacing:-.02em}
 :root[data-layout="global"] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
 :root[data-layout="global"] #dashboard-main{grid-template-columns:1fr 1fr}
-:root[data-layout="global"] #view-analytics .two{grid-template-columns:1.25fr .75fr}
-:root[data-layout="global"] #view-analytics .three{grid-template-columns:repeat(3,minmax(0,1fr))}
+:root[data-layout="global"] #view-dashboard>.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+:root[data-layout="global"] .card{background:linear-gradient(145deg,#0c3037,#09252c);border-color:#1b4b52}
+:root[data-layout="global"] .view-head{padding:14px 18px;border:1px solid #1b4b52;background:#09252c;border-radius:10px}
+:root[data-layout="global"] .metric strong{color:#a4df78}
+:root[data-layout="global"] .bar i{background:linear-gradient(90deg,#37d6c0,#a4df78)}
+:root[data-layout="operations"] .app{grid-template-columns:218px minmax(0,1fr)}
+:root[data-layout="operations"] .sidebar{background:#111518;border-right:1px solid #343b3f;padding:18px 12px;gap:16px}
+:root[data-layout="operations"] .brand{font-size:13px;letter-spacing:.08em}
+:root[data-layout="operations"] .brand small{font-size:8px}
+:root[data-layout="operations"] .nav{gap:3px}
+:root[data-layout="operations"] .nav button{border-radius:4px;padding:9px 10px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px}
+:root[data-layout="operations"] .nav button.active{background:#30271a;border-color:#6b4c25;color:#ffd18a}
+:root[data-layout="operations"] .main{max-width:none;padding:18px 24px 48px}
+:root[data-layout="operations"] .top{position:sticky;top:0;z-index:2;padding:12px 16px;margin:0 -8px 16px;background:#101214ed;border-bottom:1px solid #343b3f;backdrop-filter:blur(12px)}
+:root[data-layout="operations"] .top h1{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:24px}
+:root[data-layout="operations"] .eyebrow,:root[data-layout="operations"] .metric .label,:root[data-layout="operations"] .card h3{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.04em}
 :root[data-layout="operations"] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
-:root[data-layout="operations"] #dashboard-main{grid-template-columns:minmax(0,1.7fr) minmax(240px,.7fr)}
+:root[data-layout="operations"] #dashboard-main{grid-template-columns:minmax(0,1.8fr) minmax(230px,.7fr)}
 :root[data-layout="operations"] .card{border-radius:5px;box-shadow:none}
-:root[data-layout="operations"] .metric{border-top:3px solid var(--accent);border-radius:4px}
-:root[data-layout="operations"] #view-operations .two{grid-template-columns:1.3fr .7fr}
-:root[data-layout="operations"] #view-review .item{border-left:3px solid var(--amber)}
-:root[data-layout="creator"] #view-review .item{padding:18px}
-:root[data-layout="global"] #view-discovery .two{grid-template-columns:1fr 1fr}
+:root[data-layout="operations"] .metric{border-top:3px solid var(--accent);border-radius:4px;background:#1a1e21}
+:root[data-layout="operations"] .metric strong{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:30px}
+:root[data-layout="operations"] .item{border-radius:3px;padding:8px 10px}
+:root[data-layout="operations"] .section{margin-top:10px}
+:root[data-layout="operations"] #view-operations .two{grid-template-columns:1.35fr .65fr}
+:root[data-layout="operations"] #view-review .card{border-left:3px solid var(--amber)}
 :root[data-layout="operations"] #view-publishing .two{grid-template-columns:1.2fr .8fr}
-:root[data-layout="creator"] #view-publishing .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-:root[data-layout="global"] .view-head{border-bottom:1px solid var(--line);padding-bottom:16px}
-:root[data-layout="operations"] .view-head{border-left:3px solid var(--accent);padding-left:14px}
-.layout-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 20px}
-.layout-choice{display:grid;grid-template-columns:112px 1fr;align-items:center;gap:13px;text-align:left;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--inset);color:var(--text);cursor:pointer}
-.layout-choice[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)}
-.layout-choice strong{display:block;font-size:12px}.layout-choice small{display:block;color:var(--muted);font-size:10px;line-height:1.5;margin-top:4px}
-.wireframe{height:68px;border:1px solid var(--line);border-radius:7px;padding:5px;display:grid;gap:4px;background:var(--bg);overflow:hidden}
-.wireframe i{display:block;border-radius:2px;background:color-mix(in srgb,var(--accent) 42%,var(--panel))}
-.wireframe.a{grid-template-columns:20px 1fr;grid-template-rows:10px 1fr}.wireframe.a i:nth-child(1){grid-row:1/3}
-.wireframe.a i:nth-child(3){grid-column:2}.wireframe.b{grid-template-columns:1fr 1fr;grid-template-rows:12px 1fr 1fr}.wireframe.b i:first-child{grid-column:1/3}
-.wireframe.c{grid-template-columns:repeat(3,1fr);grid-template-rows:12px 1fr 1fr}.wireframe.c i:first-child{grid-column:1/4}
-.wireframe.d{grid-template-columns:24px 1fr 1fr;grid-template-rows:12px 1fr 1fr}.wireframe.d i:first-child{grid-row:1/4}
-.layout-preview-note{font-size:11px;color:var(--muted);margin:8px 0 18px}
-@media(max-width:980px){:root[data-layout] #metrics{grid-template-columns:repeat(2,minmax(0,1fr))}:root[data-layout] #dashboard-main,:root[data-layout] #view-analytics .two,:root[data-layout] #view-operations .two{grid-template-columns:1fr}}
-@media(max-width:560px){.layout-options{grid-template-columns:1fr}.layout-choice{grid-template-columns:100px 1fr}}
+@media(max-width:1050px){
+ :root[data-layout="creator"] .sidebar{align-items:flex-start;flex-direction:column;gap:8px}
+ :root[data-layout="creator"] .nav{width:100%;justify-content:flex-start;overflow-x:auto}
+ :root[data-layout="creator"] .top{align-items:flex-start;flex-direction:column}
+ :root[data-layout="global"] .app{grid-template-columns:1fr}
+ :root[data-layout="global"] .sidebar{position:relative;height:auto;flex-direction:row;justify-content:space-between;padding:8px 14px}
+ :root[data-layout="global"] .brand{font-size:0}
+ :root[data-layout="global"] .nav{display:flex;width:auto;overflow-x:auto}
+ :root[data-layout="global"] .nav button{width:44px;flex:0 0 44px}
+ :root[data-layout="global"] .main{padding:18px 14px 40px}
+ :root[data-layout="intelligence"] .app,:root[data-layout="operations"] .app{grid-template-columns:1fr}
+ :root[data-layout="intelligence"] .sidebar,:root[data-layout="operations"] .sidebar{position:relative;height:auto;flex-direction:row;align-items:center;overflow-x:auto}
+ :root[data-layout="intelligence"] .nav,:root[data-layout="operations"] .nav{display:flex;overflow-x:auto}
+ :root[data-layout="intelligence"] .nav button,:root[data-layout="operations"] .nav button{white-space:nowrap;width:auto;flex:0 0 auto}
+ :root[data-layout="operations"] .top{position:relative}
+}
+@media(max-width:680px){
+ :root[data-layout] #metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root[data-layout] #dashboard-main,:root[data-layout] #view-dashboard>.two:not(#dashboard-main),:root[data-layout] #view-dashboard>.three{grid-template-columns:1fr}
+ :root[data-layout="creator"] #metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root[data-layout="creator"] .main{padding:14px 12px 36px}
+ :root[data-layout="creator"] .top{padding:18px}
+ :root[data-layout="operations"] .main{padding:12px 10px 32px}
+ :root[data-layout="operations"] .top{margin:0 0 12px;padding:10px 4px}
+ :root[data-layout="global"] .sidebar{gap:8px}
+ :root[data-layout="global"] .nav{gap:4px}
+ :root[data-layout="global"] .nav button{height:42px}
+}
+
 
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
@@ -111,7 +191,7 @@ try{
 <section class="view" id="view-publishing"><div class="view-head"><div><h2>Publishing & Distribution</h2><p>채널 연결 및 게시 현황. 공개 게시 전 사람의 승인이 필요합니다.</p></div><a class="btn" href="/signup?manage=1">Settings에서 계정 관리</a></div><div class="grid" id="publishing-metrics"></div><div class="two section"><article class="card"><h3>연결된 게시 채널</h3><div id="publishing-channels" class="list"></div></article><article class="card"><h3>게시 정책</h3><div class="statline"><span>최종 승인</span><b>필수</b></div><div class="statline"><span>YouTube 업로드 기본값</span><b>비공개</b></div><div class="statline"><span>예약 게시</span><b>API 연동 대기</b></div><p class="muted">호스팅 예약 게시 엔드포인트가 준비되지 않아 예약을 임의로 생성하지 않습니다.</p></article></div></section>
 <section class="view" id="view-analytics"><div class="view-head"><div><h2>Global Analytics</h2><p>실제 분석 지표가 연결된 경우에만 성과 수치를 표시합니다.</p></div></div><div class="three" id="analytics-kpis"></div><div class="two section"><article class="card"><h3>국가별 시장 분석</h3><div class="list">${['대한민국 · KR','미국 · US','일본 · JP','영국 · GB'].map(x=>'<div class="item"><b>'+x+'</b><span class="pill">성과 데이터 연결 대기</span></div>').join('')}</div></article><article class="card"><h3>성과 추이 · 최근 완료 28일</h3><div id="analytics-status" class="empty">YouTube Analytics 연결 상태를 확인하고 있습니다.</div><div id="analytics-channels" class="list section"></div></article></div></section>
 <section class="view" id="view-operations"><div class="view-head"><div><h2>Operations Intelligence</h2><p>워크스페이스 작업량, 승인 상태 및 시스템 운영 정책을 확인합니다.</p></div><button class="btn" id="refresh-ops">상태 갱신</button></div><div class="grid" id="operations-kpis"></div><div class="two section"><article class="card"><h3>작업 파이프라인</h3><div id="pipeline"></div></article><article class="card"><h3>운영 가드레일</h3><div class="statline"><span>테넌트 데이터 분리</span><b class="pill green">활성</b></div><div class="statline"><span>사람의 최종 승인</span><b class="pill green">필수</b></div><div class="statline"><span>무단 공개 게시</span><b class="pill green">차단 정책</b></div><div class="statline"><span>실제 SNS 자동 등록</span><b class="pill amber">별도 승인 대기</b></div></article></div><article class="card section"><h3>최근 운영 이벤트</h3><div id="operations-jobs" class="list"></div></article></section>
-<section class="view" id="view-settings"><div class="view-head"><div><h2>Workspace Settings</h2><p>계정 연결, 게시 채널, 화면 레이아웃과 워크스페이스 운영 환경을 관리합니다.</p></div></div><div class="card section"><div class="view-head"><div><h3>계정 및 채널 관리</h3><p>추가 YouTube 계정과 연결 가능한 SNS 계정을 등록하고, 계정별 게시 채널을 관리합니다.</p></div><a class="btn primary" href="/signup?manage=1">계정 연결 및 채널 관리</a></div><div class="settings-grid"><div class="setting"><label>계정 연결 위치</label><strong>Settings → 계정 연결 및 채널 관리</strong><p class="muted">연결 계정 목록, 추가 연결, 연결 해제, 게시 채널을 관리합니다.</p></div><div class="setting"><label>게시 안전 정책</label><strong>사람의 최종 승인 · 비공개 업로드</strong><p class="muted">계정 연결과 공개 게시 권한은 분리되며 공개 전환은 별도 확인이 필요합니다.</p></div></div></div><div class="setting"><label for="layout">메인 레이아웃</label><select id="layout"><option value="intelligence">A · Intelligence Dashboard</option><option value="creator">B · Modern Creator Workspace</option><option value="global">C · Global Analytics Dashboard</option><option value="operations">D · Operations Intelligence</option></select><div class="layout-options" id="layout-options"><button type="button" class="layout-choice" data-layout-choice="intelligence" aria-pressed="false"><span class="wireframe a"><i></i><i></i><i></i><i></i></span><span><strong>A · Intelligence</strong><small>요약 지표 + 제작 큐 중심의 균형형</small></span></button><button type="button" class="layout-choice" data-layout-choice="creator" aria-pressed="false"><span class="wireframe b"><i></i><i></i><i></i><i></i></span><span><strong>B · Creator</strong><small>제작 작업 공간과 요청을 가장 크게</small></span></button><button type="button" class="layout-choice" data-layout-choice="global" aria-pressed="false"><span class="wireframe c"><i></i><i></i><i></i><i></i></span><span><strong>C · Global</strong><small>시장·채널 비교와 분석 패널 중심</small></span></button><button type="button" class="layout-choice" data-layout-choice="operations" aria-pressed="false"><span class="wireframe d"><i></i><i></i><i></i><i></i></span><span><strong>D · Operations</strong><small>작업 상태·검수·시스템 현황 중심</small></span></button></div><p class="layout-preview-note" id="layout-preview-note">레이아웃을 선택하면 실제 대시보드와 각 작업 화면의 배치가 함께 바뀝니다.</p></div><div class="settings-grid"><div class="setting"><label for="theme">배경 테마</label><select id="theme"><option value="black">Black</option><option value="charcoal">Charcoal</option><option value="navy">Navy</option><option value="light">Light</option></select></div><div class="setting"><label for="accent-preset">강조 색상</label><select id="accent-preset"><option value="blue">Blue</option><option value="purple">Purple</option><option value="green">Green</option><option value="coral">Coral</option><option value="custom">Custom</option></select></div><div class="setting"><label for="accent-color">사용자 지정 강조색</label><input type="color" id="accent-color" value="#4d8dff"></div><div class="setting"><label for="card-style">카드 스타일</label><select id="card-style"><option value="flat">Flat</option><option value="rounded">Rounded</option><option value="glass">Glass</option></select></div><div class="setting"><label for="density">화면 밀도</label><select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div><div class="setting"><label for="font-family">글꼴</label><select id="font-family"><option value="pretendard">Pretendard</option><option value="malgun">Malgun Gothic</option><option value="system">System UI</option></select></div><div class="setting"><label for="chart-style">차트 표시</label><select id="chart-style"><option value="expanded">Expanded</option><option value="compact">Compact</option></select></div></div><div class="toolbar section"><button class="btn primary" id="save-settings">설정 저장</button><button class="btn" id="reset-settings">기본값 복원</button></div><p class="muted">샘플 데이터는 실제 계정 지표와 혼동되지 않도록 기본 대시보드에 삽입하지 않습니다.</p></section>
+<section class="view" id="view-settings"><div class="view-head"><div><h2>Workspace Settings</h2><p>계정 연결, 게시 채널, 화면 레이아웃과 워크스페이스 운영 환경을 관리합니다.</p></div></div><div class="card section"><div class="view-head"><div><h3>계정 및 채널 관리</h3><p>추가 YouTube 계정과 연결 가능한 SNS 계정을 등록하고, 계정별 게시 채널을 관리합니다.</p></div><a class="btn primary" href="/signup?manage=1">계정 연결 및 채널 관리</a></div><div class="settings-grid"><div class="setting"><label>계정 연결 위치</label><strong>Settings → 계정 연결 및 채널 관리</strong><p class="muted">연결 계정 목록, 추가 연결, 연결 해제, 게시 채널을 관리합니다.</p></div><div class="setting"><label>게시 안전 정책</label><strong>사람의 최종 승인 · 비공개 업로드</strong><p class="muted">계정 연결과 공개 게시 권한은 분리되며 공개 전환은 별도 확인이 필요합니다.</p></div></div></div><div class="setting"><label for="layout">메인 레이아웃</label><select id="layout"><option value="intelligence">A · Intelligence Dashboard</option><option value="creator">B · Modern Creator Workspace</option><option value="global">C · Global Analytics Dashboard</option><option value="operations">D · Operations Intelligence</option></select><div class="layout-options" id="layout-options"><button type="button" class="layout-choice" data-layout-choice="intelligence" aria-pressed="false"><span class="wireframe a"><i></i><i></i><i></i><i></i></span><span><strong>A · Intelligence</strong><small>요약 지표 + 제작 큐 중심의 균형형</small></span></button><button type="button" class="layout-choice" data-layout-choice="creator" aria-pressed="false"><span class="wireframe b"><i></i><i></i><i></i><i></i></span><span><strong>B · Creator</strong><small>제작 작업 공간과 요청을 가장 크게</small></span></button><button type="button" class="layout-choice" data-layout-choice="global" aria-pressed="false"><span class="wireframe c"><i></i><i></i><i></i><i></i></span><span><strong>C · Global</strong><small>시장·채널 비교와 분석 패널 중심</small></span></button><button type="button" class="layout-choice" data-layout-choice="operations" aria-pressed="false"><span class="wireframe d"><i></i><i></i><i></i><i></i></span><span><strong>D · Operations</strong><small>작업 상태·검수·시스템 현황 중심</small></span></button></div><p class="layout-preview-note" id="layout-preview-note">레이아웃을 선택하면 실제 대시보드와 각 작업 화면의 배치가 함께 바뀝니다.</p></div><div class="settings-grid"><div class="setting"><label>레이아웃 전용 컬러 시스템</label><strong>A/B/C/D별 독립 팔레트</strong><p class="muted">선택한 레이아웃이 배경·패널·텍스트·경계선·상태 색상을 함께 전환합니다. 강조색은 별도로 사용자 지정할 수 있습니다.</p><select id="theme" hidden><option value="navy">레이아웃 전용 팔레트</option></select></div><div class="setting"><label for="accent-preset">강조 색상</label><select id="accent-preset"><option value="blue">Blue</option><option value="purple">Purple</option><option value="green">Green</option><option value="coral">Coral</option><option value="custom">Custom</option></select></div><div class="setting"><label for="accent-color">사용자 지정 강조색</label><input type="color" id="accent-color" value="#4d8dff"></div><div class="setting"><label for="card-style">카드 스타일</label><select id="card-style"><option value="flat">Flat</option><option value="rounded">Rounded</option><option value="glass">Glass</option></select></div><div class="setting"><label for="density">화면 밀도</label><select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div><div class="setting"><label for="font-family">글꼴</label><select id="font-family"><option value="pretendard">Pretendard</option><option value="malgun">Malgun Gothic</option><option value="system">System UI</option></select></div><div class="setting"><label for="chart-style">차트 표시</label><select id="chart-style"><option value="expanded">Expanded</option><option value="compact">Compact</option></select></div></div><div class="toolbar section"><button class="btn primary" id="save-settings">설정 저장</button><button class="btn" id="reset-settings">기본값 복원</button></div><p class="muted">샘플 데이터는 실제 계정 지표와 혼동되지 않도록 기본 대시보드에 삽입하지 않습니다.</p></section>
 </main></div>`;
 const $=id=>document.getElementById(id),api=async(path,opts={})=>{const r=await fetch(path,{...opts,headers:{...headers,...(opts.headers||{})},cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'요청 실패 ('+r.status+')');return j};
 const say=(m,isErr=false)=>{$('notice').textContent=m;$('notice').classList.toggle('error',isErr)};
@@ -154,10 +234,10 @@ $('refresh').onclick=load;$('refresh-ops').onclick=load;$('refresh-trends').oncl
 $('create-form').onsubmit=async e=>{e.preventDefault();const topic=$('topic').value.trim(),channel_id=$('channel').value;if(!topic||!channel_id){say('게시 채널을 먼저 연결하고 주제를 입력하세요.',true);return}try{await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel_id,topic})});$('topic').value='';say('Shorts 제작 요청을 등록했습니다.');await load()}catch(err){say(err.message,true)}};
 $('topic-form').onsubmit=async e=>{e.preventDefault();const topic=$('saved-topic').value.trim();if(!topic)return;try{await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/topic-queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,source:'manual'})});$('saved-topic').value='';await load();say('제작 주제를 저장했습니다.')}catch(err){say(err.message,true)}};
 const accentMap={blue:'#4d8dff',purple:'#9b87f5',green:'#39d6a0',coral:'#ff7f73'};$('accent-preset').onchange=()=>{const key=$('accent-preset').value;if(accentMap[key])$('accent-color').value=accentMap[key]};
-function applySettings(){document.documentElement.dataset.layout=layout;document.querySelectorAll('[data-layout-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layoutChoice===layout)));const layoutNotes={intelligence:'요약 지표와 최근 제작 큐를 균형 있게 배치합니다.',creator:'제작 작업 공간을 넓히고 제작 관련 패널을 우선합니다.',global:'국가·채널 분석을 넓게 배치하고 비교 패널을 강조합니다.',operations:'검수·작업 파이프라인과 시스템 상태를 우선 배치합니다.'};const note=document.getElementById('layout-preview-note');if(note)note.textContent=layoutNotes[layout]||layoutNotes.intelligence;document.documentElement.dataset.theme=settings.theme;document.documentElement.dataset.card=settings.card;document.documentElement.dataset.density=settings.density;document.documentElement.dataset.chart=settings.chart;const fonts={pretendard:'Pretendard, Malgun Gothic, system-ui, sans-serif',malgun:'Malgun Gothic, sans-serif',system:'system-ui, sans-serif'};document.body.style.fontFamily=fonts[settings.font]||fonts.pretendard;document.documentElement.style.setProperty('--accent',settings.accent);$('header-layout').value=layout;$('layout-label').textContent='LAYOUT · '+layout.toUpperCase()}
+function applySettings(){document.documentElement.dataset.layout=layout;document.querySelectorAll('[data-layout-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layoutChoice===layout)));const layoutNotes={intelligence:'요약 지표와 최근 제작 큐를 균형 있게 배치합니다.',creator:'제작 작업 공간을 넓히고 제작 관련 패널을 우선합니다.',global:'국가·채널 분석을 넓게 배치하고 비교 패널을 강조합니다.',operations:'검수·작업 파이프라인과 시스템 상태를 우선 배치합니다.'};const note=document.getElementById('layout-preview-note');if(note)note.textContent=layoutNotes[layout]||layoutNotes.intelligence;settings.theme='navy';document.documentElement.dataset.theme='navy';document.documentElement.dataset.card=settings.card;document.documentElement.dataset.density=settings.density;document.documentElement.dataset.chart=settings.chart;const fonts={pretendard:'Pretendard, Malgun Gothic, system-ui, sans-serif',malgun:'Malgun Gothic, sans-serif',system:'system-ui, sans-serif'};document.body.style.fontFamily=fonts[settings.font]||fonts.pretendard;document.documentElement.style.setProperty('--accent',settings.accent);$('header-layout').value=layout;$('layout-label').textContent='LAYOUT · '+layout.toUpperCase()}
 function syncSettings(){$('layout').value=layout;$('header-layout').value=layout;$('theme').value=settings.theme;$('card-style').value=settings.card;$('accent-color').value=settings.accent;$('density').value=settings.density;$('font-family').value=settings.font;$('chart-style').value=settings.chart;}
 function readSettingsControls(){settings={layout:$('layout').value,theme:$('theme').value,accent:$('accent-color').value,card:$('card-style').value,density:$('density').value,font:$('font-family').value,chart:$('chart-style').value};layout=settings.layout}
-async function loadWorkspaceSettings(){let cached=null;try{cached=JSON.parse(localStorage.getItem(workspaceSettingsCacheKey())||'null')}catch(_){}try{const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/preferences');if(result.configured&&result.settings){settings={...defaultSettings,...result.settings};settingsStorageMode='server';cacheWorkspaceSettings()}else{settings={...defaultSettings,...(cached||readLegacySettings())};settingsStorageMode='server-unconfigured'}}catch(_){settings={...defaultSettings,...(cached||readLegacySettings())};settingsStorageMode='local'}layout=settings.layout;applySettings();syncSettings()}
+async function loadWorkspaceSettings(){let cached=null;try{cached=JSON.parse(localStorage.getItem(workspaceSettingsCacheKey())||'null')}catch(_){}try{const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/preferences');if(result.configured&&result.settings){settings={...defaultSettings,...result.settings,theme:'navy'};settingsStorageMode='server';cacheWorkspaceSettings()}else{settings={...defaultSettings,...(cached||readLegacySettings()),theme:'navy'};settingsStorageMode='server-unconfigured'}}catch(_){settings={...defaultSettings,...(cached||readLegacySettings()),theme:'navy'};settingsStorageMode='local'}layout=settings.layout;applySettings();syncSettings()}
 async function persistWorkspaceSettings(){cacheWorkspaceSettings();try{const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/preferences',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(settings)});settingsStorageMode='server';cacheWorkspaceSettings();say('설정이 계정과 워크스페이스에 저장되었습니다. 다른 기기에서도 복원됩니다.');return true}catch(error){settingsStorageMode='local';say('브라우저 임시 저장은 유지했습니다. 서버 저장은 실패했습니다: '+error.message,true);return false}}
 $('layout').onchange=()=>{layout=$('layout').value;settings.layout=layout;applySettings()};document.querySelectorAll('[data-layout-choice]').forEach(b=>b.onclick=()=>{$('layout').value=b.dataset.layoutChoice;layout=b.dataset.layoutChoice;settings.layout=layout;applySettings()});
 $('header-layout').onchange=async()=>{layout=$('header-layout').value;settings.layout=layout;applySettings();await persistWorkspaceSettings();syncSettings()};
