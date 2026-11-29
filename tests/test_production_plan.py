@@ -7,8 +7,9 @@ class DailyProductionPlanTests(unittest.TestCase):
     def test_six_sites_meet_five_each_with_thirty_hybrid_outputs(self):
         plan = build_daily_production_plan([f"site-{n}" for n in range(1, 7)])
         self.assertEqual(plan["daily_target"], 30)
-        self.assertEqual(plan["original_content_count"], 15)
-        self.assertEqual(plan["adapted_variant_count"], 15)
+        self.assertEqual(plan["original_content_count"], 12)
+        self.assertEqual(plan["adapted_variant_count"], 18)
+        self.assertEqual(plan["mix_strategy"], "dynamic_destination_count")
         self.assertEqual(set(plan["site_targets"].values()), {5})
         self.assertTrue(plan["site_minimums_satisfied"])
         self.assertEqual(plan["execution_status"], "plan_only")
@@ -17,6 +18,8 @@ class DailyProductionPlanTests(unittest.TestCase):
     def test_target_expands_when_site_minimum_requires_more_than_thirty(self):
         plan = build_daily_production_plan([f"site-{n}" for n in range(1, 8)])
         self.assertEqual(plan["daily_target"], 35)
+        self.assertEqual(plan["original_content_count"], 13)
+        self.assertEqual(plan["adapted_variant_count"], 22)
         self.assertEqual(sum(plan["site_targets"].values()), 35)
         self.assertTrue(all(count >= 5 for count in plan["site_targets"].values()))
 
@@ -62,10 +65,29 @@ class DailyProductionPlanTests(unittest.TestCase):
                 )
                 self.assertTrue(all(len(targets) == len(set(targets)) for targets in allocation))
 
-    def test_platform_allocator_rejects_unrealizable_original_share(self):
+    def test_low_explicit_original_share_is_raised_to_feasible_master_count(self):
         plan = build_daily_production_plan(["youtube", "tiktok"], original_share=0.2)
-        with self.assertRaisesRegex(ValueError, "more than one variant"):
-            allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
+        self.assertEqual(plan["requested_original_share"], 0.2)
+        self.assertEqual(plan["original_content_count"], 15)
+        self.assertEqual(plan["original_share"], 0.5)
+        self.assertEqual(plan["mix_strategy"], "explicit_share_adjusted_to_feasible_minimum")
+        allocation = allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
+        self.assertEqual(len(allocation), 15)
+
+    def test_single_destination_uses_original_outputs_without_fake_adaptations(self):
+        plan = build_daily_production_plan(["youtube"])
+        self.assertEqual(plan["daily_target"], 30)
+        self.assertEqual(plan["original_content_count"], 30)
+        self.assertEqual(plan["adapted_variant_count"], 0)
+        self.assertEqual(plan["original_share"], 1.0)
+        self.assertEqual(plan["mix_strategy"], "single_destination_original_only")
+
+    def test_default_mix_changes_with_destination_count(self):
+        two_sites = build_daily_production_plan(["youtube", "tiktok"])
+        six_sites = build_daily_production_plan([f"site-{n}" for n in range(6)])
+        self.assertGreater(two_sites["original_share"], six_sites["original_share"])
+        self.assertEqual(two_sites["original_content_count"], 21)
+        self.assertEqual(six_sites["original_content_count"], 12)
 
 
 if __name__ == "__main__":
