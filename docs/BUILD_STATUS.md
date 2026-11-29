@@ -3,14 +3,14 @@
 Last reconciled: 2026-11-29 12:20 UTC  
 Repository: `justinhblee-prog/nexus_ai`  
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
-Latest validated application/runtime head: `b255beef1a0269f1104b0e3615c67cf36be7029b`  
+Latest validated application/runtime head: `22a4235c2e3e60030bb3e0cffbc0e338b039ffc9`  
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
 > Detailed tasks, dependencies, evidence and blockers are maintained in [DEVELOPMENT_WORK_LEDGER.md](DEVELOPMENT_WORK_LEDGER.md). This file is the current summary; older handover snapshots are historical.
 
 ## Exact-head CI and visual evidence
 
-- Current source head: `a2beedcc7f2d2abe7d443b5cc661458e2e0bb5ab`; PR #11 remains Draft/Open/Unmerged and PR #12 remains untouched.
+- Current source head at last full CI: `22a4235c2e3e60030bb3e0cffbc0e338b039ffc9`; PR #11 remains Draft/Open/Unmerged and PR #12 remains untouched.
 - Exact-head UI/runtime run [#46255679291](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46255679291) passed:
   - 428 Python regression tests.
   - Python 3.12 runtime imports, compilation, browser JS syntax, Docker Compose validation and development governance.
@@ -91,3 +91,14 @@ Project: `lmdhgqfqvfyymfrovaty`, Seoul region, Free plan. No live mutation was m
 - **Google OAuth consent/account authentication is complete.** Live evidence includes 1 YouTube connection, 1 active channel, 1 encrypted refresh credential, OAuth state creation (HTTP 204), state consumption (HTTP 200), encrypted credential persistence (HTTP 204), and later credential read (HTTP 200). Do not request another consent/authentication action unless Google explicitly requires reauthorization or a reproducible failure invalidates this evidence.
 - Remaining OAuth work is separated: actual provider refresh/revocation and Analytics snapshot retrieval remain unverified; PKCE verifier minimization remains a separate pending remediation.
 - Development completion lock is now documented in `AGENTS.md` and `docs/DEVELOPMENT_OPERATING_PROCESS.md`. See the ledger's OAUTH-003 and GOV-002 entries for acceptance and status.
+
+
+## Latest OAuth error-state hardening and exact-head verification — 2026-11-29
+
+- Latest validated source head: `22a4235c2e3e60030bb3e0cffbc0e338b039ffc9` (PR #11, Draft/Open/Unmerged).
+- Google `invalid_grant` refresh failures now produce `reauth_required`, persist that connection state within its workspace, remain visible on subsequent Analytics reads, and bypass stale cached metrics. Transient refresh failures remain generic errors. No token material is logged.
+- Exact-head UI/runtime run [#46263975396](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46263975396) passed: 431 Python tests, browser verification, 20 screenshots in artifact [#15311327330](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46263975396/artifacts/15311327330), production runtime image, and offline MP4 render/inspection.
+- Exact-head isolated Supabase migration validation [#46263975472](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46263975472) passed. No live migration or database mutation was performed.
+- Read-only live state: required Analytics scopes present, 1 connected YouTube account, 1 active channel, 1 encrypted refresh credential, 0 saved Analytics snapshots, and 7 consumed OAuth states retaining PKCE verifier.
+- Security advisor review: the 2 authenticated SECURITY DEFINER notices are guarded by `auth.uid()` and intentionally authenticated; anon execution is false. All 11 private tables checked have no anon/authenticated table privileges. Leaked-password protection remains disabled on the Free plan and is not changed.
+- Vercel Preview deployment was not attempted because the account's build-rate limit blocks new deployments; Production remains untouched.
