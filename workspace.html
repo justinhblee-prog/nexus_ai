@@ -406,7 +406,7 @@ function render(){
  $('channel').innerHTML=channels.map(c=>'<option value="'+esc(c.channel_id)+'">'+esc(c.display_name||c.platform)+'</option>').join('')||'<option value="">먼저 채널을 연결하세요</option>';
   const activeTargets=new Map();channels.filter(ch=>ch.is_active).forEach(ch=>{if(!activeTargets.has(ch.platform))activeTargets.set(ch.platform,[]);activeTargets.get(ch.platform).push(ch)});
   const selectedSource=channels.find(ch=>ch.channel_id===$('channel').value)?.platform;
-  const targetChoices=[...activeTargets.entries()].map(([platform,targets])=>({platform,ready:targets.length===1})).sort((a,b)=>a.platform.localeCompare(b.platform));
+  const targetChoices=[...activeTargets.entries()].map(([platform,targets])=>({platform,ready:targets.length===1||platform===selectedSource})).sort((a,b)=>a.platform.localeCompare(b.platform));
   $('platform-targets').innerHTML=targetChoices.map(item=>'<label class="target-choice"><input type="checkbox" data-target-platform="'+esc(item.platform)+'" '+(item.ready&&item.platform===selectedSource?'checked':'')+' '+(!item.ready?'disabled':'')+'> '+esc(item.platform)+(item.ready?'':' · 활성 채널 중복')+'</label>').join('')||'<span class="muted">활성 연결 채널이 없습니다.</span>';
  $('publishing-channels').innerHTML=channels.map(c=>'<div class="item"><div><b>'+esc(c.display_name||c.platform)+'</b><div class="meta">'+esc(c.platform)+' · '+(c.is_active?'활성':'비활성')+'</div></div><span class="pill">'+esc(c.persona||'채널')+'</span></div>').join('')||empty('연결된 게시 채널이 없습니다.');
  renderSchedules();
