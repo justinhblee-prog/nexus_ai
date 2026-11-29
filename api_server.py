@@ -1024,7 +1024,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
             "platform": "eq.youtube",
             "is_active": "eq.true",
         }) or [] if connection_ids else []
-        if connections and channel_rows and not refresh:
+        if connections and all(item.get("status") == "connected" for item in connections) and channel_rows and not refresh:
             cutoff = (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat(timespec="seconds")
             channel_ids = [str(item["channel_id"]) for item in channel_rows]
             snapshots = client.select("shorts_analytics_snapshots", {
