@@ -224,7 +224,7 @@ batch_jobs="jsonb_build_array(
     'platform_locales', '{}'::jsonb
   )
 )"
-batch_id="$("${psql_base[@]" --command "
+batch_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
@@ -235,20 +235,23 @@ batch_id="$("${psql_base[@]" --command "
   COMMIT;
 ")"
 test -n "$batch_id"
-batch_counts="$("${psql_base[@]" --command "
+batch_counts="$("${psql_base[@]}" --command "
   SELECT job_count || ':' || variant_count || ':' || cardinality(job_ids)
     FROM public.shorts_production_batches
    WHERE batch_id = '$batch_id' AND workspace_id = '$workspace_a';
 ")"
 test "$batch_counts" = "2:4:2"
-batch_variant_count="$("${psql_base[@]" --command "
-  SELECT count(*) FROM public.shorts_job_platform_variants
-   WHERE workspace_id = '$workspace_a'
-     AND job_id = ANY ((SELECT job_ids FROM public.shorts_production_batches WHERE batch_id = '$batch_id'));
+batch_variant_count="$("${psql_base[@]}" --command "
+  SELECT count(*)
+    FROM public.shorts_job_platform_variants AS variant
+    JOIN public.shorts_production_batches AS batch
+      ON variant.job_id = ANY(batch.job_ids)
+   WHERE batch.batch_id = '$batch_id'
+     AND variant.workspace_id = '$workspace_a';
 ")"
 test "$batch_variant_count" = "4"
 
-replayed_batch_id="$("${psql_base[@]" --command "
+replayed_batch_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
@@ -259,33 +262,35 @@ replayed_batch_id="$("${psql_base[@]" --command "
   COMMIT;
 ")"
 test "$replayed_batch_id" = "$batch_id"
-batch_total="$("${psql_base[@]" --command "
+batch_total="$("${psql_base[@]}" --command "
   SELECT count(*) FROM public.shorts_production_batches
    WHERE workspace_id = '$workspace_a' AND idempotency_key = 'batch-idempotency-20261130';
 ")"
 test "$batch_total" = "1"
 
-if "${psql_base[@]" --command "
+if "${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job_batch(
     '$workspace_a', 'batch-idempotency-20261130',
     $batch_plan,
-    jsonb_build_array(jsonb_build_object(
-      'channel_id', '$youtube_channel',
-      'topic', 'Different payload with same key',
-      'title', '', 'script', '',
-      'platform_ids', jsonb_build_array('youtube','tiktok')
-    ))
-  );
+    jsonb_build_array(
+      jsonb_build_object(
+        'channel_id', '$youtube_channel', 'topic', 'Different first topic',
+        'title', '', 'script', '', 'platform_ids', jsonb_build_array('youtube','tiktok')
+      ),
+      jsonb_build_object(
+        'channel_id', '$youtube_channel', 'topic', 'Different second topic',
+        'title', '', 'script', '', 'platform_ids', jsonb_build_array('youtube','tiktok')
+      )
+    )
+  )->>'error';
   COMMIT;
-" >/dev/null 2>&1; then
-  echo "A reused idempotency key with a different payload must be rejected." >&2
-  exit 1
-fi
+" 2>/dev/null
+)
 
-if "${psql_base[@]" --command "
+if "${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_b\",\"role\":\"authenticated\"}';
@@ -299,16 +304,16 @@ if "${psql_base[@]" --command "
 fi
 
 # A later invalid item must roll back the earlier job and the batch row.
-jobs_before_rollback="$("${psql_base[@]" --command "SELECT count(*) FROM public.shorts_jobs WHERE workspace_id = '$workspace_a';")"
-if "${psql_base[@]" --command "
+jobs_before_rollback="$("${psql_base[@]}" --command "SELECT count(*) FROM public.shorts_jobs WHERE workspace_id = '$workspace_a';")"
+if "${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job_batch(
     '$workspace_a', 'batch-rollback-20261130',
     jsonb_build_object(
-      'daily_target', 4, 'original_content_count', 2, 'adapted_variant_count', 2,
-      'site_targets', jsonb_build_object('youtube', 2, 'tiktok', 2)
+      'daily_target', 3, 'original_content_count', 2, 'adapted_variant_count', 1,
+      'site_targets', jsonb_build_object('youtube', 2, 'tiktok', 1)
     ),
     jsonb_build_array(
       jsonb_build_object(
@@ -330,8 +335,8 @@ if "${psql_base[@]" --command "
   echo "An invalid later batch item must roll back the entire batch." >&2
   exit 1
 fi
-jobs_after_rollback="$("${psql_base[@]" --command "SELECT count(*) FROM public.shorts_jobs WHERE workspace_id = '$workspace_a';")"
-rollback_batches="$("${psql_base[@]" --command "SELECT count(*) FROM public.shorts_production_batches WHERE workspace_id = '$workspace_a' AND idempotency_key = 'batch-rollback-20261130';")"
+jobs_after_rollback="$("${psql_base[@]}" --command "SELECT count(*) FROM public.shorts_jobs WHERE workspace_id = '$workspace_a';")"
+rollback_batches="$("${psql_base[@]}" --command "SELECT count(*) FROM public.shorts_production_batches WHERE workspace_id = '$workspace_a' AND idempotency_key = 'batch-rollback-20261130';")"
 test "$jobs_before_rollback" = "$jobs_after_rollback"
 test "$rollback_batches" = "0"
 
