@@ -1054,19 +1054,19 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                         / cached_views * 100 if cached_views else 0.0
                     )
                     return {
-                    "status": "connected",
-                    "period_days": 28,
-                    "period_start": cached_period_start,
-                    "period_end": cached_period_end,
-                    **cached_totals,
-                    "average_view_duration_seconds": cached_weighted_duration / cached_views if cached_views else 0.0,
-                    "subscriber_count": sum(cached_subscribers) if cached_subscribers else None,
-                    "engagement_rate": engagement,
-                    "source": "YouTube Analytics API · saved snapshot",
-                    "updated_at": max(item["fetched_at"] for item in latest.values()),
-                    "channels": cached_channels,
-                    "note": "최근 12시간 이내 저장된 실제 YouTube Analytics API 스냅샷입니다. 새로고침을 누르면 최신 데이터를 다시 조회합니다.",
-                }
+                        "status": "connected",
+                        "period_days": 28,
+                        "period_start": cached_period_start,
+                        "period_end": cached_period_end,
+                        **cached_totals,
+                        "average_view_duration_seconds": cached_weighted_duration / cached_views if cached_views else 0.0,
+                        "subscriber_count": sum(cached_subscribers) if cached_subscribers else None,
+                        "engagement_rate": engagement,
+                        "source": "YouTube Analytics API · saved snapshot",
+                        "updated_at": max(item["fetched_at"] for item in latest.values()),
+                        "channels": cached_channels,
+                        "note": "최근 12시간 이내 저장된 실제 YouTube Analytics API 스냅샷입니다. 새로고침을 누르면 최신 데이터를 다시 조회합니다.",
+                    }
         if not connections:
             return {
                 "status": "not_connected", "period_days": 28,
