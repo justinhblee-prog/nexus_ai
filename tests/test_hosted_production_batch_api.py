@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 from starlette.requests import Request
 
 from production_plan import allocate_platform_targets, build_daily_production_plan
@@ -122,6 +123,12 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(payload["p_plan"]["site_targets"], {"youtube": 15, "tiktok": 15})
         client.insert.assert_not_called()
         client.update.assert_not_called()
+
+    def test_batch_schema_enforces_thirty_daily_outputs_and_five_per_platform(self):
+        with self.assertRaises(ValidationError):
+            self.build_request(total_target=29)
+        with self.assertRaises(ValidationError):
+            self.build_request(minimum_per_platform=4)
 
     def test_rejects_non_editor_before_channel_lookup_or_rpc(self):
         client = Mock()
