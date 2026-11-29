@@ -3,7 +3,7 @@
 Last reconciled: 2026-11-29 20:35 KST
 Repository: `justinhblee-prog/nexus_ai`
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Current PR head: `185cf3c8e8518359ce827627f1ba8b809f69dbbb`
+Latest fully validated application/test head: `185cf3c8e8518359ce827627f1ba8b809f69dbbb`
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
 > The development work ledger is authoritative for task-level acceptance and dependencies. This summary is reconciled against the live PR and exact-head CI on 2026-11-29.
@@ -14,7 +14,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - PR #11 head is `185cf3c8e8518359ce827627f1ba8b809f69dbbb`, base `integration/nexus-full-stack-20261127`; PR is Draft/Open/Unmerged.
 - Exact-head UI/runtime workflow [#46267912945](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46267912945): SUCCESS. Production runtime image build, offline MP4 render/inspection, Python regression suite, browser JS syntax, Playwright interactions, and desktop/mobile screenshot steps passed.
 - Exact-head isolated Supabase workflow [#46267912958](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46267912958): SUCCESS. Empty-database migration replay, concurrent one-time PKCE consumption, two-user workspace/channel RLS isolation, privileged ACL assertions, and schema lint passed.
-- These are exact current-head runs, not older-head evidence. No live Supabase mutation or Production deployment was made by these checks.
+- These runs validate the application/test head above. Subsequent commits in this branch only reconcile documentation; no application source was changed after the validated head. The documentation-only commits have not received new GitHub Actions runs, and the Vercel status currently reports the Free-plan build-rate limit. No live Supabase mutation or Production deployment was made by these checks.
 
 ## Current product status
 
