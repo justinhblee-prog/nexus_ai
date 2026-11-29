@@ -3,7 +3,7 @@
 Last reconciled: 2026-11-29 23:20 KST
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Latest fully validated application/test head: `211242271bd449de1d84e5bf18e2f2168204e8c0`
+Latest fully validated application/test head: `aa5bd9302c0eb67db281df28fde9a6c77e92ad31`
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -314,4 +314,16 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Latest application/test head: `211242271bd449de1d84e5bf18e2f2168204e8c0`. UI/runtime workflow [#46269988418](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46269988418) completed SUCCESS; both `validate` and `render-integration` jobs passed, including Python regression tests, browser checks, production image build, and MP4 render/inspection.
 - Supabase isolated migration workflow [#46269936456](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46269936456) completed SUCCESS on migration-bearing head `9b6dc14c9217705102e301d86b850cf512b1c510`; the only subsequent application/test commit `21124227` corrected a Python test fixture and did not change migration SQL. Exact-head Supabase workflow [#46269988336](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46269988336) subsequently completed SUCCESS on the same application/test head; the migration replay/lint job passed.
 - This is schedule management, not scheduled publishing execution. No due-time worker, lease/claim/retry/idempotency pipeline, provider call, or schedule UI is enabled or implemented. Do not mark the end-to-end scheduled publishing feature complete.
+- No live Supabase mutation, worker activation, YouTube upload, merge, main-branch write, force-push, paid service, or Production deployment occurred.
+
+
+## Publishing schedule UI and exact-head CI — 2026-11-29 23:45 KST
+
+- Added Publishing view controls for scheduling an already-approved private job, listing stored schedules, changing an active schedule time, and cancelling an active schedule. The UI exposes only approved/private jobs, hides schedule creation for non-admin roles, converts local date/time inputs to timezone-aware UTC timestamps, and clearly states that automatic upload remains disabled.
+- Publishing metrics now show the count of stored active schedules instead of the obsolete “API not implemented” placeholder.
+- Added `tests/test_hosted_schedule_ui_contract.py` for create/list controls, approved/private filtering, owner/admin UI gating, reschedule/cancel API calls, and explicit disclosure that schedule execution is disabled.
+- Latest fully validated application/test head: `aa5bd9302c0eb67db281df28fde9a6c77e92ad31`.
+- Exact-head UI/runtime workflow [#46270561754](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46270561754): SUCCESS. Both `validate` and `render-integration` jobs passed; regression tests (including the schedule UI contract), browser interactions/screenshots, production runtime image build, and real MP4 render/inspection passed.
+- Exact-head isolated Supabase workflow [#46270561730](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46270561730): SUCCESS. Empty-database migration replay and schema lint passed, including the approved/private schedule migration.
+- Schedule management UI and API are now implemented and CI-verified. Due-time publisher/worker execution, lease/claim, retry/idempotency, provider upload, and live hosted acceptance remain unimplemented or unverified. No automatic upload is enabled.
 - No live Supabase mutation, worker activation, YouTube upload, merge, main-branch write, force-push, paid service, or Production deployment occurred.
