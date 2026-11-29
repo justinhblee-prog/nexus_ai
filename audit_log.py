@@ -29,13 +29,36 @@ def _connect(db_path):
     return conn
 
 
+_SENSITIVE_PAYLOAD_KEYS = {
+    "token", "accesstoken", "refreshtoken", "idtoken", "authorization",
+    "password", "clientsecret", "secret", "apikey", "encryptionkey",
+    "cookie", "setcookie", "codeverifier", "privatekey",
+}
+
+
+def _redact_payload(value):
+    """Recursively redact credential-bearing payload keys before persistence."""
+    if isinstance(value, dict):
+        safe = {}
+        for key, item in value.items():
+            normalized = "".join(char.lower() for char in str(key) if char.isalnum())
+            if normalized in _SENSITIVE_PAYLOAD_KEYS:
+                safe[str(key)] = "[REDACTED]"
+            else:
+                safe[str(key)] = _redact_payload(item)
+        return safe
+    if isinstance(value, (list, tuple)):
+        return [_redact_payload(item) for item in value]
+    return value
+
+
 def record_event(event_type, entity_type="system", entity_id=None, payload=None,
                  correlation_id=None, db_path="data/studio_data.db", occurred_at=None):
     """Persist one event. Callers must never pass passwords, tokens, or API keys."""
     if not isinstance(event_type, str) or not event_type.strip():
         raise ValueError("event_type is required")
     safe_payload = payload if isinstance(payload, dict) else {}
-    encoded = json.dumps(safe_payload, ensure_ascii=False, sort_keys=True, default=str)
+    encoded = json.dumps(_redact_payload(safe_payload), ensure_ascii=False, sort_keys=True, default=str)
     conn = _connect(db_path)
     try:
         cursor = conn.execute(
