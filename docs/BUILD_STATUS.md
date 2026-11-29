@@ -3,12 +3,20 @@
 Last reconciled: 2026-11-30 — latest exact-head CI reconciliation
 Repository: `justinhblee-prog/nexus_ai`
 Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Latest fully validated application/test head: `a4081a8a37e087a20a746ff6d0c99cc6a0621d2a`
+Latest fully validated application/test head: `0270608bb0cbd505543b6ef3c4b7e6586447c7c6`
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
 > The development work ledger is authoritative for task-level acceptance and dependencies. This summary is reconciled against the live PR and exact-head CI on 2026-11-30. The latest validation section below supersedes older historical run/head references.
 
-## Latest exact-head validation — 2026-11-30
+## Latest exact-head validation — 2026-11-30 (daily quota hardening)
+
+- Validated application/test head: `0270608bb0cbd505543b6ef3c4b7e6586447c7c6`; UI/runtime [#46284596451](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46284596451) and isolated Supabase [#46284596486](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46284596486) both **SUCCESS**.
+- Added migration `20261130020000_nexus_atomic_upload_daily_cap.sql`: scheduled and immediate upload claim RPCs share an LA-day advisory transaction lock and reserve capacity for in-flight leases before provider I/O. Same-day ambiguous quarantined outcomes also consume quota; recorded provider IDs remain recoverable without another upload.
+- Isolated DB integration verifies the ambiguous-outcome reservation and races the scheduled and immediate queues with one remaining slot; exactly one claim succeeds. Full migration replay, PKCE concurrency, tenant RLS, schedule lifecycle/recovery, privileged ACL, and DB lint passed.
+- UI/runtime CI passed governance, compilation, Python regression tests, browser interactions, production runtime image build, and MP4 render/inspection.
+- No live DB mutation, worker activation, YouTube upload, Production deployment, merge, main write, paid service, or repeat OAuth consent. PR #11 remains Draft/Open/Unmerged.
+
+## Previous exact-head validation — 2026-11-30
 
 - Validated application/test head: `a4081a8a37e087a20a746ff6d0c99cc6a0621d2a`; UI/runtime [#46281188801](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46281188801) and isolated Supabase [#46281188885](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46281188885) both **SUCCESS**.
 - Added migration `20261130010000_nexus_preserve_recorded_upload_recovery.sql` to prevent the immediate-queue expiry sweep from failing an expired scheduled upload whose provider video ID is already persisted. The integration test now calls the immediate-queue fallback before due-queue recovery and verifies the recorded ID and `uploading` state survive, then finalizes the same video ID.
