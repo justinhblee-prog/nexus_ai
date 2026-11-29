@@ -23,6 +23,8 @@ JOB = {
 class HostedUploadWorkerTests(unittest.TestCase):
     def test_approved_job_uploads_private_to_exactly_connected_channel(self):
         admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_approved_shorts_job.return_value = JOB
         admin.get_credential.return_value = {
             "encrypted_refresh_token_hex": "aabb",
@@ -43,6 +45,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
             decrypt_token=lambda ciphertext, version: "refresh-token",
         )
         self.assertTrue(result)
+        admin.claim_next_due_scheduled_shorts_job.assert_called_once()
         config.refresh_access_token.assert_called_once_with("refresh-token")
         config.upload_private_video.assert_called_once()
         self.assertEqual(config.upload_private_video.call_args.args[4], "UC123")
@@ -52,11 +55,13 @@ class HostedUploadWorkerTests(unittest.TestCase):
 
     def test_retry_with_recorded_video_id_does_not_upload_duplicate(self):
         admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_approved_shorts_job.return_value = {**JOB, "provider_video_id": "video-123"}
         admin.finish_shorts_upload.return_value = "published"
         config_factory = Mock()
         result = process_one_upload(admin, "upload-worker", oauth_config_factory=config_factory)
         self.assertTrue(result)
+        admin.claim_next_due_scheduled_shorts_job.assert_called_once()
         config_factory.assert_not_called()
         admin.download_storage_object.assert_not_called()
         admin.finish_shorts_upload.assert_called_once_with(
@@ -64,10 +69,37 @@ class HostedUploadWorkerTests(unittest.TestCase):
             max_attempts=DEFAULT_MAX_ATTEMPTS,
         )
 
+    def test_due_scheduled_job_is_preferred_to_immediate_queue(self):
+        admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = JOB
+        admin.get_credential.return_value = {
+            "encrypted_refresh_token_hex": "aabb",
+            "encryption_key_version": "v1",
+        }
+        admin.download_storage_object.return_value = b"rendered-mp4"
+        admin.record_shorts_upload_video_id.return_value = True
+        admin.finish_shorts_upload.return_value = "published"
+        config = Mock()
+        config.refresh_access_token.return_value = "fresh-access"
+        config.upload_private_video.return_value = {
+            "video_id": "video-scheduled",
+            "channel_id": "UC123",
+            "privacy_status": "private",
+        }
+        processed = process_one_upload(
+            admin, "upload-worker", oauth_config_factory=lambda: config,
+            decrypt_token=lambda ciphertext, version: "refresh-token",
+        )
+        self.assertTrue(processed)
+        admin.claim_next_due_scheduled_shorts_job.assert_called_once()
+        admin.claim_next_approved_shorts_job.assert_not_called()
+
     def test_no_approved_jobs_does_not_refresh_or_upload(self):
         admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_approved_shorts_job.return_value = None
         config_factory = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
         self.assertFalse(process_one_upload(admin, "upload-worker", oauth_config_factory=config_factory))
         config_factory.assert_not_called()
 
