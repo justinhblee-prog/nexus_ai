@@ -80,10 +80,10 @@ BEGIN
     ARRAY[v_source_platform]
   );
   IF cardinality(v_platform_ids) > 5
-     OR cardinality(v_platform_ids) <> (SELECT count(DISTINCT x) FROM unnest(v_platform_ids) AS x)
+     OR cardinality(v_platform_ids) <> (SELECT count(DISTINCT selected.platform_id) FROM unnest(v_platform_ids) AS selected(platform_id))
      OR EXISTS (
-       SELECT 1 FROM unnest(v_platform_ids) AS x
-       WHERE x NOT IN ('youtube','tiktok','instagram','facebook','linkedin')
+       SELECT 1 FROM unnest(v_platform_ids) AS selected(platform_id)
+       WHERE selected.platform_id NOT IN ('youtube','tiktok','instagram','facebook','linkedin')
      ) THEN
     RAISE EXCEPTION 'platform selection is invalid' USING ERRCODE = '22023';
   END IF;
