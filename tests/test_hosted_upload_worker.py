@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from unittest.mock import Mock
 
 from hosted_upload_worker import (
@@ -24,6 +25,15 @@ JOB = {
 
 
 class HostedUploadWorkerTests(unittest.TestCase):
+    def test_example_environment_uses_the_default_daily_upload_capacity(self):
+        example = Path(__file__).resolve().parents[1] / ".env.example"
+        values = [
+            line.split("=", 1)[1].strip()
+            for line in example.read_text(encoding="utf-8").splitlines()
+            if line.startswith("NEXUS_HOSTED_UPLOAD_DAILY_LIMIT=")
+        ]
+        self.assertEqual(values, [str(DEFAULT_DAILY_LIMIT)])
+
     def test_daily_capacity_is_configurable_above_legacy_three_upload_cap(self):
         self.assertEqual(DEFAULT_DAILY_LIMIT, 30)
         self.assertEqual(_configured_daily_limit("12"), 12)
