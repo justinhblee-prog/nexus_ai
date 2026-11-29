@@ -428,9 +428,10 @@ function renderSchedules(){
  $('schedule-submit').disabled=!canManage||!jobs.length;
  const schedules=data.schedules||[];
  $('schedule-list').innerHTML=schedules.map(s=>{
-  const activeSchedule=s.status==='scheduled',execution=s.execution_status||'pending',editable=activeSchedule&&execution==='pending';
+  const activeSchedule=s.status==='scheduled',execution=s.execution_status||'pending',editable=activeSchedule&&execution==='pending',cancellable=activeSchedule&&['pending','failed'].includes(execution);
   const executionLabel=execution==='claimed'?'실행 중':execution==='completed'?'완료':execution==='failed'?'실행 실패':'실행 대기';
-  return '<article class="item"><div class="item-main"><b>'+esc((jobs.find(j=>j.job_id===s.job_id)||{}).title||s.job_id)+'</b><div class="meta">'+esc(new Date(s.scheduled_at).toLocaleString('ko-KR'))+' · '+(activeSchedule?'예약 '+executionLabel+(execution==='pending'?' · 워커 비활성':''):'취소됨')+'</div></div>'+(editable&&canManage?'<div class="toolbar"><input aria-label="예약 시간 변경" type="datetime-local" data-reschedule-time="'+esc(s.schedule_id)+'" value="'+esc(localDateTimeValue(s.scheduled_at))+'"><button class="btn" data-reschedule="'+esc(s.schedule_id)+'">시간 변경</button><button class="btn danger" data-cancel-schedule="'+esc(s.schedule_id)+'">예약 취소</button></div>':'<span class="pill">'+(activeSchedule?executionLabel:'취소됨')+'</span>')+'</article>';
+  const controls=(editable?'<input aria-label="예약 시간 변경" type="datetime-local" data-reschedule-time="'+esc(s.schedule_id)+'" value="'+esc(localDateTimeValue(s.scheduled_at))+'"><button class="btn" data-reschedule="'+esc(s.schedule_id)+'">시간 변경</button>':'')+(cancellable?'<button class="btn danger" data-cancel-schedule="'+esc(s.schedule_id)+'">예약 취소</button>':'');
+  return '<article class="item"><div class="item-main"><b>'+esc((jobs.find(j=>j.job_id===s.job_id)||{}).title||s.job_id)+'</b><div class="meta">'+esc(new Date(s.scheduled_at).toLocaleString('ko-KR'))+' · '+(activeSchedule?'예약 '+executionLabel+(execution==='pending'?' · 워커 비활성':''):'취소됨')+'</div></div>'+(canManage&&controls?'<div class="toolbar">'+controls+'</div>':'<span class="pill">'+(activeSchedule?executionLabel:'취소됨')+'</span>')+'</article>';
  }).join('')||empty('저장된 예약이 없습니다.');
  document.querySelectorAll('[data-reschedule]').forEach(button=>button.onclick=async()=>{
   const id=button.dataset.reschedule,input=document.querySelector('[data-reschedule-time="'+id+'"]');
