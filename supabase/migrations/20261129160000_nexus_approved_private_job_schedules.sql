@@ -113,7 +113,7 @@ BEGIN
       RAISE EXCEPTION 'Only active schedules may be rescheduled or cancelled'
         USING ERRCODE = '23514';
     END IF;
-    IF NEW.scheduled_at <= now() THEN
+    IF NEW.status = 'scheduled' AND NEW.scheduled_at <= now() THEN
       RAISE EXCEPTION 'Scheduled time must remain in the future'
         USING ERRCODE = '23514';
     END IF;
