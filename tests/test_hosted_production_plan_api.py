@@ -86,8 +86,9 @@ class HostedProductionPlanApiTests(unittest.TestCase):
              ]):
             result = self.api.hosted_production_plan(WORKSPACE_ID, req, self.request())
         self.assertEqual(result["daily_target"], 30)
-        self.assertEqual(result["original_content_count"], 15)
-        self.assertEqual(result["adapted_variant_count"], 15)
+        self.assertEqual(result["original_content_count"], 13)
+        self.assertEqual(result["adapted_variant_count"], 17)
+        self.assertEqual(result["mix_strategy"], "dynamic_destination_count")
         self.assertEqual(set(result["site_targets"].values()), {6})
         self.assertTrue(result["site_minimums_satisfied"])
         self.assertEqual(result["execution_status"], "plan_only")
