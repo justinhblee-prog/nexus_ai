@@ -8,6 +8,8 @@ from unittest.mock import Mock, patch
 from fastapi import HTTPException
 from starlette.requests import Request
 
+from production_plan import allocate_platform_targets, build_daily_production_plan
+
 USER_ID = "11111111-1111-4111-8111-111111111111"
 WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
 YOUTUBE_CHANNEL = "33333333-3333-4333-8333-333333333333"
@@ -64,13 +66,15 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         ]
 
     def build_request(self, **overrides):
+        plan = build_daily_production_plan(["youtube", "tiktok"])
+        allocations = allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
         jobs = [
             self.api.HostedProductionBatchJobReq(
                 channel_id=YOUTUBE_CHANNEL,
                 topic=f"Unique production topic {index}",
-                platform_ids=["youtube", "tiktok"],
+                platform_ids=allocations[index],
             )
-            for index in range(21)
+            for index in range(plan["original_content_count"])
         ]
         values = {
             "idempotency_key": "daily-batch-20261130",
@@ -170,13 +174,15 @@ class HostedProductionBatchApiTests(unittest.TestCase):
     def test_rejects_duplicate_topics(self):
         client = Mock()
         client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
+        plan = build_daily_production_plan(["youtube", "tiktok"])
+        allocations = allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
         jobs = [
             self.api.HostedProductionBatchJobReq(
                 channel_id=YOUTUBE_CHANNEL,
                 topic="Duplicate topic" if index < 2 else f"Topic {index}",
-                platform_ids=["youtube", "tiktok"],
+                platform_ids=allocations[index],
             )
-            for index in range(15)
+            for index in range(plan["original_content_count"])
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
