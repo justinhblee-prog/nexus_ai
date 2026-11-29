@@ -126,3 +126,10 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Theme preferences continue to persist per authenticated user/workspace using the existing preferences API. A compatibility adapter maps the four new descriptive theme keys onto the existing database enum (`spotify→navy`, `pinterest→light`, `runwayml→black`, `apple→charcoal`), so no live schema migration or data mutation is needed.
 - Added regression tests for all four theme selectors, distinct theme tokens, accent defaults, responsive/accessibility behavior, and backwards-compatible preference storage.
 - No brand logos, proprietary font files, or brand artwork are bundled. No live DB changes, OAuth changes, paid services, Production deployment, merge, or main-branch write.
+
+### Four-theme validation and Preview deployment gate — 2026-11-30
+
+- Exact application/browser-test head `123a593e6a9bf5de810e38d856b2ce65d2289d0a`: UI/runtime workflow [#46291109023](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46291109023) **SUCCESS** (465 regression tests, Playwright desktop/mobile checks for four visual themes and independent layout presets, Docker runtime image, real MP4 render); isolated Supabase workflow [#46291108963](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46291108963) **SUCCESS**.
+- The browser suite confirms four distinct visual theme palettes and mobile selection, while the existing A/B/C/D layout compositions remain independently selectable.
+- Vercel Preview deployment creation was blocked by the Free API deployment quota (more than 100 deployments; retry after 24 hours). Existing branch Preview remains on prior deployment source `2b337ab6`; latest theme changes are validated in GitHub CI but are not yet served by the Preview URL.
+- No paid plan/upgrade, Production deployment, live database mutation, or merge was attempted. Keep PR #11 Draft/Open/Unmerged.
