@@ -983,5 +983,104 @@ class SignedSessionTests(unittest.TestCase):
 
 
 
+    def test_youtube_oauth_callback_success_logs_only_safe_stage_metadata(self):
+        workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        connection_id = "22222222-2222-4222-8222-222222222222"
+        request = types.SimpleNamespace(headers={"x-vercel-id": "vercel-request-safe-id"})
+        state_data = {
+            "user_id": "11111111-1111-4111-8111-111111111111",
+            "workspace_id": workspace_id,
+            "redirect_uri": "https://api.example.test/api/hosted/youtube/callback",
+            "return_uri": "https://app.example.test/signup",
+            "code_verifier": "PKCE_VERIFIER_SENTINEL",
+        }
+        admin = Mock()
+        admin.consume_oauth_state.return_value = state_data
+        admin.list_account_user_memberships.return_value = [
+            {"workspace_id": workspace_id, "role": "owner"}
+        ]
+        admin.upsert_connection.return_value = [{"connection_id": connection_id}]
+        config = Mock()
+        config.app_url = "https://app.example.test"
+        config.redirect_uri = state_data["redirect_uri"]
+        config.exchange_code.return_value = {
+            "access_token": "ACCESS_TOKEN_SENTINEL",
+            "refresh_token": "REFRESH_TOKEN_SENTINEL",
+            "scope": "https://www.googleapis.com/auth/youtube.upload",
+            "expires_in": 3600,
+        }
+        config.fetch_account.return_value = {
+            "account_id": "GOOGLE_ACCOUNT_SENTINEL",
+            "email": "private@example.test",
+        }
+        config.fetch_channels.return_value = [
+            {"channel_id": "YOUTUBE_CHANNEL_SENTINEL", "title": "Private Test Channel"}
+        ]
+
+        with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \
+             patch.object(self.api, "GoogleOAuthConfig") as config_type, \
+             patch.object(self.api, "encrypt_refresh_token", return_value={
+                 "ciphertext_hex": "encrypted-ciphertext", "key_version": "v1"
+             }), \
+             self.assertLogs("nexus.api", level="INFO") as captured:
+            config_type.from_env.return_value = config
+            response = self.api.hosted_youtube_callback(
+                request, code="AUTH_CODE_SENTINEL", state="OAUTH_STATE_SENTINEL"
+            )
+
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["location"], "https://app.example.test/signup?youtube=connected")
+        log_text = "\\n".join(captured.output)
+        self.assertIn("stage=complete", log_text)
+        self.assertIn("channel_count=1", log_text)
+        self.assertIn("request_id=vercel-request-safe-id", log_text)
+        for secret in (
+            "AUTH_CODE_SENTINEL", "OAUTH_STATE_SENTINEL", "PKCE_VERIFIER_SENTINEL",
+            "ACCESS_TOKEN_SENTINEL", "REFRESH_TOKEN_SENTINEL",
+            "GOOGLE_ACCOUNT_SENTINEL", "YOUTUBE_CHANNEL_SENTINEL", "private@example.test",
+        ):
+            self.assertNotIn(secret, log_text)
+
+    def test_youtube_oauth_callback_logs_failure_stage_without_exception_details(self):
+        workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        request = types.SimpleNamespace(headers={"x-vercel-id": "vercel-request-failed-id"})
+        state_data = {
+            "user_id": "11111111-1111-4111-8111-111111111111",
+            "workspace_id": workspace_id,
+            "redirect_uri": "https://api.example.test/api/hosted/youtube/callback",
+            "return_uri": "https://app.example.test/signup",
+            "code_verifier": "PKCE_VERIFIER_SENTINEL",
+        }
+        admin = Mock()
+        admin.consume_oauth_state.return_value = state_data
+        admin.list_account_user_memberships.return_value = [
+            {"workspace_id": workspace_id, "role": "owner"}
+        ]
+        config = Mock()
+        config.app_url = "https://app.example.test"
+        config.redirect_uri = state_data["redirect_uri"]
+        config.exchange_code.side_effect = self.api.GoogleOAuthError(
+            "AUTH_CODE_SENTINEL REFRESH_TOKEN_SENTINEL"
+        )
+
+        with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \
+             patch.object(self.api, "GoogleOAuthConfig") as config_type, \
+             self.assertLogs("nexus.api", level="WARNING") as captured:
+            config_type.from_env.return_value = config
+            response = self.api.hosted_youtube_callback(
+                request, code="AUTH_CODE_SENTINEL", state="OAUTH_STATE_SENTINEL"
+            )
+
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["location"], "https://app.example.test/signup?youtube=error")
+        log_text = "\\n".join(captured.output)
+        self.assertIn("stage=exchange_google_code", log_text)
+        self.assertIn("exception_type=GoogleOAuthError", log_text)
+        self.assertIn("request_id=vercel-request-failed-id", log_text)
+        for secret in ("AUTH_CODE_SENTINEL", "OAUTH_STATE_SENTINEL", "PKCE_VERIFIER_SENTINEL", "REFRESH_TOKEN_SENTINEL"):
+            self.assertNotIn(secret, log_text)
+
+
+
 if __name__ == "__main__":
     unittest.main()
