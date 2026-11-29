@@ -1,65 +1,56 @@
 # NEXUS STUDIO PRO — Build Status
 
-Last reconciled: 2026-11-29 20:00 KST  
-Repository: `justinhblee-prog/nexus_ai`  
-Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
-Latest fully validated application/test head: `dd35ee76834ba854cf995bc50083d6003eecb4b7`  
+Last reconciled: 2026-11-29 20:35 KST
+Repository: `justinhblee-prog/nexus_ai`
+Active branch: `feat/nexus-user-onboarding-web-oauth-20261127`
+Current PR head: `185cf3c8e8518359ce827627f1ba8b809f69dbbb`
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
 
-> The development work ledger is authoritative for task-level acceptance, dependencies, and evidence. This file is a concise current-state summary; historical snapshots below this point are intentionally not retained here to avoid contradictory status.
+> The development work ledger is authoritative for task-level acceptance and dependencies. This summary is reconciled against the live PR and exact-head CI on 2026-11-29.
 
-## Current verified implementation
+## Verified source and CI
 
-- Product scope is NEXUS STUDIO PRO in `justinhblee-prog/nexus_ai`. The unrelated Shorts repository is not part of this project.
-- The workspace UI contains eight views and four selectable layout themes. Desktop/mobile interaction and screenshot checks have passed; user-hosted browser visual acceptance remains separate.
-- Google OAuth consent, account authentication, callback state consumption, YouTube connection creation, and encrypted refresh-credential persistence are **VERIFIED**. Live state previously confirmed one connected YouTube account, one active channel, and one encrypted refresh credential. Do not ask the account owner to repeat consent or authentication.
-- PKCE verifier minimization is **VERIFIED in isolated CI**. The migration atomically consumes a state, returns its verifier once, clears the stored verifier, and safely handles concurrent consumers. Seven legacy consumed rows still require a separately approved live cleanup; no live migration has been applied.
-- Workspace tenant RLS isolation is **VERIFIED in isolated CI** with two disposable users/workspaces/channels. API membership checks are also covered by regression tests.
-- Google refresh-token rotation persistence, `invalid_grant` classification, Analytics channel-identity matching, snapshot-write failure reporting, and the Analytics UI persistence state are implemented and covered by tests. Actual authenticated provider refresh and live snapshot round-trip remain **IMPLEMENTED_UNVERIFIED**.
-- Worker enablement is distinguished from observed process health; absent heartbeat telemetry is shown as unknown, not healthy. Live render/upload/trend workers remain disabled.
-- PR #11 remains Draft/Open/Unmerged. Production, live Supabase schema/data, and live worker state have not been changed by this work.
+- Product/repository identity is NEXUS STUDIO PRO in `justinhblee-prog/nexus_ai`. The separate `justinhblee-prog/shorts` repository is unrelated and must never be used for this project.
+- PR #11 head is `185cf3c8e8518359ce827627f1ba8b809f69dbbb`, base `integration/nexus-full-stack-20261127`; PR is Draft/Open/Unmerged.
+- Exact-head UI/runtime workflow [#46267912945](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46267912945): SUCCESS. Production runtime image build, offline MP4 render/inspection, Python regression suite, browser JS syntax, Playwright interactions, and desktop/mobile screenshot steps passed.
+- Exact-head isolated Supabase workflow [#46267912958](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46267912958): SUCCESS. Empty-database migration replay, concurrent one-time PKCE consumption, two-user workspace/channel RLS isolation, privileged ACL assertions, and schema lint passed.
+- These are exact current-head runs, not older-head evidence. No live Supabase mutation or Production deployment was made by these checks.
 
-## Exact-head validation evidence
+## Current product status
 
-The fully validated application/test head is `dd35ee76834ba854cf995bc50083d6003eecb4b7`. Two workflows passed on that exact head:
+- Eight workspace views and four selectable themes are implemented. Fixture-driven desktop/mobile browser and screenshot checks pass; current hosted Preview/user-browser visual acceptance remains separate.
+- Google OAuth consent and account authentication were completed by the account owner. Existing provider evidence confirms the YouTube connection and encrypted refresh credential. Do not ask for repeat consent/authentication unless Google explicitly requires reauthorization.
+- PKCE verifier minimization and tenant RLS isolation are VERIFIED in isolated CI. Seven legacy consumed PKCE rows still need a separately approved live cleanup; do not apply it without approval.
+- Analytics refresh-token rotation persistence, revocation classification, provider-channel identity checks, snapshot failure visibility, and cache behavior are covered by code/tests. A fresh authenticated provider refresh and live snapshot round-trip remain IMPLEMENTED_UNVERIFIED.
+- Workspace preferences, discovery/topic queue, create-render-QA, human review, private upload, and worker retry/recovery have implementation/test foundations but lack required live hosted acceptance. Hosted workers remain disabled.
+- Scheduled publishing is NOT_STARTED: scheduling API, durable scheduling queue, cancellation/reschedule lifecycle, and provider execution path are not implemented. It must remain behind explicit human approval and private-only upload safeguards.
+- Live render/upload/trend workers remain disabled. The existing live job must not be automatically retried or deleted.
 
-- [UI/runtime run #46266820619](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46266820619): 436 Python tests, browser checks, screenshots, production runtime image build, and offline MP4 render/inspection.
-- [Supabase isolated validation #46266820637](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46266820637): empty-database migration replay, two-session PKCE concurrent-consume test, two-user workspace/channel RLS isolation test, privileged ACL assertions, and DB lint.
+## Remaining acceptance and blockers
 
-The latest PR head `16ed3db749c70e1df02da0a15e09d8d8f1d87fe7` contains documentation-only follow-ups after the validated application/test head. PR #11 is still Draft/Open/Unmerged. The latest Preview deployment is older than the current source; Vercel Free build-rate limiting blocks a new Preview build. Do not upgrade or deploy to Production.
-
-## Current task status
-
-| Area | Status | Remaining acceptance / blocker |
+| Area | Status | Required next acceptance / blocker |
 |---|---|---|
-| Development governance and anti-repeat controls | VERIFIED | Preserve completion locks and exact evidence |
-| Google OAuth consent and credential persistence | VERIFIED | No repeat consent/authentication |
-| PKCE verifier cleanup | VERIFIED (isolated CI) | Live cleanup of seven legacy rows requires separate approval |
-| Tenant RLS isolation | VERIFIED (isolated CI) | Live two-user browser E2E is a separate acceptance gate |
-| API workspace membership guard | VERIFIED (code/tests) | Hosted browser acceptance remains pending |
-| OAuth refresh/revocation and Analytics provider round-trip | IMPLEMENTED_UNVERIFIED | Requires current Preview and an authenticated read-only refresh |
-| Analytics snapshot/cache implementation | VERIFIED (code/tests) | Live snapshot creation and subsequent cache read not yet observed |
-| Eight workspace views / four themes / responsive layout | VERIFIED (fixture-based CI) | Current hosted Preview and user-browser visual acceptance pending |
-| Workspace preferences | IMPLEMENTED_UNVERIFIED | Cross-device hosted acceptance pending |
-| Discovery and saved-topic queue | IMPLEMENTED_UNVERIFIED | Live trend ingestion and topic persistence not observed; worker disabled |
-| Create → render → QA pipeline | IMPLEMENTED_UNVERIFIED | Existing live job remains queued without rendered asset; hosted worker disabled |
-| Human review lifecycle | IMPLEMENTED_UNVERIFIED | No live rendered review item or job event |
-| Private YouTube upload | IMPLEMENTED_UNVERIFIED | Worker disabled; no live upload; human approval and private visibility remain mandatory |
-| Scheduled publishing | NOT_STARTED | Scheduling API, queue, and provider lifecycle not implemented |
-| Worker health/retry/recovery | IMPLEMENTED_UNVERIFIED | Workers disabled; live heartbeat/retry/recovery not proven |
-| Live anonymous/default ACL hardening | BLOCKED | Requires secure DBA session and explicit approval |
-| Leaked-password protection | BLOCKED | Supabase Free plan limitation; no paid upgrade authorized |
-| Current-source Preview deployment | BLOCKED | Vercel Free build-rate limit; wait for quota reset |
+| OAuth provider refresh + Analytics round-trip | IMPLEMENTED_UNVERIFIED | Authenticated read-only refresh and persisted snapshot/cache read on a current Preview |
+| Workspace preferences | IMPLEMENTED_UNVERIFIED | Hosted cross-device persistence acceptance |
+| Discovery and saved-topic queue | IMPLEMENTED_UNVERIFIED | Real trend ingestion and topic persistence; worker is disabled |
+| Create → render → QA | IMPLEMENTED_UNVERIFIED | Authorized hosted render and asset verification; worker is disabled |
+| Human review lifecycle | IMPLEMENTED_UNVERIFIED | Live rendered review item, approve/reject, and audit event |
+| Private YouTube upload | IMPLEMENTED_UNVERIFIED | Explicit human approval and approved private test-channel upload; no public visibility |
+| Scheduled publishing | NOT_STARTED | Implement API/schema/queue/state lifecycle and tests; no provider execution until separately authorized |
+| Worker health/retry/recovery | IMPLEMENTED_UNVERIFIED | Live heartbeat, lease expiry, bounded retry, idempotency, and recovery evidence |
+| Live PKCE legacy cleanup | BLOCKED | Seven legacy rows; separate explicit live-migration approval required |
+| Live anonymous/default ACL hardening | BLOCKED | Secure DBA session and explicit approval required |
+| Leaked-password protection | BLOCKED | Supabase Free-plan limitation; no paid upgrade authorized |
+| Current-source Preview deployment | BLOCKED | Vercel Free build-rate/quota; do not upgrade or bypass |
 | Windows local runtime / backup / restore | BLOCKED | Requires execution on the user's Windows host |
 | External SNS provider registrations | DEFERRED_BY_USER | Batch registration later, as requested |
 
-## Live-change and cost boundaries
+## Safety and operating constraints
 
-- No live Supabase migration, data mutation, Auth/ACL change, worker activation, account deletion, or YouTube upload without explicit approval.
-- The seven legacy PKCE verifier values are not cleaned in the live database yet. The migration and isolated concurrency test are ready and CI-verified; applying it to live Supabase is a separate operation.
-- The live anonymous/default ACL findings require administrator-level access and explicit approval. Do not attempt to bypass role boundaries.
-- YouTube upload remains private-only and requires final human approval.
-- No paid API, infrastructure, plan upgrade, quota upgrade, or paid restoration. Do not resolve the Vercel build-rate limit by upgrading.
-- Keep all PRs Draft/Open/Unmerged. No main push, merge, force-push, history rewrite, or Production deployment.
-- Do not repeat completed Google OAuth consent or account authentication unless Google explicitly requires reauthorization.
-- Do not claim mocked CI, static HTML, or a READY older Preview proves real provider/browser/device behavior.
+- Keep PRs Draft/Open/Unmerged. Never push to `main`, merge, force-push, rewrite history, or deploy to Production.
+- Treat live Supabase as read-only absent explicit approval. Do not apply live migrations, alter ACL/Auth settings, mutate user data, activate workers, or revoke credentials.
+- Do not enable paid APIs/infrastructure, upgrade plans, or purchase quota. Wait for free quota reset.
+- YouTube upload must remain private-only and requires final human approval.
+- Do not repeat completed Google OAuth consent or account authentication.
+- Do not treat mocked CI, static HTML, or an older READY Preview as proof of live provider/device behavior.
+- Do not use Work mode, Claude, Codex, or the separate Shorts repository for NEXUS work.
