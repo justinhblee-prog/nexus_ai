@@ -1,9 +1,9 @@
 # NEXUS STUDIO PRO — Development Work Ledger
 
-Last reconciled: 2026-11-29 22:47 KST
+Last reconciled: 2026-11-29 23:20 KST
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Latest fully validated application/test head: `06528e3508d7b4e74ad891a64ed5bcf353e41b54`
+Latest fully validated application/test head: `211242271bd449de1d84e5bf18e2f2168204e8c0`
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -303,3 +303,15 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - The previous build-status record referenced an older source head and older workflow IDs. `docs/BUILD_STATUS.md` was reconciled to the exact current validation evidence. This follow-up changes documentation only; it does not change application code, migrations, runtime configuration, live database state, or deployment state.
 - Scheduled publishing remains `NOT_STARTED`. Current implementation has no scheduling API, durable schedule queue, cancellation/reschedule lifecycle, or due-time execution path. Do not describe it as implemented. Any future implementation must bind execution to a previously approved job, retain private-only visibility, and require a separate operational enablement gate.
 - No live Supabase mutation, worker activation, upload, merge, main-branch write, force-push, paid service, or Production deployment occurred.
+
+
+## Approval-gated private scheduling control plane — 2026-11-29 23:20 KST
+
+- Added migration `20261129160000_nexus_approved_private_job_schedules.sql` with tenant-scoped `shorts_job_schedules`, a composite workspace/job foreign key, one-active-schedule-per-job unique partial index, due-time lookup index, RLS, and owner/admin mutation policies.
+- Database trigger rejects schedule creation unless the job is already `stage=approved`, `approval_status=approved`, and `privacy_status=private`; schedule identity fields are immutable; only active schedules can be moved or cancelled; cancelled records retain audit history.
+- Added hosted API routes: list schedules, schedule an approved job, reschedule an active schedule, and cancel an active schedule. Requests require timezone-aware future timestamps within 365 days; only workspace owners/admins may mutate schedules. All responses explicitly return `execution_enabled: false`.
+- Added eight API tests covering approval/private-only gating, timezone requirement, owner/admin authorization, reschedule/cancel lifecycle, and stale/cancelled conflict handling. Added migration contract tests for RLS, uniqueness, trigger guards, and no publisher activation.
+- Latest application/test head: `211242271bd449de1d84e5bf18e2f2168204e8c0`. UI/runtime workflow [#46269988418](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46269988418) completed SUCCESS; both `validate` and `render-integration` jobs passed, including Python regression tests, browser checks, production image build, and MP4 render/inspection.
+- Supabase isolated migration workflow [#46269936456](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46269936456) completed SUCCESS on migration-bearing head `9b6dc14c9217705102e301d86b850cf512b1c510`; the only subsequent application/test commit `21124227` corrected a Python test fixture and did not change migration SQL. Redundant exact-head Supabase workflow #46269988336 remained pending/in progress at reconciliation time.
+- This is schedule management, not scheduled publishing execution. No due-time worker, lease/claim/retry/idempotency pipeline, provider call, or schedule UI is enabled or implemented. Do not mark the end-to-end scheduled publishing feature complete.
+- No live Supabase mutation, worker activation, YouTube upload, merge, main-branch write, force-push, paid service, or Production deployment occurred.
