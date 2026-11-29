@@ -588,7 +588,7 @@ class SignedSessionTests(unittest.TestCase):
                 "workspace_id": admin_state["workspace_id"], "role": "owner"
             }]
             admin_type.return_value.upsert_connection.return_value = [{"connection_id": "33333333-3333-4333-8333-333333333333"}]
-            response = self.api.hosted_youtube_callback(code="google-code", state="raw-state")
+            response = self.api.hosted_youtube_callback(types.SimpleNamespace(headers={}), code="google-code", state="raw-state")
         self.assertEqual(response.status_code, 303)
         self.assertIn("youtube=connected", response.headers["location"])
         config.exchange_code.assert_called_once_with("google-code", "pkce-verifier")
@@ -616,7 +616,7 @@ class SignedSessionTests(unittest.TestCase):
                 "workspace_id": admin_state["workspace_id"], "role": "editor"
             }]
             with self.assertRaises(self.api.HTTPException) as raised:
-                self.api.hosted_youtube_callback(code="google-code", state="raw-state")
+                self.api.hosted_youtube_callback(types.SimpleNamespace(headers={}), code="google-code", state="raw-state")
         self.assertEqual(raised.exception.status_code, 403)
         config.exchange_code.assert_not_called()
         admin_type.return_value.upsert_connection.assert_not_called()
@@ -649,7 +649,7 @@ class SignedSessionTests(unittest.TestCase):
                 [{"workspace_id": admin_state["workspace_id"], "role": "editor"}],
             ]
             with self.assertRaises(self.api.HTTPException) as raised:
-                self.api.hosted_youtube_callback(code="google-code", state="raw-state")
+                self.api.hosted_youtube_callback(types.SimpleNamespace(headers={}), code="google-code", state="raw-state")
         self.assertEqual(raised.exception.status_code, 403)
         config.exchange_code.assert_called_once()
         admin_type.return_value.upsert_connection.assert_not_called()
@@ -659,7 +659,7 @@ class SignedSessionTests(unittest.TestCase):
         with patch.object(self.api, "SupabaseAdminRestClient") as admin_type:
             admin_type.return_value.consume_oauth_state.return_value = None
             with self.assertRaises(self.api.HTTPException) as raised:
-                self.api.hosted_youtube_callback(code="code", state="unknown")
+                self.api.hosted_youtube_callback(types.SimpleNamespace(headers={}), code="code", state="unknown")
         self.assertEqual(raised.exception.status_code, 400)
 
     def test_youtube_disconnect_revokes_provider_token_before_deleting_credential(self):
