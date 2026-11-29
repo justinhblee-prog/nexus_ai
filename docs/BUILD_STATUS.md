@@ -187,7 +187,7 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Exact PR head \`60156268157b99e57161117473cc164075e98d01\`:
   - UI/runtime workflow [#46301954330](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46301954330): **SUCCESS** — 484 Python regression tests, browser JavaScript syntax, Playwright browser interactions, Docker production runtime build, and existing real MP4 render/inspection.
   - Isolated Supabase workflow [#46301954301](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46301954301): **SUCCESS** — empty-database migration replay, PKCE concurrency, two-user workspace RLS isolation, scheduled-upload lifecycle/recovery, privileged ACL validation, and DB lint.
-- Important remaining integration gap: the platform adaptation module is implemented and unit-tested with mocked FFmpeg invocation, but it is not yet connected to the hosted render worker, job/asset review UI, or a persistent per-platform variant inventory. The current Docker MP4 integration test validates the existing master renderer, not a real multi-platform derivative render. Thirty-per-day throughput has not been benchmarked on the user's Windows/GPU machine.
+- Platform adaptation is now connected to the hosted render worker, tenant-scoped variant inventory, private preview API, and Studio/Review UI. The LinkedIn derivative has a real FFmpeg/ffprobe integration test; YouTube/TikTok worker paths have mocked worker-level coverage plus real FFmpeg profile tests. Thirty-per-day throughput has not been benchmarked on the user's Windows/GPU machine.
 - The current platform list is a provider capability catalogue, not a claim that every platform is connected or publish-ready. Instagram, Facebook, and LinkedIn are currently planning-only until their adapters and approvals are implemented.
 - No live Supabase migration/data/ACL/Auth mutation, worker activation, actual upload, Production deployment, merge, main-branch write, force-push, OAuth re-consent, or paid service was performed. PR #11 remains Draft/Open/Unmerged.
 
@@ -207,8 +207,8 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Remaining integration gaps:
   - only YouTube and TikTok currently have channel schema/adapter foundations; Instagram, Facebook, and LinkedIn remain unavailable for hosted job targeting until provider/channel support is implemented;
   - non-source target platforms require exactly one active connected channel; the explicitly selected source channel disambiguates multiple accounts on the source platform;
-  - Review can preview variants, but the existing parent-job approval lifecycle has not yet been made an atomic per-variant approval workflow, and variants are not independently publishable;
-  - localization/editorial transformation beyond aspect-ratio transcode and safe metadata packaging is pending;
+  - Review previously updated the parent job and variant rows in separate requests; a new database RPC now performs both updates atomically, with exact-head CI validation pending. Variants remain non-independently publishable;
+  - localized title/description metadata and local Ollama fallback are implemented; translated subtitles, voice tracks, and semantic video re-editing remain pending;
   - real Windows/GPU throughput for the 30/day hybrid target is not benchmarked.
 - The new migration has **not** been applied to live Supabase. Hosted workers remain disabled. No real upload, public publishing, OAuth re-consent, Production deployment, paid service, merge, main-branch write, force-push, or history rewrite occurred. PR #11 remains Draft/Open/Unmerged.
 
@@ -262,3 +262,13 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - UI/runtime workflow [#46305394104](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46305394104) **SUCCESS** on code head `6cb9074`: 509 Python regression tests, compile, browser JavaScript syntax, Playwright browser interactions, production Docker image, and 3 real FFmpeg media integration tests passed. The only subsequent change to reach `d6335bf` corrected SQL JSON fixture quoting in the isolated DB test script.
 - Supabase workflow [#46305586431](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46305586431) is running for exact head `d6335bf`. A prior attempt failed because JSON double quotes were stripped by the shell in the SQL test fixture; the fixture now uses `jsonb_build_object` and is being revalidated. Do not mark exact-head Supabase validation complete until it finishes.
 - No live Supabase migration, worker activation, public upload, publishing, Production deployment, paid service, merge, main write, force-push, or history rewrite. Vercel Preview remains blocked by the Free build-rate limit. PR #11 remains Draft/Open/Unmerged.
+
+
+### Atomic human-review state transition — 2026-11-30
+
+- Added `20261130040000_nexus_atomic_platform_variant_review.sql`.
+- New authenticated SECURITY DEFINER RPC locks the parent job row, verifies owner/admin membership, rejects invalid or stale review decisions, and updates the parent approval state plus all `review_pending` platform variants in one database transaction.
+- Approval and rejection API routes now call only this RPC through the verified user JWT. The former two-request parent update + service-role variant synchronization path has been removed.
+- Added API tests for approve/reject RPC routing, REST RPC allowlist coverage, SQL migration contract assertions, and a PostgreSQL integration test for atomic parent/variant approval plus cross-workspace denial.
+- Exact code/test head: `9c58ad79a4237c1febc8b6ee27d0ad092c09a950`. UI/runtime workflow [#46307151764](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307151764) and isolated Supabase workflow [#46307151749](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307151749) are running; do not mark this change verified until both pass.
+- No live migration, worker activation, actual upload, publishing, merge, main write, or paid service. PR #11 remains Draft/Open/Unmerged.
