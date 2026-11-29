@@ -22,7 +22,7 @@ class LocalOllamaTranslationTests(unittest.TestCase):
             target_locale="en-US",
             platform_id="youtube",
             env={
-                "NEXUS_OLLAMA_BASE_URL": "http://host.docker.internal:11434",
+                "NEXUS_OLLAMA_BASE_URL": "http://ollama:11434",
                 "NEXUS_OLLAMA_MODEL": "qwen2.5:7b",
                 "NEXUS_OLLAMA_TIMEOUT_SECONDS": "180",
             },
