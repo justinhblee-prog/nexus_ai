@@ -21,9 +21,13 @@ class LocalRuntimeComposeTests(unittest.TestCase):
         self.assertIn("host.docker.internal:11434", example)
         services = compose.split("services:", 1)[1]
         studio = services.split("  hosted-render-worker:", 1)[0]
+        benchmark = services.split("  local-benchmark:", 1)[1].split("  hosted-render-worker:", 1)[0]
         hosted_renderer = services.split("  hosted-render-worker:", 1)[1].split("  hosted-account-deletion-worker:", 1)[0]
         self.assertIn("gpus: all", studio)
         self.assertIn("gpus: all", hosted_renderer)
+        self.assertIn("profiles: [\"benchmark\"]", benchmark)
+        self.assertIn("entrypoint: [\"python\", \"scripts/benchmark_nexus_daily_batch.py\"]", benchmark)
+        self.assertIn("NEXUS_ALLOW_PAID_AI: \"false\"", benchmark)
         self.assertIn("NEXUS_ALLOW_PAID_AI=false", example)
 
 
