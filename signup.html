@@ -75,6 +75,36 @@
     @media(max-width:900px){.studio-shell{grid-template-columns:1fr}.studio-sidebar{position:relative;top:auto;padding:10px}.studio-brand{display:none}.studio-navigation{display:flex;overflow-x:auto}.studio-navigation button{width:auto;flex:0 0 auto}}
     @media(max-width:760px){body[data-authenticated="true"]{padding:12px}.session{grid-template-columns:1fr}.appearance-controls{grid-template-columns:1fr 110px}.studio-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 
+  
+/* NEXUS 2026 account experience: editorial split-screen, quiet depth, clear trust cues */
+body{background:radial-gradient(ellipse at 8% 8%,#16315c 0,transparent 38%),radial-gradient(ellipse at 88% 90%,#0d3b3a 0,transparent 34%),#050811;place-items:center;padding:clamp(14px,3vw,42px)}
+.shell{width:min(100%,1280px);grid-template-columns:minmax(0,1.18fr) minmax(390px,.82fr);gap:clamp(16px,2.4vw,30px);align-items:stretch}
+.intro,.panel{border:1px solid #263550;border-radius:26px;background:linear-gradient(155deg,#101a2b 0%,#0a101d 72%);box-shadow:0 32px 90px #0007}
+.intro{position:relative;overflow:hidden;min-height:690px;padding:clamp(28px,5vw,64px);display:flex;flex-direction:column;justify-content:space-between}
+.intro:before{content:"";position:absolute;width:480px;height:480px;right:-110px;top:90px;border-radius:50%;background:radial-gradient(circle,#3478ff44 0%,#1a4b8a18 42%,transparent 70%);pointer-events:none}
+.intro:after{content:"";position:absolute;inset:auto 0 0;height:42%;background:linear-gradient(0deg,#07101e,transparent);pointer-events:none}
+.intro>*{position:relative;z-index:1}
+.brand{font-size:12px;letter-spacing:.2em}.mark{width:44px;height:44px;border-radius:14px;box-shadow:0 10px 28px #2563eb55}
+h1{font-size:clamp(42px,5.3vw,68px);line-height:1.04;letter-spacing:-.065em;margin:clamp(56px,8vh,100px) 0 20px;max-width:700px}
+.intro>p{font-size:15px;line-height:1.85;max-width:560px;color:#a9bad2}
+.features{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:38px}
+.feature{border:1px solid #2a3c59;border-radius:15px;padding:16px 17px;background:#0a1423cc;backdrop-filter:blur(10px)}
+.feature b{font-size:13px}.feature span{font-size:12px;line-height:1.6}
+.panel{align-self:center;padding:clamp(26px,3.3vw,42px);max-width:540px;width:100%;justify-self:end}
+.eyebrow{color:#83b3ff;letter-spacing:.2em}.panel h2{font-size:29px;letter-spacing:-.045em;margin:12px 0 8px}.panel>p{font-size:13px;line-height:1.7}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px;border:1px solid #26344d;border-radius:14px;background:#070d18;margin:25px 0 22px}
+.tabs button{border:0;border-radius:10px;padding:11px 12px;background:transparent;color:#93a4bd;font-weight:700;cursor:pointer}
+.tabs button[aria-selected="true"]{background:linear-gradient(135deg,#2867da,#3c85ff);color:white;box-shadow:0 8px 22px #1c5bd044}
+#signup-form,#login-form,#password-form{display:grid;gap:9px}
+label{font-size:12px;color:#c5d1e2;font-weight:650;margin-top:7px}
+input{width:100%;min-height:48px;padding:0 14px;border:1px solid #2b3b55;border-radius:12px;background:#070d18;color:#f4f7fb;font:inherit;outline:none;transition:border-color .16s,box-shadow .16s}
+input:focus{border-color:#5b9aff;box-shadow:0 0 0 3px #4d8dff22}
+button.primary,form .primary{min-height:50px;margin-top:12px;border:0;border-radius:13px;background:linear-gradient(110deg,#2868df,#4b8fff);color:#fff;font-weight:800;font-size:14px;box-shadow:0 12px 28px #2563eb35}
+button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;background:#101a2b;color:#c5d1e2}
+.message{margin-top:16px;border-radius:12px;padding:11px 13px;font-size:12px}
+@media(max-width:900px){.shell{grid-template-columns:1fr;max-width:620px}.intro{min-height:auto;padding:28px}.intro h1{margin:46px 0 14px;font-size:42px}.features{margin-top:24px}.panel{justify-self:stretch;max-width:none}}
+@media(max-width:520px){body{padding:12px}.intro,.panel{border-radius:19px}.intro{padding:24px}.intro h1{font-size:36px}.features{grid-template-columns:1fr 1fr;gap:8px}.feature{padding:12px}.panel{padding:23px}.panel h2{font-size:25px}}
+
   </style>
 </head>
 <body>
