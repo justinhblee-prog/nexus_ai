@@ -4,7 +4,7 @@ Last reconciled: 2026-11-29 (UTC)
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
 Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/11)
-Current source head at reconciliation: `b67ab589fe6a8e648eabb449d0409725fc5ed3de`
+Functional source commit at reconciliation: `482655ef37fdeccc5ae662a8837cba4fb34b500f`
 Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050cc10ccd4`)
 
 > This ledger supersedes earlier status snapshots. Do not infer current status from historical entries in older handover documents. Follow `DEVELOPMENT_OPERATING_PROCESS.md` before changing code, data, deployments, or task status.
@@ -22,21 +22,21 @@ Base: `integration/nexus-full-stack-20261127` (`be7c1c5913c74e0412dd1392bcd0c050
 
 ## 2. Exact source, CI, and deployment evidence
 
-- PR #11: Draft / Open / Unmerged; current functional source head `b67ab589fe6a8e648eabb449d0409725fc5ed3de`.
-- UI/runtime workflow [#46248446926](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46248446926): **success** on the exact head. Validate and render-integration jobs both passed:
-  - 422 Python regression tests.
+- PR #11: Draft / Open / Unmerged; current functional source commit `482655ef37fdeccc5ae662a8837cba4fb34b500f`.
+- UI/runtime workflow [#46249385112](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46249385112): **success** on the exact functional source commit. Validate and render-integration jobs both passed:
+  - 423 Python regression tests.
   - Google Auth / Google API runtime dependency import smoke, Python 3.12, Docker Compose validation, Python compilation, and browser JS syntax.
-  - Playwright passed all eight workspace views, account inventory partial-failure isolation, preference persistence, Shorts job creation, topic queue persistence, human approve/reject, Analytics refresh success/failure recovery, four layouts, mobile no-overflow, compact mobile navigation, and scroll-to-top.
-  - Eight desktop workspace screenshots and one mobile Dashboard screenshot captured.
+  - Playwright passed all eight workspace views, account inventory partial-failure isolation, workspace preference persistence, Shorts job creation, Discovery topic persistence, Human Review approve/reject, Analytics refresh success/failure recovery, four layout themes, desktop/mobile widths, all eight mobile navigation links visible, compact mobile header, and scroll-to-top.
+  - Eight desktop view screenshots and one mobile Dashboard screenshot captured and visually inspected. The mobile menu now presents all eight links in a readable 4×2 grid.
   - Production runtime image built; offline vertical MP4 render and ffprobe inspection passed.
-- Supabase migration workflow [#46248446923](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46248446923): **success** on the exact head; all 27 repository migrations replayed in an isolated empty local database; privileged ACL assertions and schema lint passed. This did not change live Supabase.
-- Screenshot artifact: `nexus-workspace-ui-screenshots`, GitHub Actions artifact ID `15304569369`, generated for exact head `b67ab589...`, expires 2026-12-06. The archive was downloaded and visually inspected. It is fixture-driven CI output, not a hosted/live account screenshot.
-- The test harness itself had two false-positive/false-negative defects: Playwright `Request.method` was compared as a property rather than called as `Request.method()`, and Node-side counters were read from browser `page.waitForFunction`. Both were corrected. The exact-head run above now verifies preference writes, job/topic POSTs, and review approve/reject responses.
-- The responsive UI inspection exposed missing CSS for the four layout-choice cards and a wrapping mobile brand/navigation header. The CSS and explicit desktop/mobile assertions were added; exact-head Playwright passed.
-- Vercel READY Preview deployment `dpl_FtR8M9jdMEELmX8aXzuEBaPhhPYk` is for commit `d360c3f9d8cb26dc10184e82043062abb2081714`, not the latest source head. The stable alias is associated with that older deployment.
-- Preview deployment for the latest source remains blocked by Vercel Free daily quota (HTTP 402 `api-deployments-free-per-day`). Keep the Free plan; do not retry via paid upgrade or switch to Production.
-- The previous deployed app emitted `ModuleNotFoundError: No module named 'google'` on the Analytics route. Source and dependency manifest now include `google-auth`, `google-auth-oauthlib`, and `google-api-python-client`; CI import smoke passed. Real authenticated Analytics refresh on the latest hosted Preview is still unverified.
-- The earlier CI failures were test-harness issues, not a failure of the app runtime: the incorrect request-method comparisons prevented the mocked API fixtures from recording requests; the page-context wait then failed on a Node-side counter. The current exact-head run passes after both fixes.
+- Worker lifecycle integration test `tests/test_hosted_pipeline_e2e.py` was added and is included in the 423 passing tests. It drives a fake admin through queued → render/QA → private storage/asset → review_pending → explicit human approval → refresh-token exchange → private upload → published, and confirms the upload worker does not claim the job before approval. This is mocked integration, not a live YouTube upload.
+- Screenshot artifact: `nexus-workspace-ui-screenshots`, GitHub Actions artifact ID `15304314616`, generated for exact commit `482655ef...`, expires 2026-12-06. Screenshots use fixture-driven local static preview; they are not the user's hosted Preview or real provider data.
+- Visual review found and fixed layout defects: missing styles for A/B/C/D layout cards, duplicate layout selector in Settings, mobile brand wrapping, and mobile navigation clipping. Current screenshots show styled layout cards, one-line brand, all eight mobile links visible, and no horizontal overflow.
+- The Playwright harness had defects that previously hid API interaction coverage: `Request.method` was compared as a property rather than called as `Request.method()`, and Node-side counters were read through browser `page.waitForFunction`. Both were corrected. The review fixture also now refreshes its mocked jobs before testing approve/reject.
+- The latest Supabase migration workflow for this commit was cancelled by GitHub Actions concurrency before producing a result. The immediately preceding functional baseline [#46248446923](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46248446923) passed all 27 migrations, privileged ACL assertions, and schema lint; no migration files changed between that baseline and this commit. A fresh exact-head migration run is required after the documentation reconciliation commit.
+- Vercel READY Preview deployment `dpl_FtR8M9jdMEELmX8aXzuEBaPhhPYk` is for commit `d360c3f9d8cb26dc10184e82043062abb2081714`, not the latest source. The latest Preview deployment request remains blocked by Vercel Free daily quota (HTTP 402 `api-deployments-free-per-day`). Do not upgrade or pay to bypass; do not deploy to Production.
+- The previous deployed Analytics route emitted `ModuleNotFoundError: No module named 'google'`. Source/dependency manifests now include `google-auth`, `google-auth-oauthlib`, and `google-api-python-client`; exact-source CI import smoke passed. Real authenticated Analytics refresh on the latest hosted Preview remains unverified because that source is not deployed.
+- The latest Playwright run uses mocked auth/provider/data. It does not prove real Google consent, actual user data, or the user's current hosted browser.
 
 ## 3. Live Supabase snapshot — read-only
 
@@ -76,7 +76,7 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | ID | Area | Status | Evidence / acceptance still required |
 |---|---|---|---|
 | GOV-001 | Development guardrails and PR safety | VERIFIED | Governance guard passed on exact head; keep all PRs Draft/Open/Unmerged |
-| CI-001 | Python, browser, Docker, MP4 and migration CI | VERIFIED | Exact-head runs #46248446926 and #46248446923 passed |
+| CI-001 | Python, browser, Docker and MP4 CI | VERIFIED | Exact-head UI/runtime run #46249385112 passed; fresh exact-head migration run is pending after documentation reconciliation |
 | AUTH-001 | Signup/login/session/workspace bootstrap | IMPLEMENTED_UNVERIFIED | Hosted auth code and real user/workspace rows exist; full user-visible session and recovery path needs Preview acceptance |
 | OAUTH-001 | Google OAuth, channel persistence and token refresh | IMPLEMENTED_UNVERIFIED | One real connection/channel/credential and required Analytics scopes exist; post-fix refresh/revoke round-trip not yet verified |
 | OAUTH-002 | PKCE verifier retention cleanup | BLOCKED | 7 consumed rows retain verifier; needs local Supabase CLI-generated migration, concurrency test, and separate live migration approval |
@@ -87,9 +87,10 @@ Statuses use only: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTE
 | TEST-001 | Playwright hosted-flow fixture correctness | VERIFIED | Exact-head #46248446926 passes API request-method, preferences, create/topic, and approve/reject response assertions after correcting Playwright method/context misuse |
 | PREF-001 | Workspace appearance preferences | IMPLEMENTED_UNVERIFIED | Preference API/migration and tests pass; one live preference row exists; cross-device user acceptance not observed |
 | DISC-001 | Trend discovery and saved-topic queue | IMPLEMENTED_UNVERIFIED | API/store/worker code exists; live signals, scans and saved topics are all 0; trend worker is disabled |
-| PIPE-001 | Create → render → QA pipeline | IMPLEMENTED_UNVERIFIED | One live job is queued but has no rendered asset; hosted render worker is disabled |
-| REV-001 | Human review/approve/reject/audit | IMPLEMENTED_UNVERIFIED | API/UI and migration tests pass; no live job events or rendered review item exists |
-| PUB-001 | Approved private YouTube upload | IMPLEMENTED_UNVERIFIED | Private-only worker and ambiguity quarantine code/tests exist; worker disabled, no provider video ID, no approved live upload E2E |
+| PIPE-001 | Create → render → QA pipeline | IMPLEMENTED_UNVERIFIED | Mocked worker lifecycle E2E passes in #46249385112; one live job is still queued without an asset and hosted render worker is disabled |
+| PIPE-E2E-001 | Render → human approval → private upload worker lifecycle | VERIFIED | Exact-head #46249385112 passes mocked stateful lifecycle; upload worker is not eligible before explicit approval and final visibility remains private |
+| REV-001 | Human review/approve/reject/audit | IMPLEMENTED_UNVERIFIED | UI approve/reject and worker lifecycle are fixture-tested in #46249385112; no live rendered review item or job event exists |
+| PUB-001 | Approved private YouTube upload | IMPLEMENTED_UNVERIFIED | Mocked end-to-end private upload and ambiguity quarantine tests pass in #46249385112; worker disabled, no provider video ID or live upload |
 | PUB-002 | Scheduled publishing | NOT_STARTED | UI explicitly labels scheduled posting as pending; scheduling API/queue/provider lifecycle not implemented |
 | ANA-001 | Real YouTube Analytics | IMPLEMENTED_UNVERIFIED | Scope and refresh credential exist; Google package omission fixed in source/Preview dependency manifest; authenticated real refresh and metric persistence still pending |
 | OPS-001 | Worker health, retries, observability and recovery | IMPLEMENTED_UNVERIFIED | Operational UI/API foundations exist; live workers are disabled and runtime end-to-end behavior is not verified |
