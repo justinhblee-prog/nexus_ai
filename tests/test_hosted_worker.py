@@ -45,6 +45,36 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertTrue(finish_kwargs["output_storage_key"].startswith(JOB["workspace_id"] + "/"))
         self.assertEqual(finish_kwargs["title"], "Generated title")
 
+    def test_ambiguous_finish_response_preserves_media_and_asset(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.return_value = [{"asset_id": "asset-1"}]
+
+        def commit_then_lose_response(*args, **kwargs):
+            # Simulate the database committing review_pending before the HTTP
+            # response is lost in transit.
+            admin.committed_output_key = kwargs["output_storage_key"]
+            raise TimeoutError("response lost after commit")
+
+        admin.finish_shorts_job.side_effect = commit_then_lose_response
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Generated title", "Generated script"))
+        validator = Mock(return_value={"ok": True, "errors": []})
+        try:
+            processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+
+        self.assertTrue(processed)
+        self.assertTrue(admin.committed_output_key.startswith(JOB["workspace_id"] + "/"))
+        admin.delete_asset.assert_not_called()
+        admin.delete_storage_object.assert_not_called()
+        self.assertEqual(admin.finish_shorts_job.call_count, 1)
+
     def test_no_available_jobs_does_not_start_renderer(self):
         admin = Mock()
         admin.claim_next_shorts_job.return_value = None
