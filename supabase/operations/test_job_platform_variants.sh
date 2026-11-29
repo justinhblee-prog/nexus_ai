@@ -77,6 +77,62 @@ locale_count="$("${psql_base[@]}" --command "
 ")"
 test "$locale_count" = "1"
 
+
+# Put both derivatives into review_pending with private asset references, then
+# verify one authenticated RPC updates the parent job and every variant atomically.
+"\${psql_base[@]}" --command "
+  INSERT INTO public.shorts_assets (
+    workspace_id, created_by, asset_kind, storage_key, media_type, size_bytes, checksum_sha256
+  )
+  SELECT workspace_id, '$user_a', 'rendered_video',
+         workspace_id || '/' || job_id || '/' || platform_id || '.mp4',
+         'video/mp4', 2048, repeat('a', 64)
+    FROM public.shorts_job_platform_variants
+   WHERE workspace_id = '$workspace_a' AND job_id = '$job_id';
+  UPDATE public.shorts_job_platform_variants AS v
+     SET status = 'review_pending',
+         asset_id = a.asset_id,
+         storage_key = a.storage_key
+    FROM public.shorts_assets AS a
+   WHERE v.workspace_id = '$workspace_a' AND v.job_id = '$job_id'
+     AND a.workspace_id = v.workspace_id
+     AND a.storage_key = v.workspace_id || '/' || v.job_id || '/' || v.platform_id || '.mp4';
+  UPDATE public.shorts_jobs
+     SET stage = 'review_pending'
+   WHERE workspace_id = '$workspace_a' AND job_id = '$job_id';
+"
+reviewed_variant_count="$(psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\\"sub\\":\\"$user_a\\",\\"role\\":\\"authenticated\\"}';
+  SELECT public.review_hosted_shorts_job('$job_id', 'approve')->>'variant_count';
+  COMMIT;
+")"
+test "$reviewed_variant_count" = "2"
+approved_parent_count="$("\${psql_base[@]}" --command "
+  SELECT count(*) FROM public.shorts_jobs
+   WHERE workspace_id = '$workspace_a' AND job_id = '$job_id'
+     AND approval_status = 'approved' AND approved_by = '$user_a';
+")"
+approved_variant_count="$("\${psql_base[@]}" --command "
+  SELECT count(*) FROM public.shorts_job_platform_variants
+   WHERE workspace_id = '$workspace_a' AND job_id = '$job_id'
+     AND status = 'approved';
+")"
+test "$approved_parent_count" = "1"
+test "$approved_variant_count" = "2"
+
+if "\${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\\"sub\\":\\"$user_b\\",\\"role\\":\\"authenticated\\"}';
+  SELECT public.review_hosted_shorts_job('$job_id', 'reject');
+  COMMIT;
+" >/dev/null 2>&1; then
+  echo "A user outside the workspace must not review another tenant's job." >&2
+  exit 1
+fi
+
 foreign_variant_count="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
