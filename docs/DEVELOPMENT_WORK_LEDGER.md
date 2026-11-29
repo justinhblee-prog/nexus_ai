@@ -3,7 +3,7 @@
 Last reconciled: 2026-11-30 15:30 KST — latest security fixes and exact-head CI
 Repository: `justinhblee-prog/nexus_ai`
 Active implementation branch: `feat/nexus-user-onboarding-web-oauth-20261127`
-Latest fully validated application/test head: `1010b53381e2e6c68ca02b2b1a3c82dd56cda649`; UI/runtime #46292839934 and isolated Supabase #46292839965 passed.
+Latest fully validated application/test head: `1010b53381e2e6c68ca02b2b1a3c82dd56cda649`; UI/runtime #46292839934 and isolated Supabase #46292839965 passed. Current PR head `f5118d76878d549173a7a4b0ecc7b3126e56ba53` contains docs-only reconciliation.
 
 ## Latest update — 2026-11-30 (security review closure and TikTok account-deletion safeguard)
 
