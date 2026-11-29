@@ -177,6 +177,11 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('data-studio-section="publishing"', self.html)
         self.assertIn('Settings의 계정 및 채널 관리', self.html)
 
+    def test_authenticated_appearance_cache_is_scoped_to_active_workspace(self):
+        self.assertIn('activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout"', self.html)
+        self.assertIn('activeWorkspaceId ? "nexus-accent:" + activeWorkspaceId : "nexus-accent"', self.html)
+        self.assertIn('localStorage.setItem("nexus-layout:" + activeWorkspaceId', self.html)
+
     def test_account_management_appearance_uses_workspace_server_preferences(self):
         self.assertIn("async function loadStudioAppearancePreferences()", self.html)
         self.assertIn("async function persistStudioAppearancePreferences()", self.html)
