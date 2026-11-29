@@ -567,7 +567,7 @@ $('production-plan-form').onsubmit=async e=>{
 
 $('production-auto-submit').onclick=async()=>{
  const platformIds=[...new Set($('production-platforms').value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean))];
- const share=Number($('production-share').value)/100;
+ const shareRaw=$('production-share').value.trim();const share=shareRaw?Number(shareRaw)/100:null;
  if(platformIds.length<2){say('하이브리드 자동 배치는 준비된 플랫폼을 2개 이상 선택해야 합니다.',true);return}
  const button=$('production-auto-submit'),result=$('production-plan-result');
  button.disabled=true;button.textContent='로컬 AI 생성 중…';
