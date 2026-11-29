@@ -70,7 +70,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
                 topic=f"Unique production topic {index}",
                 platform_ids=["youtube", "tiktok"],
             )
-            for index in range(15)
+            for index in range(21)
         ]
         values = {
             "idempotency_key": "daily-batch-20261130",
@@ -91,8 +91,8 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
         expected = {
             "batch_id": "55555555-5555-4555-8555-555555555555",
-            "job_ids": [f"{index:08d}-5555-4555-8555-555555555555" for index in range(15)],
-            "job_count": 15,
+            "job_ids": [f"{index:08d}-5555-4555-8555-555555555555" for index in range(21)],
+            "job_count": 21,
             "variant_count": 30,
             "status": "queued_for_render",
             "idempotent_replay": False,
@@ -105,15 +105,15 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(result["execution_status"], "queued_for_render")
         self.assertEqual(result["publishing_status"], "requires_human_approval")
         self.assertEqual(result["plan"]["daily_target"], 30)
-        self.assertEqual(result["plan"]["original_content_count"], 15)
-        self.assertEqual(result["plan"]["adapted_variant_count"], 15)
+        self.assertEqual(result["plan"]["original_content_count"], 21)
+        self.assertEqual(result["plan"]["adapted_variant_count"], 9)
         self.assertEqual(result["plan"]["site_targets"], {"youtube": 15, "tiktok": 15})
         client.rpc.assert_called_once()
         name, payload = client.rpc.call_args.args
         self.assertEqual(name, "create_hosted_shorts_job_batch")
         self.assertEqual(payload["p_workspace_id"], WORKSPACE_ID)
         self.assertEqual(payload["p_idempotency_key"], "daily-batch-20261130")
-        self.assertEqual(len(payload["p_jobs"]), 15)
+        self.assertEqual(len(payload["p_jobs"]), 21)
         self.assertEqual(sum(len(item["platform_ids"]) for item in payload["p_jobs"]), 30)
         self.assertEqual(payload["p_plan"]["site_targets"], {"youtube": 15, "tiktok": 15})
         client.insert.assert_not_called()
@@ -207,7 +207,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             result = self.api.hosted_create_production_batch(
                 WORKSPACE_ID, self.build_request(), self.request()
             )
-        self.assertEqual(result["batch"]["job_count"], 15)
+        self.assertEqual(result["batch"]["job_count"], 21)
         client.rpc.assert_called_once()
 
     def test_rejects_multiple_active_channels_for_a_non_source_target(self):
@@ -254,7 +254,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             for index in range(15)
         ]
         expected = {
-            "batch": {"batch_id": "66666666-6666-4666-8666-666666666666", "job_count": 15, "variant_count": 30},
+            "batch": {"batch_id": "66666666-6666-4666-8666-666666666666", "job_count": 21, "variant_count": 30},
             "plan": {"daily_target": 30},
             "execution_status": "queued_for_render",
             "publishing_status": "requires_human_approval",
@@ -273,13 +273,13 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(result["batch"]["job_count"], 15)
         self.assertEqual(result["generation"]["provider"], "local_ollama")
         self.assertEqual(result["generation"]["source"], "public_trend_signals")
-        self.assertEqual(result["generation"]["master_items"], 15)
+        self.assertEqual(result["generation"]["master_items"], 21)
         generator.assert_called_once()
-        self.assertEqual(generator.call_args.kwargs["count"], 15)
+        self.assertEqual(generator.call_args.kwargs["count"], 21)
         self.assertEqual(generator.call_args.kwargs["language"], "ko-KR")
         enqueue.assert_called_once()
         batch_req = enqueue.call_args.args[1]
-        self.assertEqual(len(batch_req.jobs), 15)
+        self.assertEqual(len(batch_req.jobs), 21)
         self.assertEqual(sum(len(job.platform_ids) for job in batch_req.jobs), 30)
         self.assertTrue(all(str(job.channel_id) == YOUTUBE_CHANNEL for job in batch_req.jobs))
         self.assertIn("https://nexus.example.com", self.api.ALLOWED_UI_ORIGINS)
