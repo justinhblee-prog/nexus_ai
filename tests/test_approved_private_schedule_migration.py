@@ -44,6 +44,9 @@ class ApprovedPrivateScheduleMigrationTests(unittest.TestCase):
         self.assertIn("not exists (", worker_migration)
         self.assertIn("from public.shorts_job_schedules as s", worker_migration)
         self.assertIn("execution_status='claimed'", worker_migration)
+        self.assertIn("execution_status in ('pending', 'claimed')", worker_migration)
+        self.assertIn("old.execution_status not in ('pending','failed')", worker_migration)
+        self.assertIn("new.stage = 'published' then 'completed'", worker_migration)
         self.assertIn("when new.stage = 'published' then 'completed'", worker_migration)
         self.assertIn("when new.stage = 'failed' then 'failed'", worker_migration)
 
