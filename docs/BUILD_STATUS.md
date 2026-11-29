@@ -4,7 +4,7 @@ Last reconciled: 2026-11-30 — latest security fixes and exact-head CI
 
 ## Latest update — 2026-11-30 (security review closure and TikTok account-deletion safeguard)
 
-- Exact validated application/test head: `1010b53381e2e6c68ca02b2b1a3c82dd56cda649`.
+- Exact validated application/test head: `1010b53381e2e6c68ca02b2b1a3c82dd56cda649`; current PR head `f5118d76878d549173a7a4b0ecc7b3126e56ba53` adds documentation-only reconciliation.
 - UI/runtime workflow [#46292839934](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46292839934): **SUCCESS** — 467 Python regression tests, browser JavaScript validation, Playwright desktop/mobile checks (four visual themes and independent A/B/C/D layouts), Docker production runtime image, and real MP4 render/inspection.
 - Isolated Supabase workflow [#46292839965](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46292839965): **SUCCESS** — full empty-database migration replay; PostgreSQL 17.11 assertion (`server_version_num=170011`); two-session PKCE consumption (exactly one caller receives the verifier and persisted value is cleared); two-user tenant RLS; scheduled-upload due-time/concurrency/cancellation/quarantine/provider-ID recovery; privileged ACL assertions; and DB lint.
 - Closed the outstanding PR #11 PKCE verifier-retention review thread after confirming the row-lock/consume/clear transaction and the exact PostgreSQL 17.11 concurrency test. Seven legacy consumed PKCE rows remain in live Supabase because the cleanup migration has not been applied there.
