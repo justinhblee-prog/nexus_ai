@@ -99,6 +99,10 @@ class TikTokInboxUploadTests(unittest.TestCase):
             )
         self.init.assert_not_called()
 
+    def test_maximum_video_size_matches_tiktok_provider_limit(self):
+        from tiktok_inbox_upload import MAX_VIDEO_BYTES
+        self.assertEqual(MAX_VIDEO_BYTES, 4 * 1024 * 1024 * 1024)
+
     def test_empty_token_or_missing_file_is_rejected(self):
         with self.assertRaisesRegex(TikTokPublishError, "access token"):
             upload_video_to_inbox("", str(self.video), granted_scopes=["video.upload"])
