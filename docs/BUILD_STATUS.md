@@ -281,3 +281,12 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Isolated Supabase [#46307364300](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307364300): **SUCCESS** — full empty-database migration replay, PKCE concurrency, two-user RLS, platform variant RPC and direct-write denial, atomic parent/variant approval and tenant denial, scheduled-upload recovery, privileged ACL validation, and DB lint passed.
 - This verifies the atomic review RPC in an isolated database only. The new migration remains unapplied to live Supabase. Worker activation, actual upload/publishing, and Production deployment remain disabled.
 - PR #11 remains Draft/Open/Unmerged. No paid services or main-branch writes were used.
+
+
+### Queue lease test stability and latest exact-head verification — 2026-11-30
+
+- Test-only fix: changed the queue retry test's deliberately short 1-second lease to 60 seconds while retaining explicit expiry by setting the first lease deadline to zero. This removes scheduler/timing dependence without weakening stale-lease ownership checks.
+- Latest code/test head: `1425d88448f4ac4d56f057e6b3e747db4ed84870`.
+- UI/runtime [#46307900077](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307900077): **SUCCESS** — 512 Python regression tests, browser interactions, Docker image build, and real MP4 render/inspection passed.
+- Isolated Supabase [#46307899994](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46307899994): **SUCCESS** — migration replay, PKCE concurrency, workspace RLS, platform variant inventory/RLS, atomic review RPC, scheduled-upload recovery, privileged ACL validation, and DB lint passed.
+- No live database migration, worker activation, actual upload/publishing, Production deployment, paid service, merge, or main write. PR #11 remains Draft/Open/Unmerged.
