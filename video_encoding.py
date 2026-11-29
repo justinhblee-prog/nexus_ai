@@ -10,7 +10,11 @@ _ALLOWED = {"auto", "libx264", "h264_nvenc"}
 def _available_encoders(ffmpeg_binary=None, runner=subprocess.run):
     binary = ffmpeg_binary or shutil.which("ffmpeg")
     if not binary:
-        return set()
+        try:
+            import imageio_ffmpeg
+            binary = imageio_ffmpeg.get_ffmpeg_exe()
+        except (ImportError, OSError, RuntimeError):
+            return set()
     try:
         result = runner(
             [binary, "-hide_banner", "-encoders"],
