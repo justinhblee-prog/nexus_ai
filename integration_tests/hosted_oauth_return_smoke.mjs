@@ -430,6 +430,18 @@ try {
   if (mobileWidth.brandHeight > 26 || mobileWidth.layoutPickerColumns !== 1) {
     throw new Error("NEXUS mobile navigation or layout picker is not compact and readable: " + JSON.stringify(mobileWidth));
   }
+  await page.locator('[data-view="operations"]').click();
+  const mobileOperations = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+    columns: getComputedStyle(document.querySelector("#view-operations .two")).gridTemplateColumns.split(" ").length,
+    workerStatusWidth: document.querySelector("#worker-status")?.getBoundingClientRect().width || 0
+  }));
+  if (mobileOperations.document > mobileOperations.viewport + 2 ||
+      mobileOperations.columns !== 1 || mobileOperations.workerStatusWidth <= 0) {
+    throw new Error("Operations worker status does not fit the mobile workspace: " + JSON.stringify(mobileOperations));
+  }
+  await page.screenshot({ path: "artifacts/nexus-operations-mobile.png", fullPage: true });
   await page.locator('[data-view="dashboard"]').click();
   await page.screenshot({ path: "artifacts/nexus-dashboard-mobile.png", fullPage: true });
   await page.setViewportSize({ width: 1365, height: 900 });
@@ -491,6 +503,7 @@ try {
     workerStatusHonestUnknown: "passed",
     desktopViewScreenshots: 8,
     mobileDashboardScreenshot: "captured",
+    mobileOperationsWorkerStatus: "passed",
     navigationScrollToTop: "passed",
     fourLayoutThemesAndMobileWidth: "passed",
     explicitAnalyticsRefresh: "passed",
