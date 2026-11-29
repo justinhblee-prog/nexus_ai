@@ -105,6 +105,9 @@ HOSTED_UI_ORIGINS = {
     for item in os.getenv("NEXUS_CORS_ALLOWED_ORIGINS", "").split(",")
     if item.strip()
 }
+configured_hosted_app_origin = os.getenv("NEXUS_HOSTED_APP_URL", "").strip().rstrip("/")
+if configured_hosted_app_origin.startswith("https://"):
+    HOSTED_UI_ORIGINS.add(configured_hosted_app_origin)
 ALLOWED_UI_ORIGINS = LOCAL_UI_ORIGINS | HOSTED_UI_ORIGINS
 app.add_middleware(
     CORSMiddleware,
@@ -308,6 +311,19 @@ class HostedProductionBatchReq(BaseModel):
     minimum_per_platform: int = Field(default=5, ge=1, le=100)
     original_share: float = Field(default=0.5, gt=0, lt=1)
     jobs: list[HostedProductionBatchJobReq] = Field(min_length=1, max_length=100)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedProductionAutoBatchReq(BaseModel):
+    idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
+    platform_ids: list[str] = Field(min_length=2, max_length=5)
+    total_target: int = Field(default=30, ge=2, le=200)
+    minimum_per_platform: int = Field(default=5, ge=1, le=100)
+    original_share: float = Field(default=0.5, gt=0, lt=1)
+    source_channel_id: UUID | None = None
+    source_locale: str = Field(default="ko-KR", pattern="^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 
     class Config:
         extra = "forbid"
@@ -1524,6 +1540,15 @@ def hosted_create_production_batch(
             str(item["channel_id"]): item
             for item in channels if item.get("channel_id") and item.get("platform")
         }
+        channels_by_platform = {}
+        for channel_item in active_channels.values():
+            channels_by_platform.setdefault(channel_item["platform"], []).append(channel_item)
+        for platform_id in req.platform_ids:
+            if len(channels_by_platform.get(platform_id, [])) != 1:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Exactly one active target channel is required for {platform_id}",
+                )
         actual_site_targets = {pid: 0 for pid in req.platform_ids}
         seen_topics = set()
         rpc_jobs = []
@@ -1543,8 +1568,6 @@ def hosted_create_production_batch(
             channel = active_channels.get(channel_id)
             if not channel:
                 raise HTTPException(status_code=422, detail="Every job must use an active channel in this workspace")
-            if channel["platform"] not in selected:
-                raise HTTPException(status_code=422, detail="Source channel platform must be included in the job targets")
             locales = item.platform_locales or {}
             for platform_id, locale in locales.items():
                 if platform_id not in selected:
@@ -1588,6 +1611,180 @@ def hosted_create_production_batch(
         }
     except HTTPException:
         raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/production-batches/auto")
+def hosted_generate_production_batch(
+    workspace_id: str, req: HostedProductionAutoBatchReq, request: Request
+):
+    """Generate original scripts locally from trend seeds and atomically enqueue platform variants."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        role = _require_workspace_member(client, workspace_id, user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor permission required")
+        if len(set(req.platform_ids)) != len(req.platform_ids):
+            raise HTTPException(status_code=422, detail="platform_ids must be unique")
+        catalog = {item["id"]: item for item in get_social_platform_catalog()}
+        unknown = sorted(set(req.platform_ids) - set(catalog))
+        if unknown:
+            raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
+        unready = sorted(pid for pid in req.platform_ids if not catalog[pid]["adapter_ready"])
+        if unready:
+            raise HTTPException(status_code=422, detail="Platform adapters are not ready: " + ", ".join(unready))
+
+        existing = client.select("shorts_production_batches", {
+            "select": "batch_id,job_ids,job_count,variant_count,status,plan",
+            "workspace_id": f"eq.{workspace_id}",
+            "created_by": f"eq.{user['user_id']}",
+            "idempotency_key": f"eq.{req.idempotency_key}",
+            "limit": "1",
+        }) or []
+        if existing:
+            saved = existing[0]
+            return {
+                "batch": {
+                    "batch_id": saved["batch_id"],
+                    "job_ids": saved.get("job_ids") or [],
+                    "job_count": saved.get("job_count") or 0,
+                    "variant_count": saved.get("variant_count") or 0,
+                    "status": saved.get("status") or "queued_for_render",
+                    "idempotent_replay": True,
+                },
+                "plan": saved.get("plan") or {},
+                "execution_status": saved.get("status") or "queued_for_render",
+                "publishing_status": "requires_human_approval",
+                "generation": {"provider": "existing_batch", "reused": True},
+            }
+
+        from production_plan import allocate_platform_targets, build_daily_production_plan
+        plan = build_daily_production_plan(
+            req.platform_ids,
+            total_target=req.total_target,
+            minimum_per_site=req.minimum_per_platform,
+            original_share=req.original_share,
+        )
+        if plan["original_content_count"] > 100:
+            raise HTTPException(status_code=422, detail="This batch size exceeds the current 100-master-job transaction limit")
+
+        channels = client.select("shorts_channels", {
+            "select": "channel_id,platform,is_active,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "is_active": "eq.true",
+            "order": "created_at.asc",
+        }) or []
+        channels_by_platform = {}
+        active_channels = []
+        for channel in channels:
+            if channel.get("channel_id") and channel.get("platform"):
+                active_channels.append(channel)
+                channels_by_platform.setdefault(channel["platform"], []).append(channel)
+        for platform_id in req.platform_ids:
+            if len(channels_by_platform.get(platform_id, [])) != 1:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Exactly one active target channel is required for {platform_id}",
+                )
+
+        if req.source_channel_id:
+            source_channel = next(
+                (item for item in active_channels if str(item["channel_id"]) == str(req.source_channel_id)),
+                None,
+            )
+        else:
+            preferred = [
+                item for platform_id in ("youtube", "tiktok")
+                for item in channels_by_platform.get(platform_id, [])
+            ]
+            source_channel = preferred[0] if preferred else (active_channels[0] if active_channels else None)
+        if not source_channel:
+            raise HTTPException(status_code=422, detail="An active source channel is required to generate this batch")
+
+        from hosted_trend_store import read_shared_trends
+        trend_data = read_shared_trends(client, limit=60)
+        trend_seeds = trend_data.get("items") or []
+        generation_source = "public_trend_signals"
+        if not trend_seeds:
+            saved_topics = client.select("shorts_topic_queue", {
+                "select": "topic,region,source_name",
+                "workspace_id": f"eq.{workspace_id}",
+                "order": "created_at.desc",
+                "limit": "100",
+            }) or []
+            if saved_topics:
+                trend_seeds = saved_topics
+                generation_source = "saved_topic_queue"
+            else:
+                trend_seeds = [
+                    {"topic": "생성형 AI와 일상 업무 생산성", "region": "KR", "ai_reason": "evergreen seed"},
+                    {"topic": "디지털 보안과 개인정보 보호 습관", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "온라인 쇼핑에서 합리적으로 비교하는 방법", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "원격 협업과 새로운 업무 방식", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "학습 습관과 기억을 돕는 기술", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "기후와 에너지 전환을 이해하는 기초", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "디지털 창작 도구의 새로운 활용", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "개인 재무를 관리하는 기본 원칙", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "여행 계획을 더 효율적으로 세우는 법", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "일상 속 과학 원리를 쉽게 이해하기", "region": "Global", "ai_reason": "evergreen seed"},
+                ]
+                generation_source = "curated_evergreen_fallback"
+
+        recent_jobs = client.select("shorts_jobs", {
+            "select": "topic",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.desc",
+            "limit": "200",
+        }) or []
+        exclude_topics = [str(item.get("topic") or "") for item in recent_jobs if item.get("topic")]
+
+        from local_ollama import generate_short_content_batch
+        generated = generate_short_content_batch(
+            trend_seeds=trend_seeds,
+            exclude_topics=exclude_topics,
+            count=plan["original_content_count"],
+            language=req.source_locale,
+        )
+        allocations = allocate_platform_targets(
+            plan["site_targets"], plan["original_content_count"]
+        )
+        batch_req = HostedProductionBatchReq(
+            idempotency_key=req.idempotency_key,
+            platform_ids=req.platform_ids,
+            total_target=req.total_target,
+            minimum_per_platform=req.minimum_per_platform,
+            original_share=req.original_share,
+            jobs=[
+                HostedProductionBatchJobReq(
+                    channel_id=source_channel["channel_id"],
+                    topic=item["topic"],
+                    title=item["title"],
+                    script=item["script"],
+                    platform_ids=allocations[index],
+                )
+                for index, item in enumerate(generated)
+            ],
+        )
+        result = hosted_create_production_batch(workspace_id, batch_req, request)
+        result["generation"] = {
+            "provider": "local_ollama",
+            "source": generation_source,
+            "language": req.source_locale,
+            "master_items": len(generated),
+        }
+        return result
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Local Ollama generation is unavailable or the generated batch failed quality validation",
+        ) from exc
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
