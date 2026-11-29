@@ -33,6 +33,7 @@ _ALLOWED_RPCS = {
     "heartbeat_shorts_job",
     "finish_shorts_job",
     "claim_next_approved_shorts_job",
+    "claim_next_due_scheduled_shorts_job",
     "quarantine_expired_shorts_uploads",
     "heartbeat_shorts_upload_job",
     "record_shorts_upload_video_id",
@@ -243,6 +244,16 @@ class SupabaseAdminRestClient:
             payload=payload,
             prefer="return=representation",
         ) or []
+
+    def claim_next_due_scheduled_shorts_job(self, worker_id, lease_seconds=600, max_attempts=2, daily_limit=3):
+        self.rpc("quarantine_expired_shorts_uploads", {})
+        rows = self.rpc("claim_next_due_scheduled_shorts_job", {
+            "p_worker_id": worker_id,
+            "p_lease_seconds": lease_seconds,
+            "p_max_attempts": max_attempts,
+            "p_daily_limit": daily_limit,
+        }) or []
+        return rows[0] if rows else None
 
     def claim_next_approved_shorts_job(self, worker_id, lease_seconds=600, max_attempts=2, daily_limit=3):
         # Expired leases without a persisted provider ID are ambiguous: YouTube
