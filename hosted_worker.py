@@ -60,7 +60,6 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
     asset_created = False
     persistence_attempted = False
     adapted_source_path = None
-    source_platform = str(job.get("_source_platform") or "")
     master_title = str(job.get("_generated_title") or job.get("title") or job.get("topic") or "NEXUS")
     master_script = str(job.get("_generated_script") or job.get("script") or "")
     creative_adaptation = {
@@ -72,7 +71,8 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
     with tempfile.TemporaryDirectory(prefix="nexus-platform-variant-") as folder:
         output_path = os.path.join(folder, f"{platform_id}.mp4")
         try:
-            if platform_id == source_platform:
+            output_role = str((variant.get("metadata") or {}).get("output_role") or "")
+            if output_role == "original":
                 render_source_path = job["_master_video_path"]
                 variant_title = master_title
                 variant_script = master_script
@@ -132,16 +132,16 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                 platform_id,
                 title=variant_title,
                 description=variant_script,
-                locale=variant.get("locale") if platform_id == source_platform else None,
+                locale=variant.get("locale") if output_role == "original" else None,
                 translator=(
                     translate_with_ollama
-                    if platform_id == source_platform
+                    if output_role == "original"
                     and variant.get("locale")
                     and os.getenv("NEXUS_OLLAMA_BASE_URL")
                     else None
                 ),
             )
-            if platform_id != source_platform and variant.get("locale"):
+            if output_role == "adaptation" and variant.get("locale"):
                 platform_metadata["requested_locale"] = variant.get("locale")
                 platform_metadata["localization_status"] = "translated_requires_review"
             metadata = {
@@ -152,7 +152,8 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                     "source_master_job_id": job_id,
                     "source_master_script_sha256": hashlib.sha256(master_script.encode("utf-8")).hexdigest(),
                     "variant_script_sha256": hashlib.sha256(variant_script.encode("utf-8")).hexdigest(),
-                    "is_creatively_distinct": platform_id == source_platform or bool(
+                    "output_role": output_role,
+                    "is_creatively_distinct": output_role == "original" or bool(
                         creative_adaptation.get("source_script_sha256")
                     ),
                 },
@@ -306,11 +307,6 @@ def process_one_job(
         job["_generated_title"] = str(title)[:200]
         job["_generated_script"] = str(script)[:12000]
         variants = admin.list_job_platform_variants(job_id, workspace_id)
-        if variants:
-            source_platform = admin.get_channel_platform(job.get("channel_id"), workspace_id)
-            if source_platform not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
-                raise SupabaseAdminError("Claimed source channel platform could not be resolved safely")
-            job["_source_platform"] = source_platform
         for variant in variants:
             if lost_event.is_set():
                 raise LeaseLostError("worker lease was lost during platform adaptation")
