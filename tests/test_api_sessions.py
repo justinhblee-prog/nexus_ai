@@ -1150,5 +1150,76 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(result["source"], "YouTube Analytics API · saved snapshot")
         admin_factory.assert_not_called()
 
+
+    def test_workspace_routes_reject_non_members_before_resource_access(self):
+        workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        user_id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        request = types.SimpleNamespace(state=types.SimpleNamespace(
+            hosted_user={"user_id": user_id, "role": "authenticated"},
+            hosted_access_token="user-b.jwt",
+        ))
+        job_id = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+        topic_id = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+        preference_request = types.SimpleNamespace(dict=lambda: {
+            "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
+            "card": "rounded", "density": "comfortable", "font": "pretendard",
+            "chart": "expanded",
+        })
+        topic_request = types.SimpleNamespace(
+            topic="A test topic", source_url=None, source="manual",
+            region="US", source_name="Manual",
+        )
+        job_request = types.SimpleNamespace(
+            channel_id="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+            topic="A test topic", title="A test title", script="A test script",
+        )
+
+        def select(table, params):
+            if table == "shorts_jobs" and params.get("job_id") == f"eq.{job_id}":
+                # Simulate a row being returned so the explicit membership guard
+                # must run before the service-role signed-URL operation.
+                return [{
+                    "job_id": job_id, "workspace_id": workspace_id,
+                    "output_storage_key": "private/test.mp4",
+                }]
+            if table == "workspace_members":
+                self.assertEqual(params["workspace_id"], f"eq.{workspace_id}")
+                self.assertEqual(params["user_id"], f"eq.{user_id}")
+                return []
+            raise AssertionError(f"Resource table {table} was accessed before membership")
+
+        cases = [
+            ("channels", lambda: self.api.hosted_workspace_channels(workspace_id, request)),
+            ("jobs", lambda: self.api.hosted_workspace_jobs(workspace_id, request)),
+            ("topic list", lambda: self.api.hosted_topic_queue_list(workspace_id, request)),
+            ("topic create", lambda: self.api.hosted_topic_queue_add(workspace_id, topic_request, request)),
+            ("topic delete", lambda: self.api.hosted_topic_queue_delete(workspace_id, __import__("uuid").UUID(topic_id), request)),
+            ("preferences read", lambda: self.api.hosted_workspace_preferences_get(workspace_id, request)),
+            ("preferences write", lambda: self.api.hosted_workspace_preferences_put(workspace_id, preference_request, request)),
+            ("overview", lambda: self.api.hosted_workspace_overview(workspace_id, request)),
+            ("job create", lambda: self.api.hosted_create_job(workspace_id, job_request, request)),
+            ("YouTube connections", lambda: self.api.hosted_youtube_connections(workspace_id, request)),
+            ("rendered preview", lambda: self.api.hosted_job_preview(__import__("uuid").UUID(job_id), request)),
+        ]
+
+        with patch.object(self.api, "SupabaseRestClient") as client_type, \
+             patch.object(self.api, "SupabaseAdminRestClient") as admin_type:
+            client_type.return_value.select.side_effect = select
+            for name, invoke in cases:
+                with self.subTest(route=name):
+                    client_type.return_value.select.reset_mock()
+                    with self.assertRaises(self.api.HTTPException) as raised:
+                        invoke()
+                    self.assertEqual(raised.exception.status_code, 404)
+                    self.assertEqual(
+                        client_type.return_value.select.call_args_list[-1].args[0],
+                        "workspace_members",
+                    )
+            admin_type.assert_not_called()
+            client_type.return_value.insert.assert_not_called()
+            client_type.return_value.update.assert_not_called()
+            client_type.return_value.delete.assert_not_called()
+            client_type.return_value.count.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
