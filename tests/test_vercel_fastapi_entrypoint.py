@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +27,28 @@ class VercelFastApiEntrypointTests(unittest.TestCase):
         api = (ROOT / "api_server.py").read_text(encoding="utf-8")
         self.assertIn('@app.get("/signup")', api)
         self.assertIn('return RedirectResponse(url="/signup", status_code=307)', api)
+
+    def test_hosted_and_legacy_ui_routes_resolve_files_independent_of_process_cwd(self):
+        import api_server
+
+        original_cwd = Path.cwd()
+        try:
+            os.chdir(Path(__file__).resolve().parent)
+            with patch.object(api_server, "is_hosted_auth_enabled", return_value=True):
+                hosted_response = api_server.serve_home()
+            with patch.object(api_server, "is_hosted_auth_enabled", return_value=False):
+                legacy_response = api_server.serve_home()
+            signup_response = api_server.signup_page()
+        finally:
+            os.chdir(original_cwd)
+
+        app_dir = Path(api_server.__file__).resolve().parent
+        self.assertEqual(Path(hosted_response.path), app_dir / "workspace.html")
+        self.assertEqual(Path(legacy_response.path), app_dir / "index.html")
+        self.assertEqual(Path(signup_response.path), app_dir / "signup.html")
+        self.assertTrue(Path(hosted_response.path).is_file())
+        self.assertTrue(Path(legacy_response.path).is_file())
+        self.assertTrue(Path(signup_response.path).is_file())
 
     def test_standard_entrypoint_imports_and_exposes_hosted_routes(self):
         script = """
