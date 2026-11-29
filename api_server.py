@@ -120,10 +120,10 @@ async def enforce_local_origin_and_session(request, call_next):
     if request.method not in ("GET", "HEAD", "OPTIONS") and origin and origin not in ALLOWED_UI_ORIGINS and origin != request_origin:
         return JSONResponse(status_code=403, content={"detail": "Cross-origin mutation rejected"})
     path = request.url.path
-    # Supabase browser sessions use origin-scoped sessionStorage. Always move
+    # Supabase browser sessions use origin-scoped localStorage. Always move
     # hosted UI traffic to the configured canonical origin before loading the
-    # page, so a Google OAuth callback cannot return to a different host and
-    # appear to have lost the initiating login session.
+    # page, so a Google OAuth callback returns to the same origin that owns the
+    # initiating login session.
     if is_hosted_auth_enabled() and request.method in ("GET", "HEAD") and not path.startswith("/api/"):
         canonical_app_url = os.getenv("NEXUS_HOSTED_APP_URL", "").strip().rstrip("/")
         canonical = urlparse(canonical_app_url)
