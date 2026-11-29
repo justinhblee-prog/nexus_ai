@@ -496,7 +496,7 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Fixed LinkedIn derivative QA to accept its intended 1080×1350 profile while preserving H.264/AAC/duration checks. The FFmpeg integration test now exercises this profile-aware QA against a real output file.
 - Added post-human-decision synchronization for derivative inventory states. Parent job approval/rejection updates matching review-pending variants to approved/rejected; an unavailable admin sync is surfaced as pending in the API/UI.
 - Added an isolated PostgreSQL RPC/RLS integration script and wired it into Supabase migration validation.
-- Latest source/test head: `54873d7ac945d750df8f0037ccbcc9a2ac2cad5d`. Exact-head CI has not completed; previous Supabase run `46303354984` was cancelled. Status remains `IMPLEMENTED_UNVERIFIED`.
+- Latest source/test head: `74bb7c33f6c87c1085a1e6f58d5cebf53fa23594`. Exact-head CI has not completed; previous Supabase run `46303354984` was cancelled. Status remains `IMPLEMENTED_UNVERIFIED`.
 
 
 ### Final review-state test alignment — 2026-11-30
@@ -504,3 +504,16 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Updated the Review UI contract test to assert the new explicit variant-state synchronization result and warning message after owner/admin approval or rejection.
 - Latest source/test head: `54873d7ac945d750df8f0037ccbcc9a2ac2cad5d`. This is a test-only change after `f3b1600f62ca2b140146787811a4b4098f4f8d03`; application code is unchanged.
 - No exact-head GitHub Actions result is available yet. Status remains **IMPLEMENTED_UNVERIFIED** until both UI/runtime and isolated Supabase workflows pass on the current source/test head.
+
+
+### Exact-head UI/runtime verification and Supabase migration verification — 2026-11-30
+
+- Latest code/test head: `74bb7c33f6c87c1085a1e6f58d5cebf53fa23594`.
+- UI/runtime workflow [#46303920943](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303920943): **SUCCESS**.
+  - 500 Python regression tests passed.
+  - Python compile, browser JavaScript syntax, Playwright desktop/mobile interaction checks passed.
+  - Docker production image build and all 3 real media integration tests passed, including the new FFmpeg/ffprobe LinkedIn 1080×1350 derivative and profile-aware QA.
+- Isolated Supabase workflow [#46303845588](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303845588): **SUCCESS** on source head `887906aaac4d26d057e397e81a1a44bce291e349`. It replayed all repository migrations from an empty database and passed PKCE concurrency, workspace RLS, the new atomic platform-variant RPC/direct-write-denial test, scheduled-upload recovery, privileged ACL checks, and DB lint. The only code/test change between that source head and `74bb7c3` is a unit-test assertion updating the expected REST RPC allowlist string.
+- A second isolated Supabase workflow [#46303920955](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46303920955) was started for exact head `74bb7c3` and remains in progress at local Supabase stack startup; do not mark exact-head Supabase verification complete until it finishes.
+- Vercel continues to report the Free build/deployment rate limit. No new Preview deployment was created.
+- The platform-variant migration remains repository-only and has not been applied to live Supabase. Hosted workers remain disabled. PR #11 remains Draft/Open/Unmerged.
