@@ -100,7 +100,7 @@ BEGIN
       RAISE EXCEPTION 'TikTok idempotency key was reused for another variant'
         USING ERRCODE = '23505';
     END IF;
-    RETURN jsonb_build_object('delivery_id', v_delivery.delivery_id, 'state', v_delivery.state, 'replayed', true);
+    RETURN jsonb_build_object('delivery_id', v_delivery.delivery_id, 'state', v_delivery.state, 'publish_id', v_delivery.publish_id, 'replayed', true);
   END IF;
 
   DELETE FROM private.tiktok_inbox_api_budget_events
@@ -135,7 +135,7 @@ BEGIN
   INSERT INTO private.tiktok_inbox_api_budget_events(connection_id, event_type)
   VALUES (v_connection_id, 'inbox_init');
 
-  RETURN jsonb_build_object('delivery_id', v_delivery.delivery_id, 'state', v_delivery.state, 'replayed', false);
+  RETURN jsonb_build_object('delivery_id', v_delivery.delivery_id, 'state', v_delivery.state, 'publish_id', v_delivery.publish_id, 'replayed', false);
 END;
 $function$;
 
@@ -240,7 +240,7 @@ BEGIN
   IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
     RAISE EXCEPTION 'service_role required' USING ERRCODE = '42501';
   END IF;
-  IF p_provider_status NOT IN ('PROCESSING_UPLOAD','SEND_TO_USER_INBOX','PUBLISH_COMPLETE','FAILED') THEN
+  IF p_provider_status NOT IN ('PROCESSING_UPLOAD','PROCESSING_DOWNLOAD','SEND_TO_USER_INBOX','PUBLISH_COMPLETE','FAILED') THEN
     RAISE EXCEPTION 'TikTok inbox status is invalid' USING ERRCODE = '22023';
   END IF;
   v_state := CASE
