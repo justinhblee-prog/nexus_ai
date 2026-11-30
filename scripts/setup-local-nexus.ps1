@@ -28,7 +28,7 @@ foreach ($Line in $Lines) {
 }
 
 function Test-PlaceholderSecret([string]$Value) {
-    return [string]::IsNullOrWhiteSpace($Value) -or $Value -match '^(?i)(replace[-_ ]with|change[-_ ]me|example|your[-_ ]|placeholder)'
+    return [string]::IsNullOrWhiteSpace($Value) -or $Value -match '(?i)^(replace[-_ ]with|change[-_ ]me|example|your[-_ ]|placeholder)'
 }
 
 if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or (Test-PlaceholderSecret ([string]$Values["NEXUS_API_PASSWORD"]))) {
