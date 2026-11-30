@@ -15,6 +15,7 @@ on:
       - "tests/test_local_scripts_contract.py"
       - "scripts/setup-local-nexus.ps1"
       - "scripts/verify-local-nexus.ps1"
+      - "docker-compose.yml"
       - ".env.example"
       - "docs/LOCAL_OPERATIONS_RUNBOOK.md"
       - "tests/test_script_templates.py"
