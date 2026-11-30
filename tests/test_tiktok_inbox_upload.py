@@ -130,7 +130,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         with self.assertRaisesRegex(TikTokPublishError, "access token"):
             upload_video_to_inbox("", str(self.video), granted_scopes=["video.upload"], owner_consent=True)
         with self.assertRaisesRegex(TikTokPublishError, "file is missing"):
-            upload_video_to_inbox("token", str(self.video) + ".missing", granted_scopes=["video.upload"])
+            upload_video_to_inbox("token", str(self.video) + ".missing", granted_scopes=["video.upload"], owner_consent=True)
 
 
 if __name__ == "__main__":
