@@ -58,6 +58,18 @@ The production validator also runs a bounded FFmpeg decode pass (30-second timeo
 Signal warnings and measured values are included in each batch report under `qa_warning_counts` and each item's `qa.signal_analysis`. In the application workflow, the full QA evidence is persisted with each review job and surfaced in the final review panel before human approval. Upload reruns mandatory structural and advisory signal QA, atomically refreshes the saved evidence before claiming the approval, and records advisory warnings in the audit log. No advisory warning grants upload or publish authorization.
 
 
+## Manual reconciliation for uncertain YouTube uploads
+
+If the provider call times out or its response cannot prove that the upload is private, the job remains in `업로드 상태 확인 필요`. Automatic retries are blocked because YouTube may already have accepted the request.
+
+An operator must open YouTube Studio for the matching channel and inspect the content list and visibility before using the Streamlit reconciliation panel:
+
+- **Not created:** explicitly confirm no video exists. The job returns to `최종컨펌 대기`; a later upload still requires normal final approval.
+- **Created / private:** enter the exact YouTube video ID and confirm the private visibility shown in Studio. The job is recorded as `업로드 완료(비공개)`.
+- **Created / public, unlisted, or unknown:** record the exact video ID and observed status. The job remains in `업로드 상태 확인 필요`; it is never treated as a verified private upload.
+
+The endpoint `POST /api/upload-reconciliation/{job_id}` only records an operator's explicit confirmation. It does not call YouTube, change privacy settings, upload, or publish. Every reconciliation is audit-logged, and only jobs in the uncertain state can be reconciled.
+
 ## Verified upload artifact and uncertain provider responses
 
 After a human approval, the API revalidates the source video, copies it into a private temporary upload snapshot while calculating SHA-256, and uploads only that snapshot when its fingerprint matches the QA evidence. This prevents a source-file replacement between the final fingerprint check and the provider reading the file. The temporary snapshot is removed after the provider call.
