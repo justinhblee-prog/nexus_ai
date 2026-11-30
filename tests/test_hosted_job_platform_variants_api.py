@@ -536,7 +536,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         }
         config = Mock()
         resolved = {"access_token": "ephemeral", "granted_scopes": ["video.upload"]}
-        reconciled = {"delivery_id": delivery_id, "status": "SEND_TO_USER_INBOX", "status_persisted": True, "creator_action_required": True, "publicly_published": False}
+        reconciled = {"delivery_id": delivery_id, "status": "PUBLISH_COMPLETE", "status_persisted": True, "creator_action_required": False, "publicly_published": True}
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \
              patch.object(self.api.TikTokOAuthConfig, "from_env", return_value=config), \
@@ -553,9 +553,9 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             access_token="ephemeral",
             granted_scopes=["video.upload"],
         )
-        self.assertEqual(result["status"], "SEND_TO_USER_INBOX")
-        self.assertFalse(result["publicly_published"])
-        self.assertTrue(result["requires_creator_action"])
+        self.assertEqual(result["status"], "PUBLISH_COMPLETE")
+        self.assertTrue(result["publicly_published"])
+        self.assertFalse(result["requires_creator_action"])
 
     def test_tiktok_delivery_reconcile_does_not_poll_quarantined_unknown_init(self):
         delivery_id = "77777777-7777-4777-8777-777777777777"
