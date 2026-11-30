@@ -54,6 +54,12 @@ class ContentBatchTests(unittest.TestCase):
         self.assertEqual(report["successful_outputs"], 30)
         self.assertEqual(report["failed_outputs"], 0)
         self.assertEqual(sum(report["platform_variant_counts"].values()), 17)
+        self.assertEqual(report["quality_summary"]["by_kind"]["original"]["successful"], 13)
+        self.assertEqual(report["quality_summary"]["by_kind"]["platform_variant"]["successful"], 17)
+        self.assertEqual(sum(item["successful"] for item in report["quality_summary"]["by_platform"].values()), 17)
+        self.assertEqual(report["quality_summary"]["successful_records_with_video_path"], 30)
+        self.assertEqual(report["quality_summary"]["duplicate_video_paths"], 0)
+        self.assertIn("render_and_tts", report["quality_summary"]["stage_timings"])
         self.assertFalse(report["safety"]["uploads_performed"])
         self.assertFalse(report["safety"]["public_posts_performed"])
 
