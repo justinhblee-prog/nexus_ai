@@ -94,7 +94,13 @@ class AuditLogTests(unittest.TestCase):
                     "authorization": "Bearer secret",
                     "safe_status": "ok",
                 },
-                "items": [{"api_key": "api-secret", "count": 2}],
+                "items": [
+                    {"api_key": "api-secret", "count": 2},
+                    {"x-api-key": "header-api-secret", "bearer_token": "bearer-secret"},
+                    {"session_cookie": "session-secret", "private_key_pem": "private-secret"},
+                    {"session_id": "session-id-secret", "oauth_refresh_token": "oauth-secret"},
+                    {"safe_token_count": 3, "safe_status": "ok"},
+                ],
             },
             db_path=self.db_path,
         )
@@ -105,10 +111,22 @@ class AuditLogTests(unittest.TestCase):
         self.assertEqual(payload["nested"]["authorization"], "[REDACTED]")
         self.assertEqual(payload["nested"]["safe_status"], "ok")
         self.assertEqual(payload["items"][0]["api_key"], "[REDACTED]")
+        self.assertEqual(payload["items"][1]["x-api-key"], "[REDACTED]")
+        self.assertEqual(payload["items"][1]["bearer_token"], "[REDACTED]")
+        self.assertEqual(payload["items"][2]["session_cookie"], "[REDACTED]")
+        self.assertEqual(payload["items"][2]["private_key_pem"], "[REDACTED]")
+        self.assertEqual(payload["items"][3]["session_id"], "[REDACTED]")
+        self.assertEqual(payload["items"][3]["oauth_refresh_token"], "[REDACTED]")
+        self.assertEqual(payload["items"][4]["safe_token_count"], 3)
         with open(self.db_path, "rb") as handle:
             raw_db = handle.read()
         self.assertNotIn(b"access-secret", raw_db)
         self.assertNotIn(b"refresh-secret", raw_db)
+        for secret in (
+            b"header-api-secret", b"bearer-secret", b"session-secret",
+            b"private-secret", b"session-id-secret", b"oauth-secret",
+        ):
+            self.assertNotIn(secret, raw_db)
 
 
 if __name__ == "__main__":
