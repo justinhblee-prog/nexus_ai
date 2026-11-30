@@ -4,10 +4,10 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 
 ## 2026-12-01 verified implementation update
 
-- Current engine PR: [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20), Draft/Open/Unmerged. Latest verified head: `444ea382ef9a823dd2f35090d07650089afb2ffa`; CI [Run 46455702701](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46455702701) completed SUCCESS on that exact SHA.
+- Current engine PR: [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20), Draft/Open/Unmerged. Latest verified head: `dcef20983805ae12b0fcd5834c6688ce476199dc`; CI [Run 46457937547](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46457937547) completed SUCCESS on that exact SHA.
 - The target Windows machine previously completed a real 13-master + 17-platform-adaptation batch: 30 successful, 0 failed, 397.609 seconds wall time (~271.6 outputs/hour). The run used `--allow-cloud-tts`; Edge TTS/gTTS transmit script text to external TTS services. It did not perform provider uploads or public posts.
 - Subtitle rendering now wraps by actual font pixel width, splits long unbroken Unicode/Korean tokens, caps subtitle blocks at six lines within a vertical safe area, and bounds the title to one pixel-width-limited line.
-- Media QA validates a private immutable MP4 snapshot, verifies the source remains stable, and records SHA-256 only for a stable successful validation. Structural ffprobe gates remain mandatory. Black/freeze analysis examines the decoded stream; luminance diagnostics sample at 1 fps to bound metadata volume. Exposure/audio signal warnings remain advisory.
+- Media QA validates a private immutable MP4 snapshot, verifies the source remains stable, and records SHA-256 only for a stable successful validation. Structural ffprobe gates remain mandatory. Black/freeze analysis examines the decoded stream; luminance and scene-change diagnostics sample at 1 fps to bound metadata volume. Exposure/audio/scene-change metrics remain advisory.
 - Editorial diagnostics include repeated-sentence checks and cross-script lexical overlap warnings excluding direct parent/variant pairs. These are not semantic originality, factuality, or plagiarism verification.
 - Delivery boundaries remain: YouTube Private only after explicit human approval; TikTok owner-initiated Creator Inbox with per-send consent; Instagram/Facebook/LinkedIn manual review only because publishing adapters are not implemented.
 - Hosted CI verifies code contracts and synthetic/integration paths; it does not replace local Windows/GPU/Ollama soak testing or human review of actual outputs.
@@ -18,8 +18,8 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 |---|---|---|
 | Code, unit, contract, security and CI regression | PASS | Exact-head Actions run above |
 | Existing local 30-output generation/render/ffprobe batch | PASS (previous run) | 30/30, 397.609 sec; latest code has not been rerun locally |
-| Subtitle geometry and bounded exposure diagnostics | PASS (CI) | Subtitle and media QA test steps in exact-head run |
-| Source-grounded factuality and claim traceability | OPEN | Implement claim/evidence records and evaluate against source fixtures; human fact review remains mandatory |
+| Subtitle geometry, exposure and scene-change diagnostics | PASS (CI) | Subtitle and media QA test steps in exact-head run |
+| Source-grounded factuality and claim traceability | PARTIAL | Claim/evidence ledger, HTTPS source validation, reviewer decision contract and batch-report propagation implemented; source ingestion/linking and human review UI remain open |
 | Shot composition, visual continuity and caption legibility | OPEN | Frame-level visual diagnostics plus representative human review |
 | Instagram/Facebook/LinkedIn provider adapters | NOT IMPLEMENTED | Requires official permissions and provider E2E verification |
 | YouTube/TikTok account-level delivery E2E | NOT RUN | Requires account access and explicit operator approval |
@@ -28,7 +28,7 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 ## Required development sequence
 
 1. [x] Add a source-linked factuality evidence ledger: source URL and retrieval timestamp -> sentence-level claim -> explicit supporting excerpt reference -> unverified/unsupported/needs-review status -> reviewer identity and timestamp. Missing evidence remains `unverified`; only an explicit human decision with attached source evidence can mark a claim verified. The current batch has no source ingestion binding yet, so its claims are deliberately emitted as unverified.
-2. Add frame sampling and explainable visual diagnostics for shot changes, black/frozen segments, title/subtitle safe-area occupancy and contrast. Treat results as review prompts, not a substitute for human visual approval.
+2. [~] Add frame sampling and explainable visual diagnostics: scene-change count at 1 fps is implemented; title/subtitle safe-area occupancy, caption contrast and representative frame review remain open. Treat all metrics as review prompts, not a substitute for human visual approval.
 3. Complete platform-specific metadata and delivery capability checks without enabling unapproved public publishing.
 4. Expand automated regression fixtures and run exact-head CI after each code slice.
 5. Run Windows local repeat-batch and interruption/recovery acceptance only when the updated code is available on the target machine; do not label hosted CI as local hardware validation.
