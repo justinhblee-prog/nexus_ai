@@ -62,3 +62,51 @@ def analyze_script_editorial(title, sentences):
         "factuality_verified": False,
         "semantic_originality_verified": False,
     }
+
+
+
+def compare_script_similarity(records, threshold=0.72):
+    """Find high lexical overlap across non-parent scripts; advisory only.
+
+    Character trigrams make the check tolerant of Korean spacing and inflection.
+    Direct original/variant parent pairs are excluded because adaptation is expected
+    to preserve meaning. This is not semantic similarity or plagiarism detection.
+    """
+    candidates = []
+    for record in records if isinstance(records, list) else []:
+        if not isinstance(record, dict) or not record.get("ok"):
+            continue
+        script = record.get("script_text")
+        item_id = record.get("id")
+        if not isinstance(script, str) or not script.strip() or not isinstance(item_id, str):
+            continue
+        compact = re.sub(r"[^\w가-힣]", "", re.sub(r"\s+", "", script.casefold()))
+        if len(compact) < 3:
+            continue
+        grams = {compact[index:index + 3] for index in range(len(compact) - 2)}
+        candidates.append({"id": item_id, "parent_id": record.get("parent_id"), "grams": grams})
+
+    comparisons = []
+    for index, left in enumerate(candidates):
+        for right in candidates[index + 1:]:
+            if left["id"] == right["parent_id"] or right["id"] == left["parent_id"]:
+                continue
+            union = left["grams"] | right["grams"]
+            score = len(left["grams"] & right["grams"]) / len(union) if union else 0.0
+            if score >= threshold:
+                comparisons.append({
+                    "left_id": left["id"], "right_id": right["id"],
+                    "character_trigram_jaccard": round(score, 4), "review_required": True,
+                })
+    comparisons.sort(key=lambda item: (-item["character_trigram_jaccard"], item["left_id"], item["right_id"]))
+    pair_count = len(candidates) * (len(candidates) - 1) // 2
+    return {
+        "method": "normalized_character_trigram_jaccard",
+        "threshold": threshold,
+        "candidate_scripts": len(candidates),
+        "compared_pairs": pair_count,
+        "high_overlap_pairs": comparisons,
+        "high_overlap_pair_count": len(comparisons),
+        "semantic_similarity_verified": False,
+        "human_review_required": True,
+    }
