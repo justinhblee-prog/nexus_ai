@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import re
+import hashlib
 
 
 def _resolve_ffmpeg_binary():
@@ -88,7 +89,8 @@ def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_t
     if not isinstance(path, str) or not path.strip() or not os.path.isfile(path):
         result["errors"].append("video_file_missing")
         return result
-    size = os.path.getsize(path)
+    before = os.stat(path)
+    size = before.st_size
     result["checks"]["file_nonempty"] = size > 1024
     result["metadata"]["size_bytes"] = size
     if size <= 1024:
@@ -172,5 +174,27 @@ def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_t
         )
     result["signal_analysis"] = signals
     result["warnings"] = list(signals.get("warnings") or [])
+
+    # Bind every QA result to the exact media bytes inspected. This lets review
+    # and audit flows detect stale evidence if an artifact is replaced in-place.
+    digest = hashlib.sha256()
+    try:
+        with open(path, "rb") as media:
+            for chunk in iter(lambda: media.read(1024 * 1024), b""):
+                digest.update(chunk)
+        after = os.stat(path)
+    except OSError:
+        result["errors"].append("video_file_unreadable_after_qa")
+    else:
+        unchanged = (
+            before.st_size == after.st_size
+            and before.st_mtime_ns == after.st_mtime_ns
+            and before.st_ino == after.st_ino
+        )
+        if not unchanged:
+            result["errors"].append("video_file_changed_during_qa")
+        else:
+            result["metadata"]["sha256"] = digest.hexdigest()
+            result["metadata"]["verified_size_bytes"] = after.st_size
     result["ok"] = not result["errors"]
     return result
