@@ -94,7 +94,7 @@ class NexusBackupTests(unittest.TestCase):
             with self.assertRaises(BackupError):
                 verify_backup(altered, PASSWORD)
 
-    def test_restore_requires_a_new_or_empty_destination_and_never_overwrites(self):
+    def test_restore_requires_a_new_destination_and_never_overwrites(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "repo"
             root.mkdir()
@@ -107,6 +107,12 @@ class NexusBackupTests(unittest.TestCase):
             with self.assertRaises(BackupError):
                 restore_backup(backup, destination, PASSWORD)
             self.assertEqual((destination / "keep.txt").read_text(encoding="utf-8"), "preserve")
+
+            empty_destination = Path(temporary) / "empty"
+            empty_destination.mkdir()
+            with self.assertRaises(BackupError):
+                restore_backup(backup, empty_destination, PASSWORD)
+            self.assertEqual(list(empty_destination.iterdir()), [])
 
     def test_backup_refuses_to_write_inside_included_sensitive_directories(self):
         with tempfile.TemporaryDirectory() as temporary:
