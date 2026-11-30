@@ -72,6 +72,9 @@ class SupabaseAdminClientTests(unittest.TestCase):
         client.upsert_credential("connection-1", "wsp_1", "aabbcc", "v1", ["youtube.upload"], None)
         payload = http.call_args.kwargs["json"]
         self.assertEqual(payload["p_encrypted_refresh_token"], "\\xaabbcc")
+        self.assertEqual(payload["p_provider"], "youtube")
+        client.upsert_credential("connection-2", "wsp_1", "ddeeff", "v2", ["video.upload"], None, provider="tiktok")
+        self.assertEqual(http.call_args.kwargs["json"]["p_provider"], "tiktok")
 
 
     def test_render_worker_rpc_and_private_storage_upload_use_service_role(self):
