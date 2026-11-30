@@ -75,3 +75,19 @@ The new credential RPC verifies that the requested provider matches the connecti
 - Sanitizes refresh/persistence errors so provider response bodies and tokens are not exposed.
 
 This is an independently tested security primitive, not yet connected to an API route or worker. The consent UI, per-transfer durable consent evidence, signed-media URL policy, and end-to-end route are still required before hosted delivery can be enabled.
+
+
+## Explicit per-transfer consent and hosted API
+
+The hosted UI now has a TikTok Creator Inbox review panel for owner/admin members. It lists only approved TikTok variants, then requires the user to open a fresh private preview and confirm a checkbox plus a second confirmation before each transfer.
+
+The preview snapshot includes the exact variant media identity, title, description, hashtags, locale, and destination connection ID. A canonical SHA-256 digest binds the confirmation to those reviewed values. The transfer API re-reads the approved variant and destination, recomputes the digest, rejects stale previews, and records the actor, timestamp, consent version (`tiktok-inbox-v1`), and content digest in the private delivery ledger as part of the atomic reservation.
+
+The previous reservation RPC without consent evidence is revoked. The replacement RPC is service-role-only and independently verifies that the consent actor is a current workspace owner/admin, the parent job and TikTok variant are approved, the destination account is connected, and `video.upload` is granted. Replays must match the original variant, reviewed content digest, consent version, and actor.
+
+Required operator settings before enabling the feature:
+
+- `NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED=true` (the OAuth connect flow then requests `video.upload`)
+- `NEXUS_TIKTOK_VERIFIED_MEDIA_URL_PREFIX=https://<project>.supabase.co/storage/v1/object/sign/nexus-shorts/` (must exactly match the Supabase project URL and the verified TikTok URL prefix)
+
+The UI and API remain fail-closed when either setting or the OAuth credentials are missing. The signed media URL is short-lived (maximum 15 minutes). No Direct Post, public publish endpoint, or automatic TikTok-app completion is implemented; the creator must finish in TikTok.
