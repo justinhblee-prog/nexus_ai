@@ -64,6 +64,7 @@ _ALLOWED_RPCS = {
     "reserve_tiktok_inbox_status_poll",
     "record_tiktok_inbox_status",
     "get_tiktok_inbox_delivery",
+    "list_tiktok_inbox_deliveries",
 }
 
 
@@ -352,6 +353,14 @@ class SupabaseAdminRestClient:
             "p_delivery_id": delivery_id,
         }) is True
 
+
+
+    def list_tiktok_inbox_deliveries(self, workspace_id):
+        """List recent private TikTok delivery states for one workspace via service RPC."""
+        value = str(workspace_id or "")
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}", value):
+            raise ValueError("Workspace ID is invalid")
+        return self.rpc("list_tiktok_inbox_deliveries", {"p_workspace_id": value}) or []
 
     def get_tiktok_inbox_delivery(self, delivery_id):
         """Read one private TikTok delivery record through the service-only RPC."""
