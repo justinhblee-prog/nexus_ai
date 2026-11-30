@@ -1962,7 +1962,7 @@ def hosted_tiktok_callback(
         refresh_token = token_data.get("refresh_token")
         if not refresh_token:
             raise TikTokOAuthError("TikTok did not return a refresh token")
-        encrypted = encrypt_refresh_token(refresh_token)
+        encrypted = encrypt_refresh_token(refresh_token, provider="tiktok")
         scopes = [scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()]
         refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
         token_expires_at = (
@@ -2063,11 +2063,12 @@ def hosted_tiktok_disconnect(workspace_id: str, connection_id: UUID, request: Re
                 refresh_token = decrypt_refresh_token(
                     credential["encrypted_refresh_token_hex"],
                     credential["encryption_key_version"],
+                    provider="tiktok",
                 )
                 config = TikTokOAuthConfig.from_env()
                 token_data = config.refresh_access_token(refresh_token)
                 rotated_refresh = token_data.get("refresh_token") or refresh_token
-                encrypted = encrypt_refresh_token(rotated_refresh)
+                encrypted = encrypt_refresh_token(rotated_refresh, provider="tiktok")
                 refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
                 admin.upsert_credential(
                     connection_key, workspace_id, encrypted["ciphertext_hex"],
