@@ -2663,7 +2663,6 @@ def hosted_tiktok_inbox_delivery_history(workspace_id: str, request: Request):
                     "updated_at": row.get("updated_at"),
                     "reconciliation_required": row["state"] in {"initializing", "outcome_unknown"},
                     "can_reconcile": row["state"] in {"upload_initiated", "pending"},
-                    "publicly_published": False,
                 }
                 for row in rows
             ],
