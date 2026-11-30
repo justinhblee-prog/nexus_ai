@@ -117,12 +117,21 @@ def reconcile_tiktok_inbox_delivery(
     kwargs = {}
     if http_post is not None:
         kwargs["http_post"] = http_post
-    result = fetch_inbox_upload_status(
-        access_token,
-        publish_id,
-        granted_scopes=granted_scopes,
-        **kwargs,
-    )
+    try:
+        result = fetch_inbox_upload_status(
+            access_token,
+            publish_id,
+            granted_scopes=granted_scopes,
+            **kwargs,
+        )
+    except TikTokPublishError as exc:
+        # The initialization already returned a durable publish_id. A failed
+        # status read must leave that known delivery retryable after the poll
+        # budget window; it must not be misclassified as an unknown init.
+        raise TikTokInboxDeliveryError(
+            "TikTok status reconciliation is temporarily unavailable"
+        ) from exc
+
     if not admin.record_tiktok_inbox_status(
         delivery_id,
         result["status"],
