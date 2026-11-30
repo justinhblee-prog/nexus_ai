@@ -5,7 +5,6 @@ It never invokes Direct Post and never makes content public.
 """
 from __future__ import annotations
 
-import math
 import os
 from urllib.parse import urlparse
 
@@ -55,11 +54,14 @@ def upload_video_to_inbox(
     video_path: str,
     *,
     granted_scopes,
+    owner_consent: bool = False,
     http_post=requests.post,
     http_put=requests.put,
     chunk_size: int = MAX_CHUNK_BYTES,
 ) -> dict:
     """Upload one MP4 to TikTok inbox; the creator must finish posting in TikTok."""
+    if owner_consent is not True:
+        raise TikTokPublishError("explicit owner consent is required for each TikTok inbox transfer")
     if not isinstance(access_token, str) or not access_token.strip():
         raise TikTokPublishError("TikTok access token is required")
     if not _has_video_upload_scope(granted_scopes):
