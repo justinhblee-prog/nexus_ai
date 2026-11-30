@@ -1136,7 +1136,7 @@ def approve_job(job_id: int):
             db.close()
         record_event("upload.blocked_artifact_changed", entity_type="pipeline_job", entity_id=job_id,
                      payload={"expected_sha256": expected_fingerprint or "missing",
-                              "current_sha256": current_fingerprint or "unavailable"})
+                              "snapshot_sha256": expected_fingerprint or "unavailable"})
         raise HTTPException(status_code=409, detail="품질검사 이후 영상 파일이 변경되었거나 지문 검증이 불가능하여 업로드를 차단했습니다.")
 
     if qa.get("warnings"):
