@@ -67,7 +67,7 @@ class SocialPlatformCatalogTests(unittest.TestCase):
         tiktok = next(item for item in get_social_platform_catalog(env) if item["id"] == "tiktok")
         self.assertEqual(tiktok["status"], "ready")
         self.assertTrue(tiktok["connectable"])
-        self.assertIn("video.publish", tiktok["detail"])
+        self.assertIn("video.upload", tiktok["detail"])\n        self.assertIn("video.publish", tiktok["detail"])\n        self.assertFalse(tiktok["publish_adapter_ready"])
 
 
 if __name__ == "__main__":
