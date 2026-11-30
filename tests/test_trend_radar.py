@@ -30,6 +30,20 @@ class TrendRadarSmokeTests(unittest.TestCase):
             finally:
                 trend_radar.DB_PATH = previous_path
 
+    def test_rss_parser_preserves_source_excerpt_and_publication_time(self):
+        xml = b"""<rss><channel><item><title>Research headline</title>
+        <link>https://example.test/story</link>
+        <description><![CDATA[<p>This is a sufficiently detailed source excerpt with supporting context.</p>]]></description>
+        <pubDate>Tue, 01 Dec 2026 09:00:00 GMT</pubDate>
+        </item></channel></rss>"""
+        response = type("Response", (), {"content": xml, "raise_for_status": lambda self: None})()
+        with patch("trend_radar.requests.get", return_value=response):
+            items, error = trend_radar._parse_rss_safe("KR", "Fixture", "https://example.test/rss")
+        self.assertIsNone(error)
+        self.assertEqual(len(items[0]), 7)
+        self.assertEqual(items[0][5], "This is a sufficiently detailed source excerpt with supporting context.")
+        self.assertEqual(items[0][6], "Tue, 01 Dec 2026 09:00:00 GMT")
+
     def test_source_health_tracks_success_and_consecutive_failures(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH
@@ -123,7 +137,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                 try:
                     rows = [dict(row) for row in conn.execute(
                         """SELECT source_name, source_score, source_score_label, viral_score,
-                                  is_global_top10, source_rank
+                                  is_global_top10, source_rank, source_excerpt, published_at
                            FROM trend_recommendations WHERE period_type='daily'"""
                     )]
                 finally:
@@ -139,6 +153,8 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertIsNone(rss["source_score_label"])
         self.assertTrue(all(row["viral_score"] is None for row in rows))
         self.assertTrue(all(row["is_global_top10"] == 0 for row in rows))
+        self.assertIn("source_excerpt", rss)
+        self.assertIn("published_at", rss)
 
     def test_empty_failed_scan_keeps_last_good_data_and_marks_it_stale(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -228,6 +244,8 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertIn("source_rank", columns)
         self.assertIn("source_score", columns)
         self.assertIn("source_score_label", columns)
+        self.assertIn("source_excerpt", columns)
+        self.assertIn("published_at", columns)
 
     def test_unknown_period_is_rejected(self):
         with self.assertRaises(ValueError):
