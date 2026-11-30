@@ -8,6 +8,7 @@ from gtts import gTTS
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
 from video_encoding import write_video_with_fallback
+from script_generation import generate_local_script
 
 VOICE_PROFILES = {
     "Future Leak": ("ko-KR-InJoonNeural", "+12%", "+2Hz"),
@@ -47,8 +48,13 @@ def get_korean_font(size):
             pass
     return ImageFont.load_default()
 
-def generate_script(channel_name, persona, topic, openai_key):
-    if openai_key:
+def generate_script(channel_name, persona, topic, openai_key=""):
+    try:
+        return generate_local_script(channel_name, persona, topic)
+    except Exception:
+        pass
+    # Paid OpenAI generation is disabled unless explicitly enabled by the operator.
+    if openai_key and os.getenv("NEXUS_ALLOW_PAID_OPENAI", "0") == "1":
         try:
             client = OpenAI(api_key=openai_key)
             sys_p = f"Channel: {channel_name}, Persona: {persona}. Write 30s Korean Shorts script in 6 short sentences. Return JSON with title, image_prompt, sentences."
@@ -64,7 +70,8 @@ def generate_script(channel_name, persona, topic, openai_key):
     return fallback_script(channel_name, topic)
 
 def create_cinematic_bg(openai_key, image_prompt):
-    if openai_key and image_prompt:
+    # Paid image generation is disabled unless explicitly enabled by the operator.
+    if openai_key and image_prompt and os.getenv("NEXUS_ALLOW_PAID_IMAGE_API", "0") == "1":
         try:
             client = OpenAI(api_key=openai_key)
             img_res = client.images.generate(model="dall-e-3", prompt=image_prompt, size="1024x1792", n=1)
