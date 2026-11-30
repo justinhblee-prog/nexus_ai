@@ -694,3 +694,13 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - The 30-output test remains a safe plan/dry-run, not a sustained 30-video/day host benchmark. Windows/NVIDIA/Ollama host execution and sustained throughput remain unverified. External platform approvals and provider end-to-end uploads remain gated.
 - No live Supabase migration, real provider upload, public post, paid service, Production deployment, main write, PR merge, force-push, or history rewrite was performed.
 - PR #12 was confirmed Draft / Open / Unmerged as well; all tracked open PRs retain Draft/Open review state.
+
+
+## 2026-11-30 — TikTok Creator Inbox documentation/code-state reconciliation
+
+- Re-inspected `api_server.py`, `tiktok_inbox_delivery.py`, `tiktok_hosted_credentials.py`, `social_platforms.py`, and the associated delivery tests at source head `6b14bb5aedd5896467daca4013fdf7dbc174f85b`.
+- Confirmed that a synchronous owner/admin-triggered Creator Inbox API flow exists. It revalidates the approved variant and destination, binds consent to the reviewed content digest, refreshes the provider-bound encrypted credential, creates a short-lived signed media URL under the configured prefix, reserves an idempotent durable delivery record, calls the inbox-only `PULL_FROM_URL` path, persists provider IDs, and supports user-triggered status reconciliation/history.
+- Corrected the platform integration guide and TikTok upload guide so the present UI/API integration is distinguished from the still-unimplemented background worker/scheduled dispatcher. Also made clear that the local `FILE_UPLOAD` adapter is not the hosted media path.
+- Commit sequence: `08e11265061350f75d6152a2cb1080ca539ba56f` (social integration guide), `ef56622b703e29fde56859c5d20f3f61208f99bf` (TikTok guide current-state preamble), `75826c3327834170e249387956c452baa72fbe37` (build status reconciliation), followed by this ledger entry.
+- Remaining gates: TikTok Content Posting API `video.upload` app approval, creator scope consent, exact Preview environment/verified media URL configuration, real provider end-to-end validation, and a separately designed/validated worker or scheduler if automation is desired. Direct Post/`video.publish` remains disabled. Instagram, Facebook, and LinkedIn adapters/app approvals remain incomplete.
+- No code or SQL migration changed in this documentation pass; no live database mutation, worker activation, provider call, upload, public post, paid service, Production deployment, merge, main write, force-push, or history rewrite occurred. No new CI run is claimed for these documentation-only commits.
