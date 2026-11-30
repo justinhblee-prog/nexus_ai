@@ -56,6 +56,7 @@ class ScriptEditorialDiagnosticsTests(unittest.TestCase):
         ]
         result = compare_script_similarity(records, threshold=0.7)
         self.assertEqual(result["candidate_scripts"], 4)
+        self.assertEqual(result["compared_pairs"], 5)
         pairs = {(item["left_id"], item["right_id"]) for item in result["high_overlap_pairs"]}
         self.assertNotIn(("original-01", "variant-01"), pairs)
         self.assertIn(("original-01", "original-02"), pairs)
