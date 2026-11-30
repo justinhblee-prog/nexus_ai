@@ -14,6 +14,8 @@ class TikTokInboxWorkspaceUiTests(unittest.TestCase):
         self.assertIn("/tiktok/inbox-deliveries", html)
         self.assertIn("최근 Creator Inbox 전달 내역", html)
         self.assertIn("data-tiktok-history-refresh", html)
+        self.assertIn("['PUBLISH_COMPLETE','FAILED'].includes(current.status)", html)
+        self.assertIn("Creator Inbox 전달됨 · 게시 후 상태 확인", html)
 
 
 if __name__ == "__main__":
