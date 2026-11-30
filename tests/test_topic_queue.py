@@ -193,8 +193,15 @@ class DurableTopicQueueTests(unittest.TestCase):
         db = self.api.get_db()
         try:
             db.execute(
-                "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
-                ("Future Leak", "Old title", "Old script", "output/old.mp4", "반려(수정 필요)", "now"),
+                "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,source_context_json,stage,created_at) VALUES (?,?,?,?,?,?,?)",
+                ("Future Leak", "Old title", "Old script", "output/old.mp4",
+                 json.dumps({
+                     "source_id": "radar-edit",
+                     "title": "Original source",
+                     "url": "https://example.test/original",
+                     "retrieved_at": "2026-12-01T12:00:00Z",
+                     "excerpt": "Original source excerpt retained for regeneration review.",
+                 }), "반려(수정 필요)", "now"),
             )
             db.commit()
         finally:
@@ -205,6 +212,7 @@ class DurableTopicQueueTests(unittest.TestCase):
         self.assertEqual(self._stage_for_test(1), "재제작 대기")
         item = self.api.claim_next_topic(lease_seconds=60)
         self.assertEqual(item["id"], queue_id)
+        self.assertEqual(json.loads(item["source_context_json"])["source_id"], "radar-edit")
         with patch.object(self.api.video_maker, "render_pro_short",
                           return_value=("output/revised.mp4", revised_title, revised_script), create=True) as render, \
              patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}):
