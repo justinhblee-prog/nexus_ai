@@ -190,7 +190,7 @@ class ApiReviewGuardTests(unittest.TestCase):
             "metadata": {"sha256": __import__("hashlib").sha256(payload).hexdigest()},
         }
         with patch.object(self.api, "validate_video", return_value=fresh_qa), \
-             patch.object(self.api.yt_uploader, "upload_to_youtube", return_value=(True, "private upload"), create=True):
+             patch.object(self.api.yt_uploader, "upload_to_youtube", return_value=(True, "비공개 업로드 성공! 영상 ID: source123 👉 https://www.youtube.com/watch?v=source123"), create=True):
             result = self.api.approve_job(1)
         self.assertTrue(result["ok"])
         db = self.api.get_db()
