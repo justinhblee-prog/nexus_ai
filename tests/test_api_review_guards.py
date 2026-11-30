@@ -212,6 +212,18 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertEqual(captured["bytes"], original)
         self.assertFalse(os.path.exists(captured["path"]))
 
+    def test_upload_snapshot_fails_closed_when_source_is_missing(self):
+        os.makedirs("output", exist_ok=True)
+        missing = os.path.join("output", "missing-source.mp4")
+        snapshot = self.api._snapshot_verified_media(
+            missing, "0" * 64, os.path.abspath("output")
+        )
+        self.assertIsNone(snapshot)
+        self.assertEqual(
+            [name for name in os.listdir("output") if name.startswith(".nexus-upload-")],
+            [],
+        )
+
     def test_upload_is_blocked_when_artifact_changes_after_qa(self):
         os.makedirs("output", exist_ok=True)
         video_path = os.path.join("output", "changed-after-qa.mp4")
