@@ -2753,6 +2753,38 @@ def hosted_tiktok_inbox_delivery_reconcile(
         raise HTTPException(status_code=502, detail="TikTok inbox status could not be reconciled safely") from exc
 
 
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/variants/{variant_id}/retry")
+def hosted_retry_job_platform_variant(
+    workspace_id: str, job_id: UUID, variant_id: UUID, request: Request
+):
+    """Requeue one failed derivative while preserving successful sibling variants."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        role = _require_workspace_member(client, workspace_id, user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor permission required")
+        result = client.rpc("retry_failed_shorts_job_platform_variant", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_variant_id": str(variant_id),
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="Variant retry result could not be confirmed")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="Platform variant not found")
+        if result.get("error") == "not_retryable":
+            raise HTTPException(status_code=409, detail="Only a failed variant on a pending review job can be retried")
+        if result.get("status") != "queued":
+            raise HTTPException(status_code=502, detail="Platform variant was not requeued")
+        return {"variant": result, "execution_status": "queued_for_render"}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.post("/api/hosted/jobs/{job_id}/approve")
 def hosted_approve_job(job_id: UUID, request: Request):
     """Atomically approve a review-pending job and all its pending platform variants."""
