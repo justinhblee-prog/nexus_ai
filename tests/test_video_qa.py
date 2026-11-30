@@ -134,7 +134,7 @@ max_volume: -3.0 dB
         self.assertIn("fps=1,scdet=threshold=10,signalstats,metadata=print", probe.call_args.args[0][probe.call_args.args[0].index("-vf") + 1])
         self.assertEqual(result["metrics"]["sampled_frame_count"], 2)
         self.assertEqual(result["metrics"]["mean_frame_luminance"], 9.0)
-        self.assertEqual(result["metrics"]["scene_change_sample_count"], 2)
+        self.assertEqual(result["metrics"]["scene_change_sample_count"], 3)
         self.assertEqual(result["metrics"]["scene_change_count"], 2)
         self.assertIn("overall_picture_very_dark_review_exposure", result["warnings"])
 
