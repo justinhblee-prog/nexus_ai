@@ -19,6 +19,44 @@ class ContentBatchTests(unittest.TestCase):
                 self.assertEqual(batch.main(), 0)
                 run.assert_not_called()
 
+    def test_resume_reuses_valid_completed_outputs_after_interruption(self):
+        fake_renderer = types.ModuleType("video_maker")
+        calls = {"generated": 0, "rendered": 0, "interrupt": True}
+
+        def generate(channel_name, persona, topic, strict=False):
+            calls["generated"] += 1
+            if calls["generated"] == 2 and calls["interrupt"]:
+                calls["interrupt"] = False
+                raise KeyboardInterrupt("simulated_process_interruption")
+            number = calls["generated"]
+            return (f"Resume title {number}", [f"Resume sentence {number} part {i}." for i in range(1, 5)], "")
+
+        def render(*args, **kwargs):
+            calls["rendered"] += 1
+            path = Path(tempfile.gettempdir()) / f"nexus-resume-test-{calls['rendered']}.mp4"
+            path.write_bytes(b"generated artifact")
+            return str(path), kwargs.get("title_override", "test"), kwargs.get("script_override", "")
+
+        fake_renderer.render_pro_short = render
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(sys.modules, {"video_maker": fake_renderer}):
+                with patch.object(batch, "generate_local_script", side_effect=generate):
+                    with patch.object(batch, "validate_video", return_value={"ok": True, "errors": [], "checks": {}}):
+                        with patch.object(batch.time, "sleep"):
+                            with self.assertRaises(KeyboardInterrupt):
+                                batch.run_batch(output_dir=tmp)
+                            self.assertTrue((Path(tmp) / "content-batch-checkpoint.json").is_file())
+                            first_run_render_count = calls["rendered"]
+                            result = batch.run_batch(output_dir=tmp, resume=True)
+            report = __import__("json").loads((Path(tmp) / "content-batch-report.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(first_run_render_count, 1)
+        self.assertEqual(result, 0)
+        self.assertEqual(report["successful_outputs"], 30)
+        self.assertEqual(report["failed_outputs"], 0)
+        self.assertEqual(calls["rendered"], 30)
+        self.assertEqual(sum(1 for item in report["records"] if item["id"] == "original-01"), 1)
+
     def test_qa_retry_removes_failed_artifact_and_aggregates_attempt_timings(self):
         fake_renderer = types.ModuleType("video_maker")
         rendered_paths = []
