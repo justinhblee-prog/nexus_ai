@@ -14,6 +14,12 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 from pathlib import Path
 
+# Executing this file by path places scripts/ (not the repository root) on sys.path.
+# The engine modules live at the repository root, so add that root explicitly.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in __import__('sys').path:
+    __import__('sys').path.insert(0, str(REPO_ROOT))
+
 from script_generation import generate_local_script
 from script_templates import fallback_script
 from video_qa import validate_video
