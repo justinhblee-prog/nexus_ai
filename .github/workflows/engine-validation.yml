@@ -5,6 +5,8 @@ on:
     paths:
       - "video_encoding.py"
       - "video_maker.py"
+      - "subtitle_layout.py"
+      - "tests/test_subtitle_layout.py"
       - "script_generation.py"
       - "tests/test_script_generation.py"
       - "tests/test_video_encoding.py"
@@ -83,6 +85,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_session_cookie_security.py" -v
       - name: Run media QA contract tests
         run: python -m unittest discover -s tests -p "test_video_qa.py" -v
+      - name: Run subtitle wrapping and safe-area tests
+        run: python -m unittest discover -s tests -p "test_subtitle_layout.py" -v
       - name: Run review API safety and QA persistence tests
         run: python -m unittest discover -s tests -p "test_api_review_guards.py" -v
       - name: Run browser review UI contract tests
