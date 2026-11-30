@@ -266,6 +266,10 @@ def _reuse_checkpoint_record(item, reused_video_paths):
         reused_video_paths.add(resolved_path)
         item["video_path"] = resolved_path
         item["qa"] = qa
+        if not isinstance(item.get("factuality_review"), dict):
+            previous_script = item.get("script_text")
+            prior_sentences = [previous_script] if isinstance(previous_script, str) and previous_script.strip() else []
+            item["factuality_review"] = build_claim_evidence_ledger(prior_sentences)
         return item
     except (OSError, TypeError, ValueError):
         return None
