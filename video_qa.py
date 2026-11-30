@@ -26,7 +26,7 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
     if not binary:
         result["warnings"].append("media_signal_analysis_unavailable")
         return result
-    filters = "blackdetect=d=2:pix_th=0.10,freezedetect=n=-50dB:d=5,signalstats,metadata=print"
+    filters = "blackdetect=d=2:pix_th=0.10,freezedetect=n=-50dB:d=5,fps=1,signalstats,metadata=print"
     audio_filters = "silencedetect=noise=-50dB:d=2,volumedetect"
     command = [
         binary, "-hide_banner", "-nostats", "-i", path,
