@@ -17,7 +17,7 @@ def _resolve_ffmpeg_binary():
         return None
 
 
-def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=90):
+def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
     """Report-only decoded-media signals; never reject solely on heuristic warnings."""
     result = {"available": False, "warnings": [], "metrics": {}}
     binary = ffmpeg_bin or _resolve_ffmpeg_binary()
@@ -77,7 +77,7 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=90):
     return result
 
 
-def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_timeout=90):
+def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_timeout=30):
     result = {
         "ok": False,
         "path": path,
@@ -160,9 +160,16 @@ def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_t
     result["errors"].extend(name for name, passed in checks.items() if not passed)
     # Heuristic picture/audio signals are advisory: black intros, intentional
     # pauses, and still-frame explainers can be valid editorial choices.
-    signals = analyze_media_signals(
-        path, duration, ffmpeg_bin=ffmpeg_bin, timeout=signal_timeout
-    )
+    if result["errors"]:
+        signals = {
+            "available": False,
+            "warnings": ["media_signal_analysis_skipped_structural_qa_failed"],
+            "metrics": {},
+        }
+    else:
+        signals = analyze_media_signals(
+            path, duration, ffmpeg_bin=ffmpeg_bin, timeout=signal_timeout
+        )
     result["signal_analysis"] = signals
     result["warnings"] = list(signals.get("warnings") or [])
     result["ok"] = not result["errors"]
