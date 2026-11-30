@@ -159,6 +159,7 @@ class ApiReviewGuardTests(unittest.TestCase):
             "ok": True, "checks": {"h264_video": True}, "errors": [],
             "warnings": ["audio_mean_volume_too_low"],
             "signal_analysis": {"available": True, "metrics": {"mean_volume_db": "-42.0"}},
+            "metadata": {"sha256": __import__("hashlib").sha256(b"x" * 2048).hexdigest()},
         }
         with patch.object(self.api, "validate_video", return_value=latest_qa), \
              patch.object(self.api.yt_uploader, "upload_to_youtube",
@@ -219,7 +220,8 @@ class ApiReviewGuardTests(unittest.TestCase):
         finally:
             db.close()
         with patch.object(self.api, "validate_video",
-                          return_value={"ok": True, "checks": {}, "errors": []}), \
+                          return_value={"ok": True, "checks": {}, "errors": [],
+                                        "metadata": {"sha256": __import__("hashlib").sha256(b"x" * 2048).hexdigest()}}), \
              patch.object(self.api.yt_uploader, "upload_to_youtube",
                           return_value=(False, "UPLOAD_CREATED_PRIVACY_UNVERIFIED:video987:public"), create=True):
             result = self.api.approve_job(1)
