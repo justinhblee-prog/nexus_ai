@@ -520,11 +520,18 @@ class SupabaseAdminClientTests(unittest.TestCase):
         http.return_value = response
         client = SupabaseAdminRestClient(ENV, http_request=http)
         delivery = client.reserve_tiktok_inbox_init(
-            "22222222-2222-4222-8222-222222222222", "variant-delivery-key-0001"
+            "22222222-2222-4222-8222-222222222222",
+            "variant-delivery-key-0001",
+            "11111111-1111-4111-8111-111111111111",
+            "tiktok-inbox-v1",
+            "a" * 64,
         )
         self.assertEqual(delivery["state"], "initializing")
-        self.assertIn("/rpc/reserve_tiktok_inbox_init", http.call_args.args[1])
+        self.assertIn("/rpc/reserve_tiktok_inbox_init_with_consent", http.call_args.args[1])
         self.assertEqual(http.call_args.kwargs["json"]["p_idempotency_key"], "variant-delivery-key-0001")
+        self.assertEqual(http.call_args.kwargs["json"]["p_consent_user_id"], "11111111-1111-4111-8111-111111111111")
+        self.assertEqual(http.call_args.kwargs["json"]["p_consent_version"], "tiktok-inbox-v1")
+        self.assertEqual(http.call_args.kwargs["json"]["p_content_sha256"], "a" * 64)
 
         response.json.return_value = True
         self.assertTrue(client.record_tiktok_inbox_init_result(
@@ -545,9 +552,9 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertIn("/rpc/record_tiktok_inbox_status", http.call_args.args[1])
 
         with self.assertRaises(ValueError):
-            client.reserve_tiktok_inbox_init("../../variant", "variant-delivery-key-0001")
+            client.reserve_tiktok_inbox_init("../../variant", "variant-delivery-key-0001", "11111111-1111-4111-8111-111111111111", "tiktok-inbox-v1", "a" * 64)
         with self.assertRaises(ValueError):
-            client.reserve_tiktok_inbox_init("22222222-2222-4222-8222-222222222222", "short")
+            client.reserve_tiktok_inbox_init("22222222-2222-4222-8222-222222222222", "short", "11111111-1111-4111-8111-111111111111", "tiktok-inbox-v1", "a" * 64)
         with self.assertRaises(ValueError):
             client.record_tiktok_inbox_status(
                 "33333333-3333-4333-8333-333333333333", "PUBLIC_POST"
