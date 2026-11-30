@@ -228,6 +228,20 @@ class TikTokInboxUploadTests(unittest.TestCase):
         self.assertTrue(result["publicly_published"])
         self.assertEqual(result["publicly_available_post_ids"], ["987654"])
 
+    def test_status_fetch_does_not_treat_empty_post_id_as_publication(self):
+        from tiktok_inbox_upload import fetch_inbox_upload_status
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "data": {"status": "PUBLISH_COMPLETE", "publicaly_available_post_id": ["", None]},
+            "error": {"code": "ok"},
+        }
+        result = fetch_inbox_upload_status(
+            "token", "publish-123", granted_scopes=["video.upload"],
+            http_post=Mock(return_value=response),
+        )
+        self.assertFalse(result["publicly_published"])
+        self.assertEqual(result["publicly_available_post_ids"], [])
+
 
     def test_status_fetch_rejects_overlong_publish_id_before_network(self):
         from tiktok_inbox_upload import fetch_inbox_upload_status
