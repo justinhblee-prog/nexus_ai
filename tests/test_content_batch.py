@@ -93,6 +93,17 @@ class ContentBatchTests(unittest.TestCase):
         }]
         self.assertFalse(batch._validate_checkpoint_payload(unknown_platform, destination, 13, 17))
 
+        orphaned_original = dict(valid)
+        orphaned_original["masters"] = []
+        self.assertFalse(batch._validate_checkpoint_payload(orphaned_original, destination, 13, 17))
+
+        missing_variant_parent = dict(valid)
+        missing_variant_parent["records"] = [{
+            "id": "variant-01", "kind": "platform_variant", "parent_id": None,
+            "platform": batch.PLATFORMS[0], "ok": False, "failed_stage": "local_ollama_adaptation",
+        }]
+        self.assertFalse(batch._validate_checkpoint_payload(missing_variant_parent, destination, 13, 17))
+
     def test_checkpoint_reuse_rejects_duplicate_video_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             artifact = Path(tmp) / "one.mp4"
