@@ -1,6 +1,14 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
-from scripts.benchmark_nexus_daily_batch import build_benchmark_plan
+from scripts.benchmark_nexus_daily_batch import (
+    _create_artifact_directory,
+    _reserve_report_file,
+    _write_reserved_report,
+    build_benchmark_plan,
+)
 
 
 class DailyBenchmarkPlanTests(unittest.TestCase):
@@ -30,6 +38,28 @@ class DailyBenchmarkPlanTests(unittest.TestCase):
         with patch("scripts.benchmark_nexus_daily_batch.run_benchmark") as execute:
             self.assertEqual(main([]), 0)
         execute.assert_not_called()
+
+    def test_artifact_directory_must_be_new_and_never_reuses_existing_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            existing = Path(tmp) / "previous-run"
+            existing.mkdir()
+            sentinel = existing / "master-01-youtube.mp4"
+            sentinel.write_bytes(b"previous evidence")
+            with self.assertRaises(FileExistsError):
+                _create_artifact_directory(existing)
+            self.assertEqual(sentinel.read_bytes(), b"previous evidence")
+
+            fresh = _create_artifact_directory(Path(tmp) / "new-run")
+            self.assertTrue(fresh.is_dir())
+
+    def test_report_path_is_exclusively_reserved_and_existing_report_is_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "benchmark.json"
+            handle = _reserve_report_file(report)
+            with self.assertRaises(FileExistsError):
+                _reserve_report_file(report)
+            _write_reserved_report(handle, {"completed_outputs": 30})
+            self.assertEqual(json.loads(report.read_text(encoding="utf-8")), {"completed_outputs": 30})
 
 
 if __name__ == "__main__":
