@@ -100,7 +100,7 @@ class AuditLogTests(unittest.TestCase):
         self.assertNotIn("refresh-secret-value", json.dumps(payload))
         self.assertNotIn("api-secret-value", json.dumps(payload))
         self.assertIn("public-state", payload["request"])
-        self.assertEqual(payload["details"][2], "ordinary status=completed")
+        self.assertEqual(payload["details"][4], "ordinary status=completed")
         with open(self.db_path, "rb") as handle:
             raw_db = handle.read()
         for secret in (
