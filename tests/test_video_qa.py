@@ -78,6 +78,13 @@ class VideoQATests(unittest.TestCase):
         self.assertIn("prolonged_audio_silence_detected", result["warnings"])
         self.assertIn("audio_signal_is_silent", result["warnings"])
 
+    def test_signal_analysis_warns_on_very_low_mean_level_and_clipping_risk(self):
+        log = "mean_volume: -42.0 dB\\nmax_volume: -0.2 dB"
+        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stderr=log)):
+            result = analyze_media_signals(self.path, 20, ffmpeg_bin="ffmpeg")
+        self.assertIn("audio_mean_volume_too_low", result["warnings"])
+        self.assertIn("audio_peak_clipping_risk", result["warnings"])
+
     def test_signal_analysis_is_advisory_when_ffmpeg_is_missing(self):
         with patch("video_qa.subprocess.run", side_effect=FileNotFoundError):
             result = analyze_media_signals(self.path, 20, ffmpeg_bin="missing-ffmpeg")
