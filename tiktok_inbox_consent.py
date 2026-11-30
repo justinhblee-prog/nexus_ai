@@ -32,15 +32,23 @@ def build_tiktok_inbox_consent_snapshot(variant: dict, destination_connection_id
     title = reviewed.get("title", content.get("title"))
     description = reviewed.get("description", content.get("description") or "")
     hashtags = reviewed.get("hashtags", content.get("hashtags") or [])
-    if not isinstance(title, str) or not title.strip():
-        raise TikTokInboxConsentError("TikTok title is unavailable for review")
-    if not isinstance(description, str) or not isinstance(hashtags, list):
-        raise TikTokInboxConsentError("TikTok editable content is malformed")
+    if not isinstance(title, str) or not title.strip() or len(title.strip()) > 150:
+        raise TikTokInboxConsentError("TikTok title is unavailable or exceeds the editable limit")
+    if not isinstance(description, str) or len(description) > 2200 or not isinstance(hashtags, list):
+        raise TikTokInboxConsentError("TikTok editable content is malformed or exceeds the platform limit")
     clean_hashtags = []
+    seen_tags = set()
     for tag in hashtags:
         if not isinstance(tag, str) or not tag.strip():
             raise TikTokInboxConsentError("TikTok hashtag list is malformed")
-        clean_hashtags.append(tag.strip().lstrip("#"))
+        normalized = tag.strip().lstrip("#").strip()
+        if not normalized or len(normalized) > 64:
+            raise TikTokInboxConsentError("TikTok hashtag is empty or exceeds the editable limit")
+        if normalized.casefold() not in seen_tags:
+            clean_hashtags.append(normalized)
+            seen_tags.add(normalized.casefold())
+    if len(clean_hashtags) > 10:
+        raise TikTokInboxConsentError("TikTok hashtag count exceeds the editable limit")
 
     if destination_connection_id is not None and (
         not isinstance(destination_connection_id, str) or not destination_connection_id.strip()
