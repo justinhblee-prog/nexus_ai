@@ -213,7 +213,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         response.json.return_value = {"data": {"status": "SOME_UNKNOWN_STATE"}, "error": {"code": "ok"}}
         post = Mock(return_value=response)
         with self.assertRaisesRegex(TikTokPublishError, "unknown inbox upload status"):
-            fetch_inbox_upload_status("token", "publish-123", http_post=post)
+            fetch_inbox_upload_status("token", "publish-123", granted_scopes=["video.upload"], http_post=post)
         with self.assertRaisesRegex(TikTokPublishError, "publish_id is invalid"):
             fetch_inbox_upload_status("token", "", granted_scopes=["video.upload"], http_post=post)
 
