@@ -19,6 +19,55 @@ class ContentBatchTests(unittest.TestCase):
                 self.assertEqual(batch.main(), 0)
                 run.assert_not_called()
 
+    def test_qa_retry_removes_failed_artifact_and_aggregates_attempt_timings(self):
+        fake_renderer = types.ModuleType("video_maker")
+        rendered_paths = []
+
+        def generate(channel_name, persona, topic, strict=False):
+            number = len(rendered_paths) + 1
+            return (f"Title {number}", [f"Sentence {number} part {i}." for i in range(1, 5)], "")
+
+        def render(*args, **kwargs):
+            path = Path(tempfile.gettempdir()) / f"nexus-qa-retry-{len(rendered_paths)}.mp4"
+            path.write_bytes(b"generated artifact")
+            rendered_paths.append(path)
+            return str(path), kwargs.get("title_override", "test"), kwargs.get("script_override", "")
+
+        fake_renderer.render_pro_short = render
+        qa_calls = {"count": 0}
+
+        def validate(path):
+            qa_calls["count"] += 1
+            if qa_calls["count"] == 1:
+                return {"ok": False, "errors": ["simulated_invalid_media"], "checks": {"audio_stream_present": False}}
+            return {"ok": True, "errors": [], "checks": {"audio_stream_present": True}}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(sys.modules, {"video_maker": fake_renderer}):
+                with patch.object(batch, "generate_local_script", side_effect=generate):
+                    with patch.object(batch, "validate_video", side_effect=validate):
+                        with patch.object(batch.time, "sleep"):
+                            result = batch.run_batch(output_dir=tmp)
+            report = __import__("json").loads((Path(tmp) / "content-batch-report.json").read_text(encoding="utf-8"))
+
+        first = report["records"][0]
+        self.assertEqual(result, 0)
+        self.assertEqual(first["render_attempts"], 2)
+        self.assertEqual(len(first["attempt_stage_seconds"]), 2)
+        self.assertAlmostEqual(
+            first["stage_seconds"]["render_and_tts"],
+            sum(item["render_and_tts"] for item in first["attempt_stage_seconds"]),
+            places=3,
+        )
+        self.assertAlmostEqual(
+            first["stage_seconds"]["media_qa"],
+            sum(item["media_qa"] for item in first["attempt_stage_seconds"]),
+            places=3,
+        )
+        self.assertEqual(first["retry_errors"][0]["stage"], "media_qa")
+        self.assertFalse(rendered_paths[0].exists())
+        self.assertTrue(Path(first["video_path"]).exists())
+
     def test_executes_thirteen_originals_and_seventeen_platform_variants(self):
         fake_renderer = types.ModuleType("video_maker")
         calls = {"generated": 0, "rendered": 0}
