@@ -212,6 +212,43 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertEqual(captured["bytes"], original)
         self.assertFalse(os.path.exists(captured["path"]))
 
+    def test_provider_exception_marks_upload_uncertain_and_prevents_retry(self):
+        os.makedirs("output", exist_ok=True)
+        video_path = os.path.join("output", "provider-timeout.mp4")
+        payload = b"verified-media" * 256
+        with open(video_path, "wb") as handle:
+            handle.write(payload)
+        db = self.api.get_db()
+        try:
+            db.execute("UPDATE pipeline_jobs SET video_path=? WHERE id=1", (video_path,))
+            db.commit()
+        finally:
+            db.close()
+        qa = {
+            "ok": True, "checks": {"h264_video": True}, "errors": [], "warnings": [],
+            "metadata": {"sha256": __import__("hashlib").sha256(payload).hexdigest()},
+        }
+        captured = {}
+        def provider_timeout(channel, snapshot_path, title, script):
+            captured["snapshot"] = snapshot_path
+            raise TimeoutError("provider response timed out after request submission")
+        with (patch.object(self.api, "validate_video", return_value=qa),
+              patch.object(self.api.yt_uploader, "upload_to_youtube",
+                           side_effect=provider_timeout, create=True) as upload):
+            result = self.api.approve_job(1)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["privacy_status"], "unknown")
+        self.assertTrue(result["msg"].startswith("UPLOAD_RESULT_UNCERTAIN:"))
+        self.assertFalse(os.path.exists(captured["snapshot"]))
+        self.assertEqual(self._stage(1), "업로드 상태 확인 필요")
+        with patch.object(self.api, "validate_video", return_value=qa), \
+             patch.object(self.api.yt_uploader, "upload_to_youtube", create=True) as retry:
+            with self.assertRaises(HTTPException) as caught:
+                self.api.approve_job(1)
+        self.assertEqual(caught.exception.status_code, 409)
+        retry.assert_not_called()
+        upload.assert_called_once()
+
     def test_upload_snapshot_fails_closed_when_source_is_missing(self):
         os.makedirs("output", exist_ok=True)
         missing = os.path.join("output", "missing-source.mp4")
