@@ -26,7 +26,7 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
     if not binary:
         result["warnings"].append("media_signal_analysis_unavailable")
         return result
-    filters = "blackdetect=d=2:pix_th=0.10,freezedetect=n=-50dB:d=5,fps=1,signalstats,metadata=print"
+    filters = "blackdetect=d=2:pix_th=0.10,freezedetect=n=-50dB:d=5,fps=1,scdet=threshold=10,signalstats,metadata=print"
     audio_filters = "silencedetect=noise=-50dB:d=2,volumedetect"
     command = [
         binary, "-hide_banner", "-nostats", "-i", path,
@@ -68,6 +68,8 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
         "max_volume_db": max_volume,
         "sampled_frame_count": len(frame_luminance),
         "mean_frame_luminance": mean_luminance,
+        "scene_change_sample_count": len(scene_scores),
+        "scene_change_count": scene_change_count,
     }
     safe_duration = max(float(duration or 0), 1.0)
     if longest_black >= max(2.0, safe_duration * 0.35):
