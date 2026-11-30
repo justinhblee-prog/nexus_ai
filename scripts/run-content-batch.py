@@ -145,7 +145,7 @@ def _batch_execution_lock(destination):
 
 
 def _validate_checkpoint_payload(checkpoint, destination, original_count, variant_count):
-    """Validate checkpoint container and record shapes before trusting any stored paths or scripts."""
+    """Validate checkpoint identity, unique work-item IDs, and artifact evidence before reuse."""
     if not isinstance(checkpoint, dict):
         return False
     if (
@@ -156,30 +156,86 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
         }
     ):
         return False
+
     records = checkpoint.get("records")
     masters = checkpoint.get("masters")
     seen = checkpoint.get("seen_fingerprints")
     if not isinstance(records, list) or not isinstance(masters, list) or not isinstance(seen, list):
         return False
-    if not all(isinstance(item, dict) for item in records):
+    if len(records) > original_count + variant_count or len(masters) > original_count:
         return False
-    if not all(
-        isinstance(item, dict)
-        and isinstance(item.get("id"), str)
-        and isinstance(item.get("title"), str)
-        and isinstance(item.get("sentences"), list)
-        and 4 <= len(item["sentences"]) <= 8
-        and all(isinstance(sentence, str) and sentence.strip() for sentence in item["sentences"])
-        for item in masters
-    ):
-        return False
+
+    master_ids = set()
+    for master in masters:
+        if not isinstance(master, dict):
+            return False
+        master_id = master.get("id")
+        title = master.get("title")
+        sentences = master.get("sentences")
+        if (
+            not isinstance(master_id, str)
+            or not re.fullmatch(r"original-(0[1-9]|1[0-3])", master_id)
+            or master_id in master_ids
+            or not isinstance(title, str) or not title.strip()
+            or not isinstance(sentences, list)
+            or not 4 <= len(sentences) <= 8
+            or not all(isinstance(sentence, str) and sentence.strip() for sentence in sentences)
+        ):
+            return False
+        master_ids.add(master_id)
+
     if not all(
         isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)
         for value in seen
-    ):
+    ) or len(seen) != len(set(seen)):
         return False
-    return True
 
+    record_ids = set()
+    for item in records:
+        if not isinstance(item, dict):
+            return False
+        item_id = item.get("id")
+        kind = item.get("kind")
+        ok = item.get("ok")
+        if not isinstance(item_id, str) or item_id in record_ids or not isinstance(ok, bool):
+            return False
+        if kind == "original":
+            if not re.fullmatch(r"original-(0[1-9]|1[0-3])", item_id):
+                return False
+            if item.get("platform") is not None or item.get("parent_id") is not None:
+                return False
+        elif kind == "platform_variant":
+            if not re.fullmatch(r"variant-(0[1-9]|1[0-7])", item_id):
+                return False
+            if item.get("platform") not in PLATFORMS:
+                return False
+            parent_id = item.get("parent_id")
+            if parent_id is not None and parent_id not in master_ids:
+                return False
+            if ok and parent_id is None:
+                return False
+        else:
+            return False
+
+        if item.get("video_path") is not None and not isinstance(item.get("video_path"), str):
+            return False
+        if ok:
+            video_path = item.get("video_path")
+            qa = item.get("qa")
+            metadata = qa.get("metadata") if isinstance(qa, dict) else None
+            artifact_digest = metadata.get("sha256") if isinstance(metadata, dict) else None
+            script_digest = item.get("script_sha256")
+            if (
+                not isinstance(video_path, str) or not video_path.strip()
+                or not isinstance(artifact_digest, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", artifact_digest)
+                or not isinstance(script_digest, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", script_digest)
+                or script_digest not in seen
+            ):
+                return False
+        record_ids.add(item_id)
+    return True
 
 def _reuse_checkpoint_record(item, reused_video_paths):
     """Reuse only a successful, fingerprint-matching artifact not already claimed by another record."""
