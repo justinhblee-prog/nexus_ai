@@ -71,17 +71,36 @@ def resolve_tiktok_inbox_access_token(
             current = current.replace(tzinfo=timezone.utc)
         expires_at = (current + timedelta(seconds=refresh_expires_in)).isoformat()
 
-        persisted = admin.upsert_credential(
-            str(connection_id),
-            workspace_id,
-            encrypted["ciphertext_hex"],
-            encrypted["key_version"],
-            effective_scopes,
-            expires_at,
-            provider="tiktok",
-        )
+        try:
+            persisted = admin.upsert_credential(
+                str(connection_id),
+                workspace_id,
+                encrypted["ciphertext_hex"],
+                encrypted["key_version"],
+                effective_scopes,
+                expires_at,
+                provider="tiktok",
+            )
+        except Exception as persistence_error:
+            try:
+                admin.update_connection(
+                    str(connection_id), workspace_id, {"status": "reauth_required"}
+                )
+            except Exception:
+                pass
+            raise TikTokHostedCredentialError(
+                "TikTok refresh-token rotation was uncertain; reauthorization is required"
+            ) from persistence_error
         if persisted is False:
-            raise TikTokHostedCredentialError("TikTok refresh-token rotation was not persisted")
+            try:
+                admin.update_connection(
+                    str(connection_id), workspace_id, {"status": "reauth_required"}
+                )
+            except Exception:
+                pass
+            raise TikTokHostedCredentialError(
+                "TikTok refresh-token rotation was not persisted; reauthorization is required"
+            )
         if "video.upload" not in effective_scopes:
             raise TikTokHostedCredentialError("TikTok video.upload authorization is no longer available")
 
