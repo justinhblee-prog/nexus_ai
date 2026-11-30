@@ -24,6 +24,18 @@ class TokenVaultTests(unittest.TestCase):
         self.assertNotIn(token, encrypted["ciphertext_hex"])
         self.assertEqual(decrypt_refresh_token(encrypted["ciphertext_hex"], "v1", env), token)
 
+    def test_refresh_token_ciphertext_is_bound_to_provider(self):
+        env = {"NEXUS_TOKEN_ENCRYPTION_KEY": generate_encryption_key()}
+        encrypted = encrypt_refresh_token("tiktok-refresh-secret", env, provider="tiktok")
+        self.assertEqual(
+            decrypt_refresh_token(encrypted["ciphertext_hex"], encrypted["key_version"], env, provider="tiktok"),
+            "tiktok-refresh-secret",
+        )
+        with self.assertRaises(TokenVaultError):
+            decrypt_refresh_token(encrypted["ciphertext_hex"], encrypted["key_version"], env)
+        with self.assertRaises(TokenVaultError):
+            encrypt_refresh_token("secret", env, provider="unknown")
+
     def test_ciphertext_tampering_and_unknown_key_version_fail_closed(self):
         env = {"NEXUS_TOKEN_ENCRYPTION_KEY": generate_encryption_key()}
         encrypted = encrypt_refresh_token("secret-refresh-token", env)
