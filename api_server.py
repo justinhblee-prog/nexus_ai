@@ -1335,7 +1335,7 @@ def reject_job(job_id: int, req: RejectReq):
         raise HTTPException(status_code=400, detail="반려 사유는 2000자 이하여야 합니다.")
     db = get_db()
     try:
-        job = db.execute("SELECT stage, channel_name FROM pipeline_jobs WHERE id=?", (job_id,)).fetchone()
+        job = db.execute("SELECT stage, channel_name, source_context_json FROM pipeline_jobs WHERE id=?", (job_id,)).fetchone()
         if not job:
             raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
         if job["stage"] != "최종컨펌 대기":
@@ -1378,7 +1378,7 @@ def enqueue_job_regeneration(job_id: int, title: str, script: str):
                 title_override, script_override, target_job_id, created_at, updated_at)
                VALUES (?, ?, ?, 'review_regeneration', 'pending', 0, ?, ?, ?, ?, ?, ?)""",
             (queue_key, job["channel_name"], title, int(time.time()), title, script,
-             job_id, stamp, stamp),
+             job["source_context_json"] or "{}", job_id, stamp, stamp),
         )
         queue_id = queued.lastrowid
         db.commit()
