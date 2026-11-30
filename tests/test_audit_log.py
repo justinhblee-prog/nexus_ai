@@ -99,7 +99,8 @@ class AuditLogTests(unittest.TestCase):
                     {"x-api-key": "header-api-secret", "bearer_token": "bearer-secret"},
                     {"session_cookie": "session-secret", "private_key_pem": "private-secret"},
                     {"session_id": "session-id-secret", "oauth_refresh_token": "oauth-secret"},
-                    {"safe_token_count": 3, "safe_status": "ok"},
+                    {"supabase_service_role_key": "role-secret", "aws_access_key_id": "aws-secret"},
+                    {"safe_token_count": 3, "safe_status": "ok", "secretary_name": "Mina"},
                 ],
             },
             db_path=self.db_path,
@@ -117,7 +118,10 @@ class AuditLogTests(unittest.TestCase):
         self.assertEqual(payload["items"][2]["private_key_pem"], "[REDACTED]")
         self.assertEqual(payload["items"][3]["session_id"], "[REDACTED]")
         self.assertEqual(payload["items"][3]["oauth_refresh_token"], "[REDACTED]")
-        self.assertEqual(payload["items"][4]["safe_token_count"], 3)
+        self.assertEqual(payload["items"][4]["supabase_service_role_key"], "[REDACTED]")
+        self.assertEqual(payload["items"][4]["aws_access_key_id"], "[REDACTED]")
+        self.assertEqual(payload["items"][5]["safe_token_count"], 3)
+        self.assertEqual(payload["items"][5]["secretary_name"], "Mina")
         with open(self.db_path, "rb") as handle:
             raw_db = handle.read()
         self.assertNotIn(b"access-secret", raw_db)
@@ -125,6 +129,7 @@ class AuditLogTests(unittest.TestCase):
         for secret in (
             b"header-api-secret", b"bearer-secret", b"session-secret",
             b"private-secret", b"session-id-secret", b"oauth-secret",
+            b"role-secret", b"aws-secret",
         ):
             self.assertNotIn(secret, raw_db)
 
