@@ -57,12 +57,12 @@ def _redact_string_value(value):
 
     # Redact complete auth credentials before generic key/value matching.
     value = re.sub(
-        r"(?i)(\\b(?:Bearer|Basic)\\s+)\\S+",
-        r"\\1[REDACTED]",
+        r"(?i)(\b(?:Bearer|Basic)\s+)\S+",
+        r"\1[REDACTED]",
         value,
     )
     value = re.sub(
-        r"""(?i)(\\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|password|code[_-]?verifier|authorization)\\b\\s*[:=]\\s*)(["']?)([^\\s,;&"'<>]+)""",
+        r"""(?i)(\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|password|code[_-]?verifier|authorization)\b\s*[:=]\s*)(["']?)([^\s,;&"'<>]+)""",
         lambda match: match.group(1) + match.group(2) + "[REDACTED]",
         value,
     )
