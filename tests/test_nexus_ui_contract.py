@@ -165,6 +165,12 @@ class NexusUiContractTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.script)
 
+    def test_streamlit_uncertain_upload_warning_does_not_assume_provider_created_video(self):
+        app_source = Path("app.py").read_text(encoding="utf-8")
+        self.assertIn("업로드 요청 결과가 불확실합니다.", app_source)
+        self.assertIn("YouTube Studio에서 생성 여부와 공개 범위를 직접 확인", app_source)
+        self.assertNotIn("업로드는 생성됐지만 Private 상태를 확인하지 못했습니다", app_source)
+
     def test_streamlit_approval_delegates_to_shared_verified_upload_guard(self):
         app_source = Path("app.py").read_text(encoding="utf-8")
         self.assertIn("from api_server import enqueue_topic, init_app_db, approve_job", app_source)
