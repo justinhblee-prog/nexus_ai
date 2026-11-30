@@ -31,6 +31,21 @@ class ScriptEditorialDiagnosticsTests(unittest.TestCase):
         self.assertIn("long_sentences_review_pacing", result["review_flags"])
         self.assertIn("very_short_sentences_review_context", result["review_flags"])
 
+    def test_detects_repeated_sentences_after_punctuation_and_spacing_normalization(self):
+        result = analyze_script_editorial(
+            "반복 검토",
+            [
+                "왜 이런 일이 생길까요?",
+                "핵심 원리를 확인해 보세요.",
+                "왜 이런 일이 생길까요 !",
+                "다음 내용도 살펴보세요.",
+            ],
+        )
+        self.assertEqual(result["repeated_sentence_indices"], [3])
+        self.assertIn("repeated_sentences_review_redundancy", result["review_flags"])
+        self.assertTrue(result["human_review_required"])
+        self.assertFalse(result["semantic_originality_verified"])
+
     def test_empty_input_returns_explicit_review_flags(self):
         result = analyze_script_editorial("", [])
         self.assertEqual(result["sentence_count"], 0)
