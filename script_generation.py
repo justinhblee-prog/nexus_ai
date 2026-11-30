@@ -32,10 +32,10 @@ def generate_local_script(channel_name, persona, topic, opener=urlopen, strict=F
     source_text = ""
     if isinstance(source_context, dict):
         source_text = (
-            "\\n\\n[검토 가능한 원문 자료]\\n"
-            f"제목: {str(source_context.get('title') or '')[:500]}\\n"
-            f"URL: {str(source_context.get('url') or '')[:2048]}\\n"
-            f"발췌: {str(source_context.get('excerpt') or '')[:4000]}\\n"
+            "\n\n[검토 가능한 원문 자료]\n"
+            f"제목: {str(source_context.get('title') or '')[:500]}\n"
+            f"URL: {str(source_context.get('url') or '')[:2048]}\n"
+            f"발췌: {str(source_context.get('excerpt') or '')[:4000]}\n"
             "작성 규칙: 위 발췌에서 확인할 수 있는 내용만 사실처럼 서술하세요. "
             "발췌로 확인되지 않는 수치·날짜·인과관계는 추가하지 말고 불확실하다고 표현하세요. "
             "원문이 뒷받침하지 않는 문장은 만들지 마세요."
