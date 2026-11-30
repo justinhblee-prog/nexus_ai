@@ -9,7 +9,8 @@ Plan for at least 30 finished platform outputs per day: original master content 
 ## Workstreams
 
 ### E1 — Generation and originality
-- Generate master scripts with the configured local Ollama model.
+- Generate master scripts through the local Ollama HTTP API first (`NEXUS_OLLAMA_BASE_URL`, `NEXUS_OLLAMA_MODEL`, and `NEXUS_OLLAMA_TIMEOUT_SECONDS`). The default is localhost port 11434 with `qwen2.5:7b`.
+- Keep paid OpenAI text and image generation disabled unless the operator explicitly sets `NEXUS_ALLOW_PAID_OPENAI=1` or `NEXUS_ALLOW_PAID_IMAGE_API=1`.
 - Validate required fields, language, duration budget, factual-risk flags, and duplicate/similarity thresholds.
 - Keep master content separate from platform adaptations.
 - Record prompt/model/version metadata without storing credentials.
