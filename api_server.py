@@ -2737,7 +2737,7 @@ def hosted_tiktok_inbox_delivery_reconcile(
         )
         return {
             **result,
-            "publicly_published": False,
+            "publicly_published": bool(result.get("publicly_published", False)),
             "requires_creator_action": result.get("creator_action_required", False),
         }
     except HTTPException:
