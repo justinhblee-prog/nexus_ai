@@ -180,6 +180,33 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertEqual(json.loads(uploaded["qa_json"]), latest_qa)
         upload.assert_called_once()
 
+    def test_upload_is_blocked_when_artifact_changes_after_qa(self):
+        os.makedirs("output", exist_ok=True)
+        video_path = os.path.join("output", "changed-after-qa.mp4")
+        with open(video_path, "wb") as handle:
+            handle.write(b"x" * 2048)
+        db = self.api.get_db()
+        try:
+            db.execute("UPDATE pipeline_jobs SET video_path=? WHERE id=1", (video_path,))
+            db.commit()
+        finally:
+            db.close()
+        original = b"x" * 2048
+        changed = b"y" * 2048
+        qa = {
+            "ok": True, "checks": {"h264_video": True}, "errors": [], "warnings": [],
+            "metadata": {"sha256": __import__("hashlib").sha256(original).hexdigest()},
+        }
+        with patch.object(self.api, "validate_video", return_value=qa), \\
+             patch.object(self.api.yt_uploader, "upload_to_youtube", return_value=(True, "private"), create=True) as upload:
+            with open(video_path, "wb") as handle:
+                handle.write(changed)
+            with self.assertRaises(HTTPException) as caught:
+                self.api.approve_job(1)
+        self.assertEqual(caught.exception.status_code, 409)
+        upload.assert_not_called()
+        self.assertEqual(self._stage(1), "최종컨펌 대기")
+
     def test_unverified_upload_persists_provider_id_and_never_marks_private(self):
         os.makedirs("output", exist_ok=True)
         video_path = os.path.join("output", "uncertain.mp4")
