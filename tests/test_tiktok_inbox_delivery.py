@@ -169,6 +169,24 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
             )
         self.admin.reserve_tiktok_inbox_status_poll.assert_not_called()
 
+    def test_blank_access_token_is_rejected_before_budget_reservation(self):
+        with self.assertRaisesRegex(TikTokInboxDeliveryError, "access token"):
+            reconcile_tiktok_inbox_delivery(
+                self.admin, delivery_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
+                publish_id="v_inbox_file~v2.abc", access_token=" ",
+                granted_scopes=["video.upload"],
+            )
+        self.admin.reserve_tiktok_inbox_status_poll.assert_not_called()
+
+    def test_missing_video_upload_scope_is_rejected_before_budget_reservation(self):
+        with self.assertRaisesRegex(TikTokInboxDeliveryError, "video.upload scope"):
+            reconcile_tiktok_inbox_delivery(
+                self.admin, delivery_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
+                publish_id="v_inbox_file~v2.abc", access_token="access-token",
+                granted_scopes=["user.info.basic"],
+            )
+        self.admin.reserve_tiktok_inbox_status_poll.assert_not_called()
+
     def test_status_reconciliation_persists_provider_status(self):
         post = Mock()
         post.return_value.status_code = 200
