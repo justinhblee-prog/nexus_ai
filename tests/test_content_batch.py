@@ -41,7 +41,7 @@ class ContentBatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(sys.modules, {"video_maker": fake_renderer}):
                 with patch.object(batch, "generate_local_script", side_effect=generate):
-                    with patch.object(batch, "validate_video", return_value={"ok": True, "errors": []}):
+                    with patch.object(batch, "validate_video", return_value={"ok": True, "errors": [], "checks": {"vertical_1080x1920": True, "h264_video": True}}):
                         result = batch.run_batch(output_dir=tmp)
 
             report = __import__("json").loads((Path(tmp) / "content-batch-report.json").read_text(encoding="utf-8"))
@@ -60,6 +60,9 @@ class ContentBatchTests(unittest.TestCase):
         self.assertEqual(report["quality_summary"]["successful_records_with_video_path"], 30)
         self.assertEqual(report["quality_summary"]["duplicate_video_paths"], 0)
         self.assertIn("render_and_tts", report["quality_summary"]["stage_timings"])
+        self.assertEqual(report["quality_summary"]["qa_check_counts"]["vertical_1080x1920"]["passed"], 30)
+        self.assertEqual(report["quality_summary"]["qa_check_counts"]["h264_video"]["passed"], 30)
+        self.assertEqual(report["quality_summary"]["qa_error_counts"], {})
         self.assertFalse(report["safety"]["uploads_performed"])
         self.assertFalse(report["safety"]["public_posts_performed"])
 
