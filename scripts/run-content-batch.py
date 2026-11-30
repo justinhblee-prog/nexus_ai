@@ -403,7 +403,7 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
     }
     report["report_path"] = str(report_path)
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print(json.dumps(report, ensure_ascii=True, indent=2))
     return 0 if successful == 30 and failed == 0 else 1
 
 
