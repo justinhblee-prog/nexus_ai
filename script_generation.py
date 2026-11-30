@@ -2,6 +2,7 @@
 import json
 import os
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 
 from script_templates import normalize_script_payload
 
@@ -15,8 +16,9 @@ def generate_local_script(channel_name, persona, topic, opener=urlopen):
     except (TypeError, ValueError):
         timeout = 90.0
     timeout = min(max(timeout, 10.0), 300.0)
-    if not base_url.startswith(("http://127.0.0.1", "http://localhost", "http://[::1]", "https://")):
-        raise ValueError("NEXUS_OLLAMA_BASE_URL must use localhost or HTTPS")
+    parsed_url = urlsplit(base_url)
+    if parsed_url.scheme != "http" or parsed_url.hostname not in {"127.0.0.1", "localhost", "::1"}:
+        raise ValueError("NEXUS_OLLAMA_BASE_URL must point to a local HTTP Ollama service")
     if not model or len(model) > 128:
         raise ValueError("NEXUS_OLLAMA_MODEL must contain 1 to 128 characters")
 
