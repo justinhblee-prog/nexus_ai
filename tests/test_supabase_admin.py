@@ -550,6 +550,27 @@ class SupabaseAdminClientTests(unittest.TestCase):
             "33333333-3333-4333-8333-333333333333", "SEND_TO_USER_INBOX"
         ))
         self.assertIn("/rpc/record_tiktok_inbox_status", http.call_args.args[1])
+        http.reset_mock()
+        http.return_value.status_code = 200
+        http.return_value.json.return_value = [{
+            "delivery_id": "33333333-3333-4333-8333-333333333333",
+            "workspace_id": "wsp_22222222-2222-4222-8222-222222222222",
+            "variant_id": "44444444-4444-4444-8444-444444444444",
+            "connection_id": "55555555-5555-4555-8555-555555555555",
+            "state": "pending",
+            "publish_id": "v_inbox_file~v2.abc",
+            "provider_status": "SEND_TO_USER_INBOX",
+            "failure_code": None,
+            "updated_at": "2026-11-30T04:00:00Z",
+        }]
+        delivery = client.get_tiktok_inbox_delivery(
+            "33333333-3333-4333-8333-333333333333"
+        )
+        self.assertEqual(delivery["state"], "pending")
+        self.assertIn("/rpc/get_tiktok_inbox_delivery", http.call_args.args[1])
+        with self.assertRaises(ValueError):
+            client.get_tiktok_inbox_delivery("../../delivery")
+
 
         with self.assertRaises(ValueError):
             client.reserve_tiktok_inbox_init("../../variant", "variant-delivery-key-0001", "11111111-1111-4111-8111-111111111111", "tiktok-inbox-v1", "a" * 64)
