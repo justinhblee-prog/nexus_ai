@@ -1,3 +1,13 @@
+## Current integration status — 2026-11-30
+
+The repository now includes an owner/admin-triggered hosted Creator Inbox flow in the workspace Publishing UI and FastAPI routes. For each transfer, the user opens a fresh private preview, confirms the exact content/destination snapshot, and explicitly authorizes the transfer. The server validates the approved job and variant, workspace role, connected TikTok destination, `video.upload` grant and snapshot digest; refreshes the encrypted provider-bound credential; creates a short-lived signed URL under the verified media prefix; reserves the durable per-account budget/idempotency ledger; and initializes only `PULL_FROM_URL`. Delivery history and owner/admin-triggered status reconciliation are also wired.
+
+This is a synchronous user action, **not** a hosted render-worker, queue dispatcher, or scheduled publisher. The operator feature flag and verified URL prefix remain fail-closed; the Content Posting API app approval and creator's `video.upload` consent are external requirements. No Direct Post (`video.publish`) or public-post endpoint exists. The creator must finish the post in TikTok. Unknown initialization outcomes are quarantined and must be reconciled; they are never blindly retried.
+
+The older implementation notes below are chronological records of earlier isolated primitives. Statements in those notes that say the API route, consent UI, credential resolver, or durable ledger are “not yet connected” describe the state at that earlier point and are superseded by the current integration summary above. The hosted delivery path still remains disabled until provider approval/configuration and real provider end-to-end validation are completed.
+
+---
+
 # TikTok creator-inbox video upload
 
 This adapter implements TikTok Content Posting API's **Upload Content** path:
