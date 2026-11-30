@@ -12,7 +12,7 @@ class LocalSetupSecurityTests(unittest.TestCase):
     def test_example_environment_never_contains_usable_placeholder_credentials(self):
         values = {}
         for line in ENV_EXAMPLE.read_text(encoding="utf-8").splitlines():
-            match = re.match(r"^\\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$", line)
+            match = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$", line)
             if match:
                 values[match.group(1)] = match.group(2).strip()
         self.assertEqual(values.get("NEXUS_API_PASSWORD"), "")
@@ -45,9 +45,9 @@ class LocalSetupSecurityTests(unittest.TestCase):
 
     def test_setup_keeps_authentication_enabled_by_default_and_rejects_opt_out(self):
         script = SETUP_SCRIPT.read_text(encoding="utf-8")
-        self.assertIn('NEXUS_AUTH_ENABLED=true', script)
-        self.assertIn('NEXUS_AUTH_ENABLED=false', script)
-        self.assertIn('NEXUS_AUTH_ENABLED=true', ENV_EXAMPLE.read_text(encoding="utf-8"))
+        self.assertIn("NEXUS_AUTH_ENABLED=true", script)
+        self.assertIn("NEXUS_AUTH_ENABLED=false", script)
+        self.assertIn("NEXUS_AUTH_ENABLED=true", ENV_EXAMPLE.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
