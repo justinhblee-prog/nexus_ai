@@ -26,15 +26,20 @@ def deliver_approved_variant_to_tiktok_inbox(
     granted_scopes,
     video_url: str,
     verified_url_prefix: str,
+    consent_user_id: str,
+    consent_version: str,
+    content_sha256: str,
     http_post=None,
 ) -> dict:
-    """Reserve, initialize, and durably record one approved inbox transfer.
+    """Reserve, initialize, and durably record one explicitly consented inbox transfer.
 
     A replay never repeats the provider initialization. Any exception after the
     reservation is treated as an uncertain outcome and quarantined in the
     ledger; operators must reconcile it rather than blindly retry.
     """
-    reservation = admin.reserve_tiktok_inbox_init(variant_id, idempotency_key)
+    reservation = admin.reserve_tiktok_inbox_init(
+        variant_id, idempotency_key, consent_user_id, consent_version, content_sha256
+    )
     if not isinstance(reservation, dict):
         raise TikTokInboxDeliveryError("TikTok delivery reservation was not confirmed")
 
