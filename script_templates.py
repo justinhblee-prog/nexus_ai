@@ -9,7 +9,7 @@ def split_manual_script(script):
     cleaned = script.strip()
     if not cleaned or len(cleaned) > 20000:
         raise ValueError("script must contain 1 to 20,000 characters")
-    sentences = [part.strip() for part in re.split(r"(?<=[.!?。！？])\\s+|\\n+", cleaned) if part.strip()]
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?。！？])\s+|\n+", cleaned) if part.strip()]
     if not 4 <= len(sentences) <= 8:
         raise ValueError("edited script must contain between 4 and 8 sentences")
     return sentences
@@ -40,7 +40,7 @@ def normalize_script_payload(data, channel_name, topic):
         return fallback
     if not 4 <= len(sentences) <= 8 or any(not isinstance(item, str) for item in sentences):
         return fallback
-    cleaned = [re.sub(r"\\s+", " ", sentence).strip() for sentence in sentences]
+    cleaned = [re.sub(r"\s+", " ", sentence).strip() for sentence in sentences]
     if any(not sentence for sentence in cleaned):
         return fallback
     # Reject exact or punctuation/spacing-only repeats before rendering.
