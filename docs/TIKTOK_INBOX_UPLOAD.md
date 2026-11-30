@@ -39,3 +39,15 @@ The repository now includes a server-only migration foundation for a durable inb
 - Unknown network outcomes remain pending and are not automatically retried. Direct Post is not part of this schema.
 
 The migration is repository-only and has not been applied to live Supabase. The server adapter exposes the RPC methods, but the hosted worker does **not** yet call them and TikTok token refresh/consent, provider reconciliation, verified-domain URL delivery, and end-to-end inbox UX remain unintegrated. Keep the feature disabled until those gates and isolated PostgreSQL concurrency tests pass.
+
+
+## Delivery orchestration module — 2026-11-30
+
+`tiktok_inbox_delivery.py` now composes the provider adapter with the durable ledger:
+
+- First attempts reserve an approved variant and idempotency key, call only `PULL_FROM_URL`, and persist the returned `publish_id`.
+- Replayed reservations never repeat provider initialization. Existing publish IDs are returned for reconciliation; reservations without a known publish ID remain quarantined.
+- Provider-init or persistence exceptions are recorded as uncertain outcomes and are not retried automatically.
+- Status reconciliation reserves the per-account poll budget before calling TikTok and persists the normalized provider status, including `PROCESSING_DOWNLOAD`.
+
+This is a tested orchestration primitive, **not a live worker integration**. It intentionally does not resolve or refresh OAuth credentials, create signed media URLs, infer creator consent, or claim creator approval. The hosted worker and approval UI remain disconnected until those controls are implemented and reviewed. Do not enable the feature or apply the migration to live Supabase.
