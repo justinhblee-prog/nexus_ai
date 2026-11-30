@@ -137,8 +137,17 @@ class VideoQATests(unittest.TestCase):
             st_mtime_ns=original_stat.st_mtime_ns + 1,
             st_ino=original_stat.st_ino,
         )
+        real_stat = os.stat
+        source_stat_calls = {"count": 0}
+
+        def stat_with_source_mutation(path):
+            if path == self.path:
+                source_stat_calls["count"] += 1
+                return original_stat if source_stat_calls["count"] < 3 else changed_stat
+            return real_stat(path)
+
         with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))):
-            with patch("video_qa.os.stat", side_effect=[original_stat, changed_stat]):
+            with patch("video_qa.os.stat", side_effect=stat_with_source_mutation):
                 result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertFalse(result["ok"])
         self.assertIn("video_file_changed_during_qa", result["errors"])
