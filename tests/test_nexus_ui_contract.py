@@ -165,6 +165,13 @@ class NexusUiContractTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.script)
 
+    def test_streamlit_approval_delegates_to_shared_verified_upload_guard(self):
+        app_source = Path("app.py").read_text(encoding="utf-8")
+        self.assertIn("from api_server import enqueue_topic, init_app_db, approve_job", app_source)
+        self.assertIn("result = approve_job(int(jb[\"id\"]))", app_source)
+        self.assertNotIn("yt_uploader.upload_to_youtube(", app_source)
+        self.assertNotIn("claim_upload(conn", app_source)
+
     def test_youtube_upload_requires_an_explicit_confirmation_click(self):
         self.assertIn('confirm("선택한 영상을 YouTube에 비공개로 업로드하도록 승인하시겠습니까?")', self.script)
         self.assertIn('fetch("/api/approve/" + activeJobId', self.script)
