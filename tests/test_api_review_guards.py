@@ -248,11 +248,11 @@ class ApiReviewGuardTests(unittest.TestCase):
             db.commit()
         finally:
             db.close()
-        with patch.object(self.api, "validate_video",
-                          return_value={"ok": True, "checks": {}, "errors": [],
-                                        "metadata": {"sha256": __import__("hashlib").sha256(b"x" * 2048).hexdigest()}}), \\
-             patch.object(self.api.yt_uploader, "upload_to_youtube",
-                          return_value=(True, "upload succeeded"), create=True):
+        with (patch.object(self.api, "validate_video",
+                           return_value={"ok": True, "checks": {}, "errors": [],
+                                         "metadata": {"sha256": __import__("hashlib").sha256(b"x" * 2048).hexdigest()}}),
+              patch.object(self.api.yt_uploader, "upload_to_youtube",
+                           return_value=(True, "upload succeeded"), create=True)):
             result = self.api.approve_job(1)
         self.assertFalse(result["ok"])
         self.assertEqual(self._stage(1), "업로드 상태 확인 필요")
