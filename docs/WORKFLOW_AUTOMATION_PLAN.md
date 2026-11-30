@@ -26,7 +26,7 @@
 
 ```mermaid
 flowchart TD
-    A[작업 생성 / 일정·레이더·수동 요청] --> B[주제 수집·출처 메타데이터]
+    A[작업 생성 / 일정·레이더·수동 요청] --> B[주제 수집·출처 URL·요약 발췌·발행 시각]
     B --> C[정규화·중복·근거 검사]
     C -->|실패| X[격리·오류 기록·제한 재시도]
     C -->|통과| D[13개 원본 주제·마스터 대본]
@@ -105,7 +105,7 @@ flowchart TD
 | 엔진 코드·단위/계약 테스트 | PASS | PR #20 최신 SHA의 전체 CI |
 | 실제 30개 콘텐츠 생성·렌더·ffprobe | PASS (기존 로컬 실행) | 30/30 성공, 397.609초. 최신 코드의 새 로컬 재실행은 미수행 |
 | 자막 레이아웃·노출 진단 회귀 | PASS (CI) | 최신 CI의 subtitle/media QA 단계 |
-| 사실성·출처 검증 | PARTIAL | 문장별 claim ledger와 HTTPS 출처·수집시각·발췌문·검수자 결정 스키마 및 CI 테스트 구현. 현재 13+17 생성 배치에는 출처 입력 연결이 없어 모든 claim은 unverified로 남음. 출처 수집·claim/source 연결·사람 검수 UI는 미완료 |
+| 사실성·출처 검증 | PARTIAL | 문장별 claim ledger와 HTTPS 출처·수집시각·발췌문·검수자 결정 스키마 및 CI 테스트 구현. 현재 13+17 생성 배치에는 출처 입력 연결이 없어 모든 claim은 unverified로 남음. RSS 요약 발췌 저장까지 구현. claim/source 자동 연결·사람 검수 UI는 미완료 |
 | 영상 장면·자막 실제 가독성 평가 | NOT COMPLETE | 실제 산출물 프레임 샘플링·사람 검수 결과 |
 | Instagram/Facebook/LinkedIn 업로드 | NOT IMPLEMENTED | 공식 권한·앱 승인·제공자 E2E가 확보될 때까지 수동 |
 | YouTube/TikTok 계정 전달 E2E | NOT RUN | 별도 계정·운영자 승인 및 테스트 실행 필요 |
