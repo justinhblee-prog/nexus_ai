@@ -34,7 +34,7 @@ class TikTokInboxDeliveryMigrationTests(unittest.TestCase):
     def test_idempotency_and_ambiguous_outcomes_are_preserved(self):
         self.assertIn("unique (connection_id, idempotency_key)", self.sql)
         self.assertIn("one_active_variant_idx", self.sql)
-        self.assertIn("p_idempotency_key !~ '^[a-za-z0-9._:-]{16,128}
+        self.assertIn("p_idempotency_key !~ '^[a-za-z0-9._:-]{16,128}$' then", self.sql)
         self.assertIn("'outcome_unknown'", self.sql)
         self.assertIn("mark_tiktok_inbox_init_unknown", self.sql)
         self.assertIn("record_tiktok_inbox_init_result", self.sql)
