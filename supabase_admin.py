@@ -58,7 +58,7 @@ _ALLOWED_RPCS = {
     "set_account_deletion_oauth_state",
     "get_youtube_disconnect_state",
     "set_youtube_disconnect_state",
-    "reserve_tiktok_inbox_init",
+    "reserve_tiktok_inbox_init_with_consent",
     "record_tiktok_inbox_init_result",
     "mark_tiktok_inbox_init_unknown",
     "reserve_tiktok_inbox_status_poll",
@@ -302,14 +302,26 @@ class SupabaseAdminRestClient:
             "p_max_attempts": max_attempts,
         })
 
-    def reserve_tiktok_inbox_init(self, variant_id, idempotency_key):
-        if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(variant_id or "")):
+    def reserve_tiktok_inbox_init(
+        self, variant_id, idempotency_key, consent_user_id, consent_version, content_sha256
+    ):
+        uuid_pattern = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+        if not re.fullmatch(uuid_pattern, str(variant_id or "")):
             raise ValueError("TikTok variant ID is invalid")
         if not isinstance(idempotency_key, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{16,128}", idempotency_key):
             raise ValueError("TikTok delivery idempotency key is invalid")
-        rows = self.rpc("reserve_tiktok_inbox_init", {
+        if not re.fullmatch(uuid_pattern, str(consent_user_id or "")):
+            raise ValueError("TikTok consent actor ID is invalid")
+        if consent_version != "tiktok-inbox-v1":
+            raise ValueError("TikTok consent version is invalid")
+        if not isinstance(content_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", content_sha256):
+            raise ValueError("TikTok reviewed-content digest is invalid")
+        rows = self.rpc("reserve_tiktok_inbox_init_with_consent", {
             "p_variant_id": variant_id,
             "p_idempotency_key": idempotency_key,
+            "p_consent_user_id": consent_user_id,
+            "p_consent_version": consent_version,
+            "p_content_sha256": content_sha256,
         })
         return rows if isinstance(rows, dict) else None
 
