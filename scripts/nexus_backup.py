@@ -94,7 +94,15 @@ def _stage_local_files(root: Path, staging: Path) -> list[dict[str, Any]]:
             if relative == "data/studio_data.db":
                 _snapshot_sqlite(source, target)
             else:
+                before_copy = source.stat()
                 shutil.copy2(source, target)
+                after_copy = source.stat()
+                if (
+                    before_copy.st_size != after_copy.st_size
+                    or before_copy.st_mtime_ns != after_copy.st_mtime_ns
+                ):
+                    target.unlink(missing_ok=True)
+                    raise BackupError(f"Source file changed during backup; retry after it is idle: {relative}")
             copied.append({
                 "path": relative,
                 "size": target.stat().st_size,
