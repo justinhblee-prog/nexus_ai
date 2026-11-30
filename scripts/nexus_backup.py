@@ -11,6 +11,7 @@ import os
 import secrets
 import shutil
 import sqlite3
+import stat
 import struct
 import tempfile
 import zipfile
@@ -237,7 +238,8 @@ def _validate_zip(zip_path: Path) -> dict[str, Any]:
                     info = archive.getinfo(relative)
                 except KeyError as exc:
                     raise BackupError("Backup archive is missing a declared file") from exc
-                if info.is_dir() or info.file_size != entry["size"]:
+                file_mode = info.external_attr >> 16
+                if info.is_dir() or stat.S_ISLNK(file_mode) or info.file_size != entry["size"]:
                     raise BackupError("Backup archive file metadata does not match its manifest")
                 digest = hashlib.sha256()
                 with archive.open(info, "r") as stream:
@@ -329,13 +331,14 @@ def restore_backup(
     destination: Path | str,
     password: str,
 ) -> dict[str, Any]:
-    destination_path = Path(destination).expanduser().resolve()
-    if destination_path.exists() and (
-        not destination_path.is_dir() or any(destination_path.iterdir())
-    ):
-        raise BackupError("Restore destination must not exist or must be an empty directory")
+    raw_destination = Path(destination).expanduser()
+    if raw_destination.is_symlink():
+        raise BackupError("Restore destination must not be a symbolic link")
+    destination_path = raw_destination.resolve()
+    if destination_path.exists():
+        raise BackupError("Restore destination must be a new, non-existent directory")
 
-    created_destination = not destination_path.exists()
+    created_destination = True
 
     def extract(zip_path: Path, manifest: dict[str, Any]) -> dict[str, Any]:
         destination_path.mkdir(parents=True, exist_ok=True)
