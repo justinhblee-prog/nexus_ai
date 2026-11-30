@@ -451,6 +451,39 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         self.assertFalse(result["publicly_published"])
 
 
+
+    def test_tiktok_delivery_history_is_workspace_admin_scoped_and_hides_publish_id(self):
+        client = Mock()
+        client.select.return_value = [{"role": "owner"}]
+        admin = Mock()
+        admin.list_tiktok_inbox_deliveries.return_value = [{
+            "delivery_id": "77777777-7777-4777-8777-777777777777",
+            "variant_id": "55555555-5555-4555-8555-555555555555",
+            "state": "pending",
+            "provider_status": "SEND_TO_USER_INBOX",
+            "failure_code": None,
+            "created_at": "2026-11-30T03:00:00Z",
+            "updated_at": "2026-11-30T04:00:00Z",
+        }]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+            result = self.api.hosted_tiktok_inbox_delivery_history(WORKSPACE_ID, self.request())
+        admin.list_tiktok_inbox_deliveries.assert_called_once_with(WORKSPACE_ID)
+        self.assertEqual(len(result["items"]), 1)
+        self.assertTrue(result["items"][0]["can_reconcile"])
+        self.assertNotIn("publish_id", result["items"][0])
+
+    def test_tiktok_delivery_history_rejects_non_admin(self):
+        client = Mock()
+        client.select.return_value = [{"role": "editor"}]
+        admin = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_tiktok_inbox_delivery_history(WORKSPACE_ID, self.request())
+        self.assertEqual(raised.exception.status_code, 403)
+        admin.list_tiktok_inbox_deliveries.assert_not_called()
+
     def test_tiktok_delivery_reconcile_requires_workspace_admin(self):
         client = Mock()
         client.select.return_value = [{"role": "editor"}]
