@@ -9,6 +9,8 @@ on:
       - "tests/test_script_generation.py"
       - "tests/test_video_encoding.py"
       - "script_templates.py"
+      - "script_quality.py"
+      - "tests/test_script_quality.py"
       - "tests/test_script_templates.py"
       - "video_qa.py"
       - "tests/test_video_qa.py"
@@ -49,6 +51,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_script_generation.py" -v
       - name: Run script contract tests
         run: python -m unittest discover -s tests -p "test_script_templates.py" -v
+      - name: Run editorial quality diagnostics tests
+        run: python -m unittest discover -s tests -p "test_script_quality.py" -v
       - name: Run media QA contract tests
         run: python -m unittest discover -s tests -p "test_video_qa.py" -v
       - name: Install review API test dependencies
