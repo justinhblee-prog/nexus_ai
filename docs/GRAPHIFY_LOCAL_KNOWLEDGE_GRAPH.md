@@ -46,7 +46,6 @@ graphify query "Which modules schedule and retry platform deliveries?"
 graphify path "content generation" "video rendering"
 graphify affected "video_maker.py" --depth 3
 graphify god-nodes --top 20
-graphify cycles --top 20
 ```
 
 ## Local MCP server
