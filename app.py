@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-import sqlite3, os
+import sqlite3, os, json
 from streamlit_auth import auth_enabled, is_auth_configured, verify_streamlit_password
 from audit_log import safe_record_event as record_event
 from review_workflow import claim_upload, upload_result_stage
@@ -288,6 +288,25 @@ with t3:
         with w_mid:
             with st.container(border=True):
                 st.markdown(f"#### ✍️ 메타데이터 & 대본 검수 (`{ch_n}`)")
+                try:
+                    qa_evidence = json.loads(jb.get("qa_json") or "{}")
+                except (TypeError, ValueError):
+                    qa_evidence = {}
+                if qa_evidence:
+                    qa_errors = qa_evidence.get("errors") or []
+                    qa_warnings = qa_evidence.get("warnings") or []
+                    if qa_errors:
+                        st.error("필수 미디어 QA 실패: " + ", ".join(qa_errors))
+                    else:
+                        st.success("필수 미디어 QA 통과")
+                    if qa_warnings:
+                        st.warning("영상·음성 신호 확인 필요: " + ", ".join(qa_warnings))
+                    signal_metrics = (qa_evidence.get("signal_analysis") or {}).get("metrics") or {}
+                    if signal_metrics:
+                        st.caption("FFmpeg 신호 분석 (자동 판정이 아닌 검수 참고 지표)")
+                        st.json(signal_metrics, expanded=False)
+                else:
+                    st.info("저장된 미디어 QA 증거가 없습니다. 업로드 직전 필수 QA는 다시 실행됩니다.")
                 et = st.text_input("유튜브 업로드 제목", value=jb["title"])
                 edited_script = st.text_area("전체 내레이션 대본 확인", value=jb["script"], height=320)
                 if st.button("💾 검수 내용 저장", use_container_width=True):
