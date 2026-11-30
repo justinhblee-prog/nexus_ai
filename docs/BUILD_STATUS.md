@@ -1,3 +1,18 @@
+## Authoritative latest PR-head reconciliation — 2026-11-30
+
+- Repository: `justinhblee-prog/nexus_ai`; branch: `feat/nexus-user-onboarding-web-oauth-20261127`; PR #11 remains **Draft / Open / Unmerged**.
+- Exact current PR head: `b750e1d13f0d93441645185a9d06ae59384f94c7`. The three PR-triggered workflows for this exact head are all **completed / success**:
+  - [NEXUS UI and runtime validation #46361758124](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758124)
+  - [Shorts runtime checks #46361758096](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758096)
+  - [Supabase local migration validation #46361758115](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758115)
+- The exact-head validation includes 648 Python regression tests, Python compilation and browser JavaScript checks, Playwright desktop/mobile interactions, production Docker runtime image build and real MP4 render/inspection, plus isolated PostgreSQL migration replay, PKCE concurrency, workspace RLS isolation, scheduled-upload lifecycle/recovery, privileged ACL checks and DB lint.
+- Latest documentation reconciliation confirms the TikTok hosted Creator Inbox path is a synchronous owner/admin-triggered `video.upload` transfer with per-transfer review/consent, provider credential refresh, signed media URL, durable idempotency/uncertain-outcome handling, delivery history and user-triggered status reconciliation. It is **not** a scheduled/worker publisher; app approval, creator scope consent and operator configuration remain external gates. Direct Post is disabled.
+- Current provider readiness remains: YouTube private upload foundation; TikTok inbox transfer gated; Instagram/Facebook/LinkedIn adapters and provider approvals incomplete. The five editorial profiles in the 30-output planner are not five live publishing integrations.
+- The 30-output plan and mocked/local benchmark harness are not proof of sustained daily throughput. Windows Docker/Ollama/NVIDIA execution and 30-output production benchmark remain unmeasured on the user's host. Latest Vercel Preview deployment for this exact head is not confirmed; do not treat an older Preview as current.
+- No live Supabase migration, hosted worker activation, provider upload/public post, paid upgrade, Production deployment, PR merge, main-branch write, force-push or history rewrite occurred in this reconciliation.
+
+---
+
 # NEXUS STUDIO PRO — Build Status
 
 ## Latest update — 2026-11-30 (local trend-to-script automation)
