@@ -29,7 +29,7 @@ class VideoQATests(unittest.TestCase):
         with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))):
             result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["metadata"]["duration_seconds"], 28.5)
+        self.assertEqual(result["metadata"]["duration_seconds"], 28.5)\n        self.assertEqual(result["metadata"]["pixel_format"], "yuv420p")\n        self.assertEqual(result["metadata"]["audio_sample_rate"], 44100)\n        self.assertTrue(result["checks"]["mobile_compatible_pixel_format"])
 
     def test_rejects_wrong_dimensions_missing_audio_and_long_duration(self):
         payload = {
@@ -44,6 +44,20 @@ class VideoQATests(unittest.TestCase):
         self.assertIn("vertical_1080x1920", result["errors"])
         self.assertIn("audio_stream_present", result["errors"])
         self.assertIn("duration_in_shorts_range", result["errors"])
+
+    def test_rejects_incompatible_pixel_format_and_low_audio_sample_rate(self):
+        payload = {
+            "format": {"duration": "28.5"},
+            "streams": [
+                {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920, "pix_fmt": "yuv444p"},
+                {"codec_type": "audio", "codec_name": "aac", "sample_rate": "22050", "channels": 2},
+            ],
+        }
+        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))):
+            result = validate_video(self.path, ffprobe_bin="ffprobe")
+        self.assertFalse(result["ok"])
+        self.assertIn("mobile_compatible_pixel_format", result["errors"])
+        self.assertIn("audio_sample_rate_compatible", result["errors"])
 
     def test_missing_file_fails_without_running_ffprobe(self):
         with patch("video_qa.subprocess.run") as probe:
