@@ -2,6 +2,10 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
 
+# Force fully local, code-only operation. This disables every LLM backend/provider fallback.
+$env:GRAPHIFY_BACKEND = "none"
+$env:GRAPHIFY_QUERY_LOG_DISABLE = "1"
+
 if (-not (Get-Command graphify -ErrorAction SilentlyContinue)) {
     throw "Graphify CLI not found. Install Python 3.11.5-3.14 and uv, then run: uv tool install graphifyy[mcp]"
 }
