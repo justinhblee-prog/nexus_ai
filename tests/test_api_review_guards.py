@@ -62,6 +62,88 @@ class ApiReviewGuardTests(unittest.TestCase):
         finally:
             db.close()
 
+    def _set_upload_uncertain(self, job_id=1):
+        db = self.api.get_db()
+        try:
+            db.execute(
+                "UPDATE pipeline_jobs SET stage='업로드 상태 확인 필요', privacy_status='unknown' WHERE id=?",
+                (job_id,),
+            )
+            db.commit()
+        finally:
+            db.close()
+
+    def _upload_record(self, job_id=1):
+        db = self.api.get_db()
+        try:
+            row = db.execute(
+                "SELECT stage, youtube_video_id, privacy_status FROM pipeline_jobs WHERE id=?",
+                (job_id,),
+            ).fetchone()
+            return dict(row)
+        finally:
+            db.close()
+
+    def test_upload_reconciliation_requires_explicit_owner_confirmation(self):
+        self._set_upload_uncertain()
+        req = self.api.UploadReconciliationReq(outcome="not_created", owner_confirmed=False)
+        with self.assertRaises(HTTPException) as caught:
+            self.api.reconcile_upload(1, req)
+        self.assertEqual(caught.exception.status_code, 400)
+        self.assertEqual(self._stage(1), "업로드 상태 확인 필요")
+
+    def test_upload_reconciliation_confirmed_not_created_returns_to_final_review(self):
+        self._set_upload_uncertain()
+        req = self.api.UploadReconciliationReq(
+            outcome="not_created", owner_confirmed=True, privacy_status="unknown"
+        )
+        result = self.api.reconcile_upload(1, req)
+        self.assertTrue(result["ok"])
+        self.assertEqual(self._upload_record(1), {
+            "stage": "최종컨펌 대기", "youtube_video_id": None, "privacy_status": None,
+        })
+
+    def test_upload_reconciliation_private_video_records_confirmed_private_status(self):
+        self._set_upload_uncertain()
+        req = self.api.UploadReconciliationReq(
+            outcome="created", owner_confirmed=True,
+            video_id="verified-private-id", privacy_status="private",
+        )
+        result = self.api.reconcile_upload(1, req)
+        self.assertTrue(result["ok"])
+        self.assertEqual(self._upload_record(1), {
+            "stage": "업로드 완료(비공개)",
+            "youtube_video_id": "verified-private-id", "privacy_status": "private",
+        })
+
+    def test_upload_reconciliation_created_but_non_private_remains_uncertain(self):
+        self._set_upload_uncertain()
+        req = self.api.UploadReconciliationReq(
+            outcome="created", owner_confirmed=True,
+            video_id="verified-public-id", privacy_status="public",
+        )
+        result = self.api.reconcile_upload(1, req)
+        self.assertTrue(result["ok"])
+        self.assertEqual(self._upload_record(1), {
+            "stage": "업로드 상태 확인 필요",
+            "youtube_video_id": "verified-public-id", "privacy_status": "public",
+        })
+
+    def test_upload_reconciliation_rejects_missing_video_id_and_wrong_stage(self):
+        self._set_upload_uncertain()
+        invalid = self.api.UploadReconciliationReq(
+            outcome="created", owner_confirmed=True, privacy_status="private"
+        )
+        with self.assertRaises(HTTPException) as caught:
+            self.api.reconcile_upload(1, invalid)
+        self.assertEqual(caught.exception.status_code, 400)
+        wrong_stage = self.api.UploadReconciliationReq(
+            outcome="not_created", owner_confirmed=True
+        )
+        with self.assertRaises(HTTPException) as caught:
+            self.api.reconcile_upload(2, wrong_stage)
+        self.assertEqual(caught.exception.status_code, 409)
+
     def test_review_jobs_persist_media_qa_evidence(self):
         qa = {
             "ok": True, "checks": {"h264_video": True}, "errors": [],
