@@ -1048,6 +1048,17 @@ def _upload_result_metadata(ok: bool, message: str):
 
 
 @app.post("/api/approve/{job_id}")
+def _sha256_file(path: str) -> str | None:
+    digest = hashlib.sha256()
+    try:
+        with open(path, "rb") as media:
+            for chunk in iter(lambda: media.read(1024 * 1024), b""):
+                digest.update(chunk)
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
 def approve_job(job_id: int):
     db = get_db()
     try:
@@ -1082,6 +1093,25 @@ def approve_job(job_id: int):
         db.commit()
     finally:
         db.close()
+    expected_fingerprint = (qa.get("metadata") or {}).get("sha256")
+    current_fingerprint = _sha256_file(video_path)
+    if not expected_fingerprint or not current_fingerprint or not hmac.compare_digest(
+        expected_fingerprint, current_fingerprint
+    ):
+        db = get_db()
+        try:
+            db.execute(
+                "UPDATE pipeline_jobs SET stage='최종컨펌 대기' WHERE id=? AND stage='업로드 진행 중'",
+                (job_id,),
+            )
+            db.commit()
+        finally:
+            db.close()
+        record_event("upload.blocked_artifact_changed", entity_type="pipeline_job", entity_id=job_id,
+                     payload={"expected_sha256": expected_fingerprint or "missing",
+                              "current_sha256": current_fingerprint or "unavailable"})
+        raise HTTPException(status_code=409, detail="품질검사 이후 영상 파일이 변경되었거나 지문 검증이 불가능하여 업로드를 차단했습니다.")
+
     if qa.get("warnings"):
         record_event("upload.qa_warnings", entity_type="pipeline_job", entity_id=job_id,
                      payload={"warnings": qa.get("warnings", [])})
