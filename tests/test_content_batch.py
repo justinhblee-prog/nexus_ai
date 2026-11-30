@@ -13,6 +13,18 @@ SPEC.loader.exec_module(batch)
 
 
 class ContentBatchTests(unittest.TestCase):
+    def test_batch_execution_lock_rejects_concurrent_writer_and_releases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp)
+            with batch._batch_execution_lock(destination):
+                with self.assertRaisesRegex(
+                    RuntimeError, "content_batch_already_running_for_output_directory"
+                ):
+                    with batch._batch_execution_lock(destination):
+                        pass
+            with batch._batch_execution_lock(destination):
+                self.assertTrue((destination / ".content-batch.lock").is_file())
+
     def test_default_command_is_dry_run(self):
         with patch.object(sys, "argv", ["run-content-batch.py"]):
             with patch.object(batch, "run_batch") as run:
