@@ -340,7 +340,7 @@ class SupabaseAdminRestClient:
     def record_tiktok_inbox_status(self, delivery_id, provider_status, failure_code=None):
         if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(delivery_id or "")):
             raise ValueError("TikTok delivery ID is invalid")
-        if provider_status not in {"PROCESSING_UPLOAD", "SEND_TO_USER_INBOX", "PUBLISH_COMPLETE", "FAILED"}:
+        if provider_status not in {"PROCESSING_UPLOAD", "PROCESSING_DOWNLOAD", "SEND_TO_USER_INBOX", "PUBLISH_COMPLETE", "FAILED"}:
             raise ValueError("TikTok provider status is invalid")
         return self.rpc("record_tiktok_inbox_status", {
             "p_delivery_id": delivery_id,
