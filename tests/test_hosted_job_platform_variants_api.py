@@ -249,7 +249,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             result = self.api.hosted_tiktok_inbox_preview(
                 WORKSPACE_ID, variant["variant_id"], self.request()
             )
-        snapshot = build_tiktok_inbox_consent_snapshot(variant)
+        snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
         self.assertEqual(result["content_sha256"], snapshot["content_sha256"])
         self.assertEqual(result["title"], "Creator workflow")
         self.assertEqual(result["destination_account"], "NEXUS Creator")
@@ -303,7 +303,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             "status": "connected",
             "scopes": ["user.info.basic", "video.upload"],
         }
-        snapshot = build_tiktok_inbox_consent_snapshot(variant)
+        snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
         req = self.api.HostedTikTokInboxDeliveryReq(
             consent_confirmed=True,
             content_sha256=snapshot["content_sha256"],
