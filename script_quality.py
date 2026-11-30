@@ -23,6 +23,14 @@ def analyze_script_editorial(title, sentences):
     last = safe_sentences[-1] if safe_sentences else ""
     hook_types = [name for name, pattern in _HOOK_PATTERNS if pattern.search(first)]
     lengths = [len(value) for value in safe_sentences]
+    normalized_sentences = [re.sub(r"[^\\w가-힣]", "", value.casefold()) for value in safe_sentences]
+    seen_sentences = set()
+    repeated_indices = []
+    for index, value in enumerate(normalized_sentences, start=1):
+        if value and value in seen_sentences:
+            repeated_indices.append(index)
+        elif value:
+            seen_sentences.add(value)
     long_indices = [index + 1 for index, size in enumerate(lengths) if size > 48]
     short_indices = [index + 1 for index, size in enumerate(lengths) if size < 8]
     flags = []
@@ -34,6 +42,8 @@ def analyze_script_editorial(title, sentences):
         flags.append("long_sentences_review_pacing")
     if short_indices:
         flags.append("very_short_sentences_review_context")
+    if repeated_indices:
+        flags.append("repeated_sentences_review_redundancy")
     if not safe_title:
         flags.append("missing_title")
     return {
@@ -46,6 +56,7 @@ def analyze_script_editorial(title, sentences):
         "closing_action_detected": bool(_CTA_PATTERN.search(last)),
         "long_sentence_indices": long_indices,
         "very_short_sentence_indices": short_indices,
+        "repeated_sentence_indices": repeated_indices,
         "review_flags": flags,
         "human_review_required": True,
         "factuality_verified": False,
