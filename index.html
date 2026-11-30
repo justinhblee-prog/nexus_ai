@@ -886,6 +886,62 @@ function initNexusShell(){const old=document.querySelector("body > main");if(!ol
         item.style.color = "var(--muted)";
         panel.appendChild(item);
       }
+      let source = qa.source_context || null;
+      if (!source && jb.source_context_json) {
+        try { source = typeof jb.source_context_json === "string" ? JSON.parse(jb.source_context_json || "{}") : jb.source_context_json; }
+        catch (_) { source = null; }
+      }
+      if (source && typeof source === "object" && source.url) {
+        const sourceHeading = document.createElement("strong");
+        sourceHeading.textContent = "원문 출처 및 근거 발췌";
+        panel.appendChild(sourceHeading);
+        const sourceTitle = document.createElement("span");
+        sourceTitle.textContent = String(source.title || "출처 제목 없음");
+        panel.appendChild(sourceTitle);
+        try {
+          const parsedUrl = new URL(String(source.url));
+          if (parsedUrl.protocol === "https:" && !parsedUrl.username && !parsedUrl.password) {
+            const link = document.createElement("a");
+            link.href = parsedUrl.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "원문 열기";
+            panel.appendChild(link);
+          }
+        } catch (_) {}
+        const excerpt = document.createElement("span");
+        excerpt.textContent = String(source.excerpt || "저장된 원문 발췌가 없습니다.");
+        panel.appendChild(excerpt);
+        if (source.published_at) {
+          const published = document.createElement("span");
+          published.textContent = "발행 시각: " + String(source.published_at);
+          panel.appendChild(published);
+        }
+      }
+      const factuality = qa.factuality_review || {};
+      if (Number(factuality.claim_count || 0) > 0) {
+        const factHeading = document.createElement("strong");
+        factHeading.textContent = "대본 사실성 검수";
+        panel.appendChild(factHeading);
+        const factStatus = document.createElement("span");
+        factStatus.textContent = "검증 완료 " + Number(factuality.verified_claim_count || 0) +
+          " / 미검증 " + Number(factuality.unverified_claim_count || 0) +
+          " / 근거 부족 " + Number(factuality.unsupported_claim_count || 0);
+        factStatus.style.color = factuality.factuality_verified ? "#34D399" : "#FBBF24";
+        panel.appendChild(factStatus);
+        (factuality.claims || []).forEach(claim => {
+          const line = document.createElement("span");
+          line.textContent = "문장 " + Number(claim.sentence_index || 0) + " · " +
+            String(claim.status || "unverified") + " · " + String(claim.claim_text || "");
+          panel.appendChild(line);
+        });
+        if (!factuality.factuality_verified) {
+          const reminder = document.createElement("span");
+          reminder.textContent = "자동 분석은 사실을 확정하지 않습니다. 원문과 각 문장을 사람이 대조한 뒤 승인해 주세요.";
+          reminder.style.color = "#FBBF24";
+          panel.appendChild(reminder);
+        }
+      }
     }
     function selectJob(id) {
       activeJobId = id; const jb = allJobs.find(x => x.id === id); if (!jb) return;
