@@ -10,7 +10,7 @@ Run a planning-only check first:
 docker compose run --rm --no-deps local-benchmark
 ```
 
-The default plan is 30 outputs across the five currently catalogued destinations (six outputs per destination, at least five each). It reports the original/adaptation split and performs no model calls, renders, queue writes, uploads, or publishing.
+The default plan is 30 local editorial/rendering outputs across five platform profiles (six outputs per profile, at least five each). These profiles are YouTube, TikTok, Instagram, Facebook, and LinkedIn; this is a format-coverage benchmark, **not** a statement that all five provider accounts or publishing adapters are connected. At this revision, YouTube private upload is integrated; TikTok inbox upload is not worker-integrated; Instagram, Facebook, and LinkedIn are not connectable. It reports the original/adaptation split and performs no model calls, renders, queue writes, uploads, or publishing.
 
 ## Full local acceptance run
 
