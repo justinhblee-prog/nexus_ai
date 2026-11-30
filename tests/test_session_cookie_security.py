@@ -56,6 +56,10 @@ class SessionCookieSecurityTests(unittest.TestCase):
             example = handle.read()
         self.assertIn("NEXUS_AUTH_ENABLED=true", example)
         self.assertNotIn("NEXUS_AUTH_ENABLED=false", example)
+        self.assertIn("NEXUS_API_PASSWORD=", example)
+        self.assertIn("NEXUS_SESSION_SECRET=", example)
+        self.assertNotIn("replace-with-a-long-unique-password", example)
+        self.assertNotIn("replace-with-at-least-32-random-characters", example)
 
     def test_compose_requires_authentication_when_variable_is_unset(self):
         root = os.path.dirname(os.path.dirname(__file__))
