@@ -714,3 +714,12 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Open PR inventory: 16 PRs (#1 and #5–#19), all Draft/Open/Unmerged. No PR was merged, closed or marked ready.
 - Documentation-only commits in this pass: `faf52ec91084484ef79a850fe2a08e9fb0a61bdb` (build status) and `fd5376d5c1fda66b46388cd5cd048da58bd839d1` (handover). No app source, test, migration or runtime configuration changed. No live DB mutation, worker activation, provider call/upload, paid service, Production deployment, main write, merge, force-push or history rewrite occurred.
 - These documentation-only commits have not yet received a new exact-head CI run; the last validated application/test head remains `b750e1d13f0d93441645185a9d06ae59384f94c7` with the three successful workflow runs above. Do not claim the documentation commits themselves were CI-tested.
+
+
+## 2026-11-30 — Final documentation-head and check-state correction
+
+- The latest PR #11 head is now `93b2bffa89ea713f0adbb0c0cbd63ab7c81c8e5c`; it contains only documentation updates after application/test head `b750e1d13f0d93441645185a9d06ae59384f94c7`.
+- Updated the authoritative top sections of `docs/BUILD_STATUS.md` and `docs/PROJECT_HANDOVER_CURRENT.md` again to distinguish the latest documentation PR head from the last application/test head. This avoids incorrectly labeling the earlier code-validation SHA as the current PR head.
+- Combined status for the preceding docs head `daaf3cc1398bc8c9bdadccefec279266d5e6acdc` reports Vercel failure with the `build-rate-limit` upgrade URL. No upgrade or Production deployment was attempted. No new GitHub Actions workflow run was returned for the docs-only commits; the three successful workflows remain attached to application/test head `b750e1d...` only.
+- Rechecked PR #11: Open/Draft/Unmerged, base `integration/nexus-full-stack-20261127`. Rechecked open PR inventory: 16 entries (#1 and #5–#19), all Draft/Open/Unmerged. The PKCE review thread remains resolved.
+- Documentation-only commits in this correction: `579baa995f109786f8caafc5e5be7b4570caf7eb` (build status) and `93b2bffa89ea713f0adbb0c0cbd63ab7c81c8e5c` (handover), followed by this ledger entry. No app source, test, migration or runtime configuration changed. No live DB mutation, worker activation, provider call/upload, paid service, Production deployment, merge, main write, force-push or history rewrite occurred.
