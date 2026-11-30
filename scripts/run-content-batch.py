@@ -27,7 +27,7 @@ from script_generation import generate_local_script
 from script_templates import fallback_script
 from video_qa import validate_video
 from platform_metadata import build_platform_metadata
-from script_quality import analyze_script_editorial
+from script_quality import analyze_script_editorial, compare_script_similarity
 
 CHANNEL = "Future Leak"
 PERSONA = "근거 중심의 한국어 테크·생활 분석가"
