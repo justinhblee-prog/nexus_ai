@@ -22,6 +22,13 @@ class SubtitleLayoutTests(unittest.TestCase):
         self.assertTrue(all(len(line.rstrip("…")) * 10 <= 50 for line in lines))
         self.assertTrue(truncated)
 
+    def test_long_title_is_pixel_bounded_and_truncated(self):
+        lines, truncated = wrap_subtitle_lines("이것은 화면 제목이 매우 길어서 한 줄에 들어가지 않는 경우입니다", None, FakeDraw(), max_width=100, max_lines=1)
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(truncated)
+        self.assertTrue(lines[0].endswith("…"))
+        self.assertLessEqual(len(lines[0]) * 10, 100)
+
     def test_subtitle_box_stays_inside_safe_area(self):
         box = subtitle_box_geometry(6)
         self.assertGreaterEqual(box["top"], box["safe_top"])
