@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - "feat/backend-followup-orchestration"
+      - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"
   push:
     branches:
