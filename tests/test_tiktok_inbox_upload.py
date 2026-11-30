@@ -124,5 +124,72 @@ class TikTokInboxUploadTests(unittest.TestCase):
             upload_video_to_inbox("token", str(self.video) + ".missing", granted_scopes=["video.upload"])
 
 
+
+    def test_hosted_media_uses_pull_from_url_under_verified_prefix(self):
+        from tiktok_inbox_upload import upload_video_to_inbox_from_url
+        response = Mock(status_code=200)
+        response.json.return_value = {"data": {"publish_id": "v_inbox_hosted~test"}, "error": {"code": "ok"}}
+        post = Mock(return_value=response)
+        result = upload_video_to_inbox_from_url(
+            "access-token",
+            "https://media.example.test/nexus/tenant/video.mp4?sig=opaque",
+            verified_url_prefix="https://media.example.test/nexus/tenant/",
+            granted_scopes=["video.upload"],
+            http_post=post,
+        )
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["source_info"]["source"], "PULL_FROM_URL")
+        self.assertEqual(payload["source_info"]["video_url"], "https://media.example.test/nexus/tenant/video.mp4?sig=opaque")
+        self.assertFalse(post.call_args.kwargs["allow_redirects"])
+        self.assertEqual(result["status"], "upload_initiated")
+        self.assertTrue(result["requires_creator_action"])
+        self.assertFalse(result["publicly_published"])
+
+    def test_hosted_media_rejects_unverified_host_and_path_before_network(self):
+        from tiktok_inbox_upload import upload_video_to_inbox_from_url
+        post = Mock()
+        for url in (
+            "https://evil.example/nexus/video.mp4",
+            "https://media.example.test/nexus-evil/video.mp4",
+            "http://media.example.test/nexus/video.mp4",
+            "https://user@media.example.test/nexus/video.mp4",
+            "https://media.example.test:444/nexus/video.mp4",
+        ):
+            with self.subTest(url=url), self.assertRaises(TikTokPublishError):
+                upload_video_to_inbox_from_url(
+                    "token", url,
+                    verified_url_prefix="https://media.example.test/nexus",
+                    granted_scopes=["video.upload"],
+                    http_post=post,
+                )
+        post.assert_not_called()
+
+    def test_hosted_media_requires_video_upload_scope_and_verified_prefix(self):
+        from tiktok_inbox_upload import upload_video_to_inbox_from_url
+        post = Mock()
+        with self.assertRaisesRegex(TikTokPublishError, "video.upload scope"):
+            upload_video_to_inbox_from_url(
+                "token", "https://media.example.test/nexus/v.mp4",
+                verified_url_prefix="https://media.example.test/nexus",
+                granted_scopes=["user.info.basic"], http_post=post,
+            )
+        with self.assertRaisesRegex(TikTokPublishError, "verified URL prefix"):
+            upload_video_to_inbox_from_url(
+                "token", "https://media.example.test/nexus/v.mp4",
+                verified_url_prefix="", granted_scopes=["video.upload"], http_post=post,
+            )
+        post.assert_not_called()
+
+    def test_hosted_media_missing_publish_id_fails_closed(self):
+        from tiktok_inbox_upload import upload_video_to_inbox_from_url
+        response = Mock(status_code=200)
+        response.json.return_value = {"data": {}, "error": {"code": "ok"}}
+        with self.assertRaisesRegex(TikTokPublishError, "omitted publish_id"):
+            upload_video_to_inbox_from_url(
+                "token", "https://media.example.test/nexus/v.mp4",
+                verified_url_prefix="https://media.example.test/nexus",
+                granted_scopes=["video.upload"], http_post=Mock(return_value=response),
+            )
+
 if __name__ == "__main__":
     unittest.main()
