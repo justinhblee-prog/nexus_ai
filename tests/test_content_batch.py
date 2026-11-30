@@ -13,6 +13,28 @@ SPEC.loader.exec_module(batch)
 
 
 class ContentBatchTests(unittest.TestCase):
+    def test_checkpoint_schema_rejects_wrong_container_and_malformed_master(self):
+        destination = Path("/tmp/nexus-checkpoint-test")
+        valid = {
+            "schema_version": 1,
+            "output_dir": str(destination),
+            "target": {"originals": 13, "platform_variants": 17},
+            "records": [],
+            "masters": [{
+                "id": "original-01", "title": "Title",
+                "sentences": ["a", "b", "c", "d"],
+            }],
+            "seen_fingerprints": ["a" * 64],
+        }
+        self.assertTrue(batch._validate_checkpoint_payload(valid, destination, 13, 17))
+        self.assertFalse(batch._validate_checkpoint_payload([], destination, 13, 17))
+        malformed = dict(valid)
+        malformed["masters"] = [{"id": "original-01", "title": "Title", "sentences": ["only one"]}]
+        self.assertFalse(batch._validate_checkpoint_payload(malformed, destination, 13, 17))
+        malformed = dict(valid)
+        malformed["seen_fingerprints"] = ["not-a-digest"]
+        self.assertFalse(batch._validate_checkpoint_payload(malformed, destination, 13, 17))
+
     def test_checkpoint_reuse_rejects_duplicate_video_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             artifact = Path(tmp) / "one.mp4"
