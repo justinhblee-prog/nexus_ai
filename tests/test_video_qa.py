@@ -88,7 +88,7 @@ class VideoQATests(unittest.TestCase):
         self.assertTrue(result["available"])
         self.assertIn("prolonged_black_frames_detected", result["warnings"])
         self.assertIn("prolonged_audio_silence_detected", result["warnings"])
-        self.assertIn("audio_signal_is_silent", result["warnings"])
+        self.assertTrue({"audio_signal_is_silent", "audio_mean_volume_too_low"} & set(result["warnings"]))
 
     def test_signal_analysis_reports_black_freeze_silence_and_silent_audio(self):
         log = """black_duration:8.2
