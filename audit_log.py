@@ -31,9 +31,20 @@ def _connect(db_path):
 
 _SENSITIVE_PAYLOAD_KEYS = {
     "token", "accesstoken", "refreshtoken", "idtoken", "authorization",
-    "password", "clientsecret", "secret", "apikey", "encryptionkey",
-    "cookie", "setcookie", "codeverifier", "privatekey",
+    "authorizationheader", "authheader", "password", "clientsecret", "secret",
+    "apikey", "encryptionkey", "cookie", "setcookie", "sessioncookie",
+    "sessionid", "codeverifier", "privatekey", "jwt", "signingkey",
+    "oauthstate", "oauthcode", "csrfsecret",
 }
+
+
+def _is_sensitive_payload_key(key):
+    normalized = "".join(char.lower() for char in str(key) if char.isalnum())
+    if normalized in _SENSITIVE_PAYLOAD_KEYS:
+        return True
+    return normalized.endswith((
+        "token", "secret", "apikey", "cookie", "password", "credential", "privatekey"
+    )) or normalized.startswith(("password", "secret", "credential", "privatekey"))
 
 
 def _redact_payload(value):
@@ -41,8 +52,7 @@ def _redact_payload(value):
     if isinstance(value, dict):
         safe = {}
         for key, item in value.items():
-            normalized = "".join(char.lower() for char in str(key) if char.isalnum())
-            if normalized in _SENSITIVE_PAYLOAD_KEYS:
+            if _is_sensitive_payload_key(key):
                 safe[str(key)] = "[REDACTED]"
             else:
                 safe[str(key)] = _redact_payload(item)
