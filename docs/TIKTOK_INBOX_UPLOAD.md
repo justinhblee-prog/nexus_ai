@@ -60,3 +60,18 @@ Refresh-token encryption now authenticates the provider identity as AES-GCM asso
 For backward compatibility, existing credential rows receive the historical `youtube` context because the previous token-vault implementation used that AAD for all providers. On the next successful TikTok refresh/disconnect or account-deletion rotation, the token is re-encrypted and persisted with the correct `tiktok` context. This avoids making already-connected legacy accounts undecryptable while ensuring newly rotated credentials are provider-bound.
 
 The new credential RPC verifies that the requested provider matches the connection's provider and remains service-role-only. This migration is repository-only pending isolated CI validation; do not apply it to live Supabase without separate approval.
+
+
+## Hosted credential refresh primitive — 2026-11-30
+
+`tiktok_hosted_credentials.py` adds an isolated credential resolver for the future inbox-delivery route:
+
+- Reads only the credential row for the requested connection and checks its workspace identity.
+- Requires the stored `video.upload` grant before contacting TikTok.
+- Decrypts with the row's recorded AAD provider; legacy rows retain the historical `youtube` AAD context for their first refresh.
+- Refreshes on demand without storing the short-lived access token.
+- Persists a rotated (or legacy-context migrated) refresh token under the `tiktok` AAD context before returning the ephemeral access token.
+- Persists a scope reduction before failing closed if TikTok no longer grants `video.upload`.
+- Sanitizes refresh/persistence errors so provider response bodies and tokens are not exposed.
+
+This is an independently tested security primitive, not yet connected to an API route or worker. The consent UI, per-transfer durable consent evidence, signed-media URL policy, and end-to-end route are still required before hosted delivery can be enabled.
