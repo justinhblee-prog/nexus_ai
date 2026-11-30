@@ -125,9 +125,12 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
         from video_maker import render_pro_short
         max_attempts = 2
         attempt_errors = []
+        accumulated_stage_seconds = {}
+        attempt_stage_seconds = []
         for attempt in range(1, max_attempts + 1):
             stage_times = {}
             render_started = time.perf_counter()
+            video_path = None
             try:
                 video_path, rendered_title, full_script = render_pro_short(
                     CHANNEL, PERSONA, f"{platform or 'master'} {title}", "",
@@ -137,6 +140,11 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
                 qa_started = time.perf_counter()
                 qa = validate_video(video_path)
                 stage_times["media_qa"] = round(time.perf_counter() - qa_started, 3)
+                for stage, seconds in stage_times.items():
+                    accumulated_stage_seconds[stage] = round(
+                        accumulated_stage_seconds.get(stage, 0.0) + seconds, 3
+                    )
+                attempt_stage_seconds.append({"attempt": attempt, **stage_times})
                 if qa.get("ok"):
                     records.append({
                         "id": item_id, "kind": kind, "parent_id": parent_id,
@@ -144,8 +152,8 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
                         "video_path": str(Path(video_path).resolve()),
                         "script_sha256": fingerprint(sentences),
                         "script_characters": len(full_script),
-                        "stage_seconds": stage_times, "qa": qa,
-                        "render_attempts": attempt,
+                        "stage_seconds": accumulated_stage_seconds, "attempt_stage_seconds": attempt_stage_seconds,
+                        "qa": qa, "render_attempts": attempt,
                         "retry_errors": attempt_errors,
                     })
                     return
@@ -160,12 +168,25 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
                         "video_path": str(Path(video_path).resolve()),
                         "script_sha256": fingerprint(sentences),
                         "script_characters": len(full_script),
-                        "stage_seconds": stage_times, "qa": qa,
-                        "render_attempts": attempt,
-                        "retry_errors": attempt_errors,
-                        "failed_stage": "media_qa",
+                        "stage_seconds": accumulated_stage_seconds,
+                        "attempt_stage_seconds": attempt_stage_seconds,
+                        "qa": qa, "render_attempts": attempt,
+                        "retry_errors": attempt_errors, "failed_stage": "media_qa",
                     })
+                else:
+                    try:
+                        Path(video_path).unlink(missing_ok=True)
+                    except OSError as cleanup_exc:
+                        attempt_errors.append({
+                            "attempt": attempt, "stage": "artifact_cleanup",
+                            "error": f"{type(cleanup_exc).__name__}: {cleanup_exc}"[:1200],
+                        })
             except Exception as exc:
+                stage_times["render_and_tts"] = round(time.perf_counter() - render_started, 3)
+                accumulated_stage_seconds["render_and_tts"] = round(
+                    accumulated_stage_seconds.get("render_and_tts", 0.0) + stage_times["render_and_tts"], 3
+                )
+                attempt_stage_seconds.append({"attempt": attempt, **stage_times})
                 attempt_errors.append({
                     "attempt": attempt, "stage": "render_and_tts",
                     "error": f"{type(exc).__name__}: {exc}"[:1200],
@@ -174,13 +195,10 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
                     records.append({
                         "id": item_id, "kind": kind, "parent_id": parent_id,
                         "platform": platform, "ok": False,
-                        "stage_seconds": {
-                            "render_and_tts": round(time.perf_counter() - render_started, 3)
-                        },
-                        "render_attempts": attempt,
-                        "retry_errors": attempt_errors,
-                        "failed_stage": "render_and_tts",
-                        "error": attempt_errors[-1]["error"],
+                        "stage_seconds": accumulated_stage_seconds,
+                        "attempt_stage_seconds": attempt_stage_seconds,
+                        "render_attempts": attempt, "retry_errors": attempt_errors,
+                        "failed_stage": "render_and_tts", "error": attempt_errors[-1]["error"],
                     })
             if attempt < max_attempts:
                 time.sleep(1.0 * attempt)
