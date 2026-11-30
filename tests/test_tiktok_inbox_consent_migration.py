@@ -33,6 +33,8 @@ class TikTokInboxConsentMigrationTests(unittest.TestCase):
 
     def test_new_rpc_is_service_role_only(self):
         self.assertIn("reserve_tiktok_inbox_init_with_consent", self.sql)
+        self.assertIn("one_active_or_completed_variant_idx", self.sql)
+        self.assertIn("'completed'", self.sql)
         self.assertIn("to service_role", self.sql)
         self.assertIn("from public, anon, authenticated", self.sql)
 
