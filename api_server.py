@@ -1,4 +1,4 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, json
 from datetime import datetime
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -124,6 +124,7 @@ def init_app_db():
             stage TEXT NOT NULL DEFAULT '최종컨펌 대기',
             youtube_video_id TEXT,
             privacy_status TEXT,
+            qa_json TEXT NOT NULL DEFAULT '{}',
             created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_pipeline_jobs_created
@@ -181,6 +182,8 @@ def init_app_db():
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN youtube_video_id TEXT")
     if "privacy_status" not in pipeline_columns:
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN privacy_status TEXT")
+    if "qa_json" not in pipeline_columns:
+        db.execute("ALTER TABLE pipeline_jobs ADD COLUMN qa_json TEXT NOT NULL DEFAULT '{}'")
     db.executescript("INSERT OR IGNORE INTO channels (name, platform, yt_id, persona) VALUES\n        ('Brain Glitch', 'YouTube', '', '심리 전문가 톤'),\n        ('Silent Signals', 'YouTube', '', '인간관계 전문가 톤'),\n        ('Unseen Truth', 'YouTube', '', '팩트체크 전문가 톤'),\n        ('Dark Files Global', 'YouTube', '', '미스터리 다큐 톤'),\n        ('99% Missed', 'YouTube', '', '생활 정보 전문가 톤'),\n        ('Money Glitch', 'YouTube', '', '경제 분석가 톤'),\n        ('Secret Vault 24', 'YouTube', '', '자산·습관 전문가 톤'),\n        ('Future Leak', 'YouTube', '', 'AI·기술 분석가 톤'),\n        ('30Sec Shift', 'YouTube', '', '건강 정보 전문가 톤'),\n        ('Why Nobody Tells', 'YouTube', '', '지식 큐레이터 톤');")
     db.commit()
     db.close()
@@ -234,10 +237,10 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
                     db.rollback()
                     raise RuntimeError("Regeneration target does not match the claimed queue item")
                 updated = db.execute(
-                    """UPDATE pipeline_jobs SET title=?, script=?, video_path=?, stage='최종컨펌 대기',
+                    """UPDATE pipeline_jobs SET title=?, script=?, video_path=?, qa_json=?, stage='최종컨펌 대기',
                        youtube_video_id=NULL, privacy_status=NULL
                        WHERE id=? AND channel_name=? AND stage='재제작 대기'""",
-                    (title, script, mp4, target_job_id, ch_name),
+                    (title, script, mp4, json.dumps(qa, ensure_ascii=False), target_job_id, ch_name),
                 )
                 if updated.rowcount != 1:
                     db.rollback()
@@ -247,8 +250,8 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
                 if queue_id is not None and lease["target_job_id"] is not None:
                     db.rollback()
                     raise RuntimeError("Queued regeneration target was not supplied to the renderer")
-                cur = db.execute("INSERT INTO pipeline_jobs (channel_name, title, script, video_path, stage, created_at) VALUES (?,?,?,?,?,?)",
-                                 (ch_name, title, script, mp4, "최종컨펌 대기", datetime.now().strftime("%Y-%m-%d %H:%M")))
+                cur = db.execute("INSERT INTO pipeline_jobs (channel_name, title, script, video_path, qa_json, stage, created_at) VALUES (?,?,?,?,?,?,?)",
+                                 (ch_name, title, script, mp4, json.dumps(qa, ensure_ascii=False), "최종컨펌 대기", datetime.now().strftime("%Y-%m-%d %H:%M")))
                 job_id = cur.lastrowid
             if queue_id is not None:
                 finished = db.execute(
