@@ -70,6 +70,10 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=90):
         result["warnings"].append("prolonged_audio_silence_detected")
     if max_volume == "-inf":
         result["warnings"].append("audio_signal_is_silent")
+    if mean_volume not in (None, "-inf") and float(mean_volume) < -35.0:
+        result["warnings"].append("audio_mean_volume_too_low")
+    if max_volume not in (None, "-inf") and float(max_volume) > -1.0:
+        result["warnings"].append("audio_peak_clipping_risk")
     return result
 
 
