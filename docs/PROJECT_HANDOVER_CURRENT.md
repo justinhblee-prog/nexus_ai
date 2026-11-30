@@ -1,3 +1,28 @@
+## Latest authoritative handover — 2026-11-30
+
+This block supersedes the older source-head and CI snapshots below.
+
+### Source and validation
+- Active PR #11 head: `b750e1d13f0d93441645185a9d06ae59384f94c7`; state **Draft / Open / Unmerged**; base `integration/nexus-full-stack-20261127`.
+- Exact-head CI is green across all three workflows: UI/runtime [#46361758124](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758124), Shorts runtime [#46361758096](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758096), and isolated Supabase [#46361758115](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758115).
+- Regression baseline: 648 tests; browser desktop/mobile interaction checks; Docker runtime build and real MP4 render/inspection; isolated migration replay, PKCE concurrency, workspace RLS, scheduled-upload recovery, ACL and DB lint.
+- The current open-PR inventory contains 16 PRs (#1 and #5–#19); all are Draft/Open/Unmerged. Do not merge or mark ready for review.
+
+### Product readiness — do not overstate
+- TikTok hosted Creator Inbox: owner/admin-triggered, consent-bound synchronous transfer path exists. It is not a queue worker or scheduled publisher. TikTok app approval for `video.upload`, creator consent, verified Preview configuration and real provider E2E are still required. Direct Post/`video.publish` remains disabled.
+- YouTube: private-upload workflow is implemented at code level; live worker execution and actual private test upload remain unverified.
+- Instagram, Facebook and LinkedIn: not connectable; provider adapters and app approvals remain outstanding.
+- 30 outputs/day: planner, local Ollama generation and benchmark harness exist, but mocked CI/Dry-run does not prove actual Windows GPU throughput or sustained 30/day. The five platform profiles are editorial/render profiles, not five active publishing integrations.
+- Latest Preview for this exact PR head is not confirmed. An older READY deployment must not be represented as serving this head; do not buy a Vercel upgrade or deploy to Production.
+- Live Supabase changes, worker activation, provider uploads/public posts, paid services and account deletion remain approval-gated. Existing Google OAuth consent is complete; do not request it again absent an actual reauthorization error.
+
+### Required next acceptance gates
+1. On the user's Windows host, run the isolated Docker/Ollama/NVIDIA 30-output benchmark and retain its JSON report plus artifacts; measure actual success count, elapsed time, outputs/hour, median/p95 render time, and failures.
+2. Verify the local API/Ollama connection, CORS origin, GPU detection and CPU fallback without enabling hosted workers.
+3. Once external TikTok approval and verified Preview configuration exist, run a creator-consented Inbox test and reconcile its provider status; do not enable scheduled delivery.
+4. Complete real hosted workspace preferences, discovery ingestion, render/QA/review and private-upload acceptance only after the corresponding environment and approval gates.
+5. Preserve Draft/Open/Unmerged PRs, no main writes, no Production deploy, no paid upgrades and no live DB mutation without explicit approval.
+
 # NEXUS STUDIO PRO — Current Project Handover
 
 Last reconciled: 2026-11-30 — authoritative status reconciliation  
