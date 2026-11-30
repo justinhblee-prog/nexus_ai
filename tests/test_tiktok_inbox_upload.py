@@ -200,7 +200,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
             "error": {"code": "ok"},
         }
         post = Mock(return_value=response)
-        result = fetch_inbox_upload_status("token", "publish-123", http_post=post)
+        result = fetch_inbox_upload_status("token", "publish-123", granted_scopes=["video.upload"], http_post=post)
         self.assertEqual(post.call_args.args[0], TIKTOK_STATUS_FETCH_URL)
         self.assertEqual(post.call_args.kwargs["json"], {"publish_id": "publish-123"})
         self.assertEqual(result["status"], "SEND_TO_USER_INBOX")
@@ -215,7 +215,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         with self.assertRaisesRegex(TikTokPublishError, "unknown inbox upload status"):
             fetch_inbox_upload_status("token", "publish-123", http_post=post)
         with self.assertRaisesRegex(TikTokPublishError, "publish_id is invalid"):
-            fetch_inbox_upload_status("token", "", http_post=post)
+            fetch_inbox_upload_status("token", "", granted_scopes=["video.upload"], http_post=post)
 
     def test_status_fetch_recognizes_public_post_only_when_provider_returns_post_id(self):
         from tiktok_inbox_upload import fetch_inbox_upload_status
@@ -224,7 +224,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
             "data": {"status": "PUBLISH_COMPLETE", "publicaly_available_post_id": ["987654"]},
             "error": {"code": "ok"},
         }
-        result = fetch_inbox_upload_status("token", "publish-123", http_post=Mock(return_value=response))
+        result = fetch_inbox_upload_status("token", "publish-123", granted_scopes=["video.upload"], http_post=Mock(return_value=response))
         self.assertTrue(result["publicly_published"])
         self.assertEqual(result["publicly_available_post_ids"], ["987654"])
 
@@ -233,7 +233,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         from tiktok_inbox_upload import fetch_inbox_upload_status
         post = Mock()
         with self.assertRaisesRegex(TikTokPublishError, "publish_id is invalid"):
-            fetch_inbox_upload_status("token", "x" * 65, http_post=post)
+            fetch_inbox_upload_status("token", "x" * 65, granted_scopes=["video.upload"], http_post=post)
         post.assert_not_called()
 
     def test_status_fetch_rejects_non_object_data_payload(self):
@@ -241,7 +241,15 @@ class TikTokInboxUploadTests(unittest.TestCase):
         response = Mock(status_code=200)
         response.json.return_value = {"data": ["unexpected"], "error": {"code": "ok"}}
         with self.assertRaisesRegex(TikTokPublishError, "invalid inbox status data"):
-            fetch_inbox_upload_status("token", "publish-123", http_post=Mock(return_value=response))
+            fetch_inbox_upload_status("token", "publish-123", granted_scopes=["video.upload"], http_post=Mock(return_value=response))
+
+
+    def test_status_fetch_requires_video_upload_scope_before_network(self):
+        from tiktok_inbox_upload import fetch_inbox_upload_status
+        post = Mock()
+        with self.assertRaisesRegex(TikTokPublishError, "video.upload scope"):
+            fetch_inbox_upload_status("token", "publish-123", granted_scopes=["user.info.basic"], http_post=post)
+        post.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()
