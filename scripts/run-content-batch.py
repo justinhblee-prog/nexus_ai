@@ -560,6 +560,8 @@ def main():
                         help="acknowledge that Edge TTS/gTTS sends script text to their service")
     parser.add_argument("--originals", type=int, default=13)
     parser.add_argument("--variants", type=int, default=17)
+    parser.add_argument("--output-dir", default="output/content-batch-30",
+                        help="directory for video outputs, checkpoint, and report")
     parser.add_argument("--resume", action="store_true",
                         help="resume an interrupted batch from its validated checkpoint")
     args = parser.parse_args()
@@ -580,7 +582,7 @@ def main():
         parser.error(str(exc))
     print(json.dumps({"preflight": "passed", **preflight}, ensure_ascii=False))
     try:
-        return run_batch(args.originals, args.variants, resume=args.resume)
+        return run_batch(args.originals, args.variants, output_dir=args.output_dir, resume=args.resume)
     except RuntimeError as exc:
         parser.error(str(exc))
 
