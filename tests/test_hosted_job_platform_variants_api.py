@@ -229,6 +229,89 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             },
         }
 
+
+
+    def test_tiktok_transfer_context_checks_owner_approval_destination_and_scope(self):
+        variant = self._approved_tiktok_variant()
+        connection_id = "66666666-6666-4666-8666-666666666666"
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [variant],
+            [{"job_id": variant["job_id"], "approval_status": "approved"}],
+            [{"channel_id": CHANNEL_ID, "connection_id": connection_id}],
+            [{
+                "connection_id": connection_id,
+                "provider": "tiktok",
+                "display_name": "Creator",
+                "status": "connected",
+                "scopes": ["user.info.basic", "video.upload"],
+            }],
+        ]
+        found_variant, found_connection = self.api._hosted_tiktok_inbox_variant_context(
+            client, WORKSPACE_ID, variant["variant_id"], USER_ID
+        )
+        self.assertEqual(found_variant["variant_id"], variant["variant_id"])
+        self.assertEqual(found_connection["connection_id"], connection_id)
+        self.assertEqual(client.select.call_count, 5)
+
+    def test_tiktok_transfer_context_rejects_non_admin_before_variant_lookup(self):
+        client = Mock()
+        client.select.return_value = [{"role": "editor"}]
+        with self.assertRaises(HTTPException) as raised:
+            self.api._hosted_tiktok_inbox_variant_context(
+                client, WORKSPACE_ID, "55555555-5555-4555-8555-555555555555", USER_ID
+            )
+        self.assertEqual(raised.exception.status_code, 403)
+        self.assertEqual(client.select.call_count, 1)
+
+    def test_tiktok_transfer_context_rejects_unapproved_parent_and_missing_scope(self):
+        variant = self._approved_tiktok_variant()
+        parent_client = Mock()
+        parent_client.select.side_effect = [
+            [{"role": "owner"}],
+            [variant],
+            [{"job_id": variant["job_id"], "approval_status": "pending"}],
+        ]
+        with self.assertRaises(HTTPException) as raised:
+            self.api._hosted_tiktok_inbox_variant_context(
+                parent_client, WORKSPACE_ID, variant["variant_id"], USER_ID
+            )
+        self.assertEqual(raised.exception.status_code, 409)
+        self.assertEqual(parent_client.select.call_count, 3)
+
+        scope_client = Mock()
+        scope_client.select.side_effect = [
+            [{"role": "owner"}],
+            [variant],
+            [{"job_id": variant["job_id"], "approval_status": "approved"}],
+            [{"channel_id": CHANNEL_ID, "connection_id": "66666666-6666-4666-8666-666666666666"}],
+            [{
+                "connection_id": "66666666-6666-4666-8666-666666666666",
+                "provider": "tiktok",
+                "display_name": "Creator",
+                "status": "connected",
+                "scopes": ["user.info.basic"],
+            }],
+        ]
+        with self.assertRaises(HTTPException) as raised:
+            self.api._hosted_tiktok_inbox_variant_context(
+                scope_client, WORKSPACE_ID, variant["variant_id"], USER_ID
+            )
+        self.assertEqual(raised.exception.status_code, 409)
+
+    def test_tiktok_approved_variant_list_is_owner_admin_scoped(self):
+        variant = self._approved_tiktok_variant()
+        client = Mock()
+        client.select.side_effect = [[{"role": "admin"}], [variant]]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.dict(os.environ, {"NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED": "true"}):
+            result = self.api.hosted_tiktok_approved_inbox_variants(WORKSPACE_ID, self.request())
+        self.assertTrue(result["inbox_upload_enabled"])
+        self.assertEqual(len(result["items"]), 1)
+        self.assertEqual(result["items"][0]["variant_id"], variant["variant_id"])
+        self.assertEqual(result["items"][0]["title"], "Creator workflow")
+
     def test_tiktok_inbox_preview_returns_exact_copy_hash_and_private_media(self):
         from tiktok_inbox_consent import build_tiktok_inbox_consent_snapshot
         variant = self._approved_tiktok_variant()
