@@ -50,6 +50,49 @@ class ContentBatchTests(unittest.TestCase):
         malformed["seen_fingerprints"] = ["not-a-digest"]
         self.assertFalse(batch._validate_checkpoint_payload(malformed, destination, 13, 17))
 
+    def test_checkpoint_schema_rejects_duplicate_and_malformed_work_records(self):
+        destination = Path("/tmp/nexus-checkpoint-records")
+        script_digest = "b" * 64
+        artifact_digest = "a" * 64
+        valid = {
+            "schema_version": 1,
+            "output_dir": str(destination),
+            "target": {"originals": 13, "platform_variants": 17},
+            "masters": [{
+                "id": "original-01", "title": "Master title",
+                "sentences": ["one", "two", "three", "four"],
+            }],
+            "seen_fingerprints": [script_digest],
+            "records": [{
+                "id": "original-01", "kind": "original", "parent_id": None,
+                "platform": None, "ok": True, "video_path": "/tmp/master.mp4",
+                "script_sha256": script_digest,
+                "qa": {"metadata": {"sha256": artifact_digest}},
+            }],
+        }
+        self.assertTrue(batch._validate_checkpoint_payload(valid, destination, 13, 17))
+
+        duplicate_record = dict(valid)
+        duplicate_record["records"] = valid["records"] * 2
+        self.assertFalse(batch._validate_checkpoint_payload(duplicate_record, destination, 13, 17))
+
+        duplicate_master = dict(valid)
+        duplicate_master["masters"] = valid["masters"] * 2
+        self.assertFalse(batch._validate_checkpoint_payload(duplicate_master, destination, 13, 17))
+
+        missing_artifact_fingerprint = dict(valid)
+        missing_artifact_fingerprint["records"] = [
+            {**valid["records"][0], "qa": {"metadata": {}}}
+        ]
+        self.assertFalse(batch._validate_checkpoint_payload(missing_artifact_fingerprint, destination, 13, 17))
+
+        unknown_platform = dict(valid)
+        unknown_platform["records"] = [{
+            "id": "variant-01", "kind": "platform_variant", "parent_id": "original-01",
+            "platform": "Unknown Platform", "ok": False,
+        }]
+        self.assertFalse(batch._validate_checkpoint_payload(unknown_platform, destination, 13, 17))
+
     def test_checkpoint_reuse_rejects_duplicate_video_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             artifact = Path(tmp) / "one.mp4"
