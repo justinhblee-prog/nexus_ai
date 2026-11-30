@@ -5,7 +5,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from video_qa import validate_video
+from video_qa import analyze_media_signals, validate_video
 
 
 class VideoQATests(unittest.TestCase):
@@ -61,6 +61,28 @@ class VideoQATests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("mobile_compatible_pixel_format", result["errors"])
         self.assertIn("audio_sample_rate_compatible", result["errors"])
+
+    def test_signal_analysis_reports_black_freeze_silence_and_silent_audio(self):
+        log = """black_duration:6.2
+        freeze_duration:8.0
+        silence_duration:12.5
+        mean_volume: -inf dB
+        max_volume: -inf dB
+        """
+        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stderr=log)):
+            result = analyze_media_signals(self.path, 20, ffmpeg_bin="ffmpeg")
+        self.assertTrue(result["available"])
+        self.assertEqual(result["metrics"]["longest_black_seconds"], 6.2)
+        self.assertIn("prolonged_black_frames_detected", result["warnings"])
+        self.assertIn("prolonged_frozen_frames_detected", result["warnings"])
+        self.assertIn("prolonged_audio_silence_detected", result["warnings"])
+        self.assertIn("audio_signal_is_silent", result["warnings"])
+
+    def test_signal_analysis_is_advisory_when_ffmpeg_is_missing(self):
+        with patch("video_qa.subprocess.run", side_effect=FileNotFoundError):
+            result = analyze_media_signals(self.path, 20, ffmpeg_bin="missing-ffmpeg")
+        self.assertFalse(result["available"])
+        self.assertIn("media_signal_analysis_failed", result["warnings"])
 
     def test_missing_file_fails_without_running_ffprobe(self):
         with patch("video_qa.subprocess.run") as probe:
