@@ -60,6 +60,14 @@ class ApiReviewGuardTests(unittest.TestCase):
         finally:
             db.close()
 
+    def test_review_jobs_have_persistent_qa_evidence_column(self):
+        db = self.api.get_db()
+        try:
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(pipeline_jobs)")}
+        finally:
+            db.close()
+        self.assertIn("qa_json", columns)
+
     def test_radar_interval_validates_bounds_and_reports_minutes(self):
         previous = self.api.RADAR_INTERVAL_SEC
         try:
