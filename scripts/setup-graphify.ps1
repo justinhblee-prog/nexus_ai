@@ -10,7 +10,7 @@ $version = (& graphify --version 2>&1 | Out-String).Trim()
 Write-Host "Graphify: $version"
 
 $graphArgs = @(
-    "extract", ".", "--code-only",
+    "extract", ".", "--code-only", "--no-label",
     "--exclude", ".env",
     "--exclude", ".env.*",
     "--exclude", "**/tokens/**",
