@@ -22,7 +22,7 @@ if str(REPO_ROOT) not in __import__('sys').path:
 
 from script_generation import generate_local_script
 from script_templates import fallback_script
-from video_qa import validate_video
+from video_qa import validate_video\nfrom platform_metadata import build_platform_metadata
 
 CHANNEL = "Future Leak"
 PERSONA = "근거 중심의 한국어 테크·생활 분석가"
@@ -164,6 +164,7 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
 
     def render_item(item_id, kind, parent_id, platform, title, sentences, image_prompt):
         from video_maker import render_pro_short
+        metadata = build_platform_metadata(platform, title, " ".join(sentences)) if platform else None
         max_attempts = 2
         attempt_errors = []
         accumulated_stage_seconds = {}
@@ -190,6 +191,7 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
                     records.append({
                         "id": item_id, "kind": kind, "parent_id": parent_id,
                         "platform": platform, "ok": True, "title": rendered_title,
+                        "platform_metadata": metadata,
                         "video_path": str(Path(video_path).resolve()),
                         "script_sha256": fingerprint(sentences),
                         "script_characters": len(full_script),
@@ -207,6 +209,7 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
                     records.append({
                         "id": item_id, "kind": kind, "parent_id": parent_id,
                         "platform": platform, "ok": False, "title": rendered_title,
+                        "platform_metadata": metadata,
                         "video_path": str(Path(video_path).resolve()),
                         "script_sha256": fingerprint(sentences),
                         "script_characters": len(full_script),
