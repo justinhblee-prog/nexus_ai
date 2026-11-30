@@ -32,6 +32,16 @@ from hosted_trend_store import read_shared_trends
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
+from tiktok_hosted_credentials import (
+    TikTokHostedCredentialError, resolve_tiktok_inbox_access_token,
+)
+from tiktok_inbox_consent import (
+    TIKTOK_INBOX_CONSENT_VERSION, TikTokInboxConsentError,
+    build_tiktok_inbox_consent_snapshot,
+)
+from tiktok_inbox_delivery import (
+    TikTokInboxDeliveryError, deliver_approved_variant_to_tiktok_inbox,
+)
 from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVaultError
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -259,6 +269,14 @@ class HostedWorkspacePreferencesReq(BaseModel):
 
 class HostedScheduleCreateReq(BaseModel):
     scheduled_at: datetime
+
+    class Config:
+        extra = "forbid"
+
+class HostedTikTokInboxDeliveryReq(BaseModel):
+    consent_confirmed: bool
+    content_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
 
     class Config:
         extra = "forbid"
@@ -2374,6 +2392,178 @@ def hosted_job_platform_variants(job_id: UUID, request: Request):
         _hosted_rest_error(exc)
     except SupabaseAdminError as exc:
         raise HTTPException(status_code=502, detail="Platform variant previews are temporarily unavailable") from exc
+
+
+
+def _hosted_tiktok_inbox_variant_context(client, workspace_id, variant_id, user_id):
+    memberships = client.select("workspace_members", {
+        "select": "role",
+        "workspace_id": f"eq.{workspace_id}",
+        "user_id": f"eq.{user_id}",
+        "limit": "1",
+    }) or []
+    if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+        raise HTTPException(status_code=403, detail="Workspace owner or admin permission required for TikTok transfer")
+
+    variants = client.select("shorts_job_platform_variants", {
+        "select": "variant_id,workspace_id,job_id,platform_id,target_channel_id,status,metadata,storage_key,locale",
+        "workspace_id": f"eq.{workspace_id}",
+        "variant_id": f"eq.{variant_id}",
+        "limit": "1",
+    }) or []
+    if not variants:
+        raise HTTPException(status_code=404, detail="TikTok platform variant not found")
+    variant = variants[0]
+    if variant.get("platform_id") != "tiktok" or variant.get("status") != "approved":
+        raise HTTPException(status_code=409, detail="Only finally approved TikTok variants can be transferred")
+
+    jobs = client.select("shorts_jobs", {
+        "select": "job_id,approval_status",
+        "workspace_id": f"eq.{workspace_id}",
+        "job_id": f"eq.{variant['job_id']}",
+        "limit": "1",
+    }) or []
+    if not jobs or jobs[0].get("approval_status") != "approved":
+        raise HTTPException(status_code=409, detail="Parent content must have final human approval")
+
+    channels = client.select("shorts_channels", {
+        "select": "channel_id,connection_id",
+        "workspace_id": f"eq.{workspace_id}",
+        "channel_id": f"eq.{variant['target_channel_id']}",
+        "limit": "1",
+    }) or []
+    if not channels or not channels[0].get("connection_id"):
+        raise HTTPException(status_code=409, detail="TikTok destination account is unavailable")
+
+    connections = client.select("youtube_connections", {
+        "select": "connection_id,provider,display_name,status,scopes",
+        "workspace_id": f"eq.{workspace_id}",
+        "connection_id": f"eq.{channels[0]['connection_id']}",
+        "provider": "eq.tiktok",
+        "limit": "1",
+    }) or []
+    if not connections:
+        raise HTTPException(status_code=409, detail="TikTok destination account is unavailable")
+    connection = connections[0]
+    scopes = connection.get("scopes") or []
+    if connection.get("status") != "connected" or "video.upload" not in scopes:
+        raise HTTPException(status_code=409, detail="TikTok video.upload authorization is required")
+    return variant, connection
+
+
+def _tiktok_verified_media_url_prefix():
+    supabase_url = os.getenv("NEXUS_SUPABASE_URL", "").strip().rstrip("/")
+    configured = os.getenv("NEXUS_TIKTOK_VERIFIED_MEDIA_URL_PREFIX", "").strip()
+    expected = supabase_url + "/storage/v1/object/sign/nexus-shorts/"
+    if not supabase_url.startswith("https://") or not configured or configured != expected:
+        raise HTTPException(
+            status_code=503,
+            detail="TikTok verified private-media URL prefix is not configured",
+        )
+    return expected
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/tiktok/variants/{variant_id}/inbox-preview")
+def hosted_tiktok_inbox_preview(workspace_id: str, variant_id: UUID, request: Request):
+    """Return the exact private media and editable copy for an owner/admin to review."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        variant, connection = _hosted_tiktok_inbox_variant_context(
+            client, workspace_id, str(variant_id), user_id
+        )
+        snapshot = build_tiktok_inbox_consent_snapshot(variant)
+        admin = SupabaseAdminRestClient()
+        signed_url = admin.create_signed_url(variant["storage_key"], 900)
+        config = TikTokOAuthConfig.from_env()
+        if not config.inbox_upload_enabled:
+            raise HTTPException(status_code=409, detail="TikTok inbox transfer is disabled by the operator")
+        _tiktok_verified_media_url_prefix()
+        return {
+            "variant_id": str(variant_id),
+            "connection_id": connection["connection_id"],
+            "destination_account": connection.get("display_name") or "TikTok account",
+            "signed_url": signed_url,
+            "expires_in": 900,
+            "consent_required": True,
+            "publicly_published": False,
+            **snapshot,
+        }
+    except HTTPException:
+        raise
+    except TikTokInboxConsentError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (TikTokOAuthError, SupabaseAdminError) as exc:
+        raise HTTPException(status_code=503, detail="TikTok inbox transfer is not configured") from exc
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/tiktok/variants/{variant_id}/inbox-deliveries")
+def hosted_tiktok_inbox_delivery(
+    workspace_id: str, variant_id: UUID, req: HostedTikTokInboxDeliveryReq, request: Request
+):
+    """Transfer one reviewed variant to TikTok's creator inbox after express consent."""
+    _validate_workspace_id(workspace_id)
+    if req.consent_confirmed is not True:
+        raise HTTPException(status_code=400, detail="Explicit per-transfer creator consent is required")
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        variant, connection = _hosted_tiktok_inbox_variant_context(
+            client, workspace_id, str(variant_id), user_id
+        )
+        snapshot = build_tiktok_inbox_consent_snapshot(variant)
+        if req.content_sha256 != snapshot["content_sha256"]:
+            raise HTTPException(
+                status_code=409,
+                detail="Reviewed TikTok content changed; reopen the preview and confirm again",
+            )
+        config = TikTokOAuthConfig.from_env()
+        if not config.inbox_upload_enabled:
+            raise HTTPException(status_code=409, detail="TikTok inbox transfer is disabled by the operator")
+        verified_prefix = _tiktok_verified_media_url_prefix()
+        admin = SupabaseAdminRestClient()
+        signed_url = admin.create_signed_url(variant["storage_key"], 900)
+        credentials = resolve_tiktok_inbox_access_token(
+            admin,
+            connection["connection_id"],
+            workspace_id,
+            config,
+            decrypt_token=decrypt_refresh_token,
+            encrypt_token=encrypt_refresh_token,
+        )
+        result = deliver_approved_variant_to_tiktok_inbox(
+            admin,
+            variant_id=str(variant_id),
+            idempotency_key=req.idempotency_key,
+            access_token=credentials["access_token"],
+            granted_scopes=credentials["granted_scopes"],
+            video_url=signed_url,
+            verified_url_prefix=verified_prefix,
+            consent_user_id=user_id,
+            consent_version=TIKTOK_INBOX_CONSENT_VERSION,
+            content_sha256=snapshot["content_sha256"],
+        )
+        return {
+            **result,
+            "destination_account": connection.get("display_name") or "TikTok account",
+            "requires_creator_action": True,
+            "publicly_published": False,
+        }
+    except HTTPException:
+        raise
+    except TikTokInboxConsentError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (
+        TikTokOAuthError, TikTokHostedCredentialError, TikTokInboxDeliveryError,
+        SupabaseAdminError, ValueError,
+    ) as exc:
+        logger.warning("TikTok inbox delivery stopped (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="TikTok inbox delivery could not be completed safely") from exc
 
 
 @app.post("/api/hosted/jobs/{job_id}/approve")
