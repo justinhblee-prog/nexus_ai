@@ -510,5 +510,45 @@ class SupabaseAdminClientTests(unittest.TestCase):
             client.save_analytics_snapshot(workspace_id, "not-a-uuid", {"views": 42})
 
 
+    def test_tiktok_inbox_delivery_budget_rpcs_are_allowlisted_and_validated(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"delivery_id": "33333333-3333-4333-8333-333333333333", "state": "initializing", "replayed": False}
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        delivery = client.reserve_tiktok_inbox_init(
+            "22222222-2222-4222-8222-222222222222", "variant-delivery-key-0001"
+        )
+        self.assertEqual(delivery["state"], "initializing")
+        self.assertIn("/rpc/reserve_tiktok_inbox_init", http.call_args.args[1])
+        self.assertEqual(http.call_args.kwargs["json"]["p_idempotency_key"], "variant-delivery-key-0001")
+
+        response.json.return_value = True
+        self.assertTrue(client.record_tiktok_inbox_init_result(
+            "33333333-3333-4333-8333-333333333333", "v_inbox~provider-id"
+        ))
+        self.assertIn("/rpc/record_tiktok_inbox_init_result", http.call_args.args[1])
+        self.assertTrue(client.mark_tiktok_inbox_init_unknown(
+            "33333333-3333-4333-8333-333333333333"
+        ))
+        self.assertIn("/rpc/mark_tiktok_inbox_init_unknown", http.call_args.args[1])
+        self.assertTrue(client.reserve_tiktok_inbox_status_poll(
+            "33333333-3333-4333-8333-333333333333"
+        ))
+        self.assertIn("/rpc/reserve_tiktok_inbox_status_poll", http.call_args.args[1])
+        self.assertTrue(client.record_tiktok_inbox_status(
+            "33333333-3333-4333-8333-333333333333", "SEND_TO_USER_INBOX"
+        ))
+        self.assertIn("/rpc/record_tiktok_inbox_status", http.call_args.args[1])
+
+        with self.assertRaises(ValueError):
+            client.reserve_tiktok_inbox_init("../../variant", "variant-delivery-key-0001")
+        with self.assertRaises(ValueError):
+            client.reserve_tiktok_inbox_init("22222222-2222-4222-8222-222222222222", "short")
+        with self.assertRaises(ValueError):
+            client.record_tiktok_inbox_status(
+                "33333333-3333-4333-8333-333333333333", "PUBLIC_POST"
+            )
+
 if __name__ == "__main__":
     unittest.main()
