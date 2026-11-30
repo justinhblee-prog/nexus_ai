@@ -56,7 +56,7 @@ Install the MCP extra once with uv tool install "graphifyy[mcp]". Run from the r
 graphify-mcp "$PWD/graphify-out/graph.json"
 ```
 
-The stdio server is local and intended for an MCP-capable client. Do not add Claude/Codex configuration. The current custom Ollama runner must be verified to support MCP before it can consume this server; until then, use CLI queries directly. Installing the package does not mean MCP integration is active.
+The stdio server is local and intended for an MCP-capable client. Graphify records query text metadata locally by default; set GRAPHIFY_QUERY_LOG_DISABLE=1 in the MCP server process environment if query logging is not wanted. Do not add Claude/Codex configuration. The current custom Ollama runner must be verified to support MCP before it can consume this server; until then, use CLI queries directly. Installing the package does not mean MCP integration is active.
 
 ## Agent workflow
 1. Query Graphify for relevant files/symbols and likely callers before changing a shared subsystem.
