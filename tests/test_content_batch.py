@@ -121,7 +121,9 @@ class ContentBatchTests(unittest.TestCase):
             with patch.object(batch, "validate_video", return_value={
                 "ok": True, "metadata": {"sha256": digest}, "errors": [],
             }) as validate:
-                self.assertIsNotNone(batch._reuse_checkpoint_record(first, reused))
+                first["script_text"] = "기존 체크포인트의 문장입니다."
+            self.assertIsNotNone(batch._reuse_checkpoint_record(first, reused))
+            self.assertEqual(first["factuality_review"]["unverified_claim_count"], 1)
                 self.assertIsNone(batch._reuse_checkpoint_record(duplicate, reused))
             self.assertEqual(validate.call_count, 1)
             self.assertEqual(len(reused), 1)
