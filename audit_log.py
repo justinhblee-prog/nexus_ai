@@ -56,7 +56,7 @@ def _redact_string_value(value):
     # Redact the complete bearer credential before key/value assignments so
     # "Authorization: Bearer <token>" cannot leave the token behind.
     value = re.sub(
-        r"(?i)(\bBearer\s+)[A-Za-z0-9._~+/=-]{8,}",
+        r"(?i)(\b(?:Bearer|Basic)\s+)\S+",
         r"\1[REDACTED]",
         value,
     )
@@ -66,6 +66,8 @@ def _redact_string_value(value):
         value,
     )
     return value
+
+
 def _redact_payload(value):
     """Recursively redact credential-bearing keys and inline values before persistence."""
     if isinstance(value, dict):
