@@ -681,3 +681,16 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - The 30-output test is a safe planning/dry-run, **not** a sustained 30-video/day hardware benchmark. Windows Ollama/NVIDIA execution and sustained 30 distinct outputs/day remain unverified. Instagram/Facebook/LinkedIn provider adapters and external approval are incomplete; TikTok creator-inbox upload remains isolated/disabled pending its provider, consent, hosted-media, reconciliation and end-to-end gates.
 - Live Supabase inventory remains 27 applied of 37 repository migrations (10 pending); no live migration was applied. Render/trend/upload workers remain disabled. No real provider upload, public post, paid service, Production deployment, main write, merge, force-push, or history rewrite occurred.
 - This entry supersedes earlier PR #11 notes that described these exact-head checks as running or pending.
+
+
+## 2026-11-30 — PR #11 latest exact-head verification (credential redaction + Supabase completion)
+
+- Exact integrated head: `c8b1b0da6d930c50cbb2f4bff6f6d4afea0ffd4c`. PR #11 remains **Draft / Open / Unmerged**.
+- Added inline credential redaction for free-form audit strings, including Bearer/Basic authorization values and common token/API-key/password assignments, with regression coverage for persisted database bytes.
+- Exact-head NEXUS UI/runtime workflow [#46359151782](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46359151782): **SUCCESS** (validate + production Docker/MP4 render integration). Regression suite: **648 tests passed**.
+- Exact-head Shorts runtime workflow [#46359151707](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46359151707): **SUCCESS** (Python checks + production Docker/MP4 render integration).
+- Exact-head isolated Supabase workflow [#46359151695](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46359151695): **SUCCESS**. Fresh local stack startup; replay of all repository migrations from an empty DB; concurrent single-use PKCE; two-user workspace RLS isolation; tenant-scoped platform-variant creation/RLS; scheduled-upload due-time claim/cancel/recovery; privileged admin ACL; DB function/schema lint; and clean stack shutdown all passed.
+- Vercel status remains blocked by the Free build-rate quota; no paid upgrade or Production deployment.
+- The 30-output test remains a safe plan/dry-run, not a sustained 30-video/day host benchmark. Windows/NVIDIA/Ollama host execution and sustained throughput remain unverified. External platform approvals and provider end-to-end uploads remain gated.
+- No live Supabase migration, real provider upload, public post, paid service, Production deployment, main write, PR merge, force-push, or history rewrite was performed.
+- PR #12 was confirmed Draft / Open / Unmerged as well; all tracked open PRs retain Draft/Open review state.
