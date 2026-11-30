@@ -61,7 +61,7 @@ BEGIN
     RAISE EXCEPTION 'service_role required' USING ERRCODE = '42501';
   END IF;
   IF p_variant_id IS NULL OR p_idempotency_key IS NULL
-     OR p_idempotency_key !~ '^[A-Za-z0-9._:-]{16,128}$' THEN
+     OR length(p_idempotency_key) NOT BETWEEN 16 AND 128 THEN
     RAISE EXCEPTION 'TikTok inbox reservation payload is invalid' USING ERRCODE = '22023';
   END IF;
 
