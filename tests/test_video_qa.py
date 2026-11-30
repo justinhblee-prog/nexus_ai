@@ -65,7 +65,7 @@ class VideoQATests(unittest.TestCase):
     def test_signal_analysis_reports_black_freeze_silence_and_silent_audio(self):
         log = """black_duration:8.2
         freeze_duration:8.0
-        silence_duration:12.5
+        silence_duration: 12.5
         mean_volume: -inf dB
         max_volume: -inf dB
         """
