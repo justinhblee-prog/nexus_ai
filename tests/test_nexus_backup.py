@@ -123,7 +123,7 @@ class NexusBackupTests(unittest.TestCase):
                 create_backup(root, root / "tokens" / "nested-backup.nxb", PASSWORD)
 
     def test_archive_paths_are_confined_to_expected_local_data_roots(self):
-        for unsafe in ("../.env", "/etc/passwd", "tokens\\secret.json", "other/file.txt"):
+        for unsafe in ("../.env", "/etc/passwd", "tokens\\secret.json", "other/file.txt", "data//file.txt", "data/./file.txt", "data/C:/secrets.txt"):
             with self.subTest(path=unsafe):
                 with self.assertRaises(BackupError):
                     _safe_archive_path(unsafe)
