@@ -30,8 +30,12 @@ class VideoQATests(unittest.TestCase):
         with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))):
             result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertTrue(result["ok"])
+        self.assertEqual(result["path"], self.path)
         self.assertEqual(result["metadata"]["duration_seconds"], 28.5)
         self.assertEqual(result["metadata"]["sha256"], __import__("hashlib").sha256(b"x" * 2048).hexdigest())
+        inspected_path = subprocess.run.call_args.args[0][-1]
+        self.assertNotEqual(inspected_path, self.path)
+        self.assertFalse(os.path.exists(inspected_path))
         self.assertEqual(result["metadata"]["verified_size_bytes"], 2048)
         self.assertEqual(result["metadata"]["pixel_format"], "yuv420p")
         self.assertEqual(result["metadata"]["audio_sample_rate"], 44100)
