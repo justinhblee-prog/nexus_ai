@@ -41,7 +41,10 @@ class ContentBatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(sys.modules, {"video_maker": fake_renderer}):
                 with patch.object(batch, "generate_local_script", side_effect=generate):
-                    with patch.object(batch, "validate_video", return_value={"ok": True, "errors": [], "checks": {}}):
+                    with patch.object(batch, "validate_video", side_effect=lambda path: {
+                        "ok": True, "errors": [], "checks": {},
+                        "metadata": {"sha256": __import__("hashlib").sha256(Path(path).read_bytes()).hexdigest()},
+                    }):
                         with patch.object(batch.time, "sleep"):
                             with self.assertRaises(KeyboardInterrupt):
                                 batch.run_batch(output_dir=tmp)
