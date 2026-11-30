@@ -6,6 +6,8 @@ from factuality_evidence import build_claim_evidence_ledger, validate_source_rec
 SOURCE = {
     "source_id": "official-1",
     "title": "공식 기술 문서",
+    "source_name": "Official docs",
+    "published_at": "Tue, 01 Dec 2026 09:00:00 GMT",
     "url": "https://example.com/technical-guide",
     "retrieved_at": "2026-12-01T10:00:00+09:00",
     "excerpt": "이 문서는 검토 대상 주장을 확인하기 위한 충분한 길이의 원문 발췌입니다.",
@@ -36,6 +38,8 @@ class FactualityEvidenceTests(unittest.TestCase):
         self.assertTrue(result["factuality_verified"])
         self.assertEqual(result["verified_claim_count"], 1)
         self.assertEqual(result["claims"][0]["evidence_sources"][0]["source_id"], "official-1")
+        self.assertEqual(result["claims"][0]["evidence_sources"][0]["source_name"], "Official docs")
+        self.assertEqual(result["claims"][0]["evidence_sources"][0]["published_at"], "Tue, 01 Dec 2026 09:00:00 GMT")
         self.assertEqual(result["claims"][0]["status"], "verified")
 
     def test_verified_decision_without_evidence_is_rejected(self):
