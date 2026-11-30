@@ -1,0 +1,73 @@
+import unittest
+
+from tiktok_inbox_consent import (
+    TIKTOK_INBOX_CONSENT_VERSION,
+    TikTokInboxConsentError,
+    build_tiktok_inbox_consent_snapshot,
+)
+
+
+BASE = {
+    "variant_id": "55555555-5555-4555-8555-555555555555",
+    "platform_id": "tiktok",
+    "status": "approved",
+    "locale": "en-US",
+    "storage_key": "wsp_22222222-2222-4222-8222-222222222222/44444444-4444-4444-8444-444444444444/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp4",
+    "metadata": {
+        "content": {
+            "title": "Creator workflow",
+            "description": "A concise creator-first explanation.",
+            "hashtags": ["AI", "#Creator"],
+        }
+    },
+}
+
+
+class TikTokInboxConsentSnapshotTests(unittest.TestCase):
+    def test_snapshot_contains_editable_copy_and_media_digest(self):
+        result = build_tiktok_inbox_consent_snapshot(BASE)
+        self.assertEqual(result["title"], "Creator workflow")
+        self.assertEqual(result["description"], "A concise creator-first explanation.")
+        self.assertEqual(result["hashtags"], ["AI", "Creator"])
+        self.assertEqual(result["consent_version"], TIKTOK_INBOX_CONSENT_VERSION)
+        self.assertRegex(result["content_sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(result["storage_key"], BASE["storage_key"])
+
+    def test_any_content_or_media_change_changes_the_review_digest(self):
+        original = build_tiktok_inbox_consent_snapshot(BASE)["content_sha256"]
+        changed_copy = {
+            **BASE,
+            "metadata": {
+                "content": {
+                    **BASE["metadata"]["content"],
+                    "description": "A changed description.",
+                }
+            },
+        }
+        changed_media = {**BASE, "storage_key": BASE["storage_key"].replace("a" * 32, "b" * 32)}
+        self.assertNotEqual(original, build_tiktok_inbox_consent_snapshot(changed_copy)["content_sha256"])
+        self.assertNotEqual(original, build_tiktok_inbox_consent_snapshot(changed_media)["content_sha256"])
+
+    def test_non_tiktok_or_unapproved_variant_is_rejected(self):
+        with self.assertRaises(TikTokInboxConsentError):
+            build_tiktok_inbox_consent_snapshot({**BASE, "platform_id": "youtube"})
+        with self.assertRaises(TikTokInboxConsentError):
+            build_tiktok_inbox_consent_snapshot({**BASE, "status": "review_pending"})
+
+    def test_missing_title_and_malformed_hashtags_fail_closed(self):
+        missing_title = {
+            **BASE,
+            "metadata": {"content": {"title": "", "description": "", "hashtags": []}},
+        }
+        malformed_tags = {
+            **BASE,
+            "metadata": {"content": {"title": "Title", "description": "", "hashtags": ["AI", 5]}},
+        }
+        with self.assertRaises(TikTokInboxConsentError):
+            build_tiktok_inbox_consent_snapshot(missing_title)
+        with self.assertRaises(TikTokInboxConsentError):
+            build_tiktok_inbox_consent_snapshot(malformed_tags)
+
+
+if __name__ == "__main__":
+    unittest.main()
