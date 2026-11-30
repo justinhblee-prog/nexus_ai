@@ -101,6 +101,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_subtitle_layout.py" -v
       - name: Run review API safety and QA persistence tests
         run: python -m unittest discover -s tests -p "test_api_review_guards.py" -v
+      - name: Run durable queue and source-context propagation tests
+        run: python -m unittest discover -s tests -p "test_topic_queue.py" -v
       - name: Run browser review UI contract tests
         run: python -m unittest discover -s tests -p "test_nexus_ui_contract.py" -v
       - name: Run Streamlit upload reconciliation UI tests
