@@ -275,7 +275,10 @@ class HostedScheduleCreateReq(BaseModel):
 
 class HostedTikTokInboxDeliveryReq(BaseModel):
     consent_confirmed: bool
-    content_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    preview_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    title: str = Field(min_length=1, max_length=150)
+    description: str = Field(default="", max_length=2200)
+    hashtags: list[str] = Field(default_factory=list, max_length=10)
     idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
 
     class Config:
@@ -2559,12 +2562,23 @@ def hosted_tiktok_inbox_delivery(
         variant, connection = _hosted_tiktok_inbox_variant_context(
             client, workspace_id, str(variant_id), user_id
         )
-        snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
-        if req.content_sha256 != snapshot["content_sha256"]:
+        preview_snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
+        if req.preview_sha256 != preview_snapshot["content_sha256"]:
             raise HTTPException(
                 status_code=409,
-                detail="Reviewed TikTok content changed; reopen the preview and confirm again",
+                detail="TikTok video or destination changed; reopen the preview and confirm again",
             )
+        if any(not isinstance(tag, str) or len(tag.strip().lstrip("#")) > 64 for tag in req.hashtags):
+            raise HTTPException(status_code=422, detail="TikTok hashtags must be 64 characters or fewer")
+        snapshot = build_tiktok_inbox_consent_snapshot(
+            variant,
+            connection["connection_id"],
+            reviewed_copy={
+                "title": req.title,
+                "description": req.description,
+                "hashtags": req.hashtags,
+            },
+        )
         config = TikTokOAuthConfig.from_env()
         if not config.inbox_upload_enabled:
             raise HTTPException(status_code=409, detail="TikTok inbox transfer is disabled by the operator")
@@ -2596,6 +2610,11 @@ def hosted_tiktok_inbox_delivery(
             "destination_account": connection.get("display_name") or "TikTok account",
             "requires_creator_action": True,
             "publicly_published": False,
+            "reviewed_copy": {
+                "title": snapshot["title"],
+                "description": snapshot["description"],
+                "hashtags": snapshot["hashtags"],
+            },
         }
     except HTTPException:
         raise
