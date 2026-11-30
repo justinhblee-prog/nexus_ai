@@ -126,8 +126,9 @@ lavfi.signalstats.YAVG=10.0
 mean_volume: -20.0 dB
 max_volume: -3.0 dB
 """
-        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stderr=log)):
+        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stderr=log)) as probe:
             result = analyze_media_signals(self.path, 20, ffmpeg_bin="ffmpeg")
+        self.assertIn("fps=1,signalstats,metadata=print", probe.call_args.args[0][probe.call_args.args[0].index("-vf") + 1])
         self.assertEqual(result["metrics"]["sampled_frame_count"], 2)
         self.assertEqual(result["metrics"]["mean_frame_luminance"], 9.0)
         self.assertIn("overall_picture_very_dark_review_exposure", result["warnings"])
