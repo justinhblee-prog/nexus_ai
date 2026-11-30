@@ -138,10 +138,10 @@ class NexusBackupTests(unittest.TestCase):
             backup = Path(temporary) / "nexus-backup.nxb"
             real_open = os.open
 
-            def create_racing_file(path, flags, mode=0o777):
-                if Path(path) == backup:
+            def create_racing_file(path, flags, mode=0o777, **kwargs):
+                if Path(path) == backup and not backup.exists():
                     backup.write_bytes(b"created-by-another-process")
-                return real_open(path, flags, mode)
+                return real_open(path, flags, mode, **kwargs)
 
             with patch("nexus_backup.os.open", side_effect=create_racing_file):
                 with self.assertRaises(BackupError):
