@@ -222,6 +222,7 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
             mp4, title, script = video_maker.render_pro_short(
                 ch_name, persona, topic, get_oa_key(),
                 script_override=script_override, title_override=title_override,
+                source_context=source_context,
             )
         qa = validate_video(mp4)
         try:
@@ -257,10 +258,12 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
                     db.rollback()
                     raise RuntimeError("Regeneration target does not match the claimed queue item")
                 updated = db.execute(
-                    """UPDATE pipeline_jobs SET title=?, script=?, video_path=?, qa_json=?, stage='최종컨펌 대기',
+                    """UPDATE pipeline_jobs SET title=?, script=?, video_path=?, qa_json=?,
+                       source_context_json=?, stage='최종컨펌 대기',
                        youtube_video_id=NULL, privacy_status=NULL
                        WHERE id=? AND channel_name=? AND stage='재제작 대기'""",
-                    (title, script, mp4, json.dumps(qa, ensure_ascii=False), target_job_id, ch_name),
+                    (title, script, mp4, json.dumps(qa, ensure_ascii=False),
+                     json.dumps(source_context or {}, ensure_ascii=False), target_job_id, ch_name),
                 )
                 if updated.rowcount != 1:
                     db.rollback()
@@ -270,8 +273,9 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
                 if queue_id is not None and lease["target_job_id"] is not None:
                     db.rollback()
                     raise RuntimeError("Queued regeneration target was not supplied to the renderer")
-                cur = db.execute("INSERT INTO pipeline_jobs (channel_name, title, script, video_path, qa_json, stage, created_at) VALUES (?,?,?,?,?,?,?)",
-                                 (ch_name, title, script, mp4, json.dumps(qa, ensure_ascii=False), "최종컨펌 대기", datetime.now().strftime("%Y-%m-%d %H:%M")))
+                cur = db.execute("INSERT INTO pipeline_jobs (channel_name, title, script, video_path, qa_json, source_context_json, stage, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                                 (ch_name, title, script, mp4, json.dumps(qa, ensure_ascii=False),
+                                  json.dumps(source_context or {}, ensure_ascii=False), "최종컨펌 대기", datetime.now().strftime("%Y-%m-%d %H:%M")))
                 job_id = cur.lastrowid
             if queue_id is not None:
                 finished = db.execute(
@@ -362,7 +366,7 @@ def auto_produce_top_trends(count=3):
         source_context = None
         excerpt = trend.get("source_excerpt")
         source_url = trend.get("source_url")
-        if isinstance(excerpt, str) and len(excerpt.strip()) >= 20 and isinstance(source_url, str):
+        if isinstance(excerpt, str) and len(excerpt.strip()) >= 20 and isinstance(source_url, str) and source_url.startswith("https://"):
             source_context = {
                 "source_id": hashlib.sha256(source_url.encode("utf-8")).hexdigest()[:24],
                 "title": topic,
