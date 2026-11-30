@@ -8,7 +8,10 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import time
+from urllib.parse import urlsplit
+from urllib.request import urlopen
 from pathlib import Path
 
 from script_generation import generate_local_script
@@ -56,6 +59,29 @@ def _strict_generate(topic, seen):
         raise RuntimeError("duplicate_script_detected")
     seen.add(key)
     return title, sentences, image_prompt
+
+
+
+def preflight_local_runtime():
+    """Fail fast before a long batch if Ollama, model, or media QA tools are missing."""
+    base_url = os.getenv("NEXUS_OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip().rstrip("/")
+    model = os.getenv("NEXUS_OLLAMA_MODEL", "qwen2.5:7b").strip()
+    parsed = urlsplit(base_url)
+    if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
+        raise RuntimeError("NEXUS_OLLAMA_BASE_URL must point to local Ollama")
+    try:
+        with urlopen(base_url + "/api/tags", timeout=5) as response:
+            tags = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        raise RuntimeError("Local Ollama is unavailable at " + base_url + "; start Ollama before running the batch") from exc
+    installed = {item.get("name") for item in tags.get("models", []) if isinstance(item, dict)}
+    if model not in installed:
+        raise RuntimeError(
+            f"Ollama model '{model}' is not installed. Install it with: ollama pull {model}"
+        )
+    if not shutil.which("ffprobe"):
+        raise RuntimeError("ffprobe is not on PATH; install the full FFmpeg distribution before running")
+    return {"ollama_url": base_url, "ollama_model": model, "ffprobe": shutil.which("ffprobe")}
 
 
 def run_batch(original_count=13, variant_count=17, output_dir="output/content-batch-30"):
@@ -205,6 +231,11 @@ def main():
         parser.error("execution requires --allow-cloud-tts because the current TTS adapters use external Edge TTS/gTTS services")
     if os.getenv("NEXUS_ALLOW_PAID_OPENAI", "0") == "1" or os.getenv("NEXUS_ALLOW_PAID_IMAGE_API", "0") == "1":
         parser.error("disable paid OpenAI/image API flags before running the free local batch")
+    try:
+        preflight = preflight_local_runtime()
+    except RuntimeError as exc:
+        parser.error(str(exc))
+    print(json.dumps({"preflight": "passed", **preflight}, ensure_ascii=False))
     return run_batch(args.originals, args.variants)
 
 
