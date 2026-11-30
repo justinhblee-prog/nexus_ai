@@ -26,7 +26,7 @@ PLATFORM_DEFINITIONS = (
         "capabilities": ["account_connect", "profile"],
         "adapter_ready": True,
         "publish_adapter_ready": False,
-        "publish_status": "video_publish_scope_and_adapter_required",
+        "publish_status": "creator_inbox_video_upload_scope_and_worker_integration_required",
     },
     {
         "id": "instagram",
