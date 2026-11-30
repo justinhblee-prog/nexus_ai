@@ -167,3 +167,7 @@ Update the ledger in the same change as implementation or documentation changes.
 - [ ] Build dependency graph and parallel-safe write sets.
 - [ ] Execute authorized work; update ledger and evidence.
 - [ ] Preserve all safety boundaries.
+
+## Explicit stacked pull-request base exception
+
+The default pull-request base is `integration/nexus-full-stack-20261127`. A dependent, isolated follow-up may target an explicitly allowlisted parent feature branch when its change relies on that branch's contract or schema and retargeting would pull the parent's unrelated integration history into the child diff. The current approved exception is `feat/nexus-user-onboarding-web-oauth-20261127` for the provider-capability follow-up track. The governance checker enforces this exact allowlist; arbitrary feature-branch bases remain rejected. Keep each child PR Draft/Open/Unmerged and validate its exact head independently.
