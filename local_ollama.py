@@ -94,6 +94,18 @@ def translate_with_ollama(
     }
 
 
+def _is_near_existing_topic(topic: str, candidates: set[str]) -> bool:
+    """Reject near-copies and expansions that merely append words to an existing topic."""
+    topic_words = set(topic.split())
+    for candidate in candidates:
+        if SequenceMatcher(None, topic, candidate).ratio() >= 0.88:
+            return True
+        candidate_words = set(candidate.split())
+        if len(candidate_words) >= 2 and candidate_words.issubset(topic_words):
+            return True
+    return False
+
+
 def generate_short_content_batch(
     *,
     trend_seeds: list[dict],
@@ -238,6 +250,7 @@ def generate_short_content_batch(
             or not 180 <= len(script) <= 1000
             or normalized_topic in normalized_topics
             or normalized_topic in seed_topics
+            or _is_near_existing_topic(normalized_topic, seed_topics)
         ):
             raise RuntimeError("local_ollama_generation_quality_gate_failed")
         normalized_topics.add(normalized_topic)

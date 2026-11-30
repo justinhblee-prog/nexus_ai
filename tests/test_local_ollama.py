@@ -138,6 +138,45 @@ class LocalOllamaTranslationTests(unittest.TestCase):
             )
 
 
+    def test_generation_rejects_expanded_copy_of_trend_seed(self):
+        http = Mock()
+        response = Mock()
+        response.json.return_value = {
+            "message": {"content": json.dumps({
+                "items": [
+                    {"topic": "Future work trends", "title": "A future work angle", "script": "F" * 220},
+                ]
+            })}
+        }
+        http.return_value = response
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
+            generate_short_content_batch(
+                trend_seeds=[{"topic": "future work"}],
+                count=1,
+                env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+                http_request=http,
+            )
+
+    def test_generation_rejects_expanded_copy_of_recently_used_topic(self):
+        http = Mock()
+        response = Mock()
+        response.json.return_value = {
+            "message": {"content": json.dumps({
+                "items": [
+                    {"topic": "Previously used topic ideas", "title": "A reused angle", "script": "P" * 220},
+                ]
+            })}
+        }
+        http.return_value = response
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
+            generate_short_content_batch(
+                trend_seeds=[{"topic": "new topic signal"}],
+                exclude_topics=["previously used topic"],
+                count=1,
+                env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+                http_request=http,
+            )
+
     def test_generation_excludes_recently_used_topics(self):
         http = Mock()
         response = Mock()
