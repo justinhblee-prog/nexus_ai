@@ -115,9 +115,12 @@ class TikTokHostedCredentialTests(unittest.TestCase):
 
     def test_refresh_failure_is_sanitized(self):
         self.oauth.refresh_access_token.side_effect = RuntimeError("secret token leaked")
-        with self.assertRaisesRegex(TikTokHostedCredentialError, "refresh or durable rotation failed") as caught:
+        with self.assertRaisesRegex(TikTokHostedCredentialError, "refresh outcome is uncertain") as caught:
             self.resolve()
         self.assertNotIn("secret token leaked", str(caught.exception))
+        self.admin.update_connection.assert_called_once_with(
+            CONNECTION, WORKSPACE, {"status": "reauth_required"}
+        )
 
     def test_unsupported_encryption_context_fails_closed(self):
         self.admin.get_credential.return_value["encryption_provider"] = "instagram"
