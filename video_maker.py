@@ -49,9 +49,9 @@ def get_korean_font(size):
             pass
     return ImageFont.load_default()
 
-def generate_script(channel_name, persona, topic, openai_key=""):
+def generate_script(channel_name, persona, topic, openai_key="", source_context=None):
     try:
-        return generate_local_script(channel_name, persona, topic)
+        return generate_local_script(channel_name, persona, topic, source_context=source_context)
     except Exception:
         pass
     # Paid OpenAI generation is disabled unless explicitly enabled by the operator.
@@ -95,7 +95,7 @@ def create_cinematic_bg(openai_key, image_prompt):
     return base.filter(ImageFilter.GaussianBlur(radius=85))
 
 def render_pro_short(channel_name, persona, topic, openai_key="", script_override=None,
-                     title_override=None):
+                     title_override=None, source_context=None):
     os.makedirs("output", exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:18]
     mp4_path = f"output/studio_{ts}.mp4"
@@ -105,7 +105,7 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
         img_prompt = ""
         full_script = script_override.strip()
     else:
-        title, sentences, img_prompt = generate_script(channel_name, persona, topic, openai_key)
+        title, sentences, img_prompt = generate_script(channel_name, persona, topic, openai_key, source_context=source_context)
         full_script = " ".join(sentences)
     master_bg = create_cinematic_bg(openai_key, img_prompt)
     font_sub = get_korean_font(62)
