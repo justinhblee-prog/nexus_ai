@@ -25,6 +25,7 @@ on:
       - "tests/test_video_qa.py"
       - "api_server.py"
       - "tests/test_api_review_guards.py"
+      - "tests/test_topic_queue.py"
       - "tests/test_streamlit_upload_reconciliation_ui.py"
       - "index.html"
       - "tests/test_nexus_ui_contract.py"
