@@ -26,3 +26,16 @@ Official provider references:
 - [Upload video to creator inbox](https://developers.tiktok.com/docs/en/content-posting-api-reference-upload-video)
 - [Upload content guide](https://developers.tiktok.com/docs/en/content-posting-api-get-started-upload-content)
 - [Media transfer guide](https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide)
+
+
+## Durable delivery ledger foundation — 2026-11-30
+
+The repository now includes a server-only migration foundation for a durable inbox delivery ledger:
+
+- An inbox initialization reservation requires an approved TikTok platform variant, an approved parent job, a connected TikTok account, and an explicit `video.upload` scope.
+- Reservations are serialized per connected TikTok account and use a caller-supplied idempotency key. A variant can have only one active delivery at a time.
+- The reservation enforces six initialization requests per rolling minute and no more than five pending inbox shares created within a rolling 24-hour window.
+- Status polling has a separate 30-requests-per-minute budget. Provider status and ambiguous initialization outcomes have explicit persistence RPCs.
+- Unknown network outcomes remain pending and are not automatically retried. Direct Post is not part of this schema.
+
+The migration is repository-only and has not been applied to live Supabase. The server adapter exposes the RPC methods, but the hosted worker does **not** yet call them and TikTok token refresh/consent, provider reconciliation, verified-domain URL delivery, and end-to-end inbox UX remain unintegrated. Keep the feature disabled until those gates and isolated PostgreSQL concurrency tests pass.
