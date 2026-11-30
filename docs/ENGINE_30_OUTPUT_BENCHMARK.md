@@ -51,6 +51,12 @@ python scripts/run-content-batch.py --execute --allow-cloud-tts --resume
 Resume revalidates previously completed video files with ffprobe and compares the current SHA-256 fingerprint with the fingerprint saved at completion. Missing or malformed fingerprints, replaced media, missing files, failed QA, or a video path already claimed by another checkpoint record cause regeneration rather than reuse. This prevents one physical file from being counted as multiple completed outputs. The checkpoint container, target identity, master-script shapes, and fingerprint list are also schema-validated before any stored artifact is reused. A checkpoint is tied to its absolute output directory and fixed 13+17 workload; do not move it or change the workload. Use a new output directory for a fresh batch. The final report remains `content-batch-report.json`.
 
 
+## Deterministic editorial review signals
+
+Each successfully rendered batch record includes deterministic, explainable editorial diagnostics: opening hook patterns, closing action cues, sentence length outliers, title and script character counts, and review flags. These are non-blocking prompts for a human editor, not an automated quality score or publication gate.
+
+The report explicitly records `factuality_verified=false` and `semantic_originality_verified=false`. These checks do not verify claims against source material, establish semantic uniqueness, or replace visual/editorial review. A script with no detected hook or CTA can still be valid, but should receive human attention.
+
 ## Decoded media signal QA and final review
 
 The production validator also runs a bounded FFmpeg decode pass (30-second timeout by default; skipped when mandatory structural checks already fail) using black-frame, frozen-frame, silence, and volume detectors. These are advisory signals, not automatic rejection criteria: intentional black intros, deliberate pauses, and still-frame explainers can be valid editorial choices. Structural requirements (streams, dimensions, codecs, mobile pixel format, audio sample rate/channels, and duration) remain hard QA gates.
