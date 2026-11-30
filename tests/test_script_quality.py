@@ -24,7 +24,7 @@ class ScriptEditorialDiagnosticsTests(unittest.TestCase):
     def test_flags_long_and_very_short_sentences_for_human_review(self):
         result = analyze_script_editorial(
             "정보",
-            ["궁금하신가요?", "네.", "이 문장은 시청자가 한 번에 이해하기에는 지나치게 길고 복잡한 설명을 여러 개 포함하고 있어서 편집 과정에서 호흡을 나누어 검토하는 편이 좋습니다."],
+            ["왜 이런 일이 생길까요?", "네.", "이 문장은 시청자가 한 번에 이해하기에는 지나치게 길고 복잡한 설명을 여러 개 포함하고 있어서 편집 과정에서 호흡을 나누어 검토하는 편이 좋습니다."],
         )
         self.assertEqual(result["long_sentence_indices"], [3])
         self.assertEqual(result["very_short_sentence_indices"], [2])
