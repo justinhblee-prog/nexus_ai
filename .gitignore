@@ -55,3 +55,6 @@ google-services.json
 *.key
 *.p12
 *.pfx
+
+# Graphify local analysis artifacts
+graphify-out/

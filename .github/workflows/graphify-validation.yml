@@ -1,0 +1,100 @@
+name: Graphify Local Knowledge Graph Validation
+
+on:
+  pull_request:
+    paths:
+      - "AGENTS.md"
+      - ".gitignore"
+      - "scripts/setup-graphify.ps1"
+      - "docs/GRAPHIFY_LOCAL_KNOWLEDGE_GRAPH.md"
+      - ".github/workflows/graphify-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  graphify-windows:
+    name: Windows code-only graph build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python and uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install official Graphify CLI and MCP extra
+        shell: pwsh
+        run: |
+          uv tool install "graphifyy[mcp]"
+          $toolBin = uv tool dir --bin
+          Add-Content -Path $env:GITHUB_PATH -Value $toolBin
+
+      - name: Build graph using the repository setup script
+        shell: pwsh
+        env:
+          GRAPHIFY_BACKEND: none
+          GRAPHIFY_QUERY_LOG_DISABLE: "1"
+        run: ./scripts/setup-graphify.ps1
+
+      - name: Validate graph, report, visualization, and privacy exclusions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $graphPath = "graphify-out/graph.json"
+          $reportPath = "graphify-out/GRAPH_REPORT.md"
+          $htmlPath = "graphify-out/graph.html"
+
+          foreach ($path in @($graphPath, $reportPath, $htmlPath)) {
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Expected Graphify output missing: $path"
+            }
+          }
+
+          $graph = Get-Content -LiteralPath $graphPath -Raw | ConvertFrom-Json
+          $nodeCount = @($graph.nodes).Count
+          # Graphify's NetworkX node-link JSON uses "links"; retain "edges" compatibility.
+          if ($graph.PSObject.Properties.Name -contains "links") {
+            $edges = @($graph.links)
+          } else {
+            $edges = @($graph.edges)
+          }
+          $edgeCount = $edges.Count
+          if ($nodeCount -lt 1) { throw "Graph contains no code nodes" }
+          if ($edgeCount -lt 1) { throw "Graph contains no relationship edges" }
+
+          $nodeIds = @{}
+          foreach ($node in $graph.nodes) {
+            if (-not $node.id) { throw "Graph contains a node without an id" }
+            $nodeIds[[string]$node.id] = $true
+          }
+          foreach ($edge in $edges) {
+            if (-not $nodeIds.ContainsKey([string]$edge.source) -or
+                -not $nodeIds.ContainsKey([string]$edge.target)) {
+              throw "Graph contains an edge with an unknown endpoint"
+            }
+          }
+
+          $forbidden = @(
+            "\.env($|\.)",
+            "(^|/|\\)tokens(/|\\)",
+            "client_secret\.json$",
+            "credentials\.json$",
+            "(^|/|\\)(data|output|uploads)(/|\\)",
+            "(^|/|\\)graphify-out(/|\\)"
+          )
+          $sources = @($graph.nodes | ForEach-Object { [string]$_.source_file } | Where-Object { $_ })
+          foreach ($source in $sources) {
+            foreach ($pattern in $forbidden) {
+              if ($source -match $pattern) {
+                throw "Excluded path unexpectedly indexed: $source"
+              }
+            }
+          }
+
+          "Graphify validation passed: nodes=$nodeCount edges=$edgeCount source_files=$(@($sources | Sort-Object -Unique).Count)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          graphify god-nodes --top 5
