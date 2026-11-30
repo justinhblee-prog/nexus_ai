@@ -27,7 +27,7 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 
 ## Required development sequence
 
-1. Implement source-grounded factuality evidence: source URL and timestamp -> extracted claim -> supporting excerpt -> verification status -> reviewer decision. Missing evidence must remain `unverified`, never silently pass.
+1. [x] Add a source-linked factuality evidence ledger: source URL and retrieval timestamp -> sentence-level claim -> explicit supporting excerpt reference -> unverified/unsupported/needs-review status -> reviewer identity and timestamp. Missing evidence remains `unverified`; only an explicit human decision with attached source evidence can mark a claim verified. The current batch has no source ingestion binding yet, so its claims are deliberately emitted as unverified.
 2. Add frame sampling and explainable visual diagnostics for shot changes, black/frozen segments, title/subtitle safe-area occupancy and contrast. Treat results as review prompts, not a substitute for human visual approval.
 3. Complete platform-specific metadata and delivery capability checks without enabling unapproved public publishing.
 4. Expand automated regression fixtures and run exact-head CI after each code slice.
