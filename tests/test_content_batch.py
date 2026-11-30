@@ -154,6 +154,10 @@ class ContentBatchTests(unittest.TestCase):
         self.assertEqual(report["quality_summary"]["qa_check_counts"]["vertical_1080x1920"]["passed"], 30)
         self.assertEqual(report["quality_summary"]["qa_check_counts"]["h264_video"]["passed"], 30)
         self.assertEqual(report["quality_summary"]["qa_error_counts"], {})
+        variants = [item for item in report["records"] if item["kind"] == "platform_variant"]
+        self.assertEqual(len(variants), 17)
+        self.assertTrue(all(item["platform_metadata"]["review_required"] for item in variants))
+        self.assertTrue(all(not item["platform_metadata"]["publish_authorized"] for item in variants))
         self.assertFalse(report["safety"]["uploads_performed"])
         self.assertFalse(report["safety"]["public_posts_performed"])
 
