@@ -53,6 +53,7 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
     mean_volume = mean_match.group(1) if mean_match else None
     max_volume = max_match.group(1) if max_match else None
     total_silence = round(sum(silence_durations), 3)
+    longest_silence = round(max(silence_durations, default=0.0), 3)
     longest_black = round(max(black_durations, default=0.0), 3)
     longest_freeze = round(max(freeze_durations, default=0.0), 3)
     result["available"] = True
@@ -60,6 +61,7 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
         "longest_black_seconds": longest_black,
         "longest_freeze_seconds": longest_freeze,
         "total_silence_seconds": total_silence,
+        "longest_silence_seconds": longest_silence,
         "mean_volume_db": mean_volume,
         "max_volume_db": max_volume,
     }
@@ -70,6 +72,8 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
         result["warnings"].append("prolonged_frozen_frames_detected")
     if total_silence >= max(3.0, safe_duration * 0.5):
         result["warnings"].append("prolonged_audio_silence_detected")
+    if longest_silence >= 3.0:
+        result["warnings"].append("long_single_audio_silence_review_pacing")
     if max_volume == "-inf":
         result["warnings"].append("audio_signal_is_silent")
     if mean_volume not in (None, "-inf") and float(mean_volume) < -35.0:
