@@ -34,6 +34,8 @@ class ContentBatchTests(unittest.TestCase):
 
         def render(*args, **kwargs):
             calls["rendered"] += 1
+            if calls["rendered"] == 1:
+                raise RuntimeError("simulated_transient_tts_failure")
             path = Path(tempfile.gettempdir()) / f"nexus-batch-test-{calls['rendered']}.mp4"
             return str(path), kwargs.get("title_override", "test"), kwargs.get("script_override", "")
 
@@ -48,11 +50,13 @@ class ContentBatchTests(unittest.TestCase):
 
         self.assertEqual(result, 0)
         self.assertEqual(calls["generated"], 30)
-        self.assertEqual(calls["rendered"], 30)
+        self.assertEqual(calls["rendered"], 31)
         self.assertEqual(report["target"]["originals"], 13)
         self.assertEqual(report["target"]["platform_variants"], 17)
         self.assertEqual(report["successful_outputs"], 30)
         self.assertEqual(report["failed_outputs"], 0)
+        self.assertEqual(report["records"][0]["render_attempts"], 2)
+        self.assertEqual(report["records"][0]["retry_errors"][0]["stage"], "render_and_tts")
         self.assertEqual(sum(report["platform_variant_counts"].values()), 17)
         self.assertEqual(report["quality_summary"]["by_kind"]["original"]["successful"], 13)
         self.assertEqual(report["quality_summary"]["by_kind"]["platform_variant"]["successful"], 17)
