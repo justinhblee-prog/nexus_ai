@@ -40,7 +40,7 @@ python scripts/run-content-batch.py --execute --allow-cloud-tts
 
 The explicit `--allow-cloud-tts` acknowledgement is required because the current speech adapters send script text to external TTS services. Keep paid OpenAI/image API flags disabled for the free local workflow. The runner does not upload or publish any result.
 
-Each of the 17 platform variants receives bounded draft metadata for YouTube Shorts, TikTok, Instagram Reels, Facebook Reels, or LinkedIn. Metadata is review-only: `review_required=true`, `upload_authorized=false`, and `publish_authorized=false`. It is not an account adapter and does not imply that a platform has approved the content or integration.
+Each of the 17 platform variants receives bounded draft metadata for YouTube Shorts, TikTok, Instagram Reels, Facebook Reels, or LinkedIn. Metadata is review-only: `review_required=true`, `upload_authorized=false`, and `publish_authorized=false`. Delivery boundaries are explicit: YouTube is private-only after human approval; TikTok requires an owner-initiated Creator Inbox action and per-send consent; Instagram Reels, Facebook Reels, and LinkedIn remain manual-review-only because their publishing adapters are not implemented. Metadata generation does not imply account authorization or platform approval.
 
 The runner writes `content-batch-checkpoint.json` after completed work. If the process is interrupted, resume in the same output directory:
 
