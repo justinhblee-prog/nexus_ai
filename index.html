@@ -858,7 +858,8 @@ function initNexusShell(){const old=document.querySelector("body > main");if(!ol
         audio_peak_clipping_risk: "최대 음량이 높음 — 클리핑 여부 확인 필요",
         media_signal_analysis_unavailable: "영상·음성 신호 분석 도구를 사용할 수 없음",
         media_signal_analysis_timeout: "영상·음성 신호 분석 시간 초과",
-        media_signal_analysis_failed: "영상·음성 신호 분석 실패"
+        media_signal_analysis_failed: "영상·음성 신호 분석 실패",
+        media_signal_analysis_skipped_structural_qa_failed: "필수 미디어 규격 오류로 신호 분석 생략"
       };
       const errors = qa.errors || [];
       const warnings = qa.warnings || [];
