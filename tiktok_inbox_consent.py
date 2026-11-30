@@ -12,7 +12,7 @@ class TikTokInboxConsentError(ValueError):
     pass
 
 
-def build_tiktok_inbox_consent_snapshot(variant: dict) -> dict:
+def build_tiktok_inbox_consent_snapshot(variant: dict, destination_connection_id: str | None = None) -> dict:
     """Build the exact editable copy/media identity a creator must review before transfer."""
     if not isinstance(variant, dict) or variant.get("platform_id") != "tiktok":
         raise TikTokInboxConsentError("Only TikTok platform variants can be transferred")
@@ -41,8 +41,14 @@ def build_tiktok_inbox_consent_snapshot(variant: dict) -> dict:
             raise TikTokInboxConsentError("TikTok hashtag list is malformed")
         clean_hashtags.append(tag.strip().lstrip("#"))
 
+    if destination_connection_id is not None and (
+        not isinstance(destination_connection_id, str) or not destination_connection_id.strip()
+    ):
+        raise TikTokInboxConsentError("TikTok destination account identity is invalid")
+
     snapshot = {
         "variant_id": variant_id,
+        "destination_connection_id": destination_connection_id,
         "platform_id": "tiktok",
         "storage_key": storage_key,
         "locale": variant.get("locale"),
