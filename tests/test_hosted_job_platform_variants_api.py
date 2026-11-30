@@ -474,7 +474,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             "state": "pending",
             "publish_id": "v_inbox_file~v2.abc",
         }
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_tiktok_inbox_delivery_reconcile(
@@ -504,10 +504,10 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         config = Mock()
         resolved = {"access_token": "ephemeral", "granted_scopes": ["video.upload"]}
         reconciled = {"delivery_id": delivery_id, "status": "SEND_TO_USER_INBOX", "status_persisted": True}
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \\
-             patch.object(self.api.TikTokOAuthConfig, "from_env", return_value=config), \\
-             patch.object(self.api, "resolve_tiktok_inbox_access_token", return_value=resolved) as resolve, \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \
+             patch.object(self.api.TikTokOAuthConfig, "from_env", return_value=config), \
+             patch.object(self.api, "resolve_tiktok_inbox_access_token", return_value=resolved) as resolve, \
              patch.object(self.api, "reconcile_tiktok_inbox_delivery", return_value=reconciled) as reconcile:
             result = self.api.hosted_tiktok_inbox_delivery_reconcile(
                 WORKSPACE_ID, delivery_id, self.request()
@@ -535,7 +535,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             "state": "outcome_unknown",
             "publish_id": None,
         }
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
             result = self.api.hosted_tiktok_inbox_delivery_reconcile(
                 WORKSPACE_ID, delivery_id, self.request()
