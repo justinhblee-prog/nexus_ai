@@ -8,6 +8,28 @@ PLATFORM_LIMITS = {
     "Facebook Reels": {"title": 255, "caption": 5000, "hashtags": 3},
     "LinkedIn": {"title": 200, "caption": 3000, "hashtags": 3},
 }
+PLATFORM_DELIVERY_POLICIES = {
+    "YouTube Shorts": {
+        "adapter_status": "private_upload_adapter_available",
+        "delivery_policy": "private_only_after_human_approval",
+    },
+    "TikTok": {
+        "adapter_status": "owner_initiated_action_required",
+        "delivery_policy": "creator_inbox_with_per_send_owner_consent",
+    },
+    "Instagram Reels": {
+        "adapter_status": "not_implemented",
+        "delivery_policy": "manual_review_only",
+    },
+    "Facebook Reels": {
+        "adapter_status": "not_implemented",
+        "delivery_policy": "manual_review_only",
+    },
+    "LinkedIn": {
+        "adapter_status": "not_implemented",
+        "delivery_policy": "manual_review_only",
+    },
+}
 PLATFORM_TAGS = {
     "YouTube Shorts": ["Shorts", "AI", "정보"],
     "TikTok": ["AI", "테크", "정보"],
@@ -35,6 +57,7 @@ def build_platform_metadata(platform, title, script):
     caption = caption[: max(0, limits["caption"] - len(suffix))].rstrip() + suffix
     return {
         "platform": platform,
+        **PLATFORM_DELIVERY_POLICIES[platform],
         "title": clean_title[:limits["title"]],
         "caption": caption,
         "hashtags": tags,
