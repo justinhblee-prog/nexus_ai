@@ -1061,8 +1061,11 @@ def _sha256_file(path: str) -> str | None:
 
 def _snapshot_verified_media(path: str, expected_fingerprint: str, output_root: str) -> str | None:
     """Copy the verified artifact to a private snapshot so later source changes cannot race upload."""
-    descriptor, snapshot_path = tempfile.mkstemp(prefix=".nexus-upload-", suffix=".mp4", dir=output_root)
+    snapshot_path = None
     try:
+        descriptor, snapshot_path = tempfile.mkstemp(
+            prefix=".nexus-upload-", suffix=".mp4", dir=output_root
+        )
         digest = hashlib.sha256()
         with os.fdopen(descriptor, "wb") as target, open(path, "rb") as source:
             while True:
@@ -1078,11 +1081,13 @@ def _snapshot_verified_media(path: str, expected_fingerprint: str, output_root: 
             return None
         return snapshot_path
     except Exception:
-        try:
-            os.unlink(snapshot_path)
-        except OSError:
-            pass
-        raise
+        if snapshot_path:
+            try:
+                os.unlink(snapshot_path)
+            except OSError:
+                pass
+        # Fail closed for missing source, disk-full, permission and snapshot I/O errors.
+        return None
 
 
 def approve_job(job_id: int):
