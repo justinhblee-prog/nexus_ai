@@ -111,6 +111,8 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn('an.views', render)
         self.assertIn('an.watch_minutes', render)
         self.assertIn("['구독자 수',fmt(an.subscriber_count)]", render)
+        self.assertIn("['구독자 순증',fmt((Number(an.subscribers_gained)||0)-(Number(an.subscribers_lost)||0))]", render)
+        self.assertEqual(render.count("['구독자 수',fmt(an.subscriber_count)]"), 1)
         self.assertIn('analytics-status', render)
         self.assertIn('analytics-channels', render)
 
