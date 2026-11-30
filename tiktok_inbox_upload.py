@@ -78,6 +78,54 @@ def _validate_verified_media_url(video_url: str, verified_url_prefix: str) -> st
     return video_url.strip()
 
 
+TIKTOK_STATUS_FETCH_URL = "https://open.tiktokapis.com/v2/post/publish/status/fetch/"
+TIKTOK_INBOX_STATUSES = {
+    "PROCESSING_UPLOAD", "PROCESSING_DOWNLOAD", "SEND_TO_USER_INBOX",
+    "PUBLISH_COMPLETE", "FAILED",
+}
+
+
+def fetch_inbox_upload_status(
+    access_token: str,
+    publish_id: str,
+    *,
+    http_post=requests.post,
+) -> dict:
+    """Fetch TikTok creator-inbox upload status without implying public publication."""
+    if not isinstance(access_token, str) or not access_token.strip():
+        raise TikTokPublishError("TikTok access token is required")
+    if not isinstance(publish_id, str) or not publish_id.strip() or len(publish_id) > 256:
+        raise TikTokPublishError("TikTok publish_id is invalid")
+    try:
+        response = http_post(
+            TIKTOK_STATUS_FETCH_URL,
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json; charset=UTF-8",
+            },
+            json={"publish_id": publish_id.strip()},
+            timeout=15,
+            allow_redirects=False,
+        )
+    except requests.RequestException as exc:
+        raise TikTokPublishError("TikTok status fetch is temporarily unavailable") from exc
+    data = _payload(response, "inbox status fetch").get("data") or {}
+    status = str(data.get("status") or "").strip().upper()
+    if status not in TIKTOK_INBOX_STATUSES:
+        raise TikTokPublishError("TikTok returned an unknown inbox upload status")
+    post_ids = data.get("publicaly_available_post_id") or []
+    if not isinstance(post_ids, list):
+        raise TikTokPublishError("TikTok returned invalid public post identity metadata")
+    return {
+        "publish_id": publish_id.strip(),
+        "status": status,
+        "fail_reason": str(data.get("fail_reason") or "")[:120] or None,
+        "publicly_available_post_ids": [str(value) for value in post_ids if value is not None],
+        "creator_action_required": status == "SEND_TO_USER_INBOX",
+        "publicly_published": bool(post_ids),
+    }
+
+
 def upload_video_to_inbox_from_url(
     access_token: str,
     video_url: str,
