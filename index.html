@@ -355,6 +355,7 @@ select,input,textarea{background:var(--surface);color:var(--text);border-color:v
           <input id="editor-title" type="text" style="width:100%;font-weight:700;" />
           <textarea id="editor-script" rows="9" style="width:100%;line-height:1.6;"></textarea>
           <p id="editor-hint" style="font-size:11px;color:var(--muted);">수정 대본은 4~8문장으로 구성해야 하며, 저장 후 영상이 재제작되고 다시 검수 대기 상태가 됩니다.</p>
+          <div id="review-qa-panel" class="inset" role="status" aria-live="polite" style="display:flex;flex-direction:column;gap:7px;font-size:11px;color:var(--muted);">영상·음성 품질검사 결과를 불러오는 중입니다.</div>
           <input id="reject-note" type="text" maxlength="2000" placeholder="반려 사유 (선택)" style="width:100%;" />
           <div style="display:flex;gap:8px;"><button onclick="saveJobEdit()" id="btn-save-edit" class="btn-dark" style="flex:1;">↻ 수정 후 재제작</button><button onclick="rejectJob()" id="btn-reject" class="btn-red" style="flex:1;">↩ 반려 및 수정 요청</button><button onclick="approveUpload()" id="btn-approve" class="btn-green" style="flex:1;">✅ 최종 승인 및 업로드</button></div>
         </div>
@@ -828,8 +829,64 @@ function initNexusShell(){const old=document.querySelector("body > main");if(!ol
       });
       if (!activeJobId && allJobs.length > 0) selectJob(allJobs[0].id);
     }
+    function renderReviewQa(jb) {
+      const panel = document.getElementById("review-qa-panel");
+      if (!panel) return;
+      panel.replaceChildren();
+      let qa = {};
+      try { qa = typeof jb.qa_json === "string" ? JSON.parse(jb.qa_json || "{}") : (jb.qa_json || {}); }
+      catch (_) { qa = {}; }
+      const heading = document.createElement("strong");
+      heading.textContent = "영상·음성 품질검사";
+      panel.appendChild(heading);
+      if (!qa || !Object.keys(qa).length) {
+        const empty = document.createElement("span");
+        empty.textContent = "저장된 검사 증거가 없습니다. 최종 승인 전 필수 검사는 다시 실행됩니다.";
+        panel.appendChild(empty);
+        return;
+      }
+      const status = document.createElement("span");
+      status.textContent = qa.ok ? "필수 미디어 규격 검사 통과" : "필수 미디어 규격 검사 실패";
+      status.style.color = qa.ok ? "#34D399" : "#FB7185";
+      panel.appendChild(status);
+      const labels = {
+        prolonged_black_frames_detected: "긴 검은 화면 구간 감지",
+        prolonged_frozen_frames_detected: "긴 정지 화면 구간 감지",
+        prolonged_audio_silence_detected: "긴 무음 구간 감지",
+        audio_signal_is_silent: "오디오 신호가 무음으로 측정됨",
+        media_signal_analysis_unavailable: "영상·음성 신호 분석 도구를 사용할 수 없음",
+        media_signal_analysis_timeout: "영상·음성 신호 분석 시간 초과",
+        media_signal_analysis_failed: "영상·음성 신호 분석 실패"
+      };
+      const errors = qa.errors || [];
+      const warnings = qa.warnings || [];
+      if (errors.length) {
+        const item = document.createElement("span");
+        item.textContent = "필수 오류: " + errors.join(", ");
+        item.style.color = "#FB7185";
+        panel.appendChild(item);
+      }
+      if (warnings.length) {
+        const item = document.createElement("span");
+        item.textContent = "검수 권고: " + warnings.map(x => labels[x] || x).join(" · ");
+        item.style.color = "#FBBF24";
+        panel.appendChild(item);
+      } else {
+        const item = document.createElement("span");
+        item.textContent = "자동 신호 분석에서 별도 경고가 없습니다. 영상의 내용·자막·음성 품질은 직접 미리보기로 확인해 주세요.";
+        panel.appendChild(item);
+      }
+      const metrics = (qa.signal_analysis || {}).metrics || {};
+      if (Object.keys(metrics).length) {
+        const item = document.createElement("span");
+        item.textContent = "신호 측정값: " + Object.entries(metrics).map(([key, value]) => key + "=" + value).join(" · ");
+        item.style.color = "var(--muted)";
+        panel.appendChild(item);
+      }
+    }
     function selectJob(id) {
       activeJobId = id; const jb = allJobs.find(x => x.id === id); if (!jb) return;
+      renderReviewQa(jb);
       document.getElementById("editor-channel").textContent = jb.channel_name;
       document.getElementById("editor-stage").textContent = jb.stage +
         (jb.youtube_video_id ? " · YouTube ID " + jb.youtube_video_id + " · " + (jb.privacy_status || "privacy unknown") : "");
