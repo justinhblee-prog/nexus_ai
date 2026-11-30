@@ -251,5 +251,22 @@ class TikTokInboxUploadTests(unittest.TestCase):
             fetch_inbox_upload_status("token", "publish-123", granted_scopes=["user.info.basic"], http_post=post)
         post.assert_not_called()
 
+
+    def test_hosted_media_rejects_non_object_data_and_error_payloads(self):
+        from tiktok_inbox_upload import upload_video_to_inbox_from_url
+        for payload, expected in (
+            ({"data": ["invalid"], "error": {"code": "ok"}}, "invalid hosted-media inbox data"),
+            ({"data": {"publish_id": "p"}, "error": ["invalid"]}, "invalid hosted-media inbox initialization error data"),
+        ):
+            response = Mock(status_code=200)
+            response.json.return_value = payload
+            with self.subTest(payload=payload), self.assertRaisesRegex(TikTokPublishError, expected):
+                upload_video_to_inbox_from_url(
+                    "token", "https://media.example.test/nexus/v.mp4",
+                    verified_url_prefix="https://media.example.test/nexus",
+                    granted_scopes=["video.upload"],
+                    http_post=Mock(return_value=response),
+                )
+
 if __name__ == "__main__":
     unittest.main()
