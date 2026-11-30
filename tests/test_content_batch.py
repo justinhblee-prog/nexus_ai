@@ -23,7 +23,7 @@ class ContentBatchTests(unittest.TestCase):
         fake_renderer = types.ModuleType("video_maker")
         calls = {"generated": 0, "rendered": 0}
 
-        def generate(topic):
+        def generate(channel_name, persona, topic):
             calls["generated"] += 1
             number = calls["generated"]
             return (
