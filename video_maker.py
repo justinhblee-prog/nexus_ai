@@ -137,7 +137,7 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
             draw.text((102, 152), f"* {channel_name[:16]}", fill=(255, 255, 255), font=font_badge)
             clean_title = title.replace("#Shorts", "").strip()
             draw.text((88, 212), clean_title[:24], fill=(248, 250, 252), font=font_head)
-            lines, subtitle_truncated = wrap_subtitle_lines(sent, font_sub, draw, max_width=840, max_lines=4)
+            lines, subtitle_truncated = wrap_subtitle_lines(sent, font_sub, draw, max_width=840, max_lines=6)
             geometry = subtitle_box_geometry(len(lines), frame_height=1920)
             block_h = geometry["height"]
             box_top = geometry["top"]
