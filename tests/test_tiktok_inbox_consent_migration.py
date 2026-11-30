@@ -26,7 +26,7 @@ class TikTokInboxConsentMigrationTests(unittest.TestCase):
         self.assertIn("member.role in ('owner','admin')", self.sql)
         self.assertIn("member.user_id = p_consent_user_id", self.sql)
         self.assertIn("v_delivery.content_sha256 is distinct from p_content_sha256", self.sql)
-        self.assertIn("p_consent_version <> 'tiktok-inbox-v1'", self.sql)
+        self.assertIn("p_consent_version is distinct from 'tiktok-inbox-v1'", self.sql)
 
     def test_legacy_reservation_rpc_is_revoked(self):
         self.assertIn("revoke all on function public.reserve_tiktok_inbox_init(uuid,text)", self.sql)
