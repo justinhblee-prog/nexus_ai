@@ -123,14 +123,19 @@ class VideoQATests(unittest.TestCase):
     def test_signal_analysis_reports_luminance_and_flags_extreme_exposure(self):
         log = """lavfi.signalstats.YAVG=8.0
 lavfi.signalstats.YAVG=10.0
+lavfi.scd.score=12.5
+lavfi.scd.score=4.0
+lavfi.scd.score=18.0
 mean_volume: -20.0 dB
 max_volume: -3.0 dB
 """
         with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stderr=log)) as probe:
             result = analyze_media_signals(self.path, 20, ffmpeg_bin="ffmpeg")
-        self.assertIn("fps=1,signalstats,metadata=print", probe.call_args.args[0][probe.call_args.args[0].index("-vf") + 1])
+        self.assertIn("fps=1,scdet=threshold=10,signalstats,metadata=print", probe.call_args.args[0][probe.call_args.args[0].index("-vf") + 1])
         self.assertEqual(result["metrics"]["sampled_frame_count"], 2)
         self.assertEqual(result["metrics"]["mean_frame_luminance"], 9.0)
+        self.assertEqual(result["metrics"]["scene_change_sample_count"], 2)
+        self.assertEqual(result["metrics"]["scene_change_count"], 2)
         self.assertIn("overall_picture_very_dark_review_exposure", result["warnings"])
 
     def test_signal_analysis_flags_extreme_brightness(self):
