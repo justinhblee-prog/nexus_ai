@@ -13,6 +13,7 @@ class LocalScriptGenerationTests(unittest.TestCase):
             "sentences": ["첫 문장입니다.", "둘째 문장입니다.", "셋째 문장입니다.", "넷째 문장입니다."],
         }
         response = MagicMock()
+        response.__enter__.return_value = response
         response.read.return_value = json.dumps(
             {"message": {"content": json.dumps(generated, ensure_ascii=False)}},
             ensure_ascii=False,
