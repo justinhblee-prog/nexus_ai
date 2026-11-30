@@ -56,7 +56,7 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
     longest_silence = round(max(silence_durations, default=0.0), 3)
     longest_black = round(max(black_durations, default=0.0), 3)
     longest_freeze = round(max(freeze_durations, default=0.0), 3)
-    frame_luminance = [float(value) for value in re.findall(r"lavfi\\.signalstats\\.YAVG=([0-9.]+)", log)]
+    frame_luminance = [float(value) for value in re.findall(r"lavfi\.signalstats\.YAVG=([0-9.]+)", log)]
     mean_luminance = round(sum(frame_luminance) / len(frame_luminance), 2) if frame_luminance else None
     result["available"] = True
     result["metrics"] = {
