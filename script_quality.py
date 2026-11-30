@@ -87,10 +87,12 @@ def compare_script_similarity(records, threshold=0.72):
         candidates.append({"id": item_id, "parent_id": record.get("parent_id"), "grams": grams})
 
     comparisons = []
+    compared_pairs = 0
     for index, left in enumerate(candidates):
         for right in candidates[index + 1:]:
             if left["id"] == right["parent_id"] or right["id"] == left["parent_id"]:
                 continue
+            compared_pairs += 1
             union = left["grams"] | right["grams"]
             score = len(left["grams"] & right["grams"]) / len(union) if union else 0.0
             if score >= threshold:
@@ -99,12 +101,11 @@ def compare_script_similarity(records, threshold=0.72):
                     "character_trigram_jaccard": round(score, 4), "review_required": True,
                 })
     comparisons.sort(key=lambda item: (-item["character_trigram_jaccard"], item["left_id"], item["right_id"]))
-    pair_count = len(candidates) * (len(candidates) - 1) // 2
     return {
         "method": "normalized_character_trigram_jaccard",
         "threshold": threshold,
         "candidate_scripts": len(candidates),
-        "compared_pairs": pair_count,
+        "compared_pairs": compared_pairs,
         "high_overlap_pairs": comparisons,
         "high_overlap_pair_count": len(comparisons),
         "semantic_similarity_verified": False,
