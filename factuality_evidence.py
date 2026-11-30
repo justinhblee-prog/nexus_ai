@@ -37,13 +37,24 @@ def validate_source_record(source):
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("source_url_must_be_https_without_credentials")
     retrieved_at = _iso_timestamp(source.get("retrieved_at"), "source_retrieved_at")
-    return {
+    result = {
         "source_id": source_id,
         "title": title.strip(),
         "url": url,
         "retrieved_at": retrieved_at,
         "excerpt": excerpt.strip(),
     }
+    source_name = source.get("source_name")
+    if source_name is not None:
+        if not isinstance(source_name, str) or not source_name.strip() or len(source_name) > 200:
+            raise ValueError("source_name_invalid")
+        result["source_name"] = source_name.strip()
+    published_at = source.get("published_at")
+    if published_at is not None:
+        if not isinstance(published_at, str) or not published_at.strip() or len(published_at) > 128:
+            raise ValueError("source_published_at_invalid")
+        result["published_at"] = published_at.strip()
+    return result
 
 
 def build_claim_evidence_ledger(sentences, sources=None, source_ids_by_claim=None,
