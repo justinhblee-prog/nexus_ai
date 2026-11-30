@@ -4,7 +4,6 @@ import plotly.express as px
 import sqlite3, os, json
 from streamlit_auth import auth_enabled, is_auth_configured, verify_streamlit_password
 from audit_log import safe_record_event as record_event
-from review_workflow import claim_upload, upload_result_stage
 from datetime import datetime, timedelta
 import yt_uploader
 
@@ -32,7 +31,7 @@ if auth_enabled():
         st.stop()
 
 # Reuse the FastAPI-owned durable queue; do not render inside Streamlit callbacks.
-from api_server import enqueue_topic, init_app_db
+from api_server import enqueue_topic, init_app_db, approve_job
 init_app_db()
 
 st.markdown("""
@@ -373,33 +372,15 @@ with t3:
                     if st.button("✅ 최종 컨펌 승인 및 유튜브 비공개 업로드", type="primary", use_container_width=True,
                                  disabled=jb["stage"] != "최종컨펌 대기"):
                         if c1:
-                            output_root = os.path.realpath("output")
-                            video_path = os.path.realpath(jb["video_path"])
-                            if os.path.commonpath([output_root, video_path]) != output_root or not os.path.isfile(video_path):
-                                st.error("output 폴더 안의 실제 영상 파일만 업로드할 수 있습니다.")
-                                st.stop()
-                            if not claim_upload(conn, int(jb["id"])):
-                                st.error("다른 요청에서 이미 검수 또는 업로드를 처리하고 있습니다.")
-                                st.rerun()
-                            conn.commit()
-                            record_event("review.approved", entity_type="pipeline_job", entity_id=int(jb["id"]),
-                                         payload={"channel": ch_n, "approval_source": "streamlit"})
-                            with st.spinner("YouTube Studio로 영상 전송 중..."):
-                                ok, msg = yt_uploader.upload_to_youtube(ch_n, jb["video_path"], et, jb["script"])
-                            privacy_unverified = msg.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:") or msg.startswith("UPLOAD_RESULT_UNCERTAIN:")
-                            event_type = "upload.completed" if ok else ("upload.privacy_unverified" if privacy_unverified else "upload.failed")
-                            record_event(event_type, entity_type="pipeline_job", entity_id=int(jb["id"]),
-                                         payload={"channel": ch_n, "privacy_status": "private" if ok else "unverified"})
-                            conn.execute("UPDATE pipeline_jobs SET title=?, stage=? WHERE id=?",
-                                         (et, upload_result_stage(ok, privacy_unverified), int(jb["id"])))
-                            conn.commit()
-                            if ok:
-                                st.success(msg)
+                            result = approve_job(int(jb["id"]))
+                            if result.get("ok"):
+                                st.success(result.get("msg", "비공개 업로드가 완료되었습니다."))
                                 st.balloons()
-                            elif privacy_unverified:
-                                st.error("업로드 결과 또는 Private 상태를 확인하지 못했습니다. 중복 업로드를 방지하기 위해 재시도를 차단했습니다.")
+                            elif result.get("privacy_status") == "unknown":
+                                st.error("업로드 결과를 확인할 수 없습니다. 중복 업로드 방지를 위해 상태 확인 대기열로 이동했습니다.")
                             else:
-                                st.error(f"업로드 실패: {msg}")
+                                st.error(f"업로드 실패: {result.get('msg', '원인을 확인할 수 없습니다.')}")
+                            st.rerun()
         reject_note = st.text_input("반려 사유 (선택)", max_chars=2000, key=f"reject-note-{int(jb['id'])}")
         if st.button("↩ 반려 및 수정 요청", use_container_width=True,
                      disabled=jb["stage"] != "최종컨펌 대기"):
