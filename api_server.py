@@ -2518,7 +2518,7 @@ def hosted_tiktok_inbox_preview(workspace_id: str, variant_id: UUID, request: Re
         variant, connection = _hosted_tiktok_inbox_variant_context(
             client, workspace_id, str(variant_id), user_id
         )
-        snapshot = build_tiktok_inbox_consent_snapshot(variant)
+        snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
         admin = SupabaseAdminRestClient()
         signed_url = admin.create_signed_url(variant["storage_key"], 900)
         config = TikTokOAuthConfig.from_env()
@@ -2559,7 +2559,7 @@ def hosted_tiktok_inbox_delivery(
         variant, connection = _hosted_tiktok_inbox_variant_context(
             client, workspace_id, str(variant_id), user_id
         )
-        snapshot = build_tiktok_inbox_consent_snapshot(variant)
+        snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
         if req.content_sha256 != snapshot["content_sha256"]:
             raise HTTPException(
                 status_code=409,
