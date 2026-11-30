@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import sys
 import tempfile
 import types
@@ -13,6 +14,20 @@ SPEC.loader.exec_module(batch)
 
 
 class ContentBatchTests(unittest.TestCase):
+    def test_cli_accepts_a_separate_output_directory_for_new_batches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(sys, "argv", [
+                "run-content-batch.py", "--execute", "--allow-cloud-tts",
+                "--output-dir", tmp,
+            ]), patch.dict(os.environ, {
+                "NEXUS_ALLOW_PAID_OPENAI": "0",
+                "NEXUS_ALLOW_PAID_IMAGE_API": "0",
+            }), patch.object(batch, "preflight_local_runtime", return_value={"ollama_model": "test"}), \
+                 patch.object(batch, "run_batch", return_value=0) as run:
+                result = batch.main()
+        self.assertEqual(result, 0)
+        run.assert_called_once_with(13, 17, output_dir=tmp, resume=False)
+
     def test_checkpoint_schema_rejects_wrong_container_and_malformed_master(self):
         destination = Path("/tmp/nexus-checkpoint-test")
         valid = {
