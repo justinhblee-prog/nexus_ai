@@ -396,9 +396,9 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         req = self.api.HostedTikTokInboxDeliveryReq(
             consent_confirmed=True,
             preview_sha256=snapshot["content_sha256"],
-            title=snapshot["title"],
-            description=snapshot["description"],
-            hashtags=snapshot["hashtags"],
+            title="Edited creator title",
+            description="Edited creator description.",
+            hashtags=["NewTag"],
             idempotency_key="nexus-delivery-key-0001",
         )
         admin = Mock()
@@ -419,7 +419,17 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         resolve.assert_called_once()
         self.assertEqual(deliver.call_args.kwargs["consent_user_id"], USER_ID)
         self.assertEqual(deliver.call_args.kwargs["consent_version"], TIKTOK_INBOX_CONSENT_VERSION)
-        self.assertEqual(deliver.call_args.kwargs["content_sha256"], snapshot["content_sha256"])
+        from tiktok_inbox_consent import build_tiktok_inbox_consent_snapshot
+        reviewed = build_tiktok_inbox_consent_snapshot(
+            variant, connection["connection_id"],
+            reviewed_copy={
+                "title": "Edited creator title",
+                "description": "Edited creator description.",
+                "hashtags": ["NewTag"],
+            },
+        )
+        self.assertEqual(deliver.call_args.kwargs["content_sha256"], reviewed["content_sha256"])
+        self.assertEqual(result["reviewed_copy"]["title"], "Edited creator title")
         self.assertEqual(result["delivery_id"], delivered["delivery_id"])
         self.assertFalse(result["publicly_published"])
 
