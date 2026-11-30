@@ -42,7 +42,7 @@ The explicit `--allow-cloud-tts` acknowledgement is required because the current
 
 Each of the 17 platform variants receives bounded draft metadata for YouTube Shorts, TikTok, Instagram Reels, Facebook Reels, or LinkedIn. Metadata is review-only: `review_required=true`, `upload_authorized=false`, and `publish_authorized=false`. Delivery boundaries are explicit: YouTube is private-only after human approval; TikTok requires an owner-initiated Creator Inbox action and per-send consent; Instagram Reels, Facebook Reels, and LinkedIn remain manual-review-only because their publishing adapters are not implemented. Metadata generation does not imply account authorization or platform approval.
 
-The runner writes `content-batch-checkpoint.json` after completed work. If the process is interrupted, resume in the same output directory:
+The runner writes `content-batch-checkpoint.json` after completed work and takes an OS-level single-writer lock (`.content-batch.lock`) for that output directory. A second batch targeting the same directory is rejected while the first is active; the operating system releases the lock if the process exits unexpectedly. If the process is interrupted, resume in the same output directory:
 
 ```powershell
 python scripts/run-content-batch.py --execute --allow-cloud-tts --resume
