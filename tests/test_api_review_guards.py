@@ -181,6 +181,36 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertEqual(json.loads(uploaded["qa_json"]), latest_qa)
         upload.assert_called_once()
 
+    def test_upload_uses_verified_snapshot_if_source_changes_during_provider_call(self):
+        os.makedirs("output", exist_ok=True)
+        video_path = os.path.join("output", "snapshot-race.mp4")
+        original = b"x" * 2048
+        with open(video_path, "wb") as handle:
+            handle.write(original)
+        db = self.api.get_db()
+        try:
+            db.execute("UPDATE pipeline_jobs SET video_path=? WHERE id=1", (video_path,))
+            db.commit()
+        finally:
+            db.close()
+        qa = {
+            "ok": True, "checks": {"h264_video": True}, "errors": [], "warnings": [],
+            "metadata": {"sha256": __import__("hashlib").sha256(original).hexdigest()},
+        }
+        captured = {}
+        def upload(channel, snapshot_path, title, script):
+            captured["bytes"] = open(snapshot_path, "rb").read()
+            captured["path"] = snapshot_path
+            with open(video_path, "wb") as handle:
+                handle.write(b"y" * 2048)
+            return True, "UPLOAD_CREATED:video123:private"
+        with (patch.object(self.api, "validate_video", return_value=qa),
+              patch.object(self.api.yt_uploader, "upload_to_youtube", side_effect=upload, create=True)):
+            result = self.api.approve_job(1)
+        self.assertTrue(result["ok"])
+        self.assertEqual(captured["bytes"], original)
+        self.assertFalse(os.path.exists(captured["path"]))
+
     def test_upload_is_blocked_when_artifact_changes_after_qa(self):
         os.makedirs("output", exist_ok=True)
         video_path = os.path.join("output", "changed-after-qa.mp4")
