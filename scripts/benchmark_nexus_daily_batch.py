@@ -73,7 +73,7 @@ def _reserve_report_file(path):
     if not path:
         return None
     handle = Path(path).open("x", encoding="utf-8")
-    handle.write(json.dumps({"status": "in_progress"}, ensure_ascii=False) + "\\n")
+    handle.write(json.dumps({"status": "in_progress"}, ensure_ascii=False))
     handle.flush()
     return handle
 
