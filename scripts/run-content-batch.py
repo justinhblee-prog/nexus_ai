@@ -142,6 +142,37 @@ def _batch_execution_lock(destination):
         handle.close()
 
 
+def _reuse_checkpoint_record(item, reused_video_paths):
+    """Reuse only a successful, fingerprint-matching artifact not already claimed by another record."""
+    if not isinstance(item, dict) or not item.get("ok") or not item.get("video_path"):
+        return None
+    try:
+        resolved_path = os.path.realpath(item["video_path"])
+        if resolved_path in reused_video_paths or not os.path.isfile(resolved_path):
+            return None
+        previous_fingerprint = (
+            (item.get("qa") or {}).get("metadata") or {}
+        ).get("sha256")
+        if not isinstance(previous_fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", previous_fingerprint):
+            return None
+        qa = validate_video(resolved_path)
+        current_fingerprint = (
+            (qa.get("metadata") or {}).get("sha256") if qa.get("ok") else None
+        )
+        if (
+            not qa.get("ok")
+            or not isinstance(current_fingerprint, str)
+            or not hmac.compare_digest(previous_fingerprint, current_fingerprint)
+        ):
+            return None
+        reused_video_paths.add(resolved_path)
+        item["video_path"] = resolved_path
+        item["qa"] = qa
+        return item
+    except (OSError, TypeError, ValueError):
+        return None
+
+
 def run_batch(original_count=13, variant_count=17, output_dir="output/content-batch-30", resume=False):
     destination = Path(output_dir).resolve()
     destination.mkdir(parents=True, exist_ok=True)
@@ -179,25 +210,12 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
             raise RuntimeError("resume_checkpoint_identity_mismatch")
         masters = list(checkpoint.get("masters") or [])
         seen = set(checkpoint.get("seen_fingerprints") or [])
+        reused_video_paths = set()
         for item in checkpoint.get("records") or []:
-            if item.get("ok") and item.get("video_path"):
-                previous_fingerprint = (
-                    (item.get("qa") or {}).get("metadata") or {}
-                ).get("sha256")
-                qa = validate_video(item["video_path"])
-                current_fingerprint = (
-                    (qa.get("metadata") or {}).get("sha256") if qa.get("ok") else None
-                )
-                if (
-                    qa.get("ok")
-                    and previous_fingerprint
-                    and current_fingerprint
-                    and hmac.compare_digest(previous_fingerprint, current_fingerprint)
-                ):
-                    item["qa"] = qa
-                    records.append(item)
-                    continue
-            # Failed, missing, or no-longer-valid outputs are regenerated on resume.
+            reusable = _reuse_checkpoint_record(item, reused_video_paths)
+            if reusable is not None:
+                records.append(reusable)
+            # Failed, missing, duplicate-path, or no-longer-valid outputs are regenerated on resume.
         seen.update(item.get("script_sha256") for item in records if item.get("script_sha256"))
     started_all = time.perf_counter()
 
