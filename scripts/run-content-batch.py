@@ -27,6 +27,7 @@ from script_generation import generate_local_script
 from script_templates import fallback_script
 from video_qa import validate_video
 from platform_metadata import build_platform_metadata
+from script_quality import analyze_script_editorial
 
 CHANNEL = "Future Leak"
 PERSONA = "근거 중심의 한국어 테크·생활 분석가"
@@ -278,6 +279,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
     def render_item(item_id, kind, parent_id, platform, title, sentences, image_prompt):
         from video_maker import render_pro_short
         metadata = build_platform_metadata(platform, title, " ".join(sentences)) if platform else None
+        editorial_review = analyze_script_editorial(title, sentences)
         max_attempts = 2
         attempt_errors = []
         accumulated_stage_seconds = {}
@@ -305,6 +307,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                         "id": item_id, "kind": kind, "parent_id": parent_id,
                         "platform": platform, "ok": True, "title": rendered_title,
                         "platform_metadata": metadata,
+                        "editorial_review": editorial_review,
                         "video_path": str(Path(video_path).resolve()),
                         "script_sha256": fingerprint(sentences),
                         "script_characters": len(full_script),
@@ -323,6 +326,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                         "id": item_id, "kind": kind, "parent_id": parent_id,
                         "platform": platform, "ok": False, "title": rendered_title,
                         "platform_metadata": metadata,
+                        "editorial_review": editorial_review,
                         "video_path": str(Path(video_path).resolve()),
                         "script_sha256": fingerprint(sentences),
                         "script_characters": len(full_script),
@@ -481,7 +485,21 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
     }
     output_paths = [item.get("video_path") for item in successful_records if item.get("video_path")]
     metadata_records = [item.get("platform_metadata") for item in successful_records if item.get("platform_metadata")]
+    editorial_records = [item.get("editorial_review") for item in successful_records if item.get("editorial_review")]
+    editorial_flag_counts = {}
+    for review in editorial_records:
+        for flag in review.get("review_flags", []):
+            editorial_flag_counts[flag] = editorial_flag_counts.get(flag, 0) + 1
     quality_summary = {
+        "editorial_review": {
+            "records": len(editorial_records),
+            "hook_detected": sum(1 for item in editorial_records if item.get("hook_types_detected")),
+            "closing_action_detected": sum(1 for item in editorial_records if item.get("closing_action_detected")),
+            "review_flag_counts": editorial_flag_counts,
+            "factuality_verified": False,
+            "semantic_originality_verified": False,
+            "human_review_required": True,
+        },
         "by_kind": kind_summary,
         "by_platform": platform_summary,
         "platform_metadata_drafts": len(metadata_records),
