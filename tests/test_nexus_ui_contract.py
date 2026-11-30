@@ -123,6 +123,7 @@ class NexusUiContractTests(unittest.TestCase):
         self.assertIn("prolonged_audio_silence_detected", self.script)
         self.assertIn("audio_mean_volume_too_low", self.script)
         self.assertIn("audio_peak_clipping_risk", self.script)
+        self.assertIn("media_signal_analysis_skipped_structural_qa_failed", self.script)
         self.assertIn('item.textContent = "검수 권고: "', self.script)
         self.assertIn("renderReviewQa(jb);", self.script)
 
