@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from script_templates import normalize_script_payload
 
 
-def generate_local_script(channel_name, persona, topic, opener=urlopen):
+def generate_local_script(channel_name, persona, topic, opener=urlopen, strict=False):
     """Generate a structured script through the local Ollama HTTP API."""
     base_url = os.getenv("NEXUS_OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip().rstrip("/")
     model = os.getenv("NEXUS_OLLAMA_MODEL", "qwen2.5:7b").strip()
@@ -50,4 +50,4 @@ def generate_local_script(channel_name, persona, topic, opener=urlopen):
     message = result.get("message") or {}
     content = message.get("content")
     data = json.loads(content) if isinstance(content, str) else content
-    return normalize_script_payload(data, channel_name, topic)
+    return normalize_script_payload(data, channel_name, topic, strict=strict)
