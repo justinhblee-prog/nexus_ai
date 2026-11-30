@@ -33,6 +33,13 @@ class HostedReviewUiContractTests(unittest.TestCase):
         self.assertNotIn('client.update("shorts_jobs"', route)
         self.assertNotIn("SupabaseAdminRestClient", route)
 
+    def test_failed_platform_variant_exposes_authorized_retry_action(self):
+        self.assertIn("data-retry-variant", self.ui)
+        self.assertIn("item.status==='failed'", self.ui)
+        self.assertIn("['owner','admin','editor'].includes(active.member_role)", self.ui)
+        self.assertIn("/variants/'+encodeURIComponent(button.dataset.retryVariantId)+'/retry", self.ui)
+        self.assertIn('@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/variants/{variant_id}/retry")', self.api)
+
     def test_review_action_reports_success_only_after_server_confirmation(self):
         handler = self.ui.split("document.querySelectorAll('[data-reject]')", 1)[1].split(
             "document.querySelectorAll('[data-preview]')", 1
