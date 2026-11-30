@@ -19,7 +19,7 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 | Code, unit, contract, security and CI regression | PASS | Exact-head Actions run above |
 | Existing local 30-output generation/render/ffprobe batch | PASS (previous run) | 30/30, 397.609 sec; latest code has not been rerun locally |
 | Subtitle geometry, exposure and scene-change diagnostics | PASS (CI) | Subtitle and media QA test steps in exact-head run |
-| Source-grounded factuality and claim traceability | PARTIAL | Claim/evidence ledger, HTTPS source validation, reviewer decision contract and batch-report propagation implemented; source ingestion/linking and human review UI remain open |
+| Source-grounded factuality and claim traceability | PARTIAL | Claim/evidence ledger, HTTPS source validation, reviewer decision contract, RSS excerpt/publication-time persistence and batch-report propagation implemented; automated source-to-claim binding and human review UI remain open |
 | Shot composition, visual continuity and caption legibility | OPEN | Frame-level visual diagnostics plus representative human review |
 | Instagram/Facebook/LinkedIn provider adapters | NOT IMPLEMENTED | Requires official permissions and provider E2E verification |
 | YouTube/TikTok account-level delivery E2E | NOT RUN | Requires account access and explicit operator approval |
@@ -27,7 +27,7 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 
 ## Required development sequence
 
-1. [x] Add a source-linked factuality evidence ledger: source URL and retrieval timestamp -> sentence-level claim -> explicit supporting excerpt reference -> unverified/unsupported/needs-review status -> reviewer identity and timestamp. Missing evidence remains `unverified`; only an explicit human decision with attached source evidence can mark a claim verified. The current batch has no source ingestion binding yet, so its claims are deliberately emitted as unverified.
+1. [x] Add a source-linked factuality evidence ledger: source URL and retrieval timestamp -> sentence-level claim -> explicit supporting excerpt reference -> unverified/unsupported/needs-review status -> reviewer identity and timestamp. Missing evidence remains `unverified`; only an explicit human decision with attached source evidence can mark a claim verified. RSS discovery now preserves description/summary excerpts and publication timestamps for later review. The current batch does not yet bind those records to generated claims, so its claims are deliberately emitted as unverified.
 2. [~] Add frame sampling and explainable visual diagnostics: scene-change count at 1 fps is implemented; title/subtitle safe-area occupancy, caption contrast and representative frame review remain open. Treat all metrics as review prompts, not a substitute for human visual approval.
 3. Complete platform-specific metadata and delivery capability checks without enabling unapproved public publishing.
 4. Expand automated regression fixtures and run exact-head CI after each code slice.
