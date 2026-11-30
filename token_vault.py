@@ -71,13 +71,21 @@ def validate_token_vault_config(env: Mapping[str, str] | None = None) -> str:
     return version
 
 
-def encrypt_refresh_token(token: str, env: Mapping[str, str] | None = None) -> dict[str, str]:
+def _refresh_token_aad(provider: str, key_version: str) -> bytes:
+    if provider not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
+        raise TokenVaultError("Refresh token provider is unsupported")
+    return f"nexus:{provider}:refresh:{key_version}".encode("utf-8")
+
+
+def encrypt_refresh_token(
+    token: str, env: Mapping[str, str] | None = None, provider: str = "youtube"
+) -> dict[str, str]:
     values = os.environ if env is None else env
     if not isinstance(token, str) or not token.strip():
         raise TokenVaultError("Refresh token must be a non-empty string")
     version, keys = _keyring(values)
     nonce = secrets.token_bytes(12)
-    aad = f"nexus:youtube:refresh:{version}".encode("utf-8")
+    aad = _refresh_token_aad(provider, version)
     ciphertext = AESGCM(keys[version]).encrypt(nonce, token.encode("utf-8"), aad)
     return {"ciphertext_hex": (nonce + ciphertext).hex(), "key_version": version}
 
@@ -86,6 +94,7 @@ def decrypt_refresh_token(
     ciphertext_hex: str,
     key_version: str,
     env: Mapping[str, str] | None = None,
+    provider: str = "youtube",
 ) -> str:
     values = os.environ if env is None else env
     _, keys = _keyring(values)
@@ -97,7 +106,7 @@ def decrypt_refresh_token(
         if len(raw) < 12 + 16:
             raise ValueError("ciphertext too short")
         nonce, ciphertext = raw[:12], raw[12:]
-        aad = f"nexus:youtube:refresh:{key_version}".encode("utf-8")
+        aad = _refresh_token_aad(provider, key_version)
         return AESGCM(key).decrypt(nonce, ciphertext, aad).decode("utf-8")
     except Exception as exc:
         raise TokenVaultError("Encrypted refresh token could not be authenticated") from exc
