@@ -41,7 +41,15 @@ if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or [string]::IsNullOrWhiteSp
     if ($Password.Length -lt 12 -or $Password -notmatch '^[A-Za-z0-9._~-]+$') {
         throw "비밀번호는 12자 이상이어야 하며 영문, 숫자, ., _, ~, -만 사용할 수 있습니다. .env는 변경하지 않았습니다."
     }
-    $Lines.Add("NEXUS_API_PASSWORD=$Password")
+    $PasswordLineFound = $false
+    for ($Index = 0; $Index -lt $Lines.Count; $Index++) {
+        if ($Lines[$Index] -match '^\s*NEXUS_API_PASSWORD=') {
+            $Lines[$Index] = "NEXUS_API_PASSWORD=$Password"
+            $PasswordLineFound = $true
+            break
+        }
+    }
+    if (-not $PasswordLineFound) { $Lines.Add("NEXUS_API_PASSWORD=$Password") }
     $Values["NEXUS_API_PASSWORD"] = $Password
     $Password = $null
 }
