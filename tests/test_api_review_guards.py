@@ -1,4 +1,5 @@
 import importlib
+import json
 import os
 import sys
 import tempfile
@@ -17,6 +18,7 @@ class ApiReviewGuardTests(unittest.TestCase):
             "video_maker": types.ModuleType("video_maker"),
             "yt_uploader": types.ModuleType("yt_uploader"),
             "trend_radar": types.ModuleType("trend_radar"),
+            "youtube_analytics": types.ModuleType("youtube_analytics"),
         }
         cls.module_patch = patch.dict(sys.modules, cls.stubs)
         cls.module_patch.start()
