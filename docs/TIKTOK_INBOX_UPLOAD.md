@@ -15,6 +15,7 @@ It deliberately does **not** call Direct Post (`/v2/post/publish/video/init/`) a
 ## Safety behavior
 
 - Requires an explicit `video.upload` grant passed by the caller.
+- Requires `owner_consent=true` for each individual transfer; the default is deny and the request is rejected before network access without it.
 - Accepts MP4 files up to TikTok's documented 4 GB maximum and enforces the 1,000-chunk provider limit.
 - Sends files up to 64 MiB in one whole-file request. Larger files use sequential 5–64 MiB chunks, with the trailing remainder merged into the final chunk as required by TikTok.
 - Accepts only HTTPS upload URLs returned from `open-upload.tiktokapis.com`.
