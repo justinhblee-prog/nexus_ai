@@ -1,50 +1,26 @@
-## Latest authoritative handover — 2026-11-30
+## Latest handover — 2026-11-30
 
-This block supersedes older source-head, CI and migration-count snapshots below.
+This section is the current source of truth. Older records below are retained for audit and may describe superseded states.
 
-## Authoritative reconciliation — 2026-11-30
+## Authoritative current state — 2026-11-30
 
-- Canonical repository: `justinhblee-prog/nexus_ai`; branch: `feat/nexus-user-onboarding-web-oauth-20261127`; PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11) remains **Draft / Open / Unmerged**; base: `integration/nexus-full-stack-20261127`.
-- Latest fully validated application/test head: `5b2a10b3a1e50be95c6429469b45f1c189676f7d`. The exact-head UI/runtime, Shorts runtime and isolated Supabase workflows below all completed **SUCCESS**:
-  - [NEXUS UI and runtime validation #46363745715](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46363745715): Python regression suite, browser JavaScript, safe 30-output benchmark dry-run, Playwright preview interactions, desktop/mobile screenshots, production Docker image and real MP4 render/inspection.
-  - [Shorts runtime checks #46363745701](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46363745701): Python/runtime and Windows setup checks, production Docker image build and real MP4 render/inspection.
-  - [Supabase local migration validation #46363745695](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46363745695): all 42 repository migrations replayed from an empty isolated PostgreSQL database; PKCE one-time consume concurrency, workspace RLS isolation, platform-variant RPC/RLS, scheduled-upload due-time/cancellation/recovery, privileged ACL validation and database lint.
-- Fixed a confirmed local-content quality-gate gap: generated topics that merely paraphrase or append one word to a trend seed or recently used topic are now rejected; genuinely distinct angles remain accepted. Added regression cases for both seed and recent-topic near-copies. This is local-Ollama-only and introduces no paid model fallback.
-- This status-document reconciliation is a docs-only commit after the validated application/test head above. If PR #11 advances, check its live Checks tab for that documentation commit's exact workflow status; do not imply the docs-only commit itself is covered by the three runs above.
-- Current repository contains **42 migration files**. Read-only live Supabase inventory for project `lmdhgqfqvfyymfrovaty` contains **27 applied versions**, latest `20261129050137`; therefore **15 repository migrations remain unapplied live**. Isolated CI replay does not apply them to the hosted project. Do not apply them without explicit approval.
-- GitHub's Vercel combined status on the validated source head is **failure: deployment rate limited; retry in 24 hours**. No current-head Preview deployment is confirmed. Do not buy quota, upgrade, or deploy to Production.
-- TikTok Creator Inbox is implemented as an owner/admin-triggered, per-transfer consent-bound synchronous `video.upload` flow: approved variant/destination revalidation, provider-bound encrypted credential refresh, verified-prefix signed media URL, durable idempotency and uncertain-outcome quarantine, delivery history and user-triggered status reconciliation. It is **not** a background render worker, queue dispatcher or scheduled publisher. TikTok app approval, creator `video.upload` authorization, verified Preview URL configuration and real provider E2E remain external gates. Direct Post/`video.publish` remains disabled.
-- YouTube private-upload foundation and scheduled-upload code exist, but hosted workers remain disabled and no real private test upload is verified. Instagram/Facebook/LinkedIn provider adapters and approvals remain incomplete. Editorial profiles do not equal live platform integrations.
-- The 30-output planner and CI dry-run do not prove sustained daily production. Windows Docker/FFmpeg/Ollama/NVIDIA execution, GPU detection/CPU fallback, actual 30-output benchmark and backup/restore remain unverified on the user's host.
+- Canonical repository: `justinhblee-prog/nexus_ai`; branch: `feat/nexus-user-onboarding-web-oauth-20261127`; PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11) is **Draft / Open / Unmerged**; base: `integration/nexus-full-stack-20261127`.
+- Exact current PR head: `f26dc2bb3753bce274aeadb810e96841e0d9ec35`. The three workflows all completed **SUCCESS on this exact SHA**, including the documentation-only follow-up:
+  - [NEXUS UI and runtime validation #46364190766](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46364190766): governance and Docker Compose checks, Python compilation, browser JavaScript validation, regression suite, safe 30-output dry-run, Playwright static-preview interactions, desktop/mobile screenshots, production Docker image build and real MP4 render/inspection.
+  - [Shorts runtime checks #46364190551](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46364190551): Python/runtime checks, Windows local setup parsing, browser syntax, radar/queue/auth/audit tests, production Docker image build and real MP4 render/inspection.
+  - [Supabase isolated migration validation #46364190538](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46364190538): all 42 repository migrations replayed from an empty isolated PostgreSQL database; concurrent one-time PKCE consumption, two-user workspace RLS, tenant-scoped platform variant RPC/RLS, scheduled-upload due-time/cancellation/recovery, privileged admin ACL and DB lint.
+- Latest application/test change is in validated code head `5b2a10b3a1e50be95c6429469b45f1c189676f7d`; subsequent commits through current head are documentation-only. The code change closes a topic-quality gap in local Ollama generation: near-copies and one-word expansions of trend seeds/recent topics are rejected, with regression tests for both; genuinely distinct angles are not rejected solely for sharing a broad seed.
+- Repository migration inventory: **42** SQL migration files. Read-only live Supabase inventory for project `lmdhgqfqvfyymfrovaty`: **27 applied**, latest `20261129050137`; **15 remain unapplied live**. Isolated CI replay does not mutate the hosted project. Do not apply pending migrations without explicit approval.
+- Current PR-head Vercel status is **failure: deployment rate limited; retry in 24 hours**. No current-head Preview is confirmed. Do not upgrade, purchase quota, or deploy to Production.
+- TikTok Creator Inbox exists as an owner/admin-triggered, per-transfer consent-bound synchronous `video.upload` flow; it is not a background render worker, queue dispatcher or scheduled publisher. TikTok app approval, creator `video.upload` consent, verified Preview URL configuration and provider E2E remain external gates. Direct Post/`video.publish` remains disabled.
+- YouTube private-upload foundation and scheduled-upload code exist, but hosted workers remain disabled and a real private test upload is unverified. Instagram/Facebook/LinkedIn provider adapters and approvals remain incomplete. Editorial profiles do not equal live platform integrations.
+- The 30-output planner and CI dry-run do not prove sustained daily throughput. Windows Docker/FFmpeg/Ollama/NVIDIA execution, GPU detection/CPU fallback, actual 30-output benchmark, backup/restore and local API/CORS checks remain unverified on the user's host.
 - Existing Google OAuth consent/account authentication is complete; do not request it again absent a real reauthorization error.
-- No live Supabase migration/data/ACL mutation, hosted worker activation, provider upload/public post, account deletion, paid upgrade, Production deployment, PR merge, main-branch write, force-push or history rewrite occurred in this reconciliation.
+- No live Supabase migration/data/ACL mutation, hosted worker activation, provider upload/public post, account deletion, paid upgrade, Production deployment, PR merge, main-branch write, force-push or history rewrite occurred.
 
 ---
 
-## Latest authoritative handover — 2026-11-30
-
-This block supersedes the older source-head and CI snapshots below.
-
-### Source and validation
-- Active PR #11 head: `579baa995f109786f8caafc5e5be7b4570caf7eb`; state **Draft / Open / Unmerged**; base `integration/nexus-full-stack-20261127`. This is a documentation-only head after the validated application/test head `b750e1d13f0d93441645185a9d06ae59384f94c7`.
-- The three workflows on the application/test head are green: UI/runtime [#46361758124](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758124), Shorts runtime [#46361758096](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758096), and isolated Supabase [#46361758115](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758115). No new workflow run has been returned for the later documentation-only head.
-- Regression baseline: 648 tests; browser desktop/mobile interaction checks; Docker runtime build and real MP4 render/inspection; isolated migration replay, PKCE concurrency, workspace RLS, scheduled-upload recovery, ACL and DB lint.
-- Vercel combined status on the preceding docs head reports `build-rate-limit`; latest Preview for the current head is not confirmed. Do not upgrade or deploy to Production.
-- The current open-PR inventory contains 16 PRs (#1 and #5–#19); all are Draft/Open/Unmerged. Do not merge or mark ready for review.
-
-### Product readiness — do not overstate
-- TikTok hosted Creator Inbox: owner/admin-triggered, consent-bound synchronous transfer path exists. It is not a queue worker or scheduled publisher. TikTok app approval for `video.upload`, creator consent, verified Preview configuration and real provider E2E are still required. Direct Post/`video.publish` remains disabled.
-- YouTube: private-upload workflow is implemented at code level; live worker execution and actual private test upload remain unverified.
-- Instagram, Facebook and LinkedIn: not connectable; provider adapters and app approvals remain outstanding.
-- 30 outputs/day: planner, local Ollama generation and benchmark harness exist, but mocked CI/Dry-run does not prove actual Windows GPU throughput or sustained 30/day. The five platform profiles are editorial/render profiles, not five active publishing integrations.
-- Live Supabase changes, worker activation, provider uploads/public posts, paid services and account deletion remain approval-gated. Existing Google OAuth consent is complete; do not request it again absent an actual reauthorization error.
-
-### Required next acceptance gates
-1. On the user's Windows host, run the isolated Docker/Ollama/NVIDIA 30-output benchmark and retain its JSON report plus artifacts; measure actual success count, elapsed time, outputs/hour, median/p95 render time, and failures.
-2. Verify the local API/Ollama connection, CORS origin, GPU detection and CPU fallback without enabling hosted workers.
-3. Once external TikTok approval and verified Preview configuration exist, run a creator-consented Inbox test and reconcile its provider status; do not enable scheduled delivery.
-4. Complete real hosted workspace preferences, discovery ingestion, render/QA/review and private-upload acceptance only after the corresponding environment and approval gates.
-5. Preserve Draft/Open/Unmerged PRs, no main writes, no Production deploy, no paid upgrades and no live DB mutation without explicit approval.
+## Historical handover records — superseded snapshots retained for audit
 
 # NEXUS STUDIO PRO — Current Project Handover
 
