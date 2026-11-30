@@ -117,7 +117,10 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
     if resume:
         if not checkpoint_path.is_file():
             raise RuntimeError("resume_checkpoint_not_found")
-        checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        try:
+            checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise RuntimeError("resume_checkpoint_unreadable") from exc
         if (
             checkpoint.get("schema_version") != 1
             or checkpoint.get("output_dir") != str(destination)
