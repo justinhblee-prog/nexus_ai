@@ -450,6 +450,100 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         self.assertEqual(result["delivery_id"], delivered["delivery_id"])
         self.assertFalse(result["publicly_published"])
 
+
+    def test_tiktok_delivery_reconcile_requires_workspace_admin(self):
+        client = Mock()
+        client.select.return_value = [{"role": "editor"}]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_tiktok_inbox_delivery_reconcile(
+                    WORKSPACE_ID,
+                    "77777777-7777-4777-8777-777777777777",
+                    self.request(),
+                )
+        self.assertEqual(raised.exception.status_code, 403)
+        client.select.assert_called_once()
+
+    def test_tiktok_delivery_reconcile_rejects_cross_workspace_record(self):
+        client = Mock()
+        client.select.return_value = [{"role": "owner"}]
+        admin = Mock()
+        admin.get_tiktok_inbox_delivery.return_value = {
+            "delivery_id": "77777777-7777-4777-8777-777777777777",
+            "workspace_id": "wsp_99999999-9999-4999-8999-999999999999",
+            "state": "pending",
+            "publish_id": "v_inbox_file~v2.abc",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_tiktok_inbox_delivery_reconcile(
+                    WORKSPACE_ID,
+                    "77777777-7777-4777-8777-777777777777",
+                    self.request(),
+                )
+        self.assertEqual(raised.exception.status_code, 404)
+        client.select.assert_called_once()
+
+    def test_tiktok_delivery_reconcile_polls_and_persists_provider_status(self):
+        delivery_id = "77777777-7777-4777-8777-777777777777"
+        connection_id = "66666666-6666-4666-8666-666666666666"
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [{"connection_id": connection_id, "provider": "tiktok", "status": "connected", "scopes": ["video.upload"]}],
+        ]
+        admin = Mock()
+        admin.get_tiktok_inbox_delivery.return_value = {
+            "delivery_id": delivery_id,
+            "workspace_id": WORKSPACE_ID,
+            "connection_id": connection_id,
+            "state": "pending",
+            "publish_id": "v_inbox_file~v2.abc",
+        }
+        config = Mock()
+        resolved = {"access_token": "ephemeral", "granted_scopes": ["video.upload"]}
+        reconciled = {"delivery_id": delivery_id, "status": "SEND_TO_USER_INBOX", "status_persisted": True}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \\
+             patch.object(self.api.TikTokOAuthConfig, "from_env", return_value=config), \\
+             patch.object(self.api, "resolve_tiktok_inbox_access_token", return_value=resolved) as resolve, \\
+             patch.object(self.api, "reconcile_tiktok_inbox_delivery", return_value=reconciled) as reconcile:
+            result = self.api.hosted_tiktok_inbox_delivery_reconcile(
+                WORKSPACE_ID, delivery_id, self.request()
+            )
+        resolve.assert_called_once()
+        reconcile.assert_called_once_with(
+            admin,
+            delivery_id=delivery_id,
+            publish_id="v_inbox_file~v2.abc",
+            access_token="ephemeral",
+            granted_scopes=["video.upload"],
+        )
+        self.assertEqual(result["status"], "SEND_TO_USER_INBOX")
+        self.assertFalse(result["publicly_published"])
+        self.assertTrue(result["requires_creator_action"])
+
+    def test_tiktok_delivery_reconcile_does_not_poll_quarantined_unknown_init(self):
+        delivery_id = "77777777-7777-4777-8777-777777777777"
+        client = Mock()
+        client.select.return_value = [{"role": "owner"}]
+        admin = Mock()
+        admin.get_tiktok_inbox_delivery.return_value = {
+            "delivery_id": delivery_id,
+            "workspace_id": WORKSPACE_ID,
+            "state": "outcome_unknown",
+            "publish_id": None,
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+            result = self.api.hosted_tiktok_inbox_delivery_reconcile(
+                WORKSPACE_ID, delivery_id, self.request()
+            )
+        self.assertTrue(result["reconciliation_required"])
+        self.assertFalse(result["status_persisted"])
+        client.select.assert_called_once()
+
     def test_atomic_review_rpc_conflict_is_reported_as_409(self):
         client = Mock()
         client.rpc.return_value = {"error": "not_reviewable"}
