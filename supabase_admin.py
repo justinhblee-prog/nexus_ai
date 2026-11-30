@@ -56,6 +56,11 @@ _ALLOWED_RPCS = {
     "set_account_deletion_oauth_state",
     "get_youtube_disconnect_state",
     "set_youtube_disconnect_state",
+    "reserve_tiktok_inbox_init",
+    "record_tiktok_inbox_init_result",
+    "mark_tiktok_inbox_init_unknown",
+    "reserve_tiktok_inbox_status_poll",
+    "record_tiktok_inbox_status",
 }
 
 
@@ -294,6 +299,54 @@ class SupabaseAdminRestClient:
             "p_error": error,
             "p_max_attempts": max_attempts,
         })
+
+    def reserve_tiktok_inbox_init(self, variant_id, idempotency_key):
+        if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(variant_id or "")):
+            raise ValueError("TikTok variant ID is invalid")
+        if not isinstance(idempotency_key, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{16,128}", idempotency_key):
+            raise ValueError("TikTok delivery idempotency key is invalid")
+        rows = self.rpc("reserve_tiktok_inbox_init", {
+            "p_variant_id": variant_id,
+            "p_idempotency_key": idempotency_key,
+        })
+        return rows if isinstance(rows, dict) else None
+
+    def record_tiktok_inbox_init_result(self, delivery_id, publish_id):
+        if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(delivery_id or "")):
+            raise ValueError("TikTok delivery ID is invalid")
+        if not isinstance(publish_id, str) or not 1 <= len(publish_id.strip()) <= 64:
+            raise ValueError("TikTok publish ID is invalid")
+        return self.rpc("record_tiktok_inbox_init_result", {
+            "p_delivery_id": delivery_id,
+            "p_publish_id": publish_id.strip(),
+        }) is True
+
+    def mark_tiktok_inbox_init_unknown(self, delivery_id, failure_code="transport_outcome_unknown"):
+        if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(delivery_id or "")):
+            raise ValueError("TikTok delivery ID is invalid")
+        safe_code = str(failure_code or "transport_outcome_unknown")[:80]
+        return self.rpc("mark_tiktok_inbox_init_unknown", {
+            "p_delivery_id": delivery_id,
+            "p_failure_code": safe_code,
+        }) is True
+
+    def reserve_tiktok_inbox_status_poll(self, delivery_id):
+        if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(delivery_id or "")):
+            raise ValueError("TikTok delivery ID is invalid")
+        return self.rpc("reserve_tiktok_inbox_status_poll", {
+            "p_delivery_id": delivery_id,
+        }) is True
+
+    def record_tiktok_inbox_status(self, delivery_id, provider_status, failure_code=None):
+        if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(delivery_id or "")):
+            raise ValueError("TikTok delivery ID is invalid")
+        if provider_status not in {"PROCESSING_UPLOAD", "SEND_TO_USER_INBOX", "PUBLISH_COMPLETE", "FAILED"}:
+            raise ValueError("TikTok provider status is invalid")
+        return self.rpc("record_tiktok_inbox_status", {
+            "p_delivery_id": delivery_id,
+            "p_provider_status": provider_status,
+            "p_failure_code": str(failure_code or "")[:80] or None,
+        }) is True
 
     def download_storage_object(self, storage_key):
         if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}\.mp4", storage_key):
