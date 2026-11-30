@@ -57,6 +57,12 @@ class SessionCookieSecurityTests(unittest.TestCase):
         self.assertIn("NEXUS_AUTH_ENABLED=true", example)
         self.assertNotIn("NEXUS_AUTH_ENABLED=false", example)
 
+    def test_compose_requires_authentication_when_variable_is_unset(self):
+        root = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(root, "docker-compose.yml"), encoding="utf-8") as handle:
+            compose = handle.read()
+        self.assertIn("NEXUS_AUTH_ENABLED: ${NEXUS_AUTH_ENABLED:-true}", compose)
+
     def test_https_session_cookie_is_secure_by_default(self):
         with patch.dict(os.environ, {"NEXUS_COOKIE_SECURE": "auto"}):
             response = self.api.session_login(
