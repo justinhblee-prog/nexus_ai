@@ -13,6 +13,37 @@ SPEC.loader.exec_module(batch)
 
 
 class ContentBatchTests(unittest.TestCase):
+    def test_checkpoint_reuse_rejects_duplicate_video_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact = Path(tmp) / "one.mp4"
+            artifact.write_bytes(b"verified video artifact")
+            digest = __import__("hashlib").sha256(artifact.read_bytes()).hexdigest()
+            first = {
+                "id": "original-01", "ok": True, "video_path": str(artifact),
+                "qa": {"metadata": {"sha256": digest}},
+            }
+            duplicate = {
+                "id": "original-02", "ok": True, "video_path": str(artifact),
+                "qa": {"metadata": {"sha256": digest}},
+            }
+            reused = set()
+            with patch.object(batch, "validate_video", return_value={
+                "ok": True, "metadata": {"sha256": digest}, "errors": [],
+            }) as validate:
+                self.assertIsNotNone(batch._reuse_checkpoint_record(first, reused))
+                self.assertIsNone(batch._reuse_checkpoint_record(duplicate, reused))
+            self.assertEqual(validate.call_count, 1)
+            self.assertEqual(len(reused), 1)
+
+    def test_checkpoint_reuse_rejects_missing_or_malformed_fingerprints(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact = Path(tmp) / "one.mp4"
+            artifact.write_bytes(b"verified video artifact")
+            item = {"ok": True, "video_path": str(artifact), "qa": {"metadata": {"sha256": "not-a-sha256"}}}
+            with patch.object(batch, "validate_video") as validate:
+                self.assertIsNone(batch._reuse_checkpoint_record(item, set()))
+                validate.assert_not_called()
+
     def test_batch_execution_lock_rejects_concurrent_writer_and_releases(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp)
