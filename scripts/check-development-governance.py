@@ -104,8 +104,14 @@ def main() -> None:
     head_ref = os.getenv("PR_HEAD_REF", "").strip()
     if draft != "true":
         fail("NEXUS pull requests must remain Draft until explicitly approved")
-    if base_ref != "integration/nexus-full-stack-20261127":
-        fail("unexpected PR base branch; expected integration/nexus-full-stack-20261127")
+    # The onboarding branch is an explicitly permitted stack base for the
+    # provider-capability follow-up PRs that depend on its social-account schema.
+    allowed_base_refs = {
+        "integration/nexus-full-stack-20261127",
+        "feat/nexus-user-onboarding-web-oauth-20261127",
+    }
+    if base_ref not in allowed_base_refs:
+        fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
     if not head_ref or head_ref in {"main", "master"}:
         fail("development work must use a dedicated non-main branch")
 
