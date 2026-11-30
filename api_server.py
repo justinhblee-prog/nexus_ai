@@ -1073,11 +1073,18 @@ def approve_job(job_id: int):
         raise HTTPException(status_code=409, detail="업로드 직전 영상 품질검사에 실패했습니다.")
     db = get_db()
     try:
+        db.execute(
+            "UPDATE pipeline_jobs SET qa_json=? WHERE id=? AND stage='최종컨펌 대기'",
+            (json.dumps(qa, ensure_ascii=False), job_id),
+        )
         if not claim_upload(db, job_id):
             raise HTTPException(status_code=409, detail="다른 요청에서 이미 검수 또는 업로드를 처리하고 있습니다.")
         db.commit()
     finally:
         db.close()
+    if qa.get("warnings"):
+        record_event("upload.qa_warnings", entity_type="pipeline_job", entity_id=job_id,
+                     payload={"warnings": qa.get("warnings", [])})
     record_event("review.approved", entity_type="pipeline_job", entity_id=job_id,
                  payload={"channel": jb["channel_name"], "approval_source": "api"})
     ok, msg = yt_uploader.upload_to_youtube(jb["channel_name"], video_path, jb["title"], jb["script"])
