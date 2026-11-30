@@ -3,9 +3,10 @@
 This block supersedes the older source-head and CI snapshots below.
 
 ### Source and validation
-- Active PR #11 head: `b750e1d13f0d93441645185a9d06ae59384f94c7`; state **Draft / Open / Unmerged**; base `integration/nexus-full-stack-20261127`.
-- Exact-head CI is green across all three workflows: UI/runtime [#46361758124](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758124), Shorts runtime [#46361758096](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758096), and isolated Supabase [#46361758115](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758115).
+- Active PR #11 head: `579baa995f109786f8caafc5e5be7b4570caf7eb`; state **Draft / Open / Unmerged**; base `integration/nexus-full-stack-20261127`. This is a documentation-only head after the validated application/test head `b750e1d13f0d93441645185a9d06ae59384f94c7`.
+- The three workflows on the application/test head are green: UI/runtime [#46361758124](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758124), Shorts runtime [#46361758096](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758096), and isolated Supabase [#46361758115](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46361758115). No new workflow run has been returned for the later documentation-only head.
 - Regression baseline: 648 tests; browser desktop/mobile interaction checks; Docker runtime build and real MP4 render/inspection; isolated migration replay, PKCE concurrency, workspace RLS, scheduled-upload recovery, ACL and DB lint.
+- Vercel combined status on the preceding docs head reports `build-rate-limit`; latest Preview for the current head is not confirmed. Do not upgrade or deploy to Production.
 - The current open-PR inventory contains 16 PRs (#1 and #5–#19); all are Draft/Open/Unmerged. Do not merge or mark ready for review.
 
 ### Product readiness — do not overstate
@@ -13,7 +14,6 @@ This block supersedes the older source-head and CI snapshots below.
 - YouTube: private-upload workflow is implemented at code level; live worker execution and actual private test upload remain unverified.
 - Instagram, Facebook and LinkedIn: not connectable; provider adapters and app approvals remain outstanding.
 - 30 outputs/day: planner, local Ollama generation and benchmark harness exist, but mocked CI/Dry-run does not prove actual Windows GPU throughput or sustained 30/day. The five platform profiles are editorial/render profiles, not five active publishing integrations.
-- Latest Preview for this exact PR head is not confirmed. An older READY deployment must not be represented as serving this head; do not buy a Vercel upgrade or deploy to Production.
 - Live Supabase changes, worker activation, provider uploads/public posts, paid services and account deletion remain approval-gated. Existing Google OAuth consent is complete; do not request it again absent an actual reauthorization error.
 
 ### Required next acceptance gates
