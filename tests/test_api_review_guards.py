@@ -203,7 +203,7 @@ class ApiReviewGuardTests(unittest.TestCase):
             captured["path"] = snapshot_path
             with open(video_path, "wb") as handle:
                 handle.write(b"y" * 2048)
-            return True, "UPLOAD_CREATED:video123:private"
+            return True, "업로드 완료 영상 ID: video123"
         with (patch.object(self.api, "validate_video", return_value=qa),
               patch.object(self.api.yt_uploader, "upload_to_youtube", side_effect=upload, create=True)):
             result = self.api.approve_job(1)
