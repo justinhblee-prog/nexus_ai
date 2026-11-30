@@ -101,6 +101,17 @@ class TikTokHostedCredentialTests(unittest.TestCase):
         self.admin.upsert_credential.return_value = False
         with self.assertRaisesRegex(TikTokHostedCredentialError, "not persisted"):
             self.resolve()
+        self.admin.update_connection.assert_called_once_with(
+            CONNECTION, WORKSPACE, {"status": "reauth_required"}
+        )
+
+    def test_refresh_token_persistence_exception_marks_reauthorization_required(self):
+        self.admin.upsert_credential.side_effect = RuntimeError("network timeout")
+        with self.assertRaisesRegex(TikTokHostedCredentialError, "reauthorization is required"):
+            self.resolve()
+        self.admin.update_connection.assert_called_once_with(
+            CONNECTION, WORKSPACE, {"status": "reauth_required"}
+        )
 
     def test_refresh_failure_is_sanitized(self):
         self.oauth.refresh_access_token.side_effect = RuntimeError("secret token leaked")
