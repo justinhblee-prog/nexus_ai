@@ -1,6 +1,8 @@
 import unittest
 from unittest.mock import Mock
 
+from tiktok_inbox_upload import TikTokPublishError
+
 from tiktok_inbox_delivery import (
     TikTokInboxDeliveryError,
     deliver_approved_variant_to_tiktok_inbox,
@@ -186,6 +188,42 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
         post.assert_not_called()
         self.admin.record_tiktok_inbox_status.assert_not_called()
         self.assertEqual(result["status"], "poll_deferred")
+
+    def test_provider_status_fetch_failure_returns_safe_retryable_error(self):
+        post = Mock(side_effect=TikTokPublishError("TikTok status fetch is temporarily unavailable"))
+        with self.assertRaisesRegex(TikTokInboxDeliveryError, "status reconciliation"):
+            reconcile_tiktok_inbox_delivery(
+                self.admin,
+                delivery_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
+                publish_id="v_inbox_file~v2.abc",
+                access_token="access-token",
+                granted_scopes=["video.upload"],
+                http_post=post,
+            )
+        self.admin.reserve_tiktok_inbox_status_poll.assert_called_once_with(
+            "8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22"
+        )
+        self.admin.record_tiktok_inbox_status.assert_not_called()
+        self.admin.mark_tiktok_inbox_init_unknown.assert_not_called()
+
+    def test_provider_status_persistence_failure_is_reported_without_reinit(self):
+        self.admin.record_tiktok_inbox_status.return_value = False
+        post = Mock()
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {
+            "data": {"status": "SEND_TO_USER_INBOX"},
+            "error": {"code": "ok"},
+        }
+        with self.assertRaisesRegex(TikTokInboxDeliveryError, "persistence"):
+            reconcile_tiktok_inbox_delivery(
+                self.admin,
+                delivery_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
+                publish_id="v_inbox_file~v2.abc",
+                access_token="access-token",
+                granted_scopes=["video.upload"],
+                http_post=post,
+            )
+        self.admin.mark_tiktok_inbox_init_unknown.assert_not_called()
 
 
 if __name__ == "__main__":
