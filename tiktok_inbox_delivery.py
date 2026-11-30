@@ -117,6 +117,16 @@ def reconcile_tiktok_inbox_delivery(
         raise TikTokInboxDeliveryError("TikTok delivery identity is required")
     if not isinstance(publish_id, str) or not publish_id.strip() or len(publish_id.strip()) > 64:
         raise TikTokInboxDeliveryError("TikTok publish_id is invalid")
+    if not isinstance(access_token, str) or not access_token.strip():
+        raise TikTokInboxDeliveryError("TikTok access token is required")
+    if isinstance(granted_scopes, str):
+        normalized_scopes = set(granted_scopes.replace(",", " ").split())
+    elif isinstance(granted_scopes, (list, tuple, set)):
+        normalized_scopes = {str(scope).strip() for scope in granted_scopes}
+    else:
+        normalized_scopes = set()
+    if "video.upload" not in normalized_scopes:
+        raise TikTokInboxDeliveryError("TikTok video.upload scope is not granted")
 
     if not admin.reserve_tiktok_inbox_status_poll(delivery_id):
         return {"delivery_id": delivery_id, "status": "poll_deferred", "reconciliation_required": True}
