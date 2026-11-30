@@ -31,6 +31,8 @@ class VideoQATests(unittest.TestCase):
             result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertTrue(result["ok"])
         self.assertEqual(result["metadata"]["duration_seconds"], 28.5)
+        self.assertEqual(result["metadata"]["sha256"], __import__("hashlib").sha256(b"x" * 2048).hexdigest())
+        self.assertEqual(result["metadata"]["verified_size_bytes"], 2048)
         self.assertEqual(result["metadata"]["pixel_format"], "yuv420p")
         self.assertEqual(result["metadata"]["audio_sample_rate"], 44100)
         self.assertTrue(result["checks"]["mobile_compatible_pixel_format"])
@@ -116,6 +118,27 @@ class VideoQATests(unittest.TestCase):
             result = analyze_media_signals(self.path, 20, ffmpeg_bin="missing-ffmpeg")
         self.assertFalse(result["available"])
         self.assertIn("media_signal_analysis_failed", result["warnings"])
+
+    def test_rejects_file_replaced_while_qa_is_running(self):
+        payload = {
+            "format": {"duration": "28.5"},
+            "streams": [
+                {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920, "pix_fmt": "yuv420p"},
+                {"codec_type": "audio", "codec_name": "aac", "sample_rate": "44100", "channels": 2},
+            ],
+        }
+        original_stat = os.stat(self.path)
+        changed_stat = SimpleNamespace(
+            st_size=original_stat.st_size + 1,
+            st_mtime_ns=original_stat.st_mtime_ns + 1,
+            st_ino=original_stat.st_ino,
+        )
+        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))):
+            with patch("video_qa.os.stat", side_effect=[original_stat, changed_stat]):
+                result = validate_video(self.path, ffprobe_bin="ffprobe")
+        self.assertFalse(result["ok"])
+        self.assertIn("video_file_changed_during_qa", result["errors"])
+        self.assertNotIn("sha256", result["metadata"])
 
     def test_missing_file_fails_without_running_ffprobe(self):
         with patch("video_qa.subprocess.run") as probe:
