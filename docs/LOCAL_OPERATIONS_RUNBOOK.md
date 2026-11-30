@@ -17,7 +17,7 @@ Create the local environment and start the studio:
 .\scripts\setup-local-nexus.ps1 -Start
 ```
 
-The setup script creates or validates `.env`, prompts for a unique operator password without echoing it, generates a session secret, requires authentication, validates Compose, builds and starts the service, and waits for health. It does not print secret values.
+The setup script creates or validates `.env`, prompts for a unique operator password without echoing it (including when the copied example placeholder is present), generates a fresh session secret when the example placeholder is present, requires authentication, validates port values and Compose, builds and starts the service, and waits for health. It does not print secret values.
 
 The safe defaults in `.env.example` are:
 - `NEXUS_AUTH_ENABLED=true`
@@ -57,7 +57,7 @@ docker compose config --quiet
 
 Local browser endpoints (unless overridden in `.env`):
 - Streamlit studio: `http://127.0.0.1:28502`
-- FastAPI: `http://127.0.0.1:28503`
+- FastAPI API: `http://127.0.0.1:28503`
 - API session status: `http://127.0.0.1:28503/api/session/status`
 
 Do not use `docker compose down -v` for routine stopping or troubleshooting. The `-v` option can delete persistent volumes. The project bind-mounts the repository into `/app`; generated files and database state remain in the repository's local folders.
