@@ -53,9 +53,9 @@ Resume revalidates previously completed video files with ffprobe and compares th
 
 ## Deterministic editorial review signals
 
-Each successfully rendered batch record includes deterministic, explainable editorial diagnostics: opening hook patterns, closing action cues, sentence length outliers, repeated sentences after punctuation/spacing normalization, title and script character counts, and review flags. Repeated-sentence detection is an intra-script redundancy signal only; it does not compare semantic similarity across different scripts. These are non-blocking prompts for a human editor, not an automated quality score or publication gate.
+Each successfully rendered batch record includes deterministic, explainable editorial diagnostics: opening hook patterns, closing action cues, sentence length outliers, repeated sentences after punctuation/spacing normalization, title and script character counts, and review flags. Repeated-sentence detection is an intra-script redundancy signal. A batch-level lexical overlap screen compares normalized Unicode character trigrams across successful scripts, excluding direct original/variant parent pairs; pairs over the configured Jaccard threshold are flagged for human review. This is a lexical heuristic, not semantic similarity, plagiarism detection, or originality verification. These are non-blocking prompts for a human editor, not an automated quality score or publication gate.
 
-The report explicitly records `factuality_verified=false` and `semantic_originality_verified=false`. These checks do not verify claims against source material, establish semantic uniqueness, or replace visual/editorial review. A script with no detected hook or CTA can still be valid, but should receive human attention.
+The report explicitly records `factuality_verified=false`, `semantic_originality_verified=false`, and `semantic_similarity_verified=false`. Cross-script lexical overlap results are advisory and never auto-reject or rewrite scripts. These checks do not verify claims against source material, establish semantic uniqueness, or replace visual/editorial review. A script with no detected hook or CTA can still be valid, but should receive human attention.
 
 ## Decoded media signal QA and final review
 
