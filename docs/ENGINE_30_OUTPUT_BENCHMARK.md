@@ -35,7 +35,7 @@ No real account, API, or publishing credential is needed for this benchmark.
 The end-to-end runner is separate from the synthetic benchmark. It uses local Ollama for script generation/adaptation, the existing Edge TTS/gTTS adapter for speech, the renderer for MP4 creation, and ffprobe for media QA.
 
 ```powershell
-python scripts/run-content-batch.py --execute --allow-cloud-tts
+python scripts/run-content-batch.py --execute --allow-cloud-tts --output-dir output/content-batch-30-2026-11-30
 ```
 
 The explicit `--allow-cloud-tts` acknowledgement is required because the current speech adapters send script text to external TTS services. Keep paid OpenAI/image API flags disabled for the free local workflow. The runner does not upload or publish any result.
@@ -45,10 +45,10 @@ Each of the 17 platform variants receives bounded draft metadata for YouTube Sho
 The runner writes `content-batch-checkpoint.json` after completed work and takes an OS-level single-writer lock (`.content-batch.lock`) for that output directory. A second batch targeting the same directory is rejected while the first is active; the operating system releases the lock if the process exits unexpectedly. If the process is interrupted, resume in the same output directory:
 
 ```powershell
-python scripts/run-content-batch.py --execute --allow-cloud-tts --resume
+python scripts/run-content-batch.py --execute --allow-cloud-tts --output-dir output/content-batch-30-2026-11-30 --resume
 ```
 
-Resume revalidates previously completed video files with ffprobe and compares the current SHA-256 fingerprint with the fingerprint saved at completion. Missing or malformed fingerprints, replaced media, missing files, failed QA, or a video path already claimed by another checkpoint record cause regeneration rather than reuse. This prevents one physical file from being counted as multiple completed outputs. The checkpoint container, target identity, master-script shapes, and fingerprint list are also schema-validated before any stored artifact is reused. A checkpoint is tied to its absolute output directory and fixed 13+17 workload; do not move it or change the workload. Use a new output directory for a fresh batch. The final report remains `content-batch-report.json`.
+Resume revalidates previously completed video files with ffprobe and compares the current SHA-256 fingerprint with the fingerprint saved at completion. Missing or malformed fingerprints, replaced media, missing files, failed QA, or a video path already claimed by another checkpoint record cause regeneration rather than reuse. This prevents one physical file from being counted as multiple completed outputs. The checkpoint container, target identity, master-script shapes, and fingerprint list are also schema-validated before any stored artifact is reused. A checkpoint is tied to its absolute output directory and fixed 13+17 workload; do not move it or change the workload. Use `--output-dir` to select a distinct directory for each fresh batch; do not delete or overwrite a previous run's artifacts. The final report remains `content-batch-report.json` inside the selected directory.
 
 
 ## Deterministic editorial review signals
