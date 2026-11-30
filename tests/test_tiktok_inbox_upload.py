@@ -228,5 +228,20 @@ class TikTokInboxUploadTests(unittest.TestCase):
         self.assertTrue(result["publicly_published"])
         self.assertEqual(result["publicly_available_post_ids"], ["987654"])
 
+
+    def test_status_fetch_rejects_overlong_publish_id_before_network(self):
+        from tiktok_inbox_upload import fetch_inbox_upload_status
+        post = Mock()
+        with self.assertRaisesRegex(TikTokPublishError, "publish_id is invalid"):
+            fetch_inbox_upload_status("token", "x" * 65, http_post=post)
+        post.assert_not_called()
+
+    def test_status_fetch_rejects_non_object_data_payload(self):
+        from tiktok_inbox_upload import fetch_inbox_upload_status
+        response = Mock(status_code=200)
+        response.json.return_value = {"data": ["unexpected"], "error": {"code": "ok"}}
+        with self.assertRaisesRegex(TikTokPublishError, "invalid inbox status data"):
+            fetch_inbox_upload_status("token", "publish-123", http_post=Mock(return_value=response))
+
 if __name__ == "__main__":
     unittest.main()
