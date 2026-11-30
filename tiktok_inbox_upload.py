@@ -32,6 +32,8 @@ def _payload(response, action: str) -> dict:
     if not isinstance(value, dict):
         raise TikTokPublishError(f"TikTok returned invalid {action} payload")
     error = value.get("error") or {}
+    if not isinstance(error, dict):
+        raise TikTokPublishError(f"TikTok returned invalid {action} error data")
     if response.status_code not in (200, 201, 206) or (
         error and error.get("code") not in (None, "ok")
     ):
@@ -166,6 +168,8 @@ def upload_video_to_inbox_from_url(
             "TikTok hosted-media initialization outcome is uncertain; reconcile before retrying"
         ) from exc
     data = _payload(response, "hosted-media inbox initialization").get("data") or {}
+    if not isinstance(data, dict):
+        raise TikTokPublishError("TikTok returned invalid hosted-media inbox data")
     publish_id = str(data.get("publish_id") or "").strip()
     if not publish_id:
         raise TikTokPublishError("TikTok hosted-media initialization omitted publish_id")
@@ -235,7 +239,9 @@ def upload_video_to_inbox(
         )
     except requests.RequestException as exc:
         raise TikTokPublishError("TikTok inbox initialization is temporarily unavailable") from exc
-    data = (_payload(response, "inbox initialization").get("data") or {})
+    data = _payload(response, "inbox initialization").get("data") or {}
+    if not isinstance(data, dict):
+        raise TikTokPublishError("TikTok returned invalid inbox initialization data")
     publish_id = str(data.get("publish_id") or "").strip()
     upload_url = str(data.get("upload_url") or "").strip()
     if not publish_id or not upload_url:
