@@ -23,6 +23,10 @@ CREATE INDEX tiktok_inbox_deliveries_pending_idx
   ON private.tiktok_inbox_deliveries(connection_id, created_at)
   WHERE state IN ('initializing','outcome_unknown','upload_initiated','pending');
 
+CREATE UNIQUE INDEX tiktok_inbox_deliveries_one_active_variant_idx
+  ON private.tiktok_inbox_deliveries(variant_id)
+  WHERE state IN ('initializing','outcome_unknown','upload_initiated','pending');
+
 CREATE TABLE private.tiktok_inbox_api_budget_events (
   event_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   connection_id uuid NOT NULL REFERENCES public.youtube_connections(connection_id) ON DELETE CASCADE,
