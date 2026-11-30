@@ -19,7 +19,8 @@ class TikTokInboxConsentMigrationTests(unittest.TestCase):
         self.assertIn("consent_version = 'tiktok-inbox-v1'", self.sql)
         self.assertIn("length(content_sha256) = 64", self.sql)
         self.assertIn("content_sha256 !~ '[^0-9a-f]'", self.sql)
-        self.assertIn("consented_by is not null", self.sql)
+        self.assertIn("consented_by uuid references auth.users(id) on delete set null", self.sql)
+        self.assertIn("p_consent_user_id is null", self.sql)
 
     def test_reservation_checks_actor_membership_and_reviewed_content(self):
         self.assertIn("member.role in ('owner','admin')", self.sql)
