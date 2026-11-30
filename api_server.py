@@ -1756,17 +1756,19 @@ def hosted_generate_production_batch(
                 generation_source = "curated_evergreen_fallback"
 
         recent_jobs = client.select("shorts_jobs", {
-            "select": "topic",
+            "select": "topic,script",
             "workspace_id": f"eq.{workspace_id}",
             "order": "created_at.desc",
             "limit": "200",
         }) or []
         exclude_topics = [str(item.get("topic") or "") for item in recent_jobs if item.get("topic")]
+        exclude_scripts = [str(item.get("script") or "") for item in recent_jobs if item.get("script")]
 
         from local_ollama import generate_short_content_batch
         generated = generate_short_content_batch(
             trend_seeds=trend_seeds,
             exclude_topics=exclude_topics,
+            exclude_scripts=exclude_scripts,
             count=plan["original_content_count"],
             language=req.source_locale,
         )

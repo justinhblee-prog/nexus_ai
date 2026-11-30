@@ -138,6 +138,32 @@ class LocalOllamaTranslationTests(unittest.TestCase):
             )
 
 
+    def test_generation_rejects_script_matching_recent_workspace_content(self):
+        http = Mock()
+        response = Mock()
+        previous_script = (
+            "A practical explanation of how people build reliable digital habits, "
+            "notice misleading patterns, and make more deliberate everyday choices. "
+        ) * 3
+        response.json.return_value = {
+            "message": {"content": json.dumps({
+                "items": [
+                    {"topic": "A fresh and distinct topic angle", "title": "A new title angle", "script": previous_script[:650]},
+                ]
+            })}
+        }
+        http.return_value = response
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
+            generate_short_content_batch(
+                trend_seeds=[{"topic": "current technology signal"}],
+                exclude_scripts=[previous_script],
+                count=1,
+                env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+                http_request=http,
+            )
+        payload = json.loads(http.call_args.kwargs["json"]["messages"][1]["content"])
+        self.assertEqual(payload["excluded_scripts"], [previous_script[:1000].strip()])
+
     def test_generation_rejects_duplicate_scripts_with_distinct_topics(self):
         http = Mock()
         response = Mock()

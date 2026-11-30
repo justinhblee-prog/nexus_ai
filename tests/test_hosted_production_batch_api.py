@@ -260,7 +260,10 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             [{"role": "owner"}],
             [],
             self.channel_rows(),
-            [],
+            [{
+                "topic": "Previously published topic",
+                "script": "A previous workspace script with distinct content " * 5,
+            }],
         ]
         generated = [
             {"topic": f"Original generated angle {index}", "title": f"Unique title {index}", "script": "S" * 220}
@@ -290,6 +293,11 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         generator.assert_called_once()
         self.assertEqual(generator.call_args.kwargs["count"], 21)
         self.assertEqual(generator.call_args.kwargs["language"], "ko-KR")
+        self.assertEqual(generator.call_args.kwargs["exclude_topics"], ["Previously published topic"])
+        self.assertEqual(
+            generator.call_args.kwargs["exclude_scripts"],
+            ["A previous workspace script with distinct content " * 5],
+        )
         enqueue.assert_called_once()
         batch_req = enqueue.call_args.args[1]
         self.assertEqual(len(batch_req.jobs), 21)
