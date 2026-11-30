@@ -556,6 +556,16 @@ class SupabaseAdminClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.reserve_tiktok_inbox_init("22222222-2222-4222-8222-222222222222", "short", "11111111-1111-4111-8111-111111111111", "tiktok-inbox-v1", "a" * 64)
         with self.assertRaises(ValueError):
+            client.reserve_tiktok_inbox_init(
+                "22222222-2222-4222-8222-222222222222", "variant-delivery-key-0001",
+                "11111111-1111-4111-8111-111111111111", "wrong-version", "a" * 64,
+            )
+        with self.assertRaises(ValueError):
+            client.reserve_tiktok_inbox_init(
+                "22222222-2222-4222-8222-222222222222", "variant-delivery-key-0001",
+                "11111111-1111-4111-8111-111111111111", "tiktok-inbox-v1", "not-a-digest",
+            )
+        with self.assertRaises(ValueError):
             client.record_tiktok_inbox_status(
                 "33333333-3333-4333-8333-333333333333", "PUBLIC_POST"
             )
