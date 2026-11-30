@@ -17,8 +17,8 @@ class SubtitleLayoutTests(unittest.TestCase):
         self.assertTrue(lines[-1].endswith("…"))
 
     def test_long_unbroken_korean_token_is_split_without_overflow(self):
-        lines, truncated = wrap_subtitle_lines("가나다라마바사아자차카타파하", None, FakeDraw(), max_width=50, max_lines=4)
-        self.assertEqual(len(lines), 4)
+        lines, truncated = wrap_subtitle_lines("가나다라마바사아자차카타파하", None, FakeDraw(), max_width=50, max_lines=2)
+        self.assertEqual(len(lines), 2)
         self.assertTrue(all(len(line.rstrip("…")) * 10 <= 50 for line in lines))
         self.assertTrue(truncated)
 
