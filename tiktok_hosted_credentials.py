@@ -56,7 +56,18 @@ def resolve_tiktok_inbox_access_token(
             provider=encryption_provider,
         )
         kwargs = {"http_post": http_post} if http_post is not None else {}
-        token_data = oauth_config.refresh_access_token(refresh_token, **kwargs)
+        try:
+            token_data = oauth_config.refresh_access_token(refresh_token, **kwargs)
+        except Exception as refresh_error:
+            try:
+                admin.update_connection(
+                    str(connection_id), workspace_id, {"status": "reauth_required"}
+                )
+            except Exception:
+                pass
+            raise TikTokHostedCredentialError(
+                "TikTok refresh outcome is uncertain; reauthorization is required"
+            ) from refresh_error
         access_token = token_data.get("access_token")
         if not isinstance(access_token, str) or not access_token.strip():
             raise TikTokHostedCredentialError("TikTok did not return an access token")
