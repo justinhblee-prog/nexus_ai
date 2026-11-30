@@ -161,6 +161,48 @@ class ApiReviewGuardTests(unittest.TestCase):
             db.close()
         self.assertEqual(json.loads(saved["qa_json"]), qa)
 
+    def test_final_upload_qa_refresh_preserves_source_and_factuality_review_evidence(self):
+        os.makedirs("output", exist_ok=True)
+        video_path = os.path.join("output", "source-review.mp4")
+        payload = b"source-review-media" * 128
+        with open(video_path, "wb") as handle:
+            handle.write(payload)
+        source = {
+            "source_id": "source-review-1",
+            "title": "Official source",
+            "url": "https://example.test/source",
+            "retrieved_at": "2026-12-01T12:00:00Z",
+            "excerpt": "An official source excerpt retained for human factuality review.",
+        }
+        factuality = self.api.build_claim_evidence_ledger(["A claim awaiting human review."], sources=[source])
+        prior_qa = {"ok": True, "factuality_review": factuality, "source_context": source}
+        db = self.api.get_db()
+        try:
+            db.execute(
+                "UPDATE pipeline_jobs SET video_path=?, qa_json=?, source_context_json=? WHERE id=1",
+                (video_path, json.dumps(prior_qa), json.dumps(source)),
+            )
+            db.commit()
+        finally:
+            db.close()
+        fresh_qa = {
+            "ok": True, "checks": {}, "errors": [], "warnings": [],
+            "metadata": {"sha256": __import__("hashlib").sha256(payload).hexdigest()},
+        }
+        with patch.object(self.api, "validate_video", return_value=fresh_qa), \
+             patch.object(self.api.yt_uploader, "upload_to_youtube", return_value=(True, "private upload"), create=True):
+            result = self.api.approve_job(1)
+        self.assertTrue(result["ok"])
+        db = self.api.get_db()
+        try:
+            saved = db.execute("SELECT qa_json, source_context_json FROM pipeline_jobs WHERE id=1").fetchone()
+        finally:
+            db.close()
+        saved_qa = json.loads(saved["qa_json"])
+        self.assertEqual(saved_qa["factuality_review"], factuality)
+        self.assertEqual(saved_qa["source_context"]["source_id"], "source-review-1")
+        self.assertEqual(json.loads(saved["source_context_json"])["source_id"], "source-review-1")
+
     def test_radar_interval_validates_bounds_and_reports_minutes(self):
         previous = self.api.RADAR_INTERVAL_SEC
         try:
