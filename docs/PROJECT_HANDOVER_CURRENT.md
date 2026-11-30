@@ -1,5 +1,34 @@
 ## Latest authoritative handover — 2026-11-30
 
+This block supersedes older source-head, CI and migration-count snapshots below.
+
+### Source and validation
+- Active PR #11 is **Draft / Open / Unmerged**, current head `9ed88ede42c7392cff1ae404f4adb3eb22b08d67`, base `integration/nexus-full-stack-20261127`.
+- Exact-head UI/runtime [#46362756162](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46362756162), Shorts runtime [#46362756215](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46362756215), and isolated Supabase [#46362756185](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46362756185) are all **SUCCESS**.
+- UI/runtime validation includes browser syntax, regression tests, the safe 30-output dry-run, Playwright preview interactions, production Docker image and real MP4 render. Shorts runtime validates Python/local setup plus Docker/MP4. Supabase CI replays all repository migrations from an empty isolated database and checks PKCE concurrency, tenant RLS, platform-variant RPC/RLS, scheduled-upload recovery, privileged ACL and DB lint.
+- The Vercel status is rate-limited for 24 hours. No current-head Preview is confirmed; do not upgrade or use Production deployment.
+
+### Live database boundary
+- Repository: **42 migrations**. Read-only live Supabase inventory: **27 applied**, latest `20261129050137`; **15 remain unapplied**. The isolated CI database is disposable and is not the live project. No live migration has been applied in this work.
+- Preserve the existing approval gate for live migrations, legacy PKCE cleanup, privileged ACL changes and Auth changes.
+
+### Product readiness — do not overstate
+- TikTok Creator Inbox: consent-bound, owner/admin-triggered synchronous `video.upload` transfer is implemented. It is not a scheduled/worker publisher. App approval, creator scope consent, verified URL configuration and provider E2E remain external gates; Direct Post is disabled.
+- YouTube private-upload and schedule foundations exist; hosted workers remain disabled and live private test upload is unverified.
+- Instagram, Facebook and LinkedIn are not ready as connected publishing integrations.
+- 30 outputs/day is a target, not a proven throughput guarantee. CI dry-run does not substitute for the Windows GPU/Ollama benchmark. Five editorial profiles are not five active integrations.
+
+### Required acceptance gates
+1. Run the isolated Docker/Ollama/NVIDIA 30-output benchmark on the user's Windows host; retain JSON and rendered artifacts, success count, elapsed time, outputs/hour, median/p95 render time and failure details.
+2. Verify local API/Ollama connectivity, CORS, GPU detection and CPU fallback without enabling hosted workers.
+3. After TikTok app approval and verified Preview configuration, perform a creator-consented Inbox test and reconcile provider status.
+4. Complete authenticated hosted workspace preferences, discovery ingestion, render/QA/review and private-upload acceptance under their respective approval gates.
+5. Keep PRs Draft/Open/Unmerged; no main writes, Production deploys, paid upgrades, live DB mutations, worker activation or provider publishing without explicit approval.
+
+---
+
+## Latest authoritative handover — 2026-11-30
+
 This block supersedes the older source-head and CI snapshots below.
 
 ### Source and validation

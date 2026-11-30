@@ -1,3 +1,23 @@
+## Authoritative reconciliation — 2026-11-30 (exact PR-head validation)
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; branch: `feat/nexus-user-onboarding-web-oauth-20261127`; PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11) remains **Draft / Open / Unmerged**; base: `integration/nexus-full-stack-20261127`.
+- Exact current PR head: `9ed88ede42c7392cff1ae404f4adb3eb22b08d67`. The head is documentation-only; the application, migration and test source it contains was checked by all three workflows below on this exact SHA.
+- Exact-head workflows — all **completed / success**:
+  - [NEXUS UI and runtime validation #46362756162](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46362756162): browser JavaScript, regression suite, safe 30-output benchmark dry-run, Playwright preview interactions, production Docker image build and real MP4 render/inspection.
+  - [Shorts runtime checks #46362756215](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46362756215): Python/runtime checks, local setup validation, Docker production image build and real MP4 render/inspection.
+  - [Supabase local migration validation #46362756185](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46362756185): all repository migrations replayed from an empty isolated PostgreSQL database; PKCE one-time consume concurrency, workspace RLS isolation, platform-variant RPC/RLS, scheduled-upload claim/recovery, privileged ACL validation and database lint.
+- Current repository contains **42 migration files**. Read-only live Supabase migration inventory for project `lmdhgqfqvfyymfrovaty` contains **27 applied versions**, latest `20261129050137`; therefore **15 repository migrations remain unapplied live**. The isolated CI replay does not apply them to the hosted project. Do not apply them without explicit approval.
+- GitHub's current combined Vercel status on this head is **failure: deployment rate limited; retry in 24 hours**. No Preview deployment for this head is confirmed. Do not buy quota, upgrade, or deploy to Production.
+- TikTok Creator Inbox is implemented as an owner/admin-triggered, per-transfer consent-bound synchronous `video.upload` flow: approved variant/destination revalidation, provider-bound encrypted credential refresh, verified-prefix signed media URL, durable idempotency and uncertain-outcome quarantine, delivery history and user-triggered status reconciliation. It is **not** a background render worker, queue dispatcher or scheduled publisher. TikTok app approval, creator `video.upload` authorization, verified Preview URL configuration and real provider E2E remain external gates. Direct Post/`video.publish` remains disabled.
+- YouTube private-upload foundation and scheduled-upload code exist, but hosted workers remain disabled and no real private test upload is verified. Instagram/Facebook/LinkedIn provider adapters and approvals remain incomplete. Editorial profiles do not equal live platform integrations.
+- The 30-output planner and CI dry-run do not prove sustained daily production. Windows Docker/FFmpeg/Ollama/NVIDIA execution, GPU detection/CPU fallback, actual 30-output benchmark and backup/restore remain unverified on the user's host.
+- Existing Google OAuth consent/account authentication is complete; do not request it again absent a real reauthorization error.
+- No live Supabase migration/data/ACL mutation, hosted worker activation, provider upload/public post, account deletion, paid upgrade, Production deployment, PR merge, main-branch write, force-push or history rewrite occurred in this reconciliation.
+
+---
+
+# NEXUS STUDIO PRO — Build Status
+
 ## Authoritative latest PR-head reconciliation — 2026-11-30
 
 - Repository: `justinhblee-prog/nexus_ai`; branch: `feat/nexus-user-onboarding-web-oauth-20261127`; PR #11 remains **Draft / Open / Unmerged**.
