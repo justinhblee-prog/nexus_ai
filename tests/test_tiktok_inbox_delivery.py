@@ -36,6 +36,9 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
             granted_scopes=["video.upload"],
             video_url="https://media.example.test/nexus/clip.mp4",
             verified_url_prefix="https://media.example.test/nexus/",
+            consent_user_id="11111111-1111-4111-8111-111111111111",
+            consent_version="tiktok-inbox-v1",
+            content_sha256="a".repeat(64),
             http_post=post,
         )
         self.assertEqual(result["status"], "upload_initiated")
@@ -102,6 +105,9 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
                 granted_scopes=["video.upload"],
                 video_url="https://media.example.test/nexus/clip.mp4",
                 verified_url_prefix="https://media.example.test/nexus/",
+                consent_user_id="11111111-1111-4111-8111-111111111111",
+                consent_version="tiktok-inbox-v1",
+                content_sha256="a".repeat(64),
                 http_post=post,
             )
         self.admin.mark_tiktok_inbox_init_unknown.assert_called_once()
