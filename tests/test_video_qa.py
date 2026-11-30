@@ -119,6 +119,25 @@ class VideoQATests(unittest.TestCase):
         self.assertIn("audio_mean_volume_too_low", result["warnings"])
         self.assertIn("audio_peak_clipping_risk", result["warnings"])
 
+
+    def test_signal_analysis_reports_luminance_and_flags_extreme_exposure(self):
+        log = """lavfi.signalstats.YAVG=8.0
+lavfi.signalstats.YAVG=10.0
+mean_volume: -20.0 dB
+max_volume: -3.0 dB
+"""
+        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stderr=log)):
+            result = analyze_media_signals(self.path, 20, ffmpeg_bin="ffmpeg")
+        self.assertEqual(result["metrics"]["sampled_frame_count"], 2)
+        self.assertEqual(result["metrics"]["mean_frame_luminance"], 9.0)
+        self.assertIn("overall_picture_very_dark_review_exposure", result["warnings"])
+
+    def test_signal_analysis_flags_extreme_brightness(self):
+        log = "lavfi.signalstats.YAVG=245.0\\nmean_volume: -20.0 dB\\nmax_volume: -3.0 dB"
+        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stderr=log)):
+            result = analyze_media_signals(self.path, 20, ffmpeg_bin="ffmpeg")
+        self.assertIn("overall_picture_very_bright_review_exposure", result["warnings"])
+
     def test_signal_analysis_is_advisory_when_ffmpeg_is_missing(self):
         with patch("video_qa.subprocess.run", side_effect=FileNotFoundError):
             result = analyze_media_signals(self.path, 20, ffmpeg_bin="missing-ffmpeg")
