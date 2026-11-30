@@ -92,6 +92,7 @@ class VideoQATests(unittest.TestCase):
         self.assertTrue(result["available"])
         self.assertIn("prolonged_black_frames_detected", result["warnings"])
         self.assertIn("prolonged_audio_silence_detected", result["warnings"])
+        self.assertIn("long_single_audio_silence_review_pacing", result["warnings"])
         self.assertTrue({"audio_signal_is_silent", "audio_mean_volume_too_low"} & set(result["warnings"]))
 
     def test_signal_analysis_reports_black_freeze_silence_and_silent_audio(self):
@@ -105,6 +106,7 @@ class VideoQATests(unittest.TestCase):
             result = analyze_media_signals(self.path, 20, ffmpeg_bin="ffmpeg")
         self.assertTrue(result["available"])
         self.assertEqual(result["metrics"]["longest_black_seconds"], 8.2)
+        self.assertEqual(result["metrics"]["longest_silence_seconds"], 12.5)
         self.assertIn("prolonged_black_frames_detected", result["warnings"])
         self.assertIn("prolonged_frozen_frames_detected", result["warnings"])
         self.assertIn("prolonged_audio_silence_detected", result["warnings"])
