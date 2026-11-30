@@ -14,6 +14,7 @@ on:
       - "tests/test_video_qa.py"
       - "scripts/benchmark-render-throughput.py"
       - "tests/test_engine_benchmark.py"
+      - "docs/ENGINE_30_OUTPUT_BENCHMARK.md"
       - ".github/workflows/engine-validation.yml"
   workflow_dispatch:
 
