@@ -61,6 +61,33 @@ def _percentile(values, percentile):
     return round(ordered[index], 3)
 
 
+def _create_artifact_directory(path):
+    """Create a new output directory without reusing or overwriting prior runs."""
+    output_root = Path(path).resolve()
+    output_root.mkdir(parents=True, exist_ok=False)
+    return output_root
+
+
+def _reserve_report_file(path):
+    """Reserve a report path exclusively before expensive model/render work starts."""
+    if not path:
+        return None
+    handle = Path(path).open("x", encoding="utf-8")
+    handle.write(json.dumps({"status": "in_progress"}, ensure_ascii=False) + "\\n")
+    handle.flush()
+    return handle
+
+
+def _write_reserved_report(handle, result):
+    if handle is None:
+        return
+    handle.seek(0)
+    handle.truncate()
+    handle.write(json.dumps(result, ensure_ascii=False, indent=2))
+    handle.flush()
+    handle.close()
+
+
 def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
                   keep_artifacts=False, artifact_dir=None, report_path=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -70,6 +97,9 @@ def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
     from video_qa import validate_video
 
     plan = plan_bundle["plan"]
+    # Claim the report path before calling Ollama or rendering so a repeated run
+    # cannot silently replace evidence from an earlier benchmark.
+    report_handle = _reserve_report_file(report_path)
     seeds = [
         {"topic": "기술 변화와 일상", "region": "KR", "ai_reason": "일상에서 체감하는 기술 변화"},
         {"topic": "창작과 생산성", "region": "KR", "ai_reason": "창작자의 새로운 작업 방식"},
@@ -86,13 +116,12 @@ def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
 
     temp = None
     if artifact_dir:
-        output_root = Path(artifact_dir).resolve()
-        output_root.mkdir(parents=True, exist_ok=True)
+        # The caller must supply a new directory. Reusing an existing path could
+        # overwrite MP4s from a previous acceptance run.
+        output_root = _create_artifact_directory(artifact_dir)
     elif keep_artifacts:
-        run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
-        output_root = Path("output/nexus-daily-benchmark") / run_id
-        output_root = output_root.resolve()
-        output_root.mkdir(parents=True, exist_ok=True)
+        run_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+        output_root = _create_artifact_directory(Path("output/nexus-daily-benchmark") / run_id)
     else:
         temp = tempfile.TemporaryDirectory(prefix="nexus-daily-benchmark-")
         output_root = Path(temp.name)
@@ -171,8 +200,7 @@ def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
         "publishing_performed": False,
         "queue_mutations_performed": False,
     }
-    if report_path:
-        Path(report_path).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    _write_reserved_report(report_handle, result)
     if temp:
         temp.cleanup()
     return result
