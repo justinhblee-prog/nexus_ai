@@ -70,3 +70,26 @@ Only levels 1–2 can be completed by hosted CI. Levels 3–4 require the user's
 - No paid APIs or infrastructure without prior approval.
 - No live database mutation, hosted worker activation, account upload, or public post as part of CI.
 - Keep all PRs Draft/Open/Unmerged until reviewed; no main write, Production deployment, force-push, or history rewrite.
+
+## Local 13+17 content-batch runner
+
+scripts/run-content-batch.py adds an opt-in end-to-end local acceptance runner:
+- 13 independently generated original masters from distinct topic seeds.
+- 17 Ollama-generated platform adaptations, round-robin across YouTube Shorts, TikTok, Instagram Reels, Facebook Reels, and LinkedIn.
+- Sequential generation/rendering to avoid uncontrolled VRAM and memory contention.
+- Per-item local Ollama/adaptation, render+TTS, and ffprobe QA timings; per-item errors and a diagnostic report are recorded.
+- The runner requires Ollama on localhost and rejects paid OpenAI/image API flags.
+- Existing Edge TTS/gTTS adapters send script text to external services. Execution therefore requires the explicit --allow-cloud-tts acknowledgement. This is not local-only TTS.
+- No upload, public publishing, or provider API action is performed.
+
+Dry-run:
+```powershell
+python .\scripts\run-content-batch.py
+```
+
+Execute the real local 30-output batch after confirming the TTS disclosure:
+```powershell
+python .\scripts\run-content-batch.py --execute --allow-cloud-tts
+```
+
+The report is written to output/content-batch-30/content-batch-report.json. A successful batch requires all 30 outputs to render and pass video_qa.validate_video. This runner measures real content generation, platform adaptation, TTS/rendering, and media QA, but does not certify editorial accuracy or provider-specific upload readiness. Human review remains required.
