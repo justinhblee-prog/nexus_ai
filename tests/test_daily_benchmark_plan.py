@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from scripts.benchmark_nexus_daily_batch import (
+    _completion_status,
     _create_artifact_directory,
     _mark_reserved_report_failed,
     _reserve_report_file,
@@ -74,6 +75,11 @@ class DailyBenchmarkPlanTests(unittest.TestCase):
             self.assertFalse(payload["publishing_performed"])
             self.assertFalse(payload["queue_mutations_performed"])
             self.assertTrue(handle.closed)
+
+    def test_benchmark_completion_status_distinguishes_success_partial_and_failure(self):
+        self.assertEqual(_completion_status(30, 30), "success")
+        self.assertEqual(_completion_status(12, 30), "partial")
+        self.assertEqual(_completion_status(0, 30), "failed")
 
 
 if __name__ == "__main__":
