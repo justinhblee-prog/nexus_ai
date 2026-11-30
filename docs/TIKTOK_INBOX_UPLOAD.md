@@ -51,3 +51,12 @@ The migration is repository-only and has not been applied to live Supabase. The 
 - Status reconciliation reserves the per-account poll budget before calling TikTok and persists the normalized provider status, including `PROCESSING_DOWNLOAD`.
 
 This is a tested orchestration primitive, **not a live worker integration**. It intentionally does not resolve or refresh OAuth credentials, create signed media URLs, infer creator consent, or claim creator approval. The hosted worker and approval UI remain disconnected until those controls are implemented and reviewed. Do not enable the feature or apply the migration to live Supabase.
+
+
+## Provider-bound OAuth credential storage
+
+Refresh-token encryption now authenticates the provider identity as AES-GCM associated data. The credential ledger stores that encryption context explicitly and the server-only read RPC returns it with the ciphertext. New TikTok credentials are encrypted and persisted with the `tiktok` context; YouTube remains `youtube`.
+
+For backward compatibility, existing credential rows receive the historical `youtube` context because the previous token-vault implementation used that AAD for all providers. On the next successful TikTok refresh/disconnect or account-deletion rotation, the token is re-encrypted and persisted with the correct `tiktok` context. This avoids making already-connected legacy accounts undecryptable while ensuring newly rotated credentials are provider-bound.
+
+The new credential RPC verifies that the requested provider matches the connection's provider and remains service-role-only. This migration is repository-only pending isolated CI validation; do not apply it to live Supabase without separate approval.
