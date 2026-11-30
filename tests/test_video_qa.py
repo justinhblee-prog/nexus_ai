@@ -1,5 +1,7 @@
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from types import SimpleNamespace
@@ -63,6 +65,29 @@ class VideoQATests(unittest.TestCase):
         self.assertEqual(probe.call_count, 1)
         self.assertIn("mobile_compatible_pixel_format", result["errors"])
         self.assertIn("audio_sample_rate_compatible", result["errors"])
+
+    def test_ffmpeg_integration_detects_black_static_and_silent_media(self):
+        try:
+            import imageio_ffmpeg
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        except (ImportError, OSError, RuntimeError):
+            self.skipTest("imageio-ffmpeg binary is unavailable")
+        if not os.path.isfile(ffmpeg):
+            self.skipTest("imageio-ffmpeg binary is unavailable")
+        output = os.path.join(self.temp.name, "signal-fixture.mp4")
+        command = [
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=black:s=320x568:r=10:d=8",
+            "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+            "-t", "8", "-shortest", "-c:v", "mpeg4", "-q:v", "5",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", output,
+        ]
+        subprocess.run(command, check=True, capture_output=True, timeout=30)
+        result = analyze_media_signals(output, 8, ffmpeg_bin=ffmpeg, timeout=30)
+        self.assertTrue(result["available"])
+        self.assertIn("prolonged_black_frames_detected", result["warnings"])
+        self.assertIn("prolonged_audio_silence_detected", result["warnings"])
+        self.assertIn("audio_signal_is_silent", result["warnings"])
 
     def test_signal_analysis_reports_black_freeze_silence_and_silent_audio(self):
         log = """black_duration:8.2
