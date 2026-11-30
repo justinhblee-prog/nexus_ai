@@ -22,7 +22,7 @@ PLATFORM_DEFINITIONS = (
     {
         "id": "tiktok",
         "label": "TikTok",
-        "detail": "계정 연결을 지원합니다. 실제 게시에는 video.publish 권한 승인과 TikTok 앱 심사가 추가로 필요합니다.",
+        "detail": "계정 연결을 지원합니다. 크리에이터 받은편지함 업로드에는 video.upload 권한과 Content Posting API 앱 승인이 필요하며, Direct Post(video.publish)는 별도 심사·구현이 필요하고 현재 비활성화되어 있습니다.",
         "capabilities": ["account_connect", "profile"],
         "adapter_ready": True,
         "publish_adapter_ready": False,
