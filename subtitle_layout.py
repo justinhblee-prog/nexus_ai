@@ -1,40 +1,50 @@
 """Pixel-aware subtitle wrapping and vertical safe-area geometry for 9:16 Shorts."""
 
 
-def wrap_subtitle_lines(text, font, draw, max_width=840, max_lines=4):
-    """Wrap text using rendered glyph widths; return lines and truncation status."""
+def wrap_subtitle_lines(text, font, draw, max_width=840, max_lines=6):
+    """Wrap rendered glyphs to a pixel width and report visible-text truncation."""
     words = str(text or "").split()
     if not words:
         return [], False
     lines = []
     current = ""
-    for word in words:
+    remaining = list(words)
+    while remaining and len(lines) < max_lines:
+        word = remaining.pop(0)
         candidate = f"{current} {word}".strip()
-        width = draw.textbbox((0, 0), candidate, font=font)[2]
-        if width <= max_width:
+        if draw.textbbox((0, 0), candidate, font=font)[2] <= max_width:
             current = candidate
             continue
         if current:
             lines.append(current)
-            current = word
-        else:
-            # Split long unbroken Korean/Unicode tokens by rendered pixel width.
-            chunk = ""
+            current = ""
+        # Split long unbroken tokens without exceeding the pixel width.
+        while word and len(lines) < max_lines:
+            prefix = ""
+            consumed = 0
             for char in word:
-                candidate = chunk + char
-                if chunk and draw.textbbox((0, 0), candidate, font=font)[2] > max_width:
-                    lines.append(chunk)
-                    chunk = char
-                else:
-                    chunk = candidate
-            current = chunk
-        if len(lines) >= max_lines:
+                candidate = prefix + char
+                if prefix and draw.textbbox((0, 0), candidate, font=font)[2] > max_width:
+                    break
+                if not prefix and draw.textbbox((0, 0), candidate, font=font)[2] > max_width:
+                    consumed = 1
+                    break
+                prefix = candidate
+                consumed += 1
+            if not prefix and consumed:
+                prefix, word = word[:1], word[1:]
+            else:
+                word = word[consumed:]
+            if word:
+                lines.append(prefix)
+            else:
+                current = prefix
+        if word:
+            remaining.insert(0, word)
             break
     if current and len(lines) < max_lines:
         lines.append(current)
-    truncated = len(lines) >= max_lines and (
-        len(words) > 0 and " ".join(lines) != " ".join(words)
-    )
+    truncated = bool(remaining)
     if truncated and lines:
         last = lines[-1]
         while last and draw.textbbox((0, 0), last + "…", font=font)[2] > max_width:
