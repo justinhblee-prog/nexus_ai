@@ -1,7 +1,6 @@
 import json
 import unittest
-from io import BytesIO
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from script_generation import generate_local_script
 
@@ -13,9 +12,7 @@ class LocalScriptGenerationTests(unittest.TestCase):
             "image_prompt": "반도체 칩의 추상적 배경",
             "sentences": ["첫 문장입니다.", "둘째 문장입니다.", "셋째 문장입니다.", "넷째 문장입니다."],
         }
-        response = Mock()
-        response.__enter__ = Mock(return_value=response)
-        response.__exit__ = Mock(return_value=False)
+        response = MagicMock()
         response.read.return_value = json.dumps(
             {"message": {"content": json.dumps(generated, ensure_ascii=False)}},
             ensure_ascii=False,
