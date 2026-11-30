@@ -43,9 +43,9 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=90):
         return result
 
     log = getattr(probe, "stderr", "") or ""
-    black_durations = [float(value) for value in re.findall(r"black_duration:\\s*([0-9.]+)", log)]
-    freeze_durations = [float(value) for value in re.findall(r"freeze_duration:\\s*([0-9.]+)", log)]
-    silence_durations = [float(value) for value in re.findall(r"silence_duration:\\s*([0-9.]+)", log)]
+    black_durations = [float(value) for value in re.findall(r"black_duration:\s*([0-9.]+)", log)]
+    freeze_durations = [float(value) for value in re.findall(r"freeze_duration:\s*([0-9.]+)", log)]
+    silence_durations = [float(value) for value in re.findall(r"silence_duration:\s*([0-9.]+)", log)]
     mean_match = re.search(r"mean_volume:\s*(-?inf|-?[0-9.]+)\s*dB", log, re.IGNORECASE)
     max_match = re.search(r"max_volume:\s*(-?inf|-?[0-9.]+)\s*dB", log, re.IGNORECASE)
     mean_volume = mean_match.group(1) if mean_match else None
