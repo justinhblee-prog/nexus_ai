@@ -89,6 +89,7 @@ def fetch_inbox_upload_status(
     access_token: str,
     publish_id: str,
     *,
+    granted_scopes,
     http_post=requests.post,
 ) -> dict:
     """Fetch TikTok creator-inbox upload status without implying public publication."""
@@ -96,6 +97,8 @@ def fetch_inbox_upload_status(
         raise TikTokPublishError("TikTok access token is required")
     if not isinstance(publish_id, str) or not publish_id.strip() or len(publish_id.strip()) > 64:
         raise TikTokPublishError("TikTok publish_id is invalid")
+    if not _has_video_upload_scope(granted_scopes):
+        raise TikTokPublishError("TikTok video.upload scope is not granted")
     try:
         response = http_post(
             TIKTOK_STATUS_FETCH_URL,
