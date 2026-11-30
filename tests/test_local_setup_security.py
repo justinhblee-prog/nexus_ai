@@ -30,7 +30,7 @@ class LocalSetupSecurityTests(unittest.TestCase):
             'if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or (Test-PlaceholderSecret',
             script,
         )
-        self.assertIn('$Lines[$Index] = "NEXUS_API_PASSWORD=$Password"', script)
+        self.assertIn('Set-EnvSetting "NEXUS_API_PASSWORD" $Password', script)
         self.assertIn("Read-Host", script)
         self.assertIn("ZeroFreeBSTR", script)
 
@@ -41,11 +41,11 @@ class LocalSetupSecurityTests(unittest.TestCase):
             script,
         )
         self.assertIn("secrets.token_urlsafe(48)", script)
-        self.assertIn('$Lines[$Index] = "NEXUS_SESSION_SECRET=$Secret"', script)
+        self.assertIn('Set-EnvSetting "NEXUS_SESSION_SECRET" $Secret', script)
 
     def test_setup_keeps_authentication_enabled_by_default_and_rejects_opt_out(self):
         script = SETUP_SCRIPT.read_text(encoding="utf-8")
-        self.assertIn("NEXUS_AUTH_ENABLED=true", script)
+        self.assertIn('Set-EnvSetting "NEXUS_AUTH_ENABLED" "true"', script)
         self.assertIn("NEXUS_AUTH_ENABLED=false", script)
         self.assertIn("NEXUS_AUTH_ENABLED=true", ENV_EXAMPLE.read_text(encoding="utf-8"))
 
