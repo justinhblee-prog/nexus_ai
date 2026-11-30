@@ -23,7 +23,7 @@ def analyze_script_editorial(title, sentences):
     last = safe_sentences[-1] if safe_sentences else ""
     hook_types = [name for name, pattern in _HOOK_PATTERNS if pattern.search(first)]
     lengths = [len(value) for value in safe_sentences]
-    normalized_sentences = [re.sub(r"[^\\w가-힣]", "", value.casefold()) for value in safe_sentences]
+    normalized_sentences = [re.sub(r"[^\w가-힣]", "", value.casefold()) for value in safe_sentences]
     seen_sentences = set()
     repeated_indices = []
     for index, value in enumerate(normalized_sentences, start=1):
