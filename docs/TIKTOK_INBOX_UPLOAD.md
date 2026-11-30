@@ -91,3 +91,26 @@ Required operator settings before enabling the feature:
 - `NEXUS_TIKTOK_VERIFIED_MEDIA_URL_PREFIX=https://<project>.supabase.co/storage/v1/object/sign/nexus-shorts/` (must exactly match the Supabase project URL and the verified TikTok URL prefix)
 
 The UI and API remain fail-closed when either setting or the OAuth credentials are missing. The signed media URL is short-lived (maximum 15 minutes). No Direct Post, public publish endpoint, or automatic TikTok-app completion is implemented; the creator must finish in TikTok.
+
+
+## Status reconciliation API
+
+A workspace owner or admin can reconcile an already initiated transfer through:
+
+`POST /api/hosted/workspaces/{workspace_id}/tiktok/inbox-deliveries/{delivery_id}/reconcile`
+
+The API reads the private delivery ledger through the service-role-only
+`get_tiktok_inbox_delivery(uuid)` RPC, verifies the returned workspace matches
+the URL workspace, rechecks owner/admin membership and the connected TikTok
+`video.upload` grant, resolves a short-lived access token, reserves the provider
+status-poll budget, and persists the normalized provider status. It never
+publishes publicly. Transfers in `initializing` or `outcome_unknown` remain
+quarantined and are not blindly reinitialized; those require operator-side
+reconciliation because TikTok may have accepted the original request before a
+timeout.
+
+The private ledger table remains inaccessible to authenticated clients. The
+new lookup RPC is executable only by `service_role`. The route is covered by
+workspace isolation, role authorization, unknown-outcome quarantine, and
+status-persistence tests. This does not enable scheduled polling or production
+delivery by itself.
