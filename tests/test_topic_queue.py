@@ -1,4 +1,5 @@
 import importlib
+import json
 import os
 import sqlite3
 import sys
@@ -75,6 +76,48 @@ class DurableTopicQueueTests(unittest.TestCase):
         self.assertEqual(names.count("nexus-radar-scheduler"), 1)
         self.assertEqual(thread_factory.call_count, 4)
         self.assertTrue(all(call.return_value.start.called for call in thread_factory.call_args_list))
+
+    def test_source_context_is_validated_persisted_and_attached_to_review_evidence(self):
+        source = {
+            "source_id": "radar-001",
+            "title": "Verified source headline",
+            "url": "https://example.test/source",
+            "retrieved_at": "2026-12-01T12:00:00+09:00",
+            "excerpt": "This is a detailed source excerpt retained for human factuality review.",
+        }
+        self.api.enqueue_topic("Future Leak | source-backed topic", source="daily_radar", source_context=source)
+        item = self.api.claim_next_topic(lease_seconds=60)
+        self.assertEqual(json.loads(item["source_context_json"])["source_id"], "radar-001")
+        with patch.object(self.api.video_maker, "render_pro_short",
+                          return_value=("output/source.mp4", "Source title", "첫 번째 사실 문장입니다. 둘째 사실 문장입니다. 셋째 사실 문장입니다. 넷째 사실 문장입니다."), create=True) as render, \
+             patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}):
+            job_id = self.api.run_make_video(
+                "Future Leak", "persona", "source-backed topic",
+                queue_id=item["id"], lease_token=item["lease_token"],
+                source_context=json.loads(item["source_context_json"]),
+            )
+        self.assertEqual(render.call_args.kwargs["source_context"]["source_id"], "radar-001")
+        db = self.api.get_db()
+        try:
+            row = db.execute("SELECT qa_json, source_context_json FROM pipeline_jobs WHERE id=?", (job_id,)).fetchone()
+        finally:
+            db.close()
+        qa = json.loads(row["qa_json"])
+        self.assertEqual(json.loads(row["source_context_json"])["source_id"], "radar-001")
+        self.assertEqual(qa["source_context"]["url"], source["url"])
+        self.assertEqual(qa["factuality_review"]["unverified_claim_count"], 4)
+        self.assertFalse(qa["factuality_review"]["factuality_verified"])
+
+    def test_source_context_rejects_http_urls(self):
+        source = {
+            "source_id": "radar-002",
+            "title": "Unsafe source",
+            "url": "http://example.test/source",
+            "retrieved_at": "2026-12-01T12:00:00Z",
+            "excerpt": "This is a detailed source excerpt retained for human factuality review.",
+        }
+        with self.assertRaisesRegex(ValueError, "source_url_must_be_https"):
+            self.api.enqueue_topic("Future Leak | invalid source", source_context=source)
 
     def test_plain_topic_expands_to_channel_scoped_jobs(self):
         added = self.api.enqueue_topic("A test topic", source="test")
@@ -296,6 +339,7 @@ class DurableTopicQueueTests(unittest.TestCase):
         self.assertIn("lease_token", columns)
         self.assertIn("title_override", columns)
         self.assertIn("script_override", columns)
+        self.assertIn("source_context_json", columns)
         self.assertIn("target_job_id", columns)
 
     def test_existing_pipeline_schema_migrates_upload_metadata_columns(self):
@@ -319,6 +363,7 @@ class DurableTopicQueueTests(unittest.TestCase):
             db.close()
         self.assertIn("youtube_video_id", columns)
         self.assertIn("privacy_status", columns)
+        self.assertIn("source_context_json", columns)
 
     def test_concurrent_connections_cannot_claim_the_same_queue_item(self):
         self.api.enqueue_topic("Future Leak | one shared queue item", source="test")
