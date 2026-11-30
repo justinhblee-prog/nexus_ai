@@ -577,6 +577,19 @@ async function loadTikTokInboxVariants(){
      try{
       const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/variants/'+encodeURIComponent(variantId)+'/inbox-deliveries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent_confirmed:true,preview_sha256:preview.content_sha256,title:target.querySelector('[data-tiktok-title]').value.trim(),description:target.querySelector('[data-tiktok-description]').value,hashtags:target.querySelector('[data-tiktok-hashtags]').value.split(',').map(tag=>tag.trim().replace(/^#/,'')).filter(Boolean),idempotency_key:'nexus-'+crypto.randomUUID()})});
       status.textContent=result.reconciliation_required?'전달 결과 확인이 필요합니다. 중복 전송은 자동 재시도하지 않습니다.':'Creator Inbox 전달 요청 완료 · TikTok 앱에서 최종 게시를 직접 완료하세요.';
+      if(result.delivery_id){
+       const reconcile=document.createElement('button');
+       reconcile.type='button';reconcile.className='btn';reconcile.textContent='전달 상태 확인';
+       reconcile.addEventListener('click',async()=>{
+        reconcile.disabled=true;status.textContent='TikTok Creator Inbox 상태 확인 중…';
+        try{
+         const current=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/inbox-deliveries/'+encodeURIComponent(result.delivery_id)+'/reconcile',{method:'POST'});
+         status.textContent=current.reconciliation_required?'전달 결과가 불확실한 상태입니다. 자동 재전송하지 않으며 운영자 확인이 필요합니다.':(current.status==='SEND_TO_USER_INBOX'?'TikTok Creator Inbox에 전달되었습니다. TikTok 앱에서 최종 게시를 완료하세요.':'전달 상태 · '+(current.status||'확인 대기'));
+         if(current.status_persisted===false||current.status==='poll_deferred')reconcile.disabled=false;
+        }catch(error){status.textContent=error.message||'상태 확인 실패';reconcile.disabled=false}
+       });
+       status.after(reconcile);
+      }
       say('TikTok Creator Inbox 전달 요청을 처리했습니다.');
      }catch(error){status.textContent=error.message||'전달 요청 실패';send.disabled=false}
     };
