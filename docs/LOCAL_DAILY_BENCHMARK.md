@@ -28,7 +28,7 @@ docker compose run --rm --no-deps local-benchmark --execute --keep-artifacts --r
 
 The full run creates 30 platform-ready MP4s, including genuinely rewritten adaptations, and validates each output's codec, audio, duration, and platform dimensions. The `shorts-center` and `hosted-render-worker` Compose services request `gpus: all`; Docker Desktop must have WSL2/NVIDIA GPU support enabled. `NEXUS_VIDEO_ENCODER=auto` probes MoviePy's FFmpeg and falls back to CPU if NVENC is unavailable or cannot initialize. It records elapsed time, outputs/hour, median and p95 render time, failures, and per-platform counts.
 
-Benchmark output is non-destructive: `--artifact-dir` must name a new directory (an existing directory is rejected), and `--keep-artifacts` creates a unique run directory. The report path is also reserved with exclusive-create semantics before model/render work starts; an existing report is never overwritten. Choose a fresh report filename for each run.
+Benchmark output is non-destructive: `--artifact-dir` must name a new directory (an existing directory is rejected), and `--keep-artifacts` creates a unique run directory. The report path is also reserved with exclusive-create semantics before model/render work starts; an existing report is never overwritten. Choose a fresh report filename for each run. If Ollama setup/generation or output-directory initialization fails after reservation, the report is finalized as valid JSON with `status: failed`, a bounded error summary, and explicit no-publish/no-queue-mutation flags rather than being left indefinitely as `in_progress`.
 
 ## Safety and interpretation
 
