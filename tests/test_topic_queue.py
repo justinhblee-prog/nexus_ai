@@ -81,6 +81,8 @@ class DurableTopicQueueTests(unittest.TestCase):
         source = {
             "source_id": "radar-001",
             "title": "Verified source headline",
+            "source_name": "Daily Radar",
+            "published_at": "Tue, 01 Dec 2026 09:00:00 GMT",
             "url": "https://example.test/source",
             "retrieved_at": "2026-12-01T12:00:00+09:00",
             "excerpt": "This is a detailed source excerpt retained for human factuality review.",
@@ -105,6 +107,8 @@ class DurableTopicQueueTests(unittest.TestCase):
         qa = json.loads(row["qa_json"])
         self.assertEqual(json.loads(row["source_context_json"])["source_id"], "radar-001")
         self.assertEqual(qa["source_context"]["url"], source["url"])
+        self.assertEqual(qa["source_context"]["source_name"], "Daily Radar")
+        self.assertEqual(qa["source_context"]["published_at"], source["published_at"])
         self.assertEqual(qa["factuality_review"]["unverified_claim_count"], 4)
         self.assertFalse(qa["factuality_review"]["factuality_verified"])
 
