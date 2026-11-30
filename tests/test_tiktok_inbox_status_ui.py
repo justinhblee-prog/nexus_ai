@@ -11,6 +11,9 @@ class TikTokInboxWorkspaceUiTests(unittest.TestCase):
         self.assertIn("TikTok Creator Inbox에 전달되었습니다.", html)
         self.assertIn("TikTok 앱에서 최종 게시를 완료하세요.", html)
         self.assertIn("중복 전송은 자동 재시도하지 않습니다.", html)
+        self.assertIn("/tiktok/inbox-deliveries", html)
+        self.assertIn("최근 Creator Inbox 전달 내역", html)
+        self.assertIn("data-tiktok-history-refresh", html)
 
 
 if __name__ == "__main__":
