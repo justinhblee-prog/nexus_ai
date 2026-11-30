@@ -31,7 +31,7 @@ if auth_enabled():
         st.stop()
 
 # Reuse the FastAPI-owned durable queue; do not render inside Streamlit callbacks.
-from api_server import enqueue_topic, init_app_db, approve_job
+from api_server import enqueue_topic, init_app_db, approve_job, reconcile_upload, UploadReconciliationReq
 init_app_db()
 
 st.markdown("""
@@ -369,6 +369,49 @@ with t3:
                         st.caption("🟢 YouTube Analytics 읽기 전용 권한 연결됨")
                     if jb["stage"] == "업로드 상태 확인 필요":
                         st.warning("YouTube 업로드 요청 결과가 불확실합니다. YouTube Studio에서 생성 여부와 공개 범위를 직접 확인하기 전에는 재시도하지 마세요. 중복 업로드 방지를 위해 자동 재시도는 차단되어 있습니다.")
+                        st.link_button("YouTube Studio에서 업로드 확인", "https://studio.youtube.com", use_container_width=True)
+                        with st.expander("확인 결과 안전하게 기록하기"):
+                            st.caption("YouTube Studio에서 해당 채널의 콘텐츠 목록을 직접 확인한 뒤에만 기록하세요. 이 기능은 업로드를 실행하지 않습니다.")
+                            with st.form(f"upload-reconcile-{int(jb['id'])}"):
+                                reconciliation_outcome = st.selectbox(
+                                    "확인 결과", ["미생성 확인", "영상 생성 확인"],
+                                    key=f"upload-reconcile-outcome-{int(jb['id'])}",
+                                )
+                                reconciliation_video_id = ""
+                                reconciliation_privacy = "unknown"
+                                if reconciliation_outcome == "영상 생성 확인":
+                                    reconciliation_video_id = st.text_input(
+                                        "YouTube 영상 ID", key=f"upload-reconcile-id-{int(jb['id'])}",
+                                    ).strip()
+                                    reconciliation_privacy = st.selectbox(
+                                        "YouTube Studio에 표시된 공개 범위",
+                                        ["private", "public", "unlisted", "unknown"],
+                                        format_func=lambda value: {
+                                            "private": "비공개", "public": "공개",
+                                            "unlisted": "일부 공개", "unknown": "확인 불가",
+                                        }[value],
+                                        key=f"upload-reconcile-privacy-{int(jb['id'])}",
+                                    )
+                                owner_confirmed = st.checkbox(
+                                    "YouTube Studio에서 해당 영상과 공개 범위를 직접 확인했습니다.",
+                                    key=f"upload-reconcile-confirm-{int(jb['id'])}",
+                                )
+                                reconcile_submitted = st.form_submit_button(
+                                    "확인 결과 기록", use_container_width=True,
+                                )
+                            if reconcile_submitted:
+                                request = UploadReconciliationReq(
+                                    outcome="not_created" if reconciliation_outcome == "미생성 확인" else "created",
+                                    owner_confirmed=owner_confirmed,
+                                    video_id=reconciliation_video_id or None,
+                                    privacy_status=reconciliation_privacy,
+                                )
+                                try:
+                                    result = reconcile_upload(int(jb["id"]), request)
+                                    st.success(result.get("msg", "확인 결과가 기록되었습니다."))
+                                    st.rerun()
+                                except Exception as exc:
+                                    st.error(f"확인 결과를 기록하지 못했습니다: {exc}")
                     if st.button("✅ 최종 컨펌 승인 및 유튜브 비공개 업로드", type="primary", use_container_width=True,
                                  disabled=jb["stage"] != "최종컨펌 대기"):
                         if c1:
