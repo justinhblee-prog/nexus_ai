@@ -94,7 +94,7 @@ def fetch_inbox_upload_status(
     """Fetch TikTok creator-inbox upload status without implying public publication."""
     if not isinstance(access_token, str) or not access_token.strip():
         raise TikTokPublishError("TikTok access token is required")
-    if not isinstance(publish_id, str) or not publish_id.strip() or len(publish_id) > 256:
+    if not isinstance(publish_id, str) or not publish_id.strip() or len(publish_id.strip()) > 64:
         raise TikTokPublishError("TikTok publish_id is invalid")
     try:
         response = http_post(
@@ -110,6 +110,8 @@ def fetch_inbox_upload_status(
     except requests.RequestException as exc:
         raise TikTokPublishError("TikTok status fetch is temporarily unavailable") from exc
     data = _payload(response, "inbox status fetch").get("data") or {}
+    if not isinstance(data, dict):
+        raise TikTokPublishError("TikTok returned invalid inbox status data")
     status = str(data.get("status") or "").strip().upper()
     if status not in TIKTOK_INBOX_STATUSES:
         raise TikTokPublishError("TikTok returned an unknown inbox upload status")
