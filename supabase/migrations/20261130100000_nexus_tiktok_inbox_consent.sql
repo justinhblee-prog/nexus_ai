@@ -90,10 +90,10 @@ BEGIN
   FROM private.tiktok_inbox_deliveries
   WHERE connection_id = v_connection_id AND idempotency_key = p_idempotency_key;
   IF FOUND THEN
-    IF v_delivery.variant_id <> p_variant_id
-       OR v_delivery.content_sha256 <> p_content_sha256
-       OR v_delivery.consent_version <> p_consent_version
-       OR v_delivery.consented_by <> p_consent_user_id THEN
+    IF v_delivery.variant_id IS DISTINCT FROM p_variant_id
+       OR v_delivery.content_sha256 IS DISTINCT FROM p_content_sha256
+       OR v_delivery.consent_version IS DISTINCT FROM p_consent_version
+       OR v_delivery.consented_by IS DISTINCT FROM p_consent_user_id THEN
       RAISE EXCEPTION 'TikTok idempotency key was reused for different reviewed content'
         USING ERRCODE = '23505';
     END IF;
