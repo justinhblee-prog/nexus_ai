@@ -60,13 +60,22 @@ class ApiReviewGuardTests(unittest.TestCase):
         finally:
             db.close()
 
-    def test_review_jobs_have_persistent_qa_evidence_column(self):
+    def test_review_jobs_persist_media_qa_evidence(self):
+        qa = {
+            "ok": True, "checks": {"h264_video": True}, "errors": [],
+            "warnings": ["prolonged_audio_silence_detected"],
+            "signal_analysis": {"available": True, "metrics": {"total_silence_seconds": 12.0}},
+        }
+        with patch.object(self.api.video_maker, "render_pro_short",
+                          return_value=("output/review.mp4", "Review title", "Review script"), create=True), \\
+             patch.object(self.api, "validate_video", return_value=qa):
+            job_id = self.api.run_make_video("Future Leak", "전문가 톤", "검수 증거 저장 테스트")
         db = self.api.get_db()
         try:
-            columns = {row["name"] for row in db.execute("PRAGMA table_info(pipeline_jobs)")}
+            saved = db.execute("SELECT qa_json FROM pipeline_jobs WHERE id=?", (job_id,)).fetchone()
         finally:
             db.close()
-        self.assertIn("qa_json", columns)
+        self.assertEqual(json.loads(saved["qa_json"]), qa)
 
     def test_radar_interval_validates_bounds_and_reports_minutes(self):
         previous = self.api.RADAR_INTERVAL_SEC
