@@ -22,9 +22,9 @@ class LocalSetupSecurityTests(unittest.TestCase):
     def test_setup_rejects_placeholder_password_and_replaces_existing_env_line(self):
         script = SETUP_SCRIPT.read_text(encoding="utf-8")
         self.assertIn("function Test-PlaceholderSecret([string]$Value)", script)
-        self.assertRegex(
+        self.assertIn(
+            "replace[-_ ]with|change[-_ ]me|example|your[-_ ]|placeholder",
             script,
-            r"replace\[-_ \]with\|change\[-_ \]me\|example\|your\[-_ \]\|placeholder",
         )
         self.assertIn(
             'if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or (Test-PlaceholderSecret',
