@@ -189,7 +189,7 @@ def generate_short_content_batch(
 
     safe_excluded_scripts = []
     seen_scripts = set()
-    for value in (exclude_scripts or [])[:200]:
+    for value in (exclude_scripts or [])[:30]:
         script = " ".join(str(value or "").split())[:1000]
         normalized = script.casefold()
         if script and normalized not in seen_scripts:
