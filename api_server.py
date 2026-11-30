@@ -2633,6 +2633,49 @@ def hosted_tiktok_inbox_delivery(
 
 
 
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/tiktok/inbox-deliveries")
+def hosted_tiktok_inbox_delivery_history(workspace_id: str, request: Request):
+    """List recent TikTok creator-inbox transfer states for a workspace owner/admin."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        rows = SupabaseAdminRestClient().list_tiktok_inbox_deliveries(workspace_id)
+        return {
+            "items": [
+                {
+                    "delivery_id": row["delivery_id"],
+                    "variant_id": row["variant_id"],
+                    "status": row["state"],
+                    "provider_status": row.get("provider_status"),
+                    "failure_code": row.get("failure_code"),
+                    "created_at": row.get("created_at"),
+                    "updated_at": row.get("updated_at"),
+                    "reconciliation_required": row["state"] in {"initializing", "outcome_unknown"},
+                    "can_reconcile": row["state"] in {"upload_initiated", "pending"},
+                    "publicly_published": False,
+                }
+                for row in rows
+            ],
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (SupabaseAdminError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="TikTok delivery history is temporarily unavailable") from exc
+
+
 @app.post("/api/hosted/workspaces/{workspace_id}/tiktok/inbox-deliveries/{delivery_id}/reconcile")
 def hosted_tiktok_inbox_delivery_reconcile(
     workspace_id: str, delivery_id: UUID, request: Request
