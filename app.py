@@ -368,7 +368,7 @@ with t3:
                     else:
                         st.caption("🟢 YouTube Analytics 읽기 전용 권한 연결됨")
                     if jb["stage"] == "업로드 상태 확인 필요":
-                        st.warning("YouTube 업로드는 생성됐지만 Private 상태를 확인하지 못했습니다. 중복 업로드를 막기 위해 재시도를 차단했습니다.")
+                        st.warning("YouTube 업로드 요청 결과가 불확실합니다. YouTube Studio에서 생성 여부와 공개 범위를 직접 확인하기 전에는 재시도하지 마세요. 중복 업로드 방지를 위해 자동 재시도는 차단되어 있습니다.")
                     if st.button("✅ 최종 컨펌 승인 및 유튜브 비공개 업로드", type="primary", use_container_width=True,
                                  disabled=jb["stage"] != "최종컨펌 대기"):
                         if c1:
