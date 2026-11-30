@@ -102,16 +102,53 @@ def preflight_local_runtime():
     return {"ollama_url": base_url, "ollama_model": model, "ffprobe": shutil.which("ffprobe")}
 
 
-def run_batch(original_count=13, variant_count=17, output_dir="output/content-batch-30"):
+def run_batch(original_count=13, variant_count=17, output_dir="output/content-batch-30", resume=False):
     if original_count != 13 or variant_count != 17:
         raise ValueError("The production acceptance workload is fixed at 13 originals + 17 variants")
     destination = Path(output_dir).resolve()
     destination.mkdir(parents=True, exist_ok=True)
     report_path = destination / "content-batch-report.json"
+    checkpoint_path = destination / "content-batch-checkpoint.json"
+    if checkpoint_path.exists() and not resume:
+        raise RuntimeError("checkpoint_exists_use_resume_or_choose_a_new_output_dir")
     records = []
     seen = set()
     masters = []
+    if resume:
+        if not checkpoint_path.is_file():
+            raise RuntimeError("resume_checkpoint_not_found")
+        checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        if (
+            checkpoint.get("schema_version") != 1
+            or checkpoint.get("output_dir") != str(destination)
+            or checkpoint.get("target") != {"originals": original_count, "platform_variants": variant_count}
+        ):
+            raise RuntimeError("resume_checkpoint_identity_mismatch")
+        masters = list(checkpoint.get("masters") or [])
+        seen = set(checkpoint.get("seen_fingerprints") or [])
+        for item in checkpoint.get("records") or []:
+            if item.get("ok") and item.get("video_path"):
+                qa = validate_video(item["video_path"])
+                if qa.get("ok"):
+                    item["qa"] = qa
+                    records.append(item)
+                    continue
+            # Failed, missing, or no-longer-valid outputs are regenerated on resume.
+        seen.update(item.get("script_sha256") for item in records if item.get("script_sha256"))
     started_all = time.perf_counter()
+
+    def persist_checkpoint():
+        payload = {
+            "schema_version": 1,
+            "output_dir": str(destination),
+            "target": {"originals": original_count, "platform_variants": variant_count},
+            "records": records,
+            "masters": masters,
+            "seen_fingerprints": sorted(seen),
+        }
+        temporary_path = checkpoint_path.with_suffix(".tmp")
+        temporary_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(temporary_path, checkpoint_path)
 
     def record_failure(item_id, kind, parent_id, platform, stage, started, exc):
         records.append({
@@ -120,6 +157,7 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
             "stage_seconds": {stage: round(time.perf_counter() - started, 3)},
             "error": f"{type(exc).__name__}: {exc}"[:1200],
         })
+        persist_checkpoint()
 
     def render_item(item_id, kind, parent_id, platform, title, sentences, image_prompt):
         from video_maker import render_pro_short
@@ -156,6 +194,7 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
                         "qa": qa, "render_attempts": attempt,
                         "retry_errors": attempt_errors,
                     })
+                    persist_checkpoint()
                     return
                 attempt_errors.append({
                     "attempt": attempt, "stage": "media_qa",
@@ -173,6 +212,7 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
                         "qa": qa, "render_attempts": attempt,
                         "retry_errors": attempt_errors, "failed_stage": "media_qa",
                     })
+                    persist_checkpoint()
                 else:
                     try:
                         Path(video_path).unlink(missing_ok=True)
@@ -208,24 +248,35 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
                         "render_attempts": attempt, "retry_errors": attempt_errors,
                         "failed_stage": "render_and_tts", "error": attempt_errors[-1]["error"],
                     })
+                    persist_checkpoint()
             if attempt < max_attempts:
                 time.sleep(1.0 * attempt)
 
     # Generate and render 13 independent original masters.
     for index, seed in enumerate(TOPIC_SEEDS[:original_count], start=1):
         item_id = f"original-{index:02d}"
+        if any(item.get("id") == item_id and item.get("ok") for item in records):
+            continue
         generation_started = time.perf_counter()
         try:
-            title, sentences, image_prompt = _strict_generate(seed, seen)
-            generation_seconds = round(time.perf_counter() - generation_started, 3)
-            masters.append({
-                "id": item_id, "topic": seed, "title": title,
-                "sentences": sentences, "image_prompt": image_prompt,
-            })
+            master = next((item for item in masters if item.get("id") == item_id), None)
+            if master is None:
+                title, sentences, image_prompt = _strict_generate(seed, seen)
+                generation_seconds = round(time.perf_counter() - generation_started, 3)
+                master = {
+                    "id": item_id, "topic": seed, "title": title,
+                    "sentences": sentences, "image_prompt": image_prompt,
+                }
+                masters.append(master)
+                persist_checkpoint()
+            else:
+                title, sentences, image_prompt = master["title"], master["sentences"], master.get("image_prompt", "")
+                generation_seconds = 0.0
             before = len(records)
             render_item(item_id, "original", None, None, title, sentences, image_prompt)
             if len(records) > before:
                 records[-1].setdefault("stage_seconds", {})["local_ollama_generation"] = generation_seconds
+                persist_checkpoint()
         except Exception as exc:
             record_failure(item_id, "original", None, None, "local_ollama_generation",
                            generation_started, exc)
@@ -233,6 +284,8 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
     # Generate 17 genuinely rewritten variants, distributed across five destinations.
     for index in range(variant_count):
         item_id = f"variant-{index + 1:02d}"
+        if any(item.get("id") == item_id and item.get("ok") for item in records):
+            continue
         parent = masters[index % len(masters)] if masters else None
         platform = PLATFORMS[index % len(PLATFORMS)]
         generation_started = time.perf_counter()
@@ -255,6 +308,7 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
                         title, sentences, image_prompt)
             if len(records) > before:
                 records[-1].setdefault("stage_seconds", {})["local_ollama_adaptation"] = generation_seconds
+                persist_checkpoint()
         except Exception as exc:
             record_failure(item_id, "platform_variant", parent["id"], platform,
                            "local_ollama_adaptation", generation_started, exc)
@@ -350,6 +404,8 @@ def main():
                         help="acknowledge that Edge TTS/gTTS sends script text to their service")
     parser.add_argument("--originals", type=int, default=13)
     parser.add_argument("--variants", type=int, default=17)
+    parser.add_argument("--resume", action="store_true",
+                        help="resume an interrupted batch from its validated checkpoint")
     args = parser.parse_args()
     if not args.execute:
         print(json.dumps({
@@ -367,7 +423,10 @@ def main():
     except RuntimeError as exc:
         parser.error(str(exc))
     print(json.dumps({"preflight": "passed", **preflight}, ensure_ascii=False))
-    return run_batch(args.originals, args.variants)
+    try:
+        return run_batch(args.originals, args.variants, resume=args.resume)
+    except RuntimeError as exc:
+        parser.error(str(exc))
 
 
 if __name__ == "__main__":
