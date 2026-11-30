@@ -1059,12 +1059,12 @@ def _sha256_file(path: str) -> str | None:
     return digest.hexdigest()
 
 
-def _snapshot_verified_media(path: str, expected_fingerprint: str, output_root: str) -> str | None:
+def _snapshot_verified_media(path: str, expected_fingerprint: str) -> str | None:
     """Copy the verified artifact to a private snapshot so later source changes cannot race upload."""
     snapshot_path = None
     try:
         descriptor, snapshot_path = tempfile.mkstemp(
-            prefix=".nexus-upload-", suffix=".mp4", dir=output_root
+            prefix="nexus-upload-", suffix=".mp4"
         )
         digest = hashlib.sha256()
         with os.fdopen(descriptor, "wb") as target, open(path, "rb") as source:
@@ -1126,7 +1126,7 @@ def approve_job(job_id: int):
         db.close()
     expected_fingerprint = (qa.get("metadata") or {}).get("sha256")
     upload_snapshot = (
-        _snapshot_verified_media(video_path, expected_fingerprint, output_root)
+        _snapshot_verified_media(video_path, expected_fingerprint)
         if expected_fingerprint else None
     )
     if not upload_snapshot:
