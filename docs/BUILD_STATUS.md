@@ -398,3 +398,15 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Exact boundaries remain: the route is a synchronous, explicitly initiated Creator Inbox transfer, not a render-worker/queue dispatcher or scheduled publisher. TikTok Content Posting API app approval and creator-granted `video.upload` remain external gates; operator flags and verified media URL prefix remain fail-closed. Direct Post/public publishing remains disabled. Instagram/Facebook/LinkedIn remain non-connectable and require their own app approvals/adapters.
 - Documentation-only commits: `08e11265061350f75d6152a2cb1080ca539ba56f` and `ef56622b703e29fde56859c5d20f3f61208f99bf`. No application code or database schema changed. No provider API call, live migration, worker activation, upload, public post, paid service, Production deployment, merge, main write, force-push, or history rewrite occurred.
 - Exact-head PR-triggered workflow runs were not returned for the docs-only head at the time of this entry. The preceding integrated application head `6b14bb5aedd5896467daca4013fdf7dbc174f85b` remains validated by UI/runtime `46360471129`, Shorts runtime `46360471132`, and isolated Supabase `46360471146`, all **SUCCESS**. This documentation correction does not claim a new application-code validation.
+
+
+### Analytics subscriber KPI correction — 2026-11-30
+
+- Application/test head: `bb358ac6fb712f00c41f0dc1191d05a66d035ace`.
+- Fixed a UI defect where the Analytics view displayed the total subscriber count twice. The fifth KPI now displays net subscriber change (subscribers gained minus subscribers lost), preserving the total subscriber count as a distinct metric.
+- Added regression assertions that both metrics render and the total subscriber-count card appears exactly once.
+- Exact-head NEXUS UI/runtime workflow [#46367710959](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46367710959) **SUCCESS** — 653 Python regression tests, browser JavaScript validation, Playwright desktop/mobile interactions, safe 30-output dry-run, Docker production image build, and 3 real MP4/FFmpeg integration tests.
+- Exact-head Shorts runtime workflow [#46367710997](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46367710997) **SUCCESS** — Python/runtime and Windows setup checks, browser syntax, queue/auth/audit tests, Docker production image, real MP4 render and six-source Discovery connectivity diagnostic.
+- Exact-head isolated Supabase workflow [#46367710972](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46367710972) **SUCCESS** — all 42 repository migrations replayed from an empty database; PKCE concurrency, two-user RLS, platform-variant RPC/RLS, scheduled-upload recovery, privileged ACL and DB lint passed.
+- This is code/CI verification only. No live Supabase migration, worker activation, real upload, public publishing, Production deployment, paid service, merge or main-branch write occurred. PR #11 remains Draft/Open/Unmerged.
+- Vercel remains blocked by the Free build-rate quota; no new Preview for this source head is claimed.
