@@ -111,6 +111,13 @@ def reconcile_tiktok_inbox_delivery(
     http_post=None,
 ) -> dict:
     """Budget and fetch provider status, then persist the normalized state."""
+    # Reject malformed identifiers before reserving a provider status-poll
+    # budget slot. Invalid UI/API input must not consume a user's TikTok quota.
+    if not isinstance(delivery_id, str) or not delivery_id.strip():
+        raise TikTokInboxDeliveryError("TikTok delivery identity is required")
+    if not isinstance(publish_id, str) or not publish_id.strip() or len(publish_id.strip()) > 64:
+        raise TikTokInboxDeliveryError("TikTok publish_id is invalid")
+
     if not admin.reserve_tiktok_inbox_status_poll(delivery_id):
         return {"delivery_id": delivery_id, "status": "poll_deferred", "reconciliation_required": True}
 
