@@ -1,0 +1,212 @@
+"""End-to-end local batch runner for 13 original Shorts + 17 platform adaptations.
+
+No upload or publishing is performed. Ollama must be local. TTS uses the
+existing Edge TTS / gTTS implementation, so execution requires explicit
+operator acknowledgement via --allow-cloud-tts.
+"""
+import argparse
+import hashlib
+import json
+import os
+import time
+from pathlib import Path
+
+from script_generation import generate_local_script
+from script_templates import fallback_script
+from video_maker import render_pro_short
+from video_qa import validate_video
+
+CHANNEL = "Future Leak"
+PERSONA = "근거 중심의 한국어 테크·생활 분석가"
+PLATFORMS = (
+    "YouTube Shorts",
+    "TikTok",
+    "Instagram Reels",
+    "Facebook Reels",
+    "LinkedIn",
+)
+TOPIC_SEEDS = (
+    "일상에서 놓치기 쉬운 인공지능 기술의 작동 원리",
+    "스마트폰 배터리 수명을 좌우하는 과학적 원리",
+    "개인정보를 지키는 실용적인 디지털 보안 습관",
+    "우주 탐사에서 최근 주목받는 기초 과학 원리",
+    "착각하기 쉬운 경제·금융 상식 바로잡기",
+    "기억과 집중력에 관한 검증된 뇌과학 원리",
+    "일상 속 에너지 절약과 효율의 과학",
+    "인터넷 검색과 추천 알고리즘의 작동 방식",
+    "역사 속 발명품이 현대 생활에 남긴 영향",
+    "소비자 제품의 광고 문구를 비판적으로 읽는 법",
+    "기후와 날씨를 구분해서 이해하는 핵심 원리",
+    "사진과 영상에서 자주 발생하는 시각적 착시",
+    "업무 자동화에서 반복 작업을 줄이는 방법",
+)
+
+
+def fingerprint(sentences):
+    normalized = "".join(ch.casefold() for ch in " ".join(sentences) if ch.isalnum())
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def _strict_generate(topic, seen):
+    title, sentences, image_prompt = generate_local_script(CHANNEL, PERSONA, topic)
+    fallback = fallback_script(CHANNEL, topic)
+    if (title, sentences, image_prompt) == fallback:
+        raise RuntimeError("Ollama returned a fallback instead of a validated original")
+    key = fingerprint(sentences)
+    if key in seen:
+        raise RuntimeError("duplicate_script_detected")
+    seen.add(key)
+    return title, sentences, image_prompt
+
+
+def run_batch(original_count=13, variant_count=17, output_dir="output/content-batch-30"):
+    if original_count != 13 or variant_count != 17:
+        raise ValueError("The production acceptance workload is fixed at 13 originals + 17 variants")
+    destination = Path(output_dir).resolve()
+    destination.mkdir(parents=True, exist_ok=True)
+    report_path = destination / "content-batch-report.json"
+    records = []
+    seen = set()
+    masters = []
+    started_all = time.perf_counter()
+
+    def record_failure(item_id, kind, parent_id, platform, stage, started, exc):
+        records.append({
+            "id": item_id, "kind": kind, "parent_id": parent_id,
+            "platform": platform, "ok": False, "failed_stage": stage,
+            "stage_seconds": {stage: round(time.perf_counter() - started, 3)},
+            "error": f"{type(exc).__name__}: {exc}"[:1200],
+        })
+
+    def render_item(item_id, kind, parent_id, platform, title, sentences, image_prompt):
+        stage_times = {}
+        render_started = time.perf_counter()
+        try:
+            video_path, rendered_title, full_script = render_pro_short(
+                CHANNEL, PERSONA, f"{platform or 'master'} {title}", "",
+                script_override=" ".join(sentences), title_override=title,
+            )
+            stage_times["render_and_tts"] = round(time.perf_counter() - render_started, 3)
+            qa_started = time.perf_counter()
+            qa = validate_video(video_path)
+            stage_times["media_qa"] = round(time.perf_counter() - qa_started, 3)
+            ok = bool(qa.get("ok"))
+            records.append({
+                "id": item_id, "kind": kind, "parent_id": parent_id,
+                "platform": platform, "ok": ok, "title": rendered_title,
+                "video_path": str(Path(video_path).resolve()),
+                "script_sha256": fingerprint(sentences),
+                "script_characters": len(full_script),
+                "stage_seconds": stage_times, "qa": qa,
+            })
+            if not ok:
+                records[-1]["failed_stage"] = "media_qa"
+        except Exception as exc:
+            record_failure(item_id, kind, parent_id, platform, "render_and_tts", render_started, exc)
+
+    # Generate and render 13 independent original masters.
+    for index, seed in enumerate(TOPIC_SEEDS[:original_count], start=1):
+        item_id = f"original-{index:02d}"
+        generation_started = time.perf_counter()
+        try:
+            title, sentences, image_prompt = _strict_generate(seed, seen)
+            generation_seconds = round(time.perf_counter() - generation_started, 3)
+            masters.append({
+                "id": item_id, "topic": seed, "title": title,
+                "sentences": sentences, "image_prompt": image_prompt,
+            })
+            before = len(records)
+            render_item(item_id, "original", None, None, title, sentences, image_prompt)
+            if len(records) > before:
+                records[-1].setdefault("stage_seconds", {})["local_ollama_generation"] = generation_seconds
+        except Exception as exc:
+            record_failure(item_id, "original", None, None, "local_ollama_generation",
+                           generation_started, exc)
+
+    # Generate 17 genuinely rewritten variants, distributed across five destinations.
+    for index in range(variant_count):
+        item_id = f"variant-{index + 1:02d}"
+        parent = masters[index % len(masters)] if masters else None
+        platform = PLATFORMS[index % len(PLATFORMS)]
+        generation_started = time.perf_counter()
+        if parent is None:
+            record_failure(item_id, "variant", None, platform, "parent_generation",
+                           generation_started, RuntimeError("no_successful_master_available"))
+            continue
+        adaptation_prompt = (
+            f"플랫폼별 재편집 작업입니다. 대상 플랫폼: {platform}. "
+            "아래 원본의 핵심 사실과 의미를 보존하되 문장 구조, 첫 2초 훅, 전개 리듬, "
+            "마무리 질문을 새롭게 구성하세요. 원문을 그대로 복사하지 마세요. "
+            "사실을 추가로 지어내지 말고 불확실한 주장은 단정하지 마세요. "
+            f"원본 제목: {parent['title']} 원본 대본: {' '.join(parent['sentences'])}"
+        )
+        try:
+            title, sentences, image_prompt = _strict_generate(adaptation_prompt, seen)
+            generation_seconds = round(time.perf_counter() - generation_started, 3)
+            before = len(records)
+            render_item(item_id, "platform_variant", parent["id"], platform,
+                        title, sentences, image_prompt)
+            if len(records) > before:
+                records[-1].setdefault("stage_seconds", {})["local_ollama_adaptation"] = generation_seconds
+        except Exception as exc:
+            record_failure(item_id, "platform_variant", parent["id"], platform,
+                           "local_ollama_adaptation", generation_started, exc)
+
+    successful = sum(1 for item in records if item.get("ok"))
+    failed = len(records) - successful
+    total_seconds = round(time.perf_counter() - started_all, 3)
+    report = {
+        "mode": "executed",
+        "target": {"originals": original_count, "platform_variants": variant_count, "total": 30},
+        "completed_records": len(records),
+        "successful_outputs": successful,
+        "failed_outputs": failed,
+        "platforms": list(PLATFORMS),
+        "platform_variant_counts": {
+            platform: sum(1 for item in records if item.get("platform") == platform)
+            for platform in PLATFORMS
+        },
+        "total_wall_seconds": total_seconds,
+        "outputs_per_hour_at_observed_rate": round(successful * 3600 / total_seconds, 2)
+            if total_seconds else None,
+        "records": records,
+        "safety": {
+            "local_ollama_required": True,
+            "paid_openai_apis_used": False,
+            "cloud_tts_acknowledged_by_operator": True,
+            "uploads_performed": False,
+            "public_posts_performed": False,
+        },
+        "note": "Actual local script/adaptation, TTS, render and ffprobe QA. Human review and provider upload are excluded.",
+    }
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    report["report_path"] = str(report_path)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if successful == 30 and failed == 0 else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--execute", action="store_true",
+                        help="run local Ollama generation, TTS, rendering and QA")
+    parser.add_argument("--allow-cloud-tts", action="store_true",
+                        help="acknowledge that Edge TTS/gTTS sends script text to their service")
+    parser.add_argument("--originals", type=int, default=13)
+    parser.add_argument("--variants", type=int, default=17)
+    args = parser.parse_args()
+    if not args.execute:
+        print(json.dumps({
+            "mode": "dry-run", "originals": args.originals,
+            "platform_variants": args.variants, "total": args.originals + args.variants,
+            "execute_required": True,
+        }, ensure_ascii=False, indent=2))
+        return 0
+    if not args.allow_cloud_tts:
+        parser.error("execution requires --allow-cloud-tts because the current TTS adapters use external Edge TTS/gTTS services")
+    if os.getenv("NEXUS_ALLOW_PAID_OPENAI", "0") == "1" or os.getenv("NEXUS_ALLOW_PAID_IMAGE_API", "0") == "1":
+        parser.error("disable paid OpenAI/image API flags before running the free local batch")
+    return run_batch(args.originals, args.variants)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
