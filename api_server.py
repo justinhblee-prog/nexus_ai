@@ -1153,6 +1153,30 @@ def approve_job(job_id: int):
         ok, msg = yt_uploader.upload_to_youtube(
             jb["channel_name"], upload_snapshot, jb["title"], jb["script"]
         )
+    except Exception as exc:
+        # The provider may have accepted the request before the connection failed.
+        # Never reset to review-pending and risk an accidental duplicate upload.
+        db = get_db()
+        try:
+            db.execute(
+                "UPDATE pipeline_jobs SET stage='업로드 상태 확인 필요', privacy_status='unknown' "
+                "WHERE id=? AND stage='업로드 진행 중'",
+                (job_id,),
+            )
+            db.commit()
+        finally:
+            db.close()
+        record_event(
+            "upload.privacy_unverified", entity_type="pipeline_job", entity_id=job_id,
+            payload={"channel": jb["channel_name"], "video_id": None,
+                     "privacy_status": "unknown", "error_type": type(exc).__name__},
+        )
+        return {
+            "ok": False,
+            "msg": f"UPLOAD_RESULT_UNCERTAIN:{type(exc).__name__}",
+            "video_id": None,
+            "privacy_status": "unknown",
+        }
     finally:
         try:
             os.unlink(upload_snapshot)
