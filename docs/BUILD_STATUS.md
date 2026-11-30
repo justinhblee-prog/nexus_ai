@@ -11,7 +11,7 @@
 - 최신 확인 head: `dcef20983805ae12b0fcd5834c6688ce476199dc`; 전체 엔진 CI [Run 46457937547](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46457937547) SUCCESS.
 - 기존 Windows 실환경 배치: 원본 13개 + 플랫폼 변형 17개, 30/30 성공, 397.609초. 해당 실행은 `--allow-cloud-tts`를 사용했으며 TTS 대본 텍스트가 외부 Edge TTS/gTTS 서비스로 전송됩니다. 공개 게시 및 플랫폼 업로드는 수행하지 않았습니다.
 - 추가 구현: 픽셀 기반 제목/자막 줄바꿈 및 안전영역, 불변 미디어 QA 스냅샷, 초당 1프레임 밝기·장면 변화 진단, 문장별 사실성 evidence ledger, 기존 체크포인트 재개 시 미검증 ledger 자동 보완.
-- 사실성 ledger는 근거 없는 문장을 통과시키지 않고 `unverified`로 기록합니다. RSS 원문 요약/발췌와 발행 시각 저장까지 구현했습니다. 생성 대본 문장과 출처 자동 연결 및 검수 UI는 아직 미완료입니다.
+- 사실성 ledger는 근거 없는 문장을 통과시키지 않고 `unverified`로 기록합니다. RSS 원문 요약/발췌와 발행 시각 저장까지 구현했습니다. Daily Radar 원문 발췌가 생성 프롬프트와 최종 검수 화면까지 전달됩니다. 개별 대본 문장과 출처의 자동 매핑 및 문장별 검수자 결정 컨트롤은 아직 미완료입니다.
 - Instagram/Facebook/LinkedIn 업로드 어댑터와 YouTube/TikTok 계정 수준 전달 E2E는 미완료입니다. 최신 코드의 Windows 실환경 재실행과 반복 배치 soak도 별도 검증이 필요합니다.
 
 ## 1. 현재 완료 범위
