@@ -114,3 +114,15 @@ new lookup RPC is executable only by `service_role`. The route is covered by
 workspace isolation, role authorization, unknown-outcome quarantine, and
 status-persistence tests. This does not enable scheduled polling or production
 delivery by itself.
+
+
+## Delivery history
+
+The workspace Publishing view also loads the last 100 transfer states from
+`GET /api/hosted/workspaces/{workspace_id}/tiktok/inbox-deliveries`. Only
+workspace owners/admins can call the route. The service-only
+`list_tiktok_inbox_deliveries(text)` RPC returns state, provider status,
+failure code, and timestamps; it deliberately omits `publish_id`. The browser
+can refresh active transfer statuses through the reconciliation route after a
+page reload. Quarantined `initializing` / `outcome_unknown` rows remain
+visible as operator-review items and are never automatically reinitialized.
