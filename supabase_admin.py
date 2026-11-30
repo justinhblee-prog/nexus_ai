@@ -63,6 +63,7 @@ _ALLOWED_RPCS = {
     "mark_tiktok_inbox_init_unknown",
     "reserve_tiktok_inbox_status_poll",
     "record_tiktok_inbox_status",
+    "get_tiktok_inbox_delivery",
 }
 
 
@@ -350,6 +351,15 @@ class SupabaseAdminRestClient:
         return self.rpc("reserve_tiktok_inbox_status_poll", {
             "p_delivery_id": delivery_id,
         }) is True
+
+
+    def get_tiktok_inbox_delivery(self, delivery_id):
+        """Read one private TikTok delivery record through the service-only RPC."""
+        value = str(delivery_id or "")
+        if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value):
+            raise ValueError("TikTok delivery ID is invalid")
+        rows = self.rpc("get_tiktok_inbox_delivery", {"p_delivery_id": value}) or []
+        return rows[0] if rows else None
 
     def record_tiktok_inbox_status(self, delivery_id, provider_status, failure_code=None):
         if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(delivery_id or "")):
