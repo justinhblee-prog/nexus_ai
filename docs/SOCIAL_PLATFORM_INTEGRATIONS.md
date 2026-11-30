@@ -18,6 +18,8 @@ Social connections and publishing destinations are scoped to the workspace. Prov
 
 The provider catalogue must never mark a provider connectable unless its server-side OAuth adapter is implemented and the required environment variables are present. A connected account does not imply that the corresponding publishing API has been approved.
 
+**Important distinction for the 30-output planner:** its five platform IDs are editorial/rendering profiles, not five live publishing destinations. At this revision, only YouTube account connection/private upload is fully integrated; TikTok account connection is available when configured, but its inbox-upload adapter is not worker-integrated. Instagram, Facebook, and LinkedIn are local adaptation/render profiles only and remain non-connectable. The planner and local benchmark must not be interpreted as evidence that six outputs can be delivered to each provider.
+
 ## TikTok operator setup (Preview first)
 
 1. In TikTok for Developers, create one NEXUS application and enable Login Kit for Web.
