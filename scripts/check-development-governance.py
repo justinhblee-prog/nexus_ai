@@ -81,8 +81,22 @@ def verify_pull_request_checkout() -> None:
     ]
     if len(parent_shas) != 2:
         fail("CI checkout commit does not match the exact PR head SHA")
-    if parent_shas[0] != expected_base or parent_shas[1] != expected_head:
-        fail("CI checkout merge parents do not match the pull_request event base/head SHAs")
+    if parent_shas[1] != expected_head:
+        fail("CI checkout merge commit does not contain the exact pull_request event head SHA")
+
+    # GitHub may refresh the base branch while a workflow is queued. Accept a
+    # merge commit whose first parent has advanced from the event base, but
+    # never accept a different PR head or an unrelated base history.
+    if parent_shas[0] != expected_base:
+        ancestry = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", expected_base, parent_shas[0]],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if ancestry.returncode != 0:
+            fail("CI checkout merge base is not the event base or its descendant")
 
 
 def main() -> None:
