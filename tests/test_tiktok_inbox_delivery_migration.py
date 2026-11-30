@@ -16,6 +16,8 @@ class TikTokInboxDeliveryMigrationTests(unittest.TestCase):
         self.assertIn("create table private.tiktok_inbox_api_budget_events", self.sql)
         self.assertIn("from public, anon, authenticated", self.sql)
         self.assertIn("to service_role", self.sql)
+        self.assertEqual(self.sql.count("create or replace function"), 5)
+        self.assertTrue(self.sql.rstrip().endswith("to service_role;"))
 
     def test_init_reservation_requires_approved_variant_and_explicit_scope(self):
         self.assertIn("variant.status = 'approved'", self.sql)
