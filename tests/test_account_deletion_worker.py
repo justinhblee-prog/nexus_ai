@@ -133,10 +133,13 @@ class AccountDeletionWorkerTests(unittest.TestCase):
             "scope": "user.info.basic",
         }
         encrypt = Mock(return_value={"ciphertext_hex": "rotated-ciphertext", "key_version": "v2"})
+        decrypt = Mock(return_value="old-refresh")
         _cleanup_oauth(
-            admin, USER, [SOLE], oauth_config_factory=Mock(), decrypt_token=Mock(return_value="old-refresh"),
+            admin, USER, [SOLE], oauth_config_factory=Mock(), decrypt_token=decrypt,
             tiktok_oauth_config_factory=Mock(return_value=oauth), encrypt_token=encrypt,
         )
+        decrypt.assert_called_once_with("ciphertext", "v1", provider="tiktok")
+        encrypt.assert_called_once_with("rotated-refresh", provider="tiktok")
         admin.upsert_credential.assert_called_once()
         self.assertEqual(admin.upsert_credential.call_args.args[2], "rotated-ciphertext")
         oauth.revoke_access_token.assert_called_once_with("fresh-access")
