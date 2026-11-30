@@ -503,7 +503,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         }
         config = Mock()
         resolved = {"access_token": "ephemeral", "granted_scopes": ["video.upload"]}
-        reconciled = {"delivery_id": delivery_id, "status": "SEND_TO_USER_INBOX", "status_persisted": True}
+        reconciled = {"delivery_id": delivery_id, "status": "SEND_TO_USER_INBOX", "status_persisted": True, "creator_action_required": True}
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \
              patch.object(self.api.TikTokOAuthConfig, "from_env", return_value=config), \
