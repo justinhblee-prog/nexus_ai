@@ -199,8 +199,58 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
     successful = sum(1 for item in records if item.get("ok"))
     failed = len(records) - successful
     total_seconds = round(time.perf_counter() - started_all, 3)
+    successful_records = [item for item in records if item.get("ok")]
+    kind_summary = {}
+    for kind in ("original", "platform_variant"):
+        subset = [item for item in records if item.get("kind") == kind]
+        kind_summary[kind] = {
+            "total": len(subset),
+            "successful": sum(1 for item in subset if item.get("ok")),
+            "failed": sum(1 for item in subset if not item.get("ok")),
+        }
+    platform_summary = {}
+    for platform in PLATFORMS:
+        subset = [item for item in records if item.get("platform") == platform]
+        platform_summary[platform] = {
+            "total": len(subset),
+            "successful": sum(1 for item in subset if item.get("ok")),
+            "failed": sum(1 for item in subset if not item.get("ok")),
+        }
+    qa_check_counts = {}
+    qa_error_counts = {}
+    stage_samples = {}
+    for item in records:
+        for stage, seconds in (item.get("stage_seconds") or {}).items():
+            stage_samples.setdefault(stage, []).append(float(seconds))
+        qa = item.get("qa") or {}
+        for check, passed in (qa.get("checks") or {}).items():
+            counts = qa_check_counts.setdefault(check, {"passed": 0, "failed": 0})
+            counts["passed" if passed else "failed"] += 1
+        for error in qa.get("errors") or []:
+            qa_error_counts[error] = qa_error_counts.get(error, 0) + 1
+    stage_timing_summary = {
+        stage: {
+            "samples": len(values),
+            "total_seconds": round(sum(values), 3),
+            "mean_seconds": round(sum(values) / len(values), 3),
+            "max_seconds": round(max(values), 3),
+        }
+        for stage, values in stage_samples.items() if values
+    }
+    output_paths = [item.get("video_path") for item in successful_records if item.get("video_path")]
+    quality_summary = {
+        "by_kind": kind_summary,
+        "by_platform": platform_summary,
+        "qa_check_counts": qa_check_counts,
+        "qa_error_counts": qa_error_counts,
+        "stage_timings": stage_timing_summary,
+        "successful_records_with_video_path": len(output_paths),
+        "unique_video_paths": len(set(output_paths)),
+        "duplicate_video_paths": len(output_paths) - len(set(output_paths)),
+    }
     report = {
         "mode": "executed",
+        "quality_summary": quality_summary,
         "target": {"originals": original_count, "platform_variants": variant_count, "total": 30},
         "completed_records": len(records),
         "successful_outputs": successful,
