@@ -362,9 +362,14 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
         for stage, values in stage_samples.items() if values
     }
     output_paths = [item.get("video_path") for item in successful_records if item.get("video_path")]
+    metadata_records = [item.get("platform_metadata") for item in successful_records if item.get("platform_metadata")]
     quality_summary = {
         "by_kind": kind_summary,
         "by_platform": platform_summary,
+        "platform_metadata_drafts": len(metadata_records),
+        "metadata_review_required": sum(1 for item in metadata_records if item.get("review_required")),
+        "metadata_upload_authorized": sum(1 for item in metadata_records if item.get("upload_authorized")),
+        "metadata_publish_authorized": sum(1 for item in metadata_records if item.get("publish_authorized")),
         "qa_check_counts": qa_check_counts,
         "qa_error_counts": qa_error_counts,
         "stage_timings": stage_timing_summary,
@@ -374,6 +379,8 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
     }
     report = {
         "mode": "executed",
+        "resumed_from_checkpoint": bool(resume),
+        "checkpoint_path": str(checkpoint_path),
         "quality_summary": quality_summary,
         "target": {"originals": original_count, "platform_variants": variant_count, "total": 30},
         "completed_records": len(records),
