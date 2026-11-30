@@ -115,7 +115,7 @@ class NexusUiContractTests(unittest.TestCase):
         self.assertIn("수익은 확인된 provider 데이터만 표시합니다.", self.script)
 
     def test_review_panel_displays_source_excerpt_and_unverified_claims_as_text(self):
-        html = self._html()
+        html = self.script
         self.assertIn("원문 출처 및 근거 발췌", html)
         self.assertIn('excerpt.textContent = String(source.excerpt', html)
         self.assertIn('line.textContent = "문장 "', html)
