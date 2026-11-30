@@ -1,7 +1,9 @@
+import os
 import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 
@@ -127,6 +129,25 @@ class NexusBackupTests(unittest.TestCase):
             with self.subTest(path=unsafe):
                 with self.assertRaises(BackupError):
                     _safe_archive_path(unsafe)
+
+    def test_backup_never_overwrites_archive_created_during_encryption(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            root.mkdir()
+            self._make_local_state(root)
+            backup = Path(temporary) / "nexus-backup.nxb"
+            real_open = os.open
+
+            def create_racing_file(path, flags, mode=0o777):
+                if Path(path) == backup:
+                    backup.write_bytes(b"created-by-another-process")
+                return real_open(path, flags, mode)
+
+            with patch("nexus_backup.os.open", side_effect=create_racing_file):
+                with self.assertRaises(BackupError):
+                    create_backup(root, backup, PASSWORD)
+
+            self.assertEqual(backup.read_bytes(), b"created-by-another-process")
 
     def test_backup_never_overwrites_an_existing_archive(self):
         with tempfile.TemporaryDirectory() as temporary:
