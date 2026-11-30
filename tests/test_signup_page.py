@@ -274,6 +274,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('dashboardTitle.textContent = isYoutubeConnected ? "YouTube 연결 완료" : "소셜 계정 연결"', self.html)
         self.assertIn('dashboard-next-step").addEventListener("click"', self.html)
         self.assertIn('studioButton.click()', self.html)
+        self.assertIn('document.getElementById("job-topic")?.focus()', self.html)
 
     def test_youtube_channel_connect_and_disconnect_controls_use_authenticated_api(self):
         self.assertIn('/social/connections', self.html)
