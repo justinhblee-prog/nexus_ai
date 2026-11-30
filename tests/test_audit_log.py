@@ -87,6 +87,8 @@ class AuditLogTests(unittest.TestCase):
                 "details": [
                     "refresh_token=refresh-secret-value",
                     "api-key: api-secret-value",
+                    "Authorization: Bearer tiny",
+                    "Authorization: Basic dXNlcjpwYXNz",
                     "ordinary status=completed",
                 ],
             },
@@ -104,6 +106,7 @@ class AuditLogTests(unittest.TestCase):
         for secret in (
             b"inline-bearer-secret-value", b"query-secret-value",
             b"refresh-secret-value", b"api-secret-value",
+            b"tiny", b"dXNlcjpwYXNz",
         ):
             self.assertNotIn(secret, raw_db)
 
