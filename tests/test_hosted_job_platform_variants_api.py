@@ -312,6 +312,23 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         self.assertEqual(result["items"][0]["variant_id"], variant["variant_id"])
         self.assertEqual(result["items"][0]["title"], "Creator workflow")
 
+
+
+    def test_tiktok_verified_media_prefix_must_exactly_match_supabase_bucket_path(self):
+        expected = "https://example-project.supabase.co/storage/v1/object/sign/nexus-shorts/"
+        with patch.dict(os.environ, {
+            "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
+            "NEXUS_TIKTOK_VERIFIED_MEDIA_URL_PREFIX": expected,
+        }):
+            self.assertEqual(self.api._tiktok_verified_media_url_prefix(), expected)
+        with patch.dict(os.environ, {
+            "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
+            "NEXUS_TIKTOK_VERIFIED_MEDIA_URL_PREFIX": "https://attacker.example/storage/",
+        }):
+            with self.assertRaises(HTTPException) as raised:
+                self.api._tiktok_verified_media_url_prefix()
+        self.assertEqual(raised.exception.status_code, 503)
+
     def test_tiktok_inbox_preview_returns_exact_copy_hash_and_private_media(self):
         from tiktok_inbox_consent import build_tiktok_inbox_consent_snapshot
         variant = self._approved_tiktok_variant()
