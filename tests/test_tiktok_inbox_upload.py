@@ -30,7 +30,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
 
     def test_uploads_to_inbox_and_never_claims_publication(self):
         result = upload_video_to_inbox(
-            "access-token", str(self.video), granted_scopes="user.info.basic video.upload",
+            "access-token", str(self.video), granted_scopes="user.info.basic video.upload", owner_consent=True,
             http_post=self.init, http_put=self.put,
         )
         self.assertEqual(self.init.call_args.args[0], TIKTOK_INBOX_INIT_URL)
@@ -43,10 +43,19 @@ class TikTokInboxUploadTests(unittest.TestCase):
         self.assertTrue(result["requires_creator_action"])
         self.assertFalse(result["publicly_published"])
 
+    def test_explicit_owner_consent_is_required_for_each_transfer(self):
+        with self.assertRaisesRegex(TikTokPublishError, "explicit owner consent"):
+            upload_video_to_inbox(
+                "access-token", str(self.video), granted_scopes=["video.upload"],
+                http_post=self.init, http_put=self.put,
+            )
+        self.init.assert_not_called()
+        self.put.assert_not_called()
+
     def test_missing_video_upload_scope_fails_before_network(self):
         with self.assertRaisesRegex(TikTokPublishError, "video.upload scope"):
             upload_video_to_inbox(
-                "access-token", str(self.video), granted_scopes="user.info.basic",
+                "access-token", str(self.video), granted_scopes="user.info.basic", owner_consent=True,
                 http_post=self.init, http_put=self.put,
             )
         self.init.assert_not_called()
@@ -56,7 +65,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         self.init.return_value.json.return_value["data"]["upload_url"] = "https://evil.example/upload?token=x"
         with self.assertRaisesRegex(TikTokPublishError, "untrusted upload URL"):
             upload_video_to_inbox(
-                "access-token", str(self.video), granted_scopes=["video.upload"],
+                "access-token", str(self.video), granted_scopes=["video.upload"], owner_consent=True,
                 http_post=self.init, http_put=self.put,
             )
         self.put.assert_not_called()
@@ -65,7 +74,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         self.init.return_value.json.return_value["data"]["upload_url"] = "https://open-upload.tiktokapis.com:444/video/?token=x"
         with self.assertRaisesRegex(TikTokPublishError, "untrusted upload URL"):
             upload_video_to_inbox(
-                "access-token", str(self.video), granted_scopes=["video.upload"],
+                "access-token", str(self.video), granted_scopes=["video.upload"], owner_consent=True,
                 http_post=self.init, http_put=self.put,
             )
         self.put.assert_not_called()
@@ -74,7 +83,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         self.init.return_value.json.return_value = {"error": {"code": "scope_not_authorized"}}
         with self.assertRaisesRegex(TikTokPublishError, "scope_not_authorized"):
             upload_video_to_inbox(
-                "access-token", str(self.video), granted_scopes=["video.upload"],
+                "access-token", str(self.video), granted_scopes=["video.upload"], owner_consent=True,
                 http_post=self.init, http_put=self.put,
             )
         self.put.assert_not_called()
@@ -84,7 +93,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         other.write_bytes(b"video")
         with self.assertRaisesRegex(TikTokPublishError, "MP4"):
             upload_video_to_inbox(
-                "access-token", str(other), granted_scopes=["video.upload"],
+                "access-token", str(other), granted_scopes=["video.upload"], owner_consent=True,
                 http_post=self.init, http_put=self.put,
             )
         self.init.assert_not_called()
@@ -96,7 +105,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         self.put.side_effect = [Mock(status_code=206), Mock(status_code=201)]
         chunk = 32 * 1024 * 1024
         result = upload_video_to_inbox(
-            "access-token", str(self.video), granted_scopes=["video.upload"],
+            "access-token", str(self.video), granted_scopes=["video.upload"], owner_consent=True,
             http_post=self.init, http_put=self.put, chunk_size=chunk,
         )
         calls = self.put.call_args_list
@@ -108,7 +117,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
     def test_invalid_chunk_size_is_rejected(self):
         with self.assertRaisesRegex(TikTokPublishError, "positive integer"):
             upload_video_to_inbox(
-                "token", str(self.video), granted_scopes=["video.upload"],
+                "token", str(self.video), granted_scopes=["video.upload"], owner_consent=True,
                 http_post=self.init, http_put=self.put, chunk_size=0,
             )
         self.init.assert_not_called()
