@@ -27,9 +27,9 @@ def build_platform_metadata(platform, title, script):
         raise ValueError("script_required")
 
     limits = PLATFORM_LIMITS[platform]
-    clean_title = re.sub(r"\\s+", " ", title).strip()
-    clean_script = re.sub(r"\\s+", " ", script).strip()
-    caption = f"{clean_title}\\n\\n{clean_script}"
+    clean_title = re.sub(r"\s+", " ", title).strip()
+    clean_script = re.sub(r"\s+", " ", script).strip()
+    caption = f"{clean_title}\n\n{clean_script}"
     tags = [f"#{tag}" for tag in PLATFORM_TAGS[platform][:limits["hashtags"]]]
     suffix = " " + " ".join(tags)
     caption = caption[: max(0, limits["caption"] - len(suffix))].rstrip() + suffix
