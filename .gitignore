@@ -55,3 +55,6 @@ google-services.json
 *.key
 *.p12
 *.pfx
+
+# Encrypted local NEXUS backup archives
+backups/
