@@ -1357,7 +1357,7 @@ def enqueue_job_regeneration(job_id: int, title: str, script: str):
     try:
         db.execute("BEGIN IMMEDIATE")
         job = db.execute(
-            "SELECT stage, channel_name FROM pipeline_jobs WHERE id=?", (job_id,)
+            "SELECT stage, channel_name, source_context_json FROM pipeline_jobs WHERE id=?", (job_id,)
         ).fetchone()
         if not job:
             raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
@@ -1375,8 +1375,8 @@ def enqueue_job_regeneration(job_id: int, title: str, script: str):
         queued = db.execute(
             """INSERT INTO topic_queue
                (idempotency_key, channel_name, topic, source, status, attempts, available_at,
-                title_override, script_override, target_job_id, created_at, updated_at)
-               VALUES (?, ?, ?, 'review_regeneration', 'pending', 0, ?, ?, ?, ?, ?, ?)""",
+                title_override, script_override, source_context_json, target_job_id, created_at, updated_at)
+               VALUES (?, ?, ?, 'review_regeneration', 'pending', 0, ?, ?, ?, ?, ?, ?, ?)""",
             (queue_key, job["channel_name"], title, int(time.time()), title, script,
              job["source_context_json"] or "{}", job_id, stamp, stamp),
         )
