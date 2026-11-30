@@ -13,6 +13,8 @@ on:
       - "video_qa.py"
       - "tests/test_video_qa.py"
       - "scripts/benchmark-render-throughput.py"
+      - "scripts/run-content-batch.py"
+      - "tests/test_content_batch.py"
       - "tests/test_engine_benchmark.py"
       - "docs/ENGINE_30_OUTPUT_BENCHMARK.md"
       - ".github/workflows/engine-validation.yml"
@@ -45,3 +47,5 @@ jobs:
         run: python -m unittest discover -s tests -p "test_video_qa.py" -v
       - name: Run local throughput benchmark contract tests
         run: python -m unittest discover -s tests -p "test_engine_benchmark.py" -v
+      - name: Run 13+17 content batch orchestration tests
+        run: python -m unittest discover -s tests -p "test_content_batch.py" -v
