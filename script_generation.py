@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from script_templates import normalize_script_payload
 
 
-def generate_local_script(channel_name, persona, topic, opener=urlopen, strict=False):
+def generate_local_script(channel_name, persona, topic, opener=urlopen, strict=False, source_context=None):
     """Generate a structured script through the local Ollama HTTP API."""
     base_url = os.getenv("NEXUS_OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip().rstrip("/")
     model = os.getenv("NEXUS_OLLAMA_MODEL", "qwen2.5:7b").strip()
@@ -29,13 +29,24 @@ def generate_local_script(channel_name, persona, topic, opener=urlopen, strict=F
         "JSON 객체만 반환하세요. 형식은 title(문자열), image_prompt(문자열), "
         "sentences(4~8개의 짧은 한국어 문장 배열)입니다."
     )
+    source_text = ""
+    if isinstance(source_context, dict):
+        source_text = (
+            "\\n\\n[검토 가능한 원문 자료]\\n"
+            f"제목: {str(source_context.get('title') or '')[:500]}\\n"
+            f"URL: {str(source_context.get('url') or '')[:2048]}\\n"
+            f"발췌: {str(source_context.get('excerpt') or '')[:4000]}\\n"
+            "작성 규칙: 위 발췌에서 확인할 수 있는 내용만 사실처럼 서술하세요. "
+            "발췌로 확인되지 않는 수치·날짜·인과관계는 추가하지 말고 불확실하다고 표현하세요. "
+            "원문이 뒷받침하지 않는 문장은 만들지 마세요."
+        )
     payload = {
         "model": model,
         "stream": False,
         "format": "json",
         "messages": [
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": str(topic or "").strip()[:2000]},
+            {"role": "user", "content": (str(topic or "").strip()[:2000] + source_text)[:8000]},
         ],
         "options": {"temperature": 0.7},
     }
