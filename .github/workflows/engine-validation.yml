@@ -19,6 +19,7 @@ on:
       - "tests/test_video_qa.py"
       - "api_server.py"
       - "tests/test_api_review_guards.py"
+      - "tests/test_streamlit_upload_reconciliation_ui.py"
       - "index.html"
       - "tests/test_nexus_ui_contract.py"
       - "scripts/benchmark-render-throughput.py"
@@ -64,6 +65,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_api_review_guards.py" -v
       - name: Run browser review UI contract tests
         run: python -m unittest discover -s tests -p "test_nexus_ui_contract.py" -v
+      - name: Run Streamlit upload reconciliation UI tests
+        run: python -m unittest discover -s tests -p "test_streamlit_upload_reconciliation_ui.py" -v
       - name: Run platform metadata contract tests
         run: python -m unittest discover -s tests -p "test_platform_metadata.py" -v
       - name: Run local throughput benchmark contract tests
