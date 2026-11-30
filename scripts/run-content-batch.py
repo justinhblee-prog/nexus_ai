@@ -191,6 +191,14 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
                     "attempt": attempt, "stage": "render_and_tts",
                     "error": f"{type(exc).__name__}: {exc}"[:1200],
                 })
+                if video_path and attempt < max_attempts:
+                    try:
+                        Path(video_path).unlink(missing_ok=True)
+                    except OSError as cleanup_exc:
+                        attempt_errors.append({
+                            "attempt": attempt, "stage": "artifact_cleanup",
+                            "error": f"{type(cleanup_exc).__name__}: {cleanup_exc}"[:1200],
+                        })
                 if attempt == max_attempts:
                     records.append({
                         "id": item_id, "kind": kind, "parent_id": parent_id,
