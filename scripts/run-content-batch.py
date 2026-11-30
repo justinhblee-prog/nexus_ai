@@ -368,6 +368,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                         "editorial_review": editorial_review,
                         "video_path": str(Path(video_path).resolve()),
                         "script_sha256": fingerprint(sentences),
+                        "script_text": " ".join(sentences),
                         "script_characters": len(full_script),
                         "stage_seconds": accumulated_stage_seconds, "attempt_stage_seconds": attempt_stage_seconds,
                         "qa": qa, "render_attempts": attempt,
@@ -548,7 +549,9 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
     for review in editorial_records:
         for flag in review.get("review_flags", []):
             editorial_flag_counts[flag] = editorial_flag_counts.get(flag, 0) + 1
+    cross_script_similarity = compare_script_similarity(successful_records)
     quality_summary = {
+        "cross_script_similarity": cross_script_similarity,
         "editorial_review": {
             "records": len(editorial_records),
             "hook_detected": sum(1 for item in editorial_records if item.get("hook_types_detected")),
