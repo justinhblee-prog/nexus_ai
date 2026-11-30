@@ -210,6 +210,56 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
 
 
 
+    def test_failed_variant_retry_uses_workspace_authorized_atomic_rpc(self):
+        job_id = "44444444-4444-4444-8444-444444444444"
+        variant_id = "55555555-5555-4555-8555-555555555555"
+        client = Mock()
+        client.select.return_value = [{"role": "editor"}]
+        client.rpc.return_value = {
+            "job_id": job_id, "variant_id": variant_id,
+            "status": "queued", "parent_status": "queued",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_retry_job_platform_variant(
+                WORKSPACE_ID, job_id, variant_id, self.request()
+            )
+        self.assertEqual(result["execution_status"], "queued_for_render")
+        self.assertEqual(result["variant"]["status"], "queued")
+        client.rpc.assert_called_once_with("retry_failed_shorts_job_platform_variant", {
+            "p_workspace_id": WORKSPACE_ID,
+            "p_job_id": job_id,
+            "p_variant_id": variant_id,
+        })
+
+    def test_failed_variant_retry_rejects_viewer_before_rpc(self):
+        client = Mock()
+        client.select.return_value = [{"role": "viewer"}]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_retry_job_platform_variant(
+                    WORKSPACE_ID,
+                    "44444444-4444-4444-8444-444444444444",
+                    "55555555-5555-4555-8555-555555555555",
+                    self.request(),
+                )
+        self.assertEqual(raised.exception.status_code, 403)
+        client.rpc.assert_not_called()
+
+    def test_failed_variant_retry_rejects_non_failed_state(self):
+        client = Mock()
+        client.select.return_value = [{"role": "owner"}]
+        client.rpc.return_value = {"error": "not_retryable"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_retry_job_platform_variant(
+                    WORKSPACE_ID,
+                    "44444444-4444-4444-8444-444444444444",
+                    "55555555-5555-4555-8555-555555555555",
+                    self.request(),
+                )
+        self.assertEqual(raised.exception.status_code, 409)
+
+
     def _approved_tiktok_variant(self):
         return {
             "variant_id": "55555555-5555-4555-8555-555555555555",
