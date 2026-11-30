@@ -114,6 +114,15 @@ class NexusUiContractTests(unittest.TestCase):
         self.assertIn('id=\'nexus-analytics-refresh\'', self.html)
         self.assertIn("수익은 확인된 provider 데이터만 표시합니다.", self.script)
 
+    def test_review_panel_displays_source_excerpt_and_unverified_claims_as_text(self):
+        html = self._html()
+        self.assertIn("원문 출처 및 근거 발췌", html)
+        self.assertIn('excerpt.textContent = String(source.excerpt', html)
+        self.assertIn('line.textContent = "문장 "', html)
+        self.assertIn('parsedUrl.protocol === "https:"', html)
+        self.assertIn('link.rel = "noopener noreferrer"', html)
+        self.assertIn("자동 분석은 사실을 확정하지 않습니다", html)
+
     def test_review_workspace_displays_persisted_media_qa_evidence_safely(self):
         self.assertIn('id="review-qa-panel"', self.html)
         self.assertIn("function renderReviewQa(jb)", self.script)
