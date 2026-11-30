@@ -26,7 +26,7 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
     if not binary:
         result["warnings"].append("media_signal_analysis_unavailable")
         return result
-    filters = "blackdetect=d=2:pix_th=0.10,freezedetect=n=-50dB:d=5"
+    filters = "blackdetect=d=2:pix_th=0.10,freezedetect=n=-50dB:d=5,signalstats,metadata=print"
     audio_filters = "silencedetect=noise=-50dB:d=2,volumedetect"
     command = [
         binary, "-hide_banner", "-nostats", "-i", path,
@@ -56,6 +56,8 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
     longest_silence = round(max(silence_durations, default=0.0), 3)
     longest_black = round(max(black_durations, default=0.0), 3)
     longest_freeze = round(max(freeze_durations, default=0.0), 3)
+    frame_luminance = [float(value) for value in re.findall(r"lavfi\\.signalstats\\.YAVG=([0-9.]+)", log)]
+    mean_luminance = round(sum(frame_luminance) / len(frame_luminance), 2) if frame_luminance else None
     result["available"] = True
     result["metrics"] = {
         "longest_black_seconds": longest_black,
@@ -64,12 +66,18 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
         "longest_silence_seconds": longest_silence,
         "mean_volume_db": mean_volume,
         "max_volume_db": max_volume,
+        "sampled_frame_count": len(frame_luminance),
+        "mean_frame_luminance": mean_luminance,
     }
     safe_duration = max(float(duration or 0), 1.0)
     if longest_black >= max(2.0, safe_duration * 0.35):
         result["warnings"].append("prolonged_black_frames_detected")
     if longest_freeze >= max(5.0, safe_duration * 0.35):
         result["warnings"].append("prolonged_frozen_frames_detected")
+    if mean_luminance is not None and mean_luminance < 12.0:
+        result["warnings"].append("overall_picture_very_dark_review_exposure")
+    if mean_luminance is not None and mean_luminance > 235.0:
+        result["warnings"].append("overall_picture_very_bright_review_exposure")
     if total_silence >= max(3.0, safe_duration * 0.5):
         result["warnings"].append("prolonged_audio_silence_detected")
     if longest_silence >= 3.0:
