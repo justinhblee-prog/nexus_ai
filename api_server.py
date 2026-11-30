@@ -793,6 +793,12 @@ class UpdateJobReq(BaseModel):
 class RejectReq(BaseModel):
     note: str = ""
 
+class UploadReconciliationReq(BaseModel):
+    outcome: str
+    owner_confirmed: bool = False
+    video_id: str | None = None
+    privacy_status: str = "unknown"
+
 @app.get("/")
 def serve_home():
     if os.path.exists("index.html"):
@@ -1203,6 +1209,71 @@ def approve_job(job_id: int):
     finally:
         db.close()
     return {"ok": ok, "msg": msg, "video_id": video_id, "privacy_status": privacy_status}
+
+@app.post("/api/upload-reconciliation/{job_id}")
+def reconcile_upload(job_id: int, req: UploadReconciliationReq):
+    """Record an operator's explicit YouTube Studio verification; never contacts the provider."""
+    if req.owner_confirmed is not True:
+        raise HTTPException(status_code=400, detail="YouTube Studio 확인 후 owner_confirmed=true로 명시해야 합니다.")
+    outcome = (req.outcome or "").strip().lower()
+    video_id = (req.video_id or "").strip()
+    privacy = (req.privacy_status or "unknown").strip().lower()
+    if outcome not in ("not_created", "created"):
+        raise HTTPException(status_code=400, detail="outcome must be not_created or created")
+    if outcome == "not_created":
+        if video_id or privacy != "unknown":
+            raise HTTPException(status_code=400, detail="미생성 확인에는 video_id를 넣지 말고 privacy_status=unknown을 사용해야 합니다.")
+        next_stage = "최종컨펌 대기"
+        next_video_id = None
+        next_privacy = None
+    else:
+        if not video_id or len(video_id) > 256 or any(ord(ch) < 33 for ch in video_id):
+            raise HTTPException(status_code=400, detail="생성된 영상의 유효한 video_id가 필요합니다.")
+        if privacy not in ("private", "public", "unlisted", "unknown"):
+            raise HTTPException(status_code=400, detail="privacy_status must be private, public, unlisted, or unknown")
+        next_stage = "업로드 완료(비공개)" if privacy == "private" else "업로드 상태 확인 필요"
+        next_video_id = video_id
+        next_privacy = privacy
+    db = get_db()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        job = db.execute(
+            "SELECT channel_name, stage FROM pipeline_jobs WHERE id=?", (job_id,)
+        ).fetchone()
+        if not job:
+            raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+        if job["stage"] != "업로드 상태 확인 필요":
+            raise HTTPException(status_code=409, detail="업로드 결과 확인이 필요한 작업만 조정할 수 있습니다.")
+        cur = db.execute(
+            """UPDATE pipeline_jobs
+               SET stage=?, youtube_video_id=?, privacy_status=?
+               WHERE id=? AND stage='업로드 상태 확인 필요'""",
+            (next_stage, next_video_id, next_privacy, job_id),
+        )
+        if cur.rowcount != 1:
+            raise HTTPException(status_code=409, detail="작업 상태가 변경되어 결과를 기록하지 못했습니다.")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+    record_event(
+        "upload.reconciled",
+        entity_type="pipeline_job",
+        entity_id=job_id,
+        payload={"channel": job["channel_name"], "outcome": outcome,
+                 "video_id": next_video_id, "privacy_status": next_privacy,
+                 "owner_confirmed": True, "source": "manual_youtube_studio_check"},
+    )
+    return {"ok": True, "stage": next_stage, "video_id": next_video_id,
+            "privacy_status": next_privacy, "msg": (
+                "YouTube Studio에서 업로드 미생성을 확인했습니다. 최종 승인 대기 상태로 되돌렸습니다."
+                if outcome == "not_created" else
+                ("비공개 업로드 확인을 기록했습니다." if privacy == "private"
+                 else "영상 생성은 기록했지만 비공개 상태가 확인되지 않아 추가 확인 상태를 유지합니다.")
+            )}
+
 
 @app.post("/api/reject/{job_id}")
 def reject_job(job_id: int, req: RejectReq):
