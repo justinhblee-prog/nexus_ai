@@ -465,7 +465,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             "created_at": "2026-11-30T03:00:00Z",
             "updated_at": "2026-11-30T04:00:00Z",
         }]
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
             result = self.api.hosted_tiktok_inbox_delivery_history(WORKSPACE_ID, self.request())
         admin.list_tiktok_inbox_deliveries.assert_called_once_with(WORKSPACE_ID)
@@ -477,7 +477,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "editor"}]
         admin = Mock()
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_tiktok_inbox_delivery_history(WORKSPACE_ID, self.request())
