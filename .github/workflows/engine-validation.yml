@@ -15,6 +15,8 @@ on:
       - "scripts/benchmark-render-throughput.py"
       - "scripts/run-content-batch.py"
       - "tests/test_content_batch.py"
+      - "platform_metadata.py"
+      - "tests/test_platform_metadata.py"
       - "tests/test_engine_benchmark.py"
       - "docs/ENGINE_30_OUTPUT_BENCHMARK.md"
       - ".github/workflows/engine-validation.yml"
@@ -45,6 +47,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_script_templates.py" -v
       - name: Run media QA contract tests
         run: python -m unittest discover -s tests -p "test_video_qa.py" -v
+      - name: Run platform metadata contract tests
+        run: python -m unittest discover -s tests -p "test_platform_metadata.py" -v
       - name: Run local throughput benchmark contract tests
         run: python -m unittest discover -s tests -p "test_engine_benchmark.py" -v
       - name: Run 13+17 content batch orchestration tests
