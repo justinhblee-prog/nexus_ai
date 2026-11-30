@@ -12,7 +12,7 @@ class TikTokInboxConsentError(ValueError):
     pass
 
 
-def build_tiktok_inbox_consent_snapshot(variant: dict, destination_connection_id: str | None = None) -> dict:
+def build_tiktok_inbox_consent_snapshot(variant: dict, destination_connection_id: str | None = None, reviewed_copy: dict | None = None) -> dict:
     """Build the exact editable copy/media identity a creator must review before transfer."""
     if not isinstance(variant, dict) or variant.get("platform_id") != "tiktok":
         raise TikTokInboxConsentError("Only TikTok platform variants can be transferred")
@@ -28,9 +28,10 @@ def build_tiktok_inbox_consent_snapshot(variant: dict, destination_connection_id
         raise TikTokInboxConsentError("TikTok private media identity is missing")
     if not isinstance(content, dict):
         raise TikTokInboxConsentError("TikTok editable content is unavailable")
-    title = content.get("title")
-    description = content.get("description") or ""
-    hashtags = content.get("hashtags") or []
+    reviewed = reviewed_copy if isinstance(reviewed_copy, dict) else {}
+    title = reviewed.get("title", content.get("title"))
+    description = reviewed.get("description", content.get("description") or "")
+    hashtags = reviewed.get("hashtags", content.get("hashtags") or [])
     if not isinstance(title, str) or not title.strip():
         raise TikTokInboxConsentError("TikTok title is unavailable for review")
     if not isinstance(description, str) or not isinstance(hashtags, list):
