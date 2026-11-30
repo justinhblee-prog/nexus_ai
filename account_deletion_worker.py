@@ -168,6 +168,7 @@ def _cleanup_oauth(
                         token = decrypt_token(
                             credential["encrypted_refresh_token_hex"],
                             credential["encryption_key_version"],
+                            provider=provider,
                         )
                         if token and all(existing[2] != token for existing in decrypted):
                             decrypted.append((connection, credential, token))
@@ -194,7 +195,7 @@ def _cleanup_oauth(
                                 "oauth_cleanup", "tiktok_refresh_token_reauth_required"
                             ) from exc
                         rotated_refresh = token_data.get("refresh_token") or refresh_token
-                        encrypted = encrypt_token(rotated_refresh)
+                        encrypted = encrypt_token(rotated_refresh, provider=provider)
                         refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
                         from datetime import datetime, timedelta, timezone
                         expires_at = (datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)).isoformat()
