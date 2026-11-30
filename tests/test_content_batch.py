@@ -131,7 +131,12 @@ class ContentBatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(sys.modules, {"video_maker": fake_renderer}):
                 with patch.object(batch, "generate_local_script", side_effect=generate):
-                    with patch.object(batch, "validate_video", return_value={"ok": True, "errors": [], "checks": {"vertical_1080x1920": True, "h264_video": True}}):
+                    with patch.object(batch, "validate_video", return_value={
+                        "ok": True, "errors": [],
+                        "checks": {"vertical_1080x1920": True, "h264_video": True},
+                        "warnings": ["audio_mean_volume_too_low"],
+                        "signal_analysis": {"available": True, "metrics": {"mean_volume_db": "-42.0"}},
+                    }):
                         result = batch.run_batch(output_dir=tmp)
 
             report = __import__("json").loads((Path(tmp) / "content-batch-report.json").read_text(encoding="utf-8"))
@@ -159,6 +164,8 @@ class ContentBatchTests(unittest.TestCase):
         self.assertEqual(report["quality_summary"]["qa_check_counts"]["vertical_1080x1920"]["passed"], 30)
         self.assertEqual(report["quality_summary"]["qa_check_counts"]["h264_video"]["passed"], 30)
         self.assertEqual(report["quality_summary"]["qa_error_counts"], {})
+        self.assertEqual(report["quality_summary"]["qa_warning_counts"]["audio_mean_volume_too_low"], 30)
+        self.assertEqual(report["quality_summary"]["signal_analysis_available"], 30)
         variants = [item for item in report["records"] if item["kind"] == "platform_variant"]
         self.assertEqual(len(variants), 17)
         self.assertTrue(all(item["platform_metadata"]["review_required"] for item in variants))
