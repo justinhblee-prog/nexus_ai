@@ -110,6 +110,16 @@ def _is_near_existing_topic(topic: str, candidates: set[str]) -> bool:
     return False
 
 
+def _is_near_duplicate_script(script: str, existing_scripts: set[str]) -> bool:
+    """Reject repeated or near-identical scripts inside one generated batch."""
+    normalized = " ".join(script.casefold().split())
+    return any(
+        normalized == previous
+        or SequenceMatcher(None, normalized, previous).ratio() >= 0.92
+        for previous in existing_scripts
+    )
+
+
 def generate_short_content_batch(
     *,
     trend_seeds: list[dict],
@@ -237,6 +247,7 @@ def generate_short_content_batch(
     normalized_topics = set()
     seed_topics = {" ".join(seed["topic"].casefold().split()) for seed in safe_seeds}
     seed_topics.update(" ".join(topic.casefold().split()) for topic in safe_exclusions)
+    normalized_scripts: set[str] = set()
     validated = []
     for item in items:
         if not isinstance(item, dict):
@@ -255,9 +266,11 @@ def generate_short_content_batch(
             or normalized_topic in normalized_topics
             or normalized_topic in seed_topics
             or _is_near_existing_topic(normalized_topic, seed_topics)
+            or _is_near_duplicate_script(script, normalized_scripts)
         ):
             raise RuntimeError("local_ollama_generation_quality_gate_failed")
         normalized_topics.add(normalized_topic)
+        normalized_scripts.add(" ".join(script.casefold().split()))
         validated.append({"topic": topic, "title": title, "script": script})
     return validated
 
