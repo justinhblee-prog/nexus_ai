@@ -13,7 +13,7 @@ ALTER TABLE private.tiktok_inbox_deliveries
     (consented_by IS NOT NULL AND consented_at IS NOT NULL
       AND consent_version IS NOT NULL AND content_sha256 IS NOT NULL
       AND consent_version = 'tiktok-inbox-v1'
-      AND length(content_sha256) = 64 AND content_sha256 !~ '[^0-9a-f]'
+      AND length(content_sha256) = 64 AND content_sha256 !~ '[^0-9a-f]')
     OR
     (consented_by IS NULL AND consented_at IS NULL
       AND consent_version IS NULL AND content_sha256 IS NULL)
@@ -47,7 +47,7 @@ BEGIN
      OR p_consent_version IS DISTINCT FROM 'tiktok-inbox-v1'
      OR p_content_sha256 IS NULL
      OR length(p_content_sha256) <> 64
-     OR p_content_sha256 ~ '[^0-9a-f]'
+     OR p_content_sha256 ~ '[^0-9a-f]' THEN
     RAISE EXCEPTION 'TikTok consent reservation payload is invalid' USING ERRCODE = '22023';
   END IF;
 
