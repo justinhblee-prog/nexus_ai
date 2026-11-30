@@ -54,6 +54,7 @@ class ContentBatchTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertEqual(report["successful_outputs"], 30)
         self.assertEqual(report["failed_outputs"], 0)
+        self.assertTrue(report["resumed_from_checkpoint"])
         self.assertEqual(calls["rendered"], 30)
         self.assertEqual(sum(1 for item in report["records"] if item["id"] == "original-01"), 1)
 
@@ -150,6 +151,10 @@ class ContentBatchTests(unittest.TestCase):
         self.assertEqual(sum(item["successful"] for item in report["quality_summary"]["by_platform"].values()), 17)
         self.assertEqual(report["quality_summary"]["successful_records_with_video_path"], 30)
         self.assertEqual(report["quality_summary"]["duplicate_video_paths"], 0)
+        self.assertEqual(report["quality_summary"]["platform_metadata_drafts"], 17)
+        self.assertEqual(report["quality_summary"]["metadata_review_required"], 17)
+        self.assertEqual(report["quality_summary"]["metadata_upload_authorized"], 0)
+        self.assertEqual(report["quality_summary"]["metadata_publish_authorized"], 0)
         self.assertIn("render_and_tts", report["quality_summary"]["stage_timings"])
         self.assertEqual(report["quality_summary"]["qa_check_counts"]["vertical_1080x1920"]["passed"], 30)
         self.assertEqual(report["quality_summary"]["qa_check_counts"]["h264_video"]["passed"], 30)
