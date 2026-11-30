@@ -57,8 +57,27 @@ jobs:
 
           $graph = Get-Content -LiteralPath $graphPath -Raw | ConvertFrom-Json
           $nodeCount = @($graph.nodes).Count
-          $edgeCount = @($graph.edges).Count
+          # Graphify's NetworkX node-link JSON uses "links"; retain "edges" compatibility.
+          if ($graph.PSObject.Properties.Name -contains "links") {
+            $edges = @($graph.links)
+          } else {
+            $edges = @($graph.edges)
+          }
+          $edgeCount = $edges.Count
           if ($nodeCount -lt 1) { throw "Graph contains no code nodes" }
+          if ($edgeCount -lt 1) { throw "Graph contains no relationship edges" }
+
+          $nodeIds = @{}
+          foreach ($node in $graph.nodes) {
+            if (-not $node.id) { throw "Graph contains a node without an id" }
+            $nodeIds[[string]$node.id] = $true
+          }
+          foreach ($edge in $edges) {
+            if (-not $nodeIds.ContainsKey([string]$edge.source) -or
+                -not $nodeIds.ContainsKey([string]$edge.target)) {
+              throw "Graph contains an edge with an unknown endpoint"
+            }
+          }
 
           $forbidden = @(
             "\.env($|\.)",
