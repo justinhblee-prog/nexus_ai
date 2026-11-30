@@ -9,7 +9,7 @@ The backup utility includes the local SQLite database, generated videos and expo
 - export/
 - tokens/
 
-The SQLite database is captured with SQLite's online backup API so committed WAL data is included consistently while the application is running. The complete archive is encrypted with AES-256-GCM; the key is derived from a user-entered password using PBKDF2-HMAC-SHA256. The utility never prints or stores the backup password.
+The SQLite database is captured with SQLite's online backup API so committed WAL data is included consistently while the application is running. Other files are checked for changes during capture; wait until video renders/exports are idle and retry if a file is still changing. The complete archive is encrypted with AES-256-GCM; the key is derived from a user-entered password using PBKDF2-HMAC-SHA256. The utility never prints or stores the backup password.
 
 The repository .env file is deliberately excluded because it contains operator credentials and may contain Supabase, OAuth or encryption secrets. Keep a separate copy in a password manager or another secure secret store. After a recovery, rerun the local setup script and restore any required environment-only values from that secure store.
 
