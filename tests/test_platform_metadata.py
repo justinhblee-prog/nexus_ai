@@ -1,6 +1,6 @@
 import unittest
 
-from platform_metadata import PLATFORM_LIMITS, build_platform_metadata
+from platform_metadata import PLATFORM_DELIVERY_POLICIES, PLATFORM_LIMITS, build_platform_metadata
 
 
 class PlatformMetadataTests(unittest.TestCase):
@@ -13,6 +13,8 @@ class PlatformMetadataTests(unittest.TestCase):
                 self.assertLessEqual(len(metadata["caption"]), limits["caption"])
                 self.assertTrue(metadata["caption"].endswith(" ".join(metadata["hashtags"])))
                 self.assertTrue(metadata["review_required"])
+                self.assertEqual(metadata["adapter_status"], PLATFORM_DELIVERY_POLICIES[platform]["adapter_status"])
+                self.assertEqual(metadata["delivery_policy"], PLATFORM_DELIVERY_POLICIES[platform]["delivery_policy"])
                 self.assertFalse(metadata["publish_authorized"])
                 self.assertFalse(metadata["upload_authorized"])
 
