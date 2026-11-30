@@ -50,6 +50,81 @@ def _has_video_upload_scope(granted_scopes) -> bool:
     return "video.upload" in scopes
 
 
+def _validate_verified_media_url(video_url: str, verified_url_prefix: str) -> str:
+    """Require a media URL under the exact HTTPS domain/path prefix verified with TikTok."""
+    if not isinstance(video_url, str) or not video_url.strip():
+        raise TikTokPublishError("TikTok hosted media URL is required")
+    if not isinstance(verified_url_prefix, str) or not verified_url_prefix.strip():
+        raise TikTokPublishError("TikTok verified URL prefix is required")
+    media = urlparse(video_url.strip())
+    prefix = urlparse(verified_url_prefix.strip())
+    try:
+        media_port = media.port
+        prefix_port = prefix.port
+    except ValueError as exc:
+        raise TikTokPublishError("TikTok media URL has an invalid port") from exc
+    if (
+        prefix.scheme != "https" or not prefix.hostname or prefix.username or prefix.password
+        or prefix.query or prefix.fragment or prefix_port not in (None, 443)
+        or media.scheme != "https" or not media.hostname or media.username or media.password
+        or media.fragment or media_port not in (None, 443)
+        or media.hostname.lower() != prefix.hostname.lower()
+    ):
+        raise TikTokPublishError("TikTok media URL is outside the verified HTTPS origin")
+    prefix_path = prefix.path.rstrip("/")
+    media_path = media.path
+    if prefix_path and not (media_path == prefix_path or media_path.startswith(prefix_path + "/")):
+        raise TikTokPublishError("TikTok media URL is outside the verified URL path prefix")
+    return video_url.strip()
+
+
+def upload_video_to_inbox_from_url(
+    access_token: str,
+    video_url: str,
+    *,
+    verified_url_prefix: str,
+    granted_scopes,
+    http_post=requests.post,
+) -> dict:
+    """Initiate TikTok inbox delivery from hosted media under a verified URL prefix.
+
+    This is only the PULL_FROM_URL initialization step. Callers must persist the
+    returned publish_id, reconcile provider status, and quarantine uncertain
+    outcomes; this function never retries or claims that a creator posted.
+    """
+    if not isinstance(access_token, str) or not access_token.strip():
+        raise TikTokPublishError("TikTok access token is required")
+    if not _has_video_upload_scope(granted_scopes):
+        raise TikTokPublishError("TikTok video.upload scope is not granted")
+    trusted_url = _validate_verified_media_url(video_url, verified_url_prefix)
+    try:
+        response = http_post(
+            TIKTOK_INBOX_INIT_URL,
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json; charset=UTF-8",
+            },
+            json={"source_info": {"source": "PULL_FROM_URL", "video_url": trusted_url}},
+            timeout=15,
+            allow_redirects=False,
+        )
+    except requests.RequestException as exc:
+        raise TikTokPublishError(
+            "TikTok hosted-media initialization outcome is uncertain; reconcile before retrying"
+        ) from exc
+    data = _payload(response, "hosted-media inbox initialization").get("data") or {}
+    publish_id = str(data.get("publish_id") or "").strip()
+    if not publish_id:
+        raise TikTokPublishError("TikTok hosted-media initialization omitted publish_id")
+    return {
+        "publish_id": publish_id,
+        "status": "upload_initiated",
+        "source": "PULL_FROM_URL",
+        "requires_creator_action": True,
+        "publicly_published": False,
+    }
+
+
 def upload_video_to_inbox(
     access_token: str,
     video_path: str,
