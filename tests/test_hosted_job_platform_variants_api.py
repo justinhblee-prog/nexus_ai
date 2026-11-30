@@ -304,7 +304,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         variant = self._approved_tiktok_variant()
         client = Mock()
         client.select.side_effect = [[{"role": "admin"}], [variant]]
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.dict(os.environ, {"NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED": "true"}):
             result = self.api.hosted_tiktok_approved_inbox_variants(WORKSPACE_ID, self.request())
         self.assertTrue(result["inbox_upload_enabled"])
