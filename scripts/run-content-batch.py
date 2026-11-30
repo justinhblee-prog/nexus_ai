@@ -28,6 +28,7 @@ from script_templates import fallback_script
 from video_qa import validate_video
 from platform_metadata import build_platform_metadata
 from script_quality import analyze_script_editorial, compare_script_similarity
+from factuality_evidence import build_claim_evidence_ledger
 
 CHANNEL = "Future Leak"
 PERSONA = "근거 중심의 한국어 테크·생활 분석가"
@@ -338,6 +339,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
         from video_maker import render_pro_short
         metadata = build_platform_metadata(platform, title, " ".join(sentences)) if platform else None
         editorial_review = analyze_script_editorial(title, sentences)
+        factuality_review = build_claim_evidence_ledger(sentences)
         max_attempts = 2
         attempt_errors = []
         accumulated_stage_seconds = {}
@@ -366,6 +368,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                         "platform": platform, "ok": True, "title": rendered_title,
                         "platform_metadata": metadata,
                         "editorial_review": editorial_review,
+                        "factuality_review": factuality_review,
                         "video_path": str(Path(video_path).resolve()),
                         "script_sha256": fingerprint(sentences),
                         "script_text": " ".join(sentences),
@@ -386,6 +389,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                         "platform": platform, "ok": False, "title": rendered_title,
                         "platform_metadata": metadata,
                         "editorial_review": editorial_review,
+                        "factuality_review": factuality_review,
                         "video_path": str(Path(video_path).resolve()),
                         "script_sha256": fingerprint(sentences),
                         "script_characters": len(full_script),
@@ -550,7 +554,21 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
         for flag in review.get("review_flags", []):
             editorial_flag_counts[flag] = editorial_flag_counts.get(flag, 0) + 1
     cross_script_similarity = compare_script_similarity(successful_records)
+    factuality_records = [item.get("factuality_review") for item in successful_records if item.get("factuality_review")]
+    factuality_claims = [
+        claim for review in factuality_records for claim in review.get("claims", [])
+    ]
     quality_summary = {
+        "factuality_review": {
+            "records": len(factuality_records),
+            "claim_count": len(factuality_claims),
+            "verified_claim_count": sum(1 for claim in factuality_claims if claim.get("status") == "verified"),
+            "unverified_claim_count": sum(1 for claim in factuality_claims if claim.get("status") == "unverified"),
+            "unsupported_claim_count": sum(1 for claim in factuality_claims if claim.get("status") == "unsupported"),
+            "factuality_verified": bool(factuality_claims) and all(claim.get("status") == "verified" for claim in factuality_claims),
+            "human_review_required": any(claim.get("status") == "unverified" for claim in factuality_claims),
+            "source_linkage_available": any(claim.get("evidence_sources") for claim in factuality_claims),
+        },
         "cross_script_similarity": cross_script_similarity,
         "editorial_review": {
             "records": len(editorial_records),
