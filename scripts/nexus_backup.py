@@ -154,9 +154,27 @@ def _encrypt_file(source: Path, destination: Path, password: str) -> None:
             output.write(encryptor.tag)
             output.flush()
             os.fsync(output.fileno())
-        if destination.exists():
-            raise BackupError("Backup destination appeared during creation; refusing to overwrite it")
-        os.replace(temporary, destination)
+        try:
+            # O_EXCL makes the final destination claim atomic: a file created
+            # after the earlier existence checks is never replaced.
+            descriptor = os.open(
+                destination,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                0o600,
+            )
+        except FileExistsError as exc:
+            raise BackupError(
+                "Backup destination appeared during creation; refusing to overwrite it"
+            ) from exc
+        try:
+            with os.fdopen(descriptor, "wb") as output_stream, temporary.open("rb") as input_stream:
+                shutil.copyfileobj(input_stream, output_stream, length=CHUNK_BYTES)
+                output_stream.flush()
+                os.fsync(output_stream.fileno())
+        except Exception:
+            destination.unlink(missing_ok=True)
+            raise
+        temporary.unlink()
         temporary = None
     finally:
         if temporary and temporary.exists():
