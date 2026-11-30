@@ -29,7 +29,10 @@ jobs:
 
       - name: Install official Graphify CLI and MCP extra
         shell: pwsh
-        run: uv tool install "graphifyy[mcp]"
+        run: |
+          uv tool install "graphifyy[mcp]"
+          $toolBin = uv tool dir --bin
+          Add-Content -Path $env:GITHUB_PATH -Value $toolBin
 
       - name: Build graph using the repository setup script
         shell: pwsh
