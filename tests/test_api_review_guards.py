@@ -199,7 +199,8 @@ class ApiReviewGuardTests(unittest.TestCase):
         }
         captured = {}
         def upload(channel, snapshot_path, title, script):
-            with open(snapshot_path, "rb") as snapshot:\n                captured["bytes"] = snapshot.read()
+            with open(snapshot_path, "rb") as snapshot:
+                captured["bytes"] = snapshot.read()
             captured["path"] = snapshot_path
             with open(video_path, "wb") as handle:
                 handle.write(b"y" * 2048)
