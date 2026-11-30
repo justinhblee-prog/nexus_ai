@@ -370,8 +370,10 @@ def auto_produce_top_trends(count=3):
             source_context = {
                 "source_id": hashlib.sha256(source_url.encode("utf-8")).hexdigest()[:24],
                 "title": topic,
+                "source_name": trend.get("source_name"),
                 "url": source_url,
                 "retrieved_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "published_at": trend.get("published_at"),
                 "excerpt": excerpt[:4000],
             }
         added = enqueue_topic(
