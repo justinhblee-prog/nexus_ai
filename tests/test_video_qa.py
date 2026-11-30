@@ -47,6 +47,7 @@ class VideoQATests(unittest.TestCase):
         self.assertIn("vertical_1080x1920", result["errors"])
         self.assertIn("audio_stream_present", result["errors"])
         self.assertIn("duration_in_shorts_range", result["errors"])
+        self.assertIn("media_signal_analysis_skipped_structural_qa_failed", result["warnings"])
 
     def test_rejects_incompatible_pixel_format_and_low_audio_sample_rate(self):
         payload = {
@@ -56,9 +57,10 @@ class VideoQATests(unittest.TestCase):
                 {"codec_type": "audio", "codec_name": "aac", "sample_rate": "22050", "channels": 2},
             ],
         }
-        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))):
+        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))) as probe:
             result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertFalse(result["ok"])
+        self.assertEqual(probe.call_count, 1)
         self.assertIn("mobile_compatible_pixel_format", result["errors"])
         self.assertIn("audio_sample_rate_compatible", result["errors"])
 
