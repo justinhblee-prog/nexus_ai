@@ -13,7 +13,6 @@ from pathlib import Path
 
 from script_generation import generate_local_script
 from script_templates import fallback_script
-from video_maker import render_pro_short
 from video_qa import validate_video
 
 CHANNEL = "Future Leak"
@@ -79,6 +78,7 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
         })
 
     def render_item(item_id, kind, parent_id, platform, title, sentences, image_prompt):
+        from video_maker import render_pro_short
         stage_times = {}
         render_started = time.perf_counter()
         try:
