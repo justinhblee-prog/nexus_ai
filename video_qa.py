@@ -80,7 +80,10 @@ def validate_video(path, ffprobe_bin=None, timeout=30):
         "width": video.get("width"),
         "height": video.get("height"),
         "video_codec": video.get("codec_name"),
-        "audio_codec": audio.get("codec_name"),\n        "pixel_format": pixel_format,\n        "audio_sample_rate": audio_sample_rate,\n        "audio_channels": audio_channels,
+        "audio_codec": audio.get("codec_name"),
+        "pixel_format": pixel_format,
+        "audio_sample_rate": audio_sample_rate,
+        "audio_channels": audio_channels,
     })
     result["errors"].extend(name for name, passed in checks.items() if not passed)
     result["ok"] = not result["errors"]
