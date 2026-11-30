@@ -342,6 +342,8 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
         }
     qa_check_counts = {}
     qa_error_counts = {}
+    qa_warning_counts = {}
+    signal_analysis_available = 0
     stage_samples = {}
     for item in records:
         for stage, seconds in (item.get("stage_seconds") or {}).items():
@@ -352,6 +354,10 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
             counts["passed" if passed else "failed"] += 1
         for error in qa.get("errors") or []:
             qa_error_counts[error] = qa_error_counts.get(error, 0) + 1
+        for warning in qa.get("warnings") or []:
+            qa_warning_counts[warning] = qa_warning_counts.get(warning, 0) + 1
+        if (qa.get("signal_analysis") or {}).get("available"):
+            signal_analysis_available += 1
     stage_timing_summary = {
         stage: {
             "samples": len(values),
@@ -372,6 +378,8 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
         "metadata_publish_authorized": sum(1 for item in metadata_records if item.get("publish_authorized")),
         "qa_check_counts": qa_check_counts,
         "qa_error_counts": qa_error_counts,
+        "qa_warning_counts": qa_warning_counts,
+        "signal_analysis_available": signal_analysis_available,
         "stage_timings": stage_timing_summary,
         "successful_records_with_video_path": len(output_paths),
         "unique_video_paths": len(set(output_paths)),
