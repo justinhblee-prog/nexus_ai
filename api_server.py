@@ -1224,6 +1224,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 refresh_token = decrypt_refresh_token(
                     credential["encrypted_refresh_token_hex"],
                     credential["encryption_key_version"],
+                    provider=credential.get("encryption_provider") or "youtube",
                 )
                 credentials = Credentials(
                     token=None,
@@ -1993,7 +1994,7 @@ def hosted_tiktok_callback(
         try:
             admin.upsert_credential(
                 connection_id, state_data["workspace_id"], encrypted["ciphertext_hex"],
-                encrypted["key_version"], scopes, token_expires_at,
+                encrypted["key_version"], scopes, token_expires_at, provider="tiktok",
             )
             admin.upsert_channel({
                 "workspace_id": state_data["workspace_id"],
@@ -2063,7 +2064,7 @@ def hosted_tiktok_disconnect(workspace_id: str, connection_id: UUID, request: Re
                 refresh_token = decrypt_refresh_token(
                     credential["encrypted_refresh_token_hex"],
                     credential["encryption_key_version"],
-                    provider="tiktok",
+                    provider=credential.get("encryption_provider") or "youtube",
                 )
                 config = TikTokOAuthConfig.from_env()
                 token_data = config.refresh_access_token(refresh_token)
@@ -2074,6 +2075,7 @@ def hosted_tiktok_disconnect(workspace_id: str, connection_id: UUID, request: Re
                     connection_key, workspace_id, encrypted["ciphertext_hex"],
                     encrypted["key_version"], token_data.get("scope", "").split(","),
                     (datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)).isoformat(),
+                    provider="tiktok",
                 )
                 config.revoke_access_token(token_data["access_token"])
                 completed = admin.set_youtube_disconnect_state(connection_key, "revoked")
