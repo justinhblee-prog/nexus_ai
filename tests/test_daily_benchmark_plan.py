@@ -5,6 +5,7 @@ from pathlib import Path
 
 from scripts.benchmark_nexus_daily_batch import (
     _create_artifact_directory,
+    _mark_reserved_report_failed,
     _reserve_report_file,
     _write_reserved_report,
     build_benchmark_plan,
@@ -60,6 +61,19 @@ class DailyBenchmarkPlanTests(unittest.TestCase):
                 _reserve_report_file(report)
             _write_reserved_report(handle, {"completed_outputs": 30})
             self.assertEqual(json.loads(report.read_text(encoding="utf-8")), {"completed_outputs": 30})
+
+    def test_failed_setup_finalizes_reserved_report_with_safe_error_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "benchmark.json"
+            handle = _reserve_report_file(report)
+            _mark_reserved_report_failed(handle, RuntimeError("ollama unavailable"))
+            payload = json.loads(report.read_text(encoding="utf-8"))
+            self.assertEqual(payload["status"], "failed")
+            self.assertEqual(payload["error"], "RuntimeError")
+            self.assertEqual(payload["detail"], "ollama unavailable")
+            self.assertFalse(payload["publishing_performed"])
+            self.assertFalse(payload["queue_mutations_performed"])
+            self.assertTrue(handle.closed)
 
 
 if __name__ == "__main__":
