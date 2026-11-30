@@ -155,8 +155,12 @@ class ApiReviewGuardTests(unittest.TestCase):
             except HTTPException as exc:
                 return exc.status_code
 
-        with patch.object(self.api, "validate_video",
-                          return_value={"ok": True, "checks": {}, "errors": []}), \
+        latest_qa = {
+            "ok": True, "checks": {"h264_video": True}, "errors": [],
+            "warnings": ["audio_mean_volume_too_low"],
+            "signal_analysis": {"available": True, "metrics": {"mean_volume_db": "-42.0"}},
+        }
+        with patch.object(self.api, "validate_video", return_value=latest_qa), \
              patch.object(self.api.yt_uploader, "upload_to_youtube",
                           return_value=(True, "비공개 업로드 성공! 영상 ID: abc123 👉 https://www.youtube.com/watch?v=abc123"), create=True) as upload:
             with ThreadPoolExecutor(max_workers=8) as pool:
@@ -168,11 +172,12 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertEqual(self._stage(1), "업로드 완료(비공개)")
         db = self.api.get_db()
         try:
-            uploaded = db.execute("SELECT youtube_video_id, privacy_status FROM pipeline_jobs WHERE id=1").fetchone()
+            uploaded = db.execute("SELECT youtube_video_id, privacy_status, qa_json FROM pipeline_jobs WHERE id=1").fetchone()
         finally:
             db.close()
         self.assertEqual(uploaded["youtube_video_id"], "abc123")
         self.assertEqual(uploaded["privacy_status"], "private")
+        self.assertEqual(json.loads(uploaded["qa_json"]), latest_qa)
         upload.assert_called_once()
 
     def test_unverified_upload_persists_provider_id_and_never_marks_private(self):
