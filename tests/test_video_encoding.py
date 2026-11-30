@@ -15,7 +15,7 @@ def runner_for(output, returncode=0):
 
 class VideoEncodingTests(unittest.TestCase):
     def test_auto_selects_nvenc_when_ffmpeg_exposes_encoder(self):
-        output = " V..... h264_nvenc NVIDIA NVENC H.264 encoder\\n V..... libx264 libx264 H.264 encoder"
+        output = " V..... h264_nvenc NVIDIA NVENC H.264 encoder\n V..... libx264 libx264 H.264 encoder"
         self.assertEqual(
             select_video_encoder("auto", ffmpeg_binary="ffmpeg", runner=runner_for(output)),
             "h264_nvenc",
