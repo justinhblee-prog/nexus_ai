@@ -36,6 +36,9 @@ jobs:
 
       - name: Build graph using the repository setup script
         shell: pwsh
+        env:
+          GRAPHIFY_BACKEND: none
+          GRAPHIFY_QUERY_LOG_DISABLE: "1"
         run: ./scripts/setup-graphify.ps1
 
       - name: Validate graph, report, visualization, and privacy exclusions
