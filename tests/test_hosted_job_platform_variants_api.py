@@ -241,10 +241,10 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         admin = Mock()
         admin.create_signed_url.return_value = "https://project.supabase.co/storage/v1/object/sign/nexus-shorts/private.mp4?token=redacted"
         config = Mock(inbox_upload_enabled=True)
-        with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), \\
-             patch.object(self.api, "_hosted_tiktok_inbox_variant_context", return_value=(variant, connection)), \\
-             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \\
-             patch.object(self.api.TikTokOAuthConfig, "from_env", return_value=config), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), \
+             patch.object(self.api, "_hosted_tiktok_inbox_variant_context", return_value=(variant, connection)), \
+             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \
+             patch.object(self.api.TikTokOAuthConfig, "from_env", return_value=config), \
              patch.object(self.api, "_tiktok_verified_media_url_prefix", return_value="https://project.supabase.co/storage/v1/object/sign/nexus-shorts/"):
             result = self.api.hosted_tiktok_inbox_preview(
                 WORKSPACE_ID, variant["variant_id"], self.request()
@@ -284,8 +284,8 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             content_sha256="b" * 64,
             idempotency_key="nexus-delivery-key-0001",
         )
-        with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), \\
-             patch.object(self.api, "_hosted_tiktok_inbox_variant_context", return_value=(variant, connection)), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), \
+             patch.object(self.api, "_hosted_tiktok_inbox_variant_context", return_value=(variant, connection)), \
              patch.object(self.api, "resolve_tiktok_inbox_access_token") as resolve:
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_tiktok_inbox_delivery(
@@ -314,12 +314,12 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         config = Mock(inbox_upload_enabled=True)
         resolved = {"access_token": "ephemeral", "granted_scopes": ["video.upload"]}
         delivered = {"delivery_id": "77777777-7777-4777-8777-777777777777", "status": "upload_initiated"}
-        with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), \\
-             patch.object(self.api, "_hosted_tiktok_inbox_variant_context", return_value=(variant, connection)), \\
-             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \\
-             patch.object(self.api.TikTokOAuthConfig, "from_env", return_value=config), \\
-             patch.object(self.api, "_tiktok_verified_media_url_prefix", return_value="https://project.supabase.co/storage/v1/object/sign/nexus-shorts/"), \\
-             patch.object(self.api, "resolve_tiktok_inbox_access_token", return_value=resolved) as resolve, \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), \
+             patch.object(self.api, "_hosted_tiktok_inbox_variant_context", return_value=(variant, connection)), \
+             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \
+             patch.object(self.api.TikTokOAuthConfig, "from_env", return_value=config), \
+             patch.object(self.api, "_tiktok_verified_media_url_prefix", return_value="https://project.supabase.co/storage/v1/object/sign/nexus-shorts/"), \
+             patch.object(self.api, "resolve_tiktok_inbox_access_token", return_value=resolved) as resolve, \
              patch.object(self.api, "deliver_approved_variant_to_tiktok_inbox", return_value=delivered) as deliver:
             result = self.api.hosted_tiktok_inbox_delivery(
                 WORKSPACE_ID, variant["variant_id"], req, self.request()
