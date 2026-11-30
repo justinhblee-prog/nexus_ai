@@ -204,6 +204,8 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
                 return False
             if item.get("platform") is not None or item.get("parent_id") is not None:
                 return False
+            if (ok or item.get("script_sha256") is not None) and item_id not in master_ids:
+                return False
         elif kind == "platform_variant":
             if not re.fullmatch(r"variant-(0[1-9]|1[0-7])", item_id):
                 return False
@@ -212,7 +214,7 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
             parent_id = item.get("parent_id")
             if parent_id is not None and parent_id not in master_ids:
                 return False
-            if ok and parent_id is None:
+            if parent_id is None and (ok or item.get("failed_stage") != "parent_generation"):
                 return False
         else:
             return False
