@@ -123,13 +123,17 @@ def fetch_inbox_upload_status(
     post_ids = data.get("publicaly_available_post_id") or []
     if not isinstance(post_ids, list):
         raise TikTokPublishError("TikTok returned invalid public post identity metadata")
+    public_post_ids = [
+        value.strip() for value in post_ids
+        if isinstance(value, str) and value.strip()
+    ]
     return {
         "publish_id": publish_id.strip(),
         "status": status,
         "fail_reason": str(data.get("fail_reason") or "")[:120] or None,
-        "publicly_available_post_ids": [str(value) for value in post_ids if value is not None],
+        "publicly_available_post_ids": public_post_ids,
         "creator_action_required": status == "SEND_TO_USER_INBOX",
-        "publicly_published": bool(post_ids),
+        "publicly_published": bool(public_post_ids),
     }
 
 
