@@ -48,7 +48,7 @@ The runner writes `content-batch-checkpoint.json` after completed work and takes
 python scripts/run-content-batch.py --execute --allow-cloud-tts --resume
 ```
 
-Resume revalidates previously completed video files with ffprobe and compares the current SHA-256 fingerprint with the fingerprint saved at completion. Missing fingerprints, replaced media, missing files, or failed QA cause regeneration rather than reuse. A checkpoint is tied to its absolute output directory and fixed 13+17 workload; do not move it or change the workload. Use a new output directory for a fresh batch. The final report remains `content-batch-report.json`.
+Resume revalidates previously completed video files with ffprobe and compares the current SHA-256 fingerprint with the fingerprint saved at completion. Missing or malformed fingerprints, replaced media, missing files, failed QA, or a video path already claimed by another checkpoint record cause regeneration rather than reuse. This prevents one physical file from being counted as multiple completed outputs. A checkpoint is tied to its absolute output directory and fixed 13+17 workload; do not move it or change the workload. Use a new output directory for a fresh batch. The final report remains `content-batch-report.json`.
 
 
 ## Decoded media signal QA and final review
