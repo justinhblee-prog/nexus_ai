@@ -7,7 +7,7 @@ Official project: https://github.com/Graphify-Labs/graphify
 Official CLI package: graphifyy (executable: graphify).
 
 ## Safety and privacy
-- Use local code-only extraction by default: graphify extract . --code-only. This uses deterministic AST parsing and needs no LLM/API key.
+- Use local code-only extraction by default: graphify extract . --code-only --no-label. This uses deterministic AST parsing, skips semantic extraction and community naming, and needs no LLM/API key.
 - Do not run semantic extraction over documents or media unless separately reviewed and explicitly configured for local Ollama.
 - Never index or publish .env files, OAuth tokens, client secrets, credentials, private uploads, user data, databases, generated media, or local runtime data.
 - graphify-out/ is generated local analysis output and is git-ignored. Do not commit graph.json, graph.html, or reports unless a maintainer explicitly approves a sanitized artifact.
@@ -33,7 +33,7 @@ The script checks the CLI, performs code-only extraction with explicit exclusion
 
 ## Build and refresh
 ```powershell
-graphify extract . --code-only --exclude .env --exclude ".env.*" --exclude "**/tokens/**" --exclude "**/client_secret.json" --exclude "**/credentials.json" --exclude "**/data/**" --exclude "**/output/**" --exclude "**/uploads/**" --exclude "**/graphify-out/**"
+graphify extract . --code-only --no-label --exclude .env --exclude ".env.*" --exclude "**/tokens/**" --exclude "**/client_secret.json" --exclude "**/credentials.json" --exclude "**/data/**" --exclude "**/output/**" --exclude "**/uploads/**" --exclude "**/graphify-out/**"
 graphify update .
 ```
 
