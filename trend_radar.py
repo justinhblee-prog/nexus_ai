@@ -105,7 +105,7 @@ def _parse_rss_safe(geo, label, url):
                 elif name in {"pubdate", "published", "updated"} and not published_at:
                     published_at = value[:128] or None
             excerpt = html.unescape(re.sub(r"<[^>]+>", " ", excerpt))
-            excerpt = re.sub(r"\\s+", " ", excerpt).strip()[:4000]
+            excerpt = re.sub(r"\s+", " ", excerpt).strip()[:4000]
             if title and link.startswith("http"):
                 items.append((geo, title, label, link, None, excerpt, published_at))
             if len(items) >= 12:
