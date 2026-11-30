@@ -2463,6 +2463,51 @@ def _tiktok_verified_media_url_prefix():
     return expected
 
 
+
+@app.get("/api/hosted/workspaces/{workspace_id}/tiktok/approved-variants")
+def hosted_tiktok_approved_inbox_variants(workspace_id: str, request: Request):
+    """List approved TikTok variants eligible for explicit creator-inbox review."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        rows = client.select("shorts_job_platform_variants", {
+            "select": "variant_id,job_id,platform_id,locale,status,metadata,storage_key",
+            "workspace_id": f"eq.{workspace_id}",
+            "platform_id": "eq.tiktok",
+            "status": "eq.approved",
+            "order": "updated_at.desc",
+            "limit": "100",
+        }) or []
+        items = []
+        for row in rows:
+            try:
+                snapshot = build_tiktok_inbox_consent_snapshot(row)
+            except TikTokInboxConsentError:
+                continue
+            items.append({
+                "variant_id": row["variant_id"],
+                "job_id": row["job_id"],
+                "locale": snapshot["locale"],
+                "title": snapshot["title"],
+                "description": snapshot["description"],
+                "hashtags": snapshot["hashtags"],
+                "content_sha256": snapshot["content_sha256"],
+            })
+        enabled = os.getenv("NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        return {"items": items, "inbox_upload_enabled": enabled}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/tiktok/variants/{variant_id}/inbox-preview")
 def hosted_tiktok_inbox_preview(workspace_id: str, variant_id: UUID, request: Request):
     """Return the exact private media and editable copy for an owner/admin to review."""
