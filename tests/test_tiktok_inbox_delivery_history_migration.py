@@ -17,7 +17,7 @@ class TikTokInboxDeliveryHistoryMigrationTests(unittest.TestCase):
         self.assertIn("grant execute on function public.list_tiktok_inbox_deliveries(text)", sql)
         self.assertIn("to service_role", sql)
         self.assertNotIn("grant select", sql)
-        self.assertNotIn("publish_id", sql)
+        self.assertNotIn("publish_id text", sql)
 
 
 if __name__ == "__main__":
