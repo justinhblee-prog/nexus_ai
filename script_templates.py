@@ -9,7 +9,7 @@ def split_manual_script(script):
     cleaned = script.strip()
     if not cleaned or len(cleaned) > 20000:
         raise ValueError("script must contain 1 to 20,000 characters")
-    sentences = [part.strip() for part in re.split(r"(?<=[.!?。！？])\s+|\n+", cleaned) if part.strip()]
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?。！？])\\s+|\\n+", cleaned) if part.strip()]
     if not 4 <= len(sentences) <= 8:
         raise ValueError("edited script must contain between 4 and 8 sentences")
     return sentences
@@ -30,14 +30,24 @@ def fallback_script(channel_name, topic):
 
 
 def normalize_script_payload(data, channel_name, topic):
+    """Accept only bounded, typed, non-repetitive model output; otherwise fail safe."""
+    fallback = fallback_script(channel_name, topic)
     if not isinstance(data, dict):
-        return fallback_script(channel_name, topic)
+        return fallback
     title = data.get("title")
     sentences = data.get("sentences")
     if not isinstance(title, str) or not title.strip() or not isinstance(sentences, list):
-        return fallback_script(channel_name, topic)
-    cleaned = [str(sentence).strip() for sentence in sentences if str(sentence).strip()]
-    if not 4 <= len(cleaned) <= 8:
-        return fallback_script(channel_name, topic)
+        return fallback
+    if not 4 <= len(sentences) <= 8 or any(not isinstance(item, str) for item in sentences):
+        return fallback
+    cleaned = [re.sub(r"\\s+", " ", sentence).strip() for sentence in sentences]
+    if any(not sentence for sentence in cleaned):
+        return fallback
+    # Reject exact or punctuation/spacing-only repeats before rendering.
+    fingerprints = [re.sub(r"[^0-9a-z가-힣]", "", sentence.casefold()) for sentence in cleaned]
+    if len(set(fingerprints)) != len(fingerprints) or any(not item for item in fingerprints):
+        return fallback
     image_prompt = data.get("image_prompt", "")
-    return title.strip()[:100], cleaned, str(image_prompt or "").strip()[:2000]
+    if not isinstance(image_prompt, str):
+        image_prompt = ""
+    return title.strip()[:100], cleaned, image_prompt.strip()[:2000]
