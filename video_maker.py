@@ -130,7 +130,7 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
             clean_title = title.replace("#Shorts", "").strip()
             draw.text((88, 212), clean_title[:24], fill=(248, 250, 252), font=font_head)
             wrapped = textwrap.fill(sent, width=16)
-            lines = wrapped.split("\\n")
+            lines = wrapped.splitlines()
             block_h = len(lines) * 90 + 50
             box_top = 940 - (block_h // 2)
             draw.rounded_rectangle([(64, box_top), (1016, box_top + block_h)], radius=24, fill=(5, 8, 18, 165))
