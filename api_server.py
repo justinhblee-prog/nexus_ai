@@ -9,6 +9,7 @@ import video_maker, trend_radar, youtube_analytics, yt_uploader
 from audit_log import safe_record_event as record_event, list_events, get_ops_metrics
 from video_qa import validate_video
 from script_templates import split_manual_script
+from factuality_evidence import build_claim_evidence_ledger, validate_source_record
 from review_workflow import claim_upload, upload_result_stage
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -125,6 +126,7 @@ def init_app_db():
             youtube_video_id TEXT,
             privacy_status TEXT,
             qa_json TEXT NOT NULL DEFAULT '{}',
+            source_context_json TEXT NOT NULL DEFAULT '{}',
             created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_pipeline_jobs_created
@@ -143,6 +145,7 @@ def init_app_db():
             lease_token TEXT,
             title_override TEXT,
             script_override TEXT,
+            source_context_json TEXT NOT NULL DEFAULT '{}',
             target_job_id INTEGER,
             last_error TEXT,
             created_at TEXT NOT NULL,
@@ -172,6 +175,8 @@ def init_app_db():
         db.execute("ALTER TABLE topic_queue ADD COLUMN title_override TEXT")
     if "script_override" not in queue_columns:
         db.execute("ALTER TABLE topic_queue ADD COLUMN script_override TEXT")
+    if "source_context_json" not in queue_columns:
+        db.execute("ALTER TABLE topic_queue ADD COLUMN source_context_json TEXT NOT NULL DEFAULT '{}'")
     if "target_job_id" not in queue_columns:
         db.execute("ALTER TABLE topic_queue ADD COLUMN target_job_id INTEGER")
     scheduler_columns = {row["name"] for row in db.execute("PRAGMA table_info(scheduler_runs)")}
@@ -184,6 +189,8 @@ def init_app_db():
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN privacy_status TEXT")
     if "qa_json" not in pipeline_columns:
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN qa_json TEXT NOT NULL DEFAULT '{}'")
+    if "source_context_json" not in pipeline_columns:
+        db.execute("ALTER TABLE pipeline_jobs ADD COLUMN source_context_json TEXT NOT NULL DEFAULT '{}'")
     db.executescript("INSERT OR IGNORE INTO channels (name, platform, yt_id, persona) VALUES\n        ('Brain Glitch', 'YouTube', '', '심리 전문가 톤'),\n        ('Silent Signals', 'YouTube', '', '인간관계 전문가 톤'),\n        ('Unseen Truth', 'YouTube', '', '팩트체크 전문가 톤'),\n        ('Dark Files Global', 'YouTube', '', '미스터리 다큐 톤'),\n        ('99% Missed', 'YouTube', '', '생활 정보 전문가 톤'),\n        ('Money Glitch', 'YouTube', '', '경제 분석가 톤'),\n        ('Secret Vault 24', 'YouTube', '', '자산·습관 전문가 톤'),\n        ('Future Leak', 'YouTube', '', 'AI·기술 분석가 톤'),\n        ('30Sec Shift', 'YouTube', '', '건강 정보 전문가 톤'),\n        ('Why Nobody Tells', 'YouTube', '', '지식 큐레이터 톤');")
     db.commit()
     db.close()
@@ -198,7 +205,8 @@ def get_oa_key():
 
 def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None = None,
                    lease_token: str | None = None, script_override: str | None = None,
-                   title_override: str | None = None, target_job_id: int | None = None):
+                   title_override: str | None = None, target_job_id: int | None = None,
+                   source_context: dict | None = None):
     if not topic or not topic.strip():
         raise ValueError("topic must not be empty")
     if target_job_id is not None and queue_id is None:
@@ -207,13 +215,25 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
     record_event("render.started", entity_type="render", payload={"channel": ch_name, "topic_length": len(topic)})
     try:
         if script_override is None:
-            mp4, title, script = video_maker.render_pro_short(ch_name, persona, topic, get_oa_key())
+            mp4, title, script = video_maker.render_pro_short(
+                ch_name, persona, topic, get_oa_key(), source_context=source_context
+            )
         else:
             mp4, title, script = video_maker.render_pro_short(
                 ch_name, persona, topic, get_oa_key(),
                 script_override=script_override, title_override=title_override,
             )
         qa = validate_video(mp4)
+        try:
+            factuality_sentences = split_manual_script(script)
+        except (TypeError, ValueError):
+            factuality_sentences = [line.strip() for line in str(script or "").splitlines() if line.strip()]
+        source_records = [source_context] if isinstance(source_context, dict) else []
+        qa["factuality_review"] = build_claim_evidence_ledger(
+            factuality_sentences, sources=source_records
+        )
+        if source_records:
+            qa["source_context"] = source_records[0]
         record_event("qa.passed" if qa["ok"] else "qa.failed", entity_type="render",
                      payload={"channel": ch_name, "checks": qa["checks"], "errors": qa["errors"]})
         if not qa["ok"]:
@@ -339,10 +359,22 @@ def auto_produce_top_trends(count=3):
         if channel not in channels:
             logger.warning("Skipping trend with unknown channel: %s", channel)
             continue
+        source_context = None
+        excerpt = trend.get("source_excerpt")
+        source_url = trend.get("source_url")
+        if isinstance(excerpt, str) and len(excerpt.strip()) >= 20 and isinstance(source_url, str):
+            source_context = {
+                "source_id": hashlib.sha256(source_url.encode("utf-8")).hexdigest()[:24],
+                "title": topic,
+                "url": source_url,
+                "retrieved_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "excerpt": excerpt[:4000],
+            }
         added = enqueue_topic(
             f"{channel} | {topic}",
             source="daily_radar",
             idempotency_key=f"daily-radar:{date_key}:{topic}",
+            source_context=source_context,
         )
         if added:
             queued.add(topic)
@@ -350,12 +382,15 @@ def auto_produce_top_trends(count=3):
     return queued_count
 
 
-def enqueue_topic(topic_line: str, source: str = "api", idempotency_key: str | None = None):
+def enqueue_topic(topic_line: str, source: str = "api", idempotency_key: str | None = None,
+                  source_context: dict | None = None):
     """Persist one topic per channel so retries cannot duplicate earlier channel renders."""
     import uuid
     raw = topic_line.strip()
     if not raw:
         return 0
+    validated_source = validate_source_record(source_context) if source_context is not None else None
+    source_context_json = json.dumps(validated_source or {}, ensure_ascii=False)
     channel_name = None
     topic = raw
     if "|" in raw:
@@ -389,9 +424,9 @@ def enqueue_topic(topic_line: str, source: str = "api", idempotency_key: str | N
             cur = db.execute(
                 """INSERT OR IGNORE INTO topic_queue
                    (idempotency_key, channel_name, topic, source, status, attempts,
-                    available_at, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, 'pending', 0, ?, ?, ?)""",
-                (key, name, topic, source, now, stamp, stamp),
+                    available_at, source_context_json, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?)""",
+                (key, name, topic, source, now, source_context_json, stamp, stamp),
             )
             added += max(0, cur.rowcount)
         db.commit()
@@ -640,7 +675,8 @@ def watch_topics_loop(worker_id: int = 1):
                            queue_id=item["id"], lease_token=item["lease_token"],
                            script_override=item.get("script_override"),
                            title_override=item.get("title_override"),
-                           target_job_id=item.get("target_job_id"))
+                           target_job_id=item.get("target_job_id"),
+                           source_context=json.loads(item.get("source_context_json") or "{}") or None)
                     finally:
                         heartbeat_stop.set()
                         heartbeat.join(timeout=2)
@@ -1115,6 +1151,19 @@ def approve_job(job_id: int):
     if not inside_output or not os.path.isfile(video_path):
         raise HTTPException(status_code=400, detail="output 폴더 안의 실제 영상 파일만 업로드할 수 있습니다.")
     qa = validate_video(video_path)
+    try:
+        previous_qa = json.loads(jb["qa_json"] or "{}")
+    except (TypeError, ValueError):
+        previous_qa = {}
+    for key in ("factuality_review", "source_context"):
+        if key in previous_qa and key not in qa:
+            qa[key] = previous_qa[key]
+    try:
+        stored_source = json.loads(jb["source_context_json"] or "{}")
+    except (TypeError, ValueError):
+        stored_source = {}
+    if stored_source:
+        qa["source_context"] = stored_source
     if not qa.get("ok"):
         record_event("upload.blocked_qa", entity_type="pipeline_job", entity_id=job_id,
                      payload={"errors": qa.get("errors", [])})
