@@ -202,7 +202,14 @@ class ApiReviewGuardTests(unittest.TestCase):
             with open(snapshot_path, "rb") as snapshot:
                 captured["bytes"] = snapshot.read()
             captured["path"] = snapshot_path
-            self.assertNotEqual(os.path.commonpath([os.path.abspath("output"), os.path.abspath(snapshot_path)]), os.path.abspath("output"))
+            try:
+                snapshot_inside_output = (
+                    os.path.commonpath([os.path.abspath("output"), os.path.abspath(snapshot_path)])
+                    == os.path.abspath("output")
+                )
+            except ValueError:
+                snapshot_inside_output = False
+            self.assertFalse(snapshot_inside_output)
             with open(video_path, "wb") as handle:
                 handle.write(b"y" * 2048)
             return True, "업로드 완료 영상 ID: video123"
