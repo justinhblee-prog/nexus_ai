@@ -260,7 +260,10 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
     def test_tiktok_inbox_delivery_requires_explicit_consent_before_any_side_effect(self):
         req = self.api.HostedTikTokInboxDeliveryReq(
             consent_confirmed=False,
-            content_sha256="a" * 64,
+            preview_sha256="a" * 64,
+            title="Creator workflow",
+            description="A creator-first explanation.",
+            hashtags=["AI", "Creator"],
             idempotency_key="nexus-delivery-key-0001",
         )
         with patch.object(self.api, "_hosted_rest_client") as client_factory:
@@ -281,7 +284,10 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         }
         req = self.api.HostedTikTokInboxDeliveryReq(
             consent_confirmed=True,
-            content_sha256="b" * 64,
+            preview_sha256="b" * 64,
+            title="Creator workflow",
+            description="A creator-first explanation.",
+            hashtags=["AI", "Creator"],
             idempotency_key="nexus-delivery-key-0001",
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), \
@@ -306,7 +312,10 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
         req = self.api.HostedTikTokInboxDeliveryReq(
             consent_confirmed=True,
-            content_sha256=snapshot["content_sha256"],
+            preview_sha256=snapshot["content_sha256"],
+            title=snapshot["title"],
+            description=snapshot["description"],
+            hashtags=snapshot["hashtags"],
             idempotency_key="nexus-delivery-key-0001",
         )
         admin = Mock()
