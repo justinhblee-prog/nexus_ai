@@ -48,6 +48,16 @@ class TikTokInboxConsentSnapshotTests(unittest.TestCase):
         self.assertNotEqual(original, build_tiktok_inbox_consent_snapshot(changed_copy)["content_sha256"])
         self.assertNotEqual(original, build_tiktok_inbox_consent_snapshot(changed_media)["content_sha256"])
 
+    def test_destination_account_is_bound_to_consent_digest(self):
+        first = build_tiktok_inbox_consent_snapshot(
+            BASE, "66666666-6666-4666-8666-666666666666"
+        )
+        other = build_tiktok_inbox_consent_snapshot(
+            BASE, "77777777-7777-4777-8777-777777777777"
+        )
+        self.assertNotEqual(first["content_sha256"], other["content_sha256"])
+        self.assertEqual(first["destination_connection_id"], "66666666-6666-4666-8666-666666666666")
+
     def test_non_tiktok_or_unapproved_variant_is_rejected(self):
         with self.assertRaises(TikTokInboxConsentError):
             build_tiktok_inbox_consent_snapshot({**BASE, "platform_id": "youtube"})
