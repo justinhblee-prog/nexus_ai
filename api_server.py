@@ -1,4 +1,4 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, json
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, json, shutil, tempfile
 from datetime import datetime
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -1059,6 +1059,32 @@ def _sha256_file(path: str) -> str | None:
     return digest.hexdigest()
 
 
+def _snapshot_verified_media(path: str, expected_fingerprint: str, output_root: str) -> str | None:
+    """Copy the verified artifact to a private snapshot so later source changes cannot race upload."""
+    descriptor, snapshot_path = tempfile.mkstemp(prefix=".nexus-upload-", suffix=".mp4", dir=output_root)
+    try:
+        digest = hashlib.sha256()
+        with os.fdopen(descriptor, "wb") as target, open(path, "rb") as source:
+            while True:
+                chunk = source.read(1024 * 1024)
+                if not chunk:
+                    break
+                target.write(chunk)
+                digest.update(chunk)
+            target.flush()
+            os.fsync(target.fileno())
+        if not hmac.compare_digest(expected_fingerprint, digest.hexdigest()):
+            os.unlink(snapshot_path)
+            return None
+        return snapshot_path
+    except Exception:
+        try:
+            os.unlink(snapshot_path)
+        except OSError:
+            pass
+        raise
+
+
 def approve_job(job_id: int):
     db = get_db()
     try:
@@ -1094,10 +1120,11 @@ def approve_job(job_id: int):
     finally:
         db.close()
     expected_fingerprint = (qa.get("metadata") or {}).get("sha256")
-    current_fingerprint = _sha256_file(video_path)
-    if not expected_fingerprint or not current_fingerprint or not hmac.compare_digest(
-        expected_fingerprint, current_fingerprint
-    ):
+    upload_snapshot = (
+        _snapshot_verified_media(video_path, expected_fingerprint, output_root)
+        if expected_fingerprint else None
+    )
+    if not upload_snapshot:
         db = get_db()
         try:
             db.execute(
@@ -1117,7 +1144,15 @@ def approve_job(job_id: int):
                      payload={"warnings": qa.get("warnings", [])})
     record_event("review.approved", entity_type="pipeline_job", entity_id=job_id,
                  payload={"channel": jb["channel_name"], "approval_source": "api"})
-    ok, msg = yt_uploader.upload_to_youtube(jb["channel_name"], video_path, jb["title"], jb["script"])
+    try:
+        ok, msg = yt_uploader.upload_to_youtube(
+            jb["channel_name"], upload_snapshot, jb["title"], jb["script"]
+        )
+    finally:
+        try:
+            os.unlink(upload_snapshot)
+        except OSError:
+            logger.warning("Unable to remove temporary verified upload snapshot for job %s", job_id)
     privacy_unverified = msg.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:") or msg.startswith("UPLOAD_RESULT_UNCERTAIN:")
     video_id, privacy_status = _upload_result_metadata(ok, msg)
     if ok and (not video_id or privacy_status != "private"):
