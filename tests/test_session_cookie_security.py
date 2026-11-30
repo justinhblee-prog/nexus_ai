@@ -50,6 +50,13 @@ class SessionCookieSecurityTests(unittest.TestCase):
         self.api.API_PASSWORD = self.old_password
         self.api.SESSION_SECRET = self.old_secret
 
+    def test_example_environment_requires_authentication_by_default(self):
+        root = os.path.dirname(os.path.dirname(__file__))
+        with open(os.path.join(root, ".env.example"), encoding="utf-8") as handle:
+            example = handle.read()
+        self.assertIn("NEXUS_AUTH_ENABLED=true", example)
+        self.assertNotIn("NEXUS_AUTH_ENABLED=false", example)
+
     def test_https_session_cookie_is_secure_by_default(self):
         with patch.dict(os.environ, {"NEXUS_COOKIE_SECURE": "auto"}):
             response = self.api.session_login(
