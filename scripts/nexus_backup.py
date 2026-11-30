@@ -204,11 +204,11 @@ def _decrypt_file(source: Path, destination: Path, password: str) -> None:
 
 
 def _safe_archive_path(value: str) -> PurePosixPath:
-    if not isinstance(value, str) or not value or "\\" in value:
+    if not isinstance(value, str) or not value or "\\" in value or ":" in value or "\x00" in value:
         raise BackupError("Backup contains an invalid file path")
     path = PurePosixPath(value)
-    if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
-        raise BackupError("Backup contains an unsafe file path")
+    if path.is_absolute() or path.as_posix() != value or any(part in ("", ".", "..") for part in path.parts):
+        raise BackupError("Backup contains an unsafe or non-canonical file path")
     if not path.parts or path.parts[0] not in ALLOWED_ROOTS:
         raise BackupError("Backup contains a path outside the permitted data directories")
     return path
