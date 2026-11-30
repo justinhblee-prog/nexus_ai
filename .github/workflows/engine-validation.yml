@@ -52,7 +52,7 @@ jobs:
       - name: Run media QA contract tests
         run: python -m unittest discover -s tests -p "test_video_qa.py" -v
       - name: Install review API test dependencies
-        run: python -m pip install fastapi
+        run: python -m pip install fastapi imageio-ffmpeg
       - name: Run review API safety and QA persistence tests
         run: python -m unittest discover -s tests -p "test_api_review_guards.py" -v
       - name: Run browser review UI contract tests
