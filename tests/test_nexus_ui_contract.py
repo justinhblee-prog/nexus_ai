@@ -114,6 +114,16 @@ class NexusUiContractTests(unittest.TestCase):
         self.assertIn('id=\'nexus-analytics-refresh\'', self.html)
         self.assertIn("수익은 확인된 provider 데이터만 표시합니다.", self.script)
 
+    def test_review_workspace_displays_persisted_media_qa_evidence_safely(self):
+        self.assertIn('id="review-qa-panel"', self.html)
+        self.assertIn("function renderReviewQa(jb)", self.script)
+        self.assertIn("JSON.parse(jb.qa_json || \"{}\")", self.script)
+        self.assertIn("prolonged_black_frames_detected", self.script)
+        self.assertIn("prolonged_frozen_frames_detected", self.script)
+        self.assertIn("prolonged_audio_silence_detected", self.script)
+        self.assertIn('item.textContent = "검수 권고: "', self.script)
+        self.assertIn("renderReviewQa(jb);", self.script)
+
     def test_review_edits_trigger_regeneration_and_disable_approval_until_ready(self):
         self.assertIn('["최종컨펌 대기", "반려(수정 필요)", "재제작 실패"]', self.script)
         self.assertIn("수정 후 재제작", self.html)
