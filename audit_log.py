@@ -53,14 +53,16 @@ def _redact_string_value(value):
     """Remove common inline credential forms from free-form audit text."""
     import re
 
-    value = re.sub(
-        r"""(?i)(\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|password|code[_-]?verifier|authorization)\b\s*[:=]\s*)(["']?)([^\s,;&"'<>]+)""",
-        lambda match: match.group(1) + match.group(2) + "[REDACTED]",
-        value,
-    )
+    # Redact the complete bearer credential before key/value assignments so
+    # "Authorization: Bearer <token>" cannot leave the token behind.
     value = re.sub(
         r"(?i)(\bBearer\s+)[A-Za-z0-9._~+/=-]{8,}",
         r"\1[REDACTED]",
+        value,
+    )
+    value = re.sub(
+        r"""(?i)(\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|password|code[_-]?verifier|authorization)\b\s*[:=]\s*)(["']?)([^\s,;&"'<>]+)""",
+        lambda match: match.group(1) + match.group(2) + "[REDACTED]",
         value,
     )
     return value
