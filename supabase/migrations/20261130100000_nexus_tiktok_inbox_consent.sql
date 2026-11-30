@@ -2,7 +2,7 @@
 -- The old reservation RPC is revoked so no transfer can bypass consent evidence.
 
 ALTER TABLE private.tiktok_inbox_deliveries
-  ADD COLUMN IF NOT EXISTS consented_by uuid,
+  ADD COLUMN IF NOT EXISTS consented_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS consented_at timestamptz,
   ADD COLUMN IF NOT EXISTS consent_version text,
   ADD COLUMN IF NOT EXISTS content_sha256 text;
@@ -15,8 +15,7 @@ CREATE UNIQUE INDEX tiktok_inbox_deliveries_one_active_or_completed_variant_idx
 ALTER TABLE private.tiktok_inbox_deliveries
   ADD CONSTRAINT tiktok_inbox_deliveries_consent_complete_check
   CHECK (
-    (consented_by IS NOT NULL AND consented_at IS NOT NULL
-      AND consent_version IS NOT NULL AND content_sha256 IS NOT NULL
+    (consented_at IS NOT NULL AND consent_version IS NOT NULL AND content_sha256 IS NOT NULL
       AND consent_version = 'tiktok-inbox-v1'
       AND length(content_sha256) = 64 AND content_sha256 !~ '[^0-9a-f]')
     OR
