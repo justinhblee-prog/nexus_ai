@@ -29,6 +29,8 @@ _ALLOWED_RPCS = {
     "consume_youtube_oauth_state",
     "upsert_youtube_oauth_credential",
     "get_youtube_oauth_credential",
+    "upsert_social_oauth_credential",
+    "get_social_oauth_credential",
     "delete_youtube_oauth_credential",
     "claim_next_shorts_job",
     "heartbeat_shorts_job",
@@ -996,10 +998,14 @@ class SupabaseAdminRestClient:
             prefer="return=representation",
         ) or []
 
-    def upsert_credential(self, connection_id, workspace_id, ciphertext_hex, key_version, scopes, expires_at):
-        return self.rpc("upsert_youtube_oauth_credential", {
+    def upsert_credential(
+        self, connection_id, workspace_id, ciphertext_hex, key_version,
+        scopes, expires_at, provider="youtube",
+    ):
+        return self.rpc("upsert_social_oauth_credential", {
             "p_connection_id": connection_id,
             "p_workspace_id": workspace_id,
+            "p_provider": provider,
             "p_encrypted_refresh_token": "\\x" + ciphertext_hex,
             "p_encryption_key_version": key_version,
             "p_scopes": scopes,
@@ -1007,7 +1013,7 @@ class SupabaseAdminRestClient:
         })
 
     def get_credential(self, connection_id):
-        rows = self.rpc("get_youtube_oauth_credential", {"p_connection_id": connection_id}) or []
+        rows = self.rpc("get_social_oauth_credential", {"p_connection_id": connection_id}) or []
         if not rows:
             return None
         row = rows[0]
