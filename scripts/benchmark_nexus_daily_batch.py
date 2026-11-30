@@ -101,6 +101,14 @@ def _mark_reserved_report_failed(handle, exc):
     })
 
 
+def _completion_status(completed, planned):
+    if completed == planned:
+        return "success"
+    if completed:
+        return "partial"
+    return "failed"
+
+
 def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
                   keep_artifacts=False, artifact_dir=None, report_path=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -200,6 +208,7 @@ def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
     elapsed = time.perf_counter() - started
     durations = [row["duration_seconds"] for row in rows]
     result = {
+        "status": _completion_status(len(rows), plan_bundle["output_count"]),
         "created_at": datetime.now(timezone.utc).isoformat(),
         "execution_mode": "local_ollama_ffmpeg_no_publish",
         "plan": plan,
