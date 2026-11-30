@@ -1,0 +1,60 @@
+"""Canonical preview snapshot for per-transfer TikTok creator consent."""
+from __future__ import annotations
+
+import hashlib
+import json
+
+
+TIKTOK_INBOX_CONSENT_VERSION = "tiktok-inbox-v1"
+
+
+class TikTokInboxConsentError(ValueError):
+    pass
+
+
+def build_tiktok_inbox_consent_snapshot(variant: dict) -> dict:
+    """Build the exact editable copy/media identity a creator must review before transfer."""
+    if not isinstance(variant, dict) or variant.get("platform_id") != "tiktok":
+        raise TikTokInboxConsentError("Only TikTok platform variants can be transferred")
+    if variant.get("status") != "approved":
+        raise TikTokInboxConsentError("TikTok variant must have final human approval")
+    variant_id = variant.get("variant_id")
+    storage_key = variant.get("storage_key")
+    metadata = variant.get("metadata")
+    content = metadata.get("content") if isinstance(metadata, dict) else None
+    if not isinstance(variant_id, str) or not variant_id:
+        raise TikTokInboxConsentError("TikTok variant identity is missing")
+    if not isinstance(storage_key, str) or not storage_key:
+        raise TikTokInboxConsentError("TikTok private media identity is missing")
+    if not isinstance(content, dict):
+        raise TikTokInboxConsentError("TikTok editable content is unavailable")
+    title = content.get("title")
+    description = content.get("description") or ""
+    hashtags = content.get("hashtags") or []
+    if not isinstance(title, str) or not title.strip():
+        raise TikTokInboxConsentError("TikTok title is unavailable for review")
+    if not isinstance(description, str) or not isinstance(hashtags, list):
+        raise TikTokInboxConsentError("TikTok editable content is malformed")
+    clean_hashtags = []
+    for tag in hashtags:
+        if not isinstance(tag, str) or not tag.strip():
+            raise TikTokInboxConsentError("TikTok hashtag list is malformed")
+        clean_hashtags.append(tag.strip().lstrip("#"))
+
+    snapshot = {
+        "variant_id": variant_id,
+        "platform_id": "tiktok",
+        "storage_key": storage_key,
+        "locale": variant.get("locale"),
+        "title": title.strip(),
+        "description": description.strip(),
+        "hashtags": clean_hashtags,
+    }
+    canonical = json.dumps(
+        snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return {
+        **snapshot,
+        "content_sha256": hashlib.sha256(canonical).hexdigest(),
+        "consent_version": TIKTOK_INBOX_CONSENT_VERSION,
+    }
