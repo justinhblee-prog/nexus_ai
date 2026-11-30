@@ -198,8 +198,8 @@ class ApiReviewGuardTests(unittest.TestCase):
             "ok": True, "checks": {"h264_video": True}, "errors": [], "warnings": [],
             "metadata": {"sha256": __import__("hashlib").sha256(original).hexdigest()},
         }
-        with patch.object(self.api, "validate_video", return_value=qa), \\
-             patch.object(self.api.yt_uploader, "upload_to_youtube", return_value=(True, "private"), create=True) as upload:
+        with (patch.object(self.api, "validate_video", return_value=qa),
+              patch.object(self.api.yt_uploader, "upload_to_youtube", return_value=(True, "private"), create=True) as upload):
             with open(video_path, "wb") as handle:
                 handle.write(changed)
             with self.assertRaises(HTTPException) as caught:
