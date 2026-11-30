@@ -7,6 +7,11 @@ ALTER TABLE private.tiktok_inbox_deliveries
   ADD COLUMN IF NOT EXISTS consent_version text,
   ADD COLUMN IF NOT EXISTS content_sha256 text;
 
+DROP INDEX IF EXISTS private.tiktok_inbox_deliveries_one_active_variant_idx;
+CREATE UNIQUE INDEX tiktok_inbox_deliveries_one_active_or_completed_variant_idx
+  ON private.tiktok_inbox_deliveries(variant_id)
+  WHERE state IN ('initializing','outcome_unknown','upload_initiated','pending','completed');
+
 ALTER TABLE private.tiktok_inbox_deliveries
   ADD CONSTRAINT tiktok_inbox_deliveries_consent_complete_check
   CHECK (
