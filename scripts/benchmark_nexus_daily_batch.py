@@ -88,6 +88,19 @@ def _write_reserved_report(handle, result):
     handle.close()
 
 
+def _mark_reserved_report_failed(handle, exc):
+    """Finalize a reserved report when setup/model generation aborts the run."""
+    if handle is None or handle.closed:
+        return
+    _write_reserved_report(handle, {
+        "status": "failed",
+        "error": type(exc).__name__,
+        "detail": str(exc)[:240],
+        "publishing_performed": False,
+        "queue_mutations_performed": False,
+    })
+
+
 def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
                   keep_artifacts=False, artifact_dir=None, report_path=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -106,25 +119,31 @@ def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
         {"topic": "과학과 미래", "region": "GLOBAL", "ai_reason": "검증 가능한 과학 원리와 미래 전망"},
     ]
     started = time.perf_counter()
-    originals = generate_short_content_batch(
-        trend_seeds=seeds,
-        count=plan["original_content_count"],
-        language="ko-KR",
-    )
-    if len(originals) != plan["original_content_count"]:
-        raise RuntimeError("ollama_original_count_mismatch")
-
     temp = None
-    if artifact_dir:
-        # The caller must supply a new directory. Reusing an existing path could
-        # overwrite MP4s from a previous acceptance run.
-        output_root = _create_artifact_directory(artifact_dir)
-    elif keep_artifacts:
-        run_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
-        output_root = _create_artifact_directory(Path("output/nexus-daily-benchmark") / run_id)
-    else:
-        temp = tempfile.TemporaryDirectory(prefix="nexus-daily-benchmark-")
-        output_root = Path(temp.name)
+    try:
+        originals = generate_short_content_batch(
+            trend_seeds=seeds,
+            count=plan["original_content_count"],
+            language="ko-KR",
+        )
+        if len(originals) != plan["original_content_count"]:
+            raise RuntimeError("ollama_original_count_mismatch")
+
+        if artifact_dir:
+            # The caller must supply a new directory. Reusing an existing path could
+            # overwrite MP4s from a previous acceptance run.
+            output_root = _create_artifact_directory(artifact_dir)
+        elif keep_artifacts:
+            run_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+            output_root = _create_artifact_directory(Path("output/nexus-daily-benchmark") / run_id)
+        else:
+            temp = tempfile.TemporaryDirectory(prefix="nexus-daily-benchmark-")
+            output_root = Path(temp.name)
+    except Exception as exc:
+        _mark_reserved_report_failed(report_handle, exc)
+        if temp:
+            temp.cleanup()
+        raise
 
     rows = []
     failures = []
