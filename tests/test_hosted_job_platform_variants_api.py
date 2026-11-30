@@ -208,6 +208,129 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             client.select.assert_not_called()
             client.update.assert_not_called()
 
+
+
+    def _approved_tiktok_variant(self):
+        return {
+            "variant_id": "55555555-5555-4555-8555-555555555555",
+            "workspace_id": WORKSPACE_ID,
+            "job_id": "44444444-4444-4444-8444-444444444444",
+            "platform_id": "tiktok",
+            "target_channel_id": CHANNEL_ID,
+            "status": "approved",
+            "locale": "en-US",
+            "storage_key": WORKSPACE_ID + "/44444444-4444-4444-8444-444444444444/" + "a" * 32 + ".mp4",
+            "metadata": {
+                "content": {
+                    "title": "Creator workflow",
+                    "description": "A creator-first explanation.",
+                    "hashtags": ["AI", "Creator"],
+                }
+            },
+        }
+
+    def test_tiktok_inbox_preview_returns_exact_copy_hash_and_private_media(self):
+        from tiktok_inbox_consent import build_tiktok_inbox_consent_snapshot
+        variant = self._approved_tiktok_variant()
+        connection = {
+            "connection_id": "66666666-6666-4666-8666-666666666666",
+            "display_name": "NEXUS Creator",
+            "status": "connected",
+            "scopes": ["user.info.basic", "video.upload"],
+        }
+        admin = Mock()
+        admin.create_signed_url.return_value = "https://project.supabase.co/storage/v1/object/sign/nexus-shorts/private.mp4?token=redacted"
+        config = Mock(inbox_upload_enabled=True)
+        with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), \\
+             patch.object(self.api, "_hosted_tiktok_inbox_variant_context", return_value=(variant, connection)), \\
+             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \\
+             patch.object(self.api.TikTokOAuthConfig, "from_env", return_value=config), \\
+             patch.object(self.api, "_tiktok_verified_media_url_prefix", return_value="https://project.supabase.co/storage/v1/object/sign/nexus-shorts/"):
+            result = self.api.hosted_tiktok_inbox_preview(
+                WORKSPACE_ID, variant["variant_id"], self.request()
+            )
+        snapshot = build_tiktok_inbox_consent_snapshot(variant)
+        self.assertEqual(result["content_sha256"], snapshot["content_sha256"])
+        self.assertEqual(result["title"], "Creator workflow")
+        self.assertEqual(result["destination_account"], "NEXUS Creator")
+        self.assertTrue(result["consent_required"])
+        self.assertFalse(result["publicly_published"])
+        admin.create_signed_url.assert_called_once_with(variant["storage_key"], 900)
+
+    def test_tiktok_inbox_delivery_requires_explicit_consent_before_any_side_effect(self):
+        req = self.api.HostedTikTokInboxDeliveryReq(
+            consent_confirmed=False,
+            content_sha256="a" * 64,
+            idempotency_key="nexus-delivery-key-0001",
+        )
+        with patch.object(self.api, "_hosted_rest_client") as client_factory:
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_tiktok_inbox_delivery(
+                    WORKSPACE_ID, "55555555-5555-4555-8555-555555555555", req, self.request()
+                )
+        self.assertEqual(raised.exception.status_code, 400)
+        client_factory.assert_not_called()
+
+    def test_tiktok_inbox_delivery_rejects_stale_review_hash_before_token_refresh(self):
+        variant = self._approved_tiktok_variant()
+        connection = {
+            "connection_id": "66666666-6666-4666-8666-666666666666",
+            "display_name": "NEXUS Creator",
+            "status": "connected",
+            "scopes": ["user.info.basic", "video.upload"],
+        }
+        req = self.api.HostedTikTokInboxDeliveryReq(
+            consent_confirmed=True,
+            content_sha256="b" * 64,
+            idempotency_key="nexus-delivery-key-0001",
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), \\
+             patch.object(self.api, "_hosted_tiktok_inbox_variant_context", return_value=(variant, connection)), \\
+             patch.object(self.api, "resolve_tiktok_inbox_access_token") as resolve:
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_tiktok_inbox_delivery(
+                    WORKSPACE_ID, variant["variant_id"], req, self.request()
+                )
+        self.assertEqual(raised.exception.status_code, 409)
+        resolve.assert_not_called()
+
+    def test_tiktok_inbox_delivery_persists_consent_before_provider_transfer(self):
+        from tiktok_inbox_consent import build_tiktok_inbox_consent_snapshot, TIKTOK_INBOX_CONSENT_VERSION
+        variant = self._approved_tiktok_variant()
+        connection = {
+            "connection_id": "66666666-6666-4666-8666-666666666666",
+            "display_name": "NEXUS Creator",
+            "status": "connected",
+            "scopes": ["user.info.basic", "video.upload"],
+        }
+        snapshot = build_tiktok_inbox_consent_snapshot(variant)
+        req = self.api.HostedTikTokInboxDeliveryReq(
+            consent_confirmed=True,
+            content_sha256=snapshot["content_sha256"],
+            idempotency_key="nexus-delivery-key-0001",
+        )
+        admin = Mock()
+        admin.create_signed_url.return_value = "https://project.supabase.co/storage/v1/object/sign/nexus-shorts/private.mp4?token=redacted"
+        config = Mock(inbox_upload_enabled=True)
+        resolved = {"access_token": "ephemeral", "granted_scopes": ["video.upload"]}
+        delivered = {"delivery_id": "77777777-7777-4777-8777-777777777777", "status": "upload_initiated"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), \\
+             patch.object(self.api, "_hosted_tiktok_inbox_variant_context", return_value=(variant, connection)), \\
+             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \\
+             patch.object(self.api.TikTokOAuthConfig, "from_env", return_value=config), \\
+             patch.object(self.api, "_tiktok_verified_media_url_prefix", return_value="https://project.supabase.co/storage/v1/object/sign/nexus-shorts/"), \\
+             patch.object(self.api, "resolve_tiktok_inbox_access_token", return_value=resolved) as resolve, \\
+             patch.object(self.api, "deliver_approved_variant_to_tiktok_inbox", return_value=delivered) as deliver:
+            result = self.api.hosted_tiktok_inbox_delivery(
+                WORKSPACE_ID, variant["variant_id"], req, self.request()
+            )
+        resolve.assert_called_once()
+        self.assertEqual(deliver.call_args.kwargs["consent_user_id"], USER_ID)
+        self.assertEqual(deliver.call_args.kwargs["consent_version"], TIKTOK_INBOX_CONSENT_VERSION)
+        self.assertEqual(deliver.call_args.kwargs["content_sha256"], snapshot["content_sha256"])
+        self.assertEqual(result["delivery_id"], delivered["delivery_id"])
+        self.assertFalse(result["publicly_published"])
+
     def test_atomic_review_rpc_conflict_is_reported_as_409(self):
         client = Mock()
         client.rpc.return_value = {"error": "not_reviewable"}
