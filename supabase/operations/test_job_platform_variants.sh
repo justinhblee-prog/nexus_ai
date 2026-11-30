@@ -366,4 +366,69 @@ test "$jobs_before_rollback" = "$jobs_after_rollback"
 test "$rollback_batches" = "0"
 
 
-echo "Platform variant and production batch RPCs: atomic creation, idempotent replay, rollback, and tenant isolation passed."
+# Verify an owner/editor can requeue exactly one failed derivative while the
+# parent job is awaiting human review; the worker will claim the parent again.
+retry_job_id="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT (public.create_hosted_shorts_job(
+    '$workspace_a', '$youtube_channel', 'Failed variant retry integration test',
+    'Retry title', 'Retry script', ARRAY['youtube']::text[], '{}'::jsonb
+  )->>'job_id');
+  COMMIT;
+")"
+test -n "$retry_job_id"
+retry_variant_id="$("${psql_base[@]}" --command "
+  UPDATE public.shorts_jobs SET stage='review_pending'
+   WHERE workspace_id='$workspace_a' AND job_id='$retry_job_id';
+  UPDATE public.shorts_job_platform_variants
+     SET status='failed',failure_code='ffmpeg_failed'
+   WHERE workspace_id='$workspace_a' AND job_id='$retry_job_id'
+  RETURNING variant_id;
+")"
+test -n "$retry_variant_id"
+retry_result="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.retry_failed_shorts_job_platform_variant(
+    '$workspace_a','$retry_job_id','$retry_variant_id'
+  )->>'status';
+  COMMIT;
+")"
+test "$retry_result" = "queued"
+retry_state="$("${psql_base[@]}" --command "
+  SELECT j.stage || ':' || v.status || ':' || COALESCE(v.failure_code,'')
+    FROM public.shorts_jobs AS j
+    JOIN public.shorts_job_platform_variants AS v
+      ON v.workspace_id=j.workspace_id AND v.job_id=j.job_id
+   WHERE j.workspace_id='$workspace_a' AND j.job_id='$retry_job_id'
+     AND v.variant_id='$retry_variant_id';
+")"
+test "$retry_state" = "queued:queued:"
+not_retryable="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.retry_failed_shorts_job_platform_variant(
+    '$workspace_a','$retry_job_id','$retry_variant_id'
+  )->>'error';
+  COMMIT;
+")"
+test "$not_retryable" = "not_retryable"
+
+if "${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_b\",\"role\":\"authenticated\"}';
+  SELECT public.retry_failed_shorts_job_platform_variant(
+    '$workspace_a','$retry_job_id','$retry_variant_id'
+  );
+  COMMIT;
+" >/dev/null 2>&1; then
+  echo "A user outside the workspace must not retry a failed platform variant." >&2
+  exit 1
+fi
+
+echo "Platform variant and production batch RPCs: atomic creation, idempotent replay, rollback, tenant isolation, and failed-variant retry passed."
