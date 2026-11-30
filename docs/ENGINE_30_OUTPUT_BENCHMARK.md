@@ -49,3 +49,10 @@ python scripts/run-content-batch.py --execute --allow-cloud-tts --resume
 ```
 
 Resume revalidates previously completed video files with ffprobe and regenerates missing or invalid outputs. A checkpoint is tied to its absolute output directory and fixed 13+17 workload; do not move it or change the workload. Use a new output directory for a fresh batch. The final report remains `content-batch-report.json`.
+
+
+## Decoded media signal QA and final review
+
+The production validator also runs a bounded FFmpeg decode pass (90-second timeout by default) using black-frame, frozen-frame, silence, and volume detectors. These are advisory signals, not automatic rejection criteria: intentional black intros, deliberate pauses, and still-frame explainers can be valid editorial choices. Structural requirements (streams, dimensions, codecs, mobile pixel format, audio sample rate/channels, and duration) remain hard QA gates.
+
+Signal warnings and measured values are included in each batch report under `qa_warning_counts` and each item's `qa.signal_analysis`. In the application workflow, the full QA evidence is persisted with each review job and surfaced in the final review panel before human approval. Upload still reruns the mandatory structural QA; no advisory warning grants upload or publish authorization.
