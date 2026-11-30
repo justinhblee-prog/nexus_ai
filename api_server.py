@@ -41,6 +41,7 @@ from tiktok_inbox_consent import (
 )
 from tiktok_inbox_delivery import (
     TikTokInboxDeliveryError, deliver_approved_variant_to_tiktok_inbox,
+    reconcile_tiktok_inbox_delivery,
 )
 from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVaultError
 
@@ -2628,6 +2629,84 @@ def hosted_tiktok_inbox_delivery(
     ) as exc:
         logger.warning("TikTok inbox delivery stopped (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="TikTok inbox delivery could not be completed safely") from exc
+
+
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/tiktok/inbox-deliveries/{delivery_id}/reconcile")
+def hosted_tiktok_inbox_delivery_reconcile(
+    workspace_id: str, delivery_id: UUID, request: Request
+):
+    """Refresh and persist one authorized creator-inbox transfer status."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+
+        admin = SupabaseAdminRestClient()
+        delivery = admin.get_tiktok_inbox_delivery(str(delivery_id))
+        if not delivery or delivery.get("workspace_id") != workspace_id:
+            raise HTTPException(status_code=404, detail="TikTok inbox delivery not found")
+        if delivery.get("state") not in {"upload_initiated", "pending"} or not delivery.get("publish_id"):
+            return {
+                "delivery_id": str(delivery_id),
+                "status": delivery.get("state"),
+                "reconciliation_required": delivery.get("state") in {"initializing", "outcome_unknown"},
+                "status_persisted": False,
+            }
+
+        connections = client.select("youtube_connections", {
+            "select": "connection_id,provider,status,scopes",
+            "workspace_id": f"eq.{workspace_id}",
+            "connection_id": f"eq.{delivery['connection_id']}",
+            "provider": "eq.tiktok",
+            "limit": "1",
+        }) or []
+        if not connections:
+            raise HTTPException(status_code=409, detail="TikTok destination account is unavailable")
+        connection = connections[0]
+        if connection.get("status") != "connected" or "video.upload" not in (connection.get("scopes") or []):
+            raise HTTPException(status_code=409, detail="TikTok video.upload authorization is required")
+
+        config = TikTokOAuthConfig.from_env()
+        credentials = resolve_tiktok_inbox_access_token(
+            admin,
+            delivery["connection_id"],
+            workspace_id,
+            config,
+            decrypt_token=decrypt_refresh_token,
+            encrypt_token=encrypt_refresh_token,
+        )
+        result = reconcile_tiktok_inbox_delivery(
+            admin,
+            delivery_id=str(delivery_id),
+            publish_id=delivery["publish_id"],
+            access_token=credentials["access_token"],
+            granted_scopes=credentials["granted_scopes"],
+        )
+        return {
+            **result,
+            "publicly_published": False,
+            "requires_creator_action": result.get("creator_action_required", False),
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (
+        TikTokOAuthError, TikTokHostedCredentialError, TikTokInboxDeliveryError,
+        SupabaseAdminError, ValueError,
+    ) as exc:
+        logger.warning("TikTok inbox reconciliation stopped (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="TikTok inbox status could not be reconciled safely") from exc
 
 
 @app.post("/api/hosted/jobs/{job_id}/approve")
