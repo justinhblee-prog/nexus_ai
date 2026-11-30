@@ -32,7 +32,7 @@ class ScriptTemplateTests(unittest.TestCase):
         data = {"title": "  Topic title  ", "sentences": [" one  line ", "two", "three", "four"], "image_prompt": " scene "}
         self.assertEqual(
             normalize_script_payload(data, "Future Leak", "topic"),
-            ("Topic title", ["one line", "two", "three", "four"], "scene"),
+            ("Topic title", ["one line。", "two。", "three。", "four。"], "scene"),
         )
 
     def test_repeated_sentences_are_rejected_even_with_spacing_or_punctuation_changes(self):
@@ -51,6 +51,10 @@ class ScriptTemplateTests(unittest.TestCase):
             normalize_script_payload(malformed, "Future Leak", "형식 검사"),
             fallback_script("Future Leak", "형식 검사"),
         )
+
+    def test_strict_mode_raises_instead_of_returning_fallback(self):
+        with self.assertRaisesRegex(ValueError, "invalid_ollama_script"):
+            normalize_script_payload({"title": "", "sentences": []}, "Future Leak", "strict", strict=True)
 
     def test_non_string_image_prompt_is_ignored_without_breaking_script(self):
         payload = {"title": "Valid", "sentences": ["첫 문장입니다.", "둘 문장입니다.", "셋 문장입니다.", "넷 문장입니다."], "image_prompt": {"bad": "type"}}
