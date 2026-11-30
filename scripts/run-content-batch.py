@@ -55,16 +55,28 @@ def fingerprint(sentences):
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
-def _strict_generate(topic, seen):
-    title, sentences, image_prompt = generate_local_script(CHANNEL, PERSONA, topic)
-    fallback = fallback_script(CHANNEL, topic)
-    if (title, sentences, image_prompt) == fallback:
-        raise RuntimeError("Ollama returned a fallback instead of a validated original")
-    key = fingerprint(sentences)
-    if key in seen:
-        raise RuntimeError("duplicate_script_detected")
-    seen.add(key)
-    return title, sentences, image_prompt
+def _strict_generate(topic, seen, attempts=3):
+    """Generate a validated, unique script; retry transient malformed/duplicate model output."""
+    last_error = None
+    for attempt in range(1, attempts + 1):
+        retry_topic = topic if attempt == 1 else (
+            f"{topic}\n\n재작성 지시({attempt}/{attempts}): 앞선 결과와 문장 및 표현을 "
+            "겹치지 않게 새로 작성하세요. 문장마다 마침표를 붙이고 정확히 4~8문장으로 작성하세요."
+        )
+        try:
+            title, sentences, image_prompt = generate_local_script(
+                CHANNEL, PERSONA, retry_topic, strict=True
+            )
+            key = fingerprint(sentences)
+            if key in seen:
+                raise RuntimeError("duplicate_script_detected")
+            seen.add(key)
+            return title, sentences, image_prompt
+        except Exception as exc:
+            last_error = exc
+            if attempt < attempts:
+                time.sleep(1.5 * attempt)
+    raise RuntimeError(f"ollama_generation_failed_after_{attempts}_attempts: {last_error}")
 
 
 
