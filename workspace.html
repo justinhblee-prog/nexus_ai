@@ -600,7 +600,7 @@ async function loadTikTokInboxVariants(){
    try{
     const current=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/inbox-deliveries/'+encodeURIComponent(button.dataset.tiktokHistoryRefresh)+'/reconcile',{method:'POST'});
     if(status)status.textContent=current.reconciliation_required?'전달 결과가 불확실합니다. 중복 재전송 없이 운영자 확인이 필요합니다.':(current.publicly_published?'TikTok 공개 게시 완료가 확인되었습니다.':(current.status==='SEND_TO_USER_INBOX'?'TikTok Creator Inbox에 전달되었습니다. TikTok 앱에서 최종 게시를 완료하세요.':'상태 · '+(current.status||'확인 대기')));
-    if(current.status_persisted!==false&&current.status!=='poll_deferred'){button.textContent='상태 확인 완료';button.disabled=true}else{button.disabled=false}
+    if(current.status_persisted!==false&&['PUBLISH_COMPLETE','FAILED'].includes(current.status)){button.textContent=current.status==='PUBLISH_COMPLETE'?'공개 게시 확인 완료':'전달 실패 확인';button.disabled=true}else{button.textContent=current.status==='SEND_TO_USER_INBOX'?'Creator Inbox 전달됨 · 게시 후 상태 확인':'상태 다시 확인';button.disabled=false}
    }catch(error){if(status)status.textContent=error.message||'상태 확인 실패';button.disabled=false}
   });
  }catch(error){list.innerHTML='<div class="empty">'+esc(error.message||'TikTok 승인 콘텐츠를 불러오지 못했습니다.')+'</div>'}
