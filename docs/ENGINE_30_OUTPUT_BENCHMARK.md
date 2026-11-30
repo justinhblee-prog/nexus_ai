@@ -48,7 +48,7 @@ The runner writes `content-batch-checkpoint.json` after completed work. If the p
 python scripts/run-content-batch.py --execute --allow-cloud-tts --resume
 ```
 
-Resume revalidates previously completed video files with ffprobe and regenerates missing or invalid outputs. A checkpoint is tied to its absolute output directory and fixed 13+17 workload; do not move it or change the workload. Use a new output directory for a fresh batch. The final report remains `content-batch-report.json`.
+Resume revalidates previously completed video files with ffprobe and compares the current SHA-256 fingerprint with the fingerprint saved at completion. Missing fingerprints, replaced media, missing files, or failed QA cause regeneration rather than reuse. A checkpoint is tied to its absolute output directory and fixed 13+17 workload; do not move it or change the workload. Use a new output directory for a fresh batch. The final report remains `content-batch-report.json`.
 
 
 ## Decoded media signal QA and final review
@@ -56,3 +56,10 @@ Resume revalidates previously completed video files with ffprobe and regenerates
 The production validator also runs a bounded FFmpeg decode pass (30-second timeout by default; skipped when mandatory structural checks already fail) using black-frame, frozen-frame, silence, and volume detectors. These are advisory signals, not automatic rejection criteria: intentional black intros, deliberate pauses, and still-frame explainers can be valid editorial choices. Structural requirements (streams, dimensions, codecs, mobile pixel format, audio sample rate/channels, and duration) remain hard QA gates.
 
 Signal warnings and measured values are included in each batch report under `qa_warning_counts` and each item's `qa.signal_analysis`. In the application workflow, the full QA evidence is persisted with each review job and surfaced in the final review panel before human approval. Upload reruns mandatory structural and advisory signal QA, atomically refreshes the saved evidence before claiming the approval, and records advisory warnings in the audit log. No advisory warning grants upload or publish authorization.
+
+
+## Verified upload artifact and uncertain provider responses
+
+After a human approval, the API revalidates the source video, copies it into a private temporary upload snapshot while calculating SHA-256, and uploads only that snapshot when its fingerprint matches the QA evidence. This prevents a source-file replacement between the final fingerprint check and the provider reading the file. The temporary snapshot is removed after the provider call.
+
+If the provider call raises an exception or returns an unverified result, the job moves to `업로드 상태 확인 필요` and is not returned to the review-pending state. The provider may have accepted the request before a timeout or connection failure; retrying automatically could create a duplicate upload. An operator must reconcile the provider-side result before any further action. A confirmed private upload is the only successful YouTube upload state; unknown or public privacy status is never marked private.
