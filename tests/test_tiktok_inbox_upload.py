@@ -191,5 +191,42 @@ class TikTokInboxUploadTests(unittest.TestCase):
                 granted_scopes=["video.upload"], http_post=Mock(return_value=response),
             )
 
+
+    def test_status_fetch_returns_inbox_state_without_assuming_public_post(self):
+        from tiktok_inbox_upload import fetch_inbox_upload_status, TIKTOK_STATUS_FETCH_URL
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "data": {"status": "SEND_TO_USER_INBOX", "publicaly_available_post_id": []},
+            "error": {"code": "ok"},
+        }
+        post = Mock(return_value=response)
+        result = fetch_inbox_upload_status("token", "publish-123", http_post=post)
+        self.assertEqual(post.call_args.args[0], TIKTOK_STATUS_FETCH_URL)
+        self.assertEqual(post.call_args.kwargs["json"], {"publish_id": "publish-123"})
+        self.assertEqual(result["status"], "SEND_TO_USER_INBOX")
+        self.assertTrue(result["creator_action_required"])
+        self.assertFalse(result["publicly_published"])
+
+    def test_status_fetch_rejects_unknown_status_and_invalid_publish_id(self):
+        from tiktok_inbox_upload import fetch_inbox_upload_status
+        response = Mock(status_code=200)
+        response.json.return_value = {"data": {"status": "SOME_UNKNOWN_STATE"}, "error": {"code": "ok"}}
+        post = Mock(return_value=response)
+        with self.assertRaisesRegex(TikTokPublishError, "unknown inbox upload status"):
+            fetch_inbox_upload_status("token", "publish-123", http_post=post)
+        with self.assertRaisesRegex(TikTokPublishError, "publish_id is invalid"):
+            fetch_inbox_upload_status("token", "", http_post=post)
+
+    def test_status_fetch_recognizes_public_post_only_when_provider_returns_post_id(self):
+        from tiktok_inbox_upload import fetch_inbox_upload_status
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "data": {"status": "PUBLISH_COMPLETE", "publicaly_available_post_id": ["987654"]},
+            "error": {"code": "ok"},
+        }
+        result = fetch_inbox_upload_status("token", "publish-123", http_post=Mock(return_value=response))
+        self.assertTrue(result["publicly_published"])
+        self.assertEqual(result["publicly_available_post_ids"], ["987654"])
+
 if __name__ == "__main__":
     unittest.main()
