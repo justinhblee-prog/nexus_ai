@@ -53,7 +53,7 @@ Resume revalidates previously completed video files with ffprobe and compares th
 
 ## Deterministic editorial review signals
 
-Each successfully rendered batch record includes deterministic, explainable editorial diagnostics: opening hook patterns, closing action cues, sentence length outliers, title and script character counts, and review flags. These are non-blocking prompts for a human editor, not an automated quality score or publication gate.
+Each successfully rendered batch record includes deterministic, explainable editorial diagnostics: opening hook patterns, closing action cues, sentence length outliers, repeated sentences after punctuation/spacing normalization, title and script character counts, and review flags. Repeated-sentence detection is an intra-script redundancy signal only; it does not compare semantic similarity across different scripts. These are non-blocking prompts for a human editor, not an automated quality score or publication gate.
 
 The report explicitly records `factuality_verified=false` and `semantic_originality_verified=false`. These checks do not verify claims against source material, establish semantic uniqueness, or replace visual/editorial review. A script with no detected hook or CTA can still be valid, but should receive human attention.
 
