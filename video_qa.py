@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import re
 import hashlib
+import tempfile
 
 
 def _resolve_ffmpeg_binary():
@@ -78,7 +79,7 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
     return result
 
 
-def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_timeout=30):
+def _validate_video_snapshot(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_timeout=30):
     result = {
         "ok": False,
         "path": path,
@@ -175,26 +176,88 @@ def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_t
     result["signal_analysis"] = signals
     result["warnings"] = list(signals.get("warnings") or [])
 
-    # Bind every QA result to the exact media bytes inspected. This lets review
-    # and audit flows detect stale evidence if an artifact is replaced in-place.
-    digest = hashlib.sha256()
-    try:
-        with open(path, "rb") as media:
-            for chunk in iter(lambda: media.read(1024 * 1024), b""):
-                digest.update(chunk)
-        after = os.stat(path)
-    except OSError:
-        result["errors"].append("video_file_unreadable_after_qa")
-    else:
-        unchanged = (
-            before.st_size == after.st_size
-            and before.st_mtime_ns == after.st_mtime_ns
-            and before.st_ino == after.st_ino
-        )
-        if not unchanged:
-            result["errors"].append("video_file_changed_during_qa")
-        else:
-            result["metadata"]["sha256"] = digest.hexdigest()
-            result["metadata"]["verified_size_bytes"] = after.st_size
     result["ok"] = not result["errors"]
     return result
+
+
+def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_timeout=30):
+    """Validate an immutable private snapshot and bind QA to the exact inspected bytes."""
+    if not isinstance(path, str) or not path.strip() or not os.path.isfile(path):
+        return _validate_video_snapshot(
+            path, ffprobe_bin=ffprobe_bin, timeout=timeout,
+            ffmpeg_bin=ffmpeg_bin, signal_timeout=signal_timeout,
+        )
+
+    original_path = path
+    try:
+        before = os.stat(original_path)
+    except OSError:
+        return {
+            "ok": False, "path": original_path, "checks": {},
+            "errors": ["video_file_unreadable_before_qa"], "metadata": {},
+        }
+    if before.st_size <= 1024:
+        return _validate_video_snapshot(
+            original_path, ffprobe_bin=ffprobe_bin, timeout=timeout,
+            ffmpeg_bin=ffmpeg_bin, signal_timeout=signal_timeout,
+        )
+
+    descriptor = None
+    snapshot_path = None
+    digest = hashlib.sha256()
+    try:
+        descriptor, snapshot_path = tempfile.mkstemp(
+            prefix="nexus-video-qa-", suffix=os.path.splitext(original_path)[1] or ".mp4"
+        )
+        with os.fdopen(descriptor, "wb") as snapshot, open(original_path, "rb") as source:
+            descriptor = None
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+                snapshot.write(chunk)
+
+        after_copy = os.stat(original_path)
+        if (
+            before.st_size != after_copy.st_size
+            or before.st_mtime_ns != after_copy.st_mtime_ns
+            or before.st_ino != after_copy.st_ino
+        ):
+            return {
+                "ok": False, "path": original_path, "checks": {},
+                "errors": ["video_file_changed_during_qa"], "metadata": {},
+            }
+
+        result = _validate_video_snapshot(
+            snapshot_path, ffprobe_bin=ffprobe_bin, timeout=timeout,
+            ffmpeg_bin=ffmpeg_bin, signal_timeout=signal_timeout,
+        )
+        after_qa = os.stat(original_path)
+        if (
+            before.st_size != after_qa.st_size
+            or before.st_mtime_ns != after_qa.st_mtime_ns
+            or before.st_ino != after_qa.st_ino
+        ):
+            result["errors"].append("video_file_changed_during_qa")
+            result["metadata"].pop("sha256", None)
+            result["metadata"].pop("verified_size_bytes", None)
+        elif not result["errors"]:
+            result["metadata"]["sha256"] = digest.hexdigest()
+            result["metadata"]["verified_size_bytes"] = os.path.getsize(snapshot_path)
+        result["path"] = original_path
+        result["ok"] = not result["errors"]
+        return result
+    except OSError:
+        return {
+            "ok": False, "path": original_path, "checks": {},
+            "errors": ["video_file_unreadable_after_qa"], "metadata": {},
+        }
+    finally:
+        if descriptor is not None:
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
+        if snapshot_path and os.path.exists(snapshot_path):
+            try:
+                os.unlink(snapshot_path)
+            except OSError:
+                pass
