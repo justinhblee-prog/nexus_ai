@@ -45,6 +45,13 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
         self.assertEqual(result["publish_id"], "v_inbox_file~v2.abc")
         self.assertTrue(result["requires_creator_action"])
         self.assertFalse(result["publicly_published"])
+        self.admin.reserve_tiktok_inbox_init.assert_called_once_with(
+            "8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
+            "nexus-delivery-key-0001",
+            "11111111-1111-4111-8111-111111111111",
+            "tiktok-inbox-v1",
+            "a" * 64,
+        )
         self.admin.record_tiktok_inbox_init_result.assert_called_once_with(
             "8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22", "v_inbox_file~v2.abc"
         )
