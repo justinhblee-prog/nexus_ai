@@ -10,7 +10,7 @@ $version = (& graphify --version 2>&1 | Out-String).Trim()
 Write-Host "Graphify: $version"
 
 $graphArgs = @(
-    "extract", ".", "--code-only", "--no-label",
+    "extract", ".", "--code-only", "--no-cluster",
     "--exclude", ".env",
     "--exclude", ".env.*",
     "--exclude", "**/tokens/**",
@@ -24,6 +24,10 @@ $graphArgs = @(
 )
 & graphify @graphArgs
 if ($LASTEXITCODE -ne 0) { throw "Graphify extraction failed with exit code $LASTEXITCODE" }
+
+Write-Host "Generating deterministic community report without LLM labeling."
+& graphify cluster-only . --no-label
+if ($LASTEXITCODE -ne 0) { throw "Graphify clustering/report generation failed with exit code $LASTEXITCODE" }
 
 $graphPath = Join-Path $repoRoot "graphify-out/graph.json"
 if (-not (Test-Path -LiteralPath $graphPath -PathType Leaf)) {
