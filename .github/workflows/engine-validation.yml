@@ -37,6 +37,9 @@ on:
       - "tests/test_platform_metadata.py"
       - "tests/test_engine_benchmark.py"
       - "docs/ENGINE_30_OUTPUT_BENCHMARK.md"
+      - "docs/WORKFLOW_AUTOMATION_PLAN.md"
+      - "docs/ENGINE_DEVELOPMENT_TRACK.md"
+      - "docs/BUILD_STATUS.md"
       - ".github/workflows/engine-validation.yml"
   workflow_dispatch:
 
