@@ -5,6 +5,15 @@
 진행 기준: PR #1 (bootstrap) → PR #6 (backend) → PR #5 (workspace UI)  
 전체 상태: **IN PROGRESS — 원격 CI 검증은 통과, Windows 실환경·OAuth 검증은 미완료**
 
+## 2026-12-01 — 엔진 트랙 추가 검증 현황
+
+- 전용 엔진 PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20)은 Draft/Open/Unmerged 상태입니다.
+- 최신 확인 head: `dcef20983805ae12b0fcd5834c6688ce476199dc`; 전체 엔진 CI [Run 46457937547](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46457937547) SUCCESS.
+- 기존 Windows 실환경 배치: 원본 13개 + 플랫폼 변형 17개, 30/30 성공, 397.609초. 해당 실행은 `--allow-cloud-tts`를 사용했으며 TTS 대본 텍스트가 외부 Edge TTS/gTTS 서비스로 전송됩니다. 공개 게시 및 플랫폼 업로드는 수행하지 않았습니다.
+- 추가 구현: 픽셀 기반 제목/자막 줄바꿈 및 안전영역, 불변 미디어 QA 스냅샷, 초당 1프레임 밝기·장면 변화 진단, 문장별 사실성 evidence ledger, 기존 체크포인트 재개 시 미검증 ledger 자동 보완.
+- 사실성 ledger는 근거 없는 문장을 통과시키지 않고 `unverified`로 기록합니다. 현재 배치의 원문 출처 자동 수집·문장별 연결과 검수 UI는 아직 미완료입니다.
+- Instagram/Facebook/LinkedIn 업로드 어댑터와 YouTube/TikTok 계정 수준 전달 E2E는 미완료입니다. 최신 코드의 Windows 실환경 재실행과 반복 배치 soak도 별도 검증이 필요합니다.
+
 ## 1. 현재 완료 범위
 
 - 7개 워크스페이스: Dashboard, AI Content Studio, Discovery, Review, Publishing, Analytics, Operations.
