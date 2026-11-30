@@ -143,6 +143,43 @@ def _batch_execution_lock(destination):
         handle.close()
 
 
+def _validate_checkpoint_payload(checkpoint, destination, original_count, variant_count):
+    """Validate checkpoint container and record shapes before trusting any stored paths or scripts."""
+    if not isinstance(checkpoint, dict):
+        return False
+    if (
+        checkpoint.get("schema_version") != 1
+        or checkpoint.get("output_dir") != str(destination)
+        or checkpoint.get("target") != {
+            "originals": original_count, "platform_variants": variant_count
+        }
+    ):
+        return False
+    records = checkpoint.get("records")
+    masters = checkpoint.get("masters")
+    seen = checkpoint.get("seen_fingerprints")
+    if not isinstance(records, list) or not isinstance(masters, list) or not isinstance(seen, list):
+        return False
+    if not all(isinstance(item, dict) for item in records):
+        return False
+    if not all(
+        isinstance(item, dict)
+        and isinstance(item.get("id"), str)
+        and isinstance(item.get("title"), str)
+        and isinstance(item.get("sentences"), list)
+        and 4 <= len(item["sentences"]) <= 8
+        and all(isinstance(sentence, str) and sentence.strip() for sentence in item["sentences"])
+        for item in masters
+    ):
+        return False
+    if not all(
+        isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)
+        for value in seen
+    ):
+        return False
+    return True
+
+
 def _reuse_checkpoint_record(item, reused_video_paths):
     """Reuse only a successful, fingerprint-matching artifact not already claimed by another record."""
     if not isinstance(item, dict) or not item.get("ok") or not item.get("video_path"):
@@ -203,12 +240,8 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
             checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise RuntimeError("resume_checkpoint_unreadable") from exc
-        if (
-            checkpoint.get("schema_version") != 1
-            or checkpoint.get("output_dir") != str(destination)
-            or checkpoint.get("target") != {"originals": original_count, "platform_variants": variant_count}
-        ):
-            raise RuntimeError("resume_checkpoint_identity_mismatch")
+        if not _validate_checkpoint_payload(checkpoint, destination, original_count, variant_count):
+            raise RuntimeError("resume_checkpoint_identity_or_schema_mismatch")
         masters = list(checkpoint.get("masters") or [])
         seen = set(checkpoint.get("seen_fingerprints") or [])
         reused_video_paths = set()
