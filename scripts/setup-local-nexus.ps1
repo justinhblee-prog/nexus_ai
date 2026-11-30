@@ -56,8 +56,11 @@ if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or [string]::IsNullOrWhiteSp
 
 if ($Values.ContainsKey("NEXUS_API_PASSWORD") -and (
     $Values["NEXUS_API_PASSWORD"].Length -lt 12 -or
-    $Values["NEXUS_API_PASSWORD"] -notmatch '^[A-Za-z0-9._~-]+
-
+    $Values["NEXUS_API_PASSWORD"] -notmatch "^[A-Za-z0-9._~-]+$" -or
+    $Values["NEXUS_API_PASSWORD"].StartsWith("replace-with-", [StringComparison]::OrdinalIgnoreCase)
+)) {
+    throw "기존 NEXUS_API_PASSWORD가 안전한 형식이 아닙니다. .env에서 12자 이상의 고유한 비밀번호로 변경해 주세요."
+}
 $SecretIsPlaceholder = $Values.ContainsKey("NEXUS_SESSION_SECRET") -and $Values["NEXUS_SESSION_SECRET"].StartsWith("replace-with-", [StringComparison]::OrdinalIgnoreCase)
 if (-not $Values.ContainsKey("NEXUS_SESSION_SECRET") -or $Values["NEXUS_SESSION_SECRET"].Length -lt 32 -or $SecretIsPlaceholder) {
     $Secret = & python -c "import secrets; print(secrets.token_urlsafe(48))"
