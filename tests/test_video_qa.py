@@ -29,7 +29,10 @@ class VideoQATests(unittest.TestCase):
         with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))):
             result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertTrue(result["ok"])
-        self.assertEqual(result["metadata"]["duration_seconds"], 28.5)\n        self.assertEqual(result["metadata"]["pixel_format"], "yuv420p")\n        self.assertEqual(result["metadata"]["audio_sample_rate"], 44100)\n        self.assertTrue(result["checks"]["mobile_compatible_pixel_format"])
+        self.assertEqual(result["metadata"]["duration_seconds"], 28.5)
+        self.assertEqual(result["metadata"]["pixel_format"], "yuv420p")
+        self.assertEqual(result["metadata"]["audio_sample_rate"], 44100)
+        self.assertTrue(result["checks"]["mobile_compatible_pixel_format"])
 
     def test_rejects_wrong_dimensions_missing_audio_and_long_duration(self):
         payload = {
