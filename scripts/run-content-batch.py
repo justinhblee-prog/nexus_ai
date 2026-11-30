@@ -6,6 +6,7 @@ operator acknowledgement via --allow-cloud-tts.
 """
 import argparse
 import hashlib
+import hmac
 import json
 import os
 import shutil
@@ -132,8 +133,19 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
         seen = set(checkpoint.get("seen_fingerprints") or [])
         for item in checkpoint.get("records") or []:
             if item.get("ok") and item.get("video_path"):
+                previous_fingerprint = (
+                    (item.get("qa") or {}).get("metadata") or {}
+                ).get("sha256")
                 qa = validate_video(item["video_path"])
-                if qa.get("ok"):
+                current_fingerprint = (
+                    (qa.get("metadata") or {}).get("sha256") if qa.get("ok") else None
+                )
+                if (
+                    qa.get("ok")
+                    and previous_fingerprint
+                    and current_fingerprint
+                    and hmac.compare_digest(previous_fingerprint, current_fingerprint)
+                ):
                     item["qa"] = qa
                     records.append(item)
                     continue
