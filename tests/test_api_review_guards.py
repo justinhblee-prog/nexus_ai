@@ -67,9 +67,9 @@ class ApiReviewGuardTests(unittest.TestCase):
             "signal_analysis": {"available": True, "metrics": {"total_silence_seconds": 12.0}},
         }
         with patch.object(self.api.video_maker, "render_pro_short",
-                          return_value=("output/review.mp4", "Review title", "Review script"), create=True), \\
-             patch.object(self.api, "validate_video", return_value=qa):
-            job_id = self.api.run_make_video("Future Leak", "전문가 톤", "검수 증거 저장 테스트")
+                          return_value=("output/review.mp4", "Review title", "Review script"), create=True):
+            with patch.object(self.api, "validate_video", return_value=qa):
+                job_id = self.api.run_make_video("Future Leak", "전문가 톤", "검수 증거 저장 테스트")
         db = self.api.get_db()
         try:
             saved = db.execute("SELECT qa_json FROM pipeline_jobs WHERE id=?", (job_id,)).fetchone()
