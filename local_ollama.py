@@ -101,7 +101,11 @@ def _is_near_existing_topic(topic: str, candidates: set[str]) -> bool:
         if SequenceMatcher(None, topic, candidate).ratio() >= 0.88:
             return True
         candidate_words = set(candidate.split())
-        if len(candidate_words) >= 2 and candidate_words.issubset(topic_words):
+        if (
+            len(candidate_words) >= 2
+            and candidate_words.issubset(topic_words)
+            and len(topic_words) <= len(candidate_words) + 1
+        ):
             return True
     return False
 
