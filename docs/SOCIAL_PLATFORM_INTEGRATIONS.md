@@ -20,6 +20,8 @@ The provider catalogue must never mark a provider connectable unless its server-
 
 **Important distinction for the 30-output planner:** its five platform IDs are editorial/rendering profiles, not five live publishing destinations. At this revision, only YouTube account connection/private upload is fully integrated; TikTok account connection is available when configured, but its inbox-upload adapter is not worker-integrated. Instagram, Facebook, and LinkedIn are local adaptation/render profiles only and remain non-connectable. The planner and local benchmark must not be interpreted as evidence that six outputs can be delivered to each provider.
 
+TikTok Upload API also has provider-side per-user limits: no more than 6 upload-init requests per minute and at most 5 pending inbox shares within a rolling 24-hour period. Therefore the NEXUS target of 30 daily outputs must never be translated into 30 TikTok inbox deliveries for one creator. Any future dispatcher must enforce a per-user rolling pending-share budget, reconcile provider status/webhooks, and stop safely when the provider reports the pending-share limit.
+
 ## TikTok operator setup (Preview first)
 
 1. In TikTok for Developers, create one NEXUS application and enable Login Kit for Web.
