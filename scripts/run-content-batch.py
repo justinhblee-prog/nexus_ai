@@ -123,30 +123,67 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
 
     def render_item(item_id, kind, parent_id, platform, title, sentences, image_prompt):
         from video_maker import render_pro_short
-        stage_times = {}
-        render_started = time.perf_counter()
-        try:
-            video_path, rendered_title, full_script = render_pro_short(
-                CHANNEL, PERSONA, f"{platform or 'master'} {title}", "",
-                script_override=" ".join(sentences), title_override=title,
-            )
-            stage_times["render_and_tts"] = round(time.perf_counter() - render_started, 3)
-            qa_started = time.perf_counter()
-            qa = validate_video(video_path)
-            stage_times["media_qa"] = round(time.perf_counter() - qa_started, 3)
-            ok = bool(qa.get("ok"))
-            records.append({
-                "id": item_id, "kind": kind, "parent_id": parent_id,
-                "platform": platform, "ok": ok, "title": rendered_title,
-                "video_path": str(Path(video_path).resolve()),
-                "script_sha256": fingerprint(sentences),
-                "script_characters": len(full_script),
-                "stage_seconds": stage_times, "qa": qa,
-            })
-            if not ok:
-                records[-1]["failed_stage"] = "media_qa"
-        except Exception as exc:
-            record_failure(item_id, kind, parent_id, platform, "render_and_tts", render_started, exc)
+        max_attempts = 2
+        attempt_errors = []
+        for attempt in range(1, max_attempts + 1):
+            stage_times = {}
+            render_started = time.perf_counter()
+            try:
+                video_path, rendered_title, full_script = render_pro_short(
+                    CHANNEL, PERSONA, f"{platform or 'master'} {title}", "",
+                    script_override=" ".join(sentences), title_override=title,
+                )
+                stage_times["render_and_tts"] = round(time.perf_counter() - render_started, 3)
+                qa_started = time.perf_counter()
+                qa = validate_video(video_path)
+                stage_times["media_qa"] = round(time.perf_counter() - qa_started, 3)
+                if qa.get("ok"):
+                    records.append({
+                        "id": item_id, "kind": kind, "parent_id": parent_id,
+                        "platform": platform, "ok": True, "title": rendered_title,
+                        "video_path": str(Path(video_path).resolve()),
+                        "script_sha256": fingerprint(sentences),
+                        "script_characters": len(full_script),
+                        "stage_seconds": stage_times, "qa": qa,
+                        "render_attempts": attempt,
+                        "retry_errors": attempt_errors,
+                    })
+                    return
+                attempt_errors.append({
+                    "attempt": attempt, "stage": "media_qa",
+                    "errors": list(qa.get("errors") or []),
+                })
+                if attempt == max_attempts:
+                    records.append({
+                        "id": item_id, "kind": kind, "parent_id": parent_id,
+                        "platform": platform, "ok": False, "title": rendered_title,
+                        "video_path": str(Path(video_path).resolve()),
+                        "script_sha256": fingerprint(sentences),
+                        "script_characters": len(full_script),
+                        "stage_seconds": stage_times, "qa": qa,
+                        "render_attempts": attempt,
+                        "retry_errors": attempt_errors,
+                        "failed_stage": "media_qa",
+                    })
+            except Exception as exc:
+                attempt_errors.append({
+                    "attempt": attempt, "stage": "render_and_tts",
+                    "error": f"{type(exc).__name__}: {exc}"[:1200],
+                })
+                if attempt == max_attempts:
+                    records.append({
+                        "id": item_id, "kind": kind, "parent_id": parent_id,
+                        "platform": platform, "ok": False,
+                        "stage_seconds": {
+                            "render_and_tts": round(time.perf_counter() - render_started, 3)
+                        },
+                        "render_attempts": attempt,
+                        "retry_errors": attempt_errors,
+                        "failed_stage": "render_and_tts",
+                        "error": attempt_errors[-1]["error"],
+                    })
+            if attempt < max_attempts:
+                time.sleep(1.0 * attempt)
 
     # Generate and render 13 independent original masters.
     for index, seed in enumerate(TOPIC_SEEDS[:original_count], start=1):
