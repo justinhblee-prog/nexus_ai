@@ -68,19 +68,29 @@ def resolve_tiktok_inbox_access_token(
             raise TikTokHostedCredentialError(
                 "TikTok refresh outcome is uncertain; reauthorization is required"
             ) from refresh_error
-        access_token = token_data.get("access_token")
-        if not isinstance(access_token, str) or not access_token.strip():
-            raise TikTokHostedCredentialError("TikTok did not return an access token")
-
-        returned_scopes = _scopes(token_data.get("scope"))
-        effective_scopes = returned_scopes if returned_scopes else scopes
-        rotated_refresh = token_data.get("refresh_token") or refresh_token
-        encrypted = encrypt_token(rotated_refresh, provider="tiktok")
-        refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
-        current = now or datetime.now(timezone.utc)
-        if current.tzinfo is None:
-            current = current.replace(tzinfo=timezone.utc)
-        expires_at = (current + timedelta(seconds=refresh_expires_in)).isoformat()
+        try:
+            access_token = token_data.get("access_token")
+            if not isinstance(access_token, str) or not access_token.strip():
+                raise ValueError("access_token_missing")
+            returned_scopes = _scopes(token_data.get("scope"))
+            effective_scopes = returned_scopes if returned_scopes else scopes
+            rotated_refresh = token_data.get("refresh_token") or refresh_token
+            encrypted = encrypt_token(rotated_refresh, provider="tiktok")
+            refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
+            current = now or datetime.now(timezone.utc)
+            if current.tzinfo is None:
+                current = current.replace(tzinfo=timezone.utc)
+            expires_at = (current + timedelta(seconds=refresh_expires_in)).isoformat()
+        except Exception as preparation_error:
+            try:
+                admin.update_connection(
+                    str(connection_id), workspace_id, {"status": "reauth_required"}
+                )
+            except Exception:
+                pass
+            raise TikTokHostedCredentialError(
+                "TikTok refreshed credentials could not be safely persisted; reauthorization is required"
+            ) from preparation_error
 
         try:
             persisted = admin.upsert_credential(
