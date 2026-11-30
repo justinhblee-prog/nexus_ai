@@ -3,9 +3,77 @@ import json
 import os
 import shutil
 import subprocess
+import re
 
 
-def validate_video(path, ffprobe_bin=None, timeout=30):
+def _resolve_ffmpeg_binary():
+    binary = shutil.which("ffmpeg")
+    if binary:
+        return binary
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except (ImportError, OSError, RuntimeError):
+        return None
+
+
+def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=90):
+    """Report-only decoded-media signals; never reject solely on heuristic warnings."""
+    result = {"available": False, "warnings": [], "metrics": {}}
+    binary = ffmpeg_bin or _resolve_ffmpeg_binary()
+    if not binary:
+        result["warnings"].append("media_signal_analysis_unavailable")
+        return result
+    filters = "blackdetect=d=2:pix_th=0.10,freezedetect=n=-50dB:d=5"
+    audio_filters = "silencedetect=noise=-50dB:d=2,volumedetect"
+    command = [
+        binary, "-hide_banner", "-nostats", "-i", path,
+        "-vf", filters, "-af", audio_filters, "-f", "null", "-",
+    ]
+    try:
+        probe = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        result["warnings"].append(
+            "media_signal_analysis_timeout" if isinstance(exc, subprocess.TimeoutExpired)
+            else "media_signal_analysis_failed"
+        )
+        return result
+    if probe.returncode != 0:
+        result["warnings"].append("media_signal_analysis_failed")
+        return result
+
+    log = getattr(probe, "stderr", "") or ""
+    black_durations = [float(value) for value in re.findall(r"black_duration:([0-9.]+)", log)]
+    freeze_durations = [float(value) for value in re.findall(r"freeze_duration:([0-9.]+)", log)]
+    silence_durations = [float(value) for value in re.findall(r"silence_duration:([0-9.]+)", log)]
+    mean_match = re.search(r"mean_volume:\s*(-?inf|-?[0-9.]+)\s*dB", log, re.IGNORECASE)
+    max_match = re.search(r"max_volume:\s*(-?inf|-?[0-9.]+)\s*dB", log, re.IGNORECASE)
+    mean_volume = mean_match.group(1) if mean_match else None
+    max_volume = max_match.group(1) if max_match else None
+    total_silence = round(sum(silence_durations), 3)
+    longest_black = round(max(black_durations, default=0.0), 3)
+    longest_freeze = round(max(freeze_durations, default=0.0), 3)
+    result["available"] = True
+    result["metrics"] = {
+        "longest_black_seconds": longest_black,
+        "longest_freeze_seconds": longest_freeze,
+        "total_silence_seconds": total_silence,
+        "mean_volume_db": mean_volume,
+        "max_volume_db": max_volume,
+    }
+    safe_duration = max(float(duration or 0), 1.0)
+    if longest_black >= max(2.0, safe_duration * 0.35):
+        result["warnings"].append("prolonged_black_frames_detected")
+    if longest_freeze >= max(5.0, safe_duration * 0.35):
+        result["warnings"].append("prolonged_frozen_frames_detected")
+    if total_silence >= max(3.0, safe_duration * 0.5):
+        result["warnings"].append("prolonged_audio_silence_detected")
+    if max_volume == "-inf":
+        result["warnings"].append("audio_signal_is_silent")
+    return result
+
+
+def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_timeout=90):
     result = {
         "ok": False,
         "path": path,
@@ -86,5 +154,12 @@ def validate_video(path, ffprobe_bin=None, timeout=30):
         "audio_channels": audio_channels,
     })
     result["errors"].extend(name for name, passed in checks.items() if not passed)
+    # Heuristic picture/audio signals are advisory: black intros, intentional
+    # pauses, and still-frame explainers can be valid editorial choices.
+    signals = analyze_media_signals(
+        path, duration, ffmpeg_bin=ffmpeg_bin, timeout=signal_timeout
+    )
+    result["signal_analysis"] = signals
+    result["warnings"] = list(signals.get("warnings") or [])
     result["ok"] = not result["errors"]
     return result
