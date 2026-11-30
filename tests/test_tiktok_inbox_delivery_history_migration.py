@@ -7,7 +7,7 @@ class TikTokInboxDeliveryHistoryMigrationTests(unittest.TestCase):
         sql = pathlib.Path(
             "supabase/migrations/20261130120000_nexus_tiktok_inbox_delivery_history.sql"
         ).read_text(encoding="utf-8").lower()
-        self.assertIn("create or replace function public.list_tiktok_inbox_deliveries(text)", sql)
+        self.assertIn("create or replace function public.list_tiktok_inbox_deliveries(p_workspace_id text)", sql)
         self.assertIn("where d.workspace_id = p_workspace_id", sql)
         self.assertIn("order by d.updated_at desc", sql)
         self.assertIn("limit 100", sql)
