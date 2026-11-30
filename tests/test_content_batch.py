@@ -47,6 +47,11 @@ class ContentBatchTests(unittest.TestCase):
                                 batch.run_batch(output_dir=tmp)
                             self.assertTrue((Path(tmp) / "content-batch-checkpoint.json").is_file())
                             first_run_render_count = calls["rendered"]
+                            checkpoint = __import__("json").loads(
+                                (Path(tmp) / "content-batch-checkpoint.json").read_text(encoding="utf-8")
+                            )
+                            tampered_path = Path(checkpoint["records"][0]["video_path"])
+                            tampered_path.write_bytes(b"tampered replacement artifact")
                             result = batch.run_batch(output_dir=tmp, resume=True)
             report = __import__("json").loads((Path(tmp) / "content-batch-report.json").read_text(encoding="utf-8"))
 
@@ -55,7 +60,7 @@ class ContentBatchTests(unittest.TestCase):
         self.assertEqual(report["successful_outputs"], 30)
         self.assertEqual(report["failed_outputs"], 0)
         self.assertTrue(report["resumed_from_checkpoint"])
-        self.assertEqual(calls["rendered"], 30)
+        self.assertEqual(calls["rendered"], 31)
         self.assertEqual(sum(1 for item in report["records"] if item["id"] == "original-01"), 1)
 
     def test_qa_retry_removes_failed_artifact_and_aggregates_attempt_timings(self):
