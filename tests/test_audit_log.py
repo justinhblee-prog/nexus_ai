@@ -78,6 +78,35 @@ class AuditLogTests(unittest.TestCase):
         self.assertEqual(metrics["radar_scans"]["weekly"]["item_count"], 30)
         self.assertEqual(metrics["oldest_pending_queue_created_at"], "2026-11-26T10:00:00")
 
+    def test_inline_credentials_in_free_form_strings_are_redacted(self):
+        record_event(
+            "worker.failed",
+            payload={
+                "error": "Authorization: Bearer inline-bearer-secret-value",
+                "request": "GET /callback?access_token=query-secret-value&state=public-state",
+                "details": [
+                    "refresh_token=refresh-secret-value",
+                    "api-key: api-secret-value",
+                    "ordinary status=completed",
+                ],
+            },
+            db_path=self.db_path,
+        )
+        payload = list_events(self.db_path)[0]["payload"]
+        self.assertNotIn("inline-bearer-secret-value", json.dumps(payload))
+        self.assertNotIn("query-secret-value", json.dumps(payload))
+        self.assertNotIn("refresh-secret-value", json.dumps(payload))
+        self.assertNotIn("api-secret-value", json.dumps(payload))
+        self.assertIn("public-state", payload["request"])
+        self.assertEqual(payload["details"][2], "ordinary status=completed")
+        with open(self.db_path, "rb") as handle:
+            raw_db = handle.read()
+        for secret in (
+            b"inline-bearer-secret-value", b"query-secret-value",
+            b"refresh-secret-value", b"api-secret-value",
+        ):
+            self.assertNotIn(secret, raw_db)
+
     def test_invalid_event_type_is_rejected(self):
         with self.assertRaises(ValueError):
             record_event("", db_path=self.db_path)
