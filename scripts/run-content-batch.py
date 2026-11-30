@@ -5,6 +5,7 @@ existing Edge TTS / gTTS implementation, so execution requires explicit
 operator acknowledgement via --allow-cloud-tts.
 """
 import argparse
+from contextlib import contextmanager
 import hashlib
 import hmac
 import json
@@ -104,7 +105,54 @@ def preflight_local_runtime():
     return {"ollama_url": base_url, "ollama_model": model, "ffprobe": shutil.which("ffprobe")}
 
 
+@contextmanager
+def _batch_execution_lock(destination):
+    """Prevent concurrent writers from corrupting one output directory's checkpoint/report."""
+    lock_path = destination / ".content-batch.lock"
+    handle = open(lock_path, "a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            handle.seek(0, os.SEEK_END)
+            if handle.tell() == 0:
+                handle.write(b"\\0")
+                handle.flush()
+            handle.seek(0)
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                raise RuntimeError("content_batch_already_running_for_output_directory") from exc
+        else:
+            import fcntl
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                raise RuntimeError("content_batch_already_running_for_output_directory") from exc
+        try:
+            yield
+        finally:
+            handle.seek(0)
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    finally:
+        handle.close()
+
+
 def run_batch(original_count=13, variant_count=17, output_dir="output/content-batch-30", resume=False):
+    destination = Path(output_dir).resolve()
+    destination.mkdir(parents=True, exist_ok=True)
+    with _batch_execution_lock(destination):
+        return _run_batch_unlocked(
+            original_count=original_count, variant_count=variant_count,
+            output_dir=str(destination), resume=resume,
+        )
+
+
+def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/content-batch-30", resume=False):
     if original_count != 13 or variant_count != 17:
         raise ValueError("The production acceptance workload is fixed at 13 originals + 17 variants")
     destination = Path(output_dir).resolve()
