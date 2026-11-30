@@ -43,8 +43,12 @@ def _is_sensitive_payload_key(key):
     if normalized in _SENSITIVE_PAYLOAD_KEYS:
         return True
     return normalized.endswith((
-        "token", "secret", "apikey", "cookie", "password", "credential", "privatekey"
-    )) or normalized.startswith(("password", "secret", "credential", "privatekey"))
+        "token", "secret", "secretkey", "apikey", "accesskey", "accesskeyid",
+        "rolekey", "cookie", "password", "credential", "privatekey"
+    )) or normalized.startswith((
+        "password", "credential", "privatekey", "secretkey", "secretvalue",
+        "secretcredential", "secretaccesskey"
+    ))
 
 
 def _redact_payload(value):
