@@ -122,6 +122,18 @@ class TikTokHostedCredentialTests(unittest.TestCase):
             CONNECTION, WORKSPACE, {"status": "reauth_required"}
         )
 
+    def test_malformed_refresh_response_marks_connection_for_reauthorization(self):
+        self.oauth.refresh_access_token.return_value = {
+            "refresh_token": "rotated-without-access-token",
+            "scope": "user.info.basic,video.upload",
+        }
+        with self.assertRaisesRegex(TikTokHostedCredentialError, "reauthorization is required"):
+            self.resolve()
+        self.admin.update_connection.assert_called_once_with(
+            CONNECTION, WORKSPACE, {"status": "reauth_required"}
+        )
+        self.admin.upsert_credential.assert_not_called()
+
     def test_unsupported_encryption_context_fails_closed(self):
         self.admin.get_credential.return_value["encryption_provider"] = "instagram"
         with self.assertRaisesRegex(TikTokHostedCredentialError, "context"):
