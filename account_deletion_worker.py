@@ -168,7 +168,7 @@ def _cleanup_oauth(
                         token = decrypt_token(
                             credential["encrypted_refresh_token_hex"],
                             credential["encryption_key_version"],
-                            provider=provider,
+                            provider=credential.get("encryption_provider") or provider,
                         )
                         if token and all(existing[2] != token for existing in decrypted):
                             decrypted.append((connection, credential, token))
@@ -207,6 +207,7 @@ def _cleanup_oauth(
                             encrypted["key_version"],
                             scopes,
                             expires_at,
+                            provider=provider,
                         )
                         oauth.revoke_access_token(token_data["access_token"])
                 recorded = admin.set_account_deletion_oauth_state(user_id, provider_hash, "revoked")
