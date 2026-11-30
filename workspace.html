@@ -552,16 +552,17 @@ async function loadTikTokInboxVariants(){
  panel.hidden=!canManage;
  if(!canManage)return;
  if(samplePreview){list.innerHTML=empty('샘플 미리보기에서는 실제 계정 전달 기능을 호출하지 않습니다.');return}
- list.innerHTML=empty('승인된 TikTok 파생본을 확인하는 중…');
+ list.innerHTML=empty('TikTok 승인 콘텐츠와 최근 전달 내역을 불러오는 중…');
  try{
-  const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/approved-variants');
-  const items=result.items||[];
-  if(!result.inbox_upload_enabled){
-   list.innerHTML=empty('Creator Inbox 전달은 운영자 설정과 TikTok 앱 권한 확인이 끝날 때까지 비활성화되어 있습니다.');
-   return;
-  }
-  if(!items.length){list.innerHTML=empty('전달 가능한 최종 승인 TikTok 파생본이 없습니다.');return}
-  list.innerHTML=items.map(item=>'<article class="item"><div class="item-main"><b>'+esc(item.title||'제목 없음')+'</b><div class="meta">TikTok · '+esc(item.locale||'기본 언어')+' · 승인 콘텐츠</div></div><button class="btn" type="button" data-tiktok-review="'+esc(item.variant_id)+'">미리보기 및 전송 검토</button><div class="list section" id="tiktok-preview-'+esc(item.variant_id)+'"></div></article>').join('');
+  const results=await Promise.allSettled([
+   api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/approved-variants'),
+   api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/inbox-deliveries')
+  ]);
+  const variants=results[0].status==='fulfilled'?results[0].value:{items:[],inbox_upload_enabled:false};
+  const history=results[1].status==='fulfilled'?(results[1].value.items||[]):[];
+  const reviewCards=variants.inbox_upload_enabled?(variants.items||[]).map(item=>'<article class="item"><div class="item-main"><b>'+esc(item.title||'제목 없음')+'</b><div class="meta">TikTok · '+esc(item.locale||'기본 언어')+' · 승인 콘텐츠</div></div><button class="btn" type="button" data-tiktok-review="'+esc(item.variant_id)+'">미리보기 및 전송 검토</button><div class="list section" id="tiktok-preview-'+esc(item.variant_id)+'"></div></article>').join(''):empty('Creator Inbox 신규 전달은 운영자 설정과 TikTok 앱 권한 확인이 끝날 때까지 비활성화되어 있습니다.');
+  const historyCards=history.length?'<div class="section"><h4>최근 Creator Inbox 전달 내역</h4>'+history.map(item=>'<article class="item" data-tiktok-history="'+esc(item.delivery_id)+'"><div class="item-main"><b>'+esc(item.provider_status||item.status)+'</b><div class="meta">상태 · '+esc(item.status)+' · '+esc(item.updated_at||'시간 정보 없음')+(item.failure_code?' · '+esc(item.failure_code):'')+'</div></div>'+(item.can_reconcile?'<button class="btn" type="button" data-tiktok-history-refresh="'+esc(item.delivery_id)+'">상태 새로고침</button>':item.reconciliation_required?'<span class="pill amber">운영자 확인 필요</span>':'<span class="pill">기록됨</span>')+'<p class="muted" data-tiktok-history-result></p></article>').join('')+'</div>':'<div class="muted section">최근 전달 내역이 없습니다.</div>';
+  list.innerHTML=reviewCards+historyCards+(results[1].status==='rejected'?'<div class="muted">전달 내역 조회 실패 · '+esc(results[1].reason?.message||'일시적 오류')+'</div>':'');
   document.querySelectorAll('[data-tiktok-review]').forEach(button=>button.onclick=async()=>{
    const variantId=button.dataset.tiktokReview,target=$('tiktok-preview-'+variantId);
    button.disabled=true;target.innerHTML=empty('최신 비공개 미리보기를 불러오는 중…');
@@ -577,24 +578,21 @@ async function loadTikTokInboxVariants(){
      try{
       const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/variants/'+encodeURIComponent(variantId)+'/inbox-deliveries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent_confirmed:true,preview_sha256:preview.content_sha256,title:target.querySelector('[data-tiktok-title]').value.trim(),description:target.querySelector('[data-tiktok-description]').value,hashtags:target.querySelector('[data-tiktok-hashtags]').value.split(',').map(tag=>tag.trim().replace(/^#/,'')).filter(Boolean),idempotency_key:'nexus-'+crypto.randomUUID()})});
       status.textContent=result.reconciliation_required?'전달 결과 확인이 필요합니다. 중복 전송은 자동 재시도하지 않습니다.':'Creator Inbox 전달 요청 완료 · TikTok 앱에서 최종 게시를 직접 완료하세요.';
-      if(result.delivery_id){
-       const reconcile=document.createElement('button');
-       reconcile.type='button';reconcile.className='btn';reconcile.textContent='전달 상태 확인';
-       reconcile.addEventListener('click',async()=>{
-        reconcile.disabled=true;status.textContent='TikTok Creator Inbox 상태 확인 중…';
-        try{
-         const current=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/inbox-deliveries/'+encodeURIComponent(result.delivery_id)+'/reconcile',{method:'POST'});
-         status.textContent=current.reconciliation_required?'전달 결과가 불확실한 상태입니다. 자동 재전송하지 않으며 운영자 확인이 필요합니다.':(current.status==='SEND_TO_USER_INBOX'?'TikTok Creator Inbox에 전달되었습니다. TikTok 앱에서 최종 게시를 완료하세요.':'전달 상태 · '+(current.status||'확인 대기'));
-         if(current.status_persisted===false||current.status==='poll_deferred')reconcile.disabled=false;
-        }catch(error){status.textContent=error.message||'상태 확인 실패';reconcile.disabled=false}
-       });
-       status.after(reconcile);
-      }
+      if(result.delivery_id){await loadTikTokInboxVariants()}
       say('TikTok Creator Inbox 전달 요청을 처리했습니다.');
      }catch(error){status.textContent=error.message||'전달 요청 실패';send.disabled=false}
     };
    }catch(error){target.innerHTML='<div class="empty">'+esc(error.message||'미리보기를 불러오지 못했습니다.')+'</div>'}
    finally{button.disabled=false}
+  });
+  document.querySelectorAll('[data-tiktok-history-refresh]').forEach(button=>button.onclick=async()=>{
+   const card=button.closest('[data-tiktok-history]'),status=card?.querySelector('[data-tiktok-history-result]');
+   button.disabled=true;if(status)status.textContent='TikTok 전달 상태 확인 중…';
+   try{
+    const current=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/inbox-deliveries/'+encodeURIComponent(button.dataset.tiktokHistoryRefresh)+'/reconcile',{method:'POST'});
+    if(status)status.textContent=current.reconciliation_required?'전달 결과가 불확실합니다. 중복 재전송 없이 운영자 확인이 필요합니다.':(current.status==='SEND_TO_USER_INBOX'?'TikTok Creator Inbox에 전달되었습니다. TikTok 앱에서 최종 게시를 완료하세요.':'상태 · '+(current.status||'확인 대기'));
+    if(current.status_persisted!==false&&current.status!=='poll_deferred'){button.textContent='상태 확인 완료';button.disabled=true}else{button.disabled=false}
+   }catch(error){if(status)status.textContent=error.message||'상태 확인 실패';button.disabled=false}
   });
  }catch(error){list.innerHTML='<div class="empty">'+esc(error.message||'TikTok 승인 콘텐츠를 불러오지 못했습니다.')+'</div>'}
 }
