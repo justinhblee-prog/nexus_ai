@@ -568,6 +568,26 @@ class SupabaseAdminClientTests(unittest.TestCase):
         )
         self.assertEqual(delivery["state"], "pending")
         self.assertIn("/rpc/get_tiktok_inbox_delivery", http.call_args.args[1])
+        http.reset_mock()
+        http.return_value.status_code = 200
+        http.return_value.json.return_value = [{
+            "delivery_id": "33333333-3333-4333-8333-333333333333",
+            "variant_id": "44444444-4444-4444-8444-444444444444",
+            "state": "pending",
+            "provider_status": "SEND_TO_USER_INBOX",
+            "failure_code": None,
+            "created_at": "2026-11-30T03:00:00Z",
+            "updated_at": "2026-11-30T04:00:00Z",
+        }]
+        history = client.list_tiktok_inbox_deliveries(
+            "wsp_22222222-2222-4222-8222-222222222222"
+        )
+        self.assertEqual(history[0]["state"], "pending")
+        self.assertIn("/rpc/list_tiktok_inbox_deliveries", http.call_args.args[1])
+        self.assertEqual(http.call_args.kwargs["json"]["p_workspace_id"], "wsp_22222222-2222-4222-8222-222222222222")
+        with self.assertRaises(ValueError):
+            client.list_tiktok_inbox_deliveries("not-a-workspace")
+
         with self.assertRaises(ValueError):
             client.get_tiktok_inbox_delivery("../../delivery")
 
