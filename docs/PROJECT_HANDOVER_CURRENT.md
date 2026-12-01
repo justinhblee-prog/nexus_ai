@@ -5,7 +5,7 @@ This section supersedes older snapshots below. Verified items must not be repeat
 ### Canonical repository and PR
 - Repository: `justinhblee-prog/nexus_ai`.
 - Main integration: [PR #11](https://github.com/justinhblee-prog/nexus_ai/pull/11), `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
-- Current HEAD: `0e0deb5badb646f6df5145e67ce4c625f7d82d29`; Draft/Open/Unmerged.
+- PR #11 remains Draft/Open/Unmerged. Current application/test HEAD is `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e`; subsequent PR commits in this reconciliation are documentation-only.
 - Last application/test HEAD `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e` passed NEXUS UI/runtime [#46404552639](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552639), Shorts runtime [#46404552637](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552637), and isolated Supabase [#46404552642](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552642). Current HEAD adds docs only; no new PR workflow run is claimed.
 
 ### Owner's Windows host — already verified
@@ -21,7 +21,7 @@ This section supersedes older snapshots below. Verified items must not be repeat
 
 ### Vercel Preview — verified
 - Linked project: `neural-network`, Hobby plan, repo `justinhblee-prog/nexus_ai`.
-- Current PR #11 Preview is **READY**: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/), deployment `dpl_6WtcCjbtJGP1j6NKm3m6hrBviis9`, source HEAD `0e0deb5badb646f6df5145e67ce4c625f7d82d29`.
+- Current PR #11 Preview is **READY**: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/), latest smoke-tested deployment `dpl_4GdmDjWjKoVpSBTfoUsW6ZBDFcxf`, source HEAD `e703dfa950973b579315e768cf1f24a3d0b546f1`. Subsequent PR commits in this reconciliation only update documentation.
 - Live smoke checks: root workspace HTML 200, signup page 200, hosted Supabase auth config 200. Protected session/workspace endpoints return 401 without a bearer token as expected.
 - A separate stale Engine-track Preview on commit `d4a39c6...` returns 500 due to its legacy local FastAPI entrypoint; it is not the canonical product Preview.
 - Production remains on older main SHA `af8aa82195c2642623b5461a623c8bd0a8c99336`; no production deploy/promotion or paid upgrade.
