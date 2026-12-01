@@ -138,3 +138,11 @@ python .\scripts\run-content-batch.py --execute --allow-cloud-tts
 ```
 
 The report is written to output/content-batch-30/content-batch-report.json. A successful batch requires all 30 outputs to render and pass video_qa.validate_video. This runner measures real content generation, platform adaptation, TTS/rendering, and media QA, but does not certify editorial accuracy or provider-specific upload readiness. Human review remains required.
+
+## 2026-12-01 platform delivery preflight contract
+
+- Added `platform_delivery_preflight.py` for credential-free, non-executable delivery planning for Instagram Reels, Facebook Page Reels, and LinkedIn video posts.
+- Instagram plan describes container creation, status polling, and media publish; it requires a public HTTPS media URL. Facebook plan describes START, byte transfer, and FINISH phases for Page Reels. LinkedIn plan describes Videos API initialize/transfer/finalize followed by the current Posts API route, and validates member/organization author URNs.
+- This is **not a publishing adapter**: no token is read, no network request is made, and `upload_authorized` / `publish_authorized` remain false even if a caller passes the human-approval flag. Provider app review, OAuth grants, token storage, upload transport, and account-level E2E remain open.
+- Added unit tests and wired them into the Windows engine-validation workflow.
+- Official API references reviewed: [Instagram Reels Publishing](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api), [Facebook Page Video Reels](https://developers.facebook.com/docs/graph-api/reference/page/video_reels/), [LinkedIn Videos API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api?view=li-lms-2026-09), and [LinkedIn Posts API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api?view=li-lms-2026-09).
