@@ -1,4 +1,5 @@
 import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
+import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
 from uuid import UUID
@@ -316,6 +317,19 @@ class HostedJobCreateReq(BaseModel):
 
     class Config:
         extra = "forbid"
+
+class HostedVoicePreviewReq(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    voice_profile: str = Field(
+        default="ko-KR-SunHiNeural",
+        pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural)$",
+    )
+    voice_rate: int = Field(default=12, ge=-20, le=30)
+    voice_pitch: int = Field(default=2, ge=-10, le=10)
+
+    class Config:
+        extra = "forbid"
+
 
 class HostedJobRevisionReq(BaseModel):
     idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
@@ -1661,6 +1675,45 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
         raise
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/voice-preview")
+async def hosted_voice_preview(workspace_id: str, req: HostedVoicePreviewReq, request: Request):
+    """Generate a short, tenant-authorized Edge TTS sample without persisting audio."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+    temp_path = None
+    try:
+        import edge_tts
+
+        with tempfile.NamedTemporaryFile(prefix="nexus-voice-preview-", suffix=".mp3", delete=False) as handle:
+            temp_path = handle.name
+        await edge_tts.Communicate(
+            req.text.strip(),
+            req.voice_profile,
+            rate=f"{req.voice_rate:+d}%",
+            pitch=f"{req.voice_pitch:+d}Hz",
+        ).save(temp_path)
+        audio = Path(temp_path).read_bytes()
+        if len(audio) < 500 or len(audio) > 1_000_000:
+            raise HTTPException(status_code=502, detail="음성 미리듣기 파일 크기가 허용 범위를 벗어났습니다.")
+        return {
+            "content_type": "audio/mpeg",
+            "audio_base64": base64.b64encode(audio).decode("ascii"),
+            "voice_profile": req.voice_profile,
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Hosted voice preview failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="음성 미리듣기를 생성할 수 없습니다.") from exc
+    finally:
+        if temp_path:
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{parent_job_id}/revision")
