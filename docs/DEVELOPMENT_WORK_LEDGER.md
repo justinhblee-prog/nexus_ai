@@ -1,23 +1,54 @@
-## Authoritative current state — 2026-11-30
+# NEXUS STUDIO PRO — Development Work Ledger
+## Authoritative reconciliation — 2026-12-01 (KST)
 
-- Canonical repository: `justinhblee-prog/nexus_ai`; branch: `feat/nexus-user-onboarding-web-oauth-20261127`; PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11) remains **Draft / Open / Unmerged**, base `integration/nexus-full-stack-20261127`. Latest validated application/test head: `40ccff1df90e61d26d5cbed4628fb2b138b32ef5`; latest documentation-only PR head `b70fdf413e082dc8508d7ca27a0da97cbb2383e7` also passed all three required GitHub workflows (NEXUS UI/runtime #46387468627, Shorts runtime #46387468687, isolated Supabase #46387468622). status reconciliation.
-- Exact-head CI is **SUCCESS on the same application/test SHA**:
-  - [NEXUS UI and runtime validation #46386556737](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46386556737): **668 Python regression tests**, governance and Docker Compose checks, Python compilation, browser JavaScript validation, safe 30-output dry-run, Playwright desktop/mobile interactions and screenshots, Docker production image, and real MP4/FFmpeg integration all passed.
-  - [Shorts runtime checks #46386556603](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46386556603): **668 Python regression tests**, Windows PowerShell parser checks, browser syntax, Docker production image and real MP4 render integration all passed.
-  - [Supabase isolated migration validation #46386556677](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46386556677): all **43 repository migrations** replayed from an empty local database; PKCE concurrency, two-user workspace RLS, atomic platform-variant creation/retry, scheduled-upload due-time/cancellation/recovery, privileged ACL, DB lint and clean stack shutdown passed.
-- Local setup security (**LOCAL-SEC-001**) remains VERIFIED. `.env.example` has blank password/session-secret fields and enables authentication. `setup-local-nexus.ps1` detects placeholder values, prompts securely for an operator password, rejects weak/placeholder passwords, generates a missing/short/placeholder session secret with Python `secrets.token_urlsafe(48)`, updates existing env settings without duplicate lines, and never prints secrets. PowerShell parser and Python regression tests passed.
-- Encrypted local backup/recovery (**BACKUP-001**) is VERIFIED at the code/test level on the exact head above. `scripts/nexus_backup.py` snapshots SQLite using the online backup API, includes `data/`, `output/`, `export/`, and `tokens/`, encrypts the archive with AES-256-GCM and PBKDF2-HMAC-SHA256, excludes `.env`, verifies an authenticated tag plus per-file size/SHA-256, and restores only into a new destination without overwriting. It rejects traversal/non-canonical paths and symlinks, detects source files changing during capture, and refuses archive overwrite. Seven isolated regression tests cover DB/media/token round-trip, secret non-disclosure, wrong password, tampering, path safety, existing-archive refusal, and a simulated concurrent destination-creation race. The final archive is now claimed with `O_CREAT | O_EXCL`, so a file appearing after the earlier existence checks cannot be replaced. `backups/` is git-ignored.
-- **BACKUP-002 remains UNVERIFIED on the user's Windows host:** no real local data archive/restore has been run against the user's OneDrive checkout or actual OAuth tokens. The CI round-trip uses a synthetic SQLite database and dummy local token files. Use `docs/LOCAL_BACKUP_RECOVERY.md` for the controlled manual process.
-- Failed platform-variant recovery (**VAR-001**) remains VERIFIED: owner/admin/editor can retry exactly one failed derivative; authenticated RPC requeues the failed variant and pending parent, resets the explicit retry attempt window, writes an audit event, preserves successful siblings, and refuses approved/rejected or otherwise non-retryable jobs.
-- Analytics KPI correction remains verified: total subscriber count and subscriber net change are distinct metrics.
-- Safe 30-output dry-run plans 30 editorial variants across five profiles (6 each), using 13 original master scripts + 17 adapted variants. This is planning evidence, not a sustained Windows production-throughput benchmark or proof of five connected publishing providers.
-- Repository migration inventory: **43** SQL migrations. Last read-only live Supabase inventory: **27 applied**, latest `20261129050137`; **16 remain unapplied live**. Isolated CI replay does not mutate the hosted project; no live migration is authorized.
-- Vercel check for exact application/test head `40ccff1df90e61d26d5cbed4628fb2b138b32ef5` completed **SUCCESS**. No paid upgrade or Production deployment was used.
-- TikTok Creator Inbox remains owner/admin-triggered and per-transfer consent-bound; app approval, creator `video.upload` consent, verified media URL and provider E2E remain external gates. Direct Post/`video.publish` remains disabled. YouTube hosted workers remain disabled and real private test upload is unverified. Instagram/Facebook/LinkedIn adapters and approvals remain incomplete/deferred.
-- Windows Docker/FFmpeg/Ollama/NVIDIA execution, actual 30-output benchmark, local API/CORS acceptance and real host backup/restore remain unverified on the user's host.
-- Google OAuth consent/account authentication is already complete; do not request it again absent a provider-confirmed reauthorization error.
-- No live Supabase mutation, worker activation, provider upload/public post, account deletion, paid upgrade, Production deployment, PR merge, main write, force-push or history rewrite occurred.
+This section supersedes all older snapshots below. Preserve historical records for audit; never reopen a VERIFIED item without new regression evidence.
 
+### Canonical source and exact-head verification
+- Repository: `justinhblee-prog/nexus_ai`.
+- Integration PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
+- PR #11 is **Draft / Open / Unmerged**. Current PR HEAD: `a983978efb83294c0c1d5efc443e766327404c96`; latest application/test HEAD: `be11102a71380391bb702ff7c05a6037a28d3d19`. The PR HEAD after that application/test SHA changes only `docs/PROJECT_HANDOVER_CURRENT.md`.
+- Exact application/test HEAD passed all four required workflows: [NEXUS UI/runtime #46607186517](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46607186517), [Shorts runtime #46607186521](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46607186521), [isolated Supabase #46607186536](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46607186536), [Graphify Windows validation #46607186538](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46607186538).
+- All four PR-triggered workflows also completed **SUCCESS on the current documentation-only PR HEAD** `a983978...`: Graphify #46607853452, NEXUS UI/runtime #46607853514, Supabase #46607853406, Shorts runtime #46607853420. No application/test change occurred after the validated application/test HEAD.
+- PR #11 currently reports 221 changed files. No merge, main write, force-push, history rewrite, Production deployment, paid upgrade, live DB mutation, worker activation, provider upload, or public post has been performed.
+
+### Windows host and engine acceptance — VERIFIED; do not repeat
+- Windows 11; Docker Desktop 29.9.3 / Compose 5.7.0; RTX 3070; NVIDIA driver 621.40 / CUDA 13.5; FFmpeg 9.1 with `h264_nvenc`; Ollama 0.40.17 / `qwen2.5-coder:7b`.
+- Real Ollama inference returned `NEXUS_LOCAL_INFERENCE_OK`; real NVENC H.264 1280×720 / 30fps / 3s encode passed (1,052,246 bytes); relevant NEXUS Docker containers were observed running/healthy.
+- Full local 13-master + 17-platform-adaptation content batch: **30 successful / 0 failed in 397.609 seconds (~271.6 outputs/hour)**. Report: `output\\content-batch-30\\content-batch-report.json`. Strict Ollama output validation, sentence normalization, bounded regeneration and duplicate checks were applied before the successful run. This run used `--allow-cloud-tts`; Edge TTS/gTTS transmitted script text to external TTS services. No provider upload or public post occurred.
+- Separate synthetic FFmpeg/NVENC benchmark: **30/30 clips passed in 14.275 seconds** (~7,565.91 clips/hour); this is encoder-only and not full content-production throughput.
+- The local batch runner, script-quality/factuality pipeline, platform metadata, enhanced QA, safe subtitle layout, visual review and tests are ported into PR #11 and exact-head CI verified. Do not ask for another batch, inference, Docker, or NVENC run absent a new reproducible regression.
+- Google OAuth consent and account authentication are complete. Real Windows refresh succeeded on 2026-12-01 with the required upload/read-only scopes. Do not request reauthentication absent a provider-confirmed invalidation.
+
+### Integrated product and supporting tracks
+- PR #11 includes the SaaS onboarding/workspace, hosted auth, analytics snapshots, trends/topic queue, content creation, review/approval, scheduling, platform variants, TikTok Creator Inbox foundation, local engine, backup implementation, four visual themes (Spotify/Pinterest/RunwayML/Apple), and independent A/B/C/D layouts.
+- Graphify local knowledge-graph implementation is ported into PR #11 and validated by Windows workflow #46607186538; sanitized visualization/report artifact retained 7 days. PR #21 remains Draft/Open/Unmerged and is functionally superseded; do not merge it separately.
+- Engine PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20) remains Draft/Open/Unmerged on a divergent base. Its 30-output engine pipeline is ported into PR #11. Additional local delivery-session API/store/queue-visibility work remains on #20 and is not integrated; it is read-only/plan-only and does not authorize provider requests or uploads. Do not merge #20 as-is. A separate integration/review is still required if that delivery-session UI/API is retained in scope.
+- PR #12 contains a signup-page follow-up and remains Draft/Open/Unmerged; do not merge it separately without checking whether its two-file change is already present in PR #11.
+
+### Hosted Preview and live Supabase — last verified state
+- Canonical Vercel Preview: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/), deployment `dpl_GvsfEYpqMbJ2yEV1nbVqzj6vkXUy`, READY. Root/signup/auth-config returned 200; protected APIs returned 401 without a bearer token as expected. This Preview predates the latest docs-only changes; no newer deployment was produced because the Vercel Hobby build-rate quota was reached. No paid upgrade or Production deployment.
+- Live Supabase project `ai_studio` / `lmdhgqfqvfyymfrovaty`, PostgreSQL 17.11: read-only inventory last confirmed 27 applied migrations through `20261129050137`, 43 repository migrations total, 16 unapplied live. Inventory: 2 Auth users, 2 workspaces / memberships, 1 connected YouTube channel, 1 queued/pending/private job without provider video ID, 1 persisted workspace preference, 4 Analytics snapshots. No live migration/data/ACL/auth mutation.
+- CI replay of all repository migrations and RLS/security/lifecycle tests is isolated; it does not apply pending migrations to the live project.
+
+### Remaining acceptance — genuinely not verified / externally gated
+| Work item | Status | Boundary / evidence required |
+|---|---|---|
+| Hosted signed-in two-user API/RLS E2E | BLOCKED | Existing live users/workspaces and isolated CI RLS pass; hosted authenticated two-user browser/API proof not yet captured. |
+| Real encrypted Windows/OneDrive backup and isolated restore | BLOCKED | Backup code and synthetic round-trip tests pass; actual host data/token restore has not been run. Must preserve source DB and OAuth tokens. |
+| YouTube private test upload | BLOCKED | OAuth refresh is valid; no actual provider upload or video ID/privacy confirmation. Requires explicit owner approval and private-only safeguards. |
+| TikTok Creator Inbox provider E2E | BLOCKED | Requires TikTok app approval, creator `video.upload` consent, verified media URL configuration and provider-side E2E. Direct Post/`video.publish` remains disabled. |
+| Instagram/Facebook/LinkedIn publishing | NOT IMPLEMENTED / DEFERRED | Provider adapters, app reviews, permissions and account-level E2E are not complete. |
+| 16 live Supabase migrations | DEFERRED / APPROVAL-GATED | Do not apply without explicit approval; isolated CI is not live authorization. |
+| Engine PR #20 delivery-session UI/API remainder | IMPLEMENTED_UNVERIFIED / REVIEW | Branch is divergent; inspect and selectively port only if required. Do not merge the branch as-is. |
+
+### Mandatory non-repeat and safety rules
+- Do not repeat verified Windows Docker/Ollama/NVENC/30-output batch/OAuth/CI/Graphify tasks without new regression evidence.
+- Keep all PRs Draft/Open/Unmerged. Never write to main, merge, force-push, rewrite history, or deploy Production.
+- No live Supabase migration/data/ACL mutation, hosted worker activation, account deletion, provider upload/public post, paid service/plan/quota, or external SNS registration without explicit authorization.
+- Human approval remains required before any content delivery. Keep TTS cloud-transmission disclosure visible when using `--allow-cloud-tts`.
+- User should not be asked to rerun completed setup, repeat authentication, copy routine commands, or provide continuation tokens. Ask only for an indispensable external authorization that cannot safely be inferred.
+
+Last reconciled: 2026-12-01 KST. Evidence: exact PR/commit metadata, four exact-head workflows, current project handover, Windows owner-supplied execution report, and read-only live inventory.
 
 ---
 ---
