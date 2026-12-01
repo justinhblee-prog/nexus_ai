@@ -305,6 +305,7 @@ class HostedScheduleUpdateReq(BaseModel):
 
 class HostedJobCreateReq(BaseModel):
     channel_id: UUID
+    idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
     topic: str = Field(min_length=1, max_length=300)
     title: str = Field(default="", max_length=200)
     script: str = Field(default="", max_length=12000)
@@ -1552,6 +1553,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                     raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
         job = client.rpc("create_hosted_shorts_job", {
             "p_workspace_id": workspace_id,
+            "p_idempotency_key": req.idempotency_key,
             "p_channel_id": str(req.channel_id),
             "p_topic": topic,
             "p_title": req.title.strip(),
@@ -1559,9 +1561,11 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             "p_platform_ids": req.platform_ids,
             "p_platform_locales": req.platform_locales or {},
         })
+        if isinstance(job, dict) and job.get("error") == "idempotency_conflict":
+            raise HTTPException(status_code=409, detail="This request key was already used for different job content")
         if not isinstance(job, dict) or not job.get("job_id"):
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
-        return {"job": job}
+        return {"job": job, "idempotent_replay": bool(job.get("idempotent_replay"))}
     except HTTPException:
         raise
     except SupabaseRestError as exc:
