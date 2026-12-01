@@ -495,9 +495,25 @@ rejected_parent_job_id="$("${psql_base[@]}" --command "
 test -n "$rejected_parent_job_id"
 "${psql_base[@]}" --command "
   UPDATE public.shorts_jobs
-     SET stage='cancelled', approval_status='rejected'
+     SET stage='review_pending'
+   WHERE workspace_id='$workspace_a' AND job_id='$rejected_parent_job_id';
+  UPDATE public.shorts_job_platform_variants
+     SET status='review_pending'
    WHERE workspace_id='$workspace_a' AND job_id='$rejected_parent_job_id';
 "
+"${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.review_hosted_shorts_job('$rejected_parent_job_id', 'reject');
+  COMMIT;
+"
+rejected_parent_state="$("${psql_base[@]}" --command "
+  SELECT stage || ':' || approval_status
+    FROM public.shorts_jobs
+   WHERE workspace_id='$workspace_a' AND job_id='$rejected_parent_job_id';
+")"
+test "$rejected_parent_state" = "cancelled:rejected"
 
 collision_error="$("${psql_base[@]}" --command "
   BEGIN;
