@@ -33,7 +33,7 @@ Restore into a new directory:
 
     python scripts/nexus_backup.py restore --input "E:/NEXUS-Backups/nexus-backup.nxb" --destination "E:/NEXUS-Restore-Review"
 
-The restore command requires a destination path that does not already exist. It verifies the entire archive before extracting, rejects paths outside the four permitted data folders, rejects symbolic links, and never overwrites existing files. It does not stop containers, delete existing data, or replace the live repository automatically. On POSIX hosts, the restored root and directories are restricted to mode 0700 and files to 0600 so OAuth token and client-secret files do not inherit world-readable defaults; on Windows, the destination inherits the parent directory's Windows ACL.
+The restore command requires a destination path that does not already exist. It verifies the entire archive before extracting, rejects paths outside the four permitted data folders, rejects symbolic links, and never overwrites existing files. It does not stop containers, delete existing data, or replace the live repository automatically. On POSIX hosts, the restored root and directories are restricted to mode 0700 and files to 0600 so OAuth token and client-secret files do not inherit world-readable defaults; on Windows, the destination inherits the parent directory's Windows ACL. Before a Windows restore, choose a parent folder whose ACL is limited to the intended operator account and verify it with `icacls "E:\\NEXUS-Restore-Review"` after extraction; the utility does not rewrite Windows ACL entries.
 
 For a controlled recovery:
 
