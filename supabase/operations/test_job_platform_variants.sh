@@ -494,11 +494,25 @@ rejected_parent_job_id="$("${psql_base[@]}" --command "
 ")"
 test -n "$rejected_parent_job_id"
 "${psql_base[@]}" --command "
+  INSERT INTO public.shorts_assets (
+    workspace_id, created_by, asset_kind, storage_key, media_type, size_bytes, checksum_sha256
+  )
+  SELECT workspace_id, '$user_a', 'rendered_video',
+         workspace_id || '/' || job_id || '/revision-parent-' || platform_id || '.mp4',
+         'video/mp4', 2048, repeat('b', 64)
+    FROM public.shorts_job_platform_variants
+   WHERE workspace_id='$workspace_a' AND job_id='$rejected_parent_job_id';
+  UPDATE public.shorts_job_platform_variants AS variant
+     SET status='review_pending',
+         asset_id=asset.asset_id,
+         storage_key=asset.storage_key
+    FROM public.shorts_assets AS asset
+   WHERE variant.workspace_id='$workspace_a'
+     AND variant.job_id='$rejected_parent_job_id'
+     AND asset.workspace_id=variant.workspace_id
+     AND asset.storage_key=variant.workspace_id || '/' || variant.job_id || '/revision-parent-' || variant.platform_id || '.mp4';
   UPDATE public.shorts_jobs
      SET stage='review_pending'
-   WHERE workspace_id='$workspace_a' AND job_id='$rejected_parent_job_id';
-  UPDATE public.shorts_job_platform_variants
-     SET status='review_pending'
    WHERE workspace_id='$workspace_a' AND job_id='$rejected_parent_job_id';
 "
 "${psql_base[@]}" --command "
