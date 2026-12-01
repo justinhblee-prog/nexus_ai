@@ -64,6 +64,7 @@ class SharedTrendStoreTests(unittest.TestCase):
         result = read_shared_trends(client, limit=100)
         self.assertEqual(len(result["items"]), 100)
         self.assertEqual(result["market_summary"]["KR"]["signal_count"], 101)
+        self.assertTrue(result["available"])
         self.assertEqual(result["market_summary"]["US"]["signal_count"], 1)
         self.assertEqual(result["market_summary"]["KR"]["source_count"], 1)
 
