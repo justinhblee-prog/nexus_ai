@@ -457,15 +457,21 @@ class SupabaseAdminRestClient:
         return storage_key
 
     def get_job_studio_settings(self, job_id, workspace_id):
-        rows = self._call(
-            "GET", "shorts_job_studio_settings",
-            params={
-                "select": "settings",
-                "job_id": f"eq.{job_id}",
-                "workspace_id": f"eq.{workspace_id}",
-                "limit": "1",
-            },
-        ) or []
+        try:
+            rows = self._call(
+                "GET", "shorts_job_studio_settings",
+                params={
+                    "select": "settings",
+                    "job_id": f"eq.{job_id}",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "limit": "1",
+                },
+            ) or []
+        except SupabaseAdminError as exc:
+            # Older local databases may not have the optional settings migration yet.
+            # Default rendering remains safe; explicit settings are applied only when read succeeds.
+            logger.warning("Studio settings are unavailable for job %s (%s)", job_id, type(exc).__name__)
+            return {}
         settings = rows[0].get("settings") if rows else None
         return settings if isinstance(settings, dict) else {}
 
