@@ -103,7 +103,7 @@ print("hosted FastAPI entrypoint import passed")
         hosted_branch = api[hosted_start:local_import]
         self.assertIn("import trend_radar", hosted_branch)
         self.assertIn("trend_radar.DB_PATH", hosted_branch)
-        self.assertIn('DB_PATH=os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")', hosted_branch)
+        self.assertIn('trend_radar.DB_PATH = os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")', hosted_branch)
         self.assertNotIn("video_maker", hosted_branch)
         self.assertNotIn("youtube_analytics", hosted_branch)
         self.assertNotIn("yt_uploader", hosted_branch)
