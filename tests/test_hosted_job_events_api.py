@@ -4,6 +4,7 @@ import sys
 import types
 import unittest
 from unittest.mock import Mock, patch
+from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException
