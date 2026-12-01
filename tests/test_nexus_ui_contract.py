@@ -128,6 +128,7 @@ class NexusUiContractTests(unittest.TestCase):
         self.assertIn("data-claim-source", self.script)
         self.assertIn("data-claim-note", self.script)
         self.assertIn("factuality-reviewer", self.script)
+        self.assertIn("검수자 인증 세션이 필요하거나 만료되었습니다", self.script)
         self.assertIn("saveFactualityReview", self.script)
         self.assertIn('/api/review/" + activeJobId + "/factuality"', self.script)
         self.assertIn("문장별 사실성 검수 저장", self.script)
