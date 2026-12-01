@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from hosted_worker import process_one_job
+from hosted_worker import RenderQualityError, _safe_render_failure_code, process_one_job
 
 
 JOB = {
@@ -101,7 +101,93 @@ class HostedWorkerTests(unittest.TestCase):
         admin.upload_storage_object.assert_not_called()
         admin.finish_shorts_job.assert_called_once()
         self.assertFalse(admin.finish_shorts_job.call_args.args[2])
-        self.assertEqual(admin.finish_shorts_job.call_args.kwargs["error"], "RenderQualityError")
+        self.assertEqual(admin.finish_shorts_job.call_args.kwargs["error"], "h264_video")
+
+    def test_successful_qa_records_a_safe_summary_without_blocking_render(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.list_job_platform_variants.return_value = []
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.return_value = [{"asset_id": "asset-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Generated title", "Generated script"))
+        validator = Mock(return_value={
+            "ok": True, "errors": [],
+            "checks": {"h264_video": True, "aac_audio": True, "vertical": True},
+        })
+        try:
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=validator))
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+        self.assertEqual(
+            [call.args[2] for call in admin.create_job_event.call_args_list],
+            ["render.started", "render.phase", "render.phase", "render.qa_passed", "render.phase"],
+        )
+        self.assertEqual(admin.create_job_event.call_args_list[3].args[3], {
+            "qa_status": "passed", "qa_passed_count": 3,
+            "qa_failed_count": 0, "qa_error_codes": [],
+        })
+        admin.finish_shorts_job.assert_called_once()
+
+    def test_failed_qa_records_safe_error_codes_and_never_uploads(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Title", "Script"))
+        validator = Mock(return_value={
+            "ok": False, "errors": ["h264_video", "audio_stream_missing"],
+            "checks": {"h264_video": False, "aac_audio": False},
+        })
+        try:
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=validator))
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+        self.assertEqual(
+            [call.args[2] for call in admin.create_job_event.call_args_list],
+            ["render.started", "render.phase", "render.phase", "render.qa_failed"],
+        )
+        self.assertEqual(admin.create_job_event.call_args_list[-1].args[3], {
+            "qa_status": "failed", "qa_passed_count": 0, "qa_failed_count": 2,
+            "qa_error_codes": ["h264_video", "audio_stream_missing"],
+        })
+        admin.upload_storage_object.assert_not_called()
+
+    def test_qa_event_persistence_failure_does_not_fail_a_valid_render(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.list_job_platform_variants.return_value = []
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.return_value = [{"asset_id": "asset-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        admin.create_job_event.side_effect = RuntimeError("event persistence unavailable")
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Generated title", "Generated script"))
+        validator = Mock(return_value={"ok": True, "errors": [], "checks": {"h264_video": True}})
+        try:
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=validator))
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+        admin.upload_storage_object.assert_called_once()
+        admin.finish_shorts_job.assert_called_once_with(
+            JOB["job_id"], JOB["lease_token"], True,
+            output_storage_key=admin.finish_shorts_job.call_args.kwargs["output_storage_key"],
+            title="Generated title", script="Generated script", max_attempts=3,
+        )
+
+    def test_quality_failure_codes_are_safe_and_arbitrary_exception_text_is_hidden(self):
+        self.assertEqual(_safe_render_failure_code(RenderQualityError("h264_video,missing_audio")), "h264_video,missing_audio")
+        self.assertEqual(_safe_render_failure_code(RenderQualityError("Bearer secret-token")), "render_quality_failed")
+        self.assertEqual(_safe_render_failure_code(RuntimeError("access_token=secret")), "RuntimeError")
 
     def test_worker_lease_loss_prevents_media_upload(self):
         admin = Mock()

@@ -360,6 +360,7 @@ class SignedSessionTests(unittest.TestCase):
         ))
         payload = self.api.HostedJobCreateReq(
             channel_id="22222222-2222-4222-8222-222222222222",
+            idempotency_key="session-job-create-key-0001",
             topic="New topic",
             title="Draft title",
             script="Draft script",
@@ -373,6 +374,7 @@ class SignedSessionTests(unittest.TestCase):
         rpc_name, rpc_payload = client_type.return_value.rpc.call_args.args
         self.assertEqual(rpc_name, "create_hosted_shorts_job")
         self.assertEqual(rpc_payload["p_workspace_id"], "wsp_11111111-1111-4111-8111-111111111111")
+        self.assertEqual(rpc_payload["p_idempotency_key"], "session-job-create-key-0001")
         self.assertEqual(rpc_payload["p_channel_id"], "22222222-2222-4222-8222-222222222222")
         self.assertEqual(rpc_payload["p_topic"], "New topic")
         self.assertEqual(rpc_payload["p_title"], "Draft title")
@@ -401,8 +403,11 @@ class SignedSessionTests(unittest.TestCase):
             result = self.api.hosted_workspace_trends(
                 "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", request
             )
-        self.assertEqual(len(result["items"]), 1)
+        self.assertEqual(len(result["items"]), 2)
+        self.assertEqual(result["items"][0]["region"], "KR")
         self.assertEqual(result["items"][0]["source_url"], "https://example.com/story")
+        self.assertEqual(result["items"][1]["region"], "US")
+        self.assertIsNone(result["items"][1]["source_url"])
         self.assertEqual(result["scope"], "shared_public_signals")
         self.assertTrue(result["available"])
         calls = client_type.return_value.select.call_args_list
@@ -1171,7 +1176,9 @@ class SignedSessionTests(unittest.TestCase):
         )
         job_request = types.SimpleNamespace(
             channel_id="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+            idempotency_key="membership-job-create-key-0001",
             topic="A test topic", title="A test title", script="A test script",
+            platform_ids=None, platform_locales=None,
         )
 
         def select(table, params):

@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Check out PR source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Enforce exact PR head and safety governance
         if: github.event_name == 'pull_request'

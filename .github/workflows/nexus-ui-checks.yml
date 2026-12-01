@@ -6,6 +6,7 @@ on:
       - "feat/backend-followup-orchestration"
       - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"
+      - "feat/nexus-job-event-progress-20261201"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
@@ -15,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -77,6 +80,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Build the production runtime image
         run: docker build --tag nexus-studio-ci .
       - name: Render and inspect a real MP4 inside the production image

@@ -16,9 +16,11 @@ def read_shared_trends(client, limit: int = 30) -> dict:
         item = dict(row)
         topic = str(item.get("topic") or "").strip()
         normalized = " ".join(topic.casefold().split())
-        if not topic or normalized in seen:
+        region = str(item.get("region") or "").strip().upper()
+        dedupe_key = (region, normalized)
+        if not topic or dedupe_key in seen:
             continue
-        seen.add(normalized)
+        seen.add(dedupe_key)
         source_url = str(item.get("source_url") or "")
         item["source_url"] = source_url if source_url.startswith("https://") else None
         items.append(item)

@@ -13,6 +13,8 @@ user_a="a12b4c60-3f7a-4c8b-9d2e-6f0a1b2c3d40"
 user_b="b23c5d71-4a8b-4d9c-8e3f-7a1b2c3d4e50"
 tmpdir="$(mktemp -d)"
 
+trap 'status=$?; echo "test_job_platform_variants.sh failed at line ${LINENO}: ${BASH_COMMAND}" >&2; exit "$status"' ERR
+
 cleanup() {
   "${psql_base[@]}" --command "DELETE FROM auth.users WHERE id IN ('$user_a', '$user_b');" >/dev/null 2>&1 || true
   rm -rf "$tmpdir"
@@ -52,13 +54,45 @@ job_id="$("${psql_base[@]}" --command "
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
-    '$workspace_a', '$youtube_channel', 'Variant inventory integration test',
+    '$workspace_a', 'variant-integration-job-0001', '$youtube_channel', 'Variant inventory integration test',
     'Variant title', 'Variant script', ARRAY['youtube','tiktok']::text[],
     jsonb_build_object('tiktok','ja-JP')
   )->>'job_id';
   COMMIT;
 ")"
 test -n "$job_id"
+
+replayed_job_id="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job(
+    '$workspace_a', 'variant-integration-job-0001', '$youtube_channel',
+    'Variant inventory integration test', 'Variant title', 'Variant script',
+    ARRAY['youtube','tiktok']::text[], jsonb_build_object('tiktok','ja-JP')
+  )->>'job_id';
+  COMMIT;
+")"
+test "$replayed_job_id" = "$job_id"
+single_job_count="$("${psql_base[@]}" --command "
+  SELECT count(*) FROM public.shorts_jobs
+   WHERE workspace_id = '$workspace_a'
+     AND created_by = '$user_a'
+     AND idempotency_key = 'variant-integration-job-0001';
+")"
+test "$single_job_count" = "1"
+single_job_conflict="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job(
+    '$workspace_a', 'variant-integration-job-0001', '$youtube_channel',
+    'Different topic with same key', 'Variant title', 'Variant script',
+    ARRAY['youtube','tiktok']::text[], jsonb_build_object('tiktok','ja-JP')
+  )->>'error';
+  COMMIT;
+")"
+test "$single_job_conflict" = "idempotency_conflict"
 
 own_variant_count="$("${psql_base[@]}" --command "
   BEGIN;
@@ -162,7 +196,7 @@ if "${psql_base[@]}" --command "
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
-    '$workspace_a', '$youtube_channel', 'Mismatched locale attempt',
+    '$workspace_a', 'variant-invalid-locale-key-0001', '$youtube_channel', 'Mismatched locale attempt',
     '', '', ARRAY['youtube']::text[], jsonb_build_object('tiktok','ja-JP')
   );
   COMMIT;
@@ -176,7 +210,7 @@ if "${psql_base[@]}" --command "
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
-    '$workspace_a', '$youtube_channel', 'Invalid locale syntax attempt',
+    '$workspace_a', 'variant-invalid-syntax-key-0001', '$youtube_channel', 'Invalid locale syntax attempt',
     '', '', ARRAY['youtube']::text[], jsonb_build_object('youtube','not a locale')
   );
   COMMIT;
@@ -203,7 +237,7 @@ if "${psql_base[@]}" --command "
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
-    '$workspace_b', '$youtube_channel', 'Foreign workspace attempt',
+    '$workspace_b', 'variant-foreign-workspace-key-0001', '$youtube_channel', 'Foreign workspace attempt',
     '', '', ARRAY['youtube']::text[]
   );
   COMMIT;
@@ -373,7 +407,7 @@ retry_job_id="$("${psql_base[@]}" --command "
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT (public.create_hosted_shorts_job(
-    '$workspace_a', '$youtube_channel', 'Failed variant retry integration test',
+    '$workspace_a', 'variant-retry-job-key-0001', '$youtube_channel', 'Failed variant retry integration test',
     'Retry title', 'Retry script', ARRAY['youtube']::text[], '{}'::jsonb
   )->>'job_id');
   COMMIT;

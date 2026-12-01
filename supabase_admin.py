@@ -947,6 +947,28 @@ class SupabaseAdminRestClient:
             prefer="return=representation",
         ) or []
 
+    def create_job_event(self, workspace_id, job_id, event_type, details):
+        """Append one bounded operational event for a tenant-owned Shorts job."""
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}", str(workspace_id or "")):
+            raise ValueError("Job event workspace ID is invalid")
+        if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(job_id or "")):
+            raise ValueError("Job event job ID is invalid")
+        if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,79}", str(event_type or "")):
+            raise ValueError("Job event type is invalid")
+        if not isinstance(details, dict) or len(details) > 20:
+            raise ValueError("Job event details must be a bounded object")
+        return self._call(
+            "POST",
+            "shorts_job_events",
+            payload={
+                "workspace_id": str(workspace_id),
+                "job_id": str(job_id),
+                "event_type": event_type,
+                "details": details,
+            },
+            prefer="return=representation",
+        ) or []
+
     def list_youtube_connections_for_workspaces(self, workspace_ids):
         """List workspace-scoped YouTube connection metadata, never token material."""
         ids = [str(value) for value in workspace_ids]
