@@ -146,7 +146,9 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('document.getElementById(metricId).textContent = "—"', self.html)
         self.assertIn('document.getElementById("deletion-password").value = ""', self.html)
         self.assertIn("requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken", self.html)
-        self.assertIn("requestedToken !== activeAccessToken", self.html)
+        self.assertIn("if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;", self.html)
+        self.assertIn("if (requestedToken !== activeAccessToken) return;", self.html)
+        self.assertIn("const requestedRole = activeWorkspaceRole", self.html)
         self.assertIn("if (!session) clearHostedSession()", self.html)
 
     def test_workspace_switch_failure_restores_previous_selection(self):
