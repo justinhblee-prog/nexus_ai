@@ -15,8 +15,7 @@ CREATE TABLE IF NOT EXISTS public.public_trend_signal_observations (
 );
 
 ALTER TABLE public.public_trend_signal_observations ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.public_trend_signal_observations FROM PUBLIC, anon;
-REVOKE INSERT, UPDATE, DELETE ON TABLE public.public_trend_signal_observations FROM authenticated;
+REVOKE ALL ON TABLE public.public_trend_signal_observations FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.public_trend_signal_observations TO authenticated;
 GRANT INSERT ON TABLE public.public_trend_signal_observations TO service_role;
 
