@@ -60,7 +60,7 @@ BEGIN
   IF NOT FOUND THEN
     RETURN jsonb_build_object('error', 'not_found');
   END IF;
-  IF v_parent.stage <> 'rejected' OR v_parent.approval_status <> 'rejected' THEN
+  IF v_parent.stage <> 'cancelled' OR v_parent.approval_status <> 'rejected' THEN
     RETURN jsonb_build_object('error', 'not_revisable');
   END IF;
 
