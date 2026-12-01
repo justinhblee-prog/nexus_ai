@@ -5,8 +5,8 @@ This section supersedes older snapshots below. Verified items must not be repeat
 ### Canonical repository and PR
 - Repository: `justinhblee-prog/nexus_ai`.
 - Main integration: [PR #11](https://github.com/justinhblee-prog/nexus_ai/pull/11), `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
-- PR #11 remains Draft/Open/Unmerged. Current application/test HEAD is `d0e61137167bc5ad79de9797e88fa310d356e490`; subsequent PR commits in this reconciliation are documentation-only.
-- Exact application/test HEAD `d0e61137167bc5ad79de9797e88fa310d356e490` passed all four workflows: [NEXUS UI/runtime #46605073241](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46605073241), [Shorts runtime #46605072886](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46605072886), [isolated Supabase #46605072814](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46605072814), and [Graphify Windows graph validation #46605072757](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46605072757).
+- PR #11 remains Draft/Open/Unmerged. Current application/test HEAD is `be11102a71380391bb702ff7c05a6037a28d3d19`; subsequent PR commits in this reconciliation update documentation only.
+- Exact application/test HEAD `be11102a71380391bb702ff7c05a6037a28d3d19` passed all four workflows: [NEXUS UI/runtime #46607186517](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46607186517), [Shorts runtime #46607186521](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46607186521), [isolated Supabase #46607186536](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46607186536), and [Graphify Windows graph validation #46607186538](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46607186538).
 
 ### Owner's Windows host — already verified
 - Windows 11; Docker Desktop 29.9.3 / Compose 5.7.0; RTX 3070; driver 621.40 / CUDA 13.5; FFmpeg 9.1 with `h264_nvenc`; Ollama 0.40.17 with `qwen2.5-coder:7b`.
@@ -16,7 +16,7 @@ This section supersedes older snapshots below. Verified items must not be repeat
 
 ### Separate active development tracks
 - Engine PR #20 HEAD `934d686c67f7ab95e2876a03769707136af69229`: exact-head engine workflow [#46585156529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46585156529) SUCCESS. It is stacked on `feat/nexus-nvenc-ci-20261130`, not the integration PR base; it is not integrated into PR #11.
-- Graphify's five-file implementation is now integrated into PR #11 and passed Windows graph-build/privacy validation in workflow [#46605072757](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46605072757). PR #21 remains open/draft but is functionally superseded; do not merge it separately.
+- Graphify is integrated into PR #11 and passed Windows graph-build/privacy validation in [workflow #46607186538](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46607186538). Its sanitized HTML/report artifact is `nexus-graphify-visualization` (7-day retention). PR #21 remains open/draft but is functionally superseded; do not merge it separately.
 - Preserve all PRs as Draft/Open/Unmerged. Do not force integration across diverged bases.
 
 ### Vercel Preview — verified
@@ -29,6 +29,7 @@ This section supersedes older snapshots below. Verified items must not be repeat
 ### Live Supabase — read-only
 - Active project `ai_studio` / `lmdhgqfqvfyymfrovaty`, PostgreSQL 17.11.
 - 27 migrations applied through `20261129050137`; 43 repository migrations, 16 pending live.
+- Live read-only inventory: 2 confirmed Auth users, both signed in within 7 days; 2 workspaces / 2 memberships; 1 connected YouTube connection / 1 active channel; 1 queued/pending/private job with no provider video ID; 1 persisted `intelligence` / `navy` workspace preference; 4 Analytics snapshots. Real Windows Google OAuth refresh succeeded 2026-12-01 with refresh token and required upload/read-only scopes; do not reauthenticate.
 - Advisor findings inspected: leaked-password protection disabled, two authenticated SECURITY DEFINER warnings, private-schema RLS informational findings, and unused-index informational findings.
 - No live migrations, data, ACL, or auth configuration changed.
 
@@ -36,14 +37,14 @@ This section supersedes older snapshots below. Verified items must not be repeat
 - Real end-to-end 13-master + 17-platform-adaptation batch on the owner's Windows machine: first attempt 27/30, then fixes for strict Ollama output validation, sentence normalization, bounded regeneration retries, and duplicate-script checks; follow-up **30/30 successful, 0 failed, 397.609 seconds (~271.6 outputs/hour)**. Report: `output\\content-batch-30\\content-batch-report.json`.
 - This used local Ollama `qwen2.5-coder:7b`, TTS, rendering, and ffprobe QA with `--allow-cloud-tts`; Edge TTS/gTTS sent script text to external TTS services. No provider upload or public post occurred.
 - Separate synthetic FFmpeg/NVENC benchmark: **30/30 passed in 14.275 seconds**, selected `h264_nvenc` (~7,565.91 outputs/hour). This is encoder-only, not full content production.
-- The runner/benchmark scripts and these engine improvements remain on Engine PR #20 and have not yet been integrated into PR #11. Do not ask for repeat runs.
+- The local batch runner, benchmark, script generation/quality, platform metadata, factuality evidence, enhanced video QA, safe subtitle layout, visual review, and tests are now ported into PR #11 and passed exact-head CI. Engine PR #20 remains open/draft with additional delivery-session/API/UI changes not ported; do not merge its divergent branch as-is. Do not ask for repeat runs.
 
 ### Remaining end-to-end acceptance
-- Signed-in browser E2E for the hosted workspace and tenant-scoped APIs.
+- Signed-in two-user API/RLS isolation test through the hosted Preview (current live accounts/workspaces/connections/preferences exist; isolated CI RLS tests pass).
 - Real encrypted Windows/OneDrive backup and isolated restore.
 - YouTube private test upload with provider privacy verification.
 - TikTok app approval, creator `video.upload` consent, verified media URL and provider E2E.
-- Port the validated Engine PR #20 batch runner/QA improvements into canonical PR #11 without replacing hosted UI/API work.
+- Review whether Engine PR #20's remaining delivery-session/API/UI changes add required functionality beyond the engine pipeline now ported into PR #11.
 - Deferred Instagram/Facebook/LinkedIn adapters and approvals if retained in scope.
 - Separate owner decision for the 16 pending live Supabase migrations.
 
