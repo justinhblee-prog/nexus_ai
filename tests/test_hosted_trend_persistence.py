@@ -50,6 +50,8 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertFalse(result["global_ranking_available"])
         self.assertFalse(result["growth_series_available"])
         self.assertEqual(result["ranking_basis"], "source_local_rank")
+        self.assertEqual(result["items"][0]["rank_scope"], "same_region_and_source")
+        self.assertIsNone(result["items"][0]["source_rank_percentile"])
         self.assertEqual(client.select.call_args_list[0].args[0], "public_trend_signals")
         self.assertEqual(client.select.call_args_list[0].args[1]["period_type"], "eq.weekly")
 
@@ -67,6 +69,28 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertTrue(result["available"])
         self.assertEqual(result["market_summary"]["US"]["signal_count"], 1)
         self.assertEqual(result["market_summary"]["KR"]["source_count"], 1)
+
+    def test_source_rank_percentile_is_scoped_to_region_and_source(self):
+        client = Mock()
+        client.select.side_effect = [
+            [
+                {"region": "KR", "topic": "A", "source_name": "Feed A", "rank_no": 1, "source_rank": 1},
+                {"region": "KR", "topic": "B", "source_name": "Feed A", "rank_no": 2, "source_rank": 2},
+                {"region": "KR", "topic": "C", "source_name": "Feed A", "rank_no": 3, "source_rank": 3},
+                {"region": "US", "topic": "D", "source_name": "Feed A", "rank_no": 1, "source_rank": 1},
+                {"region": "KR", "topic": "E", "source_name": "Feed B", "rank_no": 1, "source_rank": 1},
+            ],
+            [{"status": "success", "source_summary": {}}],
+            [],
+        ]
+        items = read_shared_trends(client)["items"]
+        by_topic = {item["topic"]: item for item in items}
+        self.assertEqual(by_topic["A"]["source_rank_percentile"], 100.0)
+        self.assertEqual(by_topic["B"]["source_rank_percentile"], 50.0)
+        self.assertEqual(by_topic["C"]["source_rank_percentile"], 0.0)
+        self.assertIsNone(by_topic["D"]["source_rank_percentile"])
+        self.assertIsNone(by_topic["E"]["source_rank_percentile"])
+        self.assertTrue(all(item["rank_scope"] == "same_region_and_source" for item in items))
 
     def test_reader_computes_growth_only_from_comparable_historical_observations(self):
         client = Mock()
