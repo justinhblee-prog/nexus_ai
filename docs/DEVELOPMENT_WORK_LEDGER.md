@@ -1,3 +1,23 @@
+## Authoritative status correction — 2026-12-01 (exact PR head and final CI log audit)
+
+This entry supersedes any older HEAD, workflow, or pending-status statements below. Historical records are retained for audit.
+
+- Canonical repository/PR: `justinhblee-prog/nexus_ai`, PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127`, base `integration/nexus-full-stack-20261127`.
+- Exact PR HEAD at this reconciliation: `f1fee5b5a18f6f4b796f9f26159035d7331d3944`. PR #11 is Draft / Open / Unmerged.
+- All four PR-triggered workflows on this exact HEAD completed successfully:
+  - [NEXUS UI/runtime #46620354809](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46620354809): both `validate` and `render-integration` jobs succeeded. The Python suite ran 793 tests in 5.827 seconds, with 2 optional media tests skipped because imageio-ffmpeg/Pillow were unavailable in the lightweight test environment; all executed tests passed. Browser interaction checks, PC/mobile screenshots, production Docker image build, and real MP4 render/inspection passed.
+  - [Shorts runtime #46620354836](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46620354836): Python checks, Compose validation, Windows PowerShell parsing, and production Docker/MP4 integration passed.
+  - [Supabase isolated migration validation #46620354839](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46620354839): all 43 repository migrations replayed from an empty isolated PostgreSQL database; two-user workspace RLS isolation, PKCE concurrency, platform-variant/production-batch RPCs, scheduled-upload lifecycle/recovery, privileged ACL checks, and DB lint passed. This did not mutate live Supabase.
+  - [Graphify Windows validation #46620354830](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46620354830): graph build, integrity, and privacy-exclusion validation passed.
+- Non-failing warnings remain: Pydantic class-based Config deprecation and Node.js `url.parse()` deprecation. The two optional media tests were skipped in the lightweight suite; real MP4 rendering was independently exercised in the Docker integration jobs.
+- Additional source review at this exact HEAD covered hosted-auth middleware/token validation, YouTube private-only upload worker, TikTok workspace/role/approved-parent/destination checks, per-transfer consent digest, provider-bound credential refresh, verified media URL prefix, idempotent inbox delivery, and status reconciliation. No confirmed bypass or must-fix defect was established in this review. This is source review, not a live provider E2E.
+- Live Supabase remains read-only at 27 applied / 43 repository migrations; 16 migrations remain unapplied and require an approved migration window plus backup/rollback plan. Leaked-password protection remains an owner-approved Auth setting gate.
+- Existing Vercel Preview remains Preview-only and SSO-protected; a fresh deployment is constrained by the Hobby build-rate quota. No upgrade, public exposure, or Production deployment.
+- Outstanding acceptance gates: actual Windows backup/restore and ACL check; signed-in two-user hosted API/RLS E2E; owner-authorized private YouTube test upload; TikTok app/creator `video.upload` approval and verified-media provider E2E; approved live migration plan; Instagram/Facebook/LinkedIn adapters and provider approvals.
+- No live DB mutation, worker activation, provider upload/public post, paid upgrade, Production deployment, merge, main write, force-push, or history rewrite occurred. No routine user action is required now.
+
+---
+
 ## Authoritative reconciliation — 2026-12-01 (latest CI, Preview and live Supabase security audit)
 
 ### Follow-up verification — hosted Preview and migration backlog
