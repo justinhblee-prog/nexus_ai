@@ -89,6 +89,8 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 - Google News RSS and Google Trends Trending RSS are collected per KR/US/JP/GB, with Hacker News and BBC News retained. Google Trends `approx_traffic` is preserved as its native approximate traffic count; Hacker News points remain separately labeled.
 - Successful-source observations are appended to `public_trend_signal_observations` with source-native score, label, rank and observation timestamp. Growth is computed only from two observations of the same source/region/topic with the same score unit; stale/failed sources are never assigned fresh growth. The UI may render per-signal history sparklines where at least two observations exist. A globally normalized cross-platform rank remains unavailable until comparable platform signals exist.
 
+- If the shared inventory is empty or entirely stale and NEXUS_TREND_ON_DEMAND_ENABLED=true, the authenticated trends endpoint may return a five-minute cached, read-only snapshot from the same free public RSS sources. This path performs no SQLite/Supabase writes, labels the result as on-demand public feeds, and never invents growth/history. The flag defaults false in local/compose configuration; only the integration Preview opts in.
+
 ### Creator Studio job contract
 
 - `POST /api/hosted/workspaces/{workspace_id}/jobs` accepts existing `channel_id`, `topic`, `title`, `script`, `platform_ids`, `platform_locales`, and optional `studio_settings`.
