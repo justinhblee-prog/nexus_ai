@@ -16,7 +16,4 @@ cleanup() {
   "${psql_base[@]}" --command "DELETE FROM auth.users WHERE id IN ('$user_a', '$user_b');" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-"${psql_base[@]}" \\
-  --set="user_a=$user_a" --set="user_b=$user_b" \\
-  --set="job_a=$job_a" --set="job_b=$job_b" --set="observation=$observation" \\
-  --file=supabase/operations/test_studio_settings_isolation.sql
+"${psql_base[@]}" --set="user_a=$user_a" --set="user_b=$user_b" --set="job_a=$job_a" --set="job_b=$job_b" --set="observation=$observation" --file=supabase/operations/test_studio_settings_isolation.sql
