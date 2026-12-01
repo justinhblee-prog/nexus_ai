@@ -49,20 +49,62 @@ def create_session_cookie(now: int | None = None) -> str:
     signature = hmac.new(SESSION_SECRET.encode('utf-8'), payload.encode('utf-8'), hashlib.sha256).hexdigest()
     return f'{payload}.{signature}'
 
-def verify_session_cookie(cookie: str | None, now: int | None = None) -> bool:
+def _session_cookie_claims(cookie: str | None, now: int | None = None):
     if not auth_is_configured() or not cookie:
-        return False
+        return None
     try:
         expires_text, nonce, signature = cookie.split('.', 2)
         expires = int(expires_text)
         current = int(time.time() if now is None else now)
         if expires <= current or expires > current + SESSION_TTL_SECONDS + 60 or not nonce:
-            return False
+            return None
         payload = f'{expires_text}.{nonce}'
         expected = hmac.new(SESSION_SECRET.encode('utf-8'), payload.encode('utf-8'), hashlib.sha256).hexdigest()
-        return hmac.compare_digest(signature, expected)
+        if not hmac.compare_digest(signature, expected):
+            return None
+        return expires, nonce
     except (TypeError, ValueError):
+        return None
+
+
+def revoke_session_cookie(cookie: str | None, now: int | None = None) -> bool:
+    """Persist revocation of a valid session nonce until its signed expiry."""
+    claims = _session_cookie_claims(cookie, now=now)
+    if claims is None:
         return False
+    expires, nonce = claims
+    current = int(time.time() if now is None else now)
+    db = get_db()
+    try:
+        db.execute(
+            "INSERT OR REPLACE INTO revoked_sessions (nonce, expires_at, revoked_at) VALUES (?, ?, ?)",
+            (nonce, expires, current),
+        )
+        db.execute("DELETE FROM revoked_sessions WHERE expires_at <= ?", (current,))
+        db.commit()
+        return True
+    finally:
+        db.close()
+
+
+def verify_session_cookie(cookie: str | None, now: int | None = None) -> bool:
+    claims = _session_cookie_claims(cookie, now=now)
+    if claims is None:
+        return False
+    expires, nonce = claims
+    current = int(time.time() if now is None else now)
+    db = get_db()
+    try:
+        row = db.execute(
+            "SELECT 1 FROM revoked_sessions WHERE nonce=? AND expires_at>?",
+            (nonce, current),
+        ).fetchone()
+        return row is None
+    except sqlite3.Error:
+        # Authentication fails closed if revocation state cannot be checked.
+        return False
+    finally:
+        db.close()
 
 # The compose file binds host ports to loopback; CORS is limited to local UI origins.
 LOCAL_UI_ORIGINS = {
@@ -113,6 +155,12 @@ def init_app_db():
     """Create the core application tables without overwriting existing user data."""
     db = get_db()
     db.executescript("""
+        CREATE TABLE IF NOT EXISTS revoked_sessions (
+            nonce TEXT PRIMARY KEY,
+            expires_at INTEGER NOT NULL,
+            revoked_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_revoked_sessions_expiry ON revoked_sessions(expires_at);
         CREATE TABLE IF NOT EXISTS channels (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL UNIQUE,
@@ -904,6 +952,12 @@ def session_login(req: LoginReq, request: Request):
 
 @app.post("/api/session/logout")
 def session_logout(request: Request):
+    cookie = request.cookies.get(SESSION_COOKIE_NAME)
+    if cookie and _session_cookie_claims(cookie) is not None:
+        try:
+            revoke_session_cookie(cookie)
+        except sqlite3.Error:
+            raise HTTPException(status_code=503, detail="세션 폐기 상태를 저장할 수 없어 로그아웃을 완료하지 못했습니다.")
     response = JSONResponse({"ok": True})
     response.delete_cookie(key=SESSION_COOKIE_NAME, path="/", httponly=True, secure=session_cookie_is_secure(request), samesite="strict")
     return response

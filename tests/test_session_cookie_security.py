@@ -26,7 +26,7 @@ class SessionCookieSecurityTests(unittest.TestCase):
         cls.module_patch.stop()
         sys.modules.pop("api_server", None)
 
-    def _request(self, scheme):
+    def _request(self, scheme, cookie=None):
         return Request({
             "type": "http",
             "http_version": "1.1",
@@ -35,7 +35,7 @@ class SessionCookieSecurityTests(unittest.TestCase):
             "path": "/api/session/login",
             "raw_path": b"/api/session/login",
             "query_string": b"",
-            "headers": [],
+            "headers": [(b"cookie", f"nexus_session={cookie}".encode("ascii"))] if cookie else [],
             "server": ("nexus.local", 443 if scheme == "https" else 80),
             "client": ("127.0.0.1", 12345),
         })
@@ -57,6 +57,19 @@ class SessionCookieSecurityTests(unittest.TestCase):
     def test_authentication_can_only_be_disabled_explicitly(self):
         with patch.dict(os.environ, {"NEXUS_AUTH_ENABLED": "false"}, clear=True):
             self.assertFalse(self.api.auth_is_required())
+
+    def test_logout_revokes_cookie_and_clears_browser_cookie(self):
+        cookie = self.api.create_session_cookie(now=1000)
+        request = Request({
+            "type": "http", "http_version": "1.1", "method": "POST",
+            "scheme": "http", "path": "/api/session/logout",
+            "raw_path": b"/api/session/logout", "query_string": b"",
+            "headers": [(b"cookie", f"nexus_session={cookie}".encode("ascii"))],
+            "server": ("nexus.local", 80), "client": ("127.0.0.1", 12345),
+        })
+        response = self.api.session_logout(request)
+        self.assertIn("nexus_session", response.headers.get("set-cookie", ""))
+        self.assertFalse(self.api.verify_session_cookie(cookie))
 
     def test_example_environment_requires_authentication_by_default(self):
         root = os.path.dirname(os.path.dirname(__file__))
