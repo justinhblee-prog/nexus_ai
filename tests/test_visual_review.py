@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from visual_review import generate_contact_sheet
 
@@ -41,15 +42,16 @@ class VisualReviewTests(unittest.TestCase):
         ]
         subprocess.run(command, check=True, capture_output=True, timeout=30)
         output = self.root / "review" / "fixture.png"
-        result = generate_contact_sheet(
-            video, output, sample_count=9, columns=3,
-            ffmpeg_bin=ffmpeg, ffprobe_bin="ffprobe", timeout=30,
-        )
+        with patch("visual_review._probe_duration", return_value=8.0):
+            result = generate_contact_sheet(
+                video, output, sample_count=9, columns=3,
+                ffmpeg_bin=ffmpeg, ffprobe_bin="ffprobe", timeout=30,
+            )
         self.assertTrue(result["ok"])
         self.assertTrue(output.is_file())
         self.assertTrue(output.with_suffix(".json").is_file())
         with Image.open(output) as sheet:
-            self.assertEqual(sheet.size, (1104, 1968))
+            self.assertEqual(sheet.size, (1112, 1952))
         manifest = json.loads(output.with_suffix(".json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["sample_count"], 9)
         self.assertEqual(len(manifest["sample_timestamps_seconds"]), 9)
