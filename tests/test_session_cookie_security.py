@@ -2,6 +2,7 @@ import importlib
 import os
 import sqlite3
 import sys
+import tempfile
 import types
 import unittest
 from unittest.mock import patch
@@ -87,9 +88,17 @@ class SessionCookieSecurityTests(unittest.TestCase):
             "headers": [(b"cookie", f"nexus_session={cookie}".encode("ascii"))],
             "server": ("nexus.local", 80), "client": ("127.0.0.1", 12345),
         })
-        response = self.api.session_logout(request)
-        self.assertIn("nexus_session", response.headers.get("set-cookie", ""))
-        self.assertFalse(self.api.verify_session_cookie(cookie))
+        # Match application startup while keeping the test database isolated.
+        previous_cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            try:
+                os.chdir(temp_dir)
+                self.api.init_app_db()
+                response = self.api.session_logout(request)
+                self.assertIn("nexus_session", response.headers.get("set-cookie", ""))
+                self.assertFalse(self.api.verify_session_cookie(cookie))
+            finally:
+                os.chdir(previous_cwd)
 
     def test_example_environment_requires_authentication_by_default(self):
         root = os.path.dirname(os.path.dirname(__file__))
