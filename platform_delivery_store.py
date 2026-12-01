@@ -112,6 +112,22 @@ def list_delivery_sessions(connection: sqlite3.Connection, *, state: str | None 
     ]
 
 
+
+def count_delivery_sessions_by_state(connection: sqlite3.Connection) -> dict[str, int]:
+    """Return a complete state-count snapshot using one read-only aggregate query."""
+    rows = connection.execute(
+        "SELECT state, COUNT(*) AS session_count "
+        "FROM platform_delivery_sessions GROUP BY state"
+    ).fetchall()
+    counts = {state: 0 for state in STATES}
+    for row in rows:
+        state = row["state"] if isinstance(row, sqlite3.Row) else row[0]
+        count = row["session_count"] if isinstance(row, sqlite3.Row) else row[1]
+        if state in counts:
+            counts[state] = int(count)
+    return counts
+
+
 def update_delivery_session(connection: sqlite3.Connection, session: dict, *,
                             expected_state: str) -> dict:
     """Persist a transition only if stored state matches expected_state."""
