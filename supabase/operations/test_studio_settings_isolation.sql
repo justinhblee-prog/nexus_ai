@@ -8,7 +8,6 @@ VALUES
 
 SELECT workspace_id AS workspace_a FROM public.workspaces WHERE owner_id=:'user_a' ORDER BY created_at DESC LIMIT 1 \gset
 SELECT workspace_id AS workspace_b FROM public.workspaces WHERE owner_id=:'user_b' ORDER BY created_at DESC LIMIT 1 \gset
-SELECT CASE WHEN :'workspace_a' <> :'workspace_b' THEN 1 ELSE 1/0 END;
 
 INSERT INTO public.shorts_channels(workspace_id,platform,provider_channel_id,display_name,created_by)
 VALUES (:'workspace_a','youtube','studio-a-fixture','Studio A',:'user_a'),
@@ -18,6 +17,11 @@ SELECT set_config('nexus.test.workspace_b', :'workspace_b', false);
 SELECT set_config('nexus.test.job_a', :'job_a', false);
 SELECT set_config('nexus.test.job_b', :'job_b', false);
 SELECT set_config('nexus.test.observation', :'observation', false);
+DO $ BEGIN
+  IF current_setting('nexus.test.workspace_a') = current_setting('nexus.test.workspace_b') THEN
+    RAISE EXCEPTION 'Synthetic workspaces must be isolated';
+  END IF;
+END; $;
 
 SELECT channel_id AS channel_a FROM public.shorts_channels
  WHERE workspace_id=:'workspace_a' AND platform='youtube' AND provider_channel_id='studio-a-fixture'
