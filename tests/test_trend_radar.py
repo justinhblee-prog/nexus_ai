@@ -36,6 +36,18 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(cached["items"], result["items"])
         self.assertEqual(len(calls), len(trend_radar.RSS_FEEDS))
 
+    def test_failed_on_demand_snapshot_is_not_cached(self):
+        trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        try:
+            with patch.object(trend_radar, "_parse_rss_safe", return_value=([], "timeout")), \
+                 patch.object(trend_radar, "_fetch_hn", return_value=([], "timeout")):
+                result = trend_radar.fetch_public_trend_snapshot("weekly")
+            self.assertEqual(result["scan"]["status"], "failed")
+            self.assertFalse(result["available"])
+            self.assertNotIn("weekly", trend_radar._PUBLIC_SNAPSHOT_CACHE)
+        finally:
+            trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+
     def test_database_initializes_required_tables(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH
