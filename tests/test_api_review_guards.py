@@ -203,6 +203,83 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertEqual(saved_qa["source_context"]["source_id"], "source-review-1")
         self.assertEqual(json.loads(saved["source_context_json"])["source_id"], "source-review-1")
 
+    def test_per_claim_factuality_review_links_source_and_records_reviewer_decision(self):
+        source = {
+            "source_id": "review-source-1",
+            "title": "Official source",
+            "url": "https://example.test/official",
+            "retrieved_at": "2026-12-01T09:00:00+09:00",
+            "excerpt": "A sufficiently detailed excerpt that a reviewer can compare with the claim.",
+        }
+        ledger = self.api.build_claim_evidence_ledger(
+            ["The verified claim.", "The second claim needs review."]
+        )
+        db = self.api.get_db()
+        try:
+            db.execute(
+                "UPDATE pipeline_jobs SET qa_json=?, source_context_json=? WHERE id=1",
+                (json.dumps({"ok": True, "factuality_review": ledger, "source_context": source}),
+                 json.dumps(source)),
+            )
+            db.commit()
+        finally:
+            db.close()
+        req = self.api.FactualityReviewReq(
+            reviewer="Editor One",
+            decisions=[
+                self.api.ClaimReviewDecision(
+                    sentence_index=1, decision="verified",
+                    source_ids=["review-source-1"], note="Compared with the original excerpt.",
+                ),
+                self.api.ClaimReviewDecision(
+                    sentence_index=2, decision="needs_review",
+                    source_ids=[], note="Insufficient evidence.",
+                ),
+            ],
+        )
+        result = self.api.review_factuality(1, req)
+        self.assertEqual(result["factuality_review"]["verified_claim_count"], 1)
+        self.assertEqual(result["factuality_review"]["needs_review_claim_count"], 1)
+        self.assertFalse(result["factuality_review"]["factuality_verified"])
+        claim = result["factuality_review"]["claims"][0]
+        self.assertEqual(claim["reviewer"], "Editor One")
+        self.assertEqual(claim["evidence_sources"][0]["source_id"], "review-source-1")
+        db = self.api.get_db()
+        try:
+            saved = json.loads(db.execute("SELECT qa_json FROM pipeline_jobs WHERE id=1").fetchone()[0])
+        finally:
+            db.close()
+        self.assertEqual(saved["factuality_review"], result["factuality_review"])
+
+    def test_per_claim_factuality_review_rejects_unknown_source_and_non_review_stage(self):
+        source = {
+            "source_id": "review-source-2",
+            "title": "Official source",
+            "url": "https://example.test/official",
+            "retrieved_at": "2026-12-01T09:00:00Z",
+            "excerpt": "A sufficiently detailed excerpt that a reviewer can compare with the claim.",
+        }
+        ledger = self.api.build_claim_evidence_ledger(["The verified claim."])
+        db = self.api.get_db()
+        try:
+            db.execute("UPDATE pipeline_jobs SET qa_json=?, source_context_json=? WHERE id=1",
+                       (json.dumps({"factuality_review": ledger}), json.dumps(source)))
+            db.execute("UPDATE pipeline_jobs SET stage='업로드 완료(비공개)' WHERE id=2")
+            db.commit()
+        finally:
+            db.close()
+        bad = self.api.FactualityReviewReq(
+            reviewer="Editor One",
+            decisions=[self.api.ClaimReviewDecision(
+                sentence_index=1, decision="verified", source_ids=["missing-source"],
+            )],
+        )
+        with self.assertRaises(ValueError):
+            self.api.review_factuality(1, bad)
+        with self.assertRaises(HTTPException) as caught:
+            self.api.review_factuality(2, bad)
+        self.assertEqual(caught.exception.status_code, 409)
+
     def test_radar_interval_validates_bounds_and_reports_minutes(self):
         previous = self.api.RADAR_INTERVAL_SEC
         try:
