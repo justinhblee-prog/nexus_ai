@@ -1,6 +1,6 @@
 import unittest
 
-from platform_delivery_preflight import PLANS, build_delivery_preflight
+from platform_delivery_preflight import (\n    PLANS, build_delivery_preflight, evaluate_delivery_readiness,\n)
 
 
 class PlatformDeliveryPreflightTests(unittest.TestCase):
@@ -84,6 +84,53 @@ class PlatformDeliveryPreflightTests(unittest.TestCase):
                 self.assertFalse(plan["upload_authorized"])
                 self.assertFalse(plan["publish_authorized"])
                 self.assertFalse(plan["network_request_performed"])
+
+    def test_readiness_requires_all_permissions_destination_and_owner_evidence(self):
+        plan = build_delivery_preflight(
+            "Instagram Reels", title="Title", caption="Caption",
+            media_path="output/reel.mp4", destination_id="ig-user",
+            api_version="v27.0", media_url="https://cdn.example/reel.mp4",
+        )
+        result = evaluate_delivery_readiness(plan)
+        self.assertFalse(result["readiness_checks_passed"])
+        self.assertEqual(
+            result["missing_permissions"],
+            sorted(PLANS["Instagram Reels"]["required_permissions"]),
+        )
+        self.assertEqual(len(result["blockers"]), 4)
+        self.assertFalse(result["upload_authorized"])
+        self.assertFalse(result["publish_authorized"])
+
+    def test_readiness_passes_only_when_all_evidence_is_present_but_never_authorizes(self):
+        plan = build_delivery_preflight(
+            "LinkedIn", title="Title", caption="Caption",
+            media_path="output/reel.mp4", destination_id="urn:li:person:123",
+            api_version="202609",
+        )
+        result = evaluate_delivery_readiness(
+            plan,
+            granted_permissions=PLANS["LinkedIn"]["required_permissions"],
+            destination_verified=True,
+            owner_approved=True,
+            approval_reference="approval-2026-001",
+        )
+        self.assertTrue(result["readiness_checks_passed"])
+        self.assertEqual(result["blockers"], [])
+        self.assertTrue(result["provider_e2e_required"])
+        self.assertFalse(result["network_request_performed"])
+        self.assertFalse(result["upload_authorized"])
+        self.assertFalse(result["publish_authorized"])
+
+    def test_readiness_rejects_malformed_permission_and_approval_evidence(self):
+        plan = build_delivery_preflight(
+            "Facebook Reels", title="Title", caption="Caption",
+            media_path="output/reel.mp4", destination_id="page-123",
+            api_version="v27.0",
+        )
+        with self.assertRaisesRegex(ValueError, "granted_permissions_must_be_nonempty_strings"):
+            evaluate_delivery_readiness(plan, granted_permissions=["pages_manage_posts", None])
+        with self.assertRaisesRegex(ValueError, "approval_reference_must_be_nonempty"):
+            evaluate_delivery_readiness(plan, approval_reference="  ")
 
     def test_rejects_unknown_platform_and_missing_fields(self):
         with self.assertRaisesRegex(ValueError, "unsupported_delivery_platform"):
