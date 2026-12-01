@@ -403,8 +403,11 @@ class SignedSessionTests(unittest.TestCase):
             result = self.api.hosted_workspace_trends(
                 "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", request
             )
-        self.assertEqual(len(result["items"]), 1)
+        self.assertEqual(len(result["items"]), 2)
+        self.assertEqual(result["items"][0]["region"], "KR")
         self.assertEqual(result["items"][0]["source_url"], "https://example.com/story")
+        self.assertEqual(result["items"][1]["region"], "US")
+        self.assertIsNone(result["items"][1]["source_url"])
         self.assertEqual(result["scope"], "shared_public_signals")
         self.assertTrue(result["available"])
         calls = client_type.return_value.select.call_args_list
