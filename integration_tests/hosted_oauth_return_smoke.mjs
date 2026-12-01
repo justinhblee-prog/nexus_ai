@@ -298,7 +298,7 @@ try {
     throw new Error("A queued job was incorrectly labeled as awaiting human approval");
   }
   await page.locator("#topic").fill("NEXUS browser smoke topic");
-  await page.locator("#create-form button").click();
+  await page.locator("#create-form button[type=\"submit\"]").click();
   await page.waitForFunction(() => document.querySelector("#topic")?.value === "");
   if (createdJobCalls !== 1) throw new Error("AI Content Studio did not submit a Shorts job request");
   await page.locator('[data-view="discovery"]').click();
