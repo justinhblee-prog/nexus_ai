@@ -71,7 +71,9 @@ class HostedJobEventsApiTests(unittest.TestCase):
             "event_type": "render.failed",
             "details": {
                 "stage": "queued", "attempt": 2, "error_type": "RenderQualityError",
-                "progress": 35, "access_token": "must-not-leak",
+                "progress": 35, "qa_status": "failed", "qa_passed_count": 4,
+                "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_missing", "Bearer secret"],
+                "access_token": "must-not-leak",
                 "authorization": "Bearer must-not-leak", "raw_error": "secret details",
             },
             "created_at": "2026-12-01T10:00:00Z",
@@ -82,7 +84,8 @@ class HostedJobEventsApiTests(unittest.TestCase):
             )
         self.assertEqual(result["items"][0]["details"], {
             "stage": "queued", "attempt": 2, "error_type": "RenderQualityError",
-            "progress": 35,
+            "progress": 35, "qa_status": "failed", "qa_passed_count": 4,
+            "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_missing"],
         })
         self.assertNotIn("access_token", str(result))
         self.assertNotIn("raw_error", str(result))
