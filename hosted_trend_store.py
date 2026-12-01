@@ -52,6 +52,27 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "status": "not_scanned", "completed_at": None, "item_count": 0,
         "successful_sources": 0, "failed_sources": 0, "source_summary": {}, "updated_at": None,
     }
+    # A percentile is only meaningful inside the same market and source. It is
+    # deliberately not a cross-platform/global popularity score.
+    source_groups = {}
+    for item in all_items:
+        key = (item.get("region"), str(item.get("source_name") or ""))
+        source_groups.setdefault(key, []).append(item)
+    for group in source_groups.values():
+        ranked = sorted(
+            group,
+            key=lambda item: (
+                int(item.get("source_rank") or item.get("rank_no") or 10**9),
+                str(item.get("topic") or "").casefold(),
+            ),
+        )
+        denominator = len(ranked) - 1
+        for index, item in enumerate(ranked):
+            item["source_rank_percentile"] = (
+                round((1 - index / denominator) * 100, 1) if denominator > 0 else None
+            )
+            item["rank_scope"] = "same_region_and_source"
+
     source_summary = scan.get("source_summary") if isinstance(scan.get("source_summary"), dict) else {}
     current_scan_at = _parse_timestamp(scan.get("completed_at"))
     observations = []
