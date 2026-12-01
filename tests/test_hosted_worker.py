@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from hosted_worker import process_one_job
+from hosted_worker import RenderQualityError, _safe_render_failure_code, process_one_job
 
 
 JOB = {
@@ -101,7 +101,12 @@ class HostedWorkerTests(unittest.TestCase):
         admin.upload_storage_object.assert_not_called()
         admin.finish_shorts_job.assert_called_once()
         self.assertFalse(admin.finish_shorts_job.call_args.args[2])
-        self.assertEqual(admin.finish_shorts_job.call_args.kwargs["error"], "RenderQualityError")
+        self.assertEqual(admin.finish_shorts_job.call_args.kwargs["error"], "h264_video")
+
+    def test_quality_failure_codes_are_safe_and_arbitrary_exception_text_is_hidden(self):
+        self.assertEqual(_safe_render_failure_code(RenderQualityError("h264_video,missing_audio")), "h264_video,missing_audio")
+        self.assertEqual(_safe_render_failure_code(RenderQualityError("Bearer secret-token")), "render_quality_failed")
+        self.assertEqual(_safe_render_failure_code(RuntimeError("access_token=secret")), "RuntimeError")
 
     def test_worker_lease_loss_prevents_media_upload(self):
         admin = Mock()
