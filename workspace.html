@@ -355,7 +355,7 @@ try{
  const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'};
  const readLegacySettings=()=>({layout:localStorage.getItem('nexus-layout')||defaultSettings.layout,theme:themeNameFromStored(localStorage.getItem('nexus-theme')||'navy'),accent:localStorage.getItem('nexus-accent')||defaultSettings.accent,card:localStorage.getItem('nexus-card')||defaultSettings.card,density:localStorage.getItem('nexus-density')||defaultSettings.density,font:localStorage.getItem('nexus-font')||defaultSettings.font,chart:localStorage.getItem('nexus-chart')||defaultSettings.chart});
  let settings={...defaultSettings,...readLegacySettings()},settingsStorageMode='local';
- let active=workspaces[0],data={overview:{},channels:[],jobs:[],schedules:[],topics:[],trends:[],analytics:null},layout=settings.layout,samplePreview=false,pendingCreateRequestKey=null,pendingCreateFingerprint=null,loadRequestId=0,workspaceSettingsRequestId=0,socialAccountsRequestId=0,analyticsRefreshRequestId=0,lastSuccessfulLoadAt=null;
+ let active=workspaces[0],data={overview:{},channels:[],jobs:[],schedules:[],topics:[],trends:[],analytics:null},layout=settings.layout,samplePreview=false,pendingCreateRequestKey=null,pendingCreateFingerprint=null,loadRequestId=0,workspaceSettingsRequestId=0,socialAccountsRequestId=0,analyticsRefreshRequestId=0,tiktokInboxRequestId=0,lastSuccessfulLoadAt=null;
  const workspaceSettingsCacheKey=()=> 'nexus-workspace-settings:'+verify.user.user_id+':'+active.workspace_id;
  const cacheWorkspaceSettings=()=>{try{localStorage.setItem(workspaceSettingsCacheKey(),JSON.stringify(settings))}catch(_){}};
  const menus=[['dashboard','▦','Dashboard'],['discovery','⌁','Discovery'],['studio','✦','AI Content Studio'],['review','✓','Review'],['publishing','⇧','Publishing'],['analytics','◫','Analytics'],['operations','⚙','Operations'],['settings','☷','Settings']];
@@ -401,7 +401,7 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>go(b.dataset.v
 document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>go(b.dataset.goto));
 $('settings-shortcut').onclick=()=>go('settings');document.querySelectorAll('[data-open-account-management]').forEach(b=>b.onclick=()=>go('settings'));$('refresh-accounts').onclick=()=>loadSocialAccounts();$('connect-youtube').onclick=()=>startSocialConnect('youtube',$('connect-youtube'));$('connect-tiktok').onclick=()=>startSocialConnect('tiktok',$('connect-tiktok'));$('logout').onclick=async()=>{await sb.auth.signOut();location.replace('/signup')};
 $('workspace-choice').innerHTML=workspaces.map(w=>'<option value="'+esc(w.workspace_id)+'">'+esc(w.workspace_name)+' · '+esc(w.member_role)+'</option>').join('');
-$('workspace-choice').onchange=async e=>{const next=workspaces.find(w=>w.workspace_id===e.target.value);if(!next||next.workspace_id===active.workspace_id)return;active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;$('refresh-analytics').disabled=false;$('refresh-analytics').textContent='실제 Analytics 새로고침';lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:[],topics:[],trends:[],analytics:null};render();renderTopics();renderTrends();say('워크스페이스 변경됨 · 새 데이터 확인 전까지 이전 워크스페이스 데이터는 표시하지 않습니다.');await loadWorkspaceSettings();if(active.workspace_id===next.workspace_id){if(document.getElementById('view-settings')?.classList.contains('active'))await loadSocialAccounts();await load()}};
+$('workspace-choice').onchange=async e=>{const next=workspaces.find(w=>w.workspace_id===e.target.value);if(!next||next.workspace_id===active.workspace_id)return;active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;$('refresh-analytics').disabled=false;$('refresh-analytics').textContent='실제 Analytics 새로고침';lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:[],topics:[],trends:[],analytics:null};render();renderTopics();renderTrends();say('워크스페이스 변경됨 · 새 데이터 확인 전까지 이전 워크스페이스 데이터는 표시하지 않습니다.');await loadWorkspaceSettings();if(active.workspace_id===next.workspace_id){if(document.getElementById('view-settings')?.classList.contains('active'))await loadSocialAccounts();await load()}};
 const setMetric=(node,items)=>$(node).innerHTML=items.map(x=>'<article class="card metric"><span class="label">'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong><small>'+esc(x[2]||'실제 워크스페이스 데이터')+'</small></article>').join('');
 function render(){
  const o=data.overview||{},jobs=data.jobs||[],channels=data.channels||[];
@@ -573,6 +573,7 @@ function renderSchedules(){
 
 
 async function loadTikTokInboxVariants(){
+ const requestId=++tiktokInboxRequestId,workspaceId=active.workspace_id;
  const panel=$('tiktok-inbox-panel'),list=$('tiktok-inbox-list');
  if(!panel||!list)return;
  const canManage=['owner','admin'].includes(active.member_role);
@@ -582,9 +583,10 @@ async function loadTikTokInboxVariants(){
  list.innerHTML=empty('TikTok 승인 콘텐츠와 최근 전달 내역을 불러오는 중…');
  try{
   const results=await Promise.allSettled([
-   api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/approved-variants'),
-   api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/inbox-deliveries')
+   api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/tiktok/approved-variants'),
+   api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/tiktok/inbox-deliveries')
   ]);
+  if(requestId!==tiktokInboxRequestId||workspaceId!==active.workspace_id)return;
   const variants=results[0].status==='fulfilled'?results[0].value:{items:[],inbox_upload_enabled:false};
   const history=results[1].status==='fulfilled'?(results[1].value.items||[]):[];
   const reviewCards=variants.inbox_upload_enabled?(variants.items||[]).map(item=>'<article class="item"><div class="item-main"><b>'+esc(item.title||'제목 없음')+'</b><div class="meta">TikTok · '+esc(item.locale||'기본 언어')+' · 승인 콘텐츠</div></div><button class="btn" type="button" data-tiktok-review="'+esc(item.variant_id)+'">미리보기 및 전송 검토</button><div class="list section" id="tiktok-preview-'+esc(item.variant_id)+'"></div></article>').join(''):empty('Creator Inbox 신규 전달은 운영자 설정과 TikTok 앱 권한 확인이 끝날 때까지 비활성화되어 있습니다.');
@@ -594,7 +596,7 @@ async function loadTikTokInboxVariants(){
    const variantId=button.dataset.tiktokReview,target=$('tiktok-preview-'+variantId);
    button.disabled=true;target.innerHTML=empty('최신 비공개 미리보기를 불러오는 중…');
    try{
-    const preview=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/variants/'+encodeURIComponent(variantId)+'/inbox-preview');
+    const preview=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/tiktok/variants/'+encodeURIComponent(variantId)+'/inbox-preview');
     target.innerHTML='<article class="card"><div class="item-main"><b>전송 대상 계정 · '+esc(preview.destination_account)+'</b><p class="muted">전송 전 제목·설명·해시태그를 수정할 수 있습니다. TikTok 앱에서도 최종 편집이 가능합니다.</p><label>제목<input type="text" data-tiktok-title maxlength="150" value="'+esc(preview.title)+'"></label><label>설명<textarea data-tiktok-description maxlength="2200">'+esc(preview.description||'')+'</textarea></label><label>해시태그 · 쉼표로 구분<input type="text" data-tiktok-hashtags maxlength="650" value="'+esc((preview.hashtags||[]).join(', '))+'"></label></div><video class="preview" controls playsinline src="'+esc(preview.signed_url)+'"></video><p class="muted">비공개 서명 미리보기 · '+esc(preview.expires_in)+'초 · 전송 후에도 공개 게시되지 않습니다.</p><label class="target-choice"><input type="checkbox" data-tiktok-consent> 이 영상, 수정한 제목·설명·해시태그, 대상 TikTok 계정을 확인했습니다. 이 콘텐츠를 TikTok Creator Inbox로 전달하는 데 동의합니다. 공개 게시 여부와 최종 게시 시점은 TikTok 앱에서 직접 결정합니다.</label><button class="btn primary" type="button" data-tiktok-send disabled>동의하고 Creator Inbox로 전달</button><p class="muted" data-tiktok-result role="status"></p></article>';
     const checkbox=target.querySelector('[data-tiktok-consent]'),send=target.querySelector('[data-tiktok-send]'),status=target.querySelector('[data-tiktok-result]');
     checkbox.onchange=()=>{send.disabled=!checkbox.checked};
@@ -603,7 +605,7 @@ async function loadTikTokInboxVariants(){
      if(!confirm('검토한 콘텐츠를 '+preview.destination_account+'의 TikTok Creator Inbox로 전달하시겠습니까? 공개 게시되지는 않습니다.'))return;
      send.disabled=true;status.textContent='전달 요청 중…';
      try{
-      const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/variants/'+encodeURIComponent(variantId)+'/inbox-deliveries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent_confirmed:true,preview_sha256:preview.content_sha256,title:target.querySelector('[data-tiktok-title]').value.trim(),description:target.querySelector('[data-tiktok-description]').value,hashtags:target.querySelector('[data-tiktok-hashtags]').value.split(',').map(tag=>tag.trim().replace(/^#/,'')).filter(Boolean),idempotency_key:'nexus-'+crypto.randomUUID()})});
+      const result=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/tiktok/variants/'+encodeURIComponent(variantId)+'/inbox-deliveries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent_confirmed:true,preview_sha256:preview.content_sha256,title:target.querySelector('[data-tiktok-title]').value.trim(),description:target.querySelector('[data-tiktok-description]').value,hashtags:target.querySelector('[data-tiktok-hashtags]').value.split(',').map(tag=>tag.trim().replace(/^#/,'')).filter(Boolean),idempotency_key:'nexus-'+crypto.randomUUID()})});
       status.textContent=result.reconciliation_required?'전달 결과 확인이 필요합니다. 중복 전송은 자동 재시도하지 않습니다.':'Creator Inbox 전달 요청 완료 · TikTok 앱에서 최종 게시를 직접 완료하세요.';
       if(result.delivery_id){await loadTikTokInboxVariants()}
       say('TikTok Creator Inbox 전달 요청을 처리했습니다.');
@@ -616,12 +618,12 @@ async function loadTikTokInboxVariants(){
    const card=button.closest('[data-tiktok-history]'),status=card?.querySelector('[data-tiktok-history-result]');
    button.disabled=true;if(status)status.textContent='TikTok 전달 상태 확인 중…';
    try{
-    const current=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/tiktok/inbox-deliveries/'+encodeURIComponent(button.dataset.tiktokHistoryRefresh)+'/reconcile',{method:'POST'});
+    const current=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/tiktok/inbox-deliveries/'+encodeURIComponent(button.dataset.tiktokHistoryRefresh)+'/reconcile',{method:'POST'});
     if(status)status.textContent=current.reconciliation_required?'전달 결과가 불확실합니다. 중복 재전송 없이 운영자 확인이 필요합니다.':(current.publicly_published?'TikTok 공개 게시 완료가 확인되었습니다.':(current.status==='SEND_TO_USER_INBOX'?'TikTok Creator Inbox에 전달되었습니다. TikTok 앱에서 최종 게시를 완료하세요.':'상태 · '+(current.status||'확인 대기')));
     if(current.status_persisted!==false&&['PUBLISH_COMPLETE','FAILED'].includes(current.status)){button.textContent=current.status==='PUBLISH_COMPLETE'?'공개 게시 확인 완료':'전달 실패 확인';button.disabled=true}else{button.textContent=current.status==='SEND_TO_USER_INBOX'?'Creator Inbox 전달됨 · 게시 후 상태 확인':'상태 다시 확인';button.disabled=false}
    }catch(error){if(status)status.textContent=error.message||'상태 확인 실패';button.disabled=false}
   });
- }catch(error){list.innerHTML='<div class="empty">'+esc(error.message||'TikTok 승인 콘텐츠를 불러오지 못했습니다.')+'</div>'}
+ }catch(error){if(requestId!==tiktokInboxRequestId||workspaceId!==active.workspace_id)return;list.innerHTML='<div class="empty">'+esc(error.message||'TikTok 승인 콘텐츠를 불러오지 못했습니다.')+'</div>'}
 }
 async function load(){const requestId=++loadRequestId,workspaceId=active.workspace_id;say('워크스페이스 데이터를 불러오는 중…');try{const id=encodeURIComponent(workspaceId);const [o,c,j]=await Promise.all([api('/api/hosted/workspaces/'+id+'/overview'),api('/api/hosted/workspaces/'+id+'/channels'),api('/api/hosted/workspaces/'+id+'/jobs?limit=50')]);const optional=await Promise.allSettled([api('/api/hosted/workspaces/'+id+'/topic-queue'),api('/api/hosted/workspaces/'+id+'/trends'),api('/api/hosted/workspaces/'+id+'/analytics'),api('/api/hosted/workspaces/'+id+'/schedules')]);if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const errors=[];const topicResult=optional[0],trendResult=optional[1],analyticsResult=optional[2],scheduleResult=optional[3];const topics=topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics;let trends=trendResult.status==='fulfilled'?trendResult.value:data.trends;let analytics=analyticsResult.status==='fulfilled'?analyticsResult.value:data.analytics;if(topicResult.status==='rejected')errors.push('주제 큐 조회 실패: '+topicResult.reason.message);if(trendResult.status==='rejected')errors.push('트렌드 조회 실패: '+trendResult.reason.message);if(analyticsResult.status==='rejected')errors.push('Analytics 조회 실패: '+analyticsResult.reason.message);const schedules=scheduleResult.status==='fulfilled'?(scheduleResult.value.items||[]):data.schedules;if(scheduleResult.status==='rejected')errors.push('예약 목록 조회 실패: '+scheduleResult.reason.message);data={overview:o,channels:c.items||[],jobs:j.items||[],schedules,topics,trends,analytics};if(!errors.length)lastSuccessfulLoadAt=new Date();render();renderTopics();renderTrends();const freshness=lastSuccessfulLoadAt?'마지막 전체 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR'):'전체 정상 동기화 기록 없음';say(errors.length?'기본 데이터는 갱신됐고 실패한 보조 영역은 마지막 정상 데이터를 유지했습니다. '+errors.join(' · ')+' · '+freshness:'데이터 동기화 완료 · '+freshness,errors.length>0)}catch(e){if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const freshness=lastSuccessfulLoadAt?' 마지막 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR')+' 데이터가 유지됩니다.':' 아직 정상 동기화 기록이 없습니다.';say('핵심 워크스페이스 데이터를 갱신하지 못했습니다: '+e.message+'.'+freshness,true)}}
 
