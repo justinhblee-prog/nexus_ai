@@ -15,7 +15,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
             self.assertIn('data-market-region="' + region + '"', self.html)
             self.assertIn('value="' + region + '"', self.html)
         self.assertIn("function renderMarketIntelligence()", self.html)
-        self.assertIn("source_count", self.html)
+        self.assertIn("sources.size", self.html)
         self.assertIn("signal_count", self.html)
 
     def test_market_rank_is_not_misrepresented_as_cross_source_viral_rank(self):
