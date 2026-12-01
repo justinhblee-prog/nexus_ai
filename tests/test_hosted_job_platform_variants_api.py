@@ -11,6 +11,7 @@ from starlette.requests import Request
 USER_ID = "11111111-1111-4111-8111-111111111111"
 WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
 CHANNEL_ID = "33333333-3333-4333-8333-333333333333"
+IDEMPOTENCY_KEY = "platform-job-create-key-0001"
 
 
 class HostedJobPlatformVariantApiTests(unittest.TestCase):
@@ -68,15 +69,16 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         expected = {"job_id": "44444444-4444-4444-8444-444444444444", "topic": "topic"}
         client.rpc.return_value = expected
         req = self.api.HostedJobCreateReq(
-            channel_id=CHANNEL_ID, topic=" topic ",
+            channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic=" topic ",
             platform_ids=["youtube", "tiktok"],
             platform_locales={"youtube": "en-US", "tiktok": "ja-JP"},
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             result = self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
-        self.assertEqual(result, {"job": expected})
+        self.assertEqual(result, {"job": expected, "idempotent_replay": False})
         client.rpc.assert_called_once_with("create_hosted_shorts_job", {
             "p_workspace_id": WORKSPACE_ID,
+            "p_idempotency_key": IDEMPOTENCY_KEY,
             "p_channel_id": CHANNEL_ID,
             "p_topic": "topic",
             "p_title": "",
