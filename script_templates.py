@@ -29,15 +29,32 @@ def fallback_script(channel_name, topic):
     return title, sentences, ""
 
 
-def normalize_script_payload(data, channel_name, topic):
+def normalize_script_payload(data, channel_name, topic, strict=False):
+    """Accept only bounded, typed, non-repetitive model output; otherwise fail safe."""
+    fallback = fallback_script(channel_name, topic)
+    def invalid(reason):
+        if strict:
+            raise ValueError("invalid_ollama_script: " + reason)
+        return fallback
+
     if not isinstance(data, dict):
-        return fallback_script(channel_name, topic)
+        return invalid("payload must be a JSON object")
     title = data.get("title")
     sentences = data.get("sentences")
     if not isinstance(title, str) or not title.strip() or not isinstance(sentences, list):
-        return fallback_script(channel_name, topic)
-    cleaned = [str(sentence).strip() for sentence in sentences if str(sentence).strip()]
-    if not 4 <= len(cleaned) <= 8:
-        return fallback_script(channel_name, topic)
+        return invalid("title and sentences are required")
+    if not 4 <= len(sentences) <= 8 or any(not isinstance(item, str) for item in sentences):
+        return invalid("sentences must contain 4 to 8 strings")
+    cleaned = [re.sub(r"\s+", " ", sentence).strip() for sentence in sentences]
+    if any(not sentence for sentence in cleaned):
+        return invalid("sentences must not be empty")
+    # Reject exact or punctuation/spacing-only repeats before rendering.
+    fingerprints = [re.sub(r"[^0-9a-z가-힣]", "", sentence.casefold()) for sentence in cleaned]
+    if len(set(fingerprints)) != len(fingerprints) or any(not item for item in fingerprints):
+        return invalid("sentences must be unique and nonempty")
+    # Ensure the renderer can split every generated sentence consistently.
+    cleaned = [sentence if sentence.endswith((".", "!", "?", "。", "！", "？")) else sentence + "。" for sentence in cleaned]
     image_prompt = data.get("image_prompt", "")
-    return title.strip()[:100], cleaned, str(image_prompt or "").strip()[:2000]
+    if not isinstance(image_prompt, str):
+        image_prompt = ""
+    return title.strip()[:100], cleaned, image_prompt.strip()[:2000]

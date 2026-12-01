@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
 from procedural_visuals import create_procedural_background
 from video_encoding import write_video_with_fallback
+from subtitle_layout import contrast_ratio, subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
 
 VOICE_PROFILES = {
     "Future Leak": ("ko-KR-InJoonNeural", "+12%", "+2Hz"),
@@ -125,16 +126,29 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
             draw.text((102, 152), f"* {channel_name[:16]}", fill=(255, 255, 255), font=font_badge)
             clean_title = title.replace("#Shorts", "").strip()
             draw.text((88, 212), clean_title[:24], fill=(248, 250, 252), font=font_head)
-            wrapped = textwrap.fill(sent, width=16)
-            lines = wrapped.split("\\n")
-            block_h = len(lines) * 90 + 50
-            box_top = 940 - (block_h // 2)
+            title_lines, _ = wrap_subtitle_lines(clean_title, font_head, draw, max_width=880, max_lines=1)
+            title_text = title_lines[0] if title_lines else ""
+            validate_text_bounds(
+                draw, title_text, font_head, (88, 212), (88, 200, 968, 295),
+                "title_outside_safe_area",
+            )
+            draw.text((88, 212), title_text, fill=(248, 250, 252), font=font_head)
+            lines, _subtitle_truncated = wrap_subtitle_lines(sent, font_sub, draw, max_width=840, max_lines=6)
+            geometry = subtitle_box_geometry(len(lines), frame_height=1920)
+            block_h = geometry["height"]
+            box_top = geometry["top"]
             draw.rounded_rectangle([(64, box_top), (1016, box_top + block_h)], radius=24, fill=(5, 8, 18, 165))
             for li, line_txt in enumerate(lines):
                 y_pos = box_top + 28 + (li * 90)
                 x1, y1, x2, y2 = draw.textbbox((0, 0), line_txt, font=font_sub)
                 x_pos = max(80, (1080 - (x2 - x1)) // 2)
                 t_color = (250, 204, 21) if idx == 0 else ((56, 189, 248) if idx == total_s - 1 else (255, 255, 255))
+                if contrast_ratio(t_color, (0, 0, 0)) < 4.5:
+                    raise ValueError("subtitle_contrast_below_wcag_aa")
+                validate_text_bounds(
+                    draw, line_txt, font_sub, (x_pos, y_pos), (64, 340, 1016, 1540),
+                    "subtitle_outside_safe_area", stroke_width=6,
+                )
                 draw.text((x_pos, y_pos), line_txt, font=font_sub, fill=t_color, stroke_width=6, stroke_fill=(0, 0, 0))
             prog_w = int(960 * ((idx + 1) / total_s))
             draw.rounded_rectangle([(60, 1680), (1020, 1698)], radius=9, fill=(30, 41, 59, 200))
