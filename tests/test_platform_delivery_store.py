@@ -47,13 +47,13 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
             error_code="media_changed",
         )
         create_delivery_session(self.db, failed)
-        self.assertEqual(len(list_delivery_sessions(self.db)), 2)
+        self.assertEqual(len(list_delivery_sessions(self.db)["items"]), 2)
         self.assertEqual(
-            [item["state"] for item in list_delivery_sessions(self.db, state="planned")],
+            [item["state"] for item in list_delivery_sessions(self.db, state="planned")["items"]],
             ["planned"],
         )
         self.assertEqual(
-            [item["state"] for item in list_delivery_sessions(self.db, state="failed")],
+            [item["state"] for item in list_delivery_sessions(self.db, state="failed")["items"]],
             ["failed"],
         )
         with self.assertRaisesRegex(ValueError, "delivery_session_state_invalid"):
@@ -62,7 +62,7 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
             list_delivery_sessions(self.db, limit=0)
         with self.assertRaisesRegex(ValueError, "delivery_session_limit_invalid"):
             list_delivery_sessions(self.db, limit=101)
-        self.assertEqual(len(list_delivery_sessions(self.db, limit=1)), 1)
+        self.assertEqual(len(list_delivery_sessions(self.db, limit=1)["items"]), 1)
 
     def test_list_sessions_prioritizes_newest_created_rows(self):
         create_delivery_session(self.db, self.session)
@@ -81,8 +81,8 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         )
         self.db.commit()
         listed = list_delivery_sessions(self.db, limit=2)
-        self.assertEqual(listed[0]["idempotency_key"], newer["idempotency_key"])
-        self.assertEqual(listed[1]["idempotency_key"], self.session["idempotency_key"])
+        self.assertEqual(listed["items"][0]["idempotency_key"], newer["idempotency_key"])
+        self.assertEqual(listed["items"][1]["idempotency_key"], self.session["idempotency_key"])
 
     def test_keyset_pagination_has_no_duplicates_and_returns_next_cursor(self):
         sessions = []
@@ -141,7 +141,7 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         self.db.commit()
         listed = list_delivery_sessions(self.db, state="planned", limit=2)
         self.assertEqual(
-            [item["idempotency_key"] for item in listed],
+            [item["idempotency_key"] for item in listed["items"]],
             [newer["idempotency_key"], older["idempotency_key"]],
         )
 
