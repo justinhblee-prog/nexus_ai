@@ -1,3 +1,20 @@
+## API-ALLOWLIST-001 — hosted schedule REST table allowlist correction — 2026-12-01 (KST)
+
+- **Status: VERIFIED (code and CI); live schedule activation remains gated separately.**
+- Runtime evidence: Vercel recorded `ValueError: Unsupported Supabase table` from the hosted schedules read route on the earlier canonical Preview deployment `dpl_JCj4WrYqfKKLoED9EVfweDw23Say` (source `e891fc43a5175c0caa4b7ff45bf5d15bc27d3e34`). Current branch review confirmed `api_server.py` calls `select`, `insert`, and `update` on `shorts_job_schedules`, but `supabase_rest.py` omitted that public table from its explicit user-JWT allowlist.
+- **Fix:** added only `shorts_job_schedules` to `_ALLOWED_TABLES`. Added `test_private_schedule_table_supports_user_jwt_scoped_reads_and_writes`, which exercises SELECT/POST/PATCH with workspace filters and asserts the verified user JWT + publishable key are used (no service-role credential). Existing private-table fail-closed tests remain unchanged.
+- PR #11 exact code/test head: `dbaffb50d99f0dd183b1f82dbaddedf4fc21ac8c`; only `supabase_rest.py` and `tests/test_supabase_rest.py` changed in the two-commit fix.
+- Exact-head CI — all **SUCCESS**:
+  - NEXUS UI/runtime: [46657800845](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46657800845) — validate + production render integration.
+  - Shorts runtime: [46657800563](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46657800563) — **798 tests passed**, including the new schedule REST allowlist test; production render integration passed.
+  - Isolated Supabase: [46657800623](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46657800623) — full migration replay, PKCE concurrency, two-user RLS, platform-variant RPC/RLS, scheduled upload lifecycle/recovery, privileged ACL, DB lint, and isolated stack shutdown passed.
+  - Graphify Windows: [46657800596](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46657800596) — graph build/integrity/privacy checks passed.
+- Latest Vercel Preview deployment `dpl_ZCrwyMFtqoLJm6EstyZGhqRSN2Rd` is **READY** from this code/test head; branch Preview alias is `https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/`. The deployment-specific error/fatal log query returned no entries in the checked 50-minute window. This does not establish authenticated schedule API success.
+- **Separate live gate:** the schedule schema migration `20261129160000_nexus_approved_private_job_schedules.sql` remains among the unapplied live Supabase migrations (live ledger last verified 27/43). Therefore the REST allowlist defect is fixed, but actual schedule persistence remains unavailable until the owner-approved live migration window. No live migration or data mutation was performed.
+- No PR merge/close, main write, force-push/rewrite, Production deployment, worker activation, provider upload/publication, paid service, or OAuth re-consent.
+
+---
+
 ## Authoritative exact-head reconciliation — 2026-12-01 (KST)
 
 - Canonical PR #11: [NEXUS STUDIO PRO](https://github.com/justinhblee-prog/nexus_ai/pull/11), `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
