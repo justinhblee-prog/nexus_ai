@@ -1,3 +1,15 @@
+## Latest exact-head handover — 2026-12-01 (KST)
+
+- Canonical PR #11 is `Draft / Open / Unmerged`, branch `feat/nexus-user-onboarding-web-oauth-20261127` into `integration/nexus-full-stack-20261127`.
+- Exact verified source/documentation head immediately before this handover update: `640a6373b6a13bc2f39e92307ccb1133434aa92c`. The preceding exact head `1faf009fad318a2f83f898c98dc0dcb2874a4e64` passed all four workflows: NEXUS UI/runtime #46627257289, Shorts runtime #46627257200, isolated Supabase #46627257300, and Graphify Windows #46627257353. This commit updates only handover documentation; its own exact-head workflow rerun must be checked before calling the new head validated.
+- Application/test code head: `95afe1ffa10c2120bc13050f116eb288f109626b`; later changes are documentation-only.
+- PKCE verifier cleanup migration `20261129140000_nexus_oauth_pkce_verifier_cleanup.sql` is present. PostgreSQL 17 integration test uses two separate sessions and verifies exactly one receives the verifier while the stored verifier becomes NULL. Callback handlers validate provider and exact redirect/return URIs. The related inline GitHub review thread is resolved.
+- Last successful Vercel Preview remains available; no new Preview for docs-only changes due to Hobby build-rate quota. Do not upgrade.
+- Outstanding real-world gates: Windows/OneDrive encrypted backup restore; authenticated hosted two-user API isolation; owner-authorized YouTube private test upload; TikTok app/creator approval and provider E2E; privileged live Supabase ACL cleanup; owner decision on pending live migrations and Auth password-protection setting.
+- Do not repeat completed local Ollama/NVENC/content-batch checks or Google OAuth consent. No live DB mutation, worker activation, external upload/publication, paid upgrade, Production deployment, merge, main write, force-push, or history rewrite.
+
+---
+
 ## Latest authoritative reconciliation — 2026-12-01 (KST, exact PR #11 HEAD)
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
