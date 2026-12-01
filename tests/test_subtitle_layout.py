@@ -1,6 +1,6 @@
 import unittest
 
-from subtitle_layout import subtitle_box_geometry, wrap_subtitle_lines
+from subtitle_layout import contrast_ratio, subtitle_box_geometry, wrap_subtitle_lines
 
 
 class FakeDraw:
@@ -28,6 +28,15 @@ class SubtitleLayoutTests(unittest.TestCase):
         self.assertTrue(truncated)
         self.assertTrue(lines[0].endswith("…"))
         self.assertLessEqual(len(lines[0]) * 10, 100)
+
+    def test_current_subtitle_palette_meets_wcag_aa_contrast_against_black_stroke(self):
+        for color in ((250, 204, 21), (56, 189, 248), (255, 255, 255)):
+            with self.subTest(color=color):
+                self.assertGreaterEqual(contrast_ratio(color, (0, 0, 0)), 4.5)
+
+    def test_contrast_ratio_rejects_invalid_rgb_values(self):
+        with self.assertRaisesRegex(ValueError, "rgb_color_must_contain_three_8bit_integers"):
+            contrast_ratio((256, 0, 0), (0, 0, 0))
 
     def test_subtitle_box_stays_inside_safe_area(self):
         box = subtitle_box_geometry(6)
