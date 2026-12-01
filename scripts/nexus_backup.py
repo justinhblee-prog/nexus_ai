@@ -421,7 +421,7 @@ def main(argv: list[str] | None = None) -> int:
     verify_parser = commands.add_parser("verify", help="decrypt and verify an existing backup")
     verify_parser.add_argument("--input", type=Path, required=True)
 
-    restore_parser = commands.add_parser("restore", help="restore into a new or empty directory")
+    restore_parser = commands.add_parser("restore", help="restore into a new, non-existent directory")
     restore_parser.add_argument("--input", type=Path, required=True)
     restore_parser.add_argument("--destination", type=Path, required=True)
 
