@@ -38,6 +38,12 @@ class SingleHostedJobIdempotencyMigrationTests(unittest.TestCase):
         self.assertIn("FROM PUBLIC, anon, authenticated;", self.migration)
         self.assertIn("TO service_role;", self.migration)
 
+    def test_new_jobs_preserve_canonical_original_and_adaptation_metadata(self):
+        self.assertIn("v_output_role := CASE", self.migration)
+        self.assertIn("'canonical_platform_id', v_platform_ids[1]", self.migration)
+        self.assertIn("'source_channel_platform_id', v_source_platform", self.migration)
+        self.assertIn("'requires_creative_adaptation', v_output_role = 'adaptation'", self.migration)
+
     def test_replay_exits_before_platform_variants_are_inserted(self):
         replay = self.migration.index("jsonb_build_object('idempotent_replay', true)")
         variants = self.migration.index("INSERT INTO public.shorts_job_platform_variants")
