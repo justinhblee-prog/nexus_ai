@@ -166,3 +166,11 @@ The report is written to output/content-batch-30/content-batch-report.json. A su
 - This is **not a publishing adapter**: no token is read, no network request is made, and `upload_authorized` / `publish_authorized` remain false even if a caller passes the human-approval flag. Provider app review, OAuth grants, token storage, upload transport, and account-level E2E remain open.
 - Added unit tests and wired them into the Windows engine-validation workflow.
 - Official API references reviewed: [Instagram Reels Publishing](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api), [Facebook Page Video Reels](https://developers.facebook.com/docs/graph-api/reference/page/video_reels/), [LinkedIn Videos API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api?view=li-lms-2026-09), and [LinkedIn Posts API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api?view=li-lms-2026-09).
+
+
+## 2026-12-01 bounded delivery queue visibility
+
+- Added a read-only `GET /api/delivery-sessions` operations endpoint with optional state filtering and a hard maximum of 100 returned records.
+- The store applies the limit in SQL, validates allowed states, and rejects invalid bounds. The API maps invalid filters to HTTP 400 and returns only persisted session records; no provider call, state transition, upload, or publication occurs.
+- The endpoint is protected by the existing global signed browser-session middleware. The exact code HEAD `d392d9ba2464073d3485e22efab5cfcc50c089e9` passed Windows CI [Run 46569367352](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46569367352): all 30 job steps succeeded.
+- Provider worker, OAuth permission verification, owner-bound delivery approval, and account-level E2E remain open. A queue read endpoint is operational visibility, not delivery authorization.
