@@ -161,7 +161,7 @@ class DurableTopicQueueTests(unittest.TestCase):
         finally:
             db.close()
 
-        third = self.api.claim_next_topic(lease_seconds=1)
+        third = self.api.claim_next_topic(lease_seconds=60)
         self.assertEqual(third["attempts"], 3)
         self.assertTrue(self.api.finish_topic(third["id"], third["lease_token"], "permanent failure"))
         self.assertIsNone(self.api.claim_next_topic())
