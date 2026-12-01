@@ -74,6 +74,9 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     loaded = api_server.read_platform_delivery_session(session["idempotency_key"])
                     self.assertEqual(loaded["session"]["media_sha256"], session["media_sha256"])
                     self.assertEqual(loaded["session"]["state"], "planned")
+                    self.assertFalse(loaded["network_request_performed"])
+                    self.assertFalse(loaded["upload_authorized"])
+                    self.assertFalse(loaded["publish_authorized"])
             finally:
                 os.chdir(previous_cwd)
 
