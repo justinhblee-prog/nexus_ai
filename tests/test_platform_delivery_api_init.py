@@ -159,6 +159,56 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
             finally:
                 os.chdir(previous_cwd)
 
+    def test_startup_reconciliation_processes_more_than_one_page(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous_cwd = os.getcwd()
+            os.chdir(directory)
+            try:
+                os.makedirs("output", exist_ok=True)
+                media_path = os.path.join("output", "many-plans.mp4")
+                with open(media_path, "wb") as media:
+                    media.write(b"original-video-bytes")
+                database_path = os.path.join(directory, "studio_data.db")
+
+                def connect_database():
+                    connection = sqlite3.connect(database_path, timeout=30)
+                    connection.row_factory = sqlite3.Row
+                    connection.execute("PRAGMA foreign_keys=ON")
+                    return connection
+
+                with patch.object(api_server, "get_db", side_effect=connect_database), \\
+                     patch.object(api_server, "record_event"):
+                    api_server.init_app_db()
+                    db = connect_database()
+                    try:
+                        db.execute(
+                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) "
+                            "VALUES (?,?,?,?,?,?)",
+                            ("Test Channel", "Many plans", "Script", media_path,
+                             "최종컨펌 대기", "2026-12-01"),
+                        )
+                        db.commit()
+                    finally:
+                        db.close()
+
+                    for index in range(105):
+                        api_server.create_platform_delivery_session(
+                            api_server.DeliverySessionCreateReq(
+                                job_id=1, platform="YouTube Shorts",
+                                destination_id=f"test-channel-{index}",
+                            )
+                        )
+                    with open(media_path, "wb") as media:
+                        media.write(b"replaced-video-bytes")
+
+                    result = api_server.reconcile_pending_delivery_sessions()
+                    self.assertEqual(result, {"checked": 105, "invalidated": 105})
+                    summary = api_server.summarize_platform_delivery_sessions()
+                    self.assertEqual(summary["counts_by_state"]["failed"], 105)
+                    self.assertEqual(summary["counts_by_state"]["planned"], 0)
+            finally:
+                os.chdir(previous_cwd)
+
     def test_delivery_queue_api_returns_bounded_state_filtered_items(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_cwd = os.getcwd()
