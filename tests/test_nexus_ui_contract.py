@@ -123,6 +123,15 @@ class NexusUiContractTests(unittest.TestCase):
         self.assertIn('link.rel = "noopener noreferrer"', html)
         self.assertIn("자동 분석은 사실을 확정하지 않습니다", html)
 
+    def test_review_panel_has_per_claim_decision_source_and_reviewer_controls(self):
+        self.assertIn("data-claim-decision", self.script)
+        self.assertIn("data-claim-source", self.script)
+        self.assertIn("data-claim-note", self.script)
+        self.assertIn("factuality-reviewer", self.script)
+        self.assertIn("saveFactualityReview", self.script)
+        self.assertIn('/api/review/" + activeJobId + "/factuality"', self.script)
+        self.assertIn("문장별 사실성 검수 저장", self.script)
+
     def test_review_workspace_displays_persisted_media_qa_evidence_safely(self):
         self.assertIn('id="review-qa-panel"', self.html)
         self.assertIn("function renderReviewQa(jb)", self.script)
