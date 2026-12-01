@@ -33,7 +33,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("go('studio')", self.html)
         self.assertIn('id="studio-script"', self.html)
         self.assertIn('id="studio-scenes"', self.html)
-        self.assertIn("studio_settings:{voice_profile:", self.html)
+        self.assertIn("const studio_settings={voice_profile:", self.html)
         self.assertIn("payload={channel_id,topic,title,script,platform_ids,platform_locales,studio_settings}", self.html)
 
     def test_voice_caption_and_scene_settings_are_submitted_to_backend(self):
