@@ -9,6 +9,33 @@ import trend_radar
 
 
 class TrendRadarSmokeTests(unittest.TestCase):
+    def test_on_demand_snapshot_uses_free_sources_and_caches_without_database_writes(self):
+        trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        calls = []
+        def fake_parse(geo, label, url):
+            calls.append(label)
+            score = 120000 if label.startswith("Google Trends") else None
+            return ([(geo, label + " topic", label, "https://example.test/" + label.lower().replace(" ", "-"), score)], None)
+        try:
+            with patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse), \
+                 patch.object(trend_radar, "_fetch_hn", return_value=([("US", "HN top story", "Hacker News", "https://news.ycombinator.com/item?id=1", 42)], None)), \
+                 patch.object(trend_radar, "init_radar_db", side_effect=AssertionError("on-demand snapshot must not write SQLite")):
+                result = trend_radar.fetch_public_trend_snapshot("daily")
+                cached = trend_radar.fetch_public_trend_snapshot("daily")
+        finally:
+            trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        self.assertEqual(result["scope"], "on_demand_public_feeds")
+        self.assertEqual(result["scan"]["status"], "success")
+        self.assertEqual(result["scan"]["successful_sources"], 10)
+        self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
+        self.assertEqual(result["market_summary"]["US"]["source_count"], 3)
+        google_trends = next(item for item in result["items"] if item["source_name"] == "Google Trends KR")
+        self.assertEqual(google_trends["source_score"], 120000)
+        self.assertEqual(google_trends["source_score_label"], "Google Trends approximate search traffic")
+        self.assertFalse(result["growth_series_available"])
+        self.assertEqual(cached["items"], result["items"])
+        self.assertEqual(len(calls), len(trend_radar.RSS_FEEDS))
+
     def test_database_initializes_required_tables(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH
