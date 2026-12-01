@@ -64,6 +64,26 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
             list_delivery_sessions(self.db, limit=101)
         self.assertEqual(len(list_delivery_sessions(self.db, limit=1)), 1)
 
+    def test_list_sessions_prioritizes_newest_created_rows(self):
+        create_delivery_session(self.db, self.session)
+        newer = new_delivery_session(
+            job_id="job-44", platform="Instagram Reels", destination_id="account-4",
+            media_sha256="e" * 64,
+        )
+        create_delivery_session(self.db, newer)
+        self.db.execute(
+            "UPDATE platform_delivery_sessions SET created_at=? WHERE idempotency_key=?",
+            ("2026-12-01T12:00:00+00:00", self.session["idempotency_key"]),
+        )
+        self.db.execute(
+            "UPDATE platform_delivery_sessions SET created_at=? WHERE idempotency_key=?",
+            ("2026-12-02T12:00:00+00:00", newer["idempotency_key"]),
+        )
+        self.db.commit()
+        listed = list_delivery_sessions(self.db, limit=2)
+        self.assertEqual(listed[0]["idempotency_key"], newer["idempotency_key"])
+        self.assertEqual(listed[1]["idempotency_key"], self.session["idempotency_key"])
+
     def test_state_aggregate_returns_all_states_including_zero_counts(self):
         create_delivery_session(self.db, self.session)
         failed = advance_delivery_session(
