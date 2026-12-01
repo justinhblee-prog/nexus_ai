@@ -4,7 +4,7 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 
 ## 2026-12-01 verified implementation update
 
-- Current engine PR: [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20), Draft/Open/Unmerged. Latest verified head: `d3d1ee408c885b0eb95d750b02a89ecc35c8b323`; CI [Run 46548316288](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46548316288) completed SUCCESS on that exact SHA.
+- Current engine PR: [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20), Draft/Open/Unmerged. Latest verified head: `5a1fb565c3d576948c6c6115836f7077d156d930`; CI [Run 46548523635](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46548523635) completed SUCCESS on that exact SHA.
 - The target Windows machine previously completed a real 13-master + 17-platform-adaptation batch: 30 successful, 0 failed, 397.609 seconds wall time (~271.6 outputs/hour). The run used `--allow-cloud-tts`; Edge TTS/gTTS transmit script text to external TTS services. It did not perform provider uploads or public posts.
 - Subtitle rendering now wraps by actual font pixel width, splits long unbroken Unicode/Korean tokens, caps subtitle blocks at six lines within a vertical safe area, bounds the title to one pixel-width-limited line, and enforces WCAG AA 4.5:1 contrast against the black text stroke at render time.
 - Media QA validates a private immutable MP4 snapshot, verifies the source remains stable, and records SHA-256 only for a stable successful validation. Structural ffprobe gates remain mandatory. Black/freeze analysis examines the decoded stream; luminance and scene-change diagnostics sample at 1 fps to bound metadata volume. Exposure/audio/scene-change metrics remain advisory.
