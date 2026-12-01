@@ -1093,3 +1093,24 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Current external blockers remain: signed-in two-user hosted API/RLS sessions; isolated Windows backup restore/ACL evidence; explicit authorization for a private YouTube test upload; TikTok app approval and creator `video.upload` consent; owner-approved live migration/Auth-security window with backup/rollback plan; Meta/Instagram/Facebook/LinkedIn scope decision; Vercel Hobby build-rate limit for a fresh Preview.
 - The flow-document reconciliation itself is documentation-only. New exact-head CI is required on the final PR #11 HEAD before FLOW-001/FLOW-002 are closed.
 - All PRs remain Draft/Open/Unmerged. No main write, merge, force-push, history rewrite, Production deployment, live Supabase mutation, worker activation, provider upload, or public post.
+
+
+---
+
+## Exact-head execution-flow verification — 2026-12-01 (KST)
+
+- Current execution-flow document: [`docs/NEXUS_EXECUTION_FLOW.md`](NEXUS_EXECUTION_FLOW.md), latest flow update commit `24c6bfe5f5edf9ded6a6e687bd335ff56405a1af`.
+- Exact PR #11 head `89e6e85261eafed138a93e25ae5916011659ae6b` completed all four required workflows with SUCCESS:
+  - NEXUS UI/runtime [46640257615](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46640257615): governance, Compose, compile, browser JavaScript, regression tests, safe 30-output dry-run, Playwright browser interactions, desktop/mobile screenshot artifacts, production Docker image and real MP4 render/inspection.
+  - Shorts runtime [46640257605](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46640257605): Python checks and production runtime image/real MP4 render integration.
+  - Isolated Supabase [46640257694](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46640257694): full migration replay from an empty isolated database, PKCE one-time concurrency, two-user workspace RLS, platform-variant RPC/RLS, scheduled-upload due-time/cancel/recovery, privileged ACL, DB lint, and isolated stack shutdown.
+  - Graphify Windows [46640257735](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46640257735): Windows graph build, integrity, and privacy-exclusion checks.
+- Verified integration/supersession findings:
+  - PR #12's connected-YouTube next-step UI and tests already exist on PR #11; no forward-port is needed.
+  - PR #17/#18 credential-redaction logic and regression tests are already present in PR #11; do not duplicate.
+  - PR #19's TikTok scope wording is already present; only its separate checkout/governance hardening remains for review.
+  - PR #16's older TikTok adapter and PR #21's Graphify track are superseded by the newer PR #11 implementation.
+  - PR #20 remains a separate, successful engine track; its integration/forward-port review remains READY and must not be merged across divergent bases.
+- FLOW-001 and FLOW-002 are VERIFIED on the exact-head evidence above. The new status-only documentation commit must also receive its own exact-head workflow validation.
+- External acceptance blockers remain explicitly tracked in the execution flow; none is silently marked complete: hosted signed-in two-user E2E, isolated Windows backup restore/ACL, owner-authorized private YouTube test upload, TikTok app/creator approval, owner-authorized live migration/Auth setting window, Meta/LinkedIn scope decision, and Vercel free Preview quota.
+- PR #11 remains Draft/Open/Unmerged. No main write, merge, force-push, history rewrite, Production deployment, live DB mutation, worker activation, external provider upload, or public post.
