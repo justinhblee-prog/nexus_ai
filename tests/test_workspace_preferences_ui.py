@@ -98,7 +98,15 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_workspace_preferences_discard_out_of_order_responses(self):
         self.assertIn("const requestId=++workspaceSettingsRequestId,workspaceId=active.workspace_id", self.html)
         self.assertGreaterEqual(self.html.count("requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id"), 3)
-        self.assertIn("if(active.workspace_id===next.workspace_id)await load()", self.html)
+        self.assertIn("if(active.workspace_id===next.workspace_id)", self.html)
+
+    def test_account_and_manual_analytics_requests_are_tenant_scoped(self):
+        self.assertIn("const requestId=++socialAccountsRequestId,workspaceId=active.workspace_id", self.html)
+        self.assertIn("requestId!==socialAccountsRequestId||workspaceId!==active.workspace_id", self.html)
+        self.assertIn("const requestId=++analyticsRefreshRequestId,workspaceId=active.workspace_id", self.html)
+        self.assertIn("requestId!==analyticsRefreshRequestId||workspaceId!==active.workspace_id", self.html)
+        self.assertIn("socialAccountsRequestId++;analyticsRefreshRequestId++;", self.html)
+        self.assertIn("await loadSocialAccounts();await load()", self.html)
 
     def test_failed_refresh_preserves_last_successful_data_and_reports_freshness(self):
         self.assertIn("lastSuccessfulLoadAt=new Date()", self.html)
