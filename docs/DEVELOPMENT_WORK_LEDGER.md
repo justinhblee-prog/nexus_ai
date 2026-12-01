@@ -1,3 +1,41 @@
+## Authoritative reconciliation — 2026-12-01 (latest PR #20 forward-port)
+
+This section supersedes the earlier 2026-12-01 status snapshots below. Preserve historical records for audit; do not repeat verified host, OAuth, content-batch, or application-test work without new regression evidence.
+
+### Canonical repository, PR, and exact application/test verification
+- Canonical repository: `justinhblee-prog/nexus_ai`.
+- Integration PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
+- Exact application/test HEAD: `83761e3fe5a820335c4a62713ad2f4e9e8985ddd`. This SHA includes the local delivery-session API, Publishing UI controls, and regression tests.
+- All four required workflows completed **SUCCESS on this exact application/test HEAD**:
+  - [NEXUS UI and runtime validation #46613372581](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46613372581) — **793 tests ran, 2 skipped; suite OK**, production runtime image built and real MP4 rendered/inspected.
+  - [Shorts runtime checks #46613372580](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46613372580) — Python checks and production render integration passed.
+  - [Supabase local migration validation #46613372555](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46613372555) — isolated empty-database migration replay, PKCE concurrency, two-user workspace RLS, platform-variant RLS, scheduled-upload lifecycle/recovery, privileged ACL, and schema/function lint passed.
+  - [Graphify Windows validation #46613372541](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46613372541) — success.
+- The subsequent commits update only delivery integration documentation and this work ledger; do not mislabel those documentation-only commits as new application/test changes. The exact validated application/test HEAD remains `83761e3...`.
+- PR #11 must remain **Draft / Open / Unmerged**. No main write, merge, force-push, history rewrite, Production deployment, paid upgrade, live DB mutation, worker activation, provider upload, or public post has been performed.
+
+### PR #20 local delivery-session feature — focused forward-port completed
+- PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20) remains Draft/Open/Unmerged on its divergent engine base; do not merge it as-is.
+- Forward-ported the provider-neutral local slice into PR #11: `platform_delivery_state.py`, `platform_delivery_store.py`, `platform_delivery_preflight.py`, and associated state/store/preflight/API tests.
+- Integrated local SQLite schema initialization, immutable media SHA-256 binding, idempotent plan creation, bounded keyset pagination, state summary, single-session read, and startup reconciliation that invalidates a planned session if its job/output file is missing or its media digest changes.
+- Added Publishing workspace queue visibility and manual refresh. The UI can create a **local plan only** for the selected Review job, after a platform and destination ID are supplied. The API accepts only jobs in `최종컨펌 대기` with a real media file inside local `output/`.
+- The local delivery endpoints are not hosted tenant APIs. Hosted mode continues to reject non-`/api/hosted/*` application routes; no SQLite delivery data is exposed to hosted workspaces.
+- This integration is strictly plan/read-only state management. No provider credentials, network requests, uploads, publication, automatic retry, background delivery worker, or hosted Supabase delivery table/RLS was added. API/UI responses preserve `network_request_performed=false`, `upload_authorized=false`, and `publish_authorized=false`.
+- Detail and verified acceptance evidence: `docs/DELIVERY_SESSION_LOCAL_INTEGRATION.md`.
+
+### PR #12 OAuth follow-up — held out pending correction
+- PR #12 remains Draft/Open/Unmerged and is not merged or ported.
+- Its test expectations for forwarding OAuth callback state to the workspace do not match the branch's current `signup.html` implementation, which consumes the callback status locally and clears the query. Its proposed `localStorage` → `sessionStorage` change also alters browser-session lifetime and requires an explicit security/product decision.
+- Implement a complete OAuth callback handoff on PR #11 with regression tests before reconsidering this follow-up; do not blindly cherry-pick or merge its divergent branch.
+
+### Remaining external acceptance gates and user effort
+- Previously verified Windows/Docker/Ollama/NVENC, 30-output batch, and Google OAuth consent/refresh remain complete; do not ask the user to repeat them.
+- Still external/unverified: private YouTube test upload owner consent; TikTok app/creator approval and provider E2E; actual Windows host backup/restore against preserved data; hosted signed-in multi-user tenant/RLS E2E; Vercel deployment quota limitation.
+- No live Supabase migration, real account upload, public post, worker activation, paid upgrade, or Production deployment is authorized.
+- The user has no routine action to take. Request owner-controlled approval only when an actual external acceptance gate is reached.
+
+---
+
 ## Authoritative reconciliation — 2026-12-01 (KST, follow-up review)
 
 This newest section supersedes the earlier 2026-12-01 reconciliation below. Historical records remain for audit; do not repeat verified host/engine/OAuth/content-batch work without new regression evidence.
