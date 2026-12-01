@@ -20,8 +20,8 @@ This file is the active dependency-ordered execution queue for the remaining NEX
 
 ## Current verified baseline
 
-- Latest exact-head reconciliation at this point: `3ce16690fa86b493338b7fa523e4b868f5fa39ae`; all four required PR workflows passed (run IDs 46641725124, 46641725196, 46641725181, 46641725111). The final status-reconciliation commit will trigger another exact-head run.
-- PR #11 source HEAD at intake: `da41c9a02f49fcde2aa5e4881121e1cae5150802`.
+- Latest code/test HEAD `a185443451ab8ca82ae0e90a2a63b6b5e920273f` passed all four required workflows: NEXUS UI/runtime [46644452433](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452433), Shorts runtime [46644452434](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452434), isolated Supabase [46644452635](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452635), and Graphify Windows [46644452260](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452260). Later documentation-only commits are excluded by workflow path filters; exact latest-doc-head CI is not claimed.
+- Latest documentation HEAD at this update: `5c6591890d20ad3efb17f37d578a1a3c930affe0`; latest code/test HEAD: `a185443451ab8ca82ae0e90a2a63b6b5e920273f`.
 - Exact-HEAD Actions runs all succeeded:
   - NEXUS UI/runtime: [46631656231](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656231)
   - Shorts runtime: [46631656339](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656339)
