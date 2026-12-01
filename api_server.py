@@ -879,7 +879,8 @@ def hosted_workspace_job_events(
         items = []
         safe_detail_keys = {
             "stage", "attempt", "error_type", "progress", "percent",
-            "phase", "retry_after_seconds",
+            "phase", "retry_after_seconds", "qa_status",
+            "qa_passed_count", "qa_failed_count", "qa_error_codes",
         }
         for row in rows[:limit]:
             raw_details = row.get("details")
@@ -889,6 +890,16 @@ def hosted_workspace_job_events(
                     if key not in raw_details:
                         continue
                     value = raw_details[key]
+                    if key == "qa_error_codes":
+                        if isinstance(value, list):
+                            codes = [
+                                item[:40] for item in value[:20]
+                                if isinstance(item, str) and item
+                                and len(item) <= 40
+                                and all(char.isascii() and (char.isalnum() or char in "._-") for char in item)
+                            ]
+                            details[key] = codes
+                        continue
                     if isinstance(value, (str, int, float, bool)) or value is None:
                         if isinstance(value, str):
                             value = value[:120]
