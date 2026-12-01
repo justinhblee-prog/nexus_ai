@@ -34,6 +34,20 @@ class LeaseLostError(RuntimeError):
     pass
 
 
+def _safe_render_failure_code(exc):
+    """Expose deterministic QA codes without leaking arbitrary exception text."""
+    if not isinstance(exc, RenderQualityError):
+        return type(exc).__name__[:80]
+    raw = str(exc.args[0]) if exc.args else ""
+    codes = [part.strip() for part in raw.split(",")]
+    safe = [
+        code for code in codes
+        if code and len(code) <= 40
+        and all(char.isascii() and (char.isalnum() or char in "._-") for char in code)
+    ]
+    return ",".join(safe)[:80] if safe else "render_quality_failed"
+
+
 def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_seconds):
     interval = max(20, lease_seconds // 3)
     while not stop_event.wait(interval):
@@ -347,7 +361,7 @@ def process_one_job(
                     job_id,
                     lease_token,
                     False,
-                    error=type(exc).__name__,
+                    error=_safe_render_failure_code(exc),
                     max_attempts=max_attempts,
                 )
             except Exception as finish_exc:
