@@ -33,6 +33,10 @@ class ReviewRevisionMigrationTests(unittest.TestCase):
         self.assertIn("v_child.revision_of_job_id <> p_parent_job_id", self.sql)
         self.assertIn("'revision_idempotency_conflict'", self.sql)
 
+    def test_revision_replay_cannot_adopt_an_unrelated_normal_job(self):
+        self.assertIn("IF v_replay AND v_child.revision_of_job_id IS NULL THEN", self.sql)
+        self.assertIn("Never adopt an unrelated normal job", self.sql)
+
 
 if __name__ == "__main__":
     unittest.main()
