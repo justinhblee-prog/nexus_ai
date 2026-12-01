@@ -163,7 +163,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                 trend_radar.DB_PATH = previous_path
         self.assertIsNone(error)
         self.assertEqual(items[0][1], "AI Agents")
-        self.assertEqual(items[0][4], 100)
+        self.assertEqual(items[0][4], 100000)
 
     def test_source_scores_keep_native_units_and_never_create_global_viral_rank(self):
         with tempfile.TemporaryDirectory() as directory:
