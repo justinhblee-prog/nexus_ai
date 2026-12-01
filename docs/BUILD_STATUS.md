@@ -15,7 +15,9 @@ This section supersedes all older status snapshots below. Do not repeat any item
 - Real NVENC encode passed: H.264 1280×720, 30 fps, 3 seconds, 1,052,246 bytes.
 - Relevant NEXUS Docker containers were observed running/healthy.
 - These environment/inference/NVENC checks are complete. Do not ask the owner to repeat them.
-- The 30-output benchmark is separate and has not been evidenced as executed; a 30-output plan/dry-run is not a throughput benchmark.
+- **REAL 13+17 END-TO-END BATCH — VERIFIED COMPLETE on the owner's Windows machine (Engine PR #20):** the initial run was 27/30 with three failures; strict Ollama output validation, sentence normalization, bounded regeneration retries, and duplicate-script rechecks were added and regression-tested. The follow-up run completed **30 successful / 0 failed** in **397.609 seconds** (~271.6 outputs/hour). Report preserved at `output\\content-batch-30\\content-batch-report.json`. It used local Ollama (`qwen2.5-coder:7b`), TTS, render, and ffprobe QA; `--allow-cloud-tts` was explicitly used, so Edge TTS/gTTS transmitted script text to external TTS services. No provider upload, human approval, or public post occurred. Do not ask the owner to rerun this batch.
+- **SYNTHETIC FFMPEG/NVENC BENCHMARK — VERIFIED COMPLETE:** 30/30 synthetic clips passed in 14.275 seconds (~7,565.91 outputs/hour), selected encoder `h264_nvenc`. This measures FFmpeg encoding only and is not the full content batch. Do not ask the owner to rerun it.
+- The full content-batch runner and benchmark scripts are currently on Engine PR #20, not yet integrated into the canonical PR #11 branch. The Windows execution proves the separate engine track worked; it does not mean its scripts have already been ported into PR #11.
 
 ### Parallel PR tracks — keep separate until a deliberate integration plan
 - Engine PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20), HEAD `934d686c67f7ab95e2876a03769707136af69229`, Draft/Open/Unmerged. Dedicated [NEXUS Engine Validation #46585156529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46585156529) completed successfully. It is stacked on `feat/nexus-nvenc-ci-20261130`, not PR #11's integration base; GitHub reports the branches diverged. Do not merge it as-is or treat it as integrated into PR #11.
@@ -38,10 +40,10 @@ This section supersedes all older status snapshots below. Do not repeat any item
 
 ### Remaining acceptance gates (do not relabel as code-complete)
 1. Signed-in browser E2E of the hosted Supabase-authenticated workspace and its tenant-scoped APIs.
-2. Execute the actual 30-output local render benchmark and record p50/p95, failures, and output integrity.
-3. Execute a real Windows/OneDrive encrypted backup and isolated restore acceptance test.
-4. Execute a YouTube private test upload using the already-authenticated account; verify provider privacy status and video ID.
-5. Complete TikTok app approval, creator `video.upload` consent, verified media URL configuration, and provider E2E.
+2. Execute a real Windows/OneDrive encrypted backup and isolated restore acceptance test.
+3. Execute a YouTube private test upload using the already-authenticated account; verify provider privacy status and video ID.
+4. Complete TikTok app approval, creator `video.upload` consent, verified media URL configuration, and provider E2E.
+5. Integrate the validated Engine PR #20 batch-runner/QA improvements into the canonical PR #11 branch without overwriting hosted UI/API work; preserve the already completed Windows 30/30 evidence.
 6. Implement/verify deferred Instagram, Facebook, and LinkedIn adapters and external app approvals if they remain in product scope.
 7. Decide separately whether/when to apply the 16 pending live Supabase migrations.
 
