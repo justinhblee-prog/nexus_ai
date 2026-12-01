@@ -7,7 +7,7 @@
   - Supabase isolated migration validation [#46631656299](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656299): fresh isolated PostgreSQL migration replay, concurrent one-time PKCE consume/clear, two-user workspace RLS isolation, atomic tenant-scoped platform variant RPC/RLS, scheduled-upload due-time/cancellation/recovery, privileged admin ACL, DB lint, and isolated-stack shutdown all succeeded. No live Supabase database was modified.
   - Graphify Windows [#46631656470](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656470): Windows code-only graph build, integrity, and privacy-exclusion checks succeeded.
 - PR state independently rechecked after CI: **Draft / Open / Unmerged**; head SHA remains `da41c9a02f49fcde2aa5e4881121e1cae5150802`; base remains `integration/nexus-full-stack-20261127`.
-- The latest commits after the previously validated application/test head are documentation-only. This reconciliation updates status records; it does not change application code, migrations, or runtime behavior. Exact-head CI will rerun for these documentation commits; do not mark a newer documentation HEAD validated until those reruns finish.
+- The latest commits after the validated application/test head are documentation-only. Code/test head `a185443451ab8ca82ae0e90a2a63b6b5e920273f` passed all four required workflows: NEXUS UI/runtime [46644452433](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452433), Shorts runtime [46644452434](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452434), isolated Supabase [46644452635](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452635), and Graphify Windows [46644452260](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452260). Later commits `1892629`, `54aa2a9`, `ea204d1`, and this handover update are documentation-only and excluded by workflow path filters; no exact latest-doc-head CI is claimed.
 - External acceptance gates remain: Windows/OneDrive backup restore and ACL acceptance; signed-in hosted two-user API/RLS E2E; owner-authorized YouTube private test upload; TikTok app/creator approval and provider E2E; owner decision and backup/rollback window for pending live migrations and Auth password-protection settings; deferred Meta/LinkedIn adapters if retained in scope.
 - No live database mutation, worker activation, provider upload/public post, paid upgrade, Production deployment, merge, main-branch write, force-push, or history rewrite. No routine user action is required for CI or documentation reconciliation.
 
@@ -80,14 +80,14 @@ This section supersedes older snapshots below. Verified items must not be repeat
 - Real end-to-end 13-master + 17-platform-adaptation batch on the owner's Windows machine: first attempt 27/30, then fixes for strict Ollama output validation, sentence normalization, bounded regeneration retries, and duplicate-script checks; follow-up **30/30 successful, 0 failed, 397.609 seconds (~271.6 outputs/hour)**. Report: `output\\content-batch-30\\content-batch-report.json`.
 - This used local Ollama `qwen2.5-coder:7b`, TTS, rendering, and ffprobe QA with `--allow-cloud-tts`; Edge TTS/gTTS sent script text to external TTS services. No provider upload or public post occurred.
 - Separate synthetic FFmpeg/NVENC benchmark: **30/30 passed in 14.275 seconds**, selected `h264_nvenc` (~7,565.91 outputs/hour). This is encoder-only, not full content production.
-- The local batch runner, benchmark, script generation/quality, platform metadata, factuality evidence, enhanced video QA, safe subtitle layout, visual review, and tests are now ported into PR #11 and passed exact-head CI. Engine PR #20 remains open/draft with additional delivery-session/API/UI changes not ported; do not merge its divergent branch as-is. Do not ask for repeat runs.
+- The scoped PR #20 engine/rendering and local delivery-plan functionality is present in PR #11: batch runner/benchmark, script generation/quality, platform metadata, factuality evidence, enhanced video QA, safe subtitle layout, visual review, immutable delivery-plan store, bounded queue/list/summary APIs, and startup media-integrity reconciliation. The source and tests are present on PR #11 and its exact-code-head four-workflow CI passed. PR #20 remains a divergent Draft/Open branch; do not merge it wholesale. Its separate engine workflow references a missing Streamlit UI test whose expected strings are also absent from current `app.py`; do not port that stale workflow/test blindly. Do not ask for repeat runs.
 
 ### Remaining end-to-end acceptance
 - Signed-in two-user API/RLS isolation test through the hosted Preview (current live accounts/workspaces/connections/preferences exist; isolated CI RLS tests pass).
 - Real encrypted Windows/OneDrive backup and isolated restore.
 - YouTube private test upload with provider privacy verification.
 - TikTok app approval, creator `video.upload` consent, verified media URL and provider E2E.
-- Review whether Engine PR #20's remaining delivery-session/API/UI changes add required functionality beyond the engine pipeline now ported into PR #11.
+- PR #20 scoped delivery-session/API/UI functionality is already present in PR #11. Keep the divergent branch unmerged; only selectively review unique documentation/workflow artifacts after validating them against current code.
 - Deferred Instagram/Facebook/LinkedIn adapters and approvals if retained in scope.
 - Separate owner decision for the 16 pending live Supabase migrations.
 
@@ -95,6 +95,17 @@ This section supersedes older snapshots below. Verified items must not be repeat
 No live migration, worker activation, provider upload/public post, paid service, Production deployment, PR merge, main write, force-push, or history rewrite. Keep human approval before any external publication.
 
 ---
+
+
+## 2026-12-01 current reconciliation — engine delta and operational handover
+
+- Current authoritative repository remains `justinhblee-prog/nexus_ai`; PR #11 branch remains the sole integration track and Draft/Open/Unmerged.
+- The full PR #20 patch inventory contains 56 changed paths. On PR #11, the engine/rendering, content-batch, platform metadata, factuality, subtitle/media QA, local delivery-session store/API, queue visibility, startup reconciliation, and their relevant tests are present. The PR #20-specific `.github/workflows/engine-validation.yml` and several documentation/test artifacts are not all ported; the workflow references `tests/test_streamlit_upload_reconciliation_ui.py`, which is absent from PR #11, and its expected Streamlit UI strings are absent from current `app.py`. That branch-only workflow/test is therefore stale relative to current UI and must not be copied blindly.
+- `docs/LOCAL_BACKUP_RECOVERY.md` is the authoritative encrypted-backup procedure. It uses `scripts/nexus_backup.py`, AES-256-GCM/PBKDF2, verifies archive integrity, excludes `.env`, and restores only to a new destination. Real host restore/ACL proof remains a separate acceptance gate; no user machine was touched during this session.
+- Local setup/security configuration is documented in `docs/LOCAL_API_AUTH_SETUP.md`; service definitions and default ports must be read from `.env.example` and `docker-compose.yml`, with any local `.env` overrides kept private. Never copy secrets into GitHub or chat.
+- The existing 30/30 Windows content batch, local Ollama/NVENC tests, and Google OAuth refresh are already owner-verified. They were not repeated.
+- Current outstanding external acceptance gates remain: authenticated two-user hosted tenant isolation; isolated Windows/OneDrive restore and ACL proof; explicit private-only YouTube upload approval; TikTok app/creator `video.upload` approval and provider E2E; owner-authorized live migration/ACL/Auth-setting window with backup/rollback; Vercel Hobby quota for a fresh Preview. Meta/Instagram/Facebook/LinkedIn remain deferred pending scope and provider approval.
+- No user action is needed for further repository review, documentation, or CI. Only a true external authorization or a host-only acceptance step can require owner participation. Preserve all PRs Draft/Open/Unmerged; no main write, merge, force-push/rewrite, Production deployment, live DB mutation, worker activation, provider upload/publication, or paid service.
 
 ---
 
