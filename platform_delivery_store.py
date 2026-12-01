@@ -89,18 +89,22 @@ def get_delivery_session(connection: sqlite3.Connection, idempotency_key: str) -
     return json.loads(raw)
 
 
-def list_delivery_sessions(connection: sqlite3.Connection, *, state: str | None = None) -> list[dict]:
-    """Return persisted sessions in stable creation order, optionally filtered by state."""
+def list_delivery_sessions(connection: sqlite3.Connection, *, state: str | None = None,
+                           limit: int = 50) -> list[dict]:
+    """Return a bounded, stable list of persisted sessions, optionally filtered by state."""
     if state is not None and state not in STATES:
         raise ValueError("delivery_session_state_invalid")
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+        raise ValueError("delivery_session_limit_invalid")
     if state is None:
         rows = connection.execute(
-            "SELECT session_json FROM platform_delivery_sessions ORDER BY created_at, idempotency_key"
+            "SELECT session_json FROM platform_delivery_sessions ORDER BY created_at, idempotency_key LIMIT ?",
+            (limit,),
         ).fetchall()
     else:
         rows = connection.execute(
-            "SELECT session_json FROM platform_delivery_sessions WHERE state=? ORDER BY created_at, idempotency_key",
-            (state,),
+            "SELECT session_json FROM platform_delivery_sessions WHERE state=? ORDER BY created_at, idempotency_key LIMIT ?",
+            (state, limit),
         ).fetchall()
     return [
         json.loads(row["session_json"] if isinstance(row, sqlite3.Row) else row[0])
