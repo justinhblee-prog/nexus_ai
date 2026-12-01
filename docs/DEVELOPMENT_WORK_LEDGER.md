@@ -1,3 +1,46 @@
+## Authoritative reconciliation — 2026-12-01 (latest verified integration and recovery hardening)
+
+This section supersedes all earlier 2026-12-01 snapshots below. Preserve historical records for audit; do not repeat verified host, OAuth, content-batch, or application-test work without new regression evidence.
+
+### Canonical repository, PR, and exact-head verification
+- Canonical repository: `justinhblee-prog/nexus_ai`.
+- Integration PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
+- Latest PR HEAD verified: `4abeea34beda9c5565aec678a1d1e8ddfc7827a3`. Latest application/test changes are in `f31ce8330e0d7b4c10ae178c458c700cb672dcc8`; later commits in this exact tree are documentation/CLI-help-only.
+- All four required workflows completed **SUCCESS on exact PR HEAD `4abeea34...`**:
+  - [NEXUS UI and runtime validation #46614734388](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46614734388) — **793 tests ran, 2 skipped; suite OK**, browser interactions and desktop/mobile screenshot step passed, production runtime image built and real MP4 rendered/inspected.
+  - [Shorts runtime checks #46614734446](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46614734446) — Python checks and production render integration passed.
+  - [Supabase local migration validation #46614735636](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46614735636) — isolated empty-database migration replay, PKCE concurrency, two-user workspace RLS, platform-variant RLS, scheduled-upload lifecycle/recovery, privileged ACL, and schema/function lint passed.
+  - [Graphify Windows validation #46614734602](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46614734602) — success.
+- PR #11 remains **Draft / Open / Unmerged**. No main write, merge, force-push, history rewrite, Production deployment, paid upgrade, live DB mutation, worker activation, provider upload, or public post has been performed.
+
+### PR #20 delivery-session feature — focused forward-port completed
+- PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20) remains Draft/Open/Unmerged on a divergent engine base; do not merge it as-is.
+- Forward-ported provider-neutral local modules: `platform_delivery_state.py`, `platform_delivery_store.py`, `platform_delivery_preflight.py`, and state/store/preflight/API/UI regression tests.
+- Integrated local SQLite schema initialization, immutable media SHA-256 binding, idempotent plan creation, bounded keyset pagination, state summary, single-session read, and startup reconciliation that invalidates a planned session if its job/output file is missing or its media digest changes.
+- Added Publishing workspace queue visibility, manual refresh, and local plan creation for the selected Review job after platform and destination ID are supplied. Only jobs in `최종컨펌 대기` with a real file inside local `output/` are eligible.
+- Hosted mode continues to reject non-`/api/hosted/*` application routes. This local SQLite queue is not a hosted tenant API and does not expose local data to hosted workspaces.
+- No provider credentials, network requests, uploads, publication, automatic retry, background delivery worker, or hosted Supabase delivery table/RLS was added. The API/UI maintain `network_request_performed=false`, `upload_authorized=false`, and `publish_authorized=false`.
+- Implementation boundary and feature details: `docs/DELIVERY_SESSION_LOCAL_INTEGRATION.md`.
+
+### Local backup/restore security hardening
+- Reviewed `scripts/nexus_backup.py` and `docs/LOCAL_BACKUP_RECOVERY.md`. Existing AES-256-GCM/PBKDF2 encryption, authenticated archive validation, SQLite online snapshot, path confinement, symlink rejection, and non-overwriting restore behavior remain in place.
+- Hardened restore output permissions: POSIX restored files are set to 0600 and directories/root to 0700, preventing OAuth tokens, client secrets, and the SQLite database from inheriting world-readable defaults. On Windows, restored data inherits the destination parent directory's Windows ACL; the code does not claim to configure Windows ACLs.
+- Added POSIX permission assertions to `tests/test_nexus_backup.py`; the encrypted backup/restore round-trip test still passes. CLI help now accurately states that restore requires a new, non-existent destination.
+- This remains synthetic automated verification only. No real Windows host backup or restore was performed; preserve existing host data and tokens until a separately controlled restore review is authorized.
+
+### PR #12 OAuth follow-up — held out pending correction
+- PR #12 remains Draft/Open/Unmerged and is not merged or ported.
+- Its callback-forwarding test expectations do not match the branch's current `signup.html` implementation, which consumes the OAuth status locally and clears the query. Its proposed `localStorage` → `sessionStorage` change also alters browser-session lifetime and requires a deliberate security/product decision.
+- Implement and test the complete OAuth callback handoff on PR #11 before reconsidering PR #12; do not blindly cherry-pick or merge its divergent branch.
+
+### Remaining external acceptance gates and user effort
+- Previously verified Windows/Docker/Ollama/NVENC, 30-output batch, and Google OAuth consent/refresh remain complete; do not ask the user to repeat them.
+- Still external/unverified: private YouTube test upload owner consent; TikTok app/creator approval and provider E2E; actual Windows host backup/restore against preserved data; hosted signed-in multi-user tenant/RLS E2E; Vercel deployment build-rate quota.
+- No live Supabase migration, real account upload, public post, worker activation, paid upgrade, or Production deployment is authorized.
+- The user has no routine action to take. Request owner-controlled approval only when an actual external acceptance gate is reached.
+
+---
+
 ## Authoritative reconciliation — 2026-12-01 (latest PR #20 forward-port)
 
 This section supersedes the earlier 2026-12-01 status snapshots below. Preserve historical records for audit; do not repeat verified host, OAuth, content-batch, or application-test work without new regression evidence.
