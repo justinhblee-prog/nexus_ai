@@ -43,6 +43,17 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     finally:
         conn.close()
 
+    try:
+        import json
+        source_summary = json.loads(scan_row["source_summary_json"] or "{}") if scan_row else {}
+    except (TypeError, ValueError):
+        source_summary = {}
+    successful_sources = {
+        name for name, details in source_summary.items()
+        if isinstance(details, dict) and details.get("status") == "success"
+    }
+    observed_at = (scan_row["completed_at"] if scan_row else None)
+
     payload = []
     for row in rows:
         topic = str(row.get("topic") or "").strip()
@@ -67,18 +78,27 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     for batch in _chunks(payload):
         admin.upsert_public_trend_signals(batch)
 
+    observation_payload = [
+        {
+            "period_type": period_type,
+            "region": item["region"],
+            "topic": item["topic"],
+            "source_name": item["source_name"],
+            "source_url": item["source_url"],
+            "source_score": item["source_score"],
+            "source_score_label": item["source_score_label"],
+            "source_rank": item["rank_no"],
+            "observed_at": observed_at or item.get("created_at"),
+        }
+        for item in payload
+        if item["source_name"] in successful_sources and (observed_at or item.get("created_at"))
+    ]
+    for batch in _chunks(observation_payload):
+        admin.insert_public_trend_observations(batch)
+
     if scan_row:
-        try:
-            import json
-            source_summary = json.loads(scan_row["source_summary_json"] or "{}")
-        except (TypeError, ValueError):
-            source_summary = {}
         if scan_row["status"] in ("success", "partial") and scan_row["started_at"]:
-            successful_sources = sorted(
-                name for name, details in source_summary.items()
-                if isinstance(details, dict) and details.get("status") == "success"
-            )
-            for source_name in successful_sources:
+            for source_name in sorted(successful_sources):
                 admin.delete_stale_public_trend_signals(
                     period_type, source_name, scan_row["started_at"]
                 )
