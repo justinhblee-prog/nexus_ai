@@ -7,6 +7,7 @@ on:
       - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"
       - "feat/nexus-job-event-progress-20261201"
+      - "integration/nexus-parallel-stack-reconcile-20261202"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
