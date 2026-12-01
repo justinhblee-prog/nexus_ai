@@ -5,6 +5,7 @@ from platform_delivery_state import advance_delivery_session, new_delivery_sessi
 from platform_delivery_store import (
     DeliverySessionConflict,
     create_delivery_session,
+    count_delivery_sessions_by_state,
     get_delivery_session,
     initialize_delivery_session_schema,
     list_delivery_sessions,
@@ -62,6 +63,23 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "delivery_session_limit_invalid"):
             list_delivery_sessions(self.db, limit=101)
         self.assertEqual(len(list_delivery_sessions(self.db, limit=1)), 1)
+
+    def test_state_aggregate_returns_all_states_including_zero_counts(self):
+        create_delivery_session(self.db, self.session)
+        failed = advance_delivery_session(
+            new_delivery_session(
+                job_id="job-43", platform="TikTok", destination_id="creator-2",
+                media_sha256="d" * 64,
+            ),
+            "failed", evidence="local integrity check failed",
+            error_code="media_changed",
+        )
+        create_delivery_session(self.db, failed)
+        counts = count_delivery_sessions_by_state(self.db)
+        self.assertEqual(counts["planned"], 1)
+        self.assertEqual(counts["failed"], 1)
+        self.assertEqual(counts["published"], 0)
+        self.assertEqual(sum(counts.values()), 2)
 
     def test_duplicate_create_is_idempotent(self):
         first = create_delivery_session(self.db, self.session)
