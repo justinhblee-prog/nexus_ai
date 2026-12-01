@@ -8,7 +8,7 @@
 ## 2026-12-01 — 엔진 트랙 추가 검증 현황
 
 - 전용 엔진 PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20)은 Draft/Open/Unmerged 상태입니다.
-- 최신 확인 head: `46b301074c45e31b00051a1330b96f6f7817c188`; 전체 엔진 CI [Run 46548129413](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46548129413) SUCCESS.
+- 최신 확인 head: `d3d1ee408c885b0eb95d750b02a89ecc35c8b323`; 전체 엔진 CI [Run 46548316288](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46548316288) SUCCESS.
 - 기존 Windows 실환경 배치: 원본 13개 + 플랫폼 변형 17개, 30/30 성공, 397.609초. 해당 실행은 `--allow-cloud-tts`를 사용했으며 TTS 대본 텍스트가 외부 Edge TTS/gTTS 서비스로 전송됩니다. 공개 게시 및 플랫폼 업로드는 수행하지 않았습니다.
 - 추가 구현: 픽셀 기반 제목/자막 줄바꿈 및 안전영역, WCAG AA 자막 대비율 검사, 불변 미디어 QA 스냅샷, 초당 1프레임 밝기·장면 변화 진단, 문장별 사실성 evidence ledger, 기존 체크포인트 재개 시 미검증 ledger 자동 보완.
 - 사실성 검수 흐름 구현: Daily Radar 원문 발췌·출처 정보가 큐→로컬 Ollama 프롬프트→검수 화면까지 전달됩니다. 검수자는 각 문장에 출처를 연결하고 verified/unsupported/needs_review 결정, 이름, 시각, 메모를 저장할 수 있습니다. 모든 claim이 출처와 함께 verified 처리되기 전에는 YouTube Private 업로드 승인 API가 차단됩니다. 자동 사실 판정은 하지 않으며 실제 제작물의 검수 실행은 별도 운영 단계입니다.
