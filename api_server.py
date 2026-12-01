@@ -843,6 +843,69 @@ def hosted_workspace_jobs(
         _hosted_rest_error(exc)
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/events")
+def hosted_workspace_job_events(
+    workspace_id: str,
+    job_id: UUID,
+    request: Request,
+    limit: int = 50,
+    offset: int = 0,
+):
+    """Return tenant-scoped, credential-safe operational history for one job."""
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 100 or offset < 0:
+        raise HTTPException(status_code=422, detail="Invalid job event pagination")
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Job not found")
+        rows = client.select("shorts_job_events", {
+            "select": "event_id,event_type,details,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "order": "created_at.desc,event_id.desc",
+            "limit": str(limit + 1),
+            "offset": str(offset),
+        }) or []
+        has_more = len(rows) > limit
+        items = []
+        safe_detail_keys = {
+            "stage", "attempt", "error_type", "progress", "percent",
+            "phase", "retry_after_seconds",
+        }
+        for row in rows[:limit]:
+            raw_details = row.get("details")
+            details = {}
+            if isinstance(raw_details, dict):
+                for key in safe_detail_keys:
+                    value = raw_details.get(key)
+                    if isinstance(value, (str, int, float, bool)) or value is None:
+                        if isinstance(value, str):
+                            value = value[:120]
+                        details[key] = value
+            items.append({
+                "event_id": row.get("event_id"),
+                "event_type": str(row.get("event_type") or "unknown")[:100],
+                "details": details,
+                "created_at": row.get("created_at"),
+            })
+        return {
+            "items": items,
+            "has_more": has_more,
+            "next_offset": offset + len(items) if has_more else None,
+        }
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/topic-queue")
 def hosted_topic_queue_list(workspace_id: str, request: Request):
     _validate_workspace_id(workspace_id)
