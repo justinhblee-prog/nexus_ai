@@ -121,7 +121,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "market_summary": market_summary,
         "scope": "shared_public_signals",
         "period_type": period_type,
-        "available": bool(scans or items),
+        "available": bool(scans or all_items),
         "observations_available": bool(observations),
         "global_ranking_available": False,
         "growth_series_available": growth_available,
