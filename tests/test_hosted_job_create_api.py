@@ -127,6 +127,26 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertTrue(result["idempotent_replay"])
         client.rpc.assert_called_once()
 
+    def test_trend_endpoint_supports_weekly_market_read_model(self):
+        client = Mock()
+        client.select.side_effect = [[], []]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="owner"):
+            result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), period="weekly")
+        self.assertEqual(result["period_type"], "weekly")
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 0)
+        self.assertFalse(result["global_ranking_available"])
+        self.assertEqual(client.select.call_args_list[0].args[1]["period_type"], "eq.weekly")
+
+    def test_trend_endpoint_rejects_unsupported_period(self):
+        client = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="owner"):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), period="monthly")
+        self.assertEqual(raised.exception.status_code, 422)
+        client.select.assert_not_called()
+
     def test_reusing_key_for_different_payload_returns_conflict(self):
         client = Mock()
         client.rpc.return_value = {"error": "idempotency_conflict"}
