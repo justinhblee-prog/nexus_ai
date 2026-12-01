@@ -285,6 +285,12 @@ class ApiReviewGuardTests(unittest.TestCase):
             db.close()
         self.assertEqual(saved["factuality_review"], result["factuality_review"])
 
+    def test_per_claim_factuality_review_rejects_empty_decision_batch(self):
+        req = self.api.FactualityReviewReq(reviewer="Editor One", decisions=[])
+        with self.assertRaises(HTTPException) as caught:
+            self.api.review_factuality(1, req)
+        self.assertEqual(caught.exception.status_code, 400)
+
     def test_per_claim_factuality_review_rejects_unknown_source_and_non_review_stage(self):
         source = {
             "source_id": "review-source-2",
