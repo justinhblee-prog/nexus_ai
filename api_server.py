@@ -835,6 +835,16 @@ class UpdateJobReq(BaseModel):
 class RejectReq(BaseModel):
     note: str = ""
 
+class ClaimReviewDecision(BaseModel):
+    sentence_index: int
+    decision: str
+    source_ids: list[str] = []
+    note: str = ""
+
+class FactualityReviewReq(BaseModel):
+    reviewer: str
+    decisions: list[ClaimReviewDecision]
+
 class UploadReconciliationReq(BaseModel):
     outcome: str
     owner_confirmed: bool = False
@@ -1328,6 +1338,86 @@ def reconcile_upload(job_id: int, req: UploadReconciliationReq):
                 ("비공개 업로드 확인을 기록했습니다." if privacy == "private"
                  else "영상 생성은 기록했지만 비공개 상태가 확인되지 않아 추가 확인 상태를 유지합니다.")
             )}
+
+
+@app.post("/api/review/{job_id}/factuality")
+def review_factuality(job_id: int, req: FactualityReviewReq):
+    reviewer = (req.reviewer or "").strip()
+    if not reviewer or len(reviewer) > 200:
+        raise HTTPException(status_code=400, detail="검수자 이름은 1~200자여야 합니다.")
+    db = get_db()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        job = db.execute(
+            "SELECT stage, qa_json, source_context_json FROM pipeline_jobs WHERE id=?",
+            (job_id,),
+        ).fetchone()
+        if not job:
+            raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+        if job["stage"] != "최종컨펌 대기":
+            raise HTTPException(status_code=409, detail="최종 검수 대기 작업만 사실성 검수를 기록할 수 있습니다.")
+        try:
+            qa = json.loads(job["qa_json"] or "{}")
+            source_context = json.loads(job["source_context_json"] or "{}")
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=409, detail="검수 근거 데이터가 손상되었습니다.")
+        ledger = qa.get("factuality_review") or {}
+        claims = ledger.get("claims") or []
+        if not claims:
+            raise HTTPException(status_code=409, detail="검수할 대본 문장 ledger가 없습니다.")
+        source_records = {}
+        for claim in claims:
+            for source in claim.get("evidence_sources", []):
+                if isinstance(source, dict) and source.get("source_id"):
+                    source_records[source["source_id"]] = source
+        if isinstance(source_context, dict) and source_context.get("source_id"):
+            source_records[source_context["source_id"]] = source_context
+        decisions = {}
+        for item in req.decisions:
+            index = item.sentence_index
+            if index < 1 or index > len(claims) or str(index) in decisions:
+                raise HTTPException(status_code=400, detail="문장 번호가 잘못되었거나 중복되었습니다.")
+            if item.decision not in {"verified", "unsupported", "needs_review"}:
+                raise HTTPException(status_code=400, detail="허용되지 않은 사실성 검수 결정입니다.")
+            if len(item.note or "") > 1000:
+                raise HTTPException(status_code=400, detail="검수 메모는 1000자 이하여야 합니다.")
+            decisions[str(index)] = {
+                "decision": item.decision,
+                "reviewer": reviewer,
+                "reviewed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "note": item.note,
+            }
+        source_ids_by_claim = {}
+        for item in req.decisions:
+            source_ids_by_claim[str(item.sentence_index)] = item.source_ids
+        rebuilt = build_claim_evidence_ledger(
+            [item.get("claim_text", "") for item in claims],
+            sources=list(source_records.values()),
+            source_ids_by_claim=source_ids_by_claim,
+            reviewer_decisions=decisions,
+        )
+        qa["factuality_review"] = rebuilt
+        cur = db.execute(
+            "UPDATE pipeline_jobs SET qa_json=? WHERE id=? AND stage='최종컨펌 대기'",
+            (json.dumps(qa, ensure_ascii=False), job_id),
+        )
+        if cur.rowcount != 1:
+            raise HTTPException(status_code=409, detail="검수 상태가 변경되었습니다. 새로고침 후 다시 시도해 주세요.")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+    record_event(
+        "review.factuality_updated",
+        entity_type="pipeline_job",
+        entity_id=job_id,
+        payload={"reviewer": reviewer, "decisions_recorded": len(decisions),
+                 "verified_claims": rebuilt["verified_claim_count"],
+                 "claim_count": rebuilt["claim_count"]},
+    )
+    return {"ok": True, "factuality_review": rebuilt}
 
 
 @app.post("/api/reject/{job_id}")
