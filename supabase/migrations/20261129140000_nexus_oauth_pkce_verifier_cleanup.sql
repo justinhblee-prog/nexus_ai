@@ -2,6 +2,58 @@
 -- The RPC locks the state row, copies the verifier into a local variable,
 -- then clears the stored verifier before returning the one-time value.
 
+-- Opportunistically clear verifier material from expired/consumed rows whenever
+-- a new OAuth state is stored. This also covers rows that expire after this
+-- migration has run; the final migration UPDATE below handles legacy rows.
+CREATE OR REPLACE FUNCTION public.store_youtube_oauth_state(
+  p_state_hash text,
+  p_user_id uuid,
+  p_workspace_id text,
+  p_provider text,
+  p_redirect_uri text,
+  p_return_uri text,
+  p_code_verifier text,
+  p_expires_at timestamptz
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
+    RAISE EXCEPTION 'service_role required' USING ERRCODE = '42501';
+  END IF;
+  IF p_state_hash !~ '^[0-9a-f]{64}$'
+     OR p_provider <> 'youtube'
+     OR p_redirect_uri !~ '^https://'
+     OR p_return_uri !~ '^https://'
+     OR length(p_code_verifier) NOT BETWEEN 43 AND 128
+     OR p_expires_at <= now()
+     OR p_expires_at > now() + interval '10 minutes' THEN
+    RAISE EXCEPTION 'OAuth state payload is invalid' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE private.youtube_oauth_states
+  SET code_verifier = NULL
+  WHERE code_verifier IS NOT NULL
+    AND (consumed_at IS NOT NULL OR expires_at <= now());
+
+  INSERT INTO private.youtube_oauth_states (
+    state_hash, user_id, workspace_id, provider, redirect_uri,
+    return_uri, code_verifier, expires_at
+  )
+  VALUES (
+    p_state_hash, p_user_id, p_workspace_id, p_provider, p_redirect_uri,
+    p_return_uri, p_code_verifier, p_expires_at
+  )
+  ON CONFLICT (state_hash) DO NOTHING;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'OAuth state already exists' USING ERRCODE = '23505';
+  END IF;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.consume_youtube_oauth_state(p_state_hash text)
 RETURNS TABLE (
   user_id uuid,
