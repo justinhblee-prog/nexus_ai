@@ -24,7 +24,7 @@ This section supersedes all older status snapshots below. Do not repeat any item
 
 ### Vercel Preview — CURRENT CANONICAL PREVIEW VERIFIED
 - Linked Vercel project: `neural-network` (Hobby plan), connected to `justinhblee-prog/nexus_ai`.
-- Current PR #11 Preview deployment: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/), latest smoke-tested deployment `dpl_4GdmDjWjKoVpSBTfoUsW6ZBDFcxf`, state **READY**, source HEAD `e703dfa950973b579315e768cf1f24a3d0b546f1`. Subsequent PR commits in this reconciliation only update documentation.
+- Current PR #11 branch Preview: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/), state **READY** after the latest documentation-only update. The branch alias was smoke-tested after that deployment; application code remains unchanged from validated HEAD `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e`.
 - Live smoke checks on the stable branch alias: `/` returned 200 with NEXUS workspace HTML; `/signup` returned 200; `/api/hosted/auth-config` returned 200 with the active Supabase project URL and browser-safe publishable configuration.
 - Protected hosted endpoints `/api/hosted/session`, `/api/hosted/workspaces`, and a workspace overview request returned 401 without a bearer token, as expected. This verifies the auth gate, not a signed-in user's end-to-end workspace experience.
 - A separate stale Engine-track Preview from commit `d4a39c6...` returned 500 because that branch uses the legacy local FastAPI entrypoint. It is not the canonical PR #11 Preview and must not be used as the product preview.
