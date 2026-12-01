@@ -23,6 +23,8 @@ on:
       - "tests/test_script_templates.py"
       - "video_qa.py"
       - "tests/test_video_qa.py"
+      - "visual_review.py"
+      - "tests/test_visual_review.py"
       - "api_server.py"
       - "tests/test_api_review_guards.py"
       - "tests/test_topic_queue.py"
