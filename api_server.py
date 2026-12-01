@@ -1215,12 +1215,15 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 latest.setdefault(str(snapshot["channel_id"]), snapshot)
             if all(channel_id in latest for channel_id in channel_ids):
                 cached_channels = []
-                cached_totals = {key: 0.0 for key in (
-                    "views", "watch_minutes", "likes", "comments", "shares",
-                    "subscribers_gained", "subscribers_lost",
-                )}
+                cached_metric_values = {
+                    key: [] for key in (
+                        "views", "watch_minutes", "likes", "comments", "shares",
+                        "subscribers_gained", "subscribers_lost",
+                    )
+                }
                 cached_weighted_duration = 0.0
-                cached_views = 0.0
+                cached_views_for_duration = 0.0
+                cached_duration_complete = True
                 cached_subscribers = []
                 for channel in channel_rows:
                     snapshot = latest[str(channel["channel_id"])]
@@ -1228,13 +1231,17 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     if metric.get("provider_channel_id") != channel.get("provider_channel_id"):
                         cached_channels = []
                         break
-                    for key in cached_totals:
-                        cached_totals[key] += float(metric.get(key) or 0)
-                    views = float(metric.get("views") or 0)
-                    cached_views += views
-                    cached_weighted_duration += float(metric.get("average_view_duration_seconds") or 0) * views
-                    if metric.get("subscriber_count") is not None:
-                        cached_subscribers.append(int(metric["subscriber_count"]))
+                    for key in cached_metric_values:
+                        cached_metric_values[key].append(metric.get(key))
+                    views_value = metric.get("views")
+                    duration_value = metric.get("average_view_duration_seconds")
+                    if views_value is None or duration_value is None:
+                        cached_duration_complete = False
+                    else:
+                        views = float(views_value)
+                        cached_views_for_duration += views
+                        cached_weighted_duration += float(duration_value) * views
+                    cached_subscribers.append(metric.get("subscriber_count"))
                     cached_channels.append({
                         "channel_id": str(channel["channel_id"]),
                         "display_name": channel.get("display_name") or "YouTube",
@@ -1256,9 +1263,32 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     cached_period_start, cached_period_end = next(iter(cached_periods))
                     cached_period_start = cached_period_start or start_text
                     cached_period_end = cached_period_end or end_text
-                    engagement = (
-                        (cached_totals["likes"] + cached_totals["comments"] + cached_totals["shares"])
-                        / cached_views * 100 if cached_views else 0.0
+                    cached_totals = {
+                        key: (
+                            sum(float(value) for value in values)
+                            if values and all(value is not None for value in values)
+                            else None
+                        )
+                        for key, values in cached_metric_values.items()
+                    }
+                    engagement_inputs = (
+                        cached_totals["views"], cached_totals["likes"],
+                        cached_totals["comments"], cached_totals["shares"],
+                    )
+                    engagement = None
+                    if all(value is not None for value in engagement_inputs) and cached_totals["views"] > 0:
+                        engagement = (
+                            cached_totals["likes"] + cached_totals["comments"] + cached_totals["shares"]
+                        ) / cached_totals["views"] * 100
+                    subscriber_count = (
+                        sum(int(value) for value in cached_subscribers)
+                        if cached_subscribers and all(value is not None for value in cached_subscribers)
+                        else None
+                    )
+                    average_view_duration = (
+                        cached_weighted_duration / cached_views_for_duration
+                        if cached_duration_complete and cached_views_for_duration > 0
+                        else None
                     )
                     return {
                         "status": "connected",
@@ -1266,8 +1296,8 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                         "period_start": cached_period_start,
                         "period_end": cached_period_end,
                         **cached_totals,
-                        "average_view_duration_seconds": cached_weighted_duration / cached_views if cached_views else 0.0,
-                        "subscriber_count": sum(cached_subscribers) if cached_subscribers else None,
+                        "average_view_duration_seconds": average_view_duration,
+                        "subscriber_count": subscriber_count,
                         "engagement_rate": engagement,
                         "source": "YouTube Analytics API · saved snapshot",
                         "updated_at": max(item["fetched_at"] for item in latest.values()),
