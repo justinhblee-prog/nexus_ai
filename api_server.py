@@ -1176,10 +1176,10 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
         result = read_shared_trends(client, limit=100, period_type=period)
-    stored_items = result.get("items") or []
-    if (not stored_items or all(item.get("stale") for item in stored_items)) and os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
-        return trend_radar.fetch_public_trend_snapshot(period_type=period)
-    return result
+        stored_items = result.get("items") or []
+        if (not stored_items or all(item.get("stale") for item in stored_items)) and os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
+            return trend_radar.fetch_public_trend_snapshot(period_type=period)
+        return result
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
