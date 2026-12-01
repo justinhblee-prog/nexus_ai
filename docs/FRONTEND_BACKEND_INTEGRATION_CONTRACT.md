@@ -99,3 +99,13 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 - The worker reads settings server-side and passes them to the local renderer. Edge TTS is preferred; existing free Google TTS fallback remains. Scene prompts guide per-sentence procedural visuals; caption style controls font/contrast treatment.
 - Studio UI exposes title/script editor, reorderable scene sequence, voice profile/rate/pitch, caption style/language, and a signed private preview once render reaches review_pending. Human review remains mandatory.
 - No voice provider or caption locale is claimed beyond the supported Korean renderer. No public upload is triggered by Studio creation.
+
+
+## Ephemeral Creator Studio voice preview
+
+- `POST /api/hosted/workspaces/{workspace_id}/voice-preview`
+- Requires a valid Supabase bearer session and membership in the target workspace.
+- Request JSON: `text` (1–500 characters), `voice_profile` (`ko-KR-SunHiNeural`, `ko-KR-InJoonNeural`, or `ko-KR-HyunsuMultilingualNeural`), `voice_rate` (-20 to +30), and `voice_pitch` (-10 to +10).
+- Response JSON: `content_type: audio/mpeg`, `audio_base64`, and the selected `voice_profile`.
+- Audio is generated with Edge TTS in a temporary serverless file, returned to the authorized browser, and deleted in a `finally` block. It is not persisted to Supabase Storage or the job record.
+- This is a preview only; the final render still uses the voice and scene settings saved with the job. No paid API, public upload, or publication is triggered.

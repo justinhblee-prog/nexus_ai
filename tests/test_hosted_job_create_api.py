@@ -1,4 +1,6 @@
 import importlib
+import asyncio
+import base64
 import os
 import sys
 import types
@@ -155,6 +157,53 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_job(WORKSPACE_ID, self.request_body(), self.request())
         self.assertEqual(raised.exception.status_code, 409)
+
+    def test_voice_preview_generates_ephemeral_audio_for_workspace_member(self):
+        class FakeCommunicate:
+            def __init__(self, text, voice, rate, pitch):
+                self.args = (text, voice, rate, pitch)
+
+            async def save(self, path):
+                from pathlib import Path
+                Path(path).write_bytes(b"nexus-voice-preview" * 80)
+
+        fake_edge_tts = types.SimpleNamespace(Communicate=FakeCommunicate)
+        client = Mock()
+        body = self.api.HostedVoicePreviewReq(
+            text="NEXUS 음성 미리듣기 테스트",
+            voice_profile="ko-KR-InJoonNeural",
+            voice_rate=8,
+            voice_pitch=-2,
+        )
+        with patch.dict(sys.modules, {"edge_tts": fake_edge_tts}), \
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"):
+            result = asyncio.run(self.api.hosted_voice_preview(WORKSPACE_ID, body, self.request()))
+        self.assertEqual(result["content_type"], "audio/mpeg")
+        self.assertEqual(result["voice_profile"], "ko-KR-InJoonNeural")
+        self.assertEqual(len(base64.b64decode(result["audio_base64"])), len(b"nexus-voice-preview" * 80))
+        self.assertEqual(client.select.call_count, 0)
+
+    def test_voice_preview_rejects_non_member_before_generating_audio(self):
+        body = self.api.HostedVoicePreviewReq(text="NEXUS")
+        client = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", side_effect=HTTPException(status_code=404)):
+            with self.assertRaises(HTTPException) as raised:
+                asyncio.run(self.api.hosted_voice_preview(WORKSPACE_ID, body, self.request()))
+        self.assertEqual(raised.exception.status_code, 404)
+
+    def test_voice_preview_schema_bounds_text_voice_rate_and_pitch(self):
+        invalid = [
+            {"text": ""},
+            {"text": "x" * 501},
+            {"text": "NEXUS", "voice_profile": "unsupported-voice"},
+            {"text": "NEXUS", "voice_rate": 31},
+            {"text": "NEXUS", "voice_pitch": -11},
+        ]
+        for payload in invalid:
+            with self.subTest(payload=payload), self.assertRaises(ValidationError):
+                self.api.HostedVoicePreviewReq(**payload)
 
     def test_short_or_malformed_idempotency_keys_are_rejected_by_request_schema(self):
         for value in ("short", "bad key with spaces", "bad/key/value"):
