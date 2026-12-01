@@ -18,6 +18,8 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("market.signal_count", self.html)
         self.assertIn("market.source_count", self.html)
         self.assertIn("signal_count", self.html)
+        self.assertIn('id="trend-source-filter"', self.html)
+        self.assertIn("source===", self.html)
         self.assertIn("growth_signal_count", self.html)
         self.assertIn("function trendSparkline(item)", self.html)
         self.assertIn("b.closest('.item')?.querySelector", self.html)
