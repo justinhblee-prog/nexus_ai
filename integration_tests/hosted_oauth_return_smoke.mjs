@@ -538,7 +538,10 @@ try {
   }
   failAnalytics = true;
   await page.locator("#refresh-analytics").click();
-  await page.waitForFunction(() => document.querySelector("#analytics-status")?.textContent.includes("analytics unavailable"));
+  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("analytics unavailable"));
+  if (!(await page.locator("#analytics-status").innerText()).includes("Mocked Analytics is not connected.")) {
+    throw new Error("A failed Analytics refresh overwrote the last successful snapshot");
+  }
   if (await page.locator("#refresh-analytics").isDisabled()) {
     throw new Error("The Analytics refresh control remained disabled after a failed request");
   }
