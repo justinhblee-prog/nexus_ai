@@ -81,7 +81,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
         self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
         self.assertIn("themeNameFromStored", self.html)
-        self.assertIn("body:JSON.stringify({...settings,theme:themeStorageMap[settings.theme]||'navy'})", self.html)
+        self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertIn('theme:themeNameFromStored(result.settings.theme)', self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
 
