@@ -1,11 +1,11 @@
 import unittest
 
-from subtitle_layout import contrast_ratio, subtitle_box_geometry, wrap_subtitle_lines
+from subtitle_layout import contrast_ratio, subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
 
 
 class FakeDraw:
-    def textbbox(self, xy, text, font=None):
-        return (0, 0, len(text) * 10, 20)
+    def textbbox(self, xy, text, font=None, stroke_width=0):
+        return (xy[0], xy[1], xy[0] + len(text) * 10 + stroke_width * 2, xy[1] + 20 + stroke_width * 2)
 
 
 class SubtitleLayoutTests(unittest.TestCase):
@@ -33,6 +33,30 @@ class SubtitleLayoutTests(unittest.TestCase):
         for color in ((250, 204, 21), (56, 189, 248), (255, 255, 255)):
             with self.subTest(color=color):
                 self.assertGreaterEqual(contrast_ratio(color, (0, 0, 0)), 4.5)
+
+    def test_measures_actual_text_bounds_inside_safe_rectangle(self):
+        measured = validate_text_bounds(
+            FakeDraw(), "NEXUS", None, (100, 400), (64, 340, 1016, 1540),
+            "subtitle_outside_safe_area", stroke_width=6,
+        )
+        self.assertEqual(measured["left"], 100)
+        self.assertEqual(measured["top"], 400)
+        self.assertEqual(measured["width"], 62)
+        self.assertEqual(measured["height"], 32)
+
+    def test_rejects_text_that_overflows_horizontal_safe_rectangle(self):
+        with self.assertRaisesRegex(ValueError, "title_outside_safe_area"):
+            validate_text_bounds(
+                FakeDraw(), "TOO LONG", None, (900, 210), (88, 200, 968, 295),
+                "title_outside_safe_area",
+            )
+
+    def test_rejects_text_that_overflows_vertical_safe_rectangle(self):
+        with self.assertRaisesRegex(ValueError, "subtitle_outside_safe_area"):
+            validate_text_bounds(
+                FakeDraw(), "caption", None, (100, 1530), (64, 340, 1016, 1540),
+                "subtitle_outside_safe_area", stroke_width=6,
+            )
 
     def test_contrast_ratio_rejects_invalid_rgb_values(self):
         with self.assertRaisesRegex(ValueError, "rgb_color_must_contain_three_8bit_integers"):
