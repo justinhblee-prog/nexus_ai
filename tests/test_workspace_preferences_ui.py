@@ -108,6 +108,12 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("socialAccountsRequestId++;analyticsRefreshRequestId++;", self.html)
         self.assertIn("await loadSocialAccounts();await load()", self.html)
 
+    def test_tiktok_inbox_responses_are_discarded_after_workspace_switch(self):
+        self.assertIn("tiktokInboxRequestId=0", self.html)
+        self.assertIn("const requestId=++tiktokInboxRequestId,workspaceId=active.workspace_id", self.html)
+        self.assertGreaterEqual(self.html.count("requestId!==tiktokInboxRequestId||workspaceId!==active.workspace_id"), 2)
+        self.assertIn("analyticsRefreshRequestId++;tiktokInboxRequestId++;", self.html)
+
     def test_failed_refresh_preserves_last_successful_data_and_reports_freshness(self):
         self.assertIn("lastSuccessfulLoadAt=new Date()", self.html)
         self.assertIn("데이터가 유지됩니다.", self.html)
