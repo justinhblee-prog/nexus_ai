@@ -98,7 +98,7 @@ def list_delivery_sessions(connection: sqlite3.Connection, *, state: str | None 
         raise ValueError("delivery_session_limit_invalid")
     if state is None:
         rows = connection.execute(
-            "SELECT session_json FROM platform_delivery_sessions ORDER BY created_at, idempotency_key LIMIT ?",
+            "SELECT session_json FROM platform_delivery_sessions ORDER BY created_at DESC, idempotency_key DESC LIMIT ?",
             (limit,),
         ).fetchall()
     else:
