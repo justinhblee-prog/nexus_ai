@@ -139,13 +139,31 @@ class TrendRadarSmokeTests(unittest.TestCase):
             finally:
                 trend_radar.DB_PATH = previous_path
         self.assertEqual(len(items), 5)
-        self.assertEqual(len(health), 6)
+        self.assertEqual(len(health), 10)
         self.assertEqual(health["Google News JP"], ("failed", 0, 1))
         self.assertEqual(health["Google News KR"], ("success", 1, 0))
         self.assertEqual(health["Hacker News"], ("success", 1, 0))
         self.assertEqual(scan["status"], "partial")
-        self.assertEqual(scan["successful_sources"], 5)
+        self.assertEqual(scan["successful_sources"], 9)
         self.assertEqual(scan["failed_sources"], 1)
+
+    def test_google_trends_rss_traffic_is_preserved_as_native_source_metric(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous_path = trend_radar.DB_PATH
+            trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
+            try:
+                xml = b'''<rss xmlns:ht="https://trends.google.com/trending/rss"><channel><item><title>AI Agents</title><link>https://trends.google.com/trends/explore?q=AI</link><ht:approx_traffic>100K+</ht:approx_traffic></item></channel></rss>'''
+                class Response:
+                    content = xml
+                    def raise_for_status(self):
+                        return None
+                with patch.object(trend_radar.requests, "get", return_value=Response()):
+                    items, error = trend_radar._parse_rss_safe("US", "Google Trends US", "https://trends.google.com/trending/rss?geo=US")
+            finally:
+                trend_radar.DB_PATH = previous_path
+        self.assertIsNone(error)
+        self.assertEqual(items[0][1], "AI Agents")
+        self.assertEqual(items[0][4], 100)
 
     def test_source_scores_keep_native_units_and_never_create_global_viral_rank(self):
         with tempfile.TemporaryDirectory() as directory:
