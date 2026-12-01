@@ -98,3 +98,13 @@ jobs:
 
           "Graphify validation passed: nodes=$nodeCount edges=$edgeCount source_files=$(@($sources | Sort-Object -Unique).Count)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
           graphify god-nodes --top 5
+
+      - name: Publish sanitized Graphify visualization artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-graphify-visualization
+          path: |
+            graphify-out/graph.html
+            graphify-out/GRAPH_REPORT.md
+          if-no-files-found: error
+          retention-days: 7
