@@ -275,15 +275,15 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
     hn_succeeded = bool(hn_items) and hn_error is None
     source_summary["Hacker News"] = {
         "status": "success" if hn_succeeded else "failed",
-        "region": "US",
+        "region": "GLOBAL",
         "source_url": "https://news.ycombinator.com/",
         "item_count": len(hn_items),
         "error": None if hn_succeeded else (str(hn_error or "no_items")[:300]),
     }
     for rank, row in enumerate(hn_items, start=1):
-        region, topic, source_name, source_url, source_score = row
+        _region, topic, source_name, source_url, source_score = row
         items.append({
-            "region": region,
+            "region": "GLOBAL",
             "rank_no": rank,
             "source_rank": rank,
             "topic": topic,
