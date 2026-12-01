@@ -142,8 +142,8 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('document.getElementById("jobs").replaceChildren()', self.html)
         for tenant_node in ("trend-items", "workspace-members", "account-deletion-blockers"):
             self.assertIn('document.getElementById("' + tenant_node + '").replaceChildren()', self.html)
-        for metric_id in ("metric-channels", "metric-jobs", "metric-review", "metric-published"):
-            self.assertIn('document.getElementById("' + metric_id + '").textContent = "—"', self.html)
+        self.assertIn('for (const metricId of ["metric-channels", "metric-jobs", "metric-review", "metric-published"])', self.html)
+        self.assertIn('document.getElementById(metricId).textContent = "—"', self.html)
         self.assertIn('document.getElementById("deletion-password").value = ""', self.html)
         self.assertIn("requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken", self.html)
         self.assertIn("requestedToken !== activeAccessToken", self.html)
@@ -162,7 +162,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('supabase.auth.signInWithPassword', self.html)
         self.assertIn('DELETE MY ACCOUNT', self.html)
         self.assertIn('id="workspace-members-panel"', self.html)
-        self.assertIn('"/api/hosted/workspaces/" + encodeURIComponent(activeWorkspaceId) + "/members"', self.html)
+        self.assertIn('"/api/hosted/workspaces/" + encodeURIComponent(requestedWorkspaceId) + "/members"', self.html)
         self.assertIn('"/transfer-ownership"', self.html)
         self.assertIn('JSON.stringify({ role: "admin" })', self.html)
         self.assertIn("소유권을 이전했습니다.", self.html)
