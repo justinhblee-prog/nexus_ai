@@ -235,6 +235,18 @@ class SupabaseAdminRestClient:
             prefer="return=minimal",
         )
 
+    def insert_public_trend_observations(self, rows):
+        if not isinstance(rows, list) or not rows:
+            return []
+        if len(rows) > 100:
+            raise ValueError("Trend observation batches may contain at most 100 rows")
+        return self._call(
+            "POST", "public_trend_signal_observations",
+            params={"on_conflict": "period_type,region,source_name,topic,observed_at"},
+            payload=rows,
+            prefer="resolution=ignore-duplicates,return=minimal",
+        ) or []
+
     def upsert_public_trend_scan(self, payload):
         if not isinstance(payload, dict) or payload.get("period_type") not in ("daily", "weekly"):
             raise ValueError("Public trend scan payload is invalid")
