@@ -12,7 +12,7 @@ Hosted requests are already restricted by the API middleware to the `/api/hosted
 - `platform_delivery_store.py`: SQLite schema, idempotent immutable session identity, compare-and-swap state update, state-filtered keyset pagination, bounded page size (1–100), zero-filled summary counts.
 - `platform_delivery_preflight.py`: credential-free platform stage and evidence checklists for Instagram Reels, Facebook Reels, and LinkedIn. A complete checklist is not provider authorization.
 - `api_server.py`: schema creation during local app initialization; startup reconciliation invalidates planned sessions if the job or output media disappears or its SHA-256 changes; create/list/summary/read endpoints.
-- `index.html`: Publishing workspace panel showing local plan counts and the newest ten sessions with manual refresh. It can create a local plan only for the currently selected review job, with a platform and destination ID. The panel has no transition, upload, publish, or provider-call action.
+- `index.html`: Publishing workspace panel showing local plan counts and the newest ten sessions with manual refresh. It can create a local plan only for the currently selected review job, with a platform and destination ID. The panel has no state-transition, upload, publish, or provider-call action. Reading the queue uses GET requests; the explicit “로컬 전달 계획 생성” control uses POST only to create a local SQLite plan.
 
 ## Local API contract
 
@@ -21,7 +21,7 @@ Hosted requests are already restricted by the API middleware to the `/api/hosted
 - `GET /api/delivery-sessions/summary`: zero-filled state counts and total.
 - `GET /api/delivery-sessions/{idempotency_key}`: read one immutable session identity and current local state.
 
-Every API response explicitly reports `network_request_performed=false`, `upload_authorized=false`, and `publish_authorized=false` where applicable. The UI uses GET-only requests.
+Every delivery-session API response (create, list, summary, and single-session read) explicitly reports `network_request_performed=false`, `upload_authorized=false`, and `publish_authorized=false`. The queue reader and refresh use GET; the separate plan-creation control uses POST to the local API only and does not contact any provider or authorize upload/publication.
 
 ## Verification
 
