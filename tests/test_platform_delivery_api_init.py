@@ -94,6 +94,71 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
             finally:
                 os.chdir(previous_cwd)
 
+    def test_startup_reconciliation_preserves_valid_plan_and_invalidates_changed_media(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous_cwd = os.getcwd()
+            os.chdir(directory)
+            try:
+                os.makedirs("output", exist_ok=True)
+                media_paths = [
+                    os.path.join("output", "valid.mp4"),
+                    os.path.join("output", "changed.mp4"),
+                ]
+                for path in media_paths:
+                    with open(path, "wb") as media:
+                        media.write(b"original-video-bytes")
+                database_path = os.path.join(directory, "studio_data.db")
+
+                def connect_database():
+                    connection = sqlite3.connect(database_path, timeout=30)
+                    connection.row_factory = sqlite3.Row
+                    connection.execute("PRAGMA foreign_keys=ON")
+                    return connection
+
+                with patch.object(api_server, "get_db", side_effect=connect_database), \
+                     patch.object(api_server, "record_event"):
+                    api_server.init_app_db()
+                    db = connect_database()
+                    try:
+                        for index, path in enumerate(media_paths, start=1):
+                            db.execute(
+                                "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) "
+                                "VALUES (?,?,?,?,?,?)",
+                                ("Test Channel", f"Test {index}", "Script", path,
+                                 "최종컨펌 대기", "2026-12-01"),
+                            )
+                        db.commit()
+                    finally:
+                        db.close()
+
+                    valid = api_server.create_platform_delivery_session(
+                        api_server.DeliverySessionCreateReq(
+                            job_id=1, platform="YouTube Shorts", destination_id="test-channel"
+                        )
+                    )["session"]
+                    changed = api_server.create_platform_delivery_session(
+                        api_server.DeliverySessionCreateReq(
+                            job_id=2, platform="TikTok", destination_id="test-creator"
+                        )
+                    )["session"]
+                    with open(media_paths[1], "wb") as media:
+                        media.write(b"replaced-video-bytes")
+
+                    result = api_server.reconcile_pending_delivery_sessions()
+                    self.assertEqual(result, {"checked": 2, "invalidated": 1})
+                    valid_after = api_server.read_platform_delivery_session(
+                        valid["idempotency_key"]
+                    )["session"]
+                    changed_after = api_server.read_platform_delivery_session(
+                        changed["idempotency_key"]
+                    )["session"]
+                    self.assertEqual(valid_after["state"], "planned")
+                    self.assertEqual(changed_after["state"], "failed")
+                    self.assertEqual(changed_after["last_error_code"], "media_missing_or_changed")
+                    self.assertFalse(changed_after["retry_permitted"])
+            finally:
+                os.chdir(previous_cwd)
+
     def test_application_database_initialization_creates_delivery_session_schema(self):
         with tempfile.TemporaryDirectory() as directory:
             database_path = os.path.join(directory, "studio_data.db")
