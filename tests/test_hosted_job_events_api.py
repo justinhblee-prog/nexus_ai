@@ -141,6 +141,8 @@ class HostedJobEventsApiTests(unittest.TestCase):
         html = (Path(__file__).resolve().parents[1] / "workspace.html").read_text(encoding="utf-8")
         self.assertIn("data-job-events=", html)
         self.assertIn("data-job-events-list", html)
+        self.assertIn('<div data-job-events-list class="list"></div>', html)
+        self.assertNotIn("data-job-events-list'+esc(j.job_id)", html)
         self.assertIn("b.closest('.item-main')?.querySelector('[data-job-events-list]')", html)
         self.assertNotIn('id="job-events-', html)
         self.assertIn("'/events?limit=50&offset=0'", html)
