@@ -4,7 +4,7 @@ from fastapi import FastAPI, BackgroundTasks, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import video_maker, trend_radar, youtube_analytics, yt_uploader
 from audit_log import safe_record_event as record_event, list_events, get_ops_metrics
 from video_qa import validate_video
@@ -838,7 +838,7 @@ class RejectReq(BaseModel):
 class ClaimReviewDecision(BaseModel):
     sentence_index: int
     decision: str
-    source_ids: list[str] = []
+    source_ids: list[str] = Field(default_factory=list)
     note: str = ""
 
 class FactualityReviewReq(BaseModel):
@@ -1355,6 +1355,8 @@ def review_factuality(job_id: int, req: FactualityReviewReq):
     reviewer = (req.reviewer or "").strip()
     if not reviewer or len(reviewer) > 200:
         raise HTTPException(status_code=400, detail="검수자 이름은 1~200자여야 합니다.")
+    if not req.decisions:
+        raise HTTPException(status_code=400, detail="최소 한 개 이상의 문장 검수 결과가 필요합니다.")
     db = get_db()
     try:
         db.execute("BEGIN IMMEDIATE")
