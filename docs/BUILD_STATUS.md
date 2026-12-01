@@ -11,7 +11,8 @@
 - 최신 확인 코드 head: `cf0093413e459cc79b6464d6d5d3f6e047ec2554`; 전체 엔진 CI [Run 46555227164](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46555227164) SUCCESS on the exact SHA. PR은 Draft/Open/Unmerged 상태를 유지합니다.
 - 기존 Windows 실환경 배치: 원본 13개 + 플랫폼 변형 17개, 30/30 성공, 397.609초. 해당 실행은 `--allow-cloud-tts`를 사용했으며 TTS 대본 텍스트가 외부 Edge TTS/gTTS 서비스로 전송됩니다. 공개 게시 및 플랫폼 업로드는 수행하지 않았습니다.
 - 추가 구현: 픽셀 기반 제목/자막 줄바꿈 및 안전영역, WCAG AA 자막 대비율 검사, 불변 미디어 QA 스냅샷, 초당 1프레임 밝기·장면 변화 진단, 문장별 사실성 evidence ledger, 기존 체크포인트 재개 시 미검증 ledger 자동 보완.
-- 미디어 QA 확장: 1fps 휘도 표본의 p10/p50/p90 분포와 어두운/밝은 프레임 비율을 산출하고, 25% 이상 표본이 극단 노출 구간이면 검수 경고를 추가합니다. 이 진단은 advisory이며 자동 불합격 조건이 아닙니다. 새 변경분은 현재 PR head에서 CI 재검증 중입니다.
+- 미디어 QA 확장: 1fps 휘도 표본의 p10/p50/p90 분포와 어두운/밝은 프레임 비율을 산출하고, 25% 이상 표본이 극단 노출 구간이면 검수 경고를 추가합니다. 이 진단은 advisory이며 자동 불합격 조건이 아닙니다.
+- 사람 검수 지원: `visual_review.py`가 대표 프레임 9개(기본값)를 PNG contact sheet로 추출하고, 원본 SHA-256·샘플 시각·그리드 정보를 JSON manifest로 함께 기록합니다. 원본 변경 감지 시 실패하며, 자동 승인 기능은 아닙니다.
 - 사실성 검수 흐름 구현: Daily Radar 원문 발췌·출처 정보가 큐→로컬 Ollama 프롬프트→검수 화면까지 전달됩니다. 검수자는 각 문장에 출처를 연결하고 verified/unsupported/needs_review 결정, 이름, 시각, 메모를 저장할 수 있습니다. 모든 claim이 출처와 함께 verified 처리되기 전에는 YouTube Private 업로드 승인 API가 차단됩니다. 자동 사실 판정은 하지 않으며 실제 제작물의 검수 실행은 별도 운영 단계입니다.
 - Instagram/Facebook/LinkedIn 업로드 어댑터와 YouTube/TikTok 계정 수준 전달 E2E는 미완료입니다. 최신 코드의 Windows 실환경 재실행과 반복 배치 soak도 별도 검증이 필요합니다.
 
