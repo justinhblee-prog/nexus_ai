@@ -4,6 +4,8 @@ import os
 import sys
 import types
 import unittest
+import sqlite3
+import tempfile
 from starlette.requests import Request
 from starlette.responses import Response
 from unittest.mock import patch
@@ -26,9 +28,21 @@ class SignedSessionTests(unittest.TestCase):
         cls.module_patch.start()
         sys.modules.pop("api_server", None)
         cls.api = importlib.import_module("api_server")
+        cls.temp_dir = tempfile.TemporaryDirectory()
+        cls.db_path = os.path.join(cls.temp_dir.name, "sessions.sqlite3")
+        def connect():
+            db = sqlite3.connect(cls.db_path)
+            db.row_factory = sqlite3.Row
+            return db
+        cls.db_patch = patch.object(cls.api, "get_db", side_effect=connect)
+        cls.db_patch.start()
+        with connect() as db:
+            db.execute("CREATE TABLE revoked_sessions (nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, revoked_at INTEGER NOT NULL)")
 
     @classmethod
     def tearDownClass(cls):
+        cls.db_patch.stop()
+        cls.temp_dir.cleanup()
         cls.module_patch.stop()
         cls.env_patch.stop()
         sys.modules.pop("api_server", None)
@@ -82,17 +96,17 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(api_response.status_code, 204)
         self.assertEqual(output_response.status_code, 204)
 
-    def test_authentication_is_disabled_by_default_and_opt_in_fails_closed(self):
+    def test_authentication_is_required_by_default_and_fails_closed_without_configuration(self):
         async def next_response(_request):
             return Response(status_code=204)
         with patch.dict(os.environ, {}, clear=True):
             with patch.object(self.api, "API_PASSWORD", ""), patch.object(self.api, "SESSION_SECRET", ""):
                 response = asyncio.run(self.api.enforce_local_origin_and_session(self._request('/api/overview'), next_response))
-                self.assertEqual(response.status_code, 204)
-                self.assertFalse(self.api.auth_is_required())
+                self.assertEqual(response.status_code, 503)
+                self.assertTrue(self.api.auth_is_required())
                 status = self.api.session_status(self._request('/api/session/status'))
-                self.assertFalse(status["required"])
-                self.assertTrue(status["authenticated"])
+                self.assertTrue(status["required"])
+                self.assertFalse(status["authenticated"])
         with patch.dict(os.environ, {"NEXUS_AUTH_ENABLED": "true"}, clear=True):
             with patch.object(self.api, "API_PASSWORD", ""), patch.object(self.api, "SESSION_SECRET", ""):
                 response = asyncio.run(self.api.enforce_local_origin_and_session(self._request('/api/overview'), next_response))

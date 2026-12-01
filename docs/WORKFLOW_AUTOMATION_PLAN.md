@@ -1,7 +1,7 @@
 # NEXUS STUDIO PRO — 업무 워크플로우 및 단계별 자동화 계획
 
 - 문서 상태: **초안 / 구현 기준서**
-- 적용 브랜치: `fix/shorts-runtime-security-bootstrap`
+- 적용 범위: NEXUS STUDIO PRO 전체 운영·개발 흐름 (엔진 세부 구현은 PR #20 엔진 트랙 참조)
 - 목적: 현재 수동·반자동으로 연결된 업무를 명확한 단계와 상태로 정의하고, 검증 가능한 단위부터 자동화한다.
 - 운영 원칙: **자동 수집·분석·초안 제작은 자동화하되, 최종 승인과 외부 공개는 사람의 통제 아래 둔다.**
 - 이 문서는 목표 설계와 현재 구현 상태를 구분한다. 계획에 적힌 기능을 이미 구현된 것으로 간주하지 않는다.
@@ -18,6 +18,110 @@
 - Durable queue consumers can run as a bounded local worker pool (`NEXUS_QUEUE_WORKERS=1..4`); the legacy `topics.txt` importer is isolated in one bridge thread. Startup/configuration tests cover worker count bounds and thread registration. Multi-host/shared-network-filesystem execution remains unsupported and unverified.
 - Vercel Preview는 정적 UI 전용이며 FastAPI/SQLite 운영 백엔드와 연결되지 않습니다. Vercel 일일 배포 제한으로 최신 커밋 배포가 차단될 수 있습니다.
 - Google/YouTube OAuth, Private 업로드, YouTube Analytics 읽기 권한은 실계정 연결 및 Windows 호스트에서 검증해야 합니다. 성과 데이터는 권한 연결 전까지 계속 null/미수집으로 둡니다.
+## 2026-12-01 — 엔진 E2E 업무흐름 및 현재 검증 기준
+
+- 최신 엔진 코드 head `098c628dddce3ef9d2228f873d4ac4b537cc4bcb`의 GitHub Actions [Run 46557016029](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46557016029)이 정확한 SHA 기준 SUCCESS로 종료되었습니다. 전체 엔진 검증 job의 47개 단계가 성공했습니다.
+- 사실성 검수 저장은 유효한 서명 브라우저 세션을 요구하며, 감사 ledger에는 쿠키 원문이 아닌 HMAC 파생 세션 fingerprint와 `signed_session_cookie` 인증 방식이 기록됩니다. 이는 브라우저 세션 추적이며, 공유 비밀번호 기반 환경에서 개인별 사용자 신원을 보증하지 않습니다. 사용자별 계정/OAuth 연결은 후속 과제입니다.
+
+
+
+- 영상 QA 이후 사람 검수를 돕기 위해 `visual_review.py`가 대표 프레임 contact sheet와 원본 SHA-256 기반 manifest를 생성합니다. 이 자료는 프레임 구성·연속성·자막 가독성에 대한 사람의 확인을 지원할 뿐, 자동 품질 승인이나 업로드 승인을 대체하지 않습니다.
+
+- 미디어 QA는 구조적 ffprobe 검사와 별도로 1fps 표본의 평균·p10/p50/p90 휘도, 어두운/밝은 프레임 비율, 장면 변화 수를 기록합니다. 어두움·과다 노출 구간은 자동 불합격이 아닌 검수 경고이며, 실제 영상의 미적 품질·연속성·자막 가독성은 사람의 프레임 검토로 확정합니다.
+
+이 갱신은 기존 목표 설계를 현재 확인된 엔진 코드·테스트·실행 증거와 연결한다. 체크 표시만으로 실환경 완료를 주장하지 않으며, 각 단계는 아래 증거 수준을 함께 기록한다.
+
+### A. 콘텐츠 제작부터 전달까지 — 13개 원본 + 17개 플랫폼 파생물
+
+```mermaid
+flowchart TD
+    A[작업 생성 / 일정·레이더·수동 요청] --> B[주제 수집·출처 URL·요약 발췌·발행 시각]
+    B --> C[정규화·중복·근거 검사]
+    C -->|실패| X[격리·오류 기록·제한 재시도]
+    C -->|통과| D[13개 원본 주제·마스터 대본 + 원문 근거 컨텍스트]
+    D --> E[원본별 ID·버전·체크포인트·출처 연결]
+    E --> F[17개 플랫폼별 창작 변환]
+    F --> G[YouTube Shorts · TikTok · Instagram · Facebook · LinkedIn]
+    G --> H[픽셀 기반 제목·자막 줄바꿈 / 9:16 안전영역 / WCAG AA 대비율]
+    H --> I[TTS·영상 렌더링 / NVENC 자동선택·CPU 폴백]
+    I --> J[불변 파일 스냅샷·SHA-256]
+    J --> K[ffprobe 구조 QA]
+    K --> L[FFmpeg 신호 QA: 검은 화면·정지·무음·음량·밝기·장면 변화]
+    L --> M[대본 중복·반복·편집 진단]
+    M --> N{모든 필수 자동 검사 통과?}
+    N -->|아니오| R[실패 원인 분류·재시도·격리]
+    R --> F
+    N -->|예| O[문장별 claim 검수: 원문 출처 선택·검수자 결정]
+    O -->|미검증·근거 부족| P[보완·반려·해당 단계부터 재작업]
+    P --> F
+    O -->|모든 claim 검증| O2[저작권·브랜드·시각 품질 사람 검수]
+    O2 -->|반려| P
+    O2 -->|승인| Q{플랫폼 전달 권한·정책 확인}
+    Q -->|YouTube| U[사람 승인 후 Private 업로드]
+    Q -->|TikTok| T[소유자 시작 Creator Inbox·건별 동의]
+    Q -->|Instagram/Facebook/LinkedIn| V[어댑터 미구현: 수동 검토·전달 대기]
+    U --> W[외부 응답·영상 ID·비공개 상태 확인]
+    T --> W
+    V --> Z[수동 운영 상태 기록]
+    W --> Y[운영 로그·성과 데이터 수집]
+    Z --> Y
+    Y --> A
+```
+
+**자동화 게이트:** 기술 QA 통과는 사실성·저작권·편집 품질을 자동 보증하지 않는다. 사람 검수와 명시적 승인 전에는 업로드하지 않는다. 공개 게시와 자동 공개 전환은 이 흐름에 없다. 업로드 응답이 불확실하면 자동 재시도하지 않고 외부 상태 확인으로 격리한다.
+
+### B. 소프트웨어 개발부터 검증까지 — 변경 단위의 반복 가능한 흐름
+
+```mermaid
+flowchart TD
+    A[요구사항·현재 미완료 목록] --> B[작업 ID·완료 기준·위험 분석]
+    B --> C[병렬 트랙 분해·의존성 설정]
+    C --> D[전용 Draft 브랜치·기존 변경 보호]
+    D --> E[구현·문서·회귀 테스트]
+    E --> F[정적 검사·단위·계약 테스트]
+    F -->|실패| G[로그·원인 분석·최소 수정]
+    G --> E
+    F -->|통과| H[통합·보안·미디어 QA]
+    H -->|실패| G
+    H -->|통과| I[정확한 커밋 SHA에 CI 실행]
+    I -->|실패| G
+    I -->|통과| J[PR·검증 증거·잔여 위험 갱신]
+    J --> K{완료 조건 모두 충족?}
+    K -->|아니오| C
+    K -->|예| L[완료 보고·운영 인수인계]
+    L --> M[사람 승인 대기]
+    M --> N[별도 승인 이후에만 병합·배포]
+```
+
+- 가능한 개발 영역은 병렬 트랙으로 나누되 동일 파일 수정과 선행 의존성은 직렬화한다.
+- CI 결과는 실행된 정확한 commit SHA와 대조한다. 이전 SHA의 성공을 최신 head의 성공으로 간주하지 않는다.
+- 테스트가 통과해도 Windows/Ollama/GPU/실계정에서 직접 실행하지 않은 항목은 로컬 미검증으로 유지한다.
+- Draft/Open/Unmerged, no-main-write, no-production-deploy, no-force-push 정책을 유지한다.
+
+### C. 현재 반영된 엔진 변경과 검증 근거
+
+- 30개 실제 로컬 콘텐츠 배치: 13개 원본 + 17개 파생물, 성공 30 / 실패 0, 총 397.609초(약 271.6개/시간). 이 측정은 2026-11-30 Windows 실행 보고에 근거한다. 영상별 육안 검수·사실 검증·플랫폼 업로드는 포함하지 않는다.
+- 렌더링: NVENC 자동 선택 및 CPU 폴백, 제한 재시도, 중단 후 체크포인트 복구.
+- 자막: 폰트의 실제 픽셀 너비 기반 한글 줄바꿈, 긴 토큰 분할, 최대 6줄, 세로 안전영역 배치. 제목도 픽셀 너비 기준 한 줄 제한. 자막 팔레트는 검은 외곽선 대비 WCAG AA 4.5:1 이상을 렌더 시 검사한다.
+- 미디어 QA: H.264/AAC, 1080×1920, 길이·오디오·픽셀 포맷 검사, 불변 임시 스냅샷에서 검사, SHA-256 일치 확인. 검은 화면·정지 화면은 전체 디코딩 흐름을 검사하고, 평균 밝기와 장면 변화는 초당 1프레임으로 샘플링한다. 무음·음량·노출·장면 변화 지표는 편집 검토 신호이며 자동 탈락 규칙이 아니다.
+- 편집 진단: 훅·CTA·문장 길이·반복 문장 및 원본-파생 관계를 고려한 대본 간 문자 n-gram 중복 경고. Daily Radar 출처 컨텍스트는 영속 큐→로컬 Ollama 프롬프트→검수 작업까지 전달된다. 검수 화면에서 문장별 출처를 선택하고 검수자 이름(자기 기입)·결정·시각·메모를 저장하며, 모든 claim이 출처와 함께 명시적으로 verified 처리되어야 Private 업로드 승인 API가 통과한다. 검수자 이름은 현재 개별 계정 신원과 연동되지 않으며, 자동 사실 판정은 하지 않는다.
+- 전달 경계: YouTube는 사람 승인 후 Private만, TikTok은 소유자 시작 Creator Inbox 및 건별 동의, Instagram/Facebook/LinkedIn은 어댑터 미구현으로 수동 검토만 가능.
+- 최신 엔진 CI: PR #20 head `5a1fb565c3d576948c6c6115836f7077d156d930`, Actions Run [46548523635](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46548523635) SUCCESS. 문장별 출처 연결·검수 API/UI·미검증 claim 업로드 차단 테스트를 포함한다. PR은 Draft/Open/Unmerged 상태다.
+- 클라우드 TTS 주의: 위 로컬 배치 실행은 `--allow-cloud-tts`를 명시했다. Edge TTS/gTTS가 대본 텍스트를 외부 TTS 서비스에 전송하므로 완전한 오프라인 처리로 표현하지 않는다.
+
+### D. 완료 상태 판정
+
+| 게이트 | 현재 상태 | 완료 증거 / 남은 조건 |
+|---|---|---|
+| 엔진 코드·단위/계약 테스트 | PASS | PR #20 최신 SHA의 전체 CI |
+| 실제 30개 콘텐츠 생성·렌더·ffprobe | PASS (기존 로컬 실행) | 30/30 성공, 397.609초. 최신 코드의 새 로컬 재실행은 미수행 |
+| 자막 레이아웃·노출·대비율 진단 회귀 | PASS (CI) | 최신 CI의 subtitle/media QA 단계 |
+| 사실성·출처 검증 | CODE + CI PASS / 운영 검수 미완료 | Daily Radar 출처 전달, 문장별 출처 선택, 검수자 결정·메모 저장, 미검증 claim의 Private 업로드 차단까지 구현·CI 통과. 실제 제작물의 사람이 문장별로 검수한 운영 기록은 아직 없음. 검수자 이름은 입력값이며 개별 계정 신원 연동은 미구현 |
+| 영상 장면·자막 실제 가독성 평가 | NOT COMPLETE | 실제 산출물 프레임 샘플링·사람 검수 결과 |
+| Instagram/Facebook/LinkedIn 업로드 | NOT IMPLEMENTED | 공식 권한·앱 승인·제공자 E2E가 확보될 때까지 수동 |
+| YouTube/TikTok 계정 전달 E2E | NOT RUN | 별도 계정·운영자 승인 및 테스트 실행 필요 |
+| Windows 반복 배치·복구 soak | NOT COMPLETE | 연속 배치·재시작·복구·보관 검증 |
+
 ## 1. 운영 목표와 자동화 경계
 
 ### 1.1 목표

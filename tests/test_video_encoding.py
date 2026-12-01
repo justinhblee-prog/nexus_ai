@@ -1,4 +1,5 @@
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,10 +56,24 @@ class VideoEncodingTests(unittest.TestCase):
     def test_missing_ffmpeg_binary_falls_back_to_cpu(self):
         def missing(*args, **kwargs):
             raise FileNotFoundError("ffmpeg missing")
-        self.assertEqual(
-            select_video_encoder("auto", ffmpeg_binary="missing-ffmpeg", runner=missing),
-            "libx264",
-        )
+        with patch("video_encoding._resolve_ffmpeg_binary", return_value="missing-ffmpeg"):
+            self.assertEqual(
+                select_video_encoder("auto", runner=missing),
+                "libx264",
+            )
+
+    def test_uses_moviepy_bundled_ffmpeg_when_system_ffmpeg_is_not_on_path(self):
+        fake_ffmpeg = Mock(return_value="bundled-ffmpeg")
+        fake_module = SimpleNamespace(get_ffmpeg_exe=fake_ffmpeg)
+        with (
+            patch("video_encoding.shutil.which", return_value=None),
+            patch.dict(sys.modules, {"imageio_ffmpeg": fake_module}),
+        ):
+            result = select_video_encoder(
+                "auto", runner=runner_for(" V..... h264_nvenc NVIDIA NVENC encoder")
+            )
+        self.assertEqual(result, "h264_nvenc")
+        fake_ffmpeg.assert_called_once_with()
 
 
 if __name__ == "__main__":

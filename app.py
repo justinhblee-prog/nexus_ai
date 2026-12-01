@@ -1,10 +1,9 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-import sqlite3, os
+import sqlite3, os, json
 from streamlit_auth import auth_enabled, is_auth_configured, verify_streamlit_password
 from audit_log import safe_record_event as record_event
-from review_workflow import claim_upload, upload_result_stage
 from datetime import datetime, timedelta
 import yt_uploader
 
@@ -32,7 +31,7 @@ if auth_enabled():
         st.stop()
 
 # Reuse the FastAPI-owned durable queue; do not render inside Streamlit callbacks.
-from api_server import enqueue_topic, init_app_db
+from api_server import enqueue_topic, init_app_db, approve_job, reconcile_upload, UploadReconciliationReq
 init_app_db()
 
 st.markdown("""
@@ -288,6 +287,25 @@ with t3:
         with w_mid:
             with st.container(border=True):
                 st.markdown(f"#### ✍️ 메타데이터 & 대본 검수 (`{ch_n}`)")
+                try:
+                    qa_evidence = json.loads(jb.get("qa_json") or "{}")
+                except (TypeError, ValueError):
+                    qa_evidence = {}
+                if qa_evidence:
+                    qa_errors = qa_evidence.get("errors") or []
+                    qa_warnings = qa_evidence.get("warnings") or []
+                    if qa_errors:
+                        st.error("필수 미디어 QA 실패: " + ", ".join(qa_errors))
+                    else:
+                        st.success("필수 미디어 QA 통과")
+                    if qa_warnings:
+                        st.warning("영상·음성 신호 확인 필요: " + ", ".join(qa_warnings))
+                    signal_metrics = (qa_evidence.get("signal_analysis") or {}).get("metrics") or {}
+                    if signal_metrics:
+                        st.caption("FFmpeg 신호 분석 (자동 판정이 아닌 검수 참고 지표)")
+                        st.json(signal_metrics, expanded=False)
+                else:
+                    st.info("저장된 미디어 QA 증거가 없습니다. 업로드 직전 필수 QA는 다시 실행됩니다.")
                 et = st.text_input("유튜브 업로드 제목", value=jb["title"])
                 edited_script = st.text_area("전체 내레이션 대본 확인", value=jb["script"], height=320)
                 if st.button("💾 검수 내용 저장", use_container_width=True):
@@ -350,37 +368,62 @@ with t3:
                     else:
                         st.caption("🟢 YouTube Analytics 읽기 전용 권한 연결됨")
                     if jb["stage"] == "업로드 상태 확인 필요":
-                        st.warning("YouTube 업로드는 생성됐지만 Private 상태를 확인하지 못했습니다. 중복 업로드를 막기 위해 재시도를 차단했습니다.")
+                        st.warning("YouTube 업로드 요청 결과가 불확실합니다. YouTube Studio에서 생성 여부와 공개 범위를 직접 확인하기 전에는 재시도하지 마세요. 중복 업로드 방지를 위해 자동 재시도는 차단되어 있습니다.")
+                        st.link_button("YouTube Studio에서 업로드 확인", "https://studio.youtube.com", use_container_width=True)
+                        with st.expander("확인 결과 안전하게 기록하기"):
+                            st.caption("YouTube Studio에서 해당 채널의 콘텐츠 목록을 직접 확인한 뒤에만 기록하세요. 이 기능은 업로드를 실행하지 않습니다.")
+                            with st.form(f"upload-reconcile-{int(jb['id'])}"):
+                                reconciliation_outcome = st.selectbox(
+                                    "확인 결과", ["미생성 확인", "영상 생성 확인"],
+                                    key=f"upload-reconcile-outcome-{int(jb['id'])}",
+                                )
+                                reconciliation_video_id = ""
+                                reconciliation_privacy = "unknown"
+                                if reconciliation_outcome == "영상 생성 확인":
+                                    reconciliation_video_id = st.text_input(
+                                        "YouTube 영상 ID", key=f"upload-reconcile-id-{int(jb['id'])}",
+                                    ).strip()
+                                    reconciliation_privacy = st.selectbox(
+                                        "YouTube Studio에 표시된 공개 범위",
+                                        ["private", "public", "unlisted", "unknown"],
+                                        format_func=lambda value: {
+                                            "private": "비공개", "public": "공개",
+                                            "unlisted": "일부 공개", "unknown": "확인 불가",
+                                        }[value],
+                                        key=f"upload-reconcile-privacy-{int(jb['id'])}",
+                                    )
+                                owner_confirmed = st.checkbox(
+                                    "YouTube Studio에서 해당 영상과 공개 범위를 직접 확인했습니다.",
+                                    key=f"upload-reconcile-confirm-{int(jb['id'])}",
+                                )
+                                reconcile_submitted = st.form_submit_button(
+                                    "확인 결과 기록", use_container_width=True,
+                                )
+                            if reconcile_submitted:
+                                request = UploadReconciliationReq(
+                                    outcome="not_created" if reconciliation_outcome == "미생성 확인" else "created",
+                                    owner_confirmed=owner_confirmed,
+                                    video_id=reconciliation_video_id or None,
+                                    privacy_status=reconciliation_privacy,
+                                )
+                                try:
+                                    result = reconcile_upload(int(jb["id"]), request)
+                                    st.success(result.get("msg", "확인 결과가 기록되었습니다."))
+                                    st.rerun()
+                                except Exception as exc:
+                                    st.error(f"확인 결과를 기록하지 못했습니다: {exc}")
                     if st.button("✅ 최종 컨펌 승인 및 유튜브 비공개 업로드", type="primary", use_container_width=True,
                                  disabled=jb["stage"] != "최종컨펌 대기"):
                         if c1:
-                            output_root = os.path.realpath("output")
-                            video_path = os.path.realpath(jb["video_path"])
-                            if os.path.commonpath([output_root, video_path]) != output_root or not os.path.isfile(video_path):
-                                st.error("output 폴더 안의 실제 영상 파일만 업로드할 수 있습니다.")
-                                st.stop()
-                            if not claim_upload(conn, int(jb["id"])):
-                                st.error("다른 요청에서 이미 검수 또는 업로드를 처리하고 있습니다.")
-                                st.rerun()
-                            conn.commit()
-                            record_event("review.approved", entity_type="pipeline_job", entity_id=int(jb["id"]),
-                                         payload={"channel": ch_n, "approval_source": "streamlit"})
-                            with st.spinner("YouTube Studio로 영상 전송 중..."):
-                                ok, msg = yt_uploader.upload_to_youtube(ch_n, jb["video_path"], et, jb["script"])
-                            privacy_unverified = msg.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:") or msg.startswith("UPLOAD_RESULT_UNCERTAIN:")
-                            event_type = "upload.completed" if ok else ("upload.privacy_unverified" if privacy_unverified else "upload.failed")
-                            record_event(event_type, entity_type="pipeline_job", entity_id=int(jb["id"]),
-                                         payload={"channel": ch_n, "privacy_status": "private" if ok else "unverified"})
-                            conn.execute("UPDATE pipeline_jobs SET title=?, stage=? WHERE id=?",
-                                         (et, upload_result_stage(ok, privacy_unverified), int(jb["id"])))
-                            conn.commit()
-                            if ok:
-                                st.success(msg)
+                            result = approve_job(int(jb["id"]))
+                            if result.get("ok"):
+                                st.success(result.get("msg", "비공개 업로드가 완료되었습니다."))
                                 st.balloons()
-                            elif privacy_unverified:
-                                st.error("업로드 결과 또는 Private 상태를 확인하지 못했습니다. 중복 업로드를 방지하기 위해 재시도를 차단했습니다.")
+                            elif result.get("privacy_status") == "unknown":
+                                st.error("업로드 결과를 확인할 수 없습니다. 중복 업로드 방지를 위해 상태 확인 대기열로 이동했습니다.")
                             else:
-                                st.error(f"업로드 실패: {msg}")
+                                st.error(f"업로드 실패: {result.get('msg', '원인을 확인할 수 없습니다.')}")
+                            st.rerun()
         reject_note = st.text_input("반려 사유 (선택)", max_chars=2000, key=f"reject-note-{int(jb['id'])}")
         if st.button("↩ 반려 및 수정 요청", use_container_width=True,
                      disabled=jb["stage"] != "최종컨펌 대기"):

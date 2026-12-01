@@ -114,6 +114,38 @@ class NexusUiContractTests(unittest.TestCase):
         self.assertIn('id=\'nexus-analytics-refresh\'', self.html)
         self.assertIn("수익은 확인된 provider 데이터만 표시합니다.", self.script)
 
+    def test_review_panel_displays_source_excerpt_and_unverified_claims_as_text(self):
+        html = self.script
+        self.assertIn("원문 출처 및 근거 발췌", html)
+        self.assertIn('excerpt.textContent = String(source.excerpt', html)
+        self.assertIn('line.textContent = "문장 "', html)
+        self.assertIn('parsedUrl.protocol === "https:"', html)
+        self.assertIn('link.rel = "noopener noreferrer"', html)
+        self.assertIn("자동 분석은 사실을 확정하지 않습니다", html)
+
+    def test_review_panel_has_per_claim_decision_source_and_reviewer_controls(self):
+        self.assertIn("data-claim-decision", self.script)
+        self.assertIn("data-claim-source", self.script)
+        self.assertIn("data-claim-note", self.script)
+        self.assertIn("factuality-reviewer", self.script)
+        self.assertIn("검수자 인증 세션이 필요하거나 만료되었습니다", self.script)
+        self.assertIn("saveFactualityReview", self.script)
+        self.assertIn('/api/review/" + activeJobId + "/factuality"', self.script)
+        self.assertIn("문장별 사실성 검수 저장", self.script)
+
+    def test_review_workspace_displays_persisted_media_qa_evidence_safely(self):
+        self.assertIn('id="review-qa-panel"', self.html)
+        self.assertIn("function renderReviewQa(jb)", self.script)
+        self.assertIn("JSON.parse(jb.qa_json || \"{}\")", self.script)
+        self.assertIn("prolonged_black_frames_detected", self.script)
+        self.assertIn("prolonged_frozen_frames_detected", self.script)
+        self.assertIn("prolonged_audio_silence_detected", self.script)
+        self.assertIn("audio_mean_volume_too_low", self.script)
+        self.assertIn("audio_peak_clipping_risk", self.script)
+        self.assertIn("media_signal_analysis_skipped_structural_qa_failed", self.script)
+        self.assertIn('item.textContent = "검수 권고: "', self.script)
+        self.assertIn("renderReviewQa(jb);", self.script)
+
     def test_review_edits_trigger_regeneration_and_disable_approval_until_ready(self):
         self.assertIn('["최종컨펌 대기", "반려(수정 필요)", "재제작 실패"]', self.script)
         self.assertIn("수정 후 재제작", self.html)
@@ -151,6 +183,19 @@ class NexusUiContractTests(unittest.TestCase):
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.script)
+
+    def test_streamlit_uncertain_upload_warning_does_not_assume_provider_created_video(self):
+        app_source = Path("app.py").read_text(encoding="utf-8")
+        self.assertIn("업로드 요청 결과가 불확실합니다.", app_source)
+        self.assertIn("YouTube Studio에서 생성 여부와 공개 범위를 직접 확인", app_source)
+        self.assertNotIn("업로드는 생성됐지만 Private 상태를 확인하지 못했습니다", app_source)
+
+    def test_streamlit_approval_delegates_to_shared_verified_upload_guard(self):
+        app_source = Path("app.py").read_text(encoding="utf-8")
+        self.assertIn("from api_server import enqueue_topic, init_app_db, approve_job", app_source)
+        self.assertIn("result = approve_job(int(jb[\"id\"]))", app_source)
+        self.assertNotIn("yt_uploader.upload_to_youtube(", app_source)
+        self.assertNotIn("claim_upload(conn", app_source)
 
     def test_youtube_upload_requires_an_explicit_confirmation_click(self):
         self.assertIn('confirm("선택한 영상을 YouTube에 비공개로 업로드하도록 승인하시겠습니까?")', self.script)

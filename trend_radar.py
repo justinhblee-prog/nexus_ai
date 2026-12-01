@@ -1,5 +1,7 @@
 import os
 import json
+import re
+import html
 import sqlite3
 import requests
 import xml.etree.ElementTree as ET
@@ -28,7 +30,7 @@ def init_radar_db():
         rank_no INTEGER, source_rank INTEGER, is_global_top10 INTEGER, topic TEXT, matched_channel TEXT,
         source_name TEXT, source_url TEXT, source_score INTEGER, source_score_label TEXT,
         est_views INTEGER, avg_cat_views INTEGER, growth_pct INTEGER, viral_score INTEGER,
-        ai_reason TEXT, created_at TEXT
+        ai_reason TEXT, created_at TEXT, source_excerpt TEXT, published_at TEXT
     )""")
     conn.execute("""CREATE TABLE IF NOT EXISTS auto_produced_topics (
         topic TEXT PRIMARY KEY, created_at TEXT
@@ -50,6 +52,8 @@ def init_radar_db():
         ("source_rank", "INTEGER"),
         ("source_score", "INTEGER"),
         ("source_score_label", "TEXT"),
+        ("source_excerpt", "TEXT"),
+        ("published_at", "TEXT"),
     ):
         if column not in recommendation_columns:
             conn.execute(f"ALTER TABLE trend_recommendations ADD COLUMN {column} {definition}")
@@ -87,14 +91,23 @@ def _parse_rss_safe(geo, label, url):
                 continue
             title = ""
             link = ""
+            excerpt = ""
+            published_at = None
             for child in list(entry):
                 name = _local_name(child.tag)
+                value = "".join(child.itertext()).strip()
                 if name == "title" and not title:
-                    title = "".join(child.itertext()).strip()
+                    title = value
                 elif name == "link" and not link:
-                    link = (child.attrib.get("href") or "".join(child.itertext())).strip()
+                    link = (child.attrib.get("href") or value).strip()
+                elif name in {"description", "summary", "encoded", "content"} and not excerpt:
+                    excerpt = value
+                elif name in {"pubdate", "published", "updated"} and not published_at:
+                    published_at = value[:128] or None
+            excerpt = html.unescape(re.sub(r"<[^>]+>", " ", excerpt))
+            excerpt = re.sub(r"\s+", " ", excerpt).strip()[:4000]
             if title and link.startswith("http"):
-                items.append((geo, title, label, link, None))
+                items.append((geo, title, label, link, None, excerpt, published_at))
             if len(items) >= 12:
                 break
     except (requests.RequestException, ET.ParseError, ValueError) as exc:
@@ -218,7 +231,9 @@ def scan_global_trends(period_type="daily"):
             if source_error is not None or not items:
                 continue
             for source_rank, item in enumerate(items, start=1):
-                _, topic, _source, url, source_score = item
+                _, topic, _source, url, source_score, *extra = item
+                source_excerpt = extra[0] if extra and isinstance(extra[0], str) else ""
+                published_at = extra[1] if len(extra) > 1 and isinstance(extra[1], str) else None
                 dedupe_key = (geo, topic.casefold())
                 if dedupe_key in seen:
                     continue
@@ -235,6 +250,8 @@ def scan_global_trends(period_type="daily"):
                     "source_url": url or source_url,
                     "source_score": source_score,
                     "source_score_label": "Hacker News points" if source_score is not None else None,
+                    "source_excerpt": source_excerpt[:4000],
+                    "published_at": published_at,
                     "est_views": None,
                     "avg_cat_views": None,
                     "growth_pct": None,
@@ -278,13 +295,15 @@ def scan_global_trends(period_type="daily"):
                         """INSERT INTO trend_recommendations
                         (period_type, region, rank_no, source_rank, is_global_top10, topic,
                          matched_channel, source_name, source_url, source_score, source_score_label,
-                         est_views, avg_cat_views, growth_pct, viral_score, ai_reason, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                         est_views, avg_cat_views, growth_pct, viral_score, ai_reason, created_at,
+                         source_excerpt, published_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                         (period_type, item["region"], item["rank_no"], item["source_rank"],
                          item["is_global_top10"], item["topic"], item["matched_channel"],
                          item["source_name"], item["source_url"], item["source_score"],
                          item["source_score_label"], item["est_views"], item["avg_cat_views"],
-                         item["growth_pct"], item["viral_score"], reason, now),
+                         item["growth_pct"], item["viral_score"], reason, now,
+                         item["source_excerpt"], item["published_at"]),
                     )
 
             status = "success" if failed_sources == 0 and all_items else (

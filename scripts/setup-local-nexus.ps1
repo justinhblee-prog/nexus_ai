@@ -27,7 +27,8 @@ foreach ($Line in $Lines) {
     }
 }
 
-if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or [string]::IsNullOrWhiteSpace($Values["NEXUS_API_PASSWORD"])) {
+$PasswordIsPlaceholder = $Values.ContainsKey("NEXUS_API_PASSWORD") -and $Values["NEXUS_API_PASSWORD"].StartsWith("replace-with-", [StringComparison]::OrdinalIgnoreCase)
+if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or [string]::IsNullOrWhiteSpace($Values["NEXUS_API_PASSWORD"]) -or $PasswordIsPlaceholder) {
     Write-Host "FastAPI/Streamlit 공통 운영자 비밀번호를 설정합니다. 값은 화면에 표시되지 않습니다."
     $SecurePassword = Read-Host "운영자 비밀번호 (12자 이상, 영문/숫자/._~- 권장)" -AsSecureString
     $PasswordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($SecurePassword)
@@ -40,16 +41,28 @@ if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or [string]::IsNullOrWhiteSp
     if ($Password.Length -lt 12 -or $Password -notmatch '^[A-Za-z0-9._~-]+$') {
         throw "비밀번호는 12자 이상이어야 하며 영문, 숫자, ., _, ~, -만 사용할 수 있습니다. .env는 변경하지 않았습니다."
     }
-    $Lines.Add("NEXUS_API_PASSWORD=$Password")
+    $PasswordLineFound = $false
+    for ($Index = 0; $Index -lt $Lines.Count; $Index++) {
+        if ($Lines[$Index] -match '^\s*NEXUS_API_PASSWORD=') {
+            $Lines[$Index] = "NEXUS_API_PASSWORD=$Password"
+            $PasswordLineFound = $true
+            break
+        }
+    }
+    if (-not $PasswordLineFound) { $Lines.Add("NEXUS_API_PASSWORD=$Password") }
     $Values["NEXUS_API_PASSWORD"] = $Password
     $Password = $null
 }
 
-if ($Values.ContainsKey("NEXUS_API_PASSWORD") -and $Values["NEXUS_API_PASSWORD"].Length -lt 12) {
-    throw "기존 NEXUS_API_PASSWORD가 12자보다 짧습니다. .env에서 안전한 비밀번호로 변경해 주세요."
+if ($Values.ContainsKey("NEXUS_API_PASSWORD") -and (
+    $Values["NEXUS_API_PASSWORD"].Length -lt 12 -or
+    $Values["NEXUS_API_PASSWORD"] -notmatch "^[A-Za-z0-9._~-]+$" -or
+    $Values["NEXUS_API_PASSWORD"].StartsWith("replace-with-", [StringComparison]::OrdinalIgnoreCase)
+)) {
+    throw "기존 NEXUS_API_PASSWORD가 안전한 형식이 아닙니다. .env에서 12자 이상의 고유한 비밀번호로 변경해 주세요."
 }
-
-if (-not $Values.ContainsKey("NEXUS_SESSION_SECRET") -or $Values["NEXUS_SESSION_SECRET"].Length -lt 32) {
+$SecretIsPlaceholder = $Values.ContainsKey("NEXUS_SESSION_SECRET") -and $Values["NEXUS_SESSION_SECRET"].StartsWith("replace-with-", [StringComparison]::OrdinalIgnoreCase)
+if (-not $Values.ContainsKey("NEXUS_SESSION_SECRET") -or $Values["NEXUS_SESSION_SECRET"].Length -lt 32 -or $SecretIsPlaceholder) {
     $Secret = & python -c "import secrets; print(secrets.token_urlsafe(48))"
     if ($LASTEXITCODE -ne 0 -or $Secret.Length -lt 32) {
         throw "Python secrets 모듈로 세션 키를 생성하지 못했습니다."
@@ -86,16 +99,39 @@ if (-not $Values.ContainsKey("NEXUS_AUTH_ENABLED") -or [string]::IsNullOrWhiteSp
     }
     $Values["NEXUS_AUTH_ENABLED"] = "true"
 }
-if (-not $Values.ContainsKey("NEXUS_COOKIE_SECURE")) {
-    $Lines.Add("NEXUS_COOKIE_SECURE=false")
+if (-not $Values.ContainsKey("NEXUS_COOKIE_SECURE") -or [string]::IsNullOrWhiteSpace($Values["NEXUS_COOKIE_SECURE"])) {
+    $CookieLineFound = $false
+    for ($Index = 0; $Index -lt $Lines.Count; $Index++) {
+        if ($Lines[$Index] -match '^\s*NEXUS_COOKIE_SECURE=') {
+            $Lines[$Index] = "NEXUS_COOKIE_SECURE=false"
+            $CookieLineFound = $true
+            break
+        }
+    }
+    if (-not $CookieLineFound) { $Lines.Add("NEXUS_COOKIE_SECURE=false") }
+    $Values["NEXUS_COOKIE_SECURE"] = "false"
 }
-if (-not $Values.ContainsKey("NEXUS_STREAMLIT_HOST_PORT")) {
-    $Lines.Add("NEXUS_STREAMLIT_HOST_PORT=28502")
-    $Values["NEXUS_STREAMLIT_HOST_PORT"] = "28502"
-}
-if (-not $Values.ContainsKey("NEXUS_API_HOST_PORT")) {
-    $Lines.Add("NEXUS_API_HOST_PORT=28503")
-    $Values["NEXUS_API_HOST_PORT"] = "28503"
+foreach ($PortSetting in @(
+    @{ Name = "NEXUS_STREAMLIT_HOST_PORT"; Default = "28502" },
+    @{ Name = "NEXUS_API_HOST_PORT"; Default = "28503" }
+)) {
+    $PortName = $PortSetting.Name
+    if (-not $Values.ContainsKey($PortName) -or [string]::IsNullOrWhiteSpace($Values[$PortName])) {
+        $PortLineFound = $false
+        for ($Index = 0; $Index -lt $Lines.Count; $Index++) {
+            if ($Lines[$Index] -match "^\s*$PortName=") {
+                $Lines[$Index] = "$PortName=$($PortSetting.Default)"
+                $PortLineFound = $true
+                break
+            }
+        }
+        if (-not $PortLineFound) { $Lines.Add("$PortName=$($PortSetting.Default)") }
+        $Values[$PortName] = $PortSetting.Default
+    }
+    $ParsedPort = 0
+    if (-not [int]::TryParse([string]$Values[$PortName], [ref]$ParsedPort) -or $ParsedPort -lt 1 -or $ParsedPort -gt 65535) {
+        throw "$PortName 값은 1~65535 사이의 숫자여야 합니다."
+    }
 }
 
 Set-Content -Path $EnvPath -Value $Lines -Encoding utf8NoBOM

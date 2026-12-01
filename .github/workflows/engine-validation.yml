@@ -1,0 +1,187 @@
+name: NEXUS Engine Validation
+
+on:
+  pull_request:
+    paths:
+      - "video_encoding.py"
+      - "video_maker.py"
+      - "subtitle_layout.py"
+      - "tests/test_subtitle_layout.py"
+      - "script_generation.py"
+      - "tests/test_script_generation.py"
+      - "tests/test_video_encoding.py"
+      - "script_templates.py"
+      - "script_quality.py"
+      - "tests/test_script_quality.py"
+      - "tests/test_session_cookie_security.py"
+      - "tests/test_local_scripts_contract.py"
+      - "scripts/setup-local-nexus.ps1"
+      - "scripts/verify-local-nexus.ps1"
+      - "docker-compose.yml"
+      - ".env.example"
+      - "docs/LOCAL_OPERATIONS_RUNBOOK.md"
+      - "tests/test_script_templates.py"
+      - "video_qa.py"
+      - "tests/test_video_qa.py"
+      - "visual_review.py"
+      - "tests/test_visual_review.py"
+      - "api_server.py"
+      - "tests/test_api_review_guards.py"
+      - "tests/test_topic_queue.py"
+      - "tests/test_streamlit_upload_reconciliation_ui.py"
+      - "index.html"
+      - "tests/test_nexus_ui_contract.py"
+      - "scripts/benchmark-render-throughput.py"
+      - "scripts/run-content-batch.py"
+      - "factuality_evidence.py"
+      - "tests/test_factuality_evidence.py"
+      - "tests/test_content_batch.py"
+      - "platform_metadata.py"
+      - "tests/test_platform_metadata.py"
+      - "platform_delivery_preflight.py"
+      - "tests/test_platform_delivery_preflight.py"
+      - "platform_delivery_state.py"
+      - "tests/test_platform_delivery_state.py"
+      - "platform_delivery_store.py"
+      - "tests/test_platform_delivery_store.py"
+      - "tests/test_platform_delivery_api_init.py"
+      - "tests/test_engine_benchmark.py"
+      - "docs/ENGINE_30_OUTPUT_BENCHMARK.md"
+      - "docs/WORKFLOW_AUTOMATION_PLAN.md"
+      - "trend_radar.py"
+      - "tests/test_trend_radar.py"
+      - "docs/ENGINE_DEVELOPMENT_TRACK.md"
+      - "docs/BUILD_STATUS.md"
+      - "pyproject.toml"
+      - ".github/workflows/engine-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-engine-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  video-encoding-tests:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Parse Windows PowerShell operations scripts
+        shell: pwsh
+        run: |
+          $setupTokens = $null
+          $setupErrors = $null
+          $verifyTokens = $null
+          $verifyErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("scripts/setup-local-nexus.ps1", [ref]$setupTokens, [ref]$setupErrors) | Out-Null
+          [System.Management.Automation.Language.Parser]::ParseFile("scripts/verify-local-nexus.ps1", [ref]$verifyTokens, [ref]$verifyErrors) | Out-Null
+          if ($setupErrors.Count -gt 0 -or $verifyErrors.Count -gt 0) {
+            $setupErrors
+            $verifyErrors
+            exit 1
+          }
+      - name: Run encoder selection and fallback regression tests
+        run: python -m unittest discover -s tests -p "test_video_encoding.py" -v
+      - name: Run local Ollama generation tests
+        run: python -m unittest discover -s tests -p "test_script_generation.py" -v
+      - name: Run script contract tests
+        run: python -m unittest discover -s tests -p "test_script_templates.py" -v
+      - name: Run editorial quality diagnostics tests
+        run: python -m unittest discover -s tests -p "test_script_quality.py" -v
+      - name: Run source-linked factuality evidence tests
+        run: python -m unittest discover -s tests -p "test_factuality_evidence.py" -v
+      - name: Install review API test dependencies
+        run: python -m pip install fastapi imageio-ffmpeg requests Pillow openai edge-tts gTTS moviepy google-auth-oauthlib google-api-python-client
+      - name: Run source collection and excerpt preservation tests
+        run: python -m unittest discover -s tests -p "test_trend_radar.py" -v
+      - name: Run local operations script contract tests
+        run: python -m unittest discover -s tests -p "test_local_scripts_contract.py" -v
+      - name: Run session cookie security tests
+        run: python -m unittest discover -s tests -p "test_session_cookie_security.py" -v
+      - name: Run media QA contract tests
+        run: python -m unittest discover -s tests -p "test_video_qa.py" -v
+      - name: Run human visual review contact sheet tests
+        run: python -m unittest discover -s tests -p "test_visual_review.py" -v
+      - name: Run subtitle wrapping and safe-area tests
+        run: python -m unittest discover -s tests -p "test_subtitle_layout.py" -v
+      - name: Run review API safety and QA persistence tests
+        run: python -m unittest discover -s tests -p "test_api_review_guards.py" -v
+      - name: Run durable queue and source-context propagation tests
+        run: python -m unittest discover -s tests -p "test_topic_queue.py" -v
+      - name: Run browser review UI contract tests
+        run: python -m unittest discover -s tests -p "test_nexus_ui_contract.py" -v
+      - name: Run Streamlit upload reconciliation UI tests
+        run: python -m unittest discover -s tests -p "test_streamlit_upload_reconciliation_ui.py" -v
+      - name: Run platform metadata contract tests
+        run: python -m unittest discover -s tests -p "test_platform_metadata.py" -v
+      - name: Run safe platform delivery preflight contract tests
+        run: python -m unittest discover -s tests -p "test_platform_delivery_preflight.py" -v
+      - name: Run platform delivery session state tests
+        run: python -m unittest discover -s tests -p "test_platform_delivery_state.py" -v
+      - name: Run durable platform delivery session store tests
+        run: python -m unittest discover -s tests -p "test_platform_delivery_store.py" -v
+      - name: Run API delivery-session schema initialization tests
+        run: python -m unittest discover -s tests -p "test_platform_delivery_api_init.py" -v
+      - name: Run local throughput benchmark contract tests
+        run: python -m unittest discover -s tests -p "test_engine_benchmark.py" -v
+      - name: Run 13+17 content batch orchestration tests
+        run: python -m unittest discover -s tests -p "test_content_batch.py" -v
+
+  graphify-impact-analysis:
+    name: Graphify change-impact analysis (advisory)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - name: Checkout full history for PR diff
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python and uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - name: Install local Graphify CLI
+        shell: pwsh
+        run: |
+          uv tool install graphifyy
+          $toolBin = uv tool dir --bin
+          Add-Content -Path $env:GITHUB_PATH -Value $toolBin
+      - name: Build code-only graph
+        shell: pwsh
+        env:
+          GRAPHIFY_BACKEND: none
+          GRAPHIFY_QUERY_LOG_DISABLE: "1"
+        run: ./scripts/setup-graphify.ps1
+      - name: Report likely change impact and regression-test candidates
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $ErrorActionPreference = "Continue"
+          $changed = @(git diff --name-only "$env:BASE_SHA" "$env:HEAD_SHA" | Where-Object { $_ -match '\.py$' })
+          $summary = @("## Graphify change-impact analysis", "", "Advisory only; verify every relationship against source and tests.", "")
+          if ($changed.Count -eq 0) { $summary += "No changed Python source/test files detected." }
+          foreach ($file in $changed) {
+            $summary += "### $file"
+            $impact = (& graphify affected "$file" --depth 3 2>&1 | Out-String).Trim()
+            $exit = $LASTEXITCODE
+            if ($exit -eq 0 -and $impact) {
+              $summary += '```text'
+              $summary += $impact
+              $summary += '```'
+            } else {
+              $summary += "_No Graphify impact result (exit $exit); use normal source/test discovery._"
+            }
+            $summary += ""
+          }
+          $summary | Add-Content -Path $env:GITHUB_STEP_SUMMARY

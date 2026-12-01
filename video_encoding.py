@@ -7,8 +7,23 @@ import subprocess
 _ALLOWED = {"auto", "libx264", "h264_nvenc"}
 
 
+def _resolve_ffmpeg_binary(ffmpeg_binary=None):
+    if ffmpeg_binary:
+        return ffmpeg_binary
+    # MoviePy 2.x renders with imageio-ffmpeg's binary. Probe that exact
+    # executable before PATH so capability detection matches actual rendering.
+    try:
+        import imageio_ffmpeg
+        binary = imageio_ffmpeg.get_ffmpeg_exe()
+        if binary:
+            return binary
+    except (ImportError, OSError, RuntimeError):
+        pass
+    return shutil.which("ffmpeg")
+
+
 def _available_encoders(ffmpeg_binary=None, runner=subprocess.run):
-    binary = ffmpeg_binary or shutil.which("ffmpeg")
+    binary = _resolve_ffmpeg_binary(ffmpeg_binary)
     if not binary:
         return set()
     try:
@@ -61,6 +76,8 @@ def write_video_with_fallback(video, output_path, fps=24, logger=None, mode=None
     except Exception:
         if requested != "auto" or encoder != "h264_nvenc":
             raise
+        # MoviePy/FFmpeg may leave a partial output on encoder initialization
+        # failure. Remove it before retrying with the CPU encoder.
         try:
             if os.path.exists(output_path):
                 os.remove(output_path)
