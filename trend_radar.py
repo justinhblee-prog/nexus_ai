@@ -223,9 +223,19 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
 
     items = []
     source_summary = {}
-    with ThreadPoolExecutor(max_workers=min(9, len(RSS_FEEDS))) as executor:
+    with ThreadPoolExecutor(max_workers=min(10, len(RSS_FEEDS) + 1)) as executor:
         futures = [executor.submit(_parse_rss_safe, geo, label, url) for geo, label, url in RSS_FEEDS]
-        feed_results = [future.result() for future in futures]
+        hn_future = executor.submit(_fetch_hn)
+        feed_results = []
+        for future in futures:
+            try:
+                feed_results.append(future.result())
+            except Exception as exc:
+                feed_results.append(([], f"{type(exc).__name__}: {exc}"))
+        try:
+            hn_items, hn_error = hn_future.result()
+        except Exception as exc:
+            hn_items, hn_error = [], f"{type(exc).__name__}: {exc}"
     for (geo, label, url), (rows, error) in zip(RSS_FEEDS, feed_results):
         succeeded = bool(rows) and error is None
         source_summary[label] = {
@@ -262,7 +272,6 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
                 "created_at": now.isoformat(),
             })
 
-    hn_items, hn_error = _fetch_hn()
     hn_succeeded = bool(hn_items) and hn_error is None
     source_summary["Hacker News"] = {
         "status": "success" if hn_succeeded else "failed",
