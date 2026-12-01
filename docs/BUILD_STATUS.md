@@ -5,8 +5,9 @@ This section supersedes all older status snapshots below. Do not repeat any item
 ### Canonical integration
 - Repository: `justinhblee-prog/nexus_ai`.
 - Main integration PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127`, base `integration/nexus-full-stack-20261127`.
-- PR #11 HEAD at reconciliation: `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e`; PR remains Draft / Open / Unmerged.
-- Exact-HEAD required workflows all completed successfully: [NEXUS UI/runtime #46404552639](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552639), [Shorts runtime #46404552637](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552637), [isolated Supabase #46404552642](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552642).
+- PR #11 current HEAD: `0e0deb5badb646f6df5145e67ce4c625f7d82d29`; PR remains Draft / Open / Unmerged.
+- Last application/test HEAD `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e` passed all three required workflows: [NEXUS UI/runtime #46404552639](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552639), [Shorts runtime #46404552637](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552637), [isolated Supabase #46404552642](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552642).
+- The two latest commits update only BUILD_STATUS and PROJECT_HANDOVER documentation. No new PR-triggered GitHub Actions runs were returned for the docs-only HEAD; the application/test HEAD above remains the exact validated code SHA.
 
 ### Local Windows acceptance already supplied by the owner — VERIFIED
 - Windows 11, Docker Desktop 29.9.3 / Compose 5.7.0, RTX 3070, NVIDIA driver 621.40 / CUDA 13.5, FFmpeg 9.1 with `h264_nvenc`, Ollama 0.40.17 and `qwen2.5-coder:7b`.
@@ -14,18 +15,19 @@ This section supersedes all older status snapshots below. Do not repeat any item
 - Real NVENC encode passed: H.264 1280×720, 30 fps, 3 seconds, 1,052,246 bytes.
 - Relevant NEXUS Docker containers were observed running/healthy.
 - These environment/inference/NVENC checks are complete. Do not ask the owner to repeat them.
-- The 30-output benchmark is a separate test and has not been evidenced as executed; a 30-output plan/dry-run is not a throughput benchmark.
+- The 30-output benchmark is separate and has not been evidenced as executed; a 30-output plan/dry-run is not a throughput benchmark.
 
 ### Parallel PR tracks — keep separate until a deliberate integration plan
-- Engine PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20), HEAD `934d686c67f7ab95e2876a03769707136af69229`, Draft/Open/Unmerged. Its dedicated [NEXUS Engine Validation #46585156529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46585156529) completed successfully. It is stacked on `feat/nexus-nvenc-ci-20261130`, not PR #11's integration base; GitHub commit comparison reports the branches diverged. Do not merge it as-is or treat it as integrated into PR #11.
-- Graphify PR [#21](https://github.com/justinhblee-prog/nexus_ai/pull/21), HEAD `ac29a8b352bf66cabc34f8cfcc81ad8e0d229e21`, Draft/Open/Unmerged. [Graphify validation #46416735458](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46416735458) completed successfully. The repo setup/CI integration is present; the local Graphify graph has not been evidenced as built on the owner's Windows checkout.
-- The other tracked PRs remain open drafts; do not merge, close, or mark ready as part of this reconciliation.
+- Engine PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20), HEAD `934d686c67f7ab95e2876a03769707136af69229`, Draft/Open/Unmerged. Dedicated [NEXUS Engine Validation #46585156529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46585156529) completed successfully. It is stacked on `feat/nexus-nvenc-ci-20261130`, not PR #11's integration base; GitHub reports the branches diverged. Do not merge it as-is or treat it as integrated into PR #11.
+- Graphify PR [#21](https://github.com/justinhblee-prog/nexus_ai/pull/21), HEAD `ac29a8b352bf66cabc34f8cfcc81ad8e0d229e21`, Draft/Open/Unmerged. [Graphify validation #46416735458](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46416735458) completed successfully. Repository setup/CI integration is present; the local Graphify graph has not been evidenced as built on the owner's Windows checkout.
+- Other tracked PRs remain open drafts; do not merge, close, or mark ready as part of this reconciliation.
 
-### Vercel — CURRENT BLOCKER, not a clean Preview
+### Vercel Preview — CURRENT CANONICAL PREVIEW VERIFIED
 - Linked Vercel project: `neural-network` (Hobby plan), connected to `justinhblee-prog/nexus_ai`.
-- Latest inspected READY Preview is from engine branch commit `d4a39c6456e0b1bc98154c2df35d70b039541f59`, deployment `dpl_8pHKN6fsanpk68Zzko8j3ctSt9RT`. It is three commits behind engine PR #20 HEAD.
-- Build completed, but live requests to `/`, `/openapi.json`, `/api/session/status`, and `/api/overview` all returned HTTP 500 `FUNCTION_INVOCATION_FAILED`. Do not describe this Preview as usable.
-- Build output warned that FastAPI static-file collection failed. Runtime logs were unavailable within the Hobby retention window; no confirmed root cause or fix is claimed. The app currently creates local directories/SQLite state and starts background workers during FastAPI startup, which must be reconciled with Vercel's serverless runtime before claiming a working deployment.
+- Current PR #11 Preview deployment: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/), deployment `dpl_6WtcCjbtJGP1j6NKm3m6hrBviis9`, state **READY**, source HEAD `0e0deb5badb646f6df5145e67ce4c625f7d82d29`.
+- Live smoke checks on the stable branch alias: `/` returned 200 with NEXUS workspace HTML; `/signup` returned 200; `/api/hosted/auth-config` returned 200 with the active Supabase project URL and browser-safe publishable configuration.
+- Protected hosted endpoints `/api/hosted/session`, `/api/hosted/workspaces`, and a workspace overview request returned 401 without a bearer token, as expected. This verifies the auth gate, not a signed-in user's end-to-end workspace experience.
+- A separate stale Engine-track Preview from commit `d4a39c6...` returned 500 because that branch uses the legacy local FastAPI entrypoint. It is not the canonical PR #11 Preview and must not be used as the product preview.
 - Production remains on older main commit `af8aa82195c2642623b5461a623c8bd0a8c99336`; no Production deployment or promotion was performed. Do not upgrade the Vercel plan.
 
 ### Live Supabase — READ ONLY
@@ -35,16 +37,18 @@ This section supersedes all older status snapshots below. Do not repeat any item
 - No live schema/data/ACL mutation, migration application, auth setting change, or worker activation was performed.
 
 ### Remaining acceptance gates (do not relabel as code-complete)
-1. Fix and verify Vercel Preview runtime/static delivery architecture.
+1. Signed-in browser E2E of the hosted Supabase-authenticated workspace and its tenant-scoped APIs.
 2. Execute the actual 30-output local render benchmark and record p50/p95, failures, and output integrity.
 3. Execute a real Windows/OneDrive encrypted backup and isolated restore acceptance test.
 4. Execute a YouTube private test upload using the already-authenticated account; verify provider privacy status and video ID.
 5. Complete TikTok app approval, creator `video.upload` consent, verified media URL configuration, and provider E2E.
-6. Implement/verify the deferred Instagram, Facebook, and LinkedIn adapters and external app approvals if they remain in product scope.
+6. Implement/verify deferred Instagram, Facebook, and LinkedIn adapters and external app approvals if they remain in product scope.
 7. Decide separately whether/when to apply the 16 pending live Supabase migrations.
 
 ### Safety boundary
 No PR merge/close, main-branch write, force-push/history rewrite, live DB mutation, worker activation, provider upload/public post, paid upgrade, or Production deployment is authorized by this status update.
+
+---
 
 ---
 
