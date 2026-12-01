@@ -22,8 +22,8 @@ class VideoQATests(unittest.TestCase):
         payload = {
             "format": {"duration": "28.5"},
             "streams": [
-                {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920},
-                {"codec_type": "audio", "codec_name": "aac"},
+                {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920, "pix_fmt": "yuv420p"},
+                {"codec_type": "audio", "codec_name": "aac", "sample_rate": "44100", "channels": 2},
             ],
         }
         with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))):

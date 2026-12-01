@@ -56,7 +56,7 @@ class VideoEncodingTests(unittest.TestCase):
     def test_missing_ffmpeg_binary_falls_back_to_cpu(self):
         def missing(*args, **kwargs):
             raise FileNotFoundError("ffmpeg missing")
-        with patch("video_encoding._resolve_ffmpeg_binary", return_value="missing-ffmpeg"):
+        with patch("video_encoding.resolve_ffmpeg_binary", return_value="missing-ffmpeg"):
             self.assertEqual(
                 select_video_encoder("auto", runner=missing),
                 "libx264",
