@@ -79,6 +79,7 @@ def generate_contact_sheet(
         raise RuntimeError("ffmpeg_not_installed")
 
     before = source.stat()
+    source_digest = _sha256(source)
     duration = _probe_duration(source, ffprobe_bin=ffprobe_bin, timeout=timeout)
     timestamps = [
         round(duration * (index + 1) / (sample_count + 1), 3)
@@ -134,9 +135,13 @@ def generate_contact_sheet(
     ):
         raise RuntimeError("video_file_changed_during_visual_review")
 
+    final_digest = _sha256(source)
+    if final_digest != source_digest:
+        raise RuntimeError("video_file_changed_during_visual_review")
+
     manifest = {
         "source_file": source.name,
-        "source_sha256": _sha256(source),
+        "source_sha256": final_digest,
         "source_duration_seconds": round(duration, 3),
         "sample_count": sample_count,
         "sample_timestamps_seconds": timestamps,
