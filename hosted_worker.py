@@ -48,6 +48,47 @@ def _safe_render_failure_code(exc):
     return ",".join(safe)[:80] if safe else "render_quality_failed"
 
 
+def _safe_qa_summary(qa):
+    """Reduce QA output to bounded counts and deterministic, non-sensitive codes."""
+    checks = qa.get("checks") if isinstance(qa.get("checks"), dict) else {}
+    errors = qa.get("errors") if isinstance(qa.get("errors"), list) else []
+    codes = []
+    for error in errors:
+        if not isinstance(error, str):
+            continue
+        code = error.strip()
+        if (code and len(code) <= 40
+                and all(char.isascii() and (char.isalnum() or char in "._-") for char in code)):
+            codes.append(code)
+    failed_count = sum(value is False for value in checks.values())
+    passed_count = sum(value is True for value in checks.values())
+    failed_count = max(failed_count, len(codes), 0 if qa.get("ok") else 1)
+    return {
+        "qa_status": "passed" if qa.get("ok") else "failed",
+        "qa_passed_count": passed_count,
+        "qa_failed_count": failed_count,
+        "qa_error_codes": codes[:20],
+    }
+
+
+def _record_qa_event(admin, job, qa):
+    recorder = getattr(admin, "create_job_event", None)
+    if not callable(recorder):
+        return
+    details = _safe_qa_summary(qa)
+    event_type = "render.qa_passed" if details["qa_status"] == "passed" else "render.qa_failed"
+    try:
+        recorder(
+            str(job["workspace_id"]),
+            str(job["job_id"]),
+            event_type,
+            details,
+        )
+    except Exception as exc:
+        # Operational telemetry must not turn a valid render into a failed job.
+        logger.warning("Could not record QA event for job %s (%s)", job.get("job_id"), type(exc).__name__)
+
+
 def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_seconds):
     interval = max(20, lease_seconds // 3)
     while not stop_event.wait(interval):
@@ -287,8 +328,10 @@ def process_one_job(
         if lost_event.is_set():
             raise LeaseLostError("worker lease was lost during rendering")
         qa = validator(video_path)
+        _record_qa_event(admin, job, qa if isinstance(qa, dict) else {})
         if not qa.get("ok"):
-            raise RenderQualityError(",".join(qa.get("errors") or ["video_quality_failed"]))
+            safe_codes = _safe_qa_summary(qa).get("qa_error_codes") or ["video_quality_failed"]
+            raise RenderQualityError(",".join(safe_codes))
         size_bytes = os.path.getsize(video_path)
         if size_bytes <= 1024 or size_bytes > MAX_RENDER_BYTES:
             raise RenderQualityError("rendered_video_size_out_of_range")
