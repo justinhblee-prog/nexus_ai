@@ -102,8 +102,8 @@ class HostedWorkerTests(unittest.TestCase):
         short_admin = Mock()
         short_admin.heartbeat_shorts_job.return_value = True
         short_stop = StopAfterOneHeartbeat()
-        _heartbeat_loop(short_admin, JOB["job_id"], JOB["lease_token"], short_stop, __import__("threading").Event(), 2)
-        short_admin.heartbeat_shorts_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 2)
+        _heartbeat_loop(short_admin, JOB["job_id"], JOB["lease_token"], short_stop, __import__("threading").Event(), 1)
+        short_admin.heartbeat_shorts_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 1)
 
     def test_no_available_jobs_does_not_start_renderer(self):
         admin = Mock()
