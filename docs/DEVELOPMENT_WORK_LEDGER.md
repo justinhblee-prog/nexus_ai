@@ -28,10 +28,12 @@ This section supersedes all earlier 2026-12-01 snapshots below. Preserve histori
 - Added POSIX permission assertions to `tests/test_nexus_backup.py`; the encrypted backup/restore round-trip test still passes. CLI help now accurately states that restore requires a new, non-existent destination.
 - This remains synthetic automated verification only. No real Windows host backup or restore was performed; preserve existing host data and tokens until a separately controlled restore review is authorized.
 
-### PR #12 OAuth follow-up — held out pending correction
+### PR #12 OAuth follow-up — held out because it regresses the current handoff
 - PR #12 remains Draft/Open/Unmerged and is not merged or ported.
-- Its callback-forwarding test expectations do not match the branch's current `signup.html` implementation, which consumes the OAuth status locally and clears the query. Its proposed `localStorage` → `sessionStorage` change also alters browser-session lifetime and requires a deliberate security/product decision.
-- Implement and test the complete OAuth callback handoff on PR #11 before reconsidering PR #12; do not blindly cherry-pick or merge its divergent branch.
+- Canonical PR #11 already implements and tests the complete OAuth return handoff: the authenticated signup gateway forwards validated YouTube/TikTok status plus an allowlisted destination view to `/`; the workspace consumes the return status, navigates to Studio/Publishing, and removes callback query parameters. If the workspace session is missing, the workspace returns the allowlisted status/view to signup, where explicit recovery messages are shown.
+- The PR #11 contract tests `test_youtube_oauth_return_is_forwarded_to_studio_instead_of_lost_at_signup_gateway` and `test_oauth_return_status_survives_missing_workspace_session` both passed in the exact-head CI run above.
+- PR #12's `signup.html` snapshot lacks the callback-forwarding block and locally consumes/clears the OAuth status instead; its test file also omits the existing callback-handoff regression coverage. Porting it would regress the current behavior. Its proposed `localStorage` → `sessionStorage` change also alters browser-session lifetime and requires a separate security/product decision.
+- No OAuth callback implementation is currently required on PR #11. Keep PR #12 separate and do not blindly cherry-pick or merge its divergent branch.
 
 ### Remaining external acceptance gates and user effort
 - Previously verified Windows/Docker/Ollama/NVENC, 30-output batch, and Google OAuth consent/refresh remain complete; do not ask the user to repeat them.
