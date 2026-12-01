@@ -19,6 +19,10 @@ RSS_FEEDS = (
     ("JP", "Google News JP", "https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja"),
     ("GB", "Google News UK", "https://news.google.com/rss?hl=en-GB&gl=GB&ceid=GB:en"),
     ("GB", "BBC News", "https://feeds.bbci.co.uk/news/rss.xml"),
+    ("KR", "Google Trends KR", "https://trends.google.com/trending/rss?geo=KR"),
+    ("US", "Google Trends US", "https://trends.google.com/trending/rss?geo=US"),
+    ("JP", "Google Trends JP", "https://trends.google.com/trending/rss?geo=JP"),
+    ("GB", "Google Trends GB", "https://trends.google.com/trending/rss?geo=GB"),
 )
 
 
@@ -89,14 +93,20 @@ def _parse_rss_safe(geo, label, url):
                 continue
             title = ""
             link = ""
+            source_score = None
             for child in list(entry):
                 name = _local_name(child.tag)
                 if name == "title" and not title:
                     title = "".join(child.itertext()).strip()
                 elif name == "link" and not link:
                     link = (child.attrib.get("href") or "".join(child.itertext())).strip()
+                elif name in {"approx_traffic", "traffic"}:
+                    import re
+                    match = re.search(r"([0-9][0-9,]*)", "".join(child.itertext()))
+                    if match:
+                        source_score = int(match.group(1).replace(",", ""))
             if title and link.startswith("http"):
-                items.append((geo, title, label, link, None))
+                items.append((geo, title, label, link, source_score))
             if len(items) >= 12:
                 break
     except (requests.RequestException, ET.ParseError, ValueError) as exc:
@@ -246,7 +256,11 @@ def scan_global_trends(period_type="daily"):
                     "source_name": source_name,
                     "source_url": url or source_url,
                     "source_score": source_score,
-                    "source_score_label": "Hacker News points" if source_score is not None else None,
+                    "source_score_label": (
+                        "Hacker News points" if source_name == "Hacker News" and source_score is not None
+                        else "Google Trends approximate search traffic" if source_name.startswith("Google Trends") and source_score is not None
+                        else None
+                    ),
                     "est_views": None,
                     "avg_cat_views": None,
                     "growth_pct": None,
