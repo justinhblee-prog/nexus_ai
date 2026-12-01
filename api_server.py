@@ -1233,46 +1233,51 @@ def reconcile_pending_delivery_sessions():
     checked = 0
     invalidated = 0
     try:
-        page = list_delivery_sessions(db, state="planned", limit=100)
         output_root = os.path.realpath("output")
-        # list_delivery_sessions now returns a page envelope; reconciliation only
-        # processes the first bounded page and remains strictly local/read-only.
-        for session in page["items"]:
-            checked += 1
-            try:
-                job_id = int(session["job_id"])
-            except (TypeError, ValueError):
-                job_id = -1
-            job = db.execute(
-                "SELECT video_path FROM pipeline_jobs WHERE id=?", (job_id,)
-            ).fetchone() if job_id > 0 else None
-            media_path = os.path.realpath(job["video_path"]) if job else ""
-            try:
-                inside_output = bool(media_path) and os.path.commonpath(
-                    [output_root, media_path]
-                ) == output_root
-            except ValueError:
-                inside_output = False
-            actual_sha256 = (
-                _sha256_file(media_path)
-                if inside_output and os.path.isfile(media_path) else None
+        cursor = None
+        while True:
+            page = list_delivery_sessions(
+                db, state="planned", limit=100, cursor=cursor
             )
-            if actual_sha256 and hmac.compare_digest(
-                session["media_sha256"], actual_sha256
-            ):
-                continue
-            failed = advance_delivery_session(
-                session, "failed",
-                evidence="startup_reconciliation_job_or_media_missing_or_changed",
-                error_code="media_missing_or_changed",
-            )
-            update_delivery_session(db, failed, expected_state="planned")
-            invalidated += 1
-            record_event(
-                "delivery.plan_invalidated", entity_type="pipeline_job",
-                entity_id=job_id if job_id > 0 else None,
-                payload={"reason": "media_missing_or_changed"},
-            )
+            for session in page["items"]:
+                checked += 1
+                try:
+                    job_id = int(session["job_id"])
+                except (TypeError, ValueError):
+                    job_id = -1
+                job = db.execute(
+                    "SELECT video_path FROM pipeline_jobs WHERE id=?", (job_id,)
+                ).fetchone() if job_id > 0 else None
+                media_path = os.path.realpath(job["video_path"]) if job else ""
+                try:
+                    inside_output = bool(media_path) and os.path.commonpath(
+                        [output_root, media_path]
+                    ) == output_root
+                except ValueError:
+                    inside_output = False
+                actual_sha256 = (
+                    _sha256_file(media_path)
+                    if inside_output and os.path.isfile(media_path) else None
+                )
+                if actual_sha256 and hmac.compare_digest(
+                    session["media_sha256"], actual_sha256
+                ):
+                    continue
+                failed = advance_delivery_session(
+                    session, "failed",
+                    evidence="startup_reconciliation_job_or_media_missing_or_changed",
+                    error_code="media_missing_or_changed",
+                )
+                update_delivery_session(db, failed, expected_state="planned")
+                invalidated += 1
+                record_event(
+                    "delivery.plan_invalidated", entity_type="pipeline_job",
+                    entity_id=job_id if job_id > 0 else None,
+                    payload={"reason": "media_missing_or_changed"},
+                )
+            cursor = page["next_cursor"]
+            if not cursor:
+                break
         return {"checked": checked, "invalidated": invalidated}
     finally:
         db.close()
