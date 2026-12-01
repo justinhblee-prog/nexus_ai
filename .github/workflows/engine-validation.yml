@@ -40,6 +40,8 @@ on:
       - "tests/test_platform_metadata.py"
       - "platform_delivery_preflight.py"
       - "tests/test_platform_delivery_preflight.py"
+      - "platform_delivery_state.py"
+      - "tests/test_platform_delivery_state.py"
       - "tests/test_engine_benchmark.py"
       - "docs/ENGINE_30_OUTPUT_BENCHMARK.md"
       - "docs/WORKFLOW_AUTOMATION_PLAN.md"
@@ -117,6 +119,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_platform_metadata.py" -v
       - name: Run safe platform delivery preflight contract tests
         run: python -m unittest discover -s tests -p "test_platform_delivery_preflight.py" -v
+      - name: Run platform delivery session state tests
+        run: python -m unittest discover -s tests -p "test_platform_delivery_state.py" -v
       - name: Run local throughput benchmark contract tests
         run: python -m unittest discover -s tests -p "test_engine_benchmark.py" -v
       - name: Run 13+17 content batch orchestration tests
