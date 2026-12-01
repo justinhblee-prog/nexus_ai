@@ -1,3 +1,10 @@
+## 2026-12-01 전달 대기열 조회 API
+
+- `GET /api/delivery-sessions` 읽기 전용 운영 API 추가: 상태 필터와 최대 100건 제한, SQL 단계 제한, 잘못된 필터/범위 HTTP 400 처리.
+- 기존 서명 브라우저 세션 인증 미들웨어 보호를 유지합니다. 상태 전이·provider 호출·업로드·게시 기능은 없습니다.
+- 코드 HEAD `d392d9ba2464073d3485e22efab5cfcc50c089e9`의 [Windows CI #46569367352](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46569367352)가 30개 job 단계를 모두 통과했습니다.
+- 실제 플랫폼 작업자, OAuth 권한 확인, 소유자에게 결속된 전달 승인, 계정 E2E는 미완료입니다.
+ 
 # NEXUS STUDIO PRO — BUILD STATUS
 
 기준일: 2026-12-01  
