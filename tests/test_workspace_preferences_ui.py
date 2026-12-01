@@ -45,6 +45,13 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("다른 기기에서도 복원됩니다.", self.html)
         self.assertIn("서버 저장은 실패했습니다:", self.html)
 
+    def test_settings_save_response_cannot_cross_workspace_boundary(self):
+        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings}", self.html)
+        self.assertIn("encodeURIComponent(workspaceId)+'/preferences'", self.html)
+        self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
+        self.assertGreaterEqual(self.html.count("requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id"), 2)
+        self.assertIn("settingsSaveRequestId++;", self.html)
+
     def test_switching_workspace_reloads_its_own_preferences(self):
         self.assertIn("active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;", self.html)
         self.assertIn("await loadWorkspaceSettings()", self.html)
