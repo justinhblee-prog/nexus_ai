@@ -87,7 +87,7 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 - Response includes `items[]`, `scan`, `market_summary.KR|US|JP|GB`, `period_type`, `available`, `ranking_basis`, `global_ranking_available`, and `growth_series_available`.
 - Each market summary exposes `signal_count`, `source_count`, `sources[]`, `top_signal`, and `best_source_rank`. These are counts and source-local rankings, not a cross-platform viral score.
 - Google News RSS and Google Trends Trending RSS are collected per KR/US/JP/GB, with Hacker News and BBC News retained. Google Trends `approx_traffic` is preserved as its native approximate traffic count; Hacker News points remain separately labeled.
-- Historical growth and a globally normalized rank remain unavailable until immutable observation history and comparable platform signals exist. UI must display unavailable rather than estimate.
+- Successful-source observations are appended to `public_trend_signal_observations` with source-native score, label, rank and observation timestamp. Growth is computed only from two observations of the same source/region/topic with the same score unit; stale/failed sources are never assigned fresh growth. The UI may render per-signal history sparklines where at least two observations exist. A globally normalized cross-platform rank remains unavailable until comparable platform signals exist.
 
 ### Creator Studio job contract
 
