@@ -4,7 +4,7 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 
 ## 2026-12-01 verified implementation update
 
-- Current engine PR: [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20), Draft/Open/Unmerged. Latest verified head: `dcef20983805ae12b0fcd5834c6688ce476199dc`; CI [Run 46457937547](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46457937547) completed SUCCESS on that exact SHA.
+- Current engine PR: [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20), Draft/Open/Unmerged. Latest verified head: `20660a730e08aaf0415343910bf7ce9e0fe03ef5`; CI [Run 46546948946](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46546948946) completed SUCCESS on that exact SHA.
 - The target Windows machine previously completed a real 13-master + 17-platform-adaptation batch: 30 successful, 0 failed, 397.609 seconds wall time (~271.6 outputs/hour). The run used `--allow-cloud-tts`; Edge TTS/gTTS transmit script text to external TTS services. It did not perform provider uploads or public posts.
 - Subtitle rendering now wraps by actual font pixel width, splits long unbroken Unicode/Korean tokens, caps subtitle blocks at six lines within a vertical safe area, and bounds the title to one pixel-width-limited line.
 - Media QA validates a private immutable MP4 snapshot, verifies the source remains stable, and records SHA-256 only for a stable successful validation. Structural ffprobe gates remain mandatory. Black/freeze analysis examines the decoded stream; luminance and scene-change diagnostics sample at 1 fps to bound metadata volume. Exposure/audio/scene-change metrics remain advisory.
@@ -19,7 +19,7 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 | Code, unit, contract, security and CI regression | PASS | Exact-head Actions run above |
 | Existing local 30-output generation/render/ffprobe batch | PASS (previous run) | 30/30, 397.609 sec; latest code has not been rerun locally |
 | Subtitle geometry, exposure and scene-change diagnostics | PASS (CI) | Subtitle and media QA test steps in exact-head run |
-| Source-grounded factuality and claim traceability | PARTIAL | RSS excerpt + publication metadata persists through queue/render/review UI; source-ledger and human decision schema are tested. Per-claim source selection and explicit reviewer decision controls remain open |
+| Source-grounded factuality and claim traceability | CODE + CI PASS / operational review OPEN | RSS source context persists through queue and render; review UI supports per-claim source selection, reviewer decisions, notes and timestamps. Private upload is blocked while any claim is unverified/unsupported/needs-review. Real content still needs human review records |
 | Shot composition, visual continuity and caption legibility | OPEN | Frame-level visual diagnostics plus representative human review |
 | Instagram/Facebook/LinkedIn provider adapters | NOT IMPLEMENTED | Requires official permissions and provider E2E verification |
 | YouTube/TikTok account-level delivery E2E | NOT RUN | Requires account access and explicit operator approval |
@@ -27,7 +27,7 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 
 ## Required development sequence
 
-1. [x] Add a source-linked factuality evidence ledger: source URL and retrieval timestamp -> sentence-level claim -> explicit supporting excerpt reference -> unverified/unsupported/needs-review status -> reviewer identity and timestamp. Missing evidence remains `unverified`; only an explicit human decision with attached source evidence can mark a claim verified. RSS discovery now preserves description/summary excerpts and publication timestamps. Daily-radar source context is validated, carried through the durable queue, supplied to the local Ollama prompt, persisted with the review job, and shown in the human-review panel. Claim-to-source mapping is still not inferred automatically; claims remain unverified until a human checks each statement.
+1. [x] Complete source-linked factuality review path: RSS source identity/URL/publication time/retrieval time/excerpt -> durable queue -> local Ollama prompt -> sentence-level claim ledger -> reviewer-selected supporting source -> verified/unsupported/needs-review decision with reviewer/time/note. Review API validates source IDs and review state; browser UI exposes per-claim controls. Private upload is blocked until every claim is explicitly verified with source evidence. This is human review workflow support, not automated truth verification.
 2. [~] Add frame sampling and explainable visual diagnostics: scene-change count at 1 fps is implemented; title/subtitle safe-area occupancy, caption contrast and representative frame review remain open. Treat all metrics as review prompts, not a substitute for human visual approval.
 3. Complete platform-specific metadata and delivery capability checks without enabling unapproved public publishing.
 4. Expand automated regression fixtures and run exact-head CI after each code slice.
