@@ -111,10 +111,20 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn('an.views', render)
         self.assertIn('an.watch_minutes', render)
         self.assertIn("['구독자 수',fmt(an.subscriber_count)]", render)
-        self.assertIn("['구독자 순증',fmt((Number(an.subscribers_gained)||0)-(Number(an.subscribers_lost)||0))]", render)
+        self.assertIn('const netSubscribers=an.subscribers_gained!=null&&an.subscribers_lost!=null?', render)
+        self.assertIn("['구독자 순증',fmt(netSubscribers)]", render)
+        self.assertIn("const fmt=v=>v==null?'—':Number(v).toLocaleString('ko-KR'", render)
         self.assertEqual(render.count("['구독자 수',fmt(an.subscriber_count)]"), 1)
         self.assertIn('analytics-status', render)
         self.assertIn('analytics-channels', render)
+
+    def test_discovery_scan_preserves_a_real_zero_item_count(self):
+        start = self.workspace.index('function renderTrends(){')
+        end = self.workspace.index('\nfunction localDateTimeValue', start)
+        render = self.workspace[start:end]
+        self.assertIn('scan.item_count??items.length', render)
+        self.assertIn('scan.completed_at||scan.updated_at', render)
+        self.assertNotIn('scan.item_count||items.length', render)
 
     def test_invalid_google_refresh_grant_is_reported_as_reauthorization_required(self):
         start = self.api.index('def hosted_workspace_analytics(')
