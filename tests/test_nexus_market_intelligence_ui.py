@@ -18,6 +18,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("market.signal_count", self.html)
         self.assertIn("market.source_count", self.html)
         self.assertIn("실시간 공개 피드", self.html)
+        self.assertIn("현재 시점 스냅샷만 제공", self.html)
         self.assertIn("signal_count", self.html)
         self.assertIn('id="trend-source-filter"', self.html)
         self.assertIn("source===", self.html)
