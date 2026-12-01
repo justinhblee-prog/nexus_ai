@@ -398,7 +398,7 @@ class SignedSessionTests(unittest.TestCase):
         scan = [{"status": "partial", "completed_at": "2026-11-28T00:00:00Z", "item_count": 2}]
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.side_effect = [
-                [{"role": "viewer"}], signals, scan
+                [{"role": "viewer"}], signals, scan, []
             ]
             result = self.api.hosted_workspace_trends(
                 "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", request
@@ -811,6 +811,7 @@ class SignedSessionTests(unittest.TestCase):
                 [{"role": "owner"}],
                 [{"topic": "AI topic", "source_url": "https://example.test/story", "rank_no": 1}],
                 [{"status": "success", "completed_at": "2026-11-28T00:01:00Z", "item_count": 1}],
+                [],
             ]
             result = self.api.hosted_workspace_trends(
                 "wsp_11111111-1111-4111-8111-111111111111", request
