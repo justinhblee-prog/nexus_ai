@@ -210,6 +210,52 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertEqual(kwargs["params"]["user_id"], "eq.22222222-2222-4222-8222-222222222222")
 
 
+    def test_private_schedule_table_supports_user_jwt_scoped_reads_and_writes(self):
+        http = Mock()
+        read_response = Mock(status_code=200)
+        read_response.json.return_value = [{"schedule_id": "schedule-1"}]
+        insert_response = Mock(status_code=201)
+        insert_response.json.return_value = [{"schedule_id": "schedule-1"}]
+        update_response = Mock(status_code=200)
+        update_response.json.return_value = [{"schedule_id": "schedule-1", "status": "cancelled"}]
+        http.side_effect = [read_response, insert_response, update_response]
+
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        workspace_id = "wsp_11111111-1111-4111-8111-111111111111"
+        schedule_id = "22222222-2222-4222-8222-222222222222"
+
+        rows = client.select("shorts_job_schedules", {
+            "select": "schedule_id,workspace_id,job_id,scheduled_at,status",
+            "workspace_id": f"eq.{workspace_id}",
+        })
+        self.assertEqual(rows[0]["schedule_id"], "schedule-1")
+
+        inserted = client.insert("shorts_job_schedules", {
+            "workspace_id": workspace_id,
+            "job_id": "33333333-3333-4333-8333-333333333333",
+            "scheduled_at": "2026-12-03T12:00:00+00:00",
+            "created_by": "44444444-4444-4444-8444-444444444444",
+        })
+        self.assertEqual(inserted[0]["schedule_id"], "schedule-1")
+
+        updated = client.update("shorts_job_schedules", {
+            "schedule_id": f"eq.{schedule_id}",
+            "workspace_id": f"eq.{workspace_id}",
+            "status": "eq.scheduled",
+        }, {"status": "cancelled"})
+        self.assertEqual(updated[0]["status"], "cancelled")
+
+        self.assertEqual(http.call_count, 3)
+        for call in http.call_args_list:
+            self.assertEqual(call.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+            self.assertEqual(call.kwargs["headers"]["apikey"], ENV["NEXUS_SUPABASE_PUBLISHABLE_KEY"])
+            self.assertNotIn("service_role", str(call.kwargs["headers"]).lower())
+        self.assertEqual(http.call_args_list[0].kwargs["params"]["workspace_id"], f"eq.{workspace_id}")
+        self.assertEqual(http.call_args_list[1].args[0], "POST")
+        self.assertEqual(http.call_args_list[2].args[0], "PATCH")
+        self.assertEqual(http.call_args_list[2].kwargs["params"]["workspace_id"], f"eq.{workspace_id}")
+
+
 
 if __name__ == "__main__":
     unittest.main()
