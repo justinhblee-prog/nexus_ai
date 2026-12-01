@@ -140,6 +140,13 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("activeWorkspaceRole = null", self.html)
         self.assertIn('document.getElementById("connections").replaceChildren()', self.html)
         self.assertIn('document.getElementById("jobs").replaceChildren()', self.html)
+        for tenant_node in ("trend-items", "workspace-members", "account-deletion-blockers"):
+            self.assertIn('document.getElementById("' + tenant_node + '").replaceChildren()', self.html)
+        for metric_id in ("metric-channels", "metric-jobs", "metric-review", "metric-published"):
+            self.assertIn('document.getElementById("' + metric_id + '").textContent = "—"', self.html)
+        self.assertIn('document.getElementById("deletion-password").value = ""', self.html)
+        self.assertIn("requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken", self.html)
+        self.assertIn("requestedToken !== activeAccessToken", self.html)
         self.assertIn("if (!session) clearHostedSession()", self.html)
 
     def test_workspace_switch_failure_restores_previous_selection(self):
