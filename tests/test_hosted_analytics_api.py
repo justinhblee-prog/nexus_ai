@@ -116,6 +116,12 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn('analytics-status', render)
         self.assertIn('analytics-channels', render)
 
+    def test_discovery_scan_preserves_a_real_zero_item_count(self):
+        start = self.workspace.index('function renderTrends(){')
+        end = self.workspace.index('\nfunction localDateTimeValue', start)
+        render = self.workspace[start:end]
+        self.assertIn('scan.item_count??items.length', render)
+
     def test_invalid_google_refresh_grant_is_reported_as_reauthorization_required(self):
         start = self.api.index('def hosted_workspace_analytics(')
         end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
