@@ -1175,9 +1175,11 @@ def reconcile_pending_delivery_sessions():
     checked = 0
     invalidated = 0
     try:
-        sessions = list_delivery_sessions(db, state="planned")
+        page = list_delivery_sessions(db, state="planned", limit=100)
         output_root = os.path.realpath("output")
-        for session in sessions:
+        # list_delivery_sessions now returns a page envelope; reconciliation only
+        # processes the first bounded page and remains strictly local/read-only.
+        for session in page["items"]:
             checked += 1
             try:
                 job_id = int(session["job_id"])
