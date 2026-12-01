@@ -50,7 +50,8 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
         source_summary = {}
     successful_sources = {
         name for name, details in source_summary.items()
-        if isinstance(details, dict) and details.get("status") == "success"
+        if scan_row and scan_row["status"] in ("success", "partial")
+        and isinstance(details, dict) and details.get("status") == "success"
     }
     observed_at = (scan_row["completed_at"] if scan_row else None)
 
