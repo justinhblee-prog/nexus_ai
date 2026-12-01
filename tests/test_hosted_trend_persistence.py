@@ -20,6 +20,7 @@ class SharedTrendStoreTests(unittest.TestCase):
                 {"region": "JP", "topic": "Robotics", "source_url": "http://example.test/b", "rank_no": 3},
             ],
             [{"status": "partial", "item_count": 3, "source_summary": {"Feed": {"status": "failed"}}}],
+            [],
         ]
         result = read_shared_trends(client)
         self.assertEqual([item["topic"] for item in result["items"]], ["AI News", "AI News", "Robotics"])
@@ -39,6 +40,7 @@ class SharedTrendStoreTests(unittest.TestCase):
                 {"region": "US", "topic": "AI one", "source_name": "Feed C", "rank_no": 1, "source_rank": 1},
             ],
             [{"status": "partial", "item_count": 3, "source_summary": {}}],
+            [],
         ]
         result = read_shared_trends(client, period_type="weekly")
         self.assertEqual(result["period_type"], "weekly")
@@ -50,6 +52,39 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(result["ranking_basis"], "source_local_rank")
         self.assertEqual(client.select.call_args_list[0].args[0], "public_trend_signals")
         self.assertEqual(client.select.call_args_list[0].args[1]["period_type"], "eq.weekly")
+
+    def test_reader_computes_growth_only_from_comparable_historical_observations(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1,
+              "source_score": 100, "source_score_label": "Google Trends approximate search traffic", "created_at": "2026-12-02T10:00:00+00:00"}],
+            [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {"Google Trends US": {"status": "success"}}}],
+            [
+                {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 100,
+                 "source_score_label": "Google Trends approximate search traffic", "source_rank": 1, "observed_at": "2026-12-02T10:00:00+00:00"},
+                {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 50,
+                 "source_score_label": "Google Trends approximate search traffic", "source_rank": 3, "observed_at": "2026-12-01T10:00:00+00:00"},
+            ],
+        ]
+        result = read_shared_trends(client)
+        item = result["items"][0]
+        self.assertEqual(item["growth_pct"], 100.0)
+        self.assertEqual(len(item["history"]), 2)
+        self.assertTrue(result["growth_series_available"])
+        self.assertEqual(result["market_summary"]["US"]["growth_signal_count"], 1)
+
+    def test_failed_source_is_marked_stale_and_has_no_growth_rate(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"region": "KR", "topic": "Old signal", "source_name": "Google Trends KR", "rank_no": 1,
+              "source_score": 90, "source_score_label": "Google Trends approximate search traffic"}],
+            [{"status": "partial", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {"Google Trends KR": {"status": "failed"}}}],
+            [{"region": "KR", "topic": "Old signal", "source_name": "Google Trends KR", "source_score": 45,
+              "source_score_label": "Google Trends approximate search traffic", "observed_at": "2026-12-01T10:00:00+00:00"}],
+        ]
+        item = read_shared_trends(client)["items"][0]
+        self.assertTrue(item["stale"])
+        self.assertIsNone(item["growth_pct"])
 
     def test_reader_rejects_unsupported_period(self):
         with self.assertRaises(ValueError):
@@ -107,6 +142,10 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             scan = admin.upsert_public_trend_scan.call_args.args[0]
             self.assertEqual(scan["status"], "partial")
             self.assertEqual(scan["source_summary"]["Feed"]["status"], "success")
+            observations = admin.insert_public_trend_observations.call_args.args[0]
+            self.assertEqual(observations[0]["source_name"], "Feed")
+            self.assertEqual(observations[0]["source_rank"], 1)
+            self.assertEqual(observations[0]["observed_at"], "2026-11-28T00:01:00")
             admin.delete_stale_public_trend_signals.assert_called_once_with(
                 "daily", "Feed", "2026-11-28T00:00:00"
             )
