@@ -20,8 +20,8 @@ trap cleanup EXIT
 "${psql_base[@]}" --command "
   INSERT INTO auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
   VALUES
-    ('$user_a','authenticated','authenticated','studio-a@nexus.invalid','',now(),'{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now()),
-    ('$user_b','authenticated','authenticated','studio-b@nexus.invalid','',now(),'{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now());
+    ('$user_a','authenticated','authenticated','studio-a@nexus.invalid','',now(),jsonb_build_object('provider','email','providers',jsonb_build_array('email')),'{}'::jsonb,now(),now()),
+    ('$user_b','authenticated','authenticated','studio-b@nexus.invalid','',now(),jsonb_build_object('provider','email','providers',jsonb_build_array('email')),'{}'::jsonb,now(),now());
 "
 workspace_a="$("${psql_base[@]}" --command "SELECT workspace_id FROM public.workspaces WHERE owner_id='$user_a' ORDER BY created_at DESC LIMIT 1;")"
 workspace_b="$("${psql_base[@]}" --command "SELECT workspace_id FROM public.workspaces WHERE owner_id='$user_b' ORDER BY created_at DESC LIMIT 1;")"
