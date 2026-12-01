@@ -3,6 +3,7 @@
 This module describes official API request stages but never performs network I/O,
 reads credentials, uploads media, or publishes. It is a contract/preflight layer only.
 """
+import ipaddress
 from urllib.parse import urlparse
 
 
