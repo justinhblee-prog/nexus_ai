@@ -92,7 +92,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "editor"}]
         client.rpc.return_value = {"job_id": "44444444-4444-4444-8444-444444444444"}
-        req = self.api.HostedJobCreateReq(channel_id=CHANNEL_ID, topic="topic")
+        req = self.api.HostedJobCreateReq(channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic")
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
         self.assertIsNone(client.rpc.call_args.args[1]["p_platform_ids"])
@@ -102,7 +102,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
         req = self.api.HostedJobCreateReq(
-            channel_id=CHANNEL_ID, topic="topic",
+            channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic",
             platform_ids=["youtube", "youtube"],
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
@@ -115,7 +115,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
         req = self.api.HostedJobCreateReq(
-            channel_id=CHANNEL_ID, topic="topic", platform_ids=["instagram"]
+            channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic", platform_ids=["instagram"]
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             with self.assertRaises(HTTPException) as raised:
@@ -128,7 +128,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
         invalid = self.api.HostedJobCreateReq(
-            channel_id=CHANNEL_ID, topic="topic",
+            channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic",
             platform_ids=["youtube"], platform_locales={"youtube": "not a locale"},
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
@@ -138,7 +138,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         client.rpc.assert_not_called()
 
         mismatch = self.api.HostedJobCreateReq(
-            channel_id=CHANNEL_ID, topic="topic",
+            channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic",
             platform_ids=["youtube"], platform_locales={"tiktok": "ja-JP"},
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
