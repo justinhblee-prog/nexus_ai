@@ -71,22 +71,21 @@ def _safe_qa_summary(qa):
     }
 
 
-def _record_qa_event(admin, job, qa):
+def _record_job_event(admin, job, event_type, details):
     recorder = getattr(admin, "create_job_event", None)
     if not callable(recorder):
         return
-    details = _safe_qa_summary(qa)
-    event_type = "render.qa_passed" if details["qa_status"] == "passed" else "render.qa_failed"
     try:
-        recorder(
-            str(job["workspace_id"]),
-            str(job["job_id"]),
-            event_type,
-            details,
-        )
+        recorder(str(job["workspace_id"]), str(job["job_id"]), event_type, details)
     except Exception as exc:
         # Operational telemetry must not turn a valid render into a failed job.
-        logger.warning("Could not record QA event for job %s (%s)", job.get("job_id"), type(exc).__name__)
+        logger.warning("Could not record job event for job %s (%s)", job.get("job_id"), type(exc).__name__)
+
+
+def _record_qa_event(admin, job, qa):
+    details = _safe_qa_summary(qa)
+    event_type = "render.qa_passed" if details["qa_status"] == "passed" else "render.qa_failed"
+    _record_job_event(admin, job, event_type, details)
 
 
 def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_seconds):
@@ -316,6 +315,11 @@ def process_one_job(
     asset_created = False
     finish_attempted = False
     try:
+        _record_job_event(admin, job, "render.started", {
+            "stage": "drafting",
+            "attempt": job.get("attempts"),
+        })
+        _record_job_event(admin, job, "render.phase", {"phase": "generating"})
         # Empty key is deliberate: hosted free tier must not trigger paid OpenAI/DALL-E calls.
         video_path, title, script = renderer(
             job.get("channel_name") or "NEXUS",
@@ -327,11 +331,13 @@ def process_one_job(
         )
         if lost_event.is_set():
             raise LeaseLostError("worker lease was lost during rendering")
+        _record_job_event(admin, job, "render.phase", {"phase": "quality_check"})
         qa = validator(video_path)
         _record_qa_event(admin, job, qa if isinstance(qa, dict) else {})
         if not qa.get("ok"):
             safe_codes = _safe_qa_summary(qa).get("qa_error_codes") or ["video_quality_failed"]
             raise RenderQualityError(",".join(safe_codes))
+        _record_job_event(admin, job, "render.phase", {"phase": "persisting_media"})
         size_bytes = os.path.getsize(video_path)
         if size_bytes <= 1024 or size_bytes > MAX_RENDER_BYTES:
             raise RenderQualityError("rendered_video_size_out_of_range")
