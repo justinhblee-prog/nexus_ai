@@ -62,6 +62,38 @@ job_id="$("${psql_base[@]}" --command "
 ")"
 test -n "$job_id"
 
+replayed_job_id="$(${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\\"sub\\":\\"$user_a\\",\\"role\\":\\"authenticated\\"}';
+  SELECT public.create_hosted_shorts_job(
+    '$workspace_a', 'variant-integration-job-0001', '$youtube_channel',
+    'Variant inventory integration test', 'Variant title', 'Variant script',
+    ARRAY['youtube','tiktok']::text[], jsonb_build_object('tiktok','ja-JP')
+  )->>'job_id';
+  COMMIT;
+")"
+test "$replayed_job_id" = "$job_id"
+single_job_count="$(${psql_base[@]}" --command "
+  SELECT count(*) FROM public.shorts_jobs
+   WHERE workspace_id = '$workspace_a'
+     AND created_by = '$user_a'
+     AND idempotency_key = 'variant-integration-job-0001';
+")"
+test "$single_job_count" = "1"
+single_job_conflict="$(${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\\"sub\\":\\"$user_a\\",\\"role\\":\\"authenticated\\"}';
+  SELECT public.create_hosted_shorts_job(
+    '$workspace_a', 'variant-integration-job-0001', '$youtube_channel',
+    'Different topic with same key', 'Variant title', 'Variant script',
+    ARRAY['youtube','tiktok']::text[], jsonb_build_object('tiktok','ja-JP')
+  )->>'error';
+  COMMIT;
+")"
+test "$single_job_conflict" = "idempotency_conflict"
+
 own_variant_count="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
