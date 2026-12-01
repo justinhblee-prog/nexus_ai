@@ -1173,7 +1173,9 @@ class SignedSessionTests(unittest.TestCase):
         )
         job_request = types.SimpleNamespace(
             channel_id="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+            idempotency_key="membership-job-create-key-0001",
             topic="A test topic", title="A test title", script="A test script",
+            platform_ids=None, platform_locales=None,
         )
 
         def select(table, params):
