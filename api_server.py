@@ -4137,7 +4137,12 @@ def read_platform_delivery_session(idempotency_key: str):
         session = get_delivery_session(db, idempotency_key)
         if session is None:
             raise HTTPException(status_code=404, detail="전달 세션을 찾을 수 없습니다.")
-        return {"session": session}
+        return {
+            "session": session,
+            "network_request_performed": False,
+            "upload_authorized": False,
+            "publish_authorized": False,
+        }
     finally:
         db.close()
 
