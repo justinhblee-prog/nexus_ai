@@ -89,7 +89,7 @@ def _record_qa_event(admin, job, qa):
 
 
 def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_seconds):
-    interval = max(20, lease_seconds // 3)
+    interval = max(1, lease_seconds // 3)
     while not stop_event.wait(interval):
         try:
             if not admin.heartbeat_shorts_job(job_id, lease_token, lease_seconds):
