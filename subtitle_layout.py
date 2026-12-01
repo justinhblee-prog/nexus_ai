@@ -71,3 +71,22 @@ def subtitle_box_geometry(line_count, frame_height=1920, line_height=90,
         "safe_top": safe_top,
         "safe_bottom": min(safe_bottom, frame_height),
     }
+
+
+def contrast_ratio(foreground, background):
+    """Return WCAG relative-luminance contrast ratio for two sRGB RGB triples."""
+    def luminance(rgb):
+        if (not isinstance(rgb, (tuple, list)) or len(rgb) != 3
+                or any(not isinstance(value, int) or value < 0 or value > 255 for value in rgb)):
+            raise ValueError("rgb_color_must_contain_three_8bit_integers")
+        channels = []
+        for value in rgb:
+            channel = value / 255.0
+            channels.append(channel / 12.92 if channel <= 0.04045
+                            else ((channel + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+    first = luminance(foreground)
+    second = luminance(background)
+    lighter, darker = max(first, second), min(first, second)
+    return (lighter + 0.05) / (darker + 0.05)
