@@ -179,6 +179,41 @@ BEGIN
 END;
 $function$;
 
+-- Keep the existing atomic production-batch RPC compatible. It owns its
+-- own idempotency key and calls this wrapper only for a newly-created batch.
+CREATE OR REPLACE FUNCTION public.create_hosted_shorts_job(
+  p_workspace_id text,
+  p_channel_id uuid,
+  p_topic text,
+  p_title text DEFAULT '',
+  p_script text DEFAULT '',
+  p_platform_ids text[] DEFAULT NULL,
+  p_platform_locales jsonb DEFAULT '{}'::jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  RETURN public.create_hosted_shorts_job(
+    p_workspace_id,
+    'batch-child-' || gen_random_uuid()::text,
+    p_channel_id,
+    p_topic,
+    p_title,
+    p_script,
+    p_platform_ids,
+    p_platform_locales
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.create_hosted_shorts_job(text,uuid,text,text,text,text[],jsonb)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_hosted_shorts_job(text,uuid,text,text,text,text[],jsonb)
+  TO authenticated;
+
 REVOKE ALL ON FUNCTION public.create_hosted_shorts_job(text,text,uuid,text,text,text,text[],jsonb)
   FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_hosted_shorts_job(text,text,uuid,text,text,text,text[],jsonb)
