@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
 from video_encoding import write_video_with_fallback
 from script_generation import generate_local_script
-from subtitle_layout import subtitle_box_geometry, wrap_subtitle_lines
+from subtitle_layout import contrast_ratio, subtitle_box_geometry, wrap_subtitle_lines
 
 VOICE_PROFILES = {
     "Future Leak": ("ko-KR-InJoonNeural", "+12%", "+2Hz"),
@@ -148,6 +148,8 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                 x1, y1, x2, y2 = draw.textbbox((0, 0), line_txt, font=font_sub)
                 x_pos = max(80, (1080 - (x2 - x1)) // 2)
                 t_color = (250, 204, 21) if idx == 0 else ((56, 189, 248) if idx == total_s - 1 else (255, 255, 255))
+                if contrast_ratio(t_color, (0, 0, 0)) < 4.5:
+                    raise ValueError("subtitle_contrast_below_wcag_aa")
                 draw.text((x_pos, y_pos), line_txt, font=font_sub, fill=t_color, stroke_width=6, stroke_fill=(0, 0, 0))
             prog_w = int(960 * ((idx + 1) / total_s))
             draw.rounded_rectangle([(60, 1680), (1020, 1698)], radius=9, fill=(30, 41, 59, 200))
