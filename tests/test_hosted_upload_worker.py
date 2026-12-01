@@ -79,8 +79,8 @@ class HostedUploadWorkerTests(unittest.TestCase):
         short_admin = Mock()
         short_admin.heartbeat_shorts_upload_job.return_value = True
         short_stop = StopAfterOneHeartbeat()
-        _heartbeat_loop(short_admin, JOB["job_id"], JOB["lease_token"], short_stop, lost.__class__(), 2)
-        short_admin.heartbeat_shorts_upload_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 2)
+        _heartbeat_loop(short_admin, JOB["job_id"], JOB["lease_token"], short_stop, lost.__class__(), 1)
+        short_admin.heartbeat_shorts_upload_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 1)
 
     def test_approved_job_uploads_private_to_exactly_connected_channel(self):
         admin = Mock()
