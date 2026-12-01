@@ -9,7 +9,7 @@
 
 - 전용 엔진 PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20)은 Draft/Open/Unmerged 상태입니다.
 - PR #20은 현재 Open/Draft/Unmerged 상태입니다. 2026-12-01 CI 의존성 수정 커밋 `3fc1843730a67ffc7aa50470bdd7d51a399ca132`의 Windows 엔진 CI [Run 46566438810](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46566438810)이 SUCCESS이며, 26개 검증 단계가 모두 통과했습니다. 이 성공은 해당 SHA까지만 증명합니다.
-- 후속 코드 커밋 `d66377be3eac227e48ac06ec576c3e90fa8ad401` 및 `47fccce660f45528cf965502ad54686bdb7878e4`에서 SQLite delivery-session의 안전한 계획 생성/조회 API와 회귀 테스트를 추가했습니다. 문서 커밋 `8d76a5a88e4a243085c2dae6b618ae8607482c2f`까지 반영되었으며, 이 최신 HEAD의 CI 결과는 아직 확인 전입니다. 이전 Run 46566438810을 새 코드의 통과 증거로 취급하지 않습니다.
+- 후속 코드 커밋 `d66377be3eac227e48ac06ec576c3e90fa8ad401` 및 `47fccce660f45528cf965502ad54686bdb7878e4`에서 SQLite delivery-session의 안전한 계획 생성/조회 API와 회귀 테스트를 추가했습니다. 문서 커밋 `2e760acfb68715f2e1750cec723c4b828982184b`까지 반영되었습니다. 이 코드·문서 HEAD를 포함한 Windows CI [Run 46567100942](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46567100942)이 SUCCESS로 종료되었고, 30개 job 단계가 모두 성공했습니다.
 - 기존 Windows 실환경 배치: 원본 13개 + 플랫폼 변형 17개, 30/30 성공, 397.609초. 해당 실행은 `--allow-cloud-tts`를 사용했으며 TTS 대본 텍스트가 외부 Edge TTS/gTTS 서비스로 전송됩니다. 공개 게시 및 플랫폼 업로드는 수행하지 않았습니다.
 - 추가 구현: 픽셀 기반 제목/자막 줄바꿈 및 안전영역, WCAG AA 자막 대비율 검사, 불변 미디어 QA 스냅샷, 초당 1프레임 밝기·장면 변화 진단, 문장별 사실성 evidence ledger, 기존 체크포인트 재개 시 미검증 ledger 자동 보완.
 - 미디어 QA 확장: 1fps 휘도 표본의 p10/p50/p90 분포와 어두운/밝은 프레임 비율을 산출하고, 25% 이상 표본이 극단 노출 구간이면 검수 경고를 추가합니다. 이 진단은 advisory이며 자동 불합격 조건이 아닙니다.
