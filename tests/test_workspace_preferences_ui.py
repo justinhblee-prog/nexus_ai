@@ -103,6 +103,22 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         guard = "if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return"
         self.assertGreaterEqual(load.count(guard), 2)
 
+    def test_rejected_jobs_offer_revision_without_reopening_approval(self):
+        self.assertIn("const rejected=jobs.filter(j=>j.approval_status==='rejected'&&j.stage==='rejected')", self.html)
+        self.assertIn("data-revision-topic=", self.html)
+        self.assertIn("data-revision-title=", self.html)
+        self.assertIn("data-revision-script=", self.html)
+        self.assertIn("data-revise-job=", self.html)
+        self.assertIn("/revision", self.html)
+        self.assertIn("원본 반려 기록은 보존됩니다.", self.html)
+
+    def test_revision_api_creates_new_job_through_review_revision_rpc(self):
+        self.assertIn('class HostedJobRevisionReq(BaseModel)', self.api)
+        self.assertIn('def hosted_create_job_revision(', self.api)
+        self.assertIn('client.rpc("create_hosted_shorts_job_revision"', self.api)
+        self.assertIn('"p_parent_job_id": str(parent_job_id)', self.api)
+        self.assertIn('Only rejected jobs can be revised', self.api)
+
     def test_theme_picker_is_responsive_and_accessible(self):
         self.assertIn('aria-pressed="false"', self.html)
         self.assertIn("@media(max-width:680px){.visual-theme-options{grid-template-columns:1fr}", self.html)
