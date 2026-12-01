@@ -96,6 +96,13 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("마지막 정상 동기화", self.html)
         self.assertIn("if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return", self.html)
 
+    def test_refresh_discards_stale_workspace_success_and_failure_responses(self):
+        start = self.html.index("async function load(){")
+        end = self.html.index("$('production-plan-form').onsubmit", start)
+        load = self.html[start:end]
+        guard = "if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return"
+        self.assertGreaterEqual(load.count(guard), 2)
+
     def test_theme_picker_is_responsive_and_accessible(self):
         self.assertIn('aria-pressed="false"', self.html)
         self.assertIn("@media(max-width:680px){.visual-theme-options{grid-template-columns:1fr}", self.html)
