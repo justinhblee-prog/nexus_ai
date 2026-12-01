@@ -43,7 +43,7 @@ This file is the active dependency-ordered execution queue for the remaining NEX
 | TT-001 | P1 | Complete TikTok Creator Inbox/provider E2E with approved app, creator `video.upload` consent, verified media URL, delivery/status reconciliation, and idempotency evidence. | TikTok app approval and creator consent; provider test access | BLOCKED | Continue local/isolated code tests; do not simulate provider approval or send an unapproved delivery. |
 | DB-001 | P1 | Decide and execute the pending live Supabase migration/security-setting rollout only after a reviewed migration order, backup, rollback plan, and owner authorization. | Current live migration inventory; backup/rollback plan; explicit owner approval | BLOCKED | Keep live Supabase read-only. Isolated CI replay is not authorization to mutate production. |
 | SCOPE-001 | P2 | Decide whether Meta/Instagram/Facebook and LinkedIn adapters remain in the launch scope; if retained, implement and verify each provider adapter and approval flow. | Product scope decision and provider approvals | BLOCKED | The repository records these adapters as deferred if retained, but no explicit current scope decision is available in this execution context. Do not treat this as user-approved deferral or activate providers. |
-| PREVIEW-001 | P2 | Refresh the Preview after the latest branch change and verify the deployed source/desktop/mobile behavior. | Vercel Hobby build-rate quota availability | BLOCKED | Do not upgrade or deploy Production. Recheck only when free Preview capacity is available. |
+| PREVIEW-001 | P2 | Maintain a usable PR #11 Preview for the latest application source and verify the deployed source/desktop/mobile behavior. | Preview deployment ready; authenticated browser visual acceptance | IMPLEMENTED_UNVERIFIED | Branch Preview `dpl_2bXhYv6YBCDnmk5SawuPepZNSLh1` is READY from docs-only commit `5c6591890d20ad3efb17f37d578a1a3c930affe0`; its application source matches validated code/test head `a185443451ab8ca82ae0e90a2a63b6b5e920273f`. Build logs confirm success. Prior root/signup/auth-config smoke checks passed; authenticated browser visual acceptance was not repeated. No Hobby quota block is currently observed. |
 
 
 ## Parallel PR reconciliation
@@ -100,3 +100,11 @@ The final completion report must include: exact PR/branch/head, exact-head workf
 
 - Completed a 56-path inventory of PR #20 against the current PR #11 source branch. The scoped runtime and test features are present in PR #11; the unique engine workflow/test artifacts are not safe to port as-is because the workflow invokes a test file and Streamlit UI strings absent from the current application. The branch-only operations runbook also contains an older manual backup procedure superseded by the encrypted `scripts/nexus_backup.py` flow in `docs/LOCAL_BACKUP_RECOVERY.md`.
 - ENG-002 is VERIFIED as a review/triage task. No feature gap was identified that justifies merging PR #20 wholesale. Retain both PRs Draft/Open/Unmerged.
+
+
+## 2026-12-01 — Preview deployment status recheck
+
+- Vercel linked project `neural-network` remains on Hobby plan and connected to `justinhblee-prog/nexus_ai`.
+- Current branch Preview deployment `dpl_2bXhYv6YBCDnmk5SawuPepZNSLh1` is READY. Build logs show Git clone of commit `5c6591890d20ad3efb17f37d578a1a3c930affe0`, successful Python dependency install, `Build Completed`, and `Deployment completed`.
+- That deployment commit is documentation-only relative to validated application/test head `a185443451ab8ca82ae0e90a2a63b6b5e920273f`; the newer current branch commit is also documentation-only. No application deployment is needed solely for those documentation changes.
+- PREVIEW-001 is IMPLEMENTED_UNVERIFIED, not BLOCKED by quota: the Preview exists and is READY; only fresh authenticated-browser visual acceptance remains unverified. No paid upgrade or Production deployment.
