@@ -85,6 +85,17 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("--on-accent:#ffffff", self.html)
         self.assertIn("#trends{display:block;columns:2", self.html)
 
+    def test_workspace_refresh_ignores_out_of_order_responses(self):
+        self.assertIn("loadRequestId=0", self.html)
+        self.assertIn("const requestId=++loadRequestId,workspaceId=active.workspace_id", self.html)
+        self.assertIn("if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return", self.html)
+
+    def test_failed_refresh_preserves_last_successful_data_and_reports_freshness(self):
+        self.assertIn("lastSuccessfulLoadAt=new Date()", self.html)
+        self.assertIn("데이터가 유지됩니다.", self.html)
+        self.assertIn("마지막 정상 동기화", self.html)
+        self.assertIn("if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return", self.html)
+
     def test_theme_picker_is_responsive_and_accessible(self):
         self.assertIn('aria-pressed="false"', self.html)
         self.assertIn("@media(max-width:680px){.visual-theme-options{grid-template-columns:1fr}", self.html)
