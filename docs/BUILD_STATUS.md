@@ -8,7 +8,7 @@
 ## 2026-12-01 — 엔진 트랙 추가 검증 현황
 
 - 전용 엔진 PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20)은 Draft/Open/Unmerged 상태입니다.
-- 최신 확인 코드 head: `979099f1886e266d56475af853ee7d5db3c133ed`; 전체 엔진 CI [Run 46558719423](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46558719423) SUCCESS on the exact SHA. 26개 job step 전체 성공. PR은 Draft/Open/Unmerged 상태를 유지합니다.
+- 최신 엔진 구현·검증 기준 SHA: `cfeb9037df9a8152d66210ec0f3d8e7164d9add2`; 전체 엔진 CI [Run 46559139342](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46559139342) SUCCESS on the exact SHA. 26개 job step 전체 성공. 이후 문서 정합성 갱신은 별도 문서 전용 커밋으로 수행하며, PR은 Draft/Open/Unmerged 상태를 유지합니다.
 - 기존 Windows 실환경 배치: 원본 13개 + 플랫폼 변형 17개, 30/30 성공, 397.609초. 해당 실행은 `--allow-cloud-tts`를 사용했으며 TTS 대본 텍스트가 외부 Edge TTS/gTTS 서비스로 전송됩니다. 공개 게시 및 플랫폼 업로드는 수행하지 않았습니다.
 - 추가 구현: 픽셀 기반 제목/자막 줄바꿈 및 안전영역, WCAG AA 자막 대비율 검사, 불변 미디어 QA 스냅샷, 초당 1프레임 밝기·장면 변화 진단, 문장별 사실성 evidence ledger, 기존 체크포인트 재개 시 미검증 ledger 자동 보완.
 - 미디어 QA 확장: 1fps 휘도 표본의 p10/p50/p90 분포와 어두운/밝은 프레임 비율을 산출하고, 25% 이상 표본이 극단 노출 구간이면 검수 경고를 추가합니다. 이 진단은 advisory이며 자동 불합격 조건이 아닙니다.
