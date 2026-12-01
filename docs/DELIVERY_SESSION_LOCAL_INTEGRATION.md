@@ -12,11 +12,11 @@ Hosted requests are already restricted by the API middleware to the `/api/hosted
 - `platform_delivery_store.py`: SQLite schema, idempotent immutable session identity, compare-and-swap state update, state-filtered keyset pagination, bounded page size (1–100), zero-filled summary counts.
 - `platform_delivery_preflight.py`: credential-free platform stage and evidence checklists for Instagram Reels, Facebook Reels, and LinkedIn. A complete checklist is not provider authorization.
 - `api_server.py`: schema creation during local app initialization; startup reconciliation invalidates planned sessions if the job or output media disappears or its SHA-256 changes; create/list/summary/read endpoints.
-- `index.html`: Publishing workspace panel showing local plan counts and the newest ten sessions with manual refresh. The panel has no transition, upload, publish, or provider-call action.
+- `index.html`: Publishing workspace panel showing local plan counts and the newest ten sessions with manual refresh. It can create a local plan only for the currently selected review job, with a platform and destination ID. The panel has no transition, upload, publish, or provider-call action.
 
 ## Local API contract
 
-- `POST /api/delivery-sessions`: accepts `job_id`, `platform`, and `destination_id`; only jobs in `최종컨펌 대기` with an actual media file inside the local `output/` directory are eligible. The media is fingerprinted and an idempotent `planned` session is stored.
+- `POST /api/delivery-sessions`: accepts `job_id`, `platform`, and `destination_id`; only jobs in `최종컨펌 대기` with an actual media file inside the local `output/` directory are eligible. The Publishing panel exposes this local-plan action after a job is selected in Review. The media is fingerprinted and an idempotent `planned` session is stored.
 - `GET /api/delivery-sessions?state=planned&limit=50&cursor=...`: bounded keyset page, optional state filter.
 - `GET /api/delivery-sessions/summary`: zero-filled state counts and total.
 - `GET /api/delivery-sessions/{idempotency_key}`: read one immutable session identity and current local state.
@@ -32,7 +32,13 @@ Regression coverage is in:
 - `tests/test_platform_delivery_api_init.py`
 - `tests/test_delivery_queue_ui.py`
 
-The exact-head CI results must be checked against the current PR #11 HEAD before marking this integration validated. CI tests do not prove provider account access, owner consent, media URL reachability, or real upload/publishing.
+Exact application/test HEAD `83761e3fe5a820335c4a62713ad2f4e9e8985ddd` passed all four required workflows:
+- [NEXUS UI/runtime #46613372581](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46613372581)
+- [Shorts runtime #46613372580](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46613372580)
+- [Supabase isolated migration/RLS #46613372555](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46613372555)
+- [Graphify Windows validation #46613372541](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46613372541)
+
+The NEXUS UI/runtime suite ran **793 tests (791 passed, 2 skipped)**; the production runtime image built and rendered/inspected a real MP4. The isolated Supabase workflow replayed repository migrations from an empty local database and passed PKCE concurrency, cross-workspace RLS, platform-variant RLS, scheduled-upload lifecycle/recovery, privileged ACL, and schema/function lint checks. CI does not prove provider account access, owner consent, media URL reachability, or real upload/publishing.
 
 ## Explicitly not implemented
 
