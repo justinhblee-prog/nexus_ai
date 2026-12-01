@@ -1263,22 +1263,26 @@ def create_platform_delivery_session(req: DeliverySessionCreateReq):
 
 
 @app.get("/api/delivery-sessions")
-def list_platform_delivery_sessions(state: str | None = None, limit: int = 50):
-    """Return a bounded authenticated operations view of delivery plans."""
+def list_platform_delivery_sessions(state: str | None = None, limit: int = 50,
+                                    cursor: str | None = None):
+    """Return one bounded authenticated keyset-paginated page of delivery plans."""
     if limit < 1 or limit > 100:
         raise HTTPException(status_code=400, detail="limit은 1~100 범위여야 합니다.")
     db = get_db()
     try:
         try:
-            sessions = list_delivery_sessions(db, state=state, limit=limit)
+            page = list_delivery_sessions(db, state=state, limit=limit, cursor=cursor)
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail="유효하지 않은 전달 세션 필터입니다.") from exc
+            raise HTTPException(status_code=400, detail="유효하지 않은 전달 세션 필터 또는 커서입니다.") from exc
         return {
-            "items": sessions,
-            "count": len(sessions),
+            "items": page["items"],
+            "count": len(page["items"]),
             "state_filter": state,
             "limit": limit,
+            "next_cursor": page["next_cursor"],
             "network_request_performed": False,
+            "upload_authorized": False,
+            "publish_authorized": False,
         }
     finally:
         db.close()

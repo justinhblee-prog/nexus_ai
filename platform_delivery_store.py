@@ -6,6 +6,8 @@ from overwriting a newer session state.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import sqlite3
 from datetime import datetime, timezone
@@ -89,27 +91,67 @@ def get_delivery_session(connection: sqlite3.Connection, idempotency_key: str) -
     return json.loads(raw)
 
 
+def _encode_delivery_cursor(created_at: str, idempotency_key: str, state: str | None) -> str:
+    payload = json.dumps(
+        {"v": 1, "created_at": created_at, "idempotency_key": idempotency_key, "state": state},
+        sort_keys=True, separators=(",", ":"),
+    ).encode("utf-8")
+    return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+
+
+def _decode_delivery_cursor(cursor: str, state: str | None) -> tuple[str, str]:
+    if not isinstance(cursor, str) or not cursor or len(cursor) > 2048:
+        raise ValueError("delivery_session_cursor_invalid")
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        payload = json.loads(base64.b64decode(padded, altchars=b"-_", validate=True))
+    except (ValueError, TypeError, binascii.Error, json.JSONDecodeError):
+        raise ValueError("delivery_session_cursor_invalid") from None
+    if (not isinstance(payload, dict) or payload.get("v") != 1
+            or payload.get("state") != state
+            or not isinstance(payload.get("created_at"), str)
+            or not payload["created_at"]
+            or not isinstance(payload.get("idempotency_key"), str)
+            or not payload["idempotency_key"]):
+        raise ValueError("delivery_session_cursor_invalid")
+    return payload["created_at"], payload["idempotency_key"]
+
+
 def list_delivery_sessions(connection: sqlite3.Connection, *, state: str | None = None,
-                           limit: int = 50) -> list[dict]:
-    """Return a bounded, stable list of persisted sessions, optionally filtered by state."""
+                           limit: int = 50, cursor: str | None = None) -> dict:
+    """Return one keyset-paginated page; cursor is bound to its optional state filter."""
     if state is not None and state not in STATES:
         raise ValueError("delivery_session_state_invalid")
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
         raise ValueError("delivery_session_limit_invalid")
-    if state is None:
-        rows = connection.execute(
-            "SELECT session_json FROM platform_delivery_sessions ORDER BY created_at DESC, idempotency_key DESC LIMIT ?",
-            (limit,),
-        ).fetchall()
-    else:
-        rows = connection.execute(
-            "SELECT session_json FROM platform_delivery_sessions WHERE state=? ORDER BY created_at DESC, idempotency_key DESC LIMIT ?",
-            (state, limit),
-        ).fetchall()
-    return [
+    params: list = []
+    clauses: list[str] = []
+    if state is not None:
+        clauses.append("state = ?")
+        params.append(state)
+    if cursor is not None:
+        created_at, idempotency_key = _decode_delivery_cursor(cursor, state)
+        clauses.append("(created_at < ? OR (created_at = ? AND idempotency_key < ?))")
+        params.extend((created_at, created_at, idempotency_key))
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    rows = connection.execute(
+        "SELECT session_json, created_at, idempotency_key FROM platform_delivery_sessions"
+        + where + " ORDER BY created_at DESC, idempotency_key DESC LIMIT ?",
+        (*params, limit + 1),
+    ).fetchall()
+    has_more = len(rows) > limit
+    page = rows[:limit]
+    items = [
         json.loads(row["session_json"] if isinstance(row, sqlite3.Row) else row[0])
-        for row in rows
+        for row in page
     ]
+    next_cursor = None
+    if has_more and page:
+        last = page[-1]
+        created = last["created_at"] if isinstance(last, sqlite3.Row) else last[1]
+        key = last["idempotency_key"] if isinstance(last, sqlite3.Row) else last[2]
+        next_cursor = _encode_delivery_cursor(created, key, state)
+    return {"items": items, "next_cursor": next_cursor}
 
 
 

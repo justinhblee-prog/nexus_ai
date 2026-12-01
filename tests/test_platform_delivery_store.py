@@ -84,6 +84,44 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         self.assertEqual(listed[0]["idempotency_key"], newer["idempotency_key"])
         self.assertEqual(listed[1]["idempotency_key"], self.session["idempotency_key"])
 
+    def test_keyset_pagination_has_no_duplicates_and_returns_next_cursor(self):
+        sessions = []
+        for index in range(5):
+            session = new_delivery_session(
+                job_id=f"page-{index}", platform="YouTube", destination_id="channel",
+                media_sha256=str(index) * 64,
+            )
+            create_delivery_session(self.db, session)
+            sessions.append(session)
+            self.db.execute(
+                "UPDATE platform_delivery_sessions SET created_at=? WHERE idempotency_key=?",
+                (f"2026-12-0{index + 1}T12:00:00+00:00", session["idempotency_key"]),
+            )
+        self.db.commit()
+        first = list_delivery_sessions(self.db, limit=2)
+        second = list_delivery_sessions(self.db, limit=2, cursor=first["next_cursor"])
+        third = list_delivery_sessions(self.db, limit=2, cursor=second["next_cursor"])
+        self.assertEqual([x["job_id"] for x in first["items"]], ["page-4", "page-3"])
+        self.assertEqual([x["job_id"] for x in second["items"]], ["page-2", "page-1"])
+        self.assertEqual([x["job_id"] for x in third["items"]], ["page-0"])
+        self.assertIsNone(third["next_cursor"])
+        all_ids = [x["idempotency_key"] for page in (first, second, third) for x in page["items"]]
+        self.assertEqual(len(all_ids), len(set(all_ids)))
+        self.assertEqual(len(all_ids), 5)
+
+    def test_cursor_rejects_tampering_and_filter_mismatch(self):
+        for index in range(2):
+            session = new_delivery_session(
+                job_id=f"filtered-{index}", platform="YouTube", destination_id="channel",
+                media_sha256=str(index + 1) * 64,
+            )
+            create_delivery_session(self.db, session)
+        first = list_delivery_sessions(self.db, state="planned", limit=1)
+        with self.assertRaisesRegex(ValueError, "delivery_session_cursor_invalid"):
+            list_delivery_sessions(self.db, state="failed", limit=1, cursor=first["next_cursor"])
+        with self.assertRaisesRegex(ValueError, "delivery_session_cursor_invalid"):
+            list_delivery_sessions(self.db, limit=1, cursor=first["next_cursor"] + "tampered")
+
     def test_state_filtered_list_prioritizes_newest_created_rows(self):
         older = self.session
         newer = new_delivery_session(
