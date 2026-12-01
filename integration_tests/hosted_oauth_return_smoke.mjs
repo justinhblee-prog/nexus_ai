@@ -298,6 +298,15 @@ try {
     throw new Error("A queued job was incorrectly labeled as awaiting human approval");
   }
   await page.locator("#topic").fill("NEXUS browser smoke topic");
+  await page.locator("#studio-title").fill("NEXUS live storyboard title");
+  await page.locator("#studio-script").fill("Hook\n첫 문장 실시간 미리보기\nBody\n핵심 정보와 근거");
+  if ((await page.locator("#studio-preview-title").innerText()) !== "NEXUS live storyboard title" ||
+      (await page.locator("#studio-preview-caption").innerText()) !== "첫 문장 실시간 미리보기") {
+    throw new Error("Live storyboard preview did not reflect the current title and script");
+  }
+  if ((await page.locator("#voice-preview-generate").getAttribute("type")) !== "button") {
+    throw new Error("Voice preview control must not submit the production form");
+  }
   await page.locator("#create-form button[type=\"submit\"]").click();
   await page.waitForFunction(() => document.querySelector("#topic")?.value === "");
   if (createdJobCalls !== 1) throw new Error("AI Content Studio did not submit a Shorts job request");
