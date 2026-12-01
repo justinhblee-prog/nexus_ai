@@ -65,7 +65,7 @@ test -n "$job_id"
 replayed_job_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
-  SET LOCAL request.jwt.claims = '{\\"sub\\":\\"$user_a\\",\\"role\\":\\"authenticated\\"}';
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', 'variant-integration-job-0001', '$youtube_channel',
     'Variant inventory integration test', 'Variant title', 'Variant script',
@@ -84,7 +84,7 @@ test "$single_job_count" = "1"
 single_job_conflict="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
-  SET LOCAL request.jwt.claims = '{\\"sub\\":\\"$user_a\\",\\"role\\":\\"authenticated\\"}';
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', 'variant-integration-job-0001', '$youtube_channel',
     'Different topic with same key', 'Variant title', 'Variant script',
