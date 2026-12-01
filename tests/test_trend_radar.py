@@ -9,6 +9,47 @@ import trend_radar
 
 
 class TrendRadarSmokeTests(unittest.TestCase):
+    def test_on_demand_snapshot_uses_free_sources_and_caches_without_database_writes(self):
+        trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        calls = []
+        def fake_parse(geo, label, url):
+            calls.append(label)
+            score = 120000 if label.startswith("Google Trends") else None
+            return ([(geo, label + " topic", label, "https://example.test/" + label.lower().replace(" ", "-"), score)], None)
+        try:
+            with patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse), \
+                 patch.object(trend_radar, "_fetch_hn", return_value=([("US", "HN top story", "Hacker News", "https://news.ycombinator.com/item?id=1", 42)], None)), \
+                 patch.object(trend_radar, "init_radar_db", side_effect=AssertionError("on-demand snapshot must not write SQLite")):
+                result = trend_radar.fetch_public_trend_snapshot("daily")
+                cached = trend_radar.fetch_public_trend_snapshot("daily")
+        finally:
+            trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        self.assertEqual(result["scope"], "on_demand_public_feeds")
+        self.assertEqual(result["scan"]["status"], "success")
+        self.assertEqual(result["scan"]["successful_sources"], 10)
+        self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
+        self.assertEqual(result["market_summary"]["US"]["source_count"], 2)
+        hn_item = next(item for item in result["items"] if item["source_name"] == "Hacker News")
+        self.assertEqual(hn_item["region"], "GLOBAL")
+        google_trends = next(item for item in result["items"] if item["source_name"] == "Google Trends KR")
+        self.assertEqual(google_trends["source_score"], 120000)
+        self.assertEqual(google_trends["source_score_label"], "Google Trends approximate search traffic")
+        self.assertFalse(result["growth_series_available"])
+        self.assertEqual(cached["items"], result["items"])
+        self.assertEqual(len(calls), len(trend_radar.RSS_FEEDS))
+
+    def test_failed_on_demand_snapshot_is_not_cached(self):
+        trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        try:
+            with patch.object(trend_radar, "_parse_rss_safe", return_value=([], "timeout")), \
+                 patch.object(trend_radar, "_fetch_hn", return_value=([], "timeout")):
+                result = trend_radar.fetch_public_trend_snapshot("weekly")
+            self.assertEqual(result["scan"]["status"], "failed")
+            self.assertFalse(result["available"])
+            self.assertNotIn("weekly", trend_radar._PUBLIC_SNAPSHOT_CACHE)
+        finally:
+            trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+
     def test_database_initializes_required_tables(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH
@@ -138,14 +179,32 @@ class TrendRadarSmokeTests(unittest.TestCase):
                     connection.close()
             finally:
                 trend_radar.DB_PATH = previous_path
-        self.assertEqual(len(items), 5)
-        self.assertEqual(len(health), 6)
+        self.assertEqual(len(items), 9)
+        self.assertEqual(len(health), 10)
         self.assertEqual(health["Google News JP"], ("failed", 0, 1))
         self.assertEqual(health["Google News KR"], ("success", 1, 0))
         self.assertEqual(health["Hacker News"], ("success", 1, 0))
         self.assertEqual(scan["status"], "partial")
-        self.assertEqual(scan["successful_sources"], 5)
+        self.assertEqual(scan["successful_sources"], 9)
         self.assertEqual(scan["failed_sources"], 1)
+
+    def test_google_trends_rss_traffic_is_preserved_as_native_source_metric(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous_path = trend_radar.DB_PATH
+            trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
+            try:
+                xml = b'''<rss xmlns:ht="https://trends.google.com/trending/rss"><channel><item><title>AI Agents</title><link>https://trends.google.com/trends/explore?q=AI</link><ht:approx_traffic>100K+</ht:approx_traffic></item></channel></rss>'''
+                class Response:
+                    content = xml
+                    def raise_for_status(self):
+                        return None
+                with patch.object(trend_radar.requests, "get", return_value=Response()):
+                    items, error = trend_radar._parse_rss_safe("US", "Google Trends US", "https://trends.google.com/trending/rss?geo=US")
+            finally:
+                trend_radar.DB_PATH = previous_path
+        self.assertIsNone(error)
+        self.assertEqual(items[0][1], "AI Agents")
+        self.assertEqual(items[0][4], 100000)
 
     def test_source_scores_keep_native_units_and_never_create_global_viral_rank(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -137,7 +137,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_unqueried_trends_and_schedules_are_not_rendered_as_confirmed_empty(self):
         self.assertIn("trends:null", self.html)
-        self.assertIn("unavailable?'공개 트렌드 데이터를 불러오지 못했습니다.':'현재 제공되는 공개 트렌드 신호가 없습니다.'", self.html)
+        self.assertIn("unavailable?'공개 트렌드 데이터를 불러오지 못했습니다.':'필터에 맞는 트렌드 신호가 없습니다.'", self.html)
         self.assertIn("schedules:null", self.html)
         self.assertIn("data.schedules===null?'예약 목록을 불러오지 못했습니다.':'저장된 예약이 없습니다.'", self.html)
 
