@@ -1,0 +1,69 @@
+# NEXUS STUDIO PRO — Authoritative Execution Flow
+
+Updated: 2026-12-01 (KST)  
+Canonical repository: `justinhblee-prog/nexus_ai`  
+Integration PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11)  
+Execution branch: `feat/nexus-user-onboarding-web-oauth-20261127`  
+Base: `integration/nexus-full-stack-20261127`
+
+This file is the active dependency-ordered execution queue for the remaining NEXUS completion work. It supplements (and does not replace) `docs/DEVELOPMENT_OPERATING_PROCESS.md`, `docs/DEVELOPMENT_WORK_LEDGER.md`, `docs/BUILD_STATUS.md`, and `docs/PROJECT_HANDOVER_CURRENT.md`.
+
+## Operating invariants
+
+- Only this repository and the integration branch/PR above are in scope.
+- Preserve all PRs as Draft/Open/Unmerged. Never write to `main`, merge, force-push, rewrite history, or deploy to Production.
+- No live Supabase migration/data/ACL/Auth-setting mutation, worker activation, public posting, or provider upload without the required owner authorization.
+- YouTube OAuth consent/account authentication is already complete; do not repeat it absent a provider-reported reauthorization failure.
+- Do not repeat verified Windows Docker/GPU/Ollama/NVENC checks or the verified 30-output local batch absent regression evidence.
+- Free-tier/local-first only. No paid service, quota upgrade, or quota circumvention.
+- Every task must carry evidence on the exact commit/environment. A green CI run on an older SHA is not evidence for a newer SHA.
+
+## Current verified baseline
+
+- PR #11 source HEAD at intake: `da41c9a02f49fcde2aa5e4881121e1cae5150802`.
+- Exact-HEAD Actions runs all succeeded:
+  - NEXUS UI/runtime: [46631656231](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656231)
+  - Shorts runtime: [46631656339](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656339)
+  - Isolated Supabase migrations/RLS: [46631656299](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656299)
+  - Graphify Windows validation: [46631656470](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656470)
+- PR #11 was recorded as Draft/Open/Unmerged, targeting `integration/nexus-full-stack-20261127`.
+- Local Windows baseline, Ollama/NVENC, and 30/30 output batch are already owner-supplied and recorded as verified. Google OAuth is already authenticated.
+- These are baseline facts only. The documentation commit that adds this flow must receive its own exact-HEAD CI result before this new documentation revision is marked verified.
+
+## Execution queue
+
+| ID | Priority | Work item / acceptance criteria | Dependencies | Status | Verification / next safe action |
+|---|---|---|---|---|---|
+| FLOW-001 | P0 | Establish this dependency-ordered queue and link it from the work ledger. Every task has an ID, status, acceptance criteria, dependencies, and evidence. | Current PR/ledger/status reconciliation | IMPLEMENTED_UNVERIFIED | Run all four PR workflows on the resulting exact documentation HEAD; update the ledger with run IDs. |
+| FLOW-002 | P0 | Maintain exact-head CI integrity: NEXUS UI/runtime, Shorts runtime, isolated Supabase migration/RLS, and Graphify Windows checks all pass on the same current PR source SHA. | FLOW-001 | READY | Triggered by PR branch commits. Verify run `head_sha` equals the final PR HEAD; fix and rerun any failed job. |
+| HOST-001 | P1 | Perform signed-in hosted two-user API/RLS E2E. Prove user A cannot read or mutate user B's workspace; verify session lifecycle and expected authorization failures. | Two independently authenticated test-user sessions; current Preview access | BLOCKED | Continue source/CI checks. Do not substitute unauthenticated 401 checks for tenant-isolation proof. Resume when authorized sessions are available. |
+| WIN-001 | P1 | Restore an encrypted backup into an isolated Windows target; verify files, database, tokens/config preservation, and restrictive ACLs with before/after evidence. | Existing backup artifact and isolated Windows target | BLOCKED | Run only against a separate restore target; never overwrite the live working data. Existing Windows environment checks are already verified and must not be repeated. |
+| YT-001 | P1 | Complete one explicitly approved YouTube test upload and verify returned video ID plus `privacyStatus=private`, audit record, and no duplicate retry. | Existing completed OAuth; owner authorization for the specific private test upload; test channel/job ready | BLOCKED | Keep private-only and human-approved. Do not upload or publish without explicit authorization. |
+| TT-001 | P1 | Complete TikTok Creator Inbox/provider E2E with approved app, creator `video.upload` consent, verified media URL, delivery/status reconciliation, and idempotency evidence. | TikTok app approval and creator consent; provider test access | BLOCKED | Continue local/isolated code tests; do not simulate provider approval or send an unapproved delivery. |
+| DB-001 | P1 | Decide and execute the pending live Supabase migration/security-setting rollout only after a reviewed migration order, backup, rollback plan, and owner authorization. | Current live migration inventory; backup/rollback plan; explicit owner approval | BLOCKED | Keep live Supabase read-only. Isolated CI replay is not authorization to mutate production. |
+| SCOPE-001 | P2 | Decide whether Meta/Instagram/Facebook and LinkedIn adapters remain in the launch scope; if retained, implement and verify each provider adapter and approval flow. | Product scope decision and provider approvals | DEFERRED_BY_USER | Do not invent scope or spend/activate provider services. Keep existing adapters and safety gates unchanged. |
+| PREVIEW-001 | P2 | Refresh the Preview after the latest branch change and verify the deployed source/desktop/mobile behavior. | Vercel Hobby build-rate quota availability | BLOCKED | Do not upgrade or deploy Production. Recheck only when free Preview capacity is available. |
+
+## Dependency order
+
+1. FLOW-001 → FLOW-002: establish the queue, then verify this exact branch head with all required CI workflows.
+2. In parallel, continue safe repository-only checks for HOST-001, WIN-001, YT-001, TT-001, and DB-001 without crossing their external authorization boundaries.
+3. Execute HOST-001 and WIN-001 only in isolated, authenticated test environments; neither may alter production data.
+4. Execute YT-001 and TT-001 only after their respective provider/owner gates are satisfied.
+5. DB-001 is a separate release gate; isolated migration CI never authorizes live migration application.
+6. SCOPE-001 remains deferred until the product scope is explicit. PREVIEW-001 is non-production and must remain within the free quota.
+7. Close the flow only when every non-deferred item is VERIFIED or its external blocker has been explicitly resolved and retested. Do not report the whole product as complete while a required acceptance gate remains BLOCKED.
+
+## Status semantics
+
+- `NOT_STARTED`: not yet begun.
+- `READY`: dependencies are satisfied and safe execution can begin.
+- `IN_PROGRESS`: work is actively being performed.
+- `BLOCKED`: a concrete external dependency or authorization prevents completion.
+- `IMPLEMENTED_UNVERIFIED`: change exists but exact acceptance evidence is not yet available.
+- `VERIFIED`: all acceptance criteria passed on the exact commit/environment.
+- `DEFERRED_BY_USER`: intentionally outside current scope until the owner changes the decision.
+
+## Reporting rule
+
+The final completion report must include: exact PR/branch/head, exact-head workflow run links, verified task IDs, blocked/deferred IDs with their concrete gates, and explicit confirmation that no protected operation (main write, merge, Production deploy, live DB mutation, worker activation, or public upload) occurred.
