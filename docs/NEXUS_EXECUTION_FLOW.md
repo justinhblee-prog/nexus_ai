@@ -20,8 +20,8 @@ This file is the active dependency-ordered execution queue for the remaining NEX
 
 ## Current verified baseline
 
-- Latest code/test HEAD `a185443451ab8ca82ae0e90a2a63b6b5e920273f` passed all four required workflows: NEXUS UI/runtime [46644452433](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452433), Shorts runtime [46644452434](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452434), isolated Supabase [46644452635](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452635), and Graphify Windows [46644452260](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452260). Later documentation-only commits are excluded by workflow path filters; exact latest-doc-head CI is not claimed.
-- Latest documentation HEAD at this update: `5c6591890d20ad3efb17f37d578a1a3c930affe0`; latest code/test HEAD: `a185443451ab8ca82ae0e90a2a63b6b5e920273f`.
+- Latest documentation HEAD verified before this update: `7e59260c4304fb76b456fe3a384de0bdf3b0418f`. Latest documentation HEAD `7e59260c4304fb76b456fe3a384de0bdf3b0418f` passed all four required workflows: NEXUS UI/runtime [46647425850](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46647425850), Shorts runtime [46647425888](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46647425888), isolated Supabase [46647425880](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46647425880), and Graphify Windows [46647425815](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46647425815). All four completed SUCCESS. The next update is documentation-only.
+- The current execution flow, work ledger, build status, and handover are synchronized; the next update is documentation-only.
 - Exact-HEAD Actions runs all succeeded:
   - NEXUS UI/runtime: [46631656231](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656231)
   - Shorts runtime: [46631656339](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656339)
@@ -29,7 +29,7 @@ This file is the active dependency-ordered execution queue for the remaining NEX
   - Graphify Windows validation: [46631656470](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656470)
 - PR #11 was recorded as Draft/Open/Unmerged, targeting `integration/nexus-full-stack-20261127`.
 - Local Windows baseline, Ollama/NVENC, and 30/30 output batch are already owner-supplied and recorded as verified. Google OAuth is already authenticated.
-- These are baseline facts only. Code/test head `a185443451ab8ca82ae0e90a2a63b6b5e920273f` passed all four required workflows (NEXUS UI/runtime [46644452433](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452433), Shorts runtime [46644452434](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452434), isolated Supabase [46644452635](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452635), Graphify Windows [46644452260](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46644452260)). Later commits are documentation-only and excluded by workflow path filters; do not claim exact-doc-head CI.
+- These are baseline facts only. Latest documentation HEAD `7e59260c4304fb76b456fe3a384de0bdf3b0418f` passed all four required workflows: NEXUS UI/runtime [46647425850](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46647425850), Shorts runtime [46647425888](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46647425888), isolated Supabase [46647425880](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46647425880), and Graphify Windows [46647425815](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46647425815). All four completed SUCCESS. The next update is documentation-only.
 
 ## Execution queue
 
