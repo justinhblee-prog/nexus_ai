@@ -16,8 +16,10 @@ from platform_delivery_store import (
     create_delivery_session,
     get_delivery_session,
     initialize_delivery_session_schema,
+    list_delivery_sessions,
+    update_delivery_session,
 )
-from platform_delivery_state import new_delivery_session
+from platform_delivery_state import advance_delivery_session, new_delivery_session
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("nexus.api")
@@ -807,6 +809,11 @@ def auto_radar_and_scheduler_loop():
 @app.on_event("startup")
 def startup_event():
     init_app_db()
+    recovery = reconcile_pending_delivery_sessions()
+    logger.info(
+        "Delivery-session startup reconciliation checked=%s invalidated=%s",
+        recovery["checked"], recovery["invalidated"],
+    )
     radar_db = trend_radar.init_radar_db()
     radar_db.close()
     threading.Thread(
@@ -1159,6 +1166,55 @@ def _snapshot_verified_media(path: str, expected_fingerprint: str) -> str | None
                 pass
         # Fail closed for missing source, disk-full, permission and snapshot I/O errors.
         return None
+
+
+def reconcile_pending_delivery_sessions():
+    """On startup, invalidate plans whose job or immutable local media no longer exists."""
+    db = get_db()
+    checked = 0
+    invalidated = 0
+    try:
+        sessions = list_delivery_sessions(db, state="planned")
+        output_root = os.path.realpath("output")
+        for session in sessions:
+            checked += 1
+            try:
+                job_id = int(session["job_id"])
+            except (TypeError, ValueError):
+                job_id = -1
+            job = db.execute(
+                "SELECT video_path FROM pipeline_jobs WHERE id=?", (job_id,)
+            ).fetchone() if job_id > 0 else None
+            media_path = os.path.realpath(job["video_path"]) if job else ""
+            try:
+                inside_output = bool(media_path) and os.path.commonpath(
+                    [output_root, media_path]
+                ) == output_root
+            except ValueError:
+                inside_output = False
+            actual_sha256 = (
+                _sha256_file(media_path)
+                if inside_output and os.path.isfile(media_path) else None
+            )
+            if actual_sha256 and hmac.compare_digest(
+                session["media_sha256"], actual_sha256
+            ):
+                continue
+            failed = advance_delivery_session(
+                session, "failed",
+                evidence="startup_reconciliation_job_or_media_missing_or_changed",
+                error_code="media_missing_or_changed",
+            )
+            update_delivery_session(db, failed, expected_state="planned")
+            invalidated += 1
+            record_event(
+                "delivery.plan_invalidated", entity_type="pipeline_job",
+                entity_id=job_id if job_id > 0 else None,
+                payload={"reason": "media_missing_or_changed"},
+            )
+        return {"checked": checked, "invalidated": invalidated}
+    finally:
+        db.close()
 
 
 @app.post("/api/delivery-sessions")
