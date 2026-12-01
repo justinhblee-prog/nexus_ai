@@ -60,6 +60,22 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
     scene_scores = [float(value) for value in re.findall(r"lavfi\.scd\.score=([0-9.]+)", log)]
     scene_change_count = sum(1 for value in scene_scores if value >= 10.0)
     mean_luminance = round(sum(frame_luminance) / len(frame_luminance), 2) if frame_luminance else None
+    sorted_luminance = sorted(frame_luminance)
+
+    def percentile(values, fraction):
+        if not values:
+            return None
+        index = max(0, min(len(values) - 1, int(round((len(values) - 1) * fraction))))
+        return round(values[index], 2)
+
+    dark_sample_ratio = (
+        round(sum(value < 16.0 for value in frame_luminance) / len(frame_luminance), 3)
+        if frame_luminance else None
+    )
+    bright_sample_ratio = (
+        round(sum(value > 235.0 for value in frame_luminance) / len(frame_luminance), 3)
+        if frame_luminance else None
+    )
     result["available"] = True
     result["metrics"] = {
         "longest_black_seconds": longest_black,
@@ -70,6 +86,11 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
         "max_volume_db": max_volume,
         "sampled_frame_count": len(frame_luminance),
         "mean_frame_luminance": mean_luminance,
+        "frame_luminance_p10": percentile(sorted_luminance, 0.10),
+        "frame_luminance_p50": percentile(sorted_luminance, 0.50),
+        "frame_luminance_p90": percentile(sorted_luminance, 0.90),
+        "dark_frame_sample_ratio": dark_sample_ratio,
+        "bright_frame_sample_ratio": bright_sample_ratio,
         "scene_change_sample_count": len(scene_scores),
         "scene_change_count": scene_change_count,
     }
@@ -82,6 +103,10 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
         result["warnings"].append("overall_picture_very_dark_review_exposure")
     if mean_luminance is not None and mean_luminance > 235.0:
         result["warnings"].append("overall_picture_very_bright_review_exposure")
+    if dark_sample_ratio is not None and dark_sample_ratio >= 0.25:
+        result["warnings"].append("frequent_dark_frames_review_exposure")
+    if bright_sample_ratio is not None and bright_sample_ratio >= 0.25:
+        result["warnings"].append("frequent_bright_frames_review_exposure")
     if total_silence >= max(3.0, safe_duration * 0.5):
         result["warnings"].append("prolonged_audio_silence_detected")
     if longest_silence >= 3.0:
