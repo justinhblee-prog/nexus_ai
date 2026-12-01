@@ -21,7 +21,7 @@ This section supersedes older snapshots below. Verified items must not be repeat
 
 ### Vercel Preview — verified
 - Linked project: `neural-network`, Hobby plan, repo `justinhblee-prog/nexus_ai`.
-- Current PR #11 Preview is **READY**: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/), latest smoke-tested deployment `dpl_4GdmDjWjKoVpSBTfoUsW6ZBDFcxf`, source HEAD `e703dfa950973b579315e768cf1f24a3d0b546f1`. Subsequent PR commits in this reconciliation only update documentation.
+- Current PR #11 branch Preview is **READY**: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/). The branch alias was smoke-tested after the latest documentation-only update; application code remains unchanged from validated HEAD `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e`.
 - Live smoke checks: root workspace HTML 200, signup page 200, hosted Supabase auth config 200. Protected session/workspace endpoints return 401 without a bearer token as expected.
 - A separate stale Engine-track Preview on commit `d4a39c6...` returns 500 due to its legacy local FastAPI entrypoint; it is not the canonical product Preview.
 - Production remains on older main SHA `af8aa82195c2642623b5461a623c8bd0a8c99336`; no production deploy/promotion or paid upgrade.
