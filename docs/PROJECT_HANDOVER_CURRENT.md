@@ -5,8 +5,8 @@ This section supersedes older snapshots below. Verified items must not be repeat
 ### Canonical repository and PR
 - Repository: `justinhblee-prog/nexus_ai`.
 - Main integration: [PR #11](https://github.com/justinhblee-prog/nexus_ai/pull/11), `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
-- HEAD: `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e`; Draft/Open/Unmerged.
-- Exact HEAD CI: NEXUS UI/runtime [#46404552639](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552639), Shorts runtime [#46404552637](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552637), isolated Supabase [#46404552642](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552642) — all SUCCESS.
+- Current HEAD: `0e0deb5badb646f6df5145e67ce4c625f7d82d29`; Draft/Open/Unmerged.
+- Last application/test HEAD `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e` passed NEXUS UI/runtime [#46404552639](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552639), Shorts runtime [#46404552637](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552637), and isolated Supabase [#46404552642](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552642). Current HEAD adds docs only; no new PR workflow run is claimed.
 
 ### Owner's Windows host — already verified
 - Windows 11; Docker Desktop 29.9.3 / Compose 5.7.0; RTX 3070; driver 621.40 / CUDA 13.5; FFmpeg 9.1 with `h264_nvenc`; Ollama 0.40.17 with `qwen2.5-coder:7b`.
@@ -15,15 +15,16 @@ This section supersedes older snapshots below. Verified items must not be repeat
 - NEXUS Docker containers were observed running/healthy. Do not ask for repeat environment, inference, or NVENC checks.
 
 ### Separate active development tracks
-- Engine PR #20 HEAD `934d686c67f7ab95e2876a03769707136af69229`: exact-head engine workflow [#46585156529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46585156529) SUCCESS. It is stacked on `feat/nexus-nvenc-ci-20261130`, not the integration PR base; it is not yet integrated into PR #11.
+- Engine PR #20 HEAD `934d686c67f7ab95e2876a03769707136af69229`: exact-head engine workflow [#46585156529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46585156529) SUCCESS. It is stacked on `feat/nexus-nvenc-ci-20261130`, not the integration PR base; it is not integrated into PR #11.
 - Graphify PR #21 HEAD `ac29a8b352bf66cabc34f8cfcc81ad8e0d229e21`: workflow [#46416735458](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46416735458) SUCCESS. Repo setup/CI is present; actual local graph build on Windows remains unverified.
 - Preserve all PRs as Draft/Open/Unmerged. Do not force integration across diverged bases.
 
-### Vercel Preview failure
+### Vercel Preview — verified
 - Linked project: `neural-network`, Hobby plan, repo `justinhblee-prog/nexus_ai`.
-- Latest inspected READY preview deployment `dpl_8pHKN6fsanpk68Zzko8j3ctSt9RT`, source `d4a39c6456e0b1bc98154c2df35d70b039541f59`.
-- Build succeeded, but root, OpenAPI, session status, and overview endpoints all returned HTTP 500 `FUNCTION_INVOCATION_FAILED`. This is not a usable preview. Build warned that FastAPI static-file collection failed. Runtime logs were not available under Hobby retention. Root cause/fix is not yet confirmed.
-- The FastAPI app currently creates local directories/SQLite state and starts background workers at startup; its serverless behavior must be corrected before Preview acceptance. Production remains on older main SHA `af8aa82195c2642623b5461a623c8bd0a8c99336`; no production deployment/promotion or paid upgrade.
+- Current PR #11 Preview is **READY**: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/), deployment `dpl_6WtcCjbtJGP1j6NKm3m6hrBviis9`, source HEAD `0e0deb5badb646f6df5145e67ce4c625f7d82d29`.
+- Live smoke checks: root workspace HTML 200, signup page 200, hosted Supabase auth config 200. Protected session/workspace endpoints return 401 without a bearer token as expected.
+- A separate stale Engine-track Preview on commit `d4a39c6...` returns 500 due to its legacy local FastAPI entrypoint; it is not the canonical product Preview.
+- Production remains on older main SHA `af8aa82195c2642623b5461a623c8bd0a8c99336`; no production deploy/promotion or paid upgrade.
 
 ### Live Supabase — read-only
 - Active project `ai_studio` / `lmdhgqfqvfyymfrovaty`, PostgreSQL 17.11.
@@ -32,7 +33,7 @@ This section supersedes older snapshots below. Verified items must not be repeat
 - No live migrations, data, ACL, or auth configuration changed.
 
 ### Remaining end-to-end acceptance
-- Vercel Preview runtime/static architecture and browser verification.
+- Signed-in browser E2E for the hosted workspace and tenant-scoped APIs.
 - Actual 30-output render benchmark (not the plan/dry-run).
 - Real encrypted Windows/OneDrive backup and isolated restore.
 - YouTube private test upload with provider privacy verification.
@@ -42,6 +43,8 @@ This section supersedes older snapshots below. Verified items must not be repeat
 
 ### Local operating safety
 No live migration, worker activation, provider upload/public post, paid service, Production deployment, PR merge, main write, force-push, or history rewrite. Keep human approval before any external publication.
+
+---
 
 ---
 
