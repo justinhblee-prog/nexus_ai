@@ -1,0 +1,52 @@
+name: NEXUS Windows Backup and Restore Validation
+
+on:
+  pull_request:
+    paths:
+      - "scripts/nexus_backup.py"
+      - "tests/test_nexus_backup.py"
+      - "docs/LOCAL_BACKUP_RECOVERY.md"
+      - ".github/workflows/nexus-windows-backup-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-backup-restore:
+    name: Windows encrypted backup and isolated restore
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install backup crypto dependency
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install "cryptography>=44.0.0"
+          if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed" }
+
+      - name: Run Windows backup, verification, and restore regression suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m unittest discover -s tests -p "test_nexus_backup.py" -v
+          if ($LASTEXITCODE -ne 0) { throw "Windows backup/restore regression suite failed" }
+
+      - name: Confirm Windows ACL inspection command is available
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $icacls = Get-Command icacls.exe -ErrorAction Stop
+          & $icacls.Source "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE -ne 0) { throw "Windows ACL inspection failed" }
+          "Windows ACL inspection command completed." | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
