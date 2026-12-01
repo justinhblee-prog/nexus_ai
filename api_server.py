@@ -1414,6 +1414,9 @@ def review_factuality(job_id: int, req: FactualityReviewReq):
         if cur.rowcount != 1:
             raise HTTPException(status_code=409, detail="검수 상태가 변경되었습니다. 새로고침 후 다시 시도해 주세요.")
         db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception:
         db.rollback()
         raise
