@@ -116,6 +116,20 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn('analytics-status', render)
         self.assertIn('analytics-channels', render)
 
+    def test_cached_analytics_preserves_uncollected_metrics_as_null(self):
+        start = self.api.index('def hosted_workspace_analytics(')
+        end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
+        route = self.api[start:end]
+        self.assertIn('cached_metric_values[key].append(metric.get(key))', route)
+        self.assertIn('all(value is not None for value in values)', route)
+        self.assertIn('sum(float(value) for value in values)', route)
+        self.assertNotIn('float(metric.get(key) or 0)', route)
+        self.assertIn('else None', route)
+        self.assertIn('cached_subscribers and all(value is not None for value in cached_subscribers)', route)
+        self.assertIn('if cached_duration_complete and cached_views_for_duration > 0', route)
+        self.assertIn('engagement = None', route)
+        self.assertIn('and cached_totals["views"] > 0', route)
+
     def test_invalid_google_refresh_grant_is_reported_as_reauthorization_required(self):
         start = self.api.index('def hosted_workspace_analytics(')
         end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
