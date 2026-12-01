@@ -109,3 +109,14 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 - Response JSON: `content_type: audio/mpeg`, `audio_base64`, and the selected `voice_profile`.
 - Audio is generated with Edge TTS in a temporary serverless file, returned to the authorized browser, and deleted in a `finally` block. It is not persisted to Supabase Storage or the job record.
 - This is a preview only; the final render still uses the voice and scene settings saved with the job. No paid API, public upload, or publication is triggered.
+
+
+## Integrated two-track handoff
+
+1. Dashboard reads the KR/US/JP/GB market summary and source-attributed trend signals.
+2. Discovery filters signals by market/source/period, displays source-local rank and comparable history, and hands the selected topic to Studio.
+3. Studio edits title/script/scene order, previews a 9:16 storyboard, requests an ephemeral Edge TTS sample, and saves voice/scene/caption settings with the hosted job.
+4. The worker reads the tenant-scoped settings, renders the MP4, and stores it privately; the Studio job card requests a short-lived signed preview URL after render.
+5. Review retains explicit human approval. Scheduling is separate; public publishing remains disabled unless separately authorized.
+
+Trend ranks are scoped to the same region and source. Growth is displayed only when observations share a comparable source, region, topic and metric. Public RSS signals are not a substitute for YouTube/TikTok native view, engagement or creator-trend APIs; unavailable platform metrics must remain explicitly unavailable rather than being synthesized.
