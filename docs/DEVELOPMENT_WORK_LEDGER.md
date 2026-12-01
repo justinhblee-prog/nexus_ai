@@ -290,7 +290,7 @@ This section supersedes all older snapshots below. Preserve historical records f
 ### Integrated product and supporting tracks
 - PR #11 includes the SaaS onboarding/workspace, hosted auth, analytics snapshots, trends/topic queue, content creation, review/approval, scheduling, platform variants, TikTok Creator Inbox foundation, local engine, backup implementation, four visual themes (Spotify/Pinterest/RunwayML/Apple), and independent A/B/C/D layouts.
 - Graphify local knowledge-graph implementation is ported into PR #11 and validated by Windows workflow #46607186538; sanitized visualization/report artifact retained 7 days. PR #21 remains Draft/Open/Unmerged and is functionally superseded; do not merge it separately.
-- Engine PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20) remains Draft/Open/Unmerged on a divergent base. Its 30-output engine pipeline is ported into PR #11. Additional local delivery-session API/store/queue-visibility work remains on #20 and is not integrated; it is read-only/plan-only and does not authorize provider requests or uploads. Do not merge #20 as-is. A separate integration/review is still required if that delivery-session UI/API is retained in scope.
+- Engine PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20) remains Draft/Open/Unmerged on a divergent base. Its scoped rendering/throughput and local delivery-session API/store/queue-visibility functionality is present in PR #11, read-only/plan-only, and does not authorize provider requests or uploads. A 56-path delta review found no missing runtime feature in the reviewed scope; unique branch-only workflow/test/docs artifacts are stale or inconsistent with current app code and must not be ported blindly. Do not merge #20 as-is.
 - PR #12 contains a signup-page follow-up and remains Draft/Open/Unmerged; do not merge it separately without checking whether its two-file change is already present in PR #11.
 
 ### Hosted Preview and live Supabase — last verified state
@@ -307,7 +307,7 @@ This section supersedes all older snapshots below. Preserve historical records f
 | TikTok Creator Inbox provider E2E | BLOCKED | Requires TikTok app approval, creator `video.upload` consent, verified media URL configuration and provider-side E2E. Direct Post/`video.publish` remains disabled. |
 | Instagram/Facebook/LinkedIn publishing | NOT IMPLEMENTED / DEFERRED | Provider adapters, app reviews, permissions and account-level E2E are not complete. |
 | 16 live Supabase migrations | DEFERRED / APPROVAL-GATED | Do not apply without explicit approval; isolated CI is not live authorization. |
-| Engine PR #20 delivery-session UI/API remainder | IMPLEMENTED_UNVERIFIED / REVIEW | Branch is divergent; inspect and selectively port only if required. Do not merge the branch as-is. |
+| PR #20 full 56-path delta review | VERIFIED | Scoped runtime/store/API/tests are already present in PR #11. The branch-only engine workflow references a missing stale Streamlit test; the branch-only runbook uses older manual backup instructions superseded by `docs/LOCAL_BACKUP_RECOVERY.md`. Do not port stale artifacts or merge #20 wholesale. |
 
 ### Mandatory non-repeat and safety rules
 - Do not repeat verified Windows Docker/Ollama/NVENC/30-output batch/OAuth/CI/Graphify tasks without new regression evidence.
@@ -1086,13 +1086,13 @@ This entry supersedes older workflow-status statements above. The current PR hea
   - Isolated Supabase [46639295982](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46639295982) — empty-database migration replay, PKCE concurrency, two-user RLS, platform-variant RPC/RLS, scheduled-upload lifecycle/recovery, privileged ACL and DB lint SUCCESS.
   - Graphify Windows [46639296045](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46639296045) — Windows graph build/integrity/privacy checks SUCCESS.
 - Parallel-track reconciliation:
-  - PR #12 (connected-YouTube next-step UI) is Draft/Open/Unmerged but based on an older PR #11 SHA; forward-port review and exact-head UI verification remain READY.
-  - PR #19's TikTok `video.upload` versus Direct Post `video.publish` wording is already in PR #11; its missing exact-head checkout/governance hardening remains READY for selective forward-port.
-  - PR #20 (engine/rendering track) remains separate Draft/Open/Unmerged on `feat/nexus-nvenc-ci-20261130`; exact engine CI [46585156529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46585156529) passed. The previously verified 30/30 Windows content batch remains closed. Integration review/forward-port is still READY; do not merge across divergent bases.
+  - PR #12 (connected-YouTube next-step UI) is Draft/Open/Unmerged but based on an older PR #11 SHA; its relevant UI and regression assertions already exist on PR #11, so no forward-port is needed.
+  - PR #19's TikTok `video.upload` versus Direct Post `video.publish` wording and allowlisted checkout/base-advance governance validation are already integrated and exact-head tested on PR #11.
+  - PR #20 remains Draft/Open/Unmerged on `feat/nexus-nvenc-ci-20261130`; its scoped runtime features are already present on PR #11. A full 56-path delta review is closed as ENG-002 VERIFIED; its branch-only engine workflow/test and some docs are stale relative to current code. No further forward-port is required for the reviewed runtime scope.
   - PR #16's older TikTok inbox adapter is superseded by the more complete implementation on PR #11 (verified-media URL validation and provider-status reconciliation are present in the current branch); keep #16 unmerged.
   - PR #21 Graphify is functionally superseded by the integrated PR #11 implementation and its successful Windows validation; keep #21 unmerged.
 - Current external blockers remain: signed-in two-user hosted API/RLS sessions; isolated Windows backup restore/ACL evidence; explicit authorization for a private YouTube test upload; TikTok app approval and creator `video.upload` consent; owner-approved live migration/Auth-security window with backup/rollback plan; Meta/Instagram/Facebook/LinkedIn scope decision; Vercel Hobby build-rate limit for a fresh Preview.
-- The flow-document reconciliation itself is documentation-only. New exact-head CI is required on the final PR #11 HEAD before FLOW-001/FLOW-002 are closed.
+- The flow-document reconciliation is documentation-only. Latest code/test head `a185443451ab8ca82ae0e90a2a63b6b5e920273f` passed all four required workflows; subsequent docs-only commits were excluded by workflow path filters, so no exact latest-doc-head CI is claimed.
 - All PRs remain Draft/Open/Unmerged. No main write, merge, force-push, history rewrite, Production deployment, live Supabase mutation, worker activation, provider upload, or public post.
 
 
@@ -1109,10 +1109,10 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Verified integration/supersession findings:
   - PR #12's connected-YouTube next-step UI and tests already exist on PR #11; no forward-port is needed.
   - PR #17/#18 credential-redaction logic and regression tests are already present in PR #11; do not duplicate.
-  - PR #19's TikTok scope wording is already present; only its separate checkout/governance hardening remains for review.
+  - PR #19's TikTok scope wording and checkout/governance hardening are already integrated and tested.
   - PR #16's older TikTok adapter and PR #21's Graphify track are superseded by the newer PR #11 implementation.
-  - PR #20 remains a separate, successful engine track; its integration/forward-port review remains READY and must not be merged across divergent bases.
-- FLOW-001 and FLOW-002 are VERIFIED on the exact-head evidence above. The new status-only documentation commit must also receive its own exact-head workflow validation.
+  - PR #20's scoped runtime integration is VERIFIED on PR #11; ENG-002 full 56-path delta review is complete. Keep the divergent branch open and do not port stale workflow/test/docs.
+- FLOW-001 and FLOW-002 are VERIFIED on code/test head `a185443451ab8ca82ae0e90a2a63b6b5e920273f` (all four required workflows SUCCESS). Later docs-only changes are excluded by workflow path filters; exact latest-doc-head CI is not claimed.
 - External acceptance blockers remain explicitly tracked in the execution flow; none is silently marked complete: hosted signed-in two-user E2E, isolated Windows backup restore/ACL, owner-authorized private YouTube test upload, TikTok app/creator approval, owner-authorized live migration/Auth setting window, Meta/LinkedIn scope decision, and Vercel free Preview quota.
 - PR #11 remains Draft/Open/Unmerged. No main write, merge, force-push, history rewrite, Production deployment, live DB mutation, worker activation, external provider upload, or public post.
 
@@ -1147,3 +1147,11 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Exact source-head CI: NEXUS UI/runtime `46642520678` SUCCESS; Shorts runtime `46642520768` SUCCESS; isolated Supabase `46642520774` SUCCESS; Graphify Windows `46642520701` SUCCESS.
 - Status: ENG-001 VERIFIED. PR #20 remains Draft/Open/Unmerged as a divergent development branch; its scoped work is not an outstanding forward-port. No user-verified Windows batch was repeated, and no provider upload, public post, worker activation, live DB mutation, paid service, Production deployment, merge, main write, force-push, or history rewrite occurred.
 - Companion records: `docs/NEXUS_EXECUTION_FLOW.md` commit `54aa2a904b86344fb0fce76f5c807a1bf4cc0fa5`; `docs/BUILD_STATUS.md` commit `189262969a1652c18ec7777cd0c2f74bd7044591`.
+
+
+## 2026-12-01 — ENG-002 full PR #20 delta review closed
+
+- Reviewed all 56 changed paths in PR #20 against PR #11. The scoped renderer/encoder, local Ollama batch/benchmark, script generation/quality, factuality evidence, platform metadata, subtitle/media QA, visual review, delivery-plan store/state/preflight/API, bounded queue visibility, startup integrity reconciliation, and relevant regression tests are present in PR #11.
+- The remaining branch-only `.github/workflows/engine-validation.yml` invokes `tests/test_streamlit_upload_reconciliation_ui.py`, which is absent from PR #11; its asserted Streamlit UI strings and code path are absent from current `app.py`. It is stale and was not ported.
+- Branch-only `docs/LOCAL_OPERATIONS_RUNBOOK.md` contains a manual SQLite backup/restore sequence; the current encrypted backup utility and procedure in `scripts/nexus_backup.py` / `docs/LOCAL_BACKUP_RECOVERY.md` supersede it. `docs/ENGINE_DEVELOPMENT_TRACK.md` includes historical claims that conflict with the current integrated delivery API; `docs/DELIVERY_QUEUE_API_STATUS_2026-12-01.md` is specific to the divergent branch. None was copied into the canonical branch.
+- ENG-002 status: VERIFIED. No additional runtime feature was found that warrants merging PR #20 wholesale. PR #20 remains Draft/Open/Unmerged.
