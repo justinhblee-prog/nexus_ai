@@ -40,7 +40,8 @@ _ALLOWED_TABLES = {
     "shorts_topic_queue",
     "workspace_preferences",
     "public_trend_signals",
-    "public_trend_scans",\n    "public_trend_signal_observations",
+    "public_trend_scans",
+    "public_trend_signal_observations",
 }
 
 
