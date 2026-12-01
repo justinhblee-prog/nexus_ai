@@ -30,6 +30,31 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(result["scan"]["status"], "partial")
         self.assertTrue(result["available"])
 
+    def test_reader_returns_real_market_aggregates_and_declares_missing_growth(self):
+        client = Mock()
+        client.select.side_effect = [
+            [
+                {"region": "KR", "topic": "AI one", "source_name": "Feed A", "rank_no": 1, "source_rank": 1, "growth_pct": None},
+                {"region": "KR", "topic": "AI two", "source_name": "Feed B", "rank_no": 2, "source_rank": 2, "growth_pct": None},
+                {"region": "US", "topic": "AI one", "source_name": "Feed C", "rank_no": 1, "source_rank": 1},
+            ],
+            [{"status": "partial", "item_count": 3, "source_summary": {}}],
+        ]
+        result = read_shared_trends(client, period_type="weekly")
+        self.assertEqual(result["period_type"], "weekly")
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 2)
+        self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
+        self.assertEqual(result["market_summary"]["KR"]["top_signal"], "AI one")
+        self.assertFalse(result["global_ranking_available"])
+        self.assertFalse(result["growth_series_available"])
+        self.assertEqual(result["ranking_basis"], "source_local_rank")
+        self.assertEqual(client.select.call_args_list[0].args[0], "public_trend_signals")
+        self.assertEqual(client.select.call_args_list[0].args[1]["period_type"], "eq.weekly")
+
+    def test_reader_rejects_unsupported_period(self):
+        with self.assertRaises(ValueError):
+            read_shared_trends(Mock(), period_type="monthly")
+
     def test_reader_reports_unavailable_when_store_has_no_scan_or_items(self):
         client = Mock()
         client.select.side_effect = [[], []]
