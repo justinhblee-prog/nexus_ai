@@ -138,7 +138,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                     connection.close()
             finally:
                 trend_radar.DB_PATH = previous_path
-        self.assertEqual(len(items), 5)
+        self.assertEqual(len(items), 9)
         self.assertEqual(len(health), 10)
         self.assertEqual(health["Google News JP"], ("failed", 0, 1))
         self.assertEqual(health["Google News KR"], ("success", 1, 0))
