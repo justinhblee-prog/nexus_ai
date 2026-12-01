@@ -3,7 +3,8 @@ import json
 import sqlite3
 import requests
 import xml.etree.ElementTree as ET
-from datetime import datetime
+from datetime import datetime, timezone
+from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor
 
 from audit_log import _redact_string_value
@@ -206,6 +207,128 @@ def get_scan_status(period_type="daily"):
         return result
     finally:
         conn.close()
+
+
+_PUBLIC_SNAPSHOT_CACHE = {}
+
+
+def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
+    """Fetch a cached, read-only public trend snapshot without writing to SQLite/Supabase."""
+    if period_type not in ("daily", "weekly"):
+        raise ValueError("period_type must be daily or weekly")
+    now = datetime.now(timezone.utc)
+    cached = _PUBLIC_SNAPSHOT_CACHE.get(period_type)
+    if cached and (now - cached["cached_at"]).total_seconds() < cache_seconds:
+        return deepcopy(cached["result"])
+
+    items = []
+    source_summary = {}
+    with ThreadPoolExecutor(max_workers=min(9, len(RSS_FEEDS))) as executor:
+        futures = [executor.submit(_parse_rss_safe, geo, label, url) for geo, label, url in RSS_FEEDS]
+        feed_results = [future.result() for future in futures]
+    for (geo, label, url), (rows, error) in zip(RSS_FEEDS, feed_results):
+        succeeded = bool(rows) and error is None
+        source_summary[label] = {
+            "status": "success" if succeeded else "failed",
+            "region": geo,
+            "source_url": url,
+            "item_count": len(rows),
+            "error": None if succeeded else (str(error or "no_items")[:300]),
+        }
+        if not succeeded:
+            continue
+        for rank, row in enumerate(rows[:30], start=1):
+            row_region, topic, source_name, source_url, source_score = row
+            score_label = (
+                "Google Trends approximate search traffic" if source_name.startswith("Google Trends") and source_score is not None
+                else "Hacker News points" if source_name == "Hacker News" and source_score is not None
+                else None
+            )
+            items.append({
+                "region": row_region,
+                "rank_no": rank,
+                "source_rank": rank,
+                "topic": topic,
+                "source_name": source_name,
+                "source_url": source_url if str(source_url).startswith("https://") else None,
+                "source_score": source_score,
+                "source_score_label": score_label,
+                "growth_pct": None,
+                "viral_score": None,
+                "ai_reason": "실시간 공개 피드 신호 · 비교 가능한 과거 관측이 없어 성장률은 표시하지 않습니다.",
+                "source_status": "success",
+                "stale": False,
+                "history": [],
+                "created_at": now.isoformat(),
+            })
+
+    hn_items, hn_error = _fetch_hn()
+    hn_succeeded = bool(hn_items) and hn_error is None
+    source_summary["Hacker News"] = {
+        "status": "success" if hn_succeeded else "failed",
+        "region": "US",
+        "source_url": "https://news.ycombinator.com/",
+        "item_count": len(hn_items),
+        "error": None if hn_succeeded else (str(hn_error or "no_items")[:300]),
+    }
+    for rank, row in enumerate(hn_items, start=1):
+        region, topic, source_name, source_url, source_score = row
+        items.append({
+            "region": region,
+            "rank_no": rank,
+            "source_rank": rank,
+            "topic": topic,
+            "source_name": source_name,
+            "source_url": source_url if str(source_url).startswith("https://") else None,
+            "source_score": source_score,
+            "source_score_label": "Hacker News points",
+            "growth_pct": None,
+            "viral_score": None,
+            "ai_reason": "실시간 공개 피드 신호 · 비교 가능한 과거 관측이 없어 성장률은 표시하지 않습니다.",
+            "source_status": "success",
+            "stale": False,
+            "history": [],
+            "created_at": now.isoformat(),
+        })
+
+    successful = sum(source.get("status") == "success" for source in source_summary.values())
+    failed = len(source_summary) - successful
+    status = "success" if successful and not failed else ("partial" if successful else "failed")
+    market_summary = {}
+    for region in ("KR", "US", "JP", "GB"):
+        market_items = [item for item in items if item["region"] == region]
+        sources = sorted({item["source_name"] for item in market_items})
+        market_summary[region] = {
+            "signal_count": len(market_items),
+            "source_count": len(sources),
+            "sources": sources,
+            "growth_signal_count": 0,
+            "stale_signal_count": 0,
+            "top_signal": market_items[0]["topic"] if market_items else None,
+            "best_source_rank": min((item["rank_no"] for item in market_items), default=None),
+        }
+    result = {
+        "items": items,
+        "scan": {
+            "status": status,
+            "completed_at": now.isoformat(),
+            "updated_at": now.isoformat(),
+            "item_count": len(items),
+            "successful_sources": successful,
+            "failed_sources": failed,
+            "source_summary": source_summary,
+        },
+        "market_summary": market_summary,
+        "scope": "on_demand_public_feeds",
+        "period_type": period_type,
+        "available": bool(items),
+        "observations_available": False,
+        "global_ranking_available": False,
+        "growth_series_available": False,
+        "ranking_basis": "source_local_rank",
+    }
+    _PUBLIC_SNAPSHOT_CACHE[period_type] = {"cached_at": now, "result": deepcopy(result)}
+    return result
 
 
 def scan_global_trends(period_type="daily"):
