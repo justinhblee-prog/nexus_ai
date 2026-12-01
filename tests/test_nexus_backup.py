@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import stat
 import sys
 import tempfile
 import unittest
@@ -72,6 +73,13 @@ class NexusBackupTests(unittest.TestCase):
                 (restored / "output" / "studio-test.mp4").read_bytes(),
                 b"fake-mp4-content-for-backup-test",
             )
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(restored.stat().st_mode), 0o700)
+                self.assertEqual(stat.S_IMODE((restored / "tokens").stat().st_mode), 0o700)
+                self.assertEqual(
+                    stat.S_IMODE((restored / "tokens" / "yt_token_BrainGlitch.json").stat().st_mode),
+                    0o600,
+                )
             connection = sqlite3.connect(restored / "data" / "studio_data.db")
             try:
                 row = connection.execute("SELECT value FROM settings WHERE key='yt'").fetchone()
