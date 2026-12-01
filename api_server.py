@@ -1682,9 +1682,9 @@ async def hosted_voice_preview(workspace_id: str, req: HostedVoicePreviewReq, re
     """Generate a short, tenant-authorized Edge TTS sample without persisting audio."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
-    _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
     temp_path = None
     try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
         import edge_tts
 
         with tempfile.NamedTemporaryFile(prefix="nexus-voice-preview-", suffix=".mp3", delete=False) as handle:
@@ -1705,6 +1705,8 @@ async def hosted_voice_preview(workspace_id: str, req: HostedVoicePreviewReq, re
         }
     except HTTPException:
         raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
     except Exception as exc:
         logger.warning("Hosted voice preview failed (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="음성 미리듣기를 생성할 수 없습니다.") from exc
