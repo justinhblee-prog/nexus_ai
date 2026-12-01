@@ -6,6 +6,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 
+from audit_log import _redact_string_value
+
 DB_PATH = "data/studio_data.db"
 HTTP_HEADERS = {"User-Agent": "NEXUS-STUDIO-PRO/1.0 (trend research)"}
 REQUEST_TIMEOUT = 8
@@ -154,11 +156,15 @@ def get_source_health():
     conn = init_radar_db()
     conn.row_factory = sqlite3.Row
     try:
-        return [dict(row) for row in conn.execute(
+        sources = [dict(row) for row in conn.execute(
             """SELECT source_name, region, source_url, last_attempt_at, last_success_at,
                       last_status, item_count, consecutive_failures, last_error
                FROM source_health ORDER BY region, source_name"""
         ).fetchall()]
+        for source in sources:
+            if source.get("last_error") is not None:
+                source["last_error"] = _redact_string_value(str(source["last_error"]))
+        return sources
     finally:
         conn.close()
 
@@ -180,6 +186,12 @@ def get_scan_status(period_type="daily"):
             result["source_summary"] = json.loads(result.pop("source_summary_json") or "{}")
         except (TypeError, ValueError):
             result["source_summary"] = {}
+        if isinstance(result["source_summary"], dict):
+            for source in result["source_summary"].values():
+                if isinstance(source, dict) and source.get("error") is not None:
+                    source["error"] = _redact_string_value(str(source["error"]))
+        if result.get("error") is not None:
+            result["error"] = _redact_string_value(str(result["error"]))
         return result
     finally:
         conn.close()
