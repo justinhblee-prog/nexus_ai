@@ -5,7 +5,7 @@ This section supersedes all older status snapshots below. Do not repeat any item
 ### Canonical integration
 - Repository: `justinhblee-prog/nexus_ai`.
 - Main integration PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127`, base `integration/nexus-full-stack-20261127`.
-- PR #11 current HEAD: `0e0deb5badb646f6df5145e67ce4c625f7d82d29`; PR remains Draft / Open / Unmerged.
+- PR #11 remains Draft / Open / Unmerged. Current application/test HEAD is `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e`; subsequent PR commits in this reconciliation are documentation-only.
 - Last application/test HEAD `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e` passed all three required workflows: [NEXUS UI/runtime #46404552639](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552639), [Shorts runtime #46404552637](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552637), [isolated Supabase #46404552642](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552642).
 - The two latest commits update only BUILD_STATUS and PROJECT_HANDOVER documentation. No new PR-triggered GitHub Actions runs were returned for the docs-only HEAD; the application/test HEAD above remains the exact validated code SHA.
 
@@ -24,7 +24,7 @@ This section supersedes all older status snapshots below. Do not repeat any item
 
 ### Vercel Preview — CURRENT CANONICAL PREVIEW VERIFIED
 - Linked Vercel project: `neural-network` (Hobby plan), connected to `justinhblee-prog/nexus_ai`.
-- Current PR #11 Preview deployment: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/), deployment `dpl_6WtcCjbtJGP1j6NKm3m6hrBviis9`, state **READY**, source HEAD `0e0deb5badb646f6df5145e67ce4c625f7d82d29`.
+- Current PR #11 Preview deployment: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/), latest smoke-tested deployment `dpl_4GdmDjWjKoVpSBTfoUsW6ZBDFcxf`, state **READY**, source HEAD `e703dfa950973b579315e768cf1f24a3d0b546f1`. Subsequent PR commits in this reconciliation only update documentation.
 - Live smoke checks on the stable branch alias: `/` returned 200 with NEXUS workspace HTML; `/signup` returned 200; `/api/hosted/auth-config` returned 200 with the active Supabase project URL and browser-safe publishable configuration.
 - Protected hosted endpoints `/api/hosted/session`, `/api/hosted/workspaces`, and a workspace overview request returned 401 without a bearer token, as expected. This verifies the auth gate, not a signed-in user's end-to-end workspace experience.
 - A separate stale Engine-track Preview from commit `d4a39c6...` returned 500 because that branch uses the legacy local FastAPI entrypoint. It is not the canonical PR #11 Preview and must not be used as the product preview.
