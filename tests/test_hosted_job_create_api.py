@@ -129,14 +129,14 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
 
     def test_trend_endpoint_supports_weekly_market_read_model(self):
         client = Mock()
-        client.select.side_effect = [[], []]
+        client.select.side_effect = [[{"role": "owner"}], [], []]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="owner"):
             result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), period="weekly")
         self.assertEqual(result["period_type"], "weekly")
         self.assertEqual(result["market_summary"]["KR"]["signal_count"], 0)
         self.assertFalse(result["global_ranking_available"])
-        self.assertEqual(client.select.call_args_list[0].args[1]["period_type"], "eq.weekly")
+        self.assertEqual(client.select.call_args_list[1].args[1]["period_type"], "eq.weekly")
 
     def test_trend_endpoint_rejects_unsupported_period(self):
         client = Mock()
