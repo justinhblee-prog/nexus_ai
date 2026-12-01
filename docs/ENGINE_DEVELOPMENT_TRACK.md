@@ -12,6 +12,20 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 - Delivery boundaries remain: YouTube Private only after explicit human approval; TikTok owner-initiated Creator Inbox with per-send consent; Instagram/Facebook/LinkedIn manual review only because publishing adapters are not implemented.
 - Hosted CI verifies code contracts and synthetic/integration paths; it does not replace local Windows/GPU/Ollama soak testing or human review of actual outputs.
 
+
+## Human visual review contact sheets
+
+- `visual_review.py` creates a 3×3 (default) representative-frame contact sheet from an MP4 and a sibling JSON provenance manifest.
+- The manifest binds the sheet to the source file SHA-256 and records source duration, sample timestamps, dimensions, and grid layout. Source mutation during extraction is rejected.
+- This is a reviewer aid only: it does not automatically score composition, continuity, factual accuracy, or caption readability, and it does not approve upload.
+
+Example:
+```powershell
+python .\\visual_review.py .\\output\\content-batch-30\\youtube\\sample.mp4 --output .\\output\\visual-review\\sample.png
+```
+
+The command writes the PNG contact sheet and a same-basename JSON manifest. Inspect the sheet manually alongside the full video before approving delivery.
+
 ## End-to-end engineering gates and current disposition
 
 | Gate | Status | Evidence / exit criteria |
@@ -20,7 +34,7 @@ This track is independent of UI/onboarding work. It builds on the isolated GPU/r
 | Existing local 30-output generation/render/ffprobe batch | PASS (previous run) | 30/30, 397.609 sec; latest code has not been rerun locally |
 | Subtitle geometry, WCAG AA subtitle contrast, exposure and scene-change diagnostics | PASS (CI) | Subtitle and media QA test steps in exact-head run |
 | Source-grounded factuality and claim traceability | CODE + CI PASS / operational review OPEN | RSS source context persists through queue and render; review UI supports per-claim source selection, reviewer-entered name, decisions, notes and timestamps (the name is not bound to an individual account). Private upload is blocked while any claim is unverified/unsupported/needs-review. Real content still needs human review records |
-| Shot composition, visual continuity and caption legibility | PARTIAL | Exposure distribution and scene-change diagnostics are available; composition/continuity/caption legibility still require representative human review |
+| Shot composition, visual continuity and caption legibility | PARTIAL | Exposure distribution, scene-change diagnostics and SHA-256-bound contact sheets are available; composition/continuity/caption legibility still require representative human review |
 | Instagram/Facebook/LinkedIn provider adapters | NOT IMPLEMENTED | Requires official permissions and provider E2E verification |
 | YouTube/TikTok account-level delivery E2E | NOT RUN | Requires account access and explicit operator approval |
 | Repeat-batch/restart/recovery soak on Windows | OPEN | Multiple real batches, interruption/resume, integrity and retention evidence |
