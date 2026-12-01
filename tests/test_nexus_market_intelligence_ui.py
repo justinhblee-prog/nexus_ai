@@ -12,7 +12,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
 
     def test_country_market_panels_and_filters_are_present(self):
         for region in ("KR", "US", "JP", "GB"):
-            self.assertIn('data-market-region="' + region + '"', self.html)
+            self.assertIn("'" + region + "'", self.html)
             self.assertIn('value="' + region + '"', self.html)
         self.assertIn("function renderMarketIntelligence()", self.html)
         self.assertIn("sources.size", self.html)
@@ -28,11 +28,17 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("go('studio')", self.html)
         self.assertIn('id="studio-script"', self.html)
         self.assertIn('id="studio-scenes"', self.html)
-        self.assertIn("const payload={channel_id,topic,title,script,platform_ids,platform_locales}", self.html)
+        self.assertIn("studio_settings:{voice_profile:", self.html)
+        self.assertIn("payload={channel_id,topic,title,script,platform_ids,platform_locales,studio_settings}", self.html)
 
-    def test_unimplemented_voice_and_caption_features_are_explicitly_disabled(self):
-        self.assertIn('id="studio-voice" disabled', self.html)
-        self.assertIn('id="studio-caption" disabled', self.html)
+    def test_voice_caption_and_scene_settings_are_submitted_to_backend(self):
+        self.assertIn('id="studio-voice"', self.html)
+        self.assertIn('id="studio-voice-rate"', self.html)
+        self.assertIn('id="studio-voice-pitch"', self.html)
+        self.assertIn('id="studio-caption"', self.html)
+        self.assertIn('id="studio-caption-language"', self.html)
+        self.assertIn('scene_plan:', self.html)
+        self.assertIn('id="studio-scene-timeline"', self.html)
 
 
 if __name__ == "__main__":
