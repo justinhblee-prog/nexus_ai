@@ -102,7 +102,7 @@ def _parse_rss_safe(geo, label, url):
                     link = (child.attrib.get("href") or "".join(child.itertext())).strip()
                 elif name in {"approx_traffic", "traffic"}:
                     import re
-                    match = re.search(r"([0-9][0-9,.]*)\\s*([KMB]?)", "".join(child.itertext()), re.IGNORECASE)
+                    match = re.search(r"([0-9][0-9,.]*)\s*([KMB]?)", "".join(child.itertext()), re.IGNORECASE)
                     if match:
                         multiplier = {"": 1, "K": 1_000, "M": 1_000_000, "B": 1_000_000_000}[match.group(2).upper()]
                         source_score = int(float(match.group(1).replace(",", "")) * multiplier)
