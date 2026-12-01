@@ -1,4 +1,37 @@
-# NEXUS STUDIO PRO — Development Work Ledger
+## Authoritative reconciliation — 2026-12-01 (KST, follow-up review)
+
+This newest section supersedes the earlier 2026-12-01 reconciliation below. Historical records remain for audit; do not repeat verified host/engine/OAuth/content-batch work without new regression evidence.
+
+### Canonical PR and latest exact-head CI
+- Canonical repository: `justinhblee-prog/nexus_ai`; integration PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
+- PR #11 verified **Draft / Open / Unmerged**, HEAD `ea0f21a488fecdb6b82a968623869f5b73d0cdd1`. Latest commit updates only this ledger; no app/runtime files changed in that commit.
+- All four workflows completed **SUCCESS on this exact HEAD**:
+  - [NEXUS UI and runtime validation #46609456940](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46609456940)
+  - [Shorts runtime checks #46609456900](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46609456900)
+  - [Supabase local migration validation #46609457107](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46609457107)
+  - [Graphify Local Knowledge Graph Validation #46609456938](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46609456938)
+- No merge, main write, force-push, history rewrite, Production deployment, paid upgrade, live DB mutation, worker activation, provider upload, or public post was performed.
+
+### PR #12 signup/OAuth follow-up — reviewed, not ported
+- PR [#12](https://github.com/justinhblee-prog/nexus_ai/pull/12) remains Draft / Open / Unmerged at HEAD `c3ccd04ccd22dcdc3c414e1669703e3ef7357282`; it is three commits ahead and 916 commits behind PR #11's branch (diverged).
+- Its only changed files are `signup.html` and `tests/test_signup_page.py`.
+- The test-only OAuth-return expectations assert callback-query forwarding from signup to workspace, but the corresponding callback-forwarding implementation is absent from PR #12's `signup.html` (the page currently consumes `youtube` / `tiktok` status locally and clears the query). Therefore the branch's added tests and implementation are not aligned; do not merge or blindly port it.
+- PR #12 also changes Supabase browser auth persistence from `localStorage` to `sessionStorage`. This is a meaningful session-lifetime/security behavior change, not an automatic bug fix; keep PR #11's current behavior until a deliberate product/security decision and end-to-end regression coverage justify changing it.
+- Decision: no PR #12 code was ported. Required follow-up is to implement and test a complete OAuth callback handoff (including missing-session return and valid workspace navigation) on the current PR #11 base, while explicitly deciding the intended browser session persistence policy.
+
+### PR #20 delivery-session track — scope and integration boundary confirmed
+- PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20) remains Draft / Open / Unmerged at HEAD `934d686c67f7ab95e2876a03769707136af69229`, based on `feat/nexus-nvenc-ci-20261130`; it is 428 commits ahead and 1,665 behind PR #11's branch (diverged).
+- PR #20 contains delivery-session implementation files absent from PR #11: `platform_delivery_state.py`, `platform_delivery_store.py`, `platform_delivery_preflight.py`, and associated tests. Its `api_server.py` contains delivery-session routes and integration, whereas PR #11's newer API server does not contain these identifiers. The shared `platform_metadata.py` file has the same blob SHA on both branches.
+- This confirms the earlier ledger statement that the local delivery-session API/store/queue-visibility feature is **not integrated**. It is not safe to cherry-pick the PR or replace the newer PR #11 API server with the older divergent version.
+- Decision: no PR #20 code was ported. If delivery-session management remains a required product feature, it needs a focused forward-port against PR #11's current API/auth/tenant model, with isolated store tests, tenant authorization, read-only preflight, UI visibility, and exact-head CI. Do not merge PR #20 as-is.
+
+### Current acceptance boundary
+- Local Windows/Docker/Ollama/NVENC and 30-output batch results, Google OAuth consent/refresh, and prior application test coverage remain verified as recorded below; do not ask the user to repeat them.
+- Remaining external gates are unchanged: private YouTube test upload consent, TikTok app/creator approval and provider E2E, real host backup/restore against preserved data, and hosted signed-in multi-user tenant/RLS E2E. No live Supabase migration or production-side mutation is authorized by this ledger.
+- The user has no routine manual task at this point. Ask only if a genuine owner-controlled external approval is reached.
+
+---
+
 ## Authoritative reconciliation — 2026-12-01 (KST)
 
 This section supersedes all older snapshots below. Preserve historical records for audit; never reopen a VERIFIED item without new regression evidence.
