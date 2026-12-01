@@ -32,12 +32,18 @@ This section supersedes older snapshots below. Verified items must not be repeat
 - Advisor findings inspected: leaked-password protection disabled, two authenticated SECURITY DEFINER warnings, private-schema RLS informational findings, and unused-index informational findings.
 - No live migrations, data, ACL, or auth configuration changed.
 
+### Completed Windows engine acceptance — do not repeat
+- Real end-to-end 13-master + 17-platform-adaptation batch on the owner's Windows machine: first attempt 27/30, then fixes for strict Ollama output validation, sentence normalization, bounded regeneration retries, and duplicate-script checks; follow-up **30/30 successful, 0 failed, 397.609 seconds (~271.6 outputs/hour)**. Report: `output\\content-batch-30\\content-batch-report.json`.
+- This used local Ollama `qwen2.5-coder:7b`, TTS, rendering, and ffprobe QA with `--allow-cloud-tts`; Edge TTS/gTTS sent script text to external TTS services. No provider upload or public post occurred.
+- Separate synthetic FFmpeg/NVENC benchmark: **30/30 passed in 14.275 seconds**, selected `h264_nvenc` (~7,565.91 outputs/hour). This is encoder-only, not full content production.
+- The runner/benchmark scripts and these engine improvements remain on Engine PR #20 and have not yet been integrated into PR #11. Do not ask for repeat runs.
+
 ### Remaining end-to-end acceptance
 - Signed-in browser E2E for the hosted workspace and tenant-scoped APIs.
-- Actual 30-output render benchmark (not the plan/dry-run).
 - Real encrypted Windows/OneDrive backup and isolated restore.
 - YouTube private test upload with provider privacy verification.
 - TikTok app approval, creator `video.upload` consent, verified media URL and provider E2E.
+- Port the validated Engine PR #20 batch runner/QA improvements into canonical PR #11 without replacing hosted UI/API work.
 - Deferred Instagram/Facebook/LinkedIn adapters and approvals if retained in scope.
 - Separate owner decision for the 16 pending live Supabase migrations.
 
