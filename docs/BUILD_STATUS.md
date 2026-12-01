@@ -1,3 +1,18 @@
+## Authoritative status correction — 2026-12-01 (exact PR #11 verification)
+
+This section supersedes older HEAD and CI status statements below; historical records remain for audit.
+
+- Canonical PR: [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`. Exact PR HEAD at this reconciliation: `f1fee5b5a18f6f4b796f9f26159035d7331d3944`. Draft / Open / Unmerged.
+- All four workflows on exact HEAD succeeded: [NEXUS UI/runtime #46620354809](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46620354809), [Shorts runtime #46620354836](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46620354836), [isolated Supabase #46620354839](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46620354839), and [Graphify Windows #46620354830](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46620354830).
+- UI/runtime suite: 793 tests ran, 2 optional media tests skipped due to unavailable imageio-ffmpeg/Pillow in the lightweight environment; all executed tests passed. Browser interactions, desktop/mobile screenshots, production Docker build and real MP4 render/inspection passed.
+- Shorts runtime, Windows script parsing, Supabase 43-migration isolated replay / two-user RLS / PKCE / batch and scheduled-upload tests / ACL / DB lint, and Graphify Windows validation all passed.
+- Non-failing warnings: Pydantic class-based Config and Node.js `url.parse()` deprecations. Real MP4 integration passed despite the two optional lightweight-suite skips.
+- Read-only live Supabase inventory remains 27 applied / 43 repository migrations (16 pending). Do not apply without owner approval and backup/rollback plan. Leaked-password protection remains a separate owner-approved Auth setting.
+- Outstanding: real Windows backup/restore + ACL; authenticated two-user hosted API E2E; private YouTube test upload approval; TikTok app/creator consent and provider E2E; Meta/LinkedIn adapters and approvals.
+- No live DB mutation, worker activation, provider upload/public post, paid upgrade, Production deployment, merge, main write, force-push, or history rewrite.
+
+---
+
 ## Authoritative reconciliation — 2026-12-01 (KST)
 
 This section supersedes all older status snapshots below. Do not repeat any item marked verified.
