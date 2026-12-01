@@ -132,3 +132,55 @@ jobs:
         run: python -m unittest discover -s tests -p "test_engine_benchmark.py" -v
       - name: Run 13+17 content batch orchestration tests
         run: python -m unittest discover -s tests -p "test_content_batch.py" -v
+
+  graphify-impact-analysis:
+    name: Graphify change-impact analysis (advisory)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - name: Checkout full history for PR diff
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python and uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - name: Install local Graphify CLI
+        shell: pwsh
+        run: |
+          uv tool install graphifyy
+          $toolBin = uv tool dir --bin
+          Add-Content -Path $env:GITHUB_PATH -Value $toolBin
+      - name: Build code-only graph
+        shell: pwsh
+        env:
+          GRAPHIFY_BACKEND: none
+          GRAPHIFY_QUERY_LOG_DISABLE: "1"
+        run: ./scripts/setup-graphify.ps1
+      - name: Report likely change impact and regression-test candidates
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $ErrorActionPreference = "Continue"
+          $changed = @(git diff --name-only "$env:BASE_SHA" "$env:HEAD_SHA" | Where-Object { $_ -match '\.py$' })
+          $summary = @("## Graphify change-impact analysis", "", "Advisory only; verify every relationship against source and tests.", "")
+          if ($changed.Count -eq 0) { $summary += "No changed Python source/test files detected." }
+          foreach ($file in $changed) {
+            $summary += "### $file"
+            $impact = (& graphify affected "$file" --depth 3 2>&1 | Out-String).Trim()
+            $exit = $LASTEXITCODE
+            if ($exit -eq 0 -and $impact) {
+              $summary += '```text'
+              $summary += $impact
+              $summary += '```'
+            } else {
+              $summary += "_No Graphify impact result (exit $exit); use normal source/test discovery._"
+            }
+            $summary += ""
+          }
+          $summary | Add-Content -Path $env:GITHUB_STEP_SUMMARY
