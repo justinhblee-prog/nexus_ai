@@ -41,6 +41,36 @@ class FactualityEvidenceTests(unittest.TestCase):
         self.assertEqual(result["claims"][0]["evidence_sources"][0]["source_name"], "Official docs")
         self.assertEqual(result["claims"][0]["evidence_sources"][0]["published_at"], "Tue, 01 Dec 2026 09:00:00 GMT")
         self.assertEqual(result["claims"][0]["status"], "verified")
+        self.assertIsNone(result["claims"][0]["reviewer_session_id"])
+
+    def test_signed_reviewer_session_fingerprint_is_preserved_and_validated(self):
+        fingerprint = "a" * 64
+        result = build_claim_evidence_ledger(
+            ["검수된 주장입니다."], sources=[SOURCE],
+            source_ids_by_claim={"1": ["official-1"]},
+            reviewer_decisions={"1": {
+                "decision": "verified", "reviewer": "editor",
+                "reviewer_session_id": fingerprint,
+                "reviewer_auth_method": "signed_session_cookie",
+                "reviewed_at": "2026-12-01T10:30:00Z",
+            }},
+        )
+        claim = result["claims"][0]
+        self.assertEqual(claim["reviewer_session_id"], fingerprint)
+        self.assertEqual(claim["reviewer_auth_method"], "signed_session_cookie")
+
+    def test_rejects_malformed_reviewer_session_fingerprint(self):
+        with self.assertRaisesRegex(ValueError, "reviewer_session_id_invalid"):
+            build_claim_evidence_ledger(
+                ["검수된 주장입니다."], sources=[SOURCE],
+                source_ids_by_claim={"1": ["official-1"]},
+                reviewer_decisions={"1": {
+                    "decision": "verified", "reviewer": "editor",
+                    "reviewer_session_id": "not-a-hash",
+                    "reviewer_auth_method": "signed_session_cookie",
+                    "reviewed_at": "2026-12-01T10:30:00Z",
+                }},
+            )
 
     def test_verified_decision_without_evidence_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "verified_requires_source_evidence"):
