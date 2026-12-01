@@ -53,6 +53,20 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(client.select.call_args_list[0].args[0], "public_trend_signals")
         self.assertEqual(client.select.call_args_list[0].args[1]["period_type"], "eq.weekly")
 
+    def test_market_aggregates_count_all_signals_even_when_items_are_paginated(self):
+        client = Mock()
+        rows = [
+            {"region": "KR", "topic": f"Trend {index}", "source_name": "Google Trends KR", "rank_no": index + 1}
+            for index in range(101)
+        ]
+        rows.append({"region": "US", "topic": "US Trend", "source_name": "Google Trends US", "rank_no": 1})
+        client.select.side_effect = [rows, [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}], []]
+        result = read_shared_trends(client, limit=100)
+        self.assertEqual(len(result["items"]), 100)
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 101)
+        self.assertEqual(result["market_summary"]["US"]["signal_count"], 1)
+        self.assertEqual(result["market_summary"]["KR"]["source_count"], 1)
+
     def test_reader_computes_growth_only_from_comparable_historical_observations(self):
         client = Mock()
         client.select.side_effect = [
