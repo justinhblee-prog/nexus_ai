@@ -17,9 +17,10 @@ from hosted_auth import (
 # analytics/radar workers. Avoid importing MoviePy, Google client libraries,
 # and local schedulers on every serverless cold start.
 if is_hosted_auth_enabled():
-    trend_radar = SimpleNamespace(
-        DB_PATH=os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")
-    )
+    # Trend ingestion is read-only and lightweight; hosted requests may use it for a
+    # cached public-feed fallback without loading the local video/analytics stack.
+    import trend_radar
+    trend_radar.DB_PATH = os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")
 else:
     import video_maker, trend_radar, youtube_analytics, yt_uploader
 from audit_log import safe_record_event as record_event, list_events, get_ops_metrics
@@ -1174,7 +1175,10 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         }) or []
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        return read_shared_trends(client, limit=100, period_type=period)
+        result = read_shared_trends(client, limit=100, period_type=period)
+    if not result.get("items") and os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
+        return trend_radar.fetch_public_trend_snapshot(period_type=period)
+    return result
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
