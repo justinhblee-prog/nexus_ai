@@ -34,6 +34,12 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn('id="studio-voice"', studio)
         self.assertIn('id="studio-caption"', studio)
         self.assertIn('id="studio-scene-timeline"', studio)
+        self.assertIn('id="voice-preview-generate"', studio)
+        self.assertIn('id="voice-preview-audio"', studio)
+        self.assertIn('id="studio-preview-title"', studio)
+        self.assertIn('id="studio-preview-caption"', studio)
+        self.assertIn("'/voice-preview'", html)
+        self.assertIn("LIVE STORYBOARD PREVIEW", studio)
 
     def test_production_plan_distinguishes_account_connection_from_publishing(self):
         html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
