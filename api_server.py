@@ -37,8 +37,8 @@ def auth_is_configured() -> bool:
 
 
 def auth_is_required() -> bool:
-    """Authentication is opt-in for loopback-only local deployments."""
-    configured = os.getenv("NEXUS_AUTH_ENABLED", "false")
+    """Authentication is enabled unless an operator explicitly disables it."""
+    configured = os.getenv("NEXUS_AUTH_ENABLED", "true")
     return configured.strip().lower() in ("1", "true", "yes", "on")
 
 def create_session_cookie(now: int | None = None) -> str:

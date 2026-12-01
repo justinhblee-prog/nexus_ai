@@ -50,6 +50,14 @@ class SessionCookieSecurityTests(unittest.TestCase):
         self.api.API_PASSWORD = self.old_password
         self.api.SESSION_SECRET = self.old_secret
 
+    def test_authentication_is_required_when_runtime_flag_is_unset(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(self.api.auth_is_required())
+
+    def test_authentication_can_only_be_disabled_explicitly(self):
+        with patch.dict(os.environ, {"NEXUS_AUTH_ENABLED": "false"}, clear=True):
+            self.assertFalse(self.api.auth_is_required())
+
     def test_example_environment_requires_authentication_by_default(self):
         root = os.path.dirname(os.path.dirname(__file__))
         with open(os.path.join(root, ".env.example"), encoding="utf-8") as handle:
