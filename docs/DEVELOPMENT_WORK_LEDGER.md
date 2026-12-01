@@ -1,3 +1,44 @@
+## Authoritative reconciliation — 2026-12-01 (delivery API safety and backup ACL documentation)
+
+This section supersedes the earlier 2026-12-01 snapshots below. Historical sections are retained for audit; their SHAs and workflow statuses are not the current state.
+
+### Canonical repository and PR state
+- Canonical repository: `justinhblee-prog/nexus_ai`.
+- Integration PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
+- Latest verified PR HEAD before this ledger reconciliation: `3da0ee0bb7317db668500836a3c09decf7a416e1`; changes since the application/test HEAD below are documentation-only.
+- Application/test HEAD: `2e06a6afa2f9eb2a6ad1c6905b7e89e61549cd04`. Its four required workflows all completed **SUCCESS**:
+  - [NEXUS UI/runtime #46617720503](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46617720503) — **793 tests ran, 2 skipped; suite OK**, browser interactions and PC/mobile screenshots passed, production runtime image built and real MP4 rendered/inspected.
+  - [Shorts runtime #46617720522](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46617720522) — Python checks and production render integration passed.
+  - [Supabase isolated migration/RLS #46617720628](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46617720628) — empty-database migration replay, PKCE concurrency, two-user workspace RLS, platform variant RLS, scheduled upload lifecycle/recovery, privileged ACL, and schema/function lint passed.
+  - [Graphify Windows validation #46617720659](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46617720659) — success.
+- Latest documentation-only HEAD `3da0ee0...` also has UI/runtime, Shorts runtime, and Graphify workflows successful; its Supabase workflow was still running when this record was prepared. The same application/test tree at `2e06a6...` passed all four workflows.
+- PR #11 remains **Draft / Open / Unmerged**. No merge, main write, force-push, history rewrite, Production deployment, paid upgrade, live DB mutation, worker activation, provider upload, or public post has been performed.
+
+### Delivery-session local API safety refinement
+- Focused forward-port from PR #20 remains local-runtime-only; PR #20 stays Draft/Open/Unmerged and must not be merged as-is.
+- Local Publishing queue reads use GET; the separate local-plan creation control uses POST to the local API and SQLite only. No provider request, upload, publication, state transition, or background delivery worker is enabled.
+- The single-session GET response now explicitly includes `network_request_performed=false`, `upload_authorized=false`, and `publish_authorized=false`, matching create/list/summary responses. A regression assertion was added.
+- Updated `docs/DELIVERY_SESSION_LOCAL_INTEGRATION.md` to accurately distinguish read-only GET requests from local-only plan creation POST. Hosted mode still rejects non-`/api/hosted/*` application routes.
+
+### Local backup/restore documentation
+- Restore implementation still uses AES-256-GCM/PBKDF2, authenticated archive validation, path confinement, symlink rejection, and non-overwriting extraction.
+- POSIX restored files/directories are restricted to 0600/0700. Windows restore inherits the parent directory ACL; the runbook now instructs operators to choose a restricted parent and inspect the resulting ACL with `icacls`. The utility does not claim to rewrite Windows ACL entries.
+- Automated round-trip and POSIX permission assertions passed in the application/test suite. No actual Windows host restore has been performed; existing live data and tokens were not replaced.
+
+### OAuth follow-up
+- PR #11 already implements and tests the OAuth callback handoff to the requested workspace view, including recovery when the workspace session is missing. The two regression tests passed.
+- PR #12's divergent snapshot lacks that handoff and changes `localStorage` to `sessionStorage`; it remains Draft/Open/Unmerged and was not ported because it would regress current behavior and alter session lifetime semantics.
+
+### Remaining external acceptance gates
+- Actual Windows host backup/restore against preserved data.
+- Hosted signed-in multi-user tenant/RLS E2E using real authenticated sessions.
+- Owner-authorized private YouTube test upload.
+- TikTok app/creator approval, media URL configuration, and provider E2E.
+- Vercel build-rate quota recovery for a new Preview deployment.
+- Previously verified Windows/Docker/Ollama/NVENC, 30-output batch, and Google OAuth consent/refresh must not be repeated without regression evidence. The user has no routine action to take; only genuine owner-controlled approval gates may require them.
+
+---
+
 ## Authoritative reconciliation — 2026-12-01 (latest verified integration and recovery hardening)
 
 This section supersedes all earlier 2026-12-01 snapshots below. Preserve historical records for audit; do not repeat verified host, OAuth, content-batch, or application-test work without new regression evidence.
