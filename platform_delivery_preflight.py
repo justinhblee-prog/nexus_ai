@@ -32,8 +32,23 @@ PLANS = {
 
 
 def _https_url(value):
-    parsed = urlparse(value or "")
-    return parsed.scheme == "https" and bool(parsed.netloc)
+    try:
+        parsed = urlparse(value or "")
+        host = parsed.hostname
+        if parsed.scheme != "https" or not host or parsed.username or parsed.password:
+            return False
+        normalized_host = host.rstrip(".").lower()
+        if normalized_host == "localhost" or normalized_host.endswith((".localhost", ".local", ".internal")):
+            return False
+        try:
+            address = ipaddress.ip_address(normalized_host)
+        except ValueError:
+            # DNS resolution is intentionally not performed by this pure preflight.
+            # Public reachability remains an account-level E2E check.
+            return "." in normalized_host and not normalized_host.endswith(".test")
+        return address.is_global
+    except (TypeError, ValueError):
+        return False
 
 
 def build_delivery_preflight(platform, *, title, caption, media_path,
