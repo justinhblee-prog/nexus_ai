@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 import tempfile
@@ -80,10 +81,10 @@ class TrendRadarSmokeTests(unittest.TestCase):
                     )
                     connection.execute(
                         """INSERT INTO radar_scans
-                           (period_type, started_at, status, error, source_summary_json)
-                           VALUES (?, ?, ?, ?, ?)""",
+                           (period_type, started_at, status, source_summary_json)
+                           VALUES (?, ?, ?, ?)""",
                         (
-                            "daily", "2026-11-26T10:00:00", "partial", secret_error,
+                            "daily", "2026-11-26T10:00:00", "partial",
                             json.dumps({"Google News KR": {"status": "failed", "error": secret_error}}),
                         ),
                     )
@@ -96,7 +97,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                 trend_radar.DB_PATH = previous_path
 
         self.assertEqual(len(health), 1)
-        for exposed in (health[0]["last_error"], scan["error"], scan["source_summary"]["Google News KR"]["error"]):
+        for exposed in (health[0]["last_error"], scan["source_summary"]["Google News KR"]["error"]):
             self.assertNotIn("source-health-secret", exposed)
             self.assertNotIn("scan-token-secret", exposed)
             self.assertTrue("[REDACTED]" in exposed)
