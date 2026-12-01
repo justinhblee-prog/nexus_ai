@@ -90,3 +90,31 @@ def contrast_ratio(foreground, background):
     second = luminance(background)
     lighter, darker = max(first, second), min(first, second)
     return (lighter + 0.05) / (darker + 0.05)
+
+def validate_text_bounds(draw, text, font, origin, bounds, error_code,
+                         stroke_width=0):
+    """Measure actual Pillow glyph bounds and reject text outside its safe rectangle."""
+    if not isinstance(bounds, (tuple, list)) or len(bounds) != 4:
+        raise ValueError("text_bounds_must_be_left_top_right_bottom")
+    left, top, right, bottom = bounds
+    if right <= left or bottom <= top:
+        raise ValueError("text_bounds_rectangle_invalid")
+    try:
+        x1, y1, x2, y2 = draw.textbbox(
+            origin, str(text or ""), font=font, stroke_width=stroke_width
+        )
+    except TypeError:
+        # Lightweight draw doubles used by older integrations may not expose
+        # Pillow's stroke_width keyword; production Pillow always does.
+        x1, y1, x2, y2 = draw.textbbox(origin, str(text or ""), font=font)
+    measured = {
+        "left": int(x1), "top": int(y1), "right": int(x2), "bottom": int(y2),
+        "width": max(0, int(x2 - x1)), "height": max(0, int(y2 - y1)),
+    }
+    if (
+        x1 < left or y1 < top or x2 > right or y2 > bottom
+        or x2 <= x1 or y2 <= y1
+    ):
+        raise ValueError(error_code)
+    return measured
+
