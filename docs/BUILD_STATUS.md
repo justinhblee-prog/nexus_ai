@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — BUILD STATUS
 
-기준일: 2026-11-27  
+기준일: 2026-12-01  
 저장소: `justinhblee-prog/nexus_ai`  
 진행 기준: PR #1 (bootstrap) → PR #6 (backend) → PR #5 (workspace UI)  
 전체 상태: **IN PROGRESS — 원격 CI 검증은 통과, Windows 실환경·OAuth 검증은 미완료**
@@ -8,7 +8,7 @@
 ## 2026-12-01 — 엔진 트랙 추가 검증 현황
 
 - 전용 엔진 PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20)은 Draft/Open/Unmerged 상태입니다.
-- 최신 엔진 구현·검증 기준 SHA: `cfeb9037df9a8152d66210ec0f3d8e7164d9add2`; 전체 엔진 CI [Run 46559139342](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46559139342) SUCCESS on the exact SHA. 26개 job step 전체 성공. 이후 문서 정합성 갱신은 별도 문서 전용 커밋으로 수행하며, PR은 Draft/Open/Unmerged 상태를 유지합니다.
+- 최신 엔진 PR HEAD: `d86faa587e0242dda00499082ce28d36f194879e`; 전체 엔진 CI [Run 46559354988](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46559354988) SUCCESS on the exact PR HEAD. 단일 Windows job과 23개 검증 단계가 모두 성공했습니다. 문서 갱신 커밋 CI [Run 46558719423](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46558719423)도 SUCCESS입니다. PR #20은 Draft/Open/Unmerged 상태를 유지합니다.
 - 기존 Windows 실환경 배치: 원본 13개 + 플랫폼 변형 17개, 30/30 성공, 397.609초. 해당 실행은 `--allow-cloud-tts`를 사용했으며 TTS 대본 텍스트가 외부 Edge TTS/gTTS 서비스로 전송됩니다. 공개 게시 및 플랫폼 업로드는 수행하지 않았습니다.
 - 추가 구현: 픽셀 기반 제목/자막 줄바꿈 및 안전영역, WCAG AA 자막 대비율 검사, 불변 미디어 QA 스냅샷, 초당 1프레임 밝기·장면 변화 진단, 문장별 사실성 evidence ledger, 기존 체크포인트 재개 시 미검증 ledger 자동 보완.
 - 미디어 QA 확장: 1fps 휘도 표본의 p10/p50/p90 분포와 어두운/밝은 프레임 비율을 산출하고, 25% 이상 표본이 극단 노출 구간이면 검수 경고를 추가합니다. 이 진단은 advisory이며 자동 불합격 조건이 아닙니다.
@@ -56,7 +56,7 @@
 
 ## 4. 남은 작업
 
-1. Windows 호스트에서 `scripts/setup-local-nexus.ps1 -Start` 실행.
+1. 최신 PR HEAD에서 Windows 호스트 설정·검증 스크립트 재실행 및 장시간 안정성(soak) 검증.
 2. `scripts/verify-local-nexus.ps1`로 API 인증, Streamlit health, 단위·실제 렌더링 테스트 재검증.
 3. 실제 Google/YouTube OAuth 클라이언트와 채널 계정 연결.
 4. 테스트 채널에 명시적 승인 후 Private 업로드를 수행하고 video ID/privacyStatus를 확인.
