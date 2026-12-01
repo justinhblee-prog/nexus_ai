@@ -315,6 +315,18 @@ class HostedJobCreateReq(BaseModel):
     class Config:
         extra = "forbid"
 
+class HostedJobRevisionReq(BaseModel):
+    idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
+    topic: str = Field(min_length=1, max_length=300)
+    title: str = Field(default="", max_length=200)
+    script: str = Field(default="", max_length=12000)
+    platform_ids: list[str] | None = Field(default=None, max_length=5)
+    platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
+
+    class Config:
+        extra = "forbid"
+
+
 class HostedProductionPlanReq(BaseModel):
     platform_ids: list[str] = Field(min_length=1, max_length=20)
     total_target: int = Field(default=30, ge=30, le=1000)
@@ -1566,6 +1578,69 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
         if not isinstance(job, dict) or not job.get("job_id"):
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
         return {"job": job, "idempotent_replay": bool(job.get("idempotent_replay"))}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{parent_job_id}/revision")
+def hosted_create_job_revision(
+    workspace_id: str, parent_job_id: UUID, req: HostedJobRevisionReq, request: Request
+):
+    """Create a fresh render/QA job from a rejected item without reopening its approval."""
+    _validate_workspace_id(workspace_id)
+    topic = req.topic.strip()
+    if not topic:
+        raise HTTPException(status_code=422, detail="Topic is required")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if req.platform_ids is not None:
+            if not req.platform_ids or len(set(req.platform_ids)) != len(req.platform_ids):
+                raise HTTPException(status_code=422, detail="platform_ids must be non-empty and unique")
+            catalog = {item["id"]: item for item in get_social_platform_catalog()}
+            unknown = sorted(set(req.platform_ids) - set(catalog))
+            if unknown:
+                raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
+            unavailable = sorted(
+                platform_id for platform_id in req.platform_ids
+                if not catalog[platform_id]["adapter_ready"]
+            )
+            if unavailable:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Platform adapters are not ready: " + ", ".join(unavailable),
+                )
+        if req.platform_locales:
+            for platform_id, locale in req.platform_locales.items():
+                if req.platform_ids is not None and platform_id not in req.platform_ids:
+                    raise HTTPException(status_code=422, detail="A platform locale must match a selected platform")
+                if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale or ""):
+                    raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
+        result = client.rpc("create_hosted_shorts_job_revision", {
+            "p_workspace_id": workspace_id,
+            "p_parent_job_id": str(parent_job_id),
+            "p_idempotency_key": req.idempotency_key,
+            "p_topic": topic,
+            "p_title": req.title.strip(),
+            "p_script": req.script.strip(),
+            "p_platform_ids": req.platform_ids,
+            "p_platform_locales": req.platform_locales or {},
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="Revision result could not be confirmed")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="Rejected job not found")
+        if result.get("error") == "not_revisable":
+            raise HTTPException(status_code=409, detail="Only rejected jobs can be revised")
+        if result.get("error") == "idempotency_conflict":
+            raise HTTPException(status_code=409, detail="This request key was already used for different content")
+        if result.get("error") == "revision_idempotency_conflict":
+            raise HTTPException(status_code=409, detail="This request key belongs to a different rejected job")
+        if not result.get("job", {}).get("job_id"):
+            raise HTTPException(status_code=502, detail="Revision job was not created")
+        return result
     except HTTPException:
         raise
     except SupabaseRestError as exc:
