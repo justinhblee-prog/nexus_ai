@@ -8,7 +8,16 @@ VALUES
 
 SELECT workspace_id AS workspace_a FROM public.workspaces WHERE owner_id=:'user_a' ORDER BY created_at DESC LIMIT 1 \gset
 SELECT workspace_id AS workspace_b FROM public.workspaces WHERE owner_id=:'user_b' ORDER BY created_at DESC LIMIT 1 \gset
-SELECT 'workspace fixtures created' WHERE :'workspace_a' <> :'workspace_b';
+SELECT CASE WHEN :'workspace_a' <> :'workspace_b' THEN 1 ELSE 1/0 END;
+
+INSERT INTO public.shorts_channels(workspace_id,platform,provider_channel_id,display_name,created_by)
+VALUES (:'workspace_a','youtube','studio-a-fixture','Studio A',:'user_a'),
+       (:'workspace_b','youtube','studio-b-fixture','Studio B',:'user_b');
+SELECT set_config('nexus.test.workspace_a', :'workspace_a', false);
+SELECT set_config('nexus.test.workspace_b', :'workspace_b', false);
+SELECT set_config('nexus.test.job_a', :'job_a', false);
+SELECT set_config('nexus.test.job_b', :'job_b', false);
+SELECT set_config('nexus.test.observation', :'observation', false);
 
 SELECT channel_id AS channel_a FROM public.shorts_channels
  WHERE workspace_id=:'workspace_a' AND platform='youtube' AND provider_channel_id='studio-a-fixture'
@@ -37,7 +46,7 @@ SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'rol
 DO $$
 BEGIN
   BEGIN
-    PERFORM public.save_hosted_shorts_job_studio_settings(:'workspace_b', :'job_b', '{}'::jsonb);
+    PERFORM public.save_hosted_shorts_job_studio_settings(current_setting('nexus.test.workspace_b'), current_setting('nexus.test.job_b')::uuid, '{}'::jsonb);
     RAISE EXCEPTION 'foreign workspace settings write unexpectedly succeeded';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -55,7 +64,7 @@ SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'rol
 DO $$
 BEGIN
   BEGIN
-    PERFORM public.save_hosted_shorts_job_studio_settings(:'workspace_a', :'job_a', '{}'::jsonb);
+    PERFORM public.save_hosted_shorts_job_studio_settings(current_setting('nexus.test.workspace_a'), current_setting('nexus.test.job_a')::uuid, '{}'::jsonb);
     RAISE EXCEPTION 'post-claim settings edit unexpectedly succeeded';
   EXCEPTION WHEN object_not_in_prerequisite_state THEN
     NULL;
@@ -66,7 +75,7 @@ COMMIT;
 
 DO $$
 BEGIN
-  IF (SELECT studio_settings_version FROM public.shorts_jobs WHERE workspace_id=:'workspace_a' AND job_id=:'job_a') <> 1 THEN
+  IF (SELECT studio_settings_version FROM public.shorts_jobs WHERE workspace_id=current_setting('nexus.test.workspace_a') AND job_id=current_setting('nexus.test.job_a')::uuid) <> 1 THEN
     RAISE EXCEPTION 'Studio settings version was not incremented exactly once';
   END IF;
   IF has_table_privilege('authenticated','public.shorts_job_studio_settings','SELECT')
@@ -86,7 +95,7 @@ SET LOCAL ROLE service_role;
 INSERT INTO public.public_trend_signal_observations(
   observation_id,period_type,region,topic,source_name,source_score,source_score_label,observed_at
 ) VALUES (
-  :'observation','daily','KR','Studio test trend','Google Trends KR',120,
+  current_setting('nexus.test.observation')::uuid,'daily','KR','Studio test trend','Google Trends KR',120,
   'Google Trends approximate search traffic',now()
 );
 COMMIT;
@@ -96,7 +105,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
 DO $$
 BEGIN
-  IF (SELECT count(*) FROM public.public_trend_signal_observations WHERE observation_id=:'observation') <> 1 THEN
+  IF (SELECT count(*) FROM public.public_trend_signal_observations WHERE observation_id=current_setting('nexus.test.observation')::uuid) <> 1 THEN
     RAISE EXCEPTION 'Authenticated read of shared trend observations failed';
   END IF;
   BEGIN
