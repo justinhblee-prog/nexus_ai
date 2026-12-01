@@ -133,6 +133,13 @@ class HostedJobEventsApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 404)
         self.assertEqual(client.select.call_count, 1)
 
+    def test_workspace_renders_job_event_history_control_only_for_real_jobs(self):
+        html = (Path(__file__).resolve().parents[1] / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn("data-job-events=", html)
+        self.assertIn("'/events?limit=50&offset=0'", html)
+        self.assertIn("history=j.job_id?", html)
+        self.assertIn("item.event_type", html)
+
     def test_invalid_pagination_is_rejected_before_database_access(self):
         client = Mock()
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
