@@ -52,7 +52,7 @@ job_id="$("${psql_base[@]}" --command "
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
-    '$workspace_a', '$youtube_channel', 'Variant inventory integration test',
+    '$workspace_a', 'variant-integration-job-0001', '$youtube_channel', 'Variant inventory integration test',
     'Variant title', 'Variant script', ARRAY['youtube','tiktok']::text[],
     jsonb_build_object('tiktok','ja-JP')
   )->>'job_id';
@@ -162,7 +162,7 @@ if "${psql_base[@]}" --command "
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
-    '$workspace_a', '$youtube_channel', 'Mismatched locale attempt',
+    '$workspace_a', 'variant-invalid-locale-key-0001', '$youtube_channel', 'Mismatched locale attempt',
     '', '', ARRAY['youtube']::text[], jsonb_build_object('tiktok','ja-JP')
   );
   COMMIT;
@@ -176,7 +176,7 @@ if "${psql_base[@]}" --command "
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
-    '$workspace_a', '$youtube_channel', 'Invalid locale syntax attempt',
+    '$workspace_a', 'variant-invalid-syntax-key-0001', '$youtube_channel', 'Invalid locale syntax attempt',
     '', '', ARRAY['youtube']::text[], jsonb_build_object('youtube','not a locale')
   );
   COMMIT;
@@ -203,7 +203,7 @@ if "${psql_base[@]}" --command "
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
-    '$workspace_b', '$youtube_channel', 'Foreign workspace attempt',
+    '$workspace_b', 'variant-foreign-workspace-key-0001', '$youtube_channel', 'Foreign workspace attempt',
     '', '', ARRAY['youtube']::text[]
   );
   COMMIT;
@@ -373,7 +373,7 @@ retry_job_id="$("${psql_base[@]}" --command "
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT (public.create_hosted_shorts_job(
-    '$workspace_a', '$youtube_channel', 'Failed variant retry integration test',
+    '$workspace_a', 'variant-retry-job-key-0001', '$youtube_channel', 'Failed variant retry integration test',
     'Retry title', 'Retry script', ARRAY['youtube']::text[], '{}'::jsonb
   )->>'job_id');
   COMMIT;
