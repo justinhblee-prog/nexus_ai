@@ -311,6 +311,7 @@ class HostedJobCreateReq(BaseModel):
     script: str = Field(default="", max_length=12000)
     platform_ids: list[str] | None = Field(default=None, max_length=5)
     platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
+    studio_settings: dict | None = None
 
     class Config:
         extra = "forbid"
@@ -1595,6 +1596,39 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                     raise HTTPException(status_code=422, detail="A platform locale must match a selected platform")
                 if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale or ""):
                     raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
+        studio_settings = req.studio_settings
+        if studio_settings is not None:
+            allowed_settings = {"voice_profile", "voice_rate", "voice_pitch", "caption_style", "caption_language", "scene_plan"}
+            if set(studio_settings) - allowed_settings:
+                raise HTTPException(status_code=422, detail="Unsupported Studio setting")
+            voice_profile = studio_settings.get("voice_profile", "ko-KR-SunHiNeural")
+            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
+                raise HTTPException(status_code=422, detail="Unsupported voice profile")
+            voice_rate = studio_settings.get("voice_rate", 12)
+            voice_pitch = studio_settings.get("voice_pitch", 2)
+            if isinstance(voice_rate, bool) or not isinstance(voice_rate, int) or not -20 <= voice_rate <= 30:
+                raise HTTPException(status_code=422, detail="Voice rate must be an integer from -20 to 30")
+            if isinstance(voice_pitch, bool) or not isinstance(voice_pitch, int) or not -10 <= voice_pitch <= 10:
+                raise HTTPException(status_code=422, detail="Voice pitch must be an integer from -10 to 10")
+            caption_style = studio_settings.get("caption_style", "nexus")
+            if caption_style not in {"nexus", "minimal", "high_contrast"}:
+                raise HTTPException(status_code=422, detail="Unsupported caption style")
+            caption_language = studio_settings.get("caption_language", "ko-KR")
+            if caption_language != "ko-KR":
+                raise HTTPException(status_code=422, detail="Only Korean captions are currently supported")
+            scene_plan = studio_settings.get("scene_plan", [])
+            if not isinstance(scene_plan, list) or len(scene_plan) > 8 or any(
+                not isinstance(scene, str) or len(scene) > 500 for scene in scene_plan
+            ):
+                raise HTTPException(status_code=422, detail="Scene plan must contain at most 8 text prompts of 500 characters")
+            studio_settings = {
+                "voice_profile": voice_profile,
+                "voice_rate": voice_rate,
+                "voice_pitch": voice_pitch,
+                "caption_style": caption_style,
+                "caption_language": caption_language,
+                "scene_plan": [scene.strip() for scene in scene_plan if scene.strip()],
+            }
         job = client.rpc("create_hosted_shorts_job", {
             "p_workspace_id": workspace_id,
             "p_idempotency_key": req.idempotency_key,
@@ -1609,6 +1643,14 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             raise HTTPException(status_code=409, detail="This request key was already used for different job content")
         if not isinstance(job, dict) or not job.get("job_id"):
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
+        if studio_settings is not None:
+            saved = client.rpc("save_hosted_shorts_job_studio_settings", {
+                "p_workspace_id": workspace_id,
+                "p_job_id": str(job["job_id"]),
+                "p_settings": studio_settings,
+            })
+            if saved is not True and not (isinstance(saved, dict) and saved.get("saved") is True):
+                raise HTTPException(status_code=503, detail="Studio voice and scene settings could not be confirmed")
         return {"job": job, "idempotent_replay": bool(job.get("idempotent_replay"))}
     except HTTPException:
         raise
