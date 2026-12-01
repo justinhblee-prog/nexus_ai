@@ -52,6 +52,7 @@ on:
       - "tests/test_trend_radar.py"
       - "docs/ENGINE_DEVELOPMENT_TRACK.md"
       - "docs/BUILD_STATUS.md"
+      - "pyproject.toml"
       - ".github/workflows/engine-validation.yml"
   workflow_dispatch:
 
