@@ -18,6 +18,9 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("market.signal_count", self.html)
         self.assertIn("market.source_count", self.html)
         self.assertIn("signal_count", self.html)
+        self.assertIn("growth_signal_count", self.html)
+        self.assertIn("function trendSparkline(item)", self.html)
+        self.assertIn("동일 출처 성장", self.html)
 
     def test_market_rank_is_not_misrepresented_as_cross_source_viral_rank(self):
         self.assertIn("ranking_basis", self.html) if "ranking_basis" in self.html else self.assertIn("출처 내 순위", self.html)
