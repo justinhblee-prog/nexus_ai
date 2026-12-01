@@ -134,6 +134,12 @@ max_volume: -3.0 dB
         self.assertIn("fps=1,scdet=threshold=10,signalstats,metadata=print", probe.call_args.args[0][probe.call_args.args[0].index("-vf") + 1])
         self.assertEqual(result["metrics"]["sampled_frame_count"], 2)
         self.assertEqual(result["metrics"]["mean_frame_luminance"], 9.0)
+        self.assertEqual(result["metrics"]["frame_luminance_p10"], 8.0)
+        self.assertEqual(result["metrics"]["frame_luminance_p50"], 8.0)
+        self.assertEqual(result["metrics"]["frame_luminance_p90"], 10.0)
+        self.assertEqual(result["metrics"]["dark_frame_sample_ratio"], 1.0)
+        self.assertEqual(result["metrics"]["bright_frame_sample_ratio"], 0.0)
+        self.assertIn("frequent_dark_frames_review_exposure", result["warnings"])
         self.assertEqual(result["metrics"]["scene_change_sample_count"], 3)
         self.assertEqual(result["metrics"]["scene_change_count"], 2)
         self.assertIn("overall_picture_very_dark_review_exposure", result["warnings"])
@@ -143,6 +149,8 @@ max_volume: -3.0 dB
         with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stderr=log)):
             result = analyze_media_signals(self.path, 20, ffmpeg_bin="ffmpeg")
         self.assertIn("overall_picture_very_bright_review_exposure", result["warnings"])
+        self.assertEqual(result["metrics"]["bright_frame_sample_ratio"], 1.0)
+        self.assertIn("frequent_bright_frames_review_exposure", result["warnings"])
 
     def test_signal_analysis_is_advisory_when_ffmpeg_is_missing(self):
         with patch("video_qa.subprocess.run", side_effect=FileNotFoundError):
