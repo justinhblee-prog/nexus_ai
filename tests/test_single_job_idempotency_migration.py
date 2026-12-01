@@ -25,6 +25,11 @@ class SingleHostedJobIdempotencyMigrationTests(unittest.TestCase):
         self.assertIn("jsonb_build_object('idempotent_replay', true)", self.migration)
         self.assertIn("jsonb_build_object('idempotent_replay', false)", self.migration)
 
+    def test_legacy_batch_child_signature_remains_available(self):
+        self.assertIn("p_workspace_id text,\n  p_channel_id uuid", self.migration)
+        self.assertIn("'batch-child-' || gen_random_uuid()::text", self.migration)
+        self.assertIn("FUNCTION public.create_hosted_shorts_job(text,uuid,text,text,text,text[],jsonb)", self.migration)
+
     def test_replay_exits_before_platform_variants_are_inserted(self):
         replay = self.migration.index("jsonb_build_object('idempotent_replay', true)")
         variants = self.migration.index("INSERT INTO public.shorts_job_platform_variants")
