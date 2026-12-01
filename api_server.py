@@ -11,7 +11,13 @@ from video_qa import validate_video
 from script_templates import split_manual_script
 from factuality_evidence import build_claim_evidence_ledger, validate_source_record
 from review_workflow import claim_upload, upload_result_stage
-from platform_delivery_store import initialize_delivery_session_schema
+from platform_delivery_store import (
+    DeliverySessionConflict,
+    create_delivery_session,
+    get_delivery_session,
+    initialize_delivery_session_schema,
+)
+from platform_delivery_state import new_delivery_session
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("nexus.api")
@@ -853,6 +859,11 @@ class UploadReconciliationReq(BaseModel):
     video_id: str | None = None
     privacy_status: str = "unknown"
 
+class DeliverySessionCreateReq(BaseModel):
+    job_id: int = Field(gt=0)
+    platform: str
+    destination_id: str = Field(min_length=1, max_length=256)
+
 @app.get("/")
 def serve_home():
     if os.path.exists("index.html"):
@@ -1148,6 +1159,64 @@ def _snapshot_verified_media(path: str, expected_fingerprint: str) -> str | None
                 pass
         # Fail closed for missing source, disk-full, permission and snapshot I/O errors.
         return None
+
+
+@app.post("/api/delivery-sessions")
+def create_platform_delivery_session(req: DeliverySessionCreateReq):
+    """Create an immutable local delivery plan; this endpoint never contacts a provider."""
+    allowed_platforms = {
+        "YouTube Shorts", "TikTok", "Instagram Reels", "Facebook Reels", "LinkedIn"
+    }
+    platform = (req.platform or "").strip()
+    destination_id = (req.destination_id or "").strip()
+    if platform not in allowed_platforms or not destination_id:
+        raise HTTPException(status_code=400, detail="지원하지 않는 플랫폼 또는 목적지 식별자입니다.")
+    db = get_db()
+    try:
+        job = db.execute("SELECT id, stage, video_path FROM pipeline_jobs WHERE id=?", (req.job_id,)).fetchone()
+        if not job:
+            raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+        if job["stage"] != "최종컨펌 대기":
+            raise HTTPException(status_code=409, detail="최종 검수 대기 상태의 작업만 전달 계획을 만들 수 있습니다.")
+        output_root = os.path.realpath("output")
+        media_path = os.path.realpath(job["video_path"])
+        try:
+            inside_output = os.path.commonpath([output_root, media_path]) == output_root
+        except ValueError:
+            inside_output = False
+        if not inside_output or not os.path.isfile(media_path):
+            raise HTTPException(status_code=400, detail="output 폴더 안의 실제 영상 파일만 계획할 수 있습니다.")
+        media_sha256 = _sha256_file(media_path)
+        if not media_sha256:
+            raise HTTPException(status_code=409, detail="영상 파일 지문을 계산할 수 없어 전달 계획을 차단했습니다.")
+        session = new_delivery_session(
+            job_id=str(req.job_id), platform=platform,
+            destination_id=destination_id, media_sha256=media_sha256,
+        )
+        try:
+            stored = create_delivery_session(db, session)
+        except DeliverySessionConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        record_event("delivery.plan_created", entity_type="pipeline_job", entity_id=req.job_id,
+                     payload={"platform": platform, "state": stored["state"]})
+        return {"ok": True, "session": stored, "network_request_performed": False,
+                "upload_authorized": False, "publish_authorized": False}
+    finally:
+        db.close()
+
+
+@app.get("/api/delivery-sessions/{idempotency_key}")
+def read_platform_delivery_session(idempotency_key: str):
+    if not idempotency_key or len(idempotency_key) != 64:
+        raise HTTPException(status_code=400, detail="유효하지 않은 전달 세션 키입니다.")
+    db = get_db()
+    try:
+        session = get_delivery_session(db, idempotency_key)
+        if session is None:
+            raise HTTPException(status_code=404, detail="전달 세션을 찾을 수 없습니다.")
+        return {"session": session}
+    finally:
+        db.close()
 
 
 def approve_job(job_id: int):
