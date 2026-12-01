@@ -5,8 +5,8 @@ This section supersedes older snapshots below. Verified items must not be repeat
 ### Canonical repository and PR
 - Repository: `justinhblee-prog/nexus_ai`.
 - Main integration: [PR #11](https://github.com/justinhblee-prog/nexus_ai/pull/11), `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
-- PR #11 remains Draft/Open/Unmerged. Current application/test HEAD is `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e`; subsequent PR commits in this reconciliation are documentation-only.
-- Last application/test HEAD `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e` passed NEXUS UI/runtime [#46404552639](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552639), Shorts runtime [#46404552637](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552637), and isolated Supabase [#46404552642](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46404552642). Current HEAD adds docs only; no new PR workflow run is claimed.
+- PR #11 remains Draft/Open/Unmerged. Current application/test HEAD is `d0e61137167bc5ad79de9797e88fa310d356e490`; subsequent PR commits in this reconciliation are documentation-only.
+- Exact application/test HEAD `d0e61137167bc5ad79de9797e88fa310d356e490` passed all four workflows: [NEXUS UI/runtime #46605073241](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46605073241), [Shorts runtime #46605072886](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46605072886), [isolated Supabase #46605072814](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46605072814), and [Graphify Windows graph validation #46605072757](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46605072757).
 
 ### Owner's Windows host — already verified
 - Windows 11; Docker Desktop 29.9.3 / Compose 5.7.0; RTX 3070; driver 621.40 / CUDA 13.5; FFmpeg 9.1 with `h264_nvenc`; Ollama 0.40.17 with `qwen2.5-coder:7b`.
@@ -16,12 +16,12 @@ This section supersedes older snapshots below. Verified items must not be repeat
 
 ### Separate active development tracks
 - Engine PR #20 HEAD `934d686c67f7ab95e2876a03769707136af69229`: exact-head engine workflow [#46585156529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46585156529) SUCCESS. It is stacked on `feat/nexus-nvenc-ci-20261130`, not the integration PR base; it is not integrated into PR #11.
-- Graphify PR #21 HEAD `ac29a8b352bf66cabc34f8cfcc81ad8e0d229e21`: workflow [#46416735458](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46416735458) SUCCESS. Repo setup/CI is present; actual local graph build on Windows remains unverified.
+- Graphify's five-file implementation is now integrated into PR #11 and passed Windows graph-build/privacy validation in workflow [#46605072757](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46605072757). PR #21 remains open/draft but is functionally superseded; do not merge it separately.
 - Preserve all PRs as Draft/Open/Unmerged. Do not force integration across diverged bases.
 
 ### Vercel Preview — verified
 - Linked project: `neural-network`, Hobby plan, repo `justinhblee-prog/nexus_ai`.
-- Current PR #11 branch Preview is **READY**: [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/). The branch alias was smoke-tested after the latest documentation-only update; application code remains unchanged from validated HEAD `1a2174cbe5b5bba32d4869e9f06fd73abcd4b21e`.
+- Last successful PR #11 Preview is [NEXUS STUDIO PRO Preview](https://neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app/), deployment `dpl_GvsfEYpqMbJ2yEV1nbVqzj6vkXUy`, READY and smoke-tested (root/signup/auth-config 200; protected APIs 401 without bearer token). The Graphify-only PR update then hit the Vercel Hobby build-rate quota; no newer Preview was produced. No paid upgrade.
 - Live smoke checks: root workspace HTML 200, signup page 200, hosted Supabase auth config 200. Protected session/workspace endpoints return 401 without a bearer token as expected.
 - A separate stale Engine-track Preview on commit `d4a39c6...` returns 500 due to its legacy local FastAPI entrypoint; it is not the canonical product Preview.
 - Production remains on older main SHA `af8aa82195c2642623b5461a623c8bd0a8c99336`; no production deploy/promotion or paid upgrade.
