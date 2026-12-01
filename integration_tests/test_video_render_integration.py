@@ -15,7 +15,9 @@ class VideoRenderIntegrationTests(unittest.TestCase):
     def test_manual_script_renders_a_real_vertical_mp4_without_external_credentials(self):
         script = "첫 번째 핵심 사실을 확인합니다. 두 번째 배경을 살펴봅니다. 세 번째 근거를 비교합니다. 마지막으로 확인된 결론을 정리합니다."
 
+        audio_settings = []
         def offline_audio(_text, _channel, output_path, voice_settings=None):
+            audio_settings.append(voice_settings)
             subprocess.run(
                 [
                     "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
@@ -36,12 +38,17 @@ class VideoRenderIntegrationTests(unittest.TestCase):
                     video_path, title, rendered_script = video_maker.render_pro_short(
                         "NEXUS Test", "테스트", "통합 렌더 테스트", script_override=script,
                         title_override="NEXUS 렌더 검증",
+                        voice_settings={"voice_profile": "ko-KR-InJoonNeural", "voice_rate": 8, "voice_pitch": -2},
+                        scene_plan=["도시 야경 오프닝", "핵심 사실 화면", "자료 비교 화면", "결론 장면"],
+                        caption_style="high_contrast",
                     )
 
                 self.assertTrue(os.path.isfile(video_path))
                 self.assertGreater(os.path.getsize(video_path), 1024)
                 self.assertEqual(title, "NEXUS 렌더 검증")
                 self.assertEqual(rendered_script, script)
+                self.assertEqual(len(audio_settings), 4)
+                self.assertTrue(all(item["voice_profile"] == "ko-KR-InJoonNeural" for item in audio_settings))
                 qa = validate_video(video_path)
                 self.assertTrue(qa["ok"], msg=str(qa["errors"]))
                 self.assertEqual(qa["metadata"]["width"], 1080)
