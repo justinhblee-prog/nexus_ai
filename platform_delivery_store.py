@@ -103,7 +103,7 @@ def list_delivery_sessions(connection: sqlite3.Connection, *, state: str | None 
         ).fetchall()
     else:
         rows = connection.execute(
-            "SELECT session_json FROM platform_delivery_sessions WHERE state=? ORDER BY created_at, idempotency_key LIMIT ?",
+            "SELECT session_json FROM platform_delivery_sessions WHERE state=? ORDER BY created_at DESC, idempotency_key DESC LIMIT ?",
             (state, limit),
         ).fetchall()
     return [
