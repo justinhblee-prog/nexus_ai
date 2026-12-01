@@ -20,6 +20,11 @@
 - Google/YouTube OAuth, Private 업로드, YouTube Analytics 읽기 권한은 실계정 연결 및 Windows 호스트에서 검증해야 합니다. 성과 데이터는 권한 연결 전까지 계속 null/미수집으로 둡니다.
 ## 2026-12-01 — 엔진 E2E 업무흐름 및 현재 검증 기준
 
+- 최신 엔진 코드 head `098c628dddce3ef9d2228f873d4ac4b537cc4bcb`의 GitHub Actions [Run 46557016029](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46557016029)이 정확한 SHA 기준 SUCCESS로 종료되었습니다. 전체 엔진 검증 job의 47개 단계가 성공했습니다.
+- 사실성 검수 저장은 유효한 서명 브라우저 세션을 요구하며, 감사 ledger에는 쿠키 원문이 아닌 HMAC 파생 세션 fingerprint와 `signed_session_cookie` 인증 방식이 기록됩니다. 이는 브라우저 세션 추적이며, 공유 비밀번호 기반 환경에서 개인별 사용자 신원을 보증하지 않습니다. 사용자별 계정/OAuth 연결은 후속 과제입니다.
+
+
+
 - 영상 QA 이후 사람 검수를 돕기 위해 `visual_review.py`가 대표 프레임 contact sheet와 원본 SHA-256 기반 manifest를 생성합니다. 이 자료는 프레임 구성·연속성·자막 가독성에 대한 사람의 확인을 지원할 뿐, 자동 품질 승인이나 업로드 승인을 대체하지 않습니다.
 
 - 미디어 QA는 구조적 ffprobe 검사와 별도로 1fps 표본의 평균·p10/p50/p90 휘도, 어두운/밝은 프레임 비율, 장면 변화 수를 기록합니다. 어두움·과다 노출 구간은 자동 불합격이 아닌 검수 경고이며, 실제 영상의 미적 품질·연속성·자막 가독성은 사람의 프레임 검토로 확정합니다.
