@@ -360,6 +360,7 @@ class SignedSessionTests(unittest.TestCase):
         ))
         payload = self.api.HostedJobCreateReq(
             channel_id="22222222-2222-4222-8222-222222222222",
+            idempotency_key="session-job-create-key-0001",
             topic="New topic",
             title="Draft title",
             script="Draft script",
@@ -373,6 +374,7 @@ class SignedSessionTests(unittest.TestCase):
         rpc_name, rpc_payload = client_type.return_value.rpc.call_args.args
         self.assertEqual(rpc_name, "create_hosted_shorts_job")
         self.assertEqual(rpc_payload["p_workspace_id"], "wsp_11111111-1111-4111-8111-111111111111")
+        self.assertEqual(rpc_payload["p_idempotency_key"], "session-job-create-key-0001")
         self.assertEqual(rpc_payload["p_channel_id"], "22222222-2222-4222-8222-222222222222")
         self.assertEqual(rpc_payload["p_topic"], "New topic")
         self.assertEqual(rpc_payload["p_title"], "Draft title")
