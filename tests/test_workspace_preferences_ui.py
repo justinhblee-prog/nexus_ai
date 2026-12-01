@@ -102,7 +102,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_workspace_switch_clears_previous_tenant_snapshot_before_fetch(self):
         self.assertIn("workspaceSettingsRequestId=0", self.html)
         self.assertIn("loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;", self.html)
-        self.assertIn("lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:[],topics:[],trends:[],analytics:null}", self.html)
+        self.assertIn("lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:[],topics:null,trends:[],analytics:null}", self.html)
         self.assertIn("이전 워크스페이스 데이터는 표시하지 않습니다.", self.html)
 
     def test_workspace_preferences_discard_out_of_order_responses(self):
@@ -129,6 +129,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("데이터가 유지됩니다.", self.html)
         self.assertIn("마지막 전체 정상 동기화", self.html)
         self.assertIn("if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return", self.html)
+
+    def test_topic_queue_is_unavailable_not_empty_before_first_successful_fetch(self):
+        self.assertIn("topics:null", self.html)
+        self.assertIn("topics===null?empty('서버 주제 큐를 불러오지 못했습니다.", self.html)
+        self.assertIn("topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics", self.html)
 
     def test_partial_refresh_preserves_each_failed_optional_workspace_panel(self):
         self.assertIn("topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics", self.html)
