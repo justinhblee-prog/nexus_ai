@@ -14,7 +14,7 @@ class ReviewRevisionMigrationTests(unittest.TestCase):
     def test_revision_keeps_rejected_parent_and_creates_a_new_job(self):
         self.assertIn("revision_of_job_id uuid", self.sql)
         self.assertIn("REFERENCES public.shorts_jobs(job_id)", self.sql)
-        self.assertIn("v_parent.stage <> 'rejected'", self.sql)
+        self.assertIn("v_parent.stage <> 'cancelled'", self.sql)
         self.assertIn("v_parent.approval_status <> 'rejected'", self.sql)
         self.assertIn("public.create_hosted_shorts_job(", self.sql)
         self.assertIn("'review.revision_created'", self.sql)
