@@ -313,8 +313,11 @@ class ApiReviewGuardTests(unittest.TestCase):
 
     def test_per_claim_factuality_review_rejects_empty_decision_batch(self):
         req = self.api.FactualityReviewReq(reviewer="Editor One", decisions=[])
-        with self.assertRaises(HTTPException) as caught:
-            self.api.review_factuality(1, req)
+        with patch.object(self.api, "API_PASSWORD", "review-test-password-123"), patch.object(self.api, "SESSION_SECRET", "r" * 48):
+            cookie = self.api.create_session_cookie(now=1_800_000_000)
+            with patch.object(self.api.time, "time", return_value=1_800_000_001):
+                with self.assertRaises(HTTPException) as caught:
+                    self.api.review_factuality(1, req, self._review_request(cookie))
         self.assertEqual(caught.exception.status_code, 400)
 
     def test_per_claim_factuality_review_rejects_unknown_source_and_non_review_stage(self):
@@ -340,12 +343,15 @@ class ApiReviewGuardTests(unittest.TestCase):
                 sentence_index=1, decision="verified", source_ids=["missing-source"],
             )],
         )
-        with self.assertRaises(HTTPException) as invalid_source:
-            self.api.review_factuality(1, bad, self._review_request())
-        self.assertEqual(invalid_source.exception.status_code, 400)
-        with self.assertRaises(HTTPException) as caught:
-            self.api.review_factuality(2, bad, self._review_request())
-        self.assertEqual(caught.exception.status_code, 409)
+        with patch.object(self.api, "API_PASSWORD", "review-test-password-123"), patch.object(self.api, "SESSION_SECRET", "r" * 48):
+            cookie = self.api.create_session_cookie(now=1_800_000_000)
+            with patch.object(self.api.time, "time", return_value=1_800_000_001):
+                with self.assertRaises(HTTPException) as invalid_source:
+                    self.api.review_factuality(1, bad, self._review_request(cookie))
+                self.assertEqual(invalid_source.exception.status_code, 400)
+                with self.assertRaises(HTTPException) as caught:
+                    self.api.review_factuality(2, bad, self._review_request(cookie))
+                self.assertEqual(caught.exception.status_code, 409)
 
     def test_radar_interval_validates_bounds_and_reports_minutes(self):
         previous = self.api.RADAR_INTERVAL_SEC
