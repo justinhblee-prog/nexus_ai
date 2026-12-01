@@ -46,6 +46,31 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertTrue(finish_kwargs["output_storage_key"].startswith(JOB["workspace_id"] + "/"))
         self.assertEqual(finish_kwargs["title"], "Generated title")
 
+    def test_studio_settings_are_loaded_and_passed_to_renderer(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = {**JOB, "script": "첫 문장. 둘째 문장. 셋째 문장. 넷째 문장."}
+        admin.get_job_studio_settings.return_value = {
+            "voice_profile": "ko-KR-InJoonNeural", "voice_rate": 8,
+            "voice_pitch": -2, "caption_style": "minimal", "scene_plan": ["opening"]
+        }
+        admin.list_job_platform_variants.return_value = []
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.return_value = [{"asset_id": "asset-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Edited title", "Edited script"))
+        try:
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=Mock(return_value={"ok": True, "errors": []})))
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+        admin.get_job_studio_settings.assert_called_once_with(JOB["job_id"], JOB["workspace_id"])
+        self.assertEqual(renderer.call_args.kwargs["voice_settings"]["voice_profile"], "ko-KR-InJoonNeural")
+        self.assertEqual(renderer.call_args.kwargs["scene_plan"], ["opening"])
+        self.assertEqual(renderer.call_args.kwargs["caption_style"], "minimal")
+
     def test_ambiguous_finish_response_preserves_media_and_asset(self):
         admin = Mock()
         admin.list_job_platform_variants.return_value = []
