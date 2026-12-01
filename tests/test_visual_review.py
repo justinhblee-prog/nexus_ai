@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from visual_review import generate_contact_sheet
+from visual_review import _analyze_frame_continuity, generate_contact_sheet
 
 
 class VisualReviewTests(unittest.TestCase):
@@ -58,6 +58,36 @@ class VisualReviewTests(unittest.TestCase):
         self.assertEqual(manifest["source_sha256"], result["source_sha256"])
         self.assertEqual(manifest["columns"], 3)
         self.assertIn("Human visual review aid only", manifest["review_scope"])
+        self.assertEqual(manifest["visual_continuity_diagnostics"]["sample_count"], 9)
+        self.assertEqual(len(manifest["visual_continuity_diagnostics"]["transitions"]), 8)
+        self.assertIn("64-bit_difference_hash", manifest["visual_continuity_diagnostics"]["method"])
+
+    def test_continuity_diagnostics_flag_near_identical_adjacent_samples(self):
+        from PIL import Image
+        first = self.root / "first.png"
+        second = self.root / "second.png"
+        Image.new("RGB", (64, 64), (30, 80, 140)).save(first)
+        Image.new("RGB", (64, 64), (30, 80, 140)).save(second)
+        result = _analyze_frame_continuity([first, second])
+        self.assertEqual(result["sample_count"], 2)
+        self.assertEqual(result["transitions"][0]["dhash_distance"], 0)
+        self.assertIn(
+            "adjacent_samples_visually_near_identical_review_freeze",
+            result["warnings"],
+        )
+
+    def test_continuity_diagnostics_flag_large_luminance_transition(self):
+        from PIL import Image
+        dark = self.root / "dark.png"
+        bright = self.root / "bright.png"
+        Image.new("RGB", (64, 64), (0, 0, 0)).save(dark)
+        Image.new("RGB", (64, 64), (255, 255, 255)).save(bright)
+        result = _analyze_frame_continuity([dark, bright])
+        self.assertEqual(result["transitions"][0]["mean_luminance_delta"], 255.0)
+        self.assertIn(
+            "large_adjacent_visual_change_review_transition",
+            result["warnings"],
+        )
 
     def test_missing_input_fails_without_generating_files(self):
         output = self.root / "missing.png"
