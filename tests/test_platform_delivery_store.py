@@ -57,6 +57,11 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "delivery_session_state_invalid"):
             list_delivery_sessions(self.db, state="unknown-state")
+        with self.assertRaisesRegex(ValueError, "delivery_session_limit_invalid"):
+            list_delivery_sessions(self.db, limit=0)
+        with self.assertRaisesRegex(ValueError, "delivery_session_limit_invalid"):
+            list_delivery_sessions(self.db, limit=101)
+        self.assertEqual(len(list_delivery_sessions(self.db, limit=1)), 1)
 
     def test_duplicate_create_is_idempotent(self):
         first = create_delivery_session(self.db, self.session)
