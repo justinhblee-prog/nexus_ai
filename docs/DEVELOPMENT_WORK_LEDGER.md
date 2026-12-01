@@ -1114,3 +1114,24 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - FLOW-001 and FLOW-002 are VERIFIED on the exact-head evidence above. The new status-only documentation commit must also receive its own exact-head workflow validation.
 - External acceptance blockers remain explicitly tracked in the execution flow; none is silently marked complete: hosted signed-in two-user E2E, isolated Windows backup restore/ACL, owner-authorized private YouTube test upload, TikTok app/creator approval, owner-authorized live migration/Auth setting window, Meta/LinkedIn scope decision, and Vercel free Preview quota.
 - PR #11 remains Draft/Open/Unmerged. No main write, merge, force-push, history rewrite, Production deployment, live DB mutation, worker activation, external provider upload, or public post.
+
+
+---
+
+## Governance-flow hardening and exact-head verification — 2026-12-01 (KST)
+
+- Forward-ported the safe governance portion of PR #19 onto the canonical PR #11 branch:
+  - `scripts/check-development-governance.py` now permits only the integration base or the explicit onboarding stack base, and accepts a refreshed merge base only when the original event base is its ancestor and the exact PR head remains the second parent.
+  - `tests/test_development_governance.py` now covers the approved onboarding stack base and rejects an arbitrary feature base; stale-head assertion updated to the new precise error.
+  - `docs/DEVELOPMENT_OPERATING_PROCESS.md` documents the explicit stacked-PR base exception.
+  - The existing PR checkout behavior is retained; the governance guard supports both exact-head checkout and GitHub's two-parent merge checkout.
+- Exact PR #11 HEAD `3ce16690fa86b493338b7fa523e4b868f5fa39ae` passed all four required workflows:
+  - NEXUS UI/runtime [46641725124](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46641725124) — governance checks, Compose, compile, browser JS, regression suite, safe 30-output dry run, Playwright desktop/mobile interactions, screenshots, production Docker build and real MP4 render all SUCCESS.
+  - Shorts runtime [46641725196](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46641725196) — Python checks and production render integration SUCCESS.
+  - Isolated Supabase [46641725181](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46641725181) — empty-database migration replay, PKCE concurrency, two-user RLS, platform variant RPC/RLS, scheduled upload lifecycle/recovery, privileged ACL and DB lint SUCCESS.
+  - Graphify Windows [46641725111](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46641725111) — graph build, integrity and privacy-exclusion checks SUCCESS.
+- `GOV-001` is now VERIFIED on the exact-head NEXUS UI/runtime workflow. TikTok capability wording was already integrated; no duplicate adapter/copy was added.
+- Existing verified integration findings remain: PR #12 UI and PR #17/#18 credential redaction are already present in PR #11; PR #16's older TikTok adapter and PR #21 Graphify are superseded. PR #20 remains a separate engine track requiring a careful forward-port review.
+- Current external blockers remain unchanged: signed-in hosted two-user API/RLS E2E; isolated Windows backup restore/ACL evidence; explicit authorization for a private YouTube test upload; TikTok app/creator approval; owner-approved live migration/Auth-setting window and rollback plan; Meta/LinkedIn scope decision; Vercel Hobby build-rate quota.
+- The latest flow document update is `942b2283b260166d558c28a94eb551b8543bd1f3`; its exact final PR head will be validated by the workflows triggered from the resulting ledger commit.
+- All PRs remain Draft/Open/Unmerged. No main write, merge, force-push, history rewrite, Production deployment, live DB mutation, worker activation, provider upload, or public post.
