@@ -52,6 +52,60 @@ def _probe_duration(path, ffprobe_bin="ffprobe", timeout=30):
     return duration
 
 
+def _analyze_frame_continuity(frame_paths, image_module=None):
+    """Return advisory adjacent-sample visual deltas; never auto-reject a video."""
+    if image_module is None:
+        from PIL import Image as image_module
+    from PIL import ImageStat
+
+    samples = []
+    for index, frame_path in enumerate(frame_paths):
+        with image_module.open(frame_path) as source:
+            frame = source.convert("RGB")
+            gray = frame.convert("L")
+            resized = gray.resize((9, 8))
+            pixels = list(resized.getdata())
+            bits = 0
+            for row in range(8):
+                for column in range(8):
+                    offset = row * 9 + column
+                    bits = (bits << 1) | int(pixels[offset] > pixels[offset + 1])
+            samples.append({
+                "sample_index": index,
+                "dhash": f"{bits:016x}",
+                "mean_luminance": round(ImageStat.Stat(gray).mean[0], 2),
+                "size": list(frame.size),
+            })
+
+    transitions = []
+    warnings = []
+    for previous, current in zip(samples, samples[1:]):
+        distance = (int(previous["dhash"], 16) ^ int(current["dhash"], 16)).bit_count()
+        luminance_delta = round(
+            abs(current["mean_luminance"] - previous["mean_luminance"]), 2
+        )
+        transition = {
+            "from_sample": previous["sample_index"],
+            "to_sample": current["sample_index"],
+            "dhash_distance": distance,
+            "mean_luminance_delta": luminance_delta,
+        }
+        transitions.append(transition)
+        if distance <= 1:
+            warnings.append("adjacent_samples_visually_near_identical_review_freeze")
+        elif distance >= 40:
+            warnings.append("large_adjacent_visual_change_review_transition")
+
+    return {
+        "method": "64-bit_difference_hash_and_mean_grayscale_luminance",
+        "sample_count": len(samples),
+        "samples": samples,
+        "transitions": transitions,
+        "warnings": sorted(set(warnings)),
+        "scope": "Advisory sampled-frame comparison; not semantic continuity or freeze approval.",
+    }
+
+
 def generate_contact_sheet(
     video_path,
     output_path,
@@ -126,6 +180,7 @@ def generate_contact_sheet(
                 x = padding + (index % columns) * (frame_width + padding)
                 y = padding + (index // columns) * (frame_height + padding)
                 sheet.paste(frame, (x, y))
+        continuity = _analyze_frame_continuity(frame_paths, Image)
 
     after = source.stat()
     if (
@@ -149,6 +204,7 @@ def generate_contact_sheet(
         "columns": columns,
         "rows": rows,
         "contact_sheet_size": [sheet_width, sheet_height],
+        "visual_continuity_diagnostics": continuity,
         "review_scope": "Human visual review aid only; not an automated quality approval.",
     }
     temporary_png = destination.with_name(destination.stem + ".tmp" + destination.suffix)
