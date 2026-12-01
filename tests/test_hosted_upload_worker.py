@@ -53,6 +53,29 @@ class HostedUploadWorkerTests(unittest.TestCase):
             "upload-worker", 600, DEFAULT_MAX_ATTEMPTS, 17
         )
 
+    def test_upload_heartbeat_interval_scales_down_for_short_leases(self):
+        from hosted_upload_worker import _heartbeat_loop
+        import threading
+
+        class StopAfterOneHeartbeat:
+            def __init__(self):
+                self.waits = 0
+
+            def wait(self, seconds):
+                self.waits += 1
+                return self.waits > 1
+
+        admin = Mock()
+        admin.heartbeat_shorts_upload_job.return_value = True
+        stop = StopAfterOneHeartbeat()
+        lost = threading.Event()
+
+        _heartbeat_loop(admin, JOB["job_id"], JOB["lease_token"], stop, lost, 6)
+
+        self.assertEqual(stop.waits, 2)
+        admin.heartbeat_shorts_upload_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 6)
+        self.assertFalse(lost.is_set())
+
     def test_approved_job_uploads_private_to_exactly_connected_channel(self):
         admin = Mock()
         admin.claim_next_due_scheduled_shorts_job.return_value = None
