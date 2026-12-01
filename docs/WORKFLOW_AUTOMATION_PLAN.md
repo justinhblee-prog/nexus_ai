@@ -42,10 +42,12 @@ flowchart TD
     M --> N{모든 필수 자동 검사 통과?}
     N -->|아니오| R[실패 원인 분류·재시도·격리]
     R --> F
-    N -->|예| O[사람 검수: 문장별 사실·출처·저작권·시각 품질]
-    O -->|반려| P[수정 요청·해당 단계부터 재작업]
+    N -->|예| O[문장별 claim 검수: 원문 출처 선택·검수자 결정]
+    O -->|미검증·근거 부족| P[보완·반려·해당 단계부터 재작업]
     P --> F
-    O -->|승인| Q{플랫폼 전달 권한·정책 확인}
+    O -->|모든 claim 검증| O2[저작권·브랜드·시각 품질 사람 검수]
+    O2 -->|반려| P
+    O2 -->|승인| Q{플랫폼 전달 권한·정책 확인}
     Q -->|YouTube| U[사람 승인 후 Private 업로드]
     Q -->|TikTok| T[소유자 시작 Creator Inbox·건별 동의]
     Q -->|Instagram/Facebook/LinkedIn| V[어댑터 미구현: 수동 검토·전달 대기]
@@ -93,9 +95,9 @@ flowchart TD
 - 렌더링: NVENC 자동 선택 및 CPU 폴백, 제한 재시도, 중단 후 체크포인트 복구.
 - 자막: 폰트의 실제 픽셀 너비 기반 한글 줄바꿈, 긴 토큰 분할, 최대 6줄, 세로 안전영역 배치. 제목도 픽셀 너비 기준 한 줄 제한.
 - 미디어 QA: H.264/AAC, 1080×1920, 길이·오디오·픽셀 포맷 검사, 불변 임시 스냅샷에서 검사, SHA-256 일치 확인. 검은 화면·정지 화면은 전체 디코딩 흐름을 검사하고, 평균 밝기와 장면 변화는 초당 1프레임으로 샘플링한다. 무음·음량·노출·장면 변화 지표는 편집 검토 신호이며 자동 탈락 규칙이 아니다.
-- 편집 진단: 훅·CTA·문장 길이·반복 문장 및 원본-파생 관계를 고려한 대본 간 문자 n-gram 중복 경고. 별도 문장별 사실성 ledger는 출처 URL·수집 시각·발췌문·사람 검수자/결정을 기록하지만, 배치에 출처가 연결되지 않은 상태에서는 모든 claim을 unverified로 남긴다. 이는 자동 사실 검증이 아니다.
+- 편집 진단: 훅·CTA·문장 길이·반복 문장 및 원본-파생 관계를 고려한 대본 간 문자 n-gram 중복 경고. Daily Radar 출처 컨텍스트는 영속 큐→로컬 Ollama 프롬프트→검수 작업까지 전달된다. 검수 화면에서 문장별 출처를 선택하고 검수자·결정·시각·메모를 저장하며, 모든 claim이 출처와 함께 명시적으로 verified 처리되어야 Private 업로드 승인 API가 통과한다. 자동 사실 판정은 하지 않는다.
 - 전달 경계: YouTube는 사람 승인 후 Private만, TikTok은 소유자 시작 Creator Inbox 및 건별 동의, Instagram/Facebook/LinkedIn은 어댑터 미구현으로 수동 검토만 가능.
-- 최신 엔진 CI: PR #20 head `444ea382ef9a823dd2f35090d07650089afb2ffa`, Actions Run [46455702701](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46455702701) SUCCESS. PR은 Draft/Open/Unmerged 상태다.
+- 최신 엔진 CI: PR #20 head `20660a730e08aaf0415343910bf7ce9e0fe03ef5`, Actions Run [46546948946](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46546948946) SUCCESS. 문장별 출처 연결·검수 API/UI·미검증 claim 업로드 차단 테스트를 포함한다. PR은 Draft/Open/Unmerged 상태다.
 - 클라우드 TTS 주의: 위 로컬 배치 실행은 `--allow-cloud-tts`를 명시했다. Edge TTS/gTTS가 대본 텍스트를 외부 TTS 서비스에 전송하므로 완전한 오프라인 처리로 표현하지 않는다.
 
 ### D. 완료 상태 판정
@@ -105,7 +107,7 @@ flowchart TD
 | 엔진 코드·단위/계약 테스트 | PASS | PR #20 최신 SHA의 전체 CI |
 | 실제 30개 콘텐츠 생성·렌더·ffprobe | PASS (기존 로컬 실행) | 30/30 성공, 397.609초. 최신 코드의 새 로컬 재실행은 미수행 |
 | 자막 레이아웃·노출 진단 회귀 | PASS (CI) | 최신 CI의 subtitle/media QA 단계 |
-| 사실성·출처 검증 | PARTIAL | 문장별 claim ledger와 HTTPS 출처·수집시각·발췌문·검수자 결정 스키마 및 CI 테스트 구현. 현재 13+17 생성 배치에는 출처 입력 연결이 없어 모든 claim은 unverified로 남음. RSS 발췌가 일일 레이더 큐→로컬 Ollama 프롬프트→검수 화면까지 전달됨. 문장별 출처 매핑과 검수 결정 컨트롤은 미완료 |
+| 사실성·출처 검증 | CODE + CI PASS / 운영 검수 미완료 | Daily Radar 출처 전달, 문장별 출처 선택, 검수자 결정·메모 저장, 미검증 claim의 Private 업로드 차단까지 구현·CI 통과. 실제 제작물의 사람이 문장별로 검수한 운영 기록은 아직 없음 |
 | 영상 장면·자막 실제 가독성 평가 | NOT COMPLETE | 실제 산출물 프레임 샘플링·사람 검수 결과 |
 | Instagram/Facebook/LinkedIn 업로드 | NOT IMPLEMENTED | 공식 권한·앱 승인·제공자 E2E가 확보될 때까지 수동 |
 | YouTube/TikTok 계정 전달 E2E | NOT RUN | 별도 계정·운영자 승인 및 테스트 실행 필요 |
