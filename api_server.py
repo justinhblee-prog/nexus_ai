@@ -14,6 +14,7 @@ from review_workflow import claim_upload, upload_result_stage
 from platform_delivery_store import (
     DeliverySessionConflict,
     create_delivery_session,
+    count_delivery_sessions_by_state,
     get_delivery_session,
     initialize_delivery_session_schema,
     list_delivery_sessions,
@@ -1278,6 +1279,23 @@ def list_platform_delivery_sessions(state: str | None = None, limit: int = 50):
             "state_filter": state,
             "limit": limit,
             "network_request_performed": False,
+        }
+    finally:
+        db.close()
+
+
+@app.get("/api/delivery-sessions/summary")
+def summarize_platform_delivery_sessions():
+    """Return read-only aggregate counts for every delivery state."""
+    db = get_db()
+    try:
+        counts = count_delivery_sessions_by_state(db)
+        return {
+            "counts_by_state": counts,
+            "total": sum(counts.values()),
+            "network_request_performed": False,
+            "upload_authorized": False,
+            "publish_authorized": False,
         }
     finally:
         db.close()
