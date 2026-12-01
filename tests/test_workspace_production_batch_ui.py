@@ -19,6 +19,22 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("게시 전 최종 승인은 유지됩니다", html)
 
 
+    def test_dashboard_is_market_first_and_batch_planner_lives_in_studio(self):
+        html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
+        dashboard = html.split('<section class="view active" id="view-dashboard">', 1)[1].split(
+            '<section class="view" id="view-discovery">', 1
+        )[0]
+        studio = html.split('<section class="view" id="view-studio">', 1)[1].split(
+            '<section class="view" id="view-review">', 1
+        )[0]
+        self.assertIn('class="market-hero"', dashboard)
+        self.assertNotIn('id="production-planner"', dashboard)
+        self.assertIn('id="production-planner"', studio)
+        self.assertIn('id="studio-script"', studio)
+        self.assertIn('id="studio-voice"', studio)
+        self.assertIn('id="studio-caption"', studio)
+        self.assertIn('id="studio-scene-timeline"', studio)
+
     def test_production_plan_distinguishes_account_connection_from_publishing(self):
         html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
         self.assertIn("계정 연결 가능", html)
