@@ -98,6 +98,28 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertEqual(http.call_args.kwargs["data"], b"video-bytes")
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
 
+    def test_job_event_insert_is_workspace_job_scoped_and_validated(self):
+        http = Mock()
+        response = Mock(status_code=201)
+        response.json.return_value = [{"event_id": "event-1"}]
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        result = client.create_job_event(
+            "wsp_11111111-1111-4111-8111-111111111111",
+            "22222222-2222-4222-8222-222222222222",
+            "render.qa_passed",
+            {"qa_status": "passed", "qa_passed_count": 3},
+        )
+        self.assertEqual(result[0]["event_id"], "event-1")
+        self.assertEqual(http.call_args.args[0], "POST")
+        self.assertTrue(http.call_args.args[1].endswith("/rest/v1/shorts_job_events"))
+        self.assertEqual(http.call_args.kwargs["json"]["event_type"], "render.qa_passed")
+        self.assertEqual(http.call_args.kwargs["json"]["workspace_id"], "wsp_11111111-1111-4111-8111-111111111111")
+        with self.assertRaises(ValueError):
+            client.create_job_event("other-workspace", "22222222-2222-4222-8222-222222222222", "render.qa_passed", {})
+        with self.assertRaises(ValueError):
+            client.create_job_event("wsp_11111111-1111-4111-8111-111111111111", "bad-id", "render.qa_passed", {})
+
     def test_platform_variant_review_sync_is_scoped_and_only_allows_human_outcomes(self):
         http = Mock()
         response = Mock(status_code=200)
