@@ -145,17 +145,35 @@ class NexusBackupTests(unittest.TestCase):
             self._make_local_state(root)
             backup = Path(temporary) / "nexus-backup.nxb"
             real_open = os.open
+            race_created = False
 
             def create_racing_file(path, flags, mode=0o777, **kwargs):
-                if Path(path) == backup and not backup.exists():
+                nonlocal race_created
+                candidate = Path(path)
+                # NamedTemporaryFile uses a longer name ending in .tmp; the
+                # final exclusive-create call uses the exact archive filename.
+                if candidate.name.casefold() == backup.name.casefold() and not backup.exists():
                     backup.write_bytes(b"created-by-another-process")
+                    race_created = True
+                    # Model the OS's atomic O_CREAT | O_EXCL rejection after
+                    # another process wins the destination-name race.
+                    raise FileExistsError("backup destination was created concurrently")
                 return real_open(path, flags, mode, **kwargs)
 
             with patch("nexus_backup.os.open", side_effect=create_racing_file):
                 with self.assertRaises(BackupError):
                     create_backup(root, backup, PASSWORD)
 
+            self.assertTrue(race_created, "race fixture did not intercept the final archive creation")
             self.assertEqual(backup.read_bytes(), b"created-by-another-process")
+
+    def test_exclusive_create_rejects_an_existing_destination_on_current_platform(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "already-created.nxb"
+            destination.write_bytes(b"preserve-existing-data")
+            with self.assertRaises(FileExistsError):
+                os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            self.assertEqual(destination.read_bytes(), b"preserve-existing-data")
 
     def test_backup_never_overwrites_an_existing_archive(self):
         with tempfile.TemporaryDirectory() as temporary:
