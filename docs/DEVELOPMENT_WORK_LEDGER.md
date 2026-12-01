@@ -1051,3 +1051,24 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Combined status for the preceding docs head `daaf3cc1398bc8c9bdadccefec279266d5e6acdc` reports Vercel failure with the `build-rate-limit` upgrade URL. No upgrade or Production deployment was attempted. No new GitHub Actions workflow run was returned for the docs-only commits; the three successful workflows remain attached to application/test head `b750e1d...` only.
 - Rechecked PR #11: Open/Draft/Unmerged, base `integration/nexus-full-stack-20261127`. Rechecked open PR inventory: 16 entries (#1 and #5–#19), all Draft/Open/Unmerged. The PKCE review thread remains resolved.
 - Documentation-only commits in this correction: `579baa995f109786f8caafc5e5be7b4570caf7eb` (build status) and `93b2bffa89ea713f0adbb0c0cbd63ab7c81c8e5c` (handover), followed by this ledger entry. No app source, test, migration or runtime configuration changed. No live DB mutation, worker activation, provider call/upload, paid service, Production deployment, merge, main write, force-push or history rewrite occurred.
+
+
+---
+
+## Authoritative execution-flow intake — 2026-12-01 (KST)
+
+- Added [`docs/NEXUS_EXECUTION_FLOW.md`](NEXUS_EXECUTION_FLOW.md) on the canonical integration branch. This is the active dependency-ordered queue; it does not claim that external acceptance gates are complete.
+- Intake baseline PR #11 HEAD: `da41c9a02f49fcde2aa5e4881121e1cae5150802`; exact-head CI succeeded for NEXUS UI/runtime [46631656231](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656231), Shorts runtime [46631656339](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656339), isolated Supabase [46631656299](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656299), and Graphify Windows [46631656470](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46631656470).
+- New flow document commit: `8bf2fce85cb068fdcd8d6ca947fa68254bae1415`. This is documentation-only and is not yet marked verified until all required PR workflows report success on the final PR HEAD.
+- Work items created:
+  - `FLOW-001` — execution queue established; IMPLEMENTED_UNVERIFIED pending exact-head CI.
+  - `FLOW-002` — exact-head CI integrity; READY.
+  - `HOST-001` — signed-in two-user hosted API/RLS E2E; BLOCKED pending independently authenticated sessions.
+  - `WIN-001` — isolated Windows backup restore and ACL proof; BLOCKED pending isolated restore target/backup evidence.
+  - `YT-001` — owner-authorized YouTube private test upload; BLOCKED pending explicit authorization for that test action. Existing OAuth remains VERIFIED; no re-consent requested.
+  - `TT-001` — TikTok provider E2E; BLOCKED pending app approval and creator `video.upload` consent.
+  - `DB-001` — live migration/Auth security rollout; BLOCKED pending owner-approved migration window, backup/rollback plan, and explicit authorization. Live Supabase remains read-only.
+  - `SCOPE-001` — Meta/Instagram/Facebook/LinkedIn launch scope; DEFERRED_BY_USER pending scope decision.
+  - `PREVIEW-001` — latest Preview refresh; BLOCKED by Vercel Hobby build-rate quota; no upgrade attempted.
+- Existing verified Windows Docker/GPU/Ollama/NVENC and 30/30 local content batch evidence remains closed; these are not re-requested or repeated.
+- Safety unchanged: PR Draft/Open/Unmerged; no main write, merge, force-push, history rewrite, Production deployment, live DB mutation, worker activation, provider upload, or public post.
