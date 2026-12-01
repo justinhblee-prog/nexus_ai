@@ -84,6 +84,29 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         self.assertEqual(listed[0]["idempotency_key"], newer["idempotency_key"])
         self.assertEqual(listed[1]["idempotency_key"], self.session["idempotency_key"])
 
+    def test_state_filtered_list_prioritizes_newest_created_rows(self):
+        older = self.session
+        newer = new_delivery_session(
+            job_id="job-45", platform="TikTok", destination_id="creator-5",
+            media_sha256="f" * 64,
+        )
+        create_delivery_session(self.db, older)
+        create_delivery_session(self.db, newer)
+        self.db.execute(
+            "UPDATE platform_delivery_sessions SET created_at=? WHERE idempotency_key=?",
+            ("2026-12-01T12:00:00+00:00", older["idempotency_key"]),
+        )
+        self.db.execute(
+            "UPDATE platform_delivery_sessions SET created_at=? WHERE idempotency_key=?",
+            ("2026-12-02T12:00:00+00:00", newer["idempotency_key"]),
+        )
+        self.db.commit()
+        listed = list_delivery_sessions(self.db, state="planned", limit=2)
+        self.assertEqual(
+            [item["idempotency_key"] for item in listed],
+            [newer["idempotency_key"], older["idempotency_key"]],
+        )
+
     def test_state_aggregate_returns_all_states_including_zero_counts(self):
         create_delivery_session(self.db, self.session)
         failed = advance_delivery_session(
