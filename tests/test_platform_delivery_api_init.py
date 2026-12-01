@@ -1,13 +1,34 @@
+import importlib
 import os
 import sqlite3
+import sys
 import tempfile
+import types
 import unittest
 from unittest.mock import patch
 
-import api_server
+api_server = None
 
 
 class PlatformDeliveryApiSchemaTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        global api_server
+        stubs = {
+            "video_maker": types.ModuleType("video_maker"),
+            "yt_uploader": types.ModuleType("yt_uploader"),
+            "trend_radar": types.ModuleType("trend_radar"),
+        }
+        cls.module_patch = patch.dict(sys.modules, stubs)
+        cls.module_patch.start()
+        sys.modules.pop("api_server", None)
+        api_server = importlib.import_module("api_server")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.module_patch.stop()
+        sys.modules.pop("api_server", None)
+
     def test_delivery_plan_api_persists_idempotent_local_plan_without_provider_authority(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_cwd = os.getcwd()
