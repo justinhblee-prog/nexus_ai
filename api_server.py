@@ -1261,6 +1261,28 @@ def create_platform_delivery_session(req: DeliverySessionCreateReq):
         db.close()
 
 
+@app.get("/api/delivery-sessions")
+def list_platform_delivery_sessions(state: str | None = None, limit: int = 50):
+    """Return a bounded authenticated operations view of delivery plans."""
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=400, detail="limit은 1~100 범위여야 합니다.")
+    db = get_db()
+    try:
+        try:
+            sessions = list_delivery_sessions(db, state=state, limit=limit)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="유효하지 않은 전달 세션 필터입니다.") from exc
+        return {
+            "items": sessions,
+            "count": len(sessions),
+            "state_filter": state,
+            "limit": limit,
+            "network_request_performed": False,
+        }
+    finally:
+        db.close()
+
+
 @app.get("/api/delivery-sessions/{idempotency_key}")
 def read_platform_delivery_session(idempotency_key: str):
     if not idempotency_key or len(idempotency_key) != 64:
