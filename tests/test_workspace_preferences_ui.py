@@ -90,6 +90,16 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("const requestId=++loadRequestId,workspaceId=active.workspace_id", self.html)
         self.assertIn("if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return", self.html)
 
+    def test_workspace_switch_clears_previous_tenant_snapshot_before_fetch(self):
+        self.assertIn("workspaceSettingsRequestId=0", self.html)
+        self.assertIn("loadRequestId++;workspaceSettingsRequestId++;lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:[],topics:[],trends:[],analytics:null}", self.html)
+        self.assertIn("이전 워크스페이스 데이터는 표시하지 않습니다.", self.html)
+
+    def test_workspace_preferences_discard_out_of_order_responses(self):
+        self.assertIn("const requestId=++workspaceSettingsRequestId,workspaceId=active.workspace_id", self.html)
+        self.assertGreaterEqual(self.html.count("requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id"), 3)
+        self.assertIn("if(active.workspace_id===next.workspace_id)await load()", self.html)
+
     def test_failed_refresh_preserves_last_successful_data_and_reports_freshness(self):
         self.assertIn("lastSuccessfulLoadAt=new Date()", self.html)
         self.assertIn("데이터가 유지됩니다.", self.html)
