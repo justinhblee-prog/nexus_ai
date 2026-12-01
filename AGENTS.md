@@ -89,3 +89,8 @@ Apply Ponytail in **full** mode to every coding, debugging, refactoring, and rev
 - Frontend: continue independently; preserve the four selectable visual themes and four structural layouts, all workspace navigation, responsive behavior, accessibility, and existing user preferences. Connect to real API contracts; do not replace real data with fixtures in production paths.
 - Integration: define and test shared API contracts; avoid concurrent edits to the same files; integrate only through Draft PRs and exact-head CI.
 - Do not claim parallel agents are running unless an actual runner/agent dispatch is observable. The GitHub PR/CI workstreams are the source of truth.
+
+
+## Graphify-assisted development
+
+When `graphify-out/graph.json` exists, use Graphify as an optional navigation aid before broad source searches or shared-subsystem changes. Suggested commands: `graphify query`, `graphify path`, `graphify affected --depth 3`, and `graphify explain`. Verify every important finding against source, tests, and runtime behavior; inferred edges are hypotheses. If the graph is missing or stale, continue with normal inspection. Run `./scripts/setup-graphify.ps1` from the repository root to build or refresh a local code-only graph. The script forces `GRAPHIFY_BACKEND=none` and disables query logging. Never index secrets, OAuth tokens, private data, databases, uploads, or generated media. Keep `graphify-out/` local and uncommitted. Do not use Graphify Cloud, Claude, or Codex integrations.
