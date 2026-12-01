@@ -159,6 +159,53 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
             finally:
                 os.chdir(previous_cwd)
 
+    def test_delivery_queue_api_returns_bounded_state_filtered_items(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous_cwd = os.getcwd()
+            os.chdir(directory)
+            try:
+                os.makedirs("output", exist_ok=True)
+                media_path = os.path.join("output", "queue.mp4")
+                with open(media_path, "wb") as media:
+                    media.write(b"queue-fixture")
+                database_path = os.path.join(directory, "studio_data.db")
+
+                def connect_database():
+                    connection = sqlite3.connect(database_path, timeout=30)
+                    connection.row_factory = sqlite3.Row
+                    return connection
+
+                with patch.object(api_server, "get_db", side_effect=connect_database), \
+                     patch.object(api_server, "record_event"):
+                    api_server.init_app_db()
+                    db = connect_database()
+                    try:
+                        db.execute(
+                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) "
+                            "VALUES (?,?,?,?,?,?)",
+                            ("Test", "Queue", "Script", media_path, "최종컨펌 대기", "2026-12-01"),
+                        )
+                        db.commit()
+                    finally:
+                        db.close()
+                    api_server.create_platform_delivery_session(
+                        api_server.DeliverySessionCreateReq(
+                            job_id=1, platform="YouTube Shorts", destination_id="queue-channel"
+                        )
+                    )
+                    response = api_server.list_platform_delivery_sessions(state="planned", limit=10)
+                    self.assertEqual(response["count"], 1)
+                    self.assertEqual(response["items"][0]["state"], "planned")
+                    self.assertFalse(response["network_request_performed"])
+                    with self.assertRaises(api_server.HTTPException) as invalid_state:
+                        api_server.list_platform_delivery_sessions(state="not-a-state")
+                    self.assertEqual(invalid_state.exception.status_code, 400)
+                    with self.assertRaises(api_server.HTTPException) as invalid_limit:
+                        api_server.list_platform_delivery_sessions(limit=101)
+                    self.assertEqual(invalid_limit.exception.status_code, 400)
+            finally:
+                os.chdir(previous_cwd)
+
     def test_application_database_initialization_creates_delivery_session_schema(self):
         with tempfile.TemporaryDirectory() as directory:
             database_path = os.path.join(directory, "studio_data.db")
