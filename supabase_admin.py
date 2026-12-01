@@ -456,6 +456,19 @@ class SupabaseAdminRestClient:
             raise SupabaseAdminError("Rendered media could not be stored", response.status_code if 400 <= response.status_code < 500 else 502)
         return storage_key
 
+    def get_job_studio_settings(self, job_id, workspace_id):
+        rows = self._call(
+            "GET", "shorts_job_studio_settings",
+            params={
+                "select": "settings",
+                "job_id": f"eq.{job_id}",
+                "workspace_id": f"eq.{workspace_id}",
+                "limit": "1",
+            },
+        ) or []
+        settings = rows[0].get("settings") if rows else None
+        return settings if isinstance(settings, dict) else {}
+
     def get_job_creator(self, job_id, workspace_id):
         rows = self._call(
             "GET",
