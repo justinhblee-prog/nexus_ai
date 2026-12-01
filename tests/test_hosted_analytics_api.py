@@ -121,6 +121,7 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         end = self.workspace.index('\nfunction localDateTimeValue', start)
         render = self.workspace[start:end]
         self.assertIn('scan.item_count??items.length', render)
+        self.assertIn('scan.completed_at||scan.updated_at', render)
 
     def test_invalid_google_refresh_grant_is_reported_as_reauthorization_required(self):
         start = self.api.index('def hosted_workspace_analytics(')
