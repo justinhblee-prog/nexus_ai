@@ -123,6 +123,7 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn('cached_metric_values[key].append(metric.get(key))', route)
         self.assertIn('all(value is not None for value in values)', route)
         self.assertIn('sum(float(value) for value in values)', route)
+        self.assertNotIn('float(metric.get(key) or 0)', route)
         self.assertIn('else None', route)
         self.assertIn('cached_subscribers and all(value is not None for value in cached_subscribers)', route)
         self.assertIn('if cached_duration_complete and cached_views_for_duration > 0', route)
