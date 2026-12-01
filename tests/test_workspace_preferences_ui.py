@@ -46,7 +46,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("서버 저장은 실패했습니다:", self.html)
 
     def test_switching_workspace_reloads_its_own_preferences(self):
-        self.assertIn("active=workspaces.find(w=>w.workspace_id===e.target.value)||active;await loadWorkspaceSettings();await load()", self.html)
+        self.assertIn("active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;", self.html)
+        self.assertIn("await loadWorkspaceSettings()", self.html)
+        self.assertIn("await load()", self.html)
 
     def test_api_has_allowlisted_read_and_write_routes(self):
         self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/preferences")', self.api)
@@ -92,7 +94,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_workspace_switch_clears_previous_tenant_snapshot_before_fetch(self):
         self.assertIn("workspaceSettingsRequestId=0", self.html)
-        self.assertIn("loadRequestId++;workspaceSettingsRequestId++;lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:[],topics:[],trends:[],analytics:null}", self.html)
+        self.assertIn("loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;", self.html)
+        self.assertIn("lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:[],topics:[],trends:[],analytics:null}", self.html)
         self.assertIn("이전 워크스페이스 데이터는 표시하지 않습니다.", self.html)
 
     def test_workspace_preferences_discard_out_of_order_responses(self):
