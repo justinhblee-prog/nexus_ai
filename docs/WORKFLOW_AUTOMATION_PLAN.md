@@ -97,7 +97,7 @@ flowchart TD
 - 미디어 QA: H.264/AAC, 1080×1920, 길이·오디오·픽셀 포맷 검사, 불변 임시 스냅샷에서 검사, SHA-256 일치 확인. 검은 화면·정지 화면은 전체 디코딩 흐름을 검사하고, 평균 밝기와 장면 변화는 초당 1프레임으로 샘플링한다. 무음·음량·노출·장면 변화 지표는 편집 검토 신호이며 자동 탈락 규칙이 아니다.
 - 편집 진단: 훅·CTA·문장 길이·반복 문장 및 원본-파생 관계를 고려한 대본 간 문자 n-gram 중복 경고. Daily Radar 출처 컨텍스트는 영속 큐→로컬 Ollama 프롬프트→검수 작업까지 전달된다. 검수 화면에서 문장별 출처를 선택하고 검수자 이름(자기 기입)·결정·시각·메모를 저장하며, 모든 claim이 출처와 함께 명시적으로 verified 처리되어야 Private 업로드 승인 API가 통과한다. 검수자 이름은 현재 개별 계정 신원과 연동되지 않으며, 자동 사실 판정은 하지 않는다.
 - 전달 경계: YouTube는 사람 승인 후 Private만, TikTok은 소유자 시작 Creator Inbox 및 건별 동의, Instagram/Facebook/LinkedIn은 어댑터 미구현으로 수동 검토만 가능.
-- 최신 엔진 CI: PR #20 head `46b301074c45e31b00051a1330b96f6f7817c188`, Actions Run [46548129413](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46548129413) SUCCESS. 문장별 출처 연결·검수 API/UI·미검증 claim 업로드 차단 테스트를 포함한다. PR은 Draft/Open/Unmerged 상태다.
+- 최신 엔진 CI: PR #20 head `d3d1ee408c885b0eb95d750b02a89ecc35c8b323`, Actions Run [46548316288](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46548316288) SUCCESS. 문장별 출처 연결·검수 API/UI·미검증 claim 업로드 차단 테스트를 포함한다. PR은 Draft/Open/Unmerged 상태다.
 - 클라우드 TTS 주의: 위 로컬 배치 실행은 `--allow-cloud-tts`를 명시했다. Edge TTS/gTTS가 대본 텍스트를 외부 TTS 서비스에 전송하므로 완전한 오프라인 처리로 표현하지 않는다.
 
 ### D. 완료 상태 판정
