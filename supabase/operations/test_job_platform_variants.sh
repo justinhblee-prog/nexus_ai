@@ -468,7 +468,7 @@ fi
 
 # Verify rejected-job revisions are isolated from ordinary idempotent job creation.
 collision_key="revision-collision-key-20261202"
-normal_collision_job_id="$("\${psql_base[@]}" --command "
+normal_collision_job_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
@@ -481,7 +481,7 @@ normal_collision_job_id="$("\${psql_base[@]}" --command "
 ")"
 test -n "$normal_collision_job_id"
 
-rejected_parent_job_id="$("\${psql_base[@]}" --command "
+rejected_parent_job_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
@@ -493,13 +493,13 @@ rejected_parent_job_id="$("\${psql_base[@]}" --command "
   COMMIT;
 ")"
 test -n "$rejected_parent_job_id"
-"\${psql_base[@]}" --command "
+"${psql_base[@]}" --command "
   UPDATE public.shorts_jobs
      SET stage='cancelled', approval_status='rejected'
    WHERE workspace_id='$workspace_a' AND job_id='$rejected_parent_job_id';
 "
 
-collision_error="$("\${psql_base[@]}" --command "
+collision_error="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
@@ -511,14 +511,14 @@ collision_error="$("\${psql_base[@]}" --command "
   COMMIT;
 ")"
 test "$collision_error" = "revision_idempotency_conflict"
-normal_job_parent="$("\${psql_base[@]}" --command "
+normal_job_parent="$("${psql_base[@]}" --command "
   SELECT COALESCE(revision_of_job_id::text, '')
     FROM public.shorts_jobs
    WHERE workspace_id='$workspace_a' AND job_id='$normal_collision_job_id';
 ")"
 test -z "$normal_job_parent"
 
-revision_job_id="$("\${psql_base[@]}" --command "
+revision_job_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
@@ -530,7 +530,7 @@ revision_job_id="$("\${psql_base[@]}" --command "
   COMMIT;
 ")"
 test -n "$revision_job_id"
-revision_replay="$("\${psql_base[@]}" --command "
+revision_replay="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
@@ -542,13 +542,13 @@ revision_replay="$("\${psql_base[@]}" --command "
   COMMIT;
 ")"
 test "$revision_replay" = "true"
-revision_parent="$("\${psql_base[@]}" --command "
+revision_parent="$("${psql_base[@]}" --command "
   SELECT revision_of_job_id::text
     FROM public.shorts_jobs
    WHERE workspace_id='$workspace_a' AND job_id='$revision_job_id';
 ")"
 test "$revision_parent" = "$rejected_parent_job_id"
-revision_child_count="$("\${psql_base[@]}" --command "
+revision_child_count="$("${psql_base[@]}" --command "
   SELECT count(*) FROM public.shorts_jobs
    WHERE workspace_id='$workspace_a' AND revision_of_job_id='$rejected_parent_job_id';
 ")"
