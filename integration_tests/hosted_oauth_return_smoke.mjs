@@ -341,8 +341,8 @@ try {
     throw new Error("The dashboard did not remain available when the optional topic queue failed");
   }
   await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("주제 큐 조회 실패"));
-  if (!(await page.locator("#topic-list").innerText()).includes("불러오지 못했습니다")) {
-    throw new Error("A failed topic queue was incorrectly presented as an empty queue");
+  if (!(await page.locator("#topic-list").innerText()).includes("NEXUS saved topic smoke")) {
+    throw new Error("A failed topic queue did not preserve the last successful topic snapshot");
   }
   failTopicQueue = false;
   reviewFixturesEnabled = false;
