@@ -237,6 +237,27 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertEqual(saved_qa["source_context"]["source_id"], "source-review-1")
         self.assertEqual(json.loads(saved["source_context_json"])["source_id"], "source-review-1")
 
+    def _review_request(self, cookie=None):
+        from starlette.requests import Request
+        headers = []
+        if cookie:
+            headers.append((b"cookie", f"nexus_session={cookie}".encode("ascii")))
+        return Request({
+            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+            "method": "POST", "scheme": "http", "path": "/api/review/1/factuality",
+            "raw_path": b"/api/review/1/factuality", "query_string": b"",
+            "headers": headers, "server": ("testserver", 80),
+            "client": ("127.0.0.1", 12345),
+        })
+
+    def test_per_claim_factuality_review_requires_signed_reviewer_session(self):
+        req = self.api.FactualityReviewReq(reviewer="Editor One", decisions=[
+            self.api.ClaimReviewDecision(sentence_index=1, decision="verified")
+        ])
+        with self.assertRaises(HTTPException) as caught:
+            self.api.review_factuality(1, req, self._review_request())
+        self.assertEqual(caught.exception.status_code, 401)
+
     def test_per_claim_factuality_review_links_source_and_records_reviewer_decision(self):
         source = {
             "source_id": "review-source-1",
@@ -271,12 +292,17 @@ class ApiReviewGuardTests(unittest.TestCase):
                 ),
             ],
         )
-        result = self.api.review_factuality(1, req)
+        with patch.object(self.api, "API_PASSWORD", "review-test-password-123"), patch.object(self.api, "SESSION_SECRET", "r" * 48):
+            cookie = self.api.create_session_cookie(now=1_800_000_000)
+            with patch.object(self.api.time, "time", return_value=1_800_000_001):
+                result = self.api.review_factuality(1, req, self._review_request(cookie))
         self.assertEqual(result["factuality_review"]["verified_claim_count"], 1)
         self.assertEqual(result["factuality_review"]["needs_review_claim_count"], 1)
         self.assertFalse(result["factuality_review"]["factuality_verified"])
         claim = result["factuality_review"]["claims"][0]
         self.assertEqual(claim["reviewer"], "Editor One")
+        self.assertEqual(claim["reviewer_auth_method"], "signed_session_cookie")
+        self.assertEqual(len(claim["reviewer_session_id"]), 64)
         self.assertEqual(claim["evidence_sources"][0]["source_id"], "review-source-1")
         db = self.api.get_db()
         try:
@@ -315,10 +341,10 @@ class ApiReviewGuardTests(unittest.TestCase):
             )],
         )
         with self.assertRaises(HTTPException) as invalid_source:
-            self.api.review_factuality(1, bad)
+            self.api.review_factuality(1, bad, self._review_request())
         self.assertEqual(invalid_source.exception.status_code, 400)
         with self.assertRaises(HTTPException) as caught:
-            self.api.review_factuality(2, bad)
+            self.api.review_factuality(2, bad, self._review_request())
         self.assertEqual(caught.exception.status_code, 409)
 
     def test_radar_interval_validates_bounds_and_reports_minutes(self):
