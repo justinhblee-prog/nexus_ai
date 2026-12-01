@@ -67,10 +67,11 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         )
 
     def test_missing_session_and_invalid_expected_state_are_rejected(self):
+        changed = dict(self.session, state="failed")
         with self.assertRaisesRegex(DeliverySessionConflict, "state_conflict"):
-            update_delivery_session(self.db, self.session, expected_state="planned")
+            update_delivery_session(self.db, changed, expected_state="planned")
         with self.assertRaisesRegex(ValueError, "expected_delivery_state_invalid"):
-            update_delivery_session(self.db, self.session, expected_state="bogus")
+            update_delivery_session(self.db, changed, expected_state="bogus")
 
     def test_file_backed_session_can_be_reopened_after_process_restart(self):
         import os
