@@ -134,7 +134,9 @@ class DurableTopicQueueTests(unittest.TestCase):
 
     def test_claim_lease_and_retry_limit(self):
         self.api.enqueue_topic("Future Leak | AI chip test", source="test")
-        first = self.api.claim_next_topic(lease_seconds=1)
+        # Keep the active lease comfortably above test execution latency; the
+        # expiry/reclaim path is exercised explicitly by setting lease_until=0.
+        first = self.api.claim_next_topic(lease_seconds=60)
         self.assertIsNotNone(first)
         self.assertEqual(first["attempts"], 1)
 
@@ -145,7 +147,7 @@ class DurableTopicQueueTests(unittest.TestCase):
         finally:
             db.close()
 
-        second = self.api.claim_next_topic(lease_seconds=1)
+        second = self.api.claim_next_topic(lease_seconds=60)
         self.assertEqual(second["id"], first["id"])
         self.assertEqual(second["attempts"], 2)
         self.assertNotEqual(first["lease_token"], second["lease_token"])
