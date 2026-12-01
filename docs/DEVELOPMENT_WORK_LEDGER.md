@@ -1,3 +1,19 @@
+## Latest authoritative reconciliation — 2026-12-01 (KST, exact PR #11 HEAD)
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
+- Exact PR HEAD: `95afe1ffa10c2120bc13050f116eb288f109626b`. PR remains **Draft / Open / Unmerged**.
+- All four required workflows on this exact HEAD completed **SUCCESS**:
+  - [NEXUS UI/runtime #46626356668](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46626356668): validate + production render integration passed; **794 Python tests ran, 2 optional tests skipped**, browser interaction checks and desktop/mobile screenshot artifact uploaded, production Docker image and real MP4 render/inspection passed.
+  - [Shorts runtime #46626356951](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46626356951): Python checks and production Docker/MP4 render integration passed.
+  - [Supabase isolated migration validation #46626356706](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46626356706): full repository migration replay from an empty isolated PostgreSQL 17 database; concurrent one-time PKCE consume/clear, two-user workspace RLS isolation, atomic platform variant/production batch RPCs, scheduled upload due-time/concurrency/cancel/retry/quarantine/recovery, privileged ACL assertions, and schema lint passed. This workflow did not touch live Supabase.
+  - [Graphify Windows validation #46626357662](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46626357662): Windows graph build, integrity, and privacy-exclusion validation passed.
+- Security refinement on this HEAD: trend-radar source-health errors and scan-summary error fields now pass through the shared credential redactor; regression coverage asserts inline Bearer and access-token values are not returned. The preceding test-fixture correction aligns the test with the actual radar table schema.
+- The 2 skipped tests are optional tests in the lightweight Python suite; independent production-container MP4 render integration succeeded.
+- Outstanding real-world gates remain: Windows/OneDrive backup restore and ACL acceptance; signed-in hosted two-user API E2E; owner-authorized YouTube private test upload; TikTok app/creator consent and provider E2E; owner decision on 16 live migrations and leaked-password protection; deferred Meta/LinkedIn adapters if retained in scope.
+- Vercel latest branch deployment remains subject to Hobby build-rate quota; do not upgrade. No live DB mutation, worker activation, provider upload/public post, paid upgrade, Production deployment, merge, main write, force-push, or history rewrite occurred.
+
+---
+
 ## Authoritative status correction — 2026-12-01 (exact PR head and final CI log audit)
 
 This entry supersedes any older HEAD, workflow, or pending-status statements below. Historical records are retained for audit.
