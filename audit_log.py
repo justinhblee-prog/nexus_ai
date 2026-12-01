@@ -157,6 +157,12 @@ def get_ops_metrics(db_path="data/studio_data.db", now=None):
                           item_count, consecutive_failures, last_error
                    FROM source_health ORDER BY region, source_name"""
             ).fetchall()]
+            # Source adapters may return provider exceptions containing inline
+            # credentials or signed URLs. Metrics are exposed by the local ops API,
+            # so sanitize diagnostic text at the read boundary as well as at audit write.
+            for source in sources:
+                if source.get("last_error") is not None:
+                    source["last_error"] = _redact_string_value(str(source["last_error"]))
         source_summary = {}
         for source in sources:
             source_summary[source["last_status"]] = source_summary.get(source["last_status"], 0) + 1
