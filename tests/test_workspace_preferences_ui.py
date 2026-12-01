@@ -93,8 +93,16 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_failed_refresh_preserves_last_successful_data_and_reports_freshness(self):
         self.assertIn("lastSuccessfulLoadAt=new Date()", self.html)
         self.assertIn("데이터가 유지됩니다.", self.html)
-        self.assertIn("마지막 정상 동기화", self.html)
+        self.assertIn("마지막 전체 정상 동기화", self.html)
         self.assertIn("if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return", self.html)
+
+    def test_partial_refresh_preserves_each_failed_optional_workspace_panel(self):
+        self.assertIn("topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics", self.html)
+        self.assertIn("trendResult.status==='fulfilled'?trendResult.value:data.trends", self.html)
+        self.assertIn("analyticsResult.status==='fulfilled'?analyticsResult.value:data.analytics", self.html)
+        self.assertIn("scheduleResult.status==='fulfilled'?(scheduleResult.value.items||[]):data.schedules", self.html)
+        self.assertIn("if(!errors.length)lastSuccessfulLoadAt=new Date()", self.html)
+        self.assertIn("실패한 보조 영역은 마지막 정상 데이터를 유지했습니다.", self.html)
 
     def test_refresh_discards_stale_workspace_success_and_failure_responses(self):
         start = self.html.index("async function load(){")
