@@ -17,11 +17,11 @@ SELECT set_config('nexus.test.workspace_b', :'workspace_b', false);
 SELECT set_config('nexus.test.job_a', :'job_a', false);
 SELECT set_config('nexus.test.job_b', :'job_b', false);
 SELECT set_config('nexus.test.observation', :'observation', false);
-DO $ BEGIN
+DO $$ BEGIN
   IF current_setting('nexus.test.workspace_a') = current_setting('nexus.test.workspace_b') THEN
     RAISE EXCEPTION 'Synthetic workspaces must be isolated';
   END IF;
-END; $;
+END; $$;
 
 SELECT channel_id AS channel_a FROM public.shorts_channels
  WHERE workspace_id=:'workspace_a' AND platform='youtube' AND provider_channel_id='studio-a-fixture'
