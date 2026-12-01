@@ -1072,3 +1072,24 @@ This entry supersedes older workflow-status statements above. The current PR hea
   - `PREVIEW-001` — latest Preview refresh; BLOCKED by Vercel Hobby build-rate quota; no upgrade attempted.
 - Existing verified Windows Docker/GPU/Ollama/NVENC and 30/30 local content batch evidence remains closed; these are not re-requested or repeated.
 - Safety unchanged: PR Draft/Open/Unmerged; no main write, merge, force-push, history rewrite, Production deployment, live DB mutation, worker activation, provider upload, or public post.
+
+
+---
+
+## Execution-flow reconciliation — 2026-12-01 (KST)
+
+- Expanded `docs/NEXUS_EXECUTION_FLOW.md` to reconcile the parallel Draft PR tracks and distinguish already-integrated work from unintegrated branches. Latest flow-document commit: `ecdb1f0166385a9d332dd69a288ca04d20f58529`.
+- The immediately preceding exact PR #11 head `b8a6faf22bda905bc509e47f2d17085cd85585ad` passed all four required workflows:
+  - NEXUS UI/runtime [46639295952](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46639295952) — validate + production render integration SUCCESS.
+  - Shorts runtime [46639295949](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46639295949) — Python checks + production render integration SUCCESS.
+  - Isolated Supabase [46639295982](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46639295982) — empty-database migration replay, PKCE concurrency, two-user RLS, platform-variant RPC/RLS, scheduled-upload lifecycle/recovery, privileged ACL and DB lint SUCCESS.
+  - Graphify Windows [46639296045](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46639296045) — Windows graph build/integrity/privacy checks SUCCESS.
+- Parallel-track reconciliation:
+  - PR #12 (connected-YouTube next-step UI) is Draft/Open/Unmerged but based on an older PR #11 SHA; forward-port review and exact-head UI verification remain READY.
+  - PR #19's TikTok `video.upload` versus Direct Post `video.publish` wording is already in PR #11; its missing exact-head checkout/governance hardening remains READY for selective forward-port.
+  - PR #20 (engine/rendering track) remains separate Draft/Open/Unmerged on `feat/nexus-nvenc-ci-20261130`; exact engine CI [46585156529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46585156529) passed. The previously verified 30/30 Windows content batch remains closed. Integration review/forward-port is still READY; do not merge across divergent bases.
+  - PR #16's older TikTok inbox adapter is superseded by the more complete implementation on PR #11 (verified-media URL validation and provider-status reconciliation are present in the current branch); keep #16 unmerged.
+  - PR #21 Graphify is functionally superseded by the integrated PR #11 implementation and its successful Windows validation; keep #21 unmerged.
+- Current external blockers remain: signed-in two-user hosted API/RLS sessions; isolated Windows backup restore/ACL evidence; explicit authorization for a private YouTube test upload; TikTok app approval and creator `video.upload` consent; owner-approved live migration/Auth-security window with backup/rollback plan; Meta/Instagram/Facebook/LinkedIn scope decision; Vercel Hobby build-rate limit for a fresh Preview.
+- The flow-document reconciliation itself is documentation-only. New exact-head CI is required on the final PR #11 HEAD before FLOW-001/FLOW-002 are closed.
+- All PRs remain Draft/Open/Unmerged. No main write, merge, force-push, history rewrite, Production deployment, live Supabase mutation, worker activation, provider upload, or public post.
