@@ -308,8 +308,9 @@ class ApiReviewGuardTests(unittest.TestCase):
                 sentence_index=1, decision="verified", source_ids=["missing-source"],
             )],
         )
-        with self.assertRaises(ValueError):
+        with self.assertRaises(HTTPException) as invalid_source:
             self.api.review_factuality(1, bad)
+        self.assertEqual(invalid_source.exception.status_code, 400)
         with self.assertRaises(HTTPException) as caught:
             self.api.review_factuality(2, bad)
         self.assertEqual(caught.exception.status_code, 409)
