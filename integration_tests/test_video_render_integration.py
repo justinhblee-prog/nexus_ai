@@ -15,7 +15,7 @@ class VideoRenderIntegrationTests(unittest.TestCase):
     def test_manual_script_renders_a_real_vertical_mp4_without_external_credentials(self):
         script = "첫 번째 핵심 사실을 확인합니다. 두 번째 배경을 살펴봅니다. 세 번째 근거를 비교합니다. 마지막으로 확인된 결론을 정리합니다."
 
-        def offline_audio(_text, _channel, output_path):
+        def offline_audio(_text, _channel, output_path, voice_settings=None):
             subprocess.run(
                 [
                     "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
