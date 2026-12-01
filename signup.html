@@ -664,6 +664,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
           node.appendChild(row);
         }
       } catch (error) {
+        if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;
         status.textContent = error.message || "트렌드 정보를 불러오지 못했습니다.";
         node.textContent = "현재 트렌드 데이터를 불러올 수 없습니다.";
       }
@@ -907,6 +908,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
         document.getElementById(ids.review).textContent = String(result.review_pending_count ?? 0);
         document.getElementById(ids.published).textContent = String(result.published_count ?? 0);
       } catch (error) {
+        if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;
         Object.values(ids).forEach(id => { document.getElementById(id).textContent = "—"; });
         showMessage(error.message || "워크스페이스 현황을 불러오지 못했습니다.", "error");
       }
@@ -923,19 +925,24 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
         node.textContent = "워크스페이스를 선택할 수 없어 계정 연결을 시작할 수 없습니다.";
         return;
       }
-      const headers = { headers: { Authorization: "Bearer " + activeAccessToken } };
-      const base = "/api/hosted/workspaces/" + encodeURIComponent(activeWorkspaceId);
+      const requestedWorkspaceId = activeWorkspaceId;
+      const requestedToken = activeAccessToken;
+      const requestedRole = activeWorkspaceRole;
+      const headers = { headers: { Authorization: "Bearer " + requestedToken } };
+      const base = "/api/hosted/workspaces/" + encodeURIComponent(requestedWorkspaceId);
       const [platformResponse, connectionResponse, channelResponse] = await Promise.all([
         fetch(base + "/social/platforms", headers),
         fetch(base + "/social/connections", headers),
         fetch(base + "/channels", headers)
       ]);
+      if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;
       if (!platformResponse.ok) throw new Error("플랫폼 연결 상태를 불러오지 못했습니다.");
       if (!connectionResponse.ok) throw new Error("연결된 계정 정보를 불러오지 못했습니다.");
       if (!channelResponse.ok) throw new Error("게시 채널 목록을 불러오지 못했습니다.");
       const platforms = (await platformResponse.json()).items || [];
       const items = (await connectionResponse.json()).items || [];
       const channels = (await channelResponse.json()).items || [];
+      if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;
       const labels = Object.fromEntries(platforms.map(item => [item.id, item.label]));
       const statusLabels = {
         ready: "연결 가능",
@@ -957,7 +964,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
         const detail = document.createElement("p");
         detail.textContent = platform.detail + " · 연결 계정 " + String(connectedCount) + "개";
         card.append(title, status, detail);
-        if (platform.id === "tiktok" && platform.connectable && ["owner", "admin"].includes(activeWorkspaceRole)) {
+        if (platform.id === "tiktok" && platform.connectable && ["owner", "admin"].includes(requestedRole)) {
           const connect = document.createElement("button");
           connect.type = "button";
           connect.className = "secondary";
@@ -971,14 +978,14 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       const youtube = platforms.find(item => item.id === "youtube");
       const youtubeConnectedCount = Number(youtube?.connected_account_count || 0);
       const youtubeChannelCount = channels.filter(channel => channel.platform === "youtube" && channel.is_active).length;
-      connectButton.hidden = !["owner", "admin"].includes(activeWorkspaceRole);
+      connectButton.hidden = !["owner", "admin"].includes(requestedRole);
       connectButton.textContent = youtubeConnectedCount > 0 ? "YouTube 계정 추가" : "YouTube 계정 연결하기";
       const dashboardConnect = document.getElementById("dashboard-connect-youtube");
       const dashboardNext = document.getElementById("dashboard-next-step");
       const dashboardTitle = document.getElementById("dashboard-account-title");
       const dashboardDescription = document.getElementById("dashboard-account-description");
       const isYoutubeConnected = youtubeConnectedCount > 0 && youtubeChannelCount > 0;
-      dashboardConnect.hidden = isYoutubeConnected || !["owner", "admin"].includes(activeWorkspaceRole);
+      dashboardConnect.hidden = isYoutubeConnected || !["owner", "admin"].includes(requestedRole);
       dashboardConnect.textContent = "YouTube 계정 연결하기";
       dashboardNext.classList.toggle("hidden", !isYoutubeConnected);
       dashboardTitle.textContent = isYoutubeConnected ? "YouTube 연결 완료" : "소셜 계정 연결";
@@ -1001,7 +1008,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
         detail.textContent = (labels[item.provider] || item.provider || "SNS") + " · " +
           item.display_name + " · " + item.status;
         row.appendChild(detail);
-        if (["youtube", "tiktok"].includes(item.provider) && ["owner", "admin"].includes(activeWorkspaceRole) && item.status !== "disconnected") {
+        if (["youtube", "tiktok"].includes(item.provider) && ["owner", "admin"].includes(requestedRole) && item.status !== "disconnected") {
           const disconnect = document.createElement("button");
           disconnect.type = "button";
           disconnect.textContent = "연결 해제";
@@ -1171,6 +1178,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
           "hidden", !accountDeletionEnabled || !accountDeletionPreflightClear
         );
       } catch (error) {
+        if (requestedToken !== activeAccessToken) return;
         statusNode.textContent = error.message || "계정 삭제 사전 점검을 확인하지 못했습니다.";
         document.getElementById("deletion-form").classList.add("hidden");
       }
