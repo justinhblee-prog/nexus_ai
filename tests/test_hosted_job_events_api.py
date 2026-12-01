@@ -148,6 +148,8 @@ class HostedJobEventsApiTests(unittest.TestCase):
         self.assertIn("'/events?limit=50&offset=0'", html)
         self.assertIn("history=j.job_id?", html)
         self.assertIn("item.event_type", html)
+        self.assertIn("phaseLabels={drafting:'작업 준비',generating:'영상 생성',quality_check:'품질 검사',persisting_media:'미디어 저장'}", html)
+        self.assertIn("phaseLabel,d.stage", html)
 
     def test_invalid_pagination_is_rejected_before_database_access(self):
         client = Mock()
