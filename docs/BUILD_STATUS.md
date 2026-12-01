@@ -1,3 +1,19 @@
+## Latest exact-head verification — 2026-12-01 (KST)
+
+- Canonical PR #11: `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`; Draft / Open / Unmerged.
+- Exact PR HEAD verified: `1faf009fad318a2f83f898c98dc0dcb2874a4e64`. All four PR workflows on this exact HEAD completed SUCCESS:
+  - NEXUS UI/runtime [#46627257289](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46627257289): validate and production render-integration jobs both passed.
+  - Shorts runtime [#46627257200](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46627257200): Python checks and production render-integration both passed.
+  - Isolated Supabase [#46627257300](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46627257300): PostgreSQL 17 fresh migration replay, concurrent PKCE consume/clear, two-user RLS, atomic variant/batch and scheduled-upload lifecycle/recovery, privileged ACL assertions, schema lint all passed.
+  - Graphify Windows [#46627257353](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46627257353): graph build, integrity and privacy-exclusion checks passed.
+- Application/test code head remains `95afe1ffa10c2120bc13050f116eb288f109626b`; commits after that code head are documentation-only.
+- PKCE verifier remediation is present in `20261129140000_nexus_oauth_pkce_verifier_cleanup.sql`. The PostgreSQL 17 two-session integration test confirms exactly one concurrent consumer receives the verifier and the persisted verifier is cleared. Callback code separately validates provider and exact redirect/return URIs. The related GitHub review thread is resolved on this exact PR head.
+- The latest successful Preview was not rebuilt for this docs-only head because of the Vercel Hobby build-rate quota; no paid upgrade or Production deployment.
+- Remaining external acceptance gates: real Windows/OneDrive encrypted backup and restore; signed-in hosted two-user API E2E; owner-authorized YouTube private test upload; TikTok app/creator approval and provider E2E; privileged live Supabase ACL operation and owner decision on pending migrations/Auth settings. No user action is required for routine CI.
+- No live DB mutation, worker activation, provider upload/public post, paid upgrade, Production deployment, merge, main write, force-push or history rewrite.
+
+---
+
 ## Latest authoritative reconciliation — 2026-12-01 (KST, exact PR #11 HEAD)
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
