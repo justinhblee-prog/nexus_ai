@@ -1,6 +1,8 @@
 import unittest
 
-from platform_delivery_preflight import (\n    PLANS, build_delivery_preflight, evaluate_delivery_readiness,\n)
+from platform_delivery_preflight import (
+    PLANS, build_delivery_preflight, evaluate_delivery_readiness,
+)
 
 
 class PlatformDeliveryPreflightTests(unittest.TestCase):
