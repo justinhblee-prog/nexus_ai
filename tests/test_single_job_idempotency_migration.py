@@ -18,6 +18,12 @@ class SingleHostedJobIdempotencyMigrationTests(unittest.TestCase):
         self.assertIn("WHERE idempotency_key IS NOT NULL", self.migration)
         self.assertIn("idempotency_payload jsonb", self.migration)
 
+    def test_database_integration_script_exercises_single_job_replay_and_conflict(self):
+        script = (ROOT / "supabase/operations/test_job_platform_variants.sh").read_text(encoding="utf-8")
+        self.assertIn('test "$replayed_job_id" = "$job_id"', script)
+        self.assertIn('test "$single_job_count" = "1"', script)
+        self.assertIn('test "$single_job_conflict" = "idempotency_conflict"', script)
+
     def test_same_payload_replays_existing_job_and_different_payload_conflicts(self):
         self.assertIn("ON CONFLICT (workspace_id, created_by, idempotency_key)", self.migration)
         self.assertIn("v_job.idempotency_payload IS DISTINCT FROM v_request_payload", self.migration)
