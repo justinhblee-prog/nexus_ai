@@ -102,7 +102,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_workspace_switch_clears_previous_tenant_snapshot_before_fetch(self):
         self.assertIn("workspaceSettingsRequestId=0", self.html)
         self.assertIn("loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;", self.html)
-        self.assertIn("lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:[],topics:null,trends:[],analytics:null}", self.html)
+        self.assertIn("lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null}", self.html)
         self.assertIn("이전 워크스페이스 데이터는 표시하지 않습니다.", self.html)
 
     def test_workspace_preferences_discard_out_of_order_responses(self):
@@ -134,6 +134,12 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("topics:null", self.html)
         self.assertIn("topics===null?empty('서버 주제 큐를 불러오지 못했습니다.", self.html)
         self.assertIn("topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics", self.html)
+
+    def test_unqueried_trends_and_schedules_are_not_rendered_as_confirmed_empty(self):
+        self.assertIn("trends:null", self.html)
+        self.assertIn("unavailable?'공개 트렌드 데이터를 불러오지 못했습니다.':'현재 제공되는 공개 트렌드 신호가 없습니다.'", self.html)
+        self.assertIn("schedules:null", self.html)
+        self.assertIn("data.schedules===null?'예약 목록을 불러오지 못했습니다.':'저장된 예약이 없습니다.'", self.html)
 
     def test_partial_refresh_preserves_each_failed_optional_workspace_panel(self):
         self.assertIn("topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics", self.html)
