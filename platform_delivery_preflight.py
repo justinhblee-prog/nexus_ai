@@ -52,6 +52,55 @@ def _https_url(value):
         return False
 
 
+def evaluate_delivery_readiness(plan, *, granted_permissions=(),
+                                  destination_verified=False,
+                                  owner_approved=False,
+                                  approval_reference=None):
+    """Evaluate evidence completeness without reading tokens or authorizing delivery.
+
+    This is deliberately a readiness checklist, not an executable authorization
+    decision. Provider-side permission and destination checks still require E2E.
+    """
+    if not isinstance(plan, dict) or plan.get("platform") not in PLANS:
+        raise ValueError("valid_delivery_preflight_plan_required")
+    if not isinstance(granted_permissions, (list, tuple, set)) or not all(
+        isinstance(item, str) and item.strip() for item in granted_permissions
+    ):
+        raise ValueError("granted_permissions_must_be_nonempty_strings")
+    if approval_reference is not None and (
+        not isinstance(approval_reference, str) or not approval_reference.strip()
+    ):
+        raise ValueError("approval_reference_must_be_nonempty")
+    required = set(plan.get("required_permissions") or [])
+    granted = set(granted_permissions)
+    missing = sorted(required - granted)
+    blockers = []
+    if missing:
+        blockers.append("required_permissions_not_confirmed")
+    if destination_verified is not True:
+        blockers.append("destination_ownership_not_verified")
+    if owner_approved is not True:
+        blockers.append("explicit_owner_approval_missing")
+    if not approval_reference:
+        blockers.append("approval_reference_missing")
+    return {
+        "platform": plan["platform"],
+        "required_permissions": sorted(required),
+        "confirmed_permissions": sorted(required & granted),
+        "missing_permissions": missing,
+        "destination_verified": destination_verified is True,
+        "owner_approved": owner_approved is True,
+        "approval_reference_present": bool(approval_reference),
+        "readiness_checks_passed": not blockers,
+        "blockers": blockers,
+        "provider_e2e_required": True,
+        "network_request_performed": False,
+        "upload_authorized": False,
+        "publish_authorized": False,
+        "status": "evidence_checklist_only_not_provider_authorization",
+    }
+
+
 def build_delivery_preflight(platform, *, title, caption, media_path,
                              destination_id, api_version=None,
                              media_url=None, human_approved=False):
