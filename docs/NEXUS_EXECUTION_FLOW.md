@@ -108,3 +108,63 @@ The final completion report must include: exact PR/branch/head, exact-head workf
 - Current branch Preview deployment `dpl_2bXhYv6YBCDnmk5SawuPepZNSLh1` is READY. Build logs show Git clone of commit `5c6591890d20ad3efb17f37d578a1a3c930affe0`, successful Python dependency install, `Build Completed`, and `Deployment completed`.
 - That deployment commit is documentation-only relative to validated application/test head `a185443451ab8ca82ae0e90a2a63b6b5e920273f`; the newer current branch commit is also documentation-only. No application deployment is needed solely for those documentation changes.
 - PREVIEW-001 is IMPLEMENTED_UNVERIFIED, not BLOCKED by quota: the Preview exists and is READY; only fresh authenticated-browser visual acceptance remains unverified. No paid upgrade or Production deployment.
+
+
+## 2026-12-02 — Parallel-track exact-head and ancestry reconciliation
+
+Canonical repository: `justinhblee-prog/nexus_ai`. This addendum records repository evidence checked on 2026-12-02 (KST). It does not merge or integrate any parallel PR.
+
+### Canonical PR #11 exact head
+
+- PR #11 remains Draft/Open/Unmerged on `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
+- Exact head checked: `4ab846f4e46b20a53f873d33359f765c5f8d449e`.
+- All four workflows on this exact head completed SUCCESS:
+  - NEXUS UI/runtime: [46658670814](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46658670814)
+  - Shorts runtime: [46658670755](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46658670755)
+  - Isolated Supabase migration/RLS: [46658670910](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46658670910)
+  - Graphify Windows: [46658670719](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46658670719)
+
+### Parallel PR exact-head CI evidence
+
+All listed PRs remain Draft/Open/Unmerged. Green CI below verifies each listed SHA independently; it does not establish that sibling branches have been integrated together.
+
+| PR | Head SHA | Exact-head successful workflows |
+|---|---|---|
+| #22 — tenant-safe job event history | `bb832a125e065f8fb9b7241ede823b8f4782514c` | UI/runtime [46675227848](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46675227848); Shorts runtime [46675227309](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46675227309); isolated Supabase [46675226536](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46675226536) |
+| #23 — frontend workspace refresh resilience | `d720b92cf8960ea90d4cf88998adceaab4c27ef9` | UI/runtime [46687716219](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46687716219); Shorts runtime [46687716150](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46687716150); isolated Supabase [46687716137](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46687716137) |
+| #25 — cached Analytics null semantics | `2bdd9f7c24f65a32bef57052d9d3ef4bf7632bc3` | UI/runtime [46675393737](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46675393737); Shorts runtime [46675393666](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46675393666) |
+| #26 — short-lease render-worker heartbeat | `cd53aaf1e78ed4eb77e3034cfc254fa1eddc7efb` | UI/runtime [46675401122](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46675401122); Shorts runtime [46675401003](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46675401003) |
+| #27 — upload-worker heartbeat resilience | `8df71252592596edf47b7a9eb18c4268f9050686` | UI/runtime [46675415869](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46675415869); Shorts runtime [46675415613](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46675415613) |
+
+PRs #25–#27 did not have an isolated Supabase workflow run in the commit-associated workflow results checked here; no Supabase result is claimed for those heads.
+
+### Frontend and review-flow inspection — PR #23
+
+- Changed source includes `workspace.html`, `api_server.py`, the isolated migration `20261201020000_nexus_review_revision_jobs.sql`, and focused UI/API/migration tests.
+- Workspace switching invalidates in-flight request generations for workspace data, preferences, social accounts, Analytics refresh, TikTok inbox, and settings saves; it clears the prior workspace snapshot before fetching the next workspace.
+- Partial refresh failures preserve the last successful optional-panel data; unqueried topics/trends/schedules remain distinguishable from confirmed empty results. Missing Analytics values remain null rather than being coerced to zero.
+- Rejected jobs remain immutable. A revision creates a new idempotent job with a parent-job reference and audit event, then returns to rendering and QA before human review. The RPC requires an authenticated owner/admin/editor workspace role and grants execution to authenticated users only.
+- The PR #23 UI/runtime workflow passed its browser interaction checks, uploaded desktop/mobile screenshots, and built the production runtime image and rendered/inspected a real MP4. Its isolated Supabase workflow replayed migrations and passed synthetic two-user RLS and related database checks.
+- Screenshot artifact: `nexus-workspace-ui-screenshots`, artifact ID `15508702960`, 24 PNGs, created 2026-12-01 and expiring 2026-12-08. These are Playwright static-preview captures, not signed-in live Preview acceptance or proof of live account data.
+
+### Critical branch ancestry finding — integration remains pending
+
+- PR #22's current head `bb832a125e065f8fb9b7241ede823b8f4782514c` is 7 commits ahead of its recorded base point `e6dad7a7ba422f48e5f357d73e0a6d0ea34874da`.
+- PRs #23, #25, #26, and #27 were based on that older `e6dad7a7ba422f48e5f357d73e0a6d0ea34874da` point. Comparing each head against PR #22's current head reports divergence:
+  - #23: 45 commits ahead / 7 behind
+  - #25: 5 ahead / 7 behind
+  - #26: 6 ahead / 7 behind
+  - #27: 6 ahead / 7 behind
+- Therefore their individual green CI results must not be represented as combined-stack validation. Do not merge, force-push, or rewrite these branches. The next integration-safe engineering step is a separate candidate branch from the latest approved integration parent, selectively porting each non-duplicate feature and resolving the 7-commit ancestry gap, then running all required workflows on the exact candidate head. Keep all source PRs Draft/Open/Unmerged.
+
+### External acceptance gates remain distinct
+
+- HOST-001: signed-in hosted two-user API/RLS E2E.
+- WIN-001: encrypted Windows/OneDrive backup restore into an isolated target and ACL verification.
+- YT-001: owner-authorized private test upload with provider privacy verification; existing OAuth must not be repeated.
+- TT-001: TikTok app approval, creator `video.upload` consent, verified media URL, and provider E2E.
+- DB-001: owner-authorized live Supabase migration/security rollout with backup and rollback plan; isolated CI is not live authorization.
+- SCOPE-001: explicit scope decision for Meta/Instagram/Facebook and LinkedIn.
+- PREVIEW-001: authenticated live Preview visual acceptance; static Playwright screenshots are not a substitute.
+
+No main write, PR merge/close, force-push, history rewrite, Production deployment, live database mutation, worker activation, provider upload/publication, paid upgrade, or OAuth re-consent was performed during this reconciliation.
