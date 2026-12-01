@@ -1,0 +1,47 @@
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class SingleHostedJobIdempotencyMigrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.migration = (ROOT / "supabase/migrations/20261201010000_nexus_single_job_idempotency.sql").read_text(encoding="utf-8")
+        cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+        cls.ui = (ROOT / "workspace.html").read_text(encoding="utf-8")
+
+    def test_request_key_is_scoped_to_workspace_and_creator(self):
+        self.assertIn("shorts_jobs_user_idempotency_key_uidx", self.migration)
+        self.assertIn("(workspace_id, created_by, idempotency_key)", self.migration)
+        self.assertIn("WHERE idempotency_key IS NOT NULL", self.migration)
+        self.assertIn("idempotency_payload jsonb", self.migration)
+
+    def test_same_payload_replays_existing_job_and_different_payload_conflicts(self):
+        self.assertIn("ON CONFLICT (workspace_id, created_by, idempotency_key)", self.migration)
+        self.assertIn("v_job.idempotency_payload IS DISTINCT FROM v_request_payload", self.migration)
+        self.assertIn("jsonb_build_object('error', 'idempotency_conflict')", self.migration)
+        self.assertIn("jsonb_build_object('idempotent_replay', true)", self.migration)
+        self.assertIn("jsonb_build_object('idempotent_replay', false)", self.migration)
+
+    def test_replay_exits_before_platform_variants_are_inserted(self):
+        replay = self.migration.index("jsonb_build_object('idempotent_replay', true)")
+        variants = self.migration.index("INSERT INTO public.shorts_job_platform_variants")
+        self.assertLess(replay, variants)
+
+    def test_api_requires_key_and_handles_payload_conflict(self):
+        self.assertIn('idempotency_key: str = Field(min_length=16, max_length=128', self.api)
+        self.assertIn('"p_idempotency_key": req.idempotency_key', self.api)
+        self.assertIn('job.get("error") == "idempotency_conflict"', self.api)
+        self.assertIn('HTTPException(status_code=409', self.api)
+
+    def test_ui_reuses_key_after_uncertain_failure_and_rotates_after_payload_edit(self):
+        self.assertIn("pendingCreateRequestKey=null,pendingCreateFingerprint=null", self.ui)
+        self.assertIn("pendingCreateFingerprint!==fingerprint", self.ui)
+        self.assertIn("idempotency_key:pendingCreateRequestKey", self.ui)
+        self.assertIn("pendingCreateRequestKey=null;pendingCreateFingerprint=null", self.ui)
+
+
+if __name__ == "__main__":
+    unittest.main()
