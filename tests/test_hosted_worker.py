@@ -77,6 +77,38 @@ class HostedWorkerTests(unittest.TestCase):
         admin.delete_storage_object.assert_not_called()
         self.assertEqual(admin.finish_shorts_job.call_count, 1)
 
+    def test_heartbeat_interval_scales_down_for_short_worker_leases(self):
+        from hosted_worker import _heartbeat_loop
+
+        class StopAfterOneHeartbeat:
+            def __init__(self):
+                self.waits = 0
+                self.wait_seconds = []
+
+            def wait(self, seconds):
+                self.waits += 1
+                self.wait_seconds.append(seconds)
+                return self.waits > 1
+
+        admin = Mock()
+        admin.heartbeat_shorts_job.return_value = True
+        stop = StopAfterOneHeartbeat()
+        lost = __import__("threading").Event()
+
+        _heartbeat_loop(admin, JOB["job_id"], JOB["lease_token"], stop, lost, 6)
+
+        self.assertEqual(stop.waits, 2)
+        self.assertEqual(stop.wait_seconds, [2, 2])
+        admin.heartbeat_shorts_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 6)
+        self.assertFalse(lost.is_set())
+
+        short_admin = Mock()
+        short_admin.heartbeat_shorts_job.return_value = True
+        short_stop = StopAfterOneHeartbeat()
+        _heartbeat_loop(short_admin, JOB["job_id"], JOB["lease_token"], short_stop, __import__("threading").Event(), 1)
+        self.assertEqual(short_stop.wait_seconds, [1, 1])
+        short_admin.heartbeat_shorts_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 1)
+
     def test_no_available_jobs_does_not_start_renderer(self):
         admin = Mock()
         admin.claim_next_shorts_job.return_value = None
