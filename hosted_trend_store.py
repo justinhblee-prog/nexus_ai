@@ -27,7 +27,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "order": "rank_no.asc,created_at.desc",
         "limit": str(max(1, min(500, safe_limit * 20))),
     }) or []
-    items = []
+    all_items = []
     seen = set()
     for row in rows:
         item = dict(row)
@@ -41,9 +41,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         item["region"] = region or "UN"
         source_url = str(item.get("source_url") or "")
         item["source_url"] = source_url if source_url.startswith("https://") else None
-        items.append(item)
-        if len(items) >= safe_limit:
-            break
+        all_items.append(item)
 
     scans = client.select("public_trend_scans", {
         "select": "status,completed_at,item_count,successful_sources,failed_sources,source_summary,updated_at",
@@ -57,7 +55,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     source_summary = scan.get("source_summary") if isinstance(scan.get("source_summary"), dict) else {}
     current_scan_at = _parse_timestamp(scan.get("completed_at"))
     observations = []
-    if items:
+    if all_items:
         observations = client.select("public_trend_signal_observations", {
             "select": "region,topic,source_name,source_score,source_score_label,source_rank,observed_at",
             "period_type": f"eq.{period_type}",
@@ -77,7 +75,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             continue
         history_by_key.setdefault(key, []).append((stamp, observation))
 
-    for item in items:
+    for item in all_items:
         source_name = str(item.get("source_name") or "")
         source_status = source_summary.get(source_name, {})
         status = source_status.get("status") if isinstance(source_status, dict) else None
@@ -105,7 +103,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
 
     market_summary = {}
     for region in REGIONS:
-        market_items = [item for item in items if item["region"] == region]
+        market_items = [item for item in all_items if item["region"] == region]
         sources = sorted({str(item.get("source_name")) for item in market_items if item.get("source_name")})
         market_summary[region] = {
             "signal_count": len(market_items),
@@ -116,9 +114,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "top_signal": market_items[0]["topic"] if market_items else None,
             "best_source_rank": min((int(item.get("rank_no") or 0) for item in market_items if item.get("rank_no") is not None), default=None),
         }
-    growth_available = any(item.get("growth_pct") is not None for item in items)
+    growth_available = any(item.get("growth_pct") is not None for item in all_items)
     return {
-        "items": items,
+        "items": all_items[:safe_limit],
         "scan": scan,
         "market_summary": market_summary,
         "scope": "shared_public_signals",
