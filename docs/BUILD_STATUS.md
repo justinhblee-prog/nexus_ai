@@ -530,3 +530,16 @@ Integration PR: [#11 — Draft / Open / Unmerged](https://github.com/justinhblee
 - Exact-head isolated Supabase workflow [#46367710972](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46367710972) **SUCCESS** — all 42 repository migrations replayed from an empty database; PKCE concurrency, two-user RLS, platform-variant RPC/RLS, scheduled-upload recovery, privileged ACL and DB lint passed.
 - This is code/CI verification only. No live Supabase migration, worker activation, real upload, public publishing, Production deployment, paid service, merge or main-branch write occurred. PR #11 remains Draft/Open/Unmerged.
 - Vercel remains blocked by the Free build-rate quota; no new Preview for this source head is claimed.
+
+
+## 2026-12-01 — Authoritative engine and local delivery-plan reconciliation
+
+This entry supersedes earlier statements in this file that PR #20's delivery-session/API/UI portion was not integrated.
+
+- Current PR #11 source branch before this documentation reconciliation: `bac53b9bf2320720a418149bafcca8ee768cc615`.
+- Direct source inspection confirms the engine/rendering path is present in PR #11: MoviePy-bundled FFmpeg resolution; NVENC auto-selection; strict explicit-NVENC behavior; CPU fallback; renderer integration; and bundled-FFmpeg/encoder regression tests.
+- The 30-output dry-run/execution harness, throughput benchmark, script generation/quality, platform adaptation, subtitle layout/safe-area checks, media QA, and visual review tooling are also present. The owner's prior 30/30 Windows batch remains verified and was not repeated.
+- Local delivery-session scope is present in PR #11: immutable media SHA-256 plan identity; idempotent SQLite store; bounded keyset-paginated list and summary/read APIs; local-only plan creation; startup reconciliation of planned sessions against job existence and media integrity; and regression tests for changed media and pagination. These endpoints do not call providers and explicitly keep upload/publish authorization false.
+- Exact source-head Actions all succeeded: NEXUS UI/runtime [46642520678](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46642520678), Shorts runtime [46642520768](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46642520768), isolated Supabase [46642520774](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46642520774), and Graphify Windows [46642520701](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46642520701).
+- ENG-001 is VERIFIED in PR #11. PR #20 remains Draft/Open/Unmerged on a divergent branch; do not merge it wholesale. Reopen only for a separately identified, non-duplicated delta or regression.
+- No local batch rerun, provider upload, public post, worker activation, live database mutation, paid service, Production deployment, merge, main write, force-push, or history rewrite occurred.
