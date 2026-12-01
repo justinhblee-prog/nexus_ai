@@ -130,6 +130,11 @@ Unless the user explicitly changes these decisions:
 - Do not use Claude or Codex for this project.
 - Do not ask the user to repeat a confirmed setup or decision. Ask only when a real external authorization or product decision is indispensable.
 
+
+## Explicit stacked pull-request base exception
+
+The default pull-request base is `integration/nexus-full-stack-20261127`. A dependent, isolated follow-up may target an explicitly allowlisted parent feature branch when its change relies on that branch's contract or schema and retargeting would pull the parent's unrelated integration history into the child diff. The current approved exception is `feat/nexus-user-onboarding-web-oauth-20261127` for the provider-capability follow-up track. The governance checker enforces this exact allowlist; arbitrary feature-branch bases remain rejected. Keep each child PR Draft/Open/Unmerged and validate its exact head independently.
+
 ## 8. Communication and stop conditions
 
 - Do not send progress-only messages or ask the user to type a continuation token.
