@@ -1,3 +1,35 @@
+## Authoritative reconciliation — 2026-12-01 (latest CI, Preview and live Supabase security audit)
+
+This section supersedes the earlier 2026-12-01 snapshots below. Historical entries remain for audit.
+
+### Canonical PR and CI
+- Repository: `justinhblee-prog/nexus_ai`; integration PR [#11](https://github.com/justinhblee-prog/nexus_ai/pull/11), branch `feat/nexus-user-onboarding-web-oauth-20261127` → `integration/nexus-full-stack-20261127`.
+- PR #11 HEAD at the start of this reconciliation: `fcb30fcac2d7c73ec4c8c3e0e7f12983322c86b0`; PR remains **Draft / Open / Unmerged**.
+- All four workflows on this exact HEAD completed **SUCCESS**:
+  - [NEXUS UI/runtime #46618688965](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46618688965)
+  - [Shorts runtime #46618688854](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46618688854)
+  - [Supabase local migration validation #46618688948](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46618688948)
+  - [Graphify Windows validation #46618688817](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46618688817)
+- This exact commit also has a Vercel Preview deployment in **READY** state: deployment `dpl_8G2LL5RhvpQMvkNDPkofgiyWBYXX`, alias `neural-network-git-feat-nexus-user-onbo-509390-justinhblee-9540.vercel.app`. Deployment target is Preview (target=null), project `live=false`, and Vercel SSO protection remains enabled for non-custom deployment URLs. No Production deployment or protection weakening occurred.
+- Preview URL fetch through the unauthenticated web viewer was denied; the deployment itself is READY, but unauthenticated browser reachability is not claimed. Do not create a public share link or alter SSO protection without explicit request.
+
+### Live Supabase security advisor — read-only review
+- Project `ai_studio` / `lmdhgqfqvfyymfrovaty` is `ACTIVE_HEALTHY`, PostgreSQL 17.11. The audit used SELECT-only SQL and the security advisor; no live data/schema/config was changed.
+- Advisor INFO: 11 `private.*` tables have RLS enabled and no policies. Direct privilege checks confirmed representative sensitive tables (`account_deletion_requests`, `account_deletion_tombstones`, `youtube_oauth_credentials`) have RLS enabled and neither `anon` nor `authenticated` has SELECT. `anon` also has no USAGE on the `private` schema. These are intentional service-only private tables; do not add client policies just to silence the informational lint.
+- Advisor WARN: `public.is_account_deletion_tombstoned()` and `public.transfer_workspace_ownership(text,uuid)` are SECURITY DEFINER and executable by `authenticated`, not `anon`. Source inspection confirms the first requires `auth.uid()` and checks only that caller's own tombstone; the second requires the authenticated caller to be the current workspace owner and the new owner to already be an admin. These are intentional authenticated application RPCs; do not revoke them without redesigning their callers. Keep their tests and ownership/self-scope checks.
+- Advisor WARN: Supabase Auth leaked-password protection is disabled. This is a project Auth setting, not a migration. It was not changed because enabling it alters password acceptance for real sign-ins/sign-ups and requires the account owner's explicit approval. Record as an outstanding production security configuration gate.
+- No live Supabase migration, SQL mutation, Auth setting change, or worker activation was performed.
+
+### Remaining acceptance gates
+- Actual Windows host backup restore against preserved data and tokens.
+- Hosted signed-in two-user API/RLS E2E.
+- Owner-authorized private YouTube upload and TikTok app/creator approval plus provider E2E.
+- Owner approval to enable leaked-password protection in Supabase Auth.
+- Preview SSO currently protects non-custom deployment URLs; use the owner's Vercel login for preview access. Do not weaken deployment protection.
+- Previously verified local Docker/GPU/Ollama/NVENC, 30-output batch, and Google OAuth consent/refresh are not to be repeated absent regression evidence. No routine user action is currently required.
+
+---
+
 ## Authoritative reconciliation — 2026-12-01 (delivery API safety and backup ACL documentation)
 
 This section supersedes the earlier 2026-12-01 snapshots below. Historical sections are retained for audit; their SHAs and workflow statuses are not the current state.
