@@ -127,6 +127,7 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn('cached_subscribers and all(value is not None for value in cached_subscribers)', route)
         self.assertIn('if cached_duration_complete and cached_views_for_duration > 0', route)
         self.assertIn('engagement = None', route)
+        self.assertIn('and cached_totals["views"] > 0', route)
 
     def test_invalid_google_refresh_grant_is_reported_as_reauthorization_required(self):
         start = self.api.index('def hosted_workspace_analytics(')
