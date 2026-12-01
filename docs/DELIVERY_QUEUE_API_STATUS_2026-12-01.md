@@ -12,7 +12,7 @@
 ## Not yet verified / remaining
 
 - This CI run validates hosted code and test contracts only. It does not validate the user's current Windows checkout, GPU throughput, real OAuth scopes, provider adapters, account ownership, or provider E2E.
-- Store-level pagination regression tests cover multiple pages, no duplicate rows, end-of-list behavior, cursor tampering, and state-filter mismatch. API-level route tests now also exercise cursor continuation, end-of-list behavior, and malformed-cursor rejection; the follow-up CI run for this additional test commit is pending.
+- Store-level pagination regression tests cover multiple pages, no duplicate rows, end-of-list behavior, cursor tampering, and state-filter mismatch. API-level route tests also exercise cursor continuation, end-of-list behavior, and malformed-cursor rejection. GitHub Actions [Run 46577807132](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46577807132) completed **SUCCESS** with all 30 validation steps passing for commit `f75cbefee26cb32f8d2eb6b1e6025b9c3bcf843c`.
 - A shared browser password and session fingerprint do not establish an individually authenticated human identity. Owner-bound approval and per-user identity remain open.
 - Instagram/Facebook/LinkedIn adapters and YouTube/TikTok account-level delivery E2E remain incomplete. No real transmission or publication was performed.
 
