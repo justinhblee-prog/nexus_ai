@@ -121,6 +121,8 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
         route = self.api[start:end]
         self.assertIn('cached_metric_values[key].append(metric.get(key))', route)
+        self.assertIn('all(value is not None for value in values)', route)
+        self.assertIn('sum(float(value) for value in values)', route)
         self.assertIn('else None', route)
         self.assertIn('cached_subscribers and all(value is not None for value in cached_subscribers)', route)
         self.assertIn('if cached_duration_complete and cached_views_for_duration > 0', route)
