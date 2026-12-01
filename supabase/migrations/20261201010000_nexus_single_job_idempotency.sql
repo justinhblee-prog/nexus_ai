@@ -56,6 +56,7 @@ DECLARE
   v_matches integer;
   v_job public.shorts_jobs%ROWTYPE;
   v_request_payload jsonb;
+  v_output_role text;
 BEGIN
   IF auth.uid() IS NULL
      OR NOT private.has_workspace_role(p_workspace_id, ARRAY['owner','admin','editor']) THEN
@@ -167,11 +168,22 @@ BEGIN
       END IF;
     END IF;
 
+    v_output_role := CASE
+      WHEN v_platform = v_platform_ids[1] THEN 'original'
+      ELSE 'adaptation'
+    END;
+
     INSERT INTO public.shorts_job_platform_variants (
-      workspace_id, job_id, platform_id, target_channel_id, locale
+      workspace_id, job_id, platform_id, target_channel_id, locale, metadata
     ) VALUES (
       p_workspace_id, v_job.job_id, v_platform, v_target_channel_id,
-      p_platform_locales ->> v_platform
+      p_platform_locales ->> v_platform,
+      jsonb_build_object(
+        'output_role', v_output_role,
+        'canonical_platform_id', v_platform_ids[1],
+        'source_channel_platform_id', v_source_platform,
+        'requires_creative_adaptation', v_output_role = 'adaptation'
+      )
     );
   END LOOP;
 
