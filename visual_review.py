@@ -91,9 +91,9 @@ def _analyze_frame_continuity(frame_paths, image_module=None):
             "mean_luminance_delta": luminance_delta,
         }
         transitions.append(transition)
-        if distance <= 1:
+        if distance <= 1 and luminance_delta <= 5.0:
             warnings.append("adjacent_samples_visually_near_identical_review_freeze")
-        elif distance >= 40:
+        elif distance >= 40 or luminance_delta >= 40.0:
             warnings.append("large_adjacent_visual_change_review_transition")
 
     return {
