@@ -929,12 +929,67 @@ function initNexusShell(){const old=document.querySelector("body > main");if(!ol
           " / 근거 부족 " + Number(factuality.unsupported_claim_count || 0);
         factStatus.style.color = factuality.factuality_verified ? "#34D399" : "#FBBF24";
         panel.appendChild(factStatus);
+        const reviewable = jb.stage === "최종컨펌 대기";
+        const sources = new Map();
+        (factuality.claims || []).forEach(claim => (claim.evidence_sources || []).forEach(item => {
+          if (item && item.source_id) sources.set(item.source_id, item);
+        }));
+        if (source && source.source_id) sources.set(source.source_id, source);
         (factuality.claims || []).forEach(claim => {
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid #263244;border-radius:8px;";
           const line = document.createElement("span");
           line.textContent = "문장 " + Number(claim.sentence_index || 0) + " · " +
             String(claim.status || "unverified") + " · " + String(claim.claim_text || "");
-          panel.appendChild(line);
+          row.appendChild(line);
+          if (reviewable) {
+            const controls = document.createElement("div");
+            controls.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;";
+            const decision = document.createElement("select");
+            decision.dataset.claimDecision = String(claim.sentence_index);
+            [["verified","근거 확인·검증"],["needs_review","추가 검토 필요"],["unsupported","근거 부족·미지원"]].forEach(([value,label]) => {
+              const option = document.createElement("option");
+              option.value = value; option.textContent = label;
+              if ((claim.status || "unverified") === value) option.selected = true;
+              decision.appendChild(option);
+            });
+            const evidence = document.createElement("select");
+            evidence.dataset.claimSource = String(claim.sentence_index);
+            const none = document.createElement("option"); none.value = ""; none.textContent = "연결할 출처 선택";
+            evidence.appendChild(none);
+            sources.forEach((item, id) => {
+              const option = document.createElement("option");
+              option.value = id;
+              option.textContent = String(item.source_name || item.title || id);
+              if ((claim.evidence_sources || []).some(existing => existing.source_id === id)) option.selected = true;
+              evidence.appendChild(option);
+            });
+            const note = document.createElement("input");
+            note.type = "text"; note.maxLength = 1000; note.placeholder = "검수 메모 (선택)";
+            note.dataset.claimNote = String(claim.sentence_index);
+            controls.append(decision, evidence, note);
+            row.appendChild(controls);
+          } else {
+            const reviewer = document.createElement("span");
+            reviewer.textContent = "검수자: " + String(claim.reviewer || "미기록") +
+              (claim.reviewed_at ? " · " + String(claim.reviewed_at) : "");
+            row.appendChild(reviewer);
+          }
+          panel.appendChild(row);
         });
+        if (reviewable && (factuality.claims || []).length) {
+          const reviewer = document.createElement("input");
+          reviewer.id = "factuality-reviewer";
+          reviewer.type = "text"; reviewer.maxLength = 200;
+          reviewer.placeholder = "검수자 이름";
+          reviewer.value = String((factuality.claims.find(item => item.reviewer) || {}).reviewer || "");
+          panel.appendChild(reviewer);
+          const save = document.createElement("button");
+          save.type = "button"; save.className = "btn-blue";
+          save.textContent = "문장별 사실성 검수 저장";
+          save.addEventListener("click", saveFactualityReview);
+          panel.appendChild(save);
+        }
         if (!factuality.factuality_verified) {
           const reminder = document.createElement("span");
           reminder.textContent = "자동 분석은 사실을 확정하지 않습니다. 원문과 각 문장을 사람이 대조한 뒤 승인해 주세요.";
@@ -943,6 +998,39 @@ function initNexusShell(){const old=document.querySelector("body > main");if(!ol
         }
       }
     }
+    async function saveFactualityReview() {
+      if (!activeJobId) return;
+      const panel = document.getElementById("review-qa-panel");
+      const reviewer = (document.getElementById("factuality-reviewer") || {}).value || "";
+      const decisions = [];
+      panel.querySelectorAll("[data-claim-decision]").forEach(select => {
+        const index = Number(select.dataset.claimDecision);
+        const source = panel.querySelector('[data-claim-source="' + index + '"]');
+        const note = panel.querySelector('[data-claim-note="' + index + '"]');
+        decisions.push({
+          sentence_index: index,
+          decision: select.value,
+          source_ids: source && source.value ? [source.value] : [],
+          note: note ? note.value : ""
+        });
+      });
+      if (!reviewer.trim()) { alert("검수자 이름을 입력해 주세요."); return; }
+      if (!decisions.length) { alert("검수할 문장이 없습니다."); return; }
+      try {
+        const response = await fetch("/api/review/" + activeJobId + "/factuality", {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reviewer: reviewer.trim(), decisions })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || "사실성 검수 저장에 실패했습니다.");
+        alert("문장별 사실성 검수 결과를 저장했습니다. 검증 완료 " +
+          Number(result.factuality_review.verified_claim_count || 0) + " / " +
+          Number(result.factuality_review.claim_count || 0));
+        await loadOverview();
+      } catch (error) { alert(error.message || "사실성 검수 저장에 실패했습니다."); }
+    }
+
     function selectJob(id) {
       activeJobId = id; const jb = allJobs.find(x => x.id === id); if (!jb) return;
       renderReviewQa(jb);
