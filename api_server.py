@@ -1158,6 +1158,16 @@ def approve_job(job_id: int):
         raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
     if jb["stage"] != "최종컨펌 대기":
         raise HTTPException(status_code=409, detail="이미 처리됐거나 업로드 상태 확인이 필요한 작업입니다.")
+    try:
+        existing_qa = json.loads(jb["qa_json"] or "{}")
+    except (TypeError, ValueError):
+        existing_qa = {}
+    factuality = existing_qa.get("factuality_review") or {}
+    if factuality.get("claim_count", 0) and not factuality.get("factuality_verified"):
+        raise HTTPException(
+            status_code=409,
+            detail="대본의 모든 사실성 claim에 출처를 연결하고 검수자가 검증 완료 처리해야 비공개 업로드를 승인할 수 있습니다.",
+        )
     output_root = os.path.realpath("output")
     video_path = os.path.realpath(jb["video_path"])
     try:
