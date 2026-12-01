@@ -54,7 +54,8 @@ class AuditLogTests(unittest.TestCase):
             INSERT INTO source_health VALUES ('Google News KR', 'KR', '2026-11-26T12:00:00',
                 '2026-11-26T12:00:00', 'success', 8, 0, NULL);
             INSERT INTO source_health VALUES ('BBC News', 'GB', '2026-11-26T12:00:00',
-                NULL, 'failed', 0, 2, 'timeout');
+                NULL, 'failed', 0, 2,
+                'request failed Authorization: Bearer source-health-secret and access_token=url-secret');
             CREATE TABLE radar_scans (
                 id INTEGER PRIMARY KEY, period_type TEXT, started_at TEXT, completed_at TEXT,
                 status TEXT, item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER
@@ -74,6 +75,10 @@ class AuditLogTests(unittest.TestCase):
         self.assertEqual(metrics["latest_event"]["event_type"], "scheduler.completed")
         self.assertEqual(metrics["source_health_summary"], {"success": 1, "failed": 1})
         self.assertEqual(len(metrics["sources"]), 2)
+        failed_source = next(item for item in metrics["sources"] if item["source_name"] == "BBC News")
+        self.assertNotIn("source-health-secret", failed_source["last_error"])
+        self.assertNotIn("url-secret", failed_source["last_error"])
+        self.assertIn("Bearer [REDACTED]", failed_source["last_error"])
         self.assertEqual(metrics["radar_scans"]["daily"]["status"], "partial")
         self.assertEqual(metrics["radar_scans"]["weekly"]["item_count"], 30)
         self.assertEqual(metrics["oldest_pending_queue_created_at"], "2026-11-26T10:00:00")
