@@ -13,6 +13,8 @@ user_a="a12b4c60-3f7a-4c8b-9d2e-6f0a1b2c3d40"
 user_b="b23c5d71-4a8b-4d9c-8e3f-7a1b2c3d4e50"
 tmpdir="$(mktemp -d)"
 
+trap 'status=$?; echo "test_job_platform_variants.sh failed at line ${LINENO}: ${BASH_COMMAND}" >&2; exit "$status"' ERR
+
 cleanup() {
   "${psql_base[@]}" --command "DELETE FROM auth.users WHERE id IN ('$user_a', '$user_b');" >/dev/null 2>&1 || true
   rm -rf "$tmpdir"
