@@ -104,7 +104,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertGreaterEqual(load.count(guard), 2)
 
     def test_rejected_jobs_offer_revision_without_reopening_approval(self):
-        self.assertIn("const rejected=jobs.filter(j=>j.approval_status==='rejected'&&j.stage==='rejected')", self.html)
+        self.assertIn("const rejected=jobs.filter(j=>j.approval_status==='rejected'&&j.stage==='cancelled')", self.html)
         self.assertIn("data-revision-topic=", self.html)
         self.assertIn("data-revision-title=", self.html)
         self.assertIn("data-revision-script=", self.html)
