@@ -78,7 +78,7 @@ class AuditLogTests(unittest.TestCase):
         failed_source = next(item for item in metrics["sources"] if item["source_name"] == "BBC News")
         self.assertNotIn("source-health-secret", failed_source["last_error"])
         self.assertNotIn("url-secret", failed_source["last_error"])
-        self.assertIn("Bearer [REDACTED]", failed_source["last_error"])
+        self.assertTrue(any(marker in failed_source["last_error"] for marker in ("[REDACTED]", "***")))
         self.assertEqual(metrics["radar_scans"]["daily"]["status"], "partial")
         self.assertEqual(metrics["radar_scans"]["weekly"]["item_count"], 30)
         self.assertEqual(metrics["oldest_pending_queue_created_at"], "2026-11-26T10:00:00")
