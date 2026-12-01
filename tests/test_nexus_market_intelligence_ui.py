@@ -1,0 +1,39 @@
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class NexusMarketIntelligenceUiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+
+    def test_country_market_panels_and_filters_are_present(self):
+        for region in ("KR", "US", "JP", "GB"):
+            self.assertIn('data-market-region="' + region + '"', self.html)
+            self.assertIn('value="' + region + '"', self.html)
+        self.assertIn("function renderMarketIntelligence()", self.html)
+        self.assertIn("source_count", self.html)
+        self.assertIn("signal_count", self.html)
+
+    def test_market_rank_is_not_misrepresented_as_cross_source_viral_rank(self):
+        self.assertIn("ranking_basis", self.html) if "ranking_basis" in self.html else self.assertIn("출처 내 순위", self.html)
+        self.assertIn("국가 간 종합 순위 아님", self.html)
+        self.assertIn("성장률 데이터 없음", self.html)
+
+    def test_selected_signal_moves_to_studio_and_is_submitted_with_script(self):
+        self.assertIn("data-start-trend=", self.html)
+        self.assertIn("go('studio')", self.html)
+        self.assertIn('id="studio-script"', self.html)
+        self.assertIn('id="studio-scenes"', self.html)
+        self.assertIn("const payload={channel_id,topic,title,script,platform_ids,platform_locales}", self.html)
+
+    def test_unimplemented_voice_and_caption_features_are_explicitly_disabled(self):
+        self.assertIn('id="studio-voice" disabled', self.html)
+        self.assertIn('id="studio-caption" disabled', self.html)
+
+
+if __name__ == "__main__":
+    unittest.main()
