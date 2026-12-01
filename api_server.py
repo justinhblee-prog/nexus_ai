@@ -1158,8 +1158,10 @@ def hosted_workspace_overview(workspace_id: str, request: Request):
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
-def hosted_workspace_trends(workspace_id: str, request: Request):
-    """Read shared public trend signals from Supabase after tenant membership verification."""
+def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
+    """Read shared public trend signals and market aggregates after membership verification."""
+    if period not in ("daily", "weekly"):
+        raise HTTPException(status_code=422, detail="period must be daily or weekly")
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
@@ -1171,7 +1173,7 @@ def hosted_workspace_trends(workspace_id: str, request: Request):
         }) or []
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        return read_shared_trends(client, limit=30)
+        return read_shared_trends(client, limit=100, period_type=period)
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
