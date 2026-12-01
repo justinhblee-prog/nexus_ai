@@ -60,9 +60,11 @@ class HostedUploadWorkerTests(unittest.TestCase):
         class StopAfterOneHeartbeat:
             def __init__(self):
                 self.waits = 0
+                self.wait_seconds = []
 
             def wait(self, seconds):
                 self.waits += 1
+                self.wait_seconds.append(seconds)
                 return self.waits > 1
 
         admin = Mock()
@@ -73,6 +75,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
         _heartbeat_loop(admin, JOB["job_id"], JOB["lease_token"], stop, lost, 6)
 
         self.assertEqual(stop.waits, 2)
+        self.assertEqual(stop.wait_seconds, [2, 2])
         admin.heartbeat_shorts_upload_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 6)
         self.assertFalse(lost.is_set())
 
@@ -80,6 +83,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
         short_admin.heartbeat_shorts_upload_job.return_value = True
         short_stop = StopAfterOneHeartbeat()
         _heartbeat_loop(short_admin, JOB["job_id"], JOB["lease_token"], short_stop, lost.__class__(), 1)
+        self.assertEqual(short_stop.wait_seconds, [1, 1])
         short_admin.heartbeat_shorts_upload_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 1)
 
     def test_approved_job_uploads_private_to_exactly_connected_channel(self):
