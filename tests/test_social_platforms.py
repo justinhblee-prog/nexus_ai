@@ -53,7 +53,7 @@ class SocialPlatformCatalogTests(unittest.TestCase):
         self.assertEqual(providers["youtube"]["publish_status"], "private_upload_supported")
         self.assertTrue(providers["tiktok"]["connectable"])
         self.assertFalse(providers["tiktok"]["publish_adapter_ready"])
-        self.assertEqual(providers["tiktok"]["publish_status"], "creator_inbox_video_upload_scope_and_worker_integration_required")
+        self.assertEqual(providers["tiktok"]["publish_status"], "creator_inbox_video_upload_provider_approval_required")
         for platform_id in ("instagram", "facebook", "linkedin"):
             self.assertFalse(providers[platform_id]["publish_adapter_ready"])
 

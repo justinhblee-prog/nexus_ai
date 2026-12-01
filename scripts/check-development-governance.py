@@ -125,6 +125,7 @@ def main() -> None:
         "feat/nexus-user-onboarding-web-oauth-20261127",
         # Explicit stack base for NEXUS delivery feature PRs; never allow main writes.
         "feat/nexus-job-event-progress-20261201",
+        "integration/nexus-parallel-stack-reconcile-20261202",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")

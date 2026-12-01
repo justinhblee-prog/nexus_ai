@@ -89,6 +89,73 @@ class HostedReviewApiTests(unittest.TestCase):
         })
         client.update.assert_not_called()
 
+    def revision_request(self):
+        return self.request()
+
+    def test_rejected_job_revision_creates_a_new_qa_cycle_with_idempotency(self):
+        client = Mock()
+        created = {
+            "job": {"job_id": str(UUID("44444444-4444-4444-8444-444444444444")), "stage": "queued"},
+            "revision_of_job_id": str(JOB_ID),
+            "idempotent_replay": False,
+        }
+        client.rpc.return_value = created
+        req = self.api.HostedJobRevisionReq(
+            idempotency_key="revision-request-0001",
+            topic="Revised topic",
+            title="Revised title",
+            script="Revised script",
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member"
+        ):
+            result = self.api.hosted_create_job_revision(
+                "wsp_11111111-1111-4111-8111-111111111111", JOB_ID, req, self.revision_request()
+            )
+        self.assertEqual(result, created)
+        client.rpc.assert_called_once_with("create_hosted_shorts_job_revision", {
+            "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+            "p_parent_job_id": str(JOB_ID),
+            "p_idempotency_key": "revision-request-0001",
+            "p_topic": "Revised topic",
+            "p_title": "Revised title",
+            "p_script": "Revised script",
+            "p_platform_ids": None,
+            "p_platform_locales": {},
+        })
+
+    def test_revision_refuses_non_rejected_jobs(self):
+        client = Mock()
+        client.rpc.return_value = {"error": "not_revisable"}
+        req = self.api.HostedJobRevisionReq(
+            idempotency_key="revision-request-0002",
+            topic="Revised topic",
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member"
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_job_revision(
+                    "wsp_11111111-1111-4111-8111-111111111111", JOB_ID, req, self.revision_request()
+                )
+        self.assertEqual(raised.exception.status_code, 409)
+
+    def test_revision_idempotency_conflict_is_reported_as_conflict(self):
+        client = Mock()
+        client.rpc.return_value = {"error": "revision_idempotency_conflict"}
+        req = self.api.HostedJobRevisionReq(
+            idempotency_key="revision-request-0003",
+            topic="Revised topic",
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member"
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_job_revision(
+                    "wsp_11111111-1111-4111-8111-111111111111", JOB_ID, req, self.revision_request()
+                )
+        self.assertEqual(raised.exception.status_code, 409)
+
     def test_non_admin_is_denied_by_database_rpc(self):
         from supabase_rest import SupabaseRestError
         client = Mock()

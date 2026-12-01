@@ -7,6 +7,7 @@ on:
       - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"
       - "feat/nexus-job-event-progress-20261201"
+      - "integration/nexus-parallel-stack-reconcile-20261202"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
@@ -91,3 +92,40 @@ jobs:
             --workdir /app \
             nexus-studio-ci \
             python -m unittest discover -s integration_tests -p "test_*_integration.py" -v
+
+  windows-backup-restore:
+    name: Windows encrypted backup and isolated restore
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install backup crypto dependency
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --upgrade pip
+          python -m pip install "cryptography>=44.0.0"
+          if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed" }
+
+      - name: Run Windows backup, verification, and restore regression suite
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m unittest discover -s tests -p "test_nexus_backup.py" -v
+          if ($LASTEXITCODE -ne 0) { throw "Windows backup/restore regression suite failed" }
+
+      - name: Confirm Windows ACL inspection command is available
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $icacls = Get-Command icacls.exe -ErrorAction Stop
+          & $icacls.Source "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE -ne 0) { throw "Windows ACL inspection failed" }
+          "Windows ACL inspection command completed." | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append

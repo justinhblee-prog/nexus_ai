@@ -111,10 +111,34 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn('an.views', render)
         self.assertIn('an.watch_minutes', render)
         self.assertIn("['구독자 수',fmt(an.subscriber_count)]", render)
-        self.assertIn("['구독자 순증',fmt((Number(an.subscribers_gained)||0)-(Number(an.subscribers_lost)||0))]", render)
+        self.assertIn('const netSubscribers=an.subscribers_gained!=null&&an.subscribers_lost!=null?', render)
+        self.assertIn("['구독자 순증',fmt(netSubscribers)]", render)
+        self.assertIn("const fmt=v=>v==null?'—':Number(v).toLocaleString('ko-KR'", render)
         self.assertEqual(render.count("['구독자 수',fmt(an.subscriber_count)]"), 1)
         self.assertIn('analytics-status', render)
         self.assertIn('analytics-channels', render)
+
+    def test_discovery_scan_preserves_a_real_zero_item_count(self):
+        start = self.workspace.index('function renderTrends(){')
+        end = self.workspace.index('\nfunction localDateTimeValue', start)
+        render = self.workspace[start:end]
+        self.assertIn('scan.item_count??items.length', render)
+        self.assertIn('scan.completed_at||scan.updated_at', render)
+        self.assertNotIn('scan.item_count||items.length', render)
+
+    def test_cached_analytics_preserves_uncollected_metrics_as_null(self):
+        start = self.api.index('def hosted_workspace_analytics(')
+        end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
+        route = self.api[start:end]
+        self.assertIn('cached_metric_values[key].append(metric.get(key))', route)
+        self.assertIn('all(value is not None for value in values)', route)
+        self.assertIn('sum(float(value) for value in values)', route)
+        self.assertNotIn('float(metric.get(key) or 0)', route)
+        self.assertIn('else None', route)
+        self.assertIn('cached_subscribers and all(value is not None for value in cached_subscribers)', route)
+        self.assertIn('if cached_duration_complete and cached_views_for_duration > 0', route)
+        self.assertIn('engagement = None', route)
+        self.assertIn('and cached_totals["views"] > 0', route)
 
     def test_invalid_google_refresh_grant_is_reported_as_reauthorization_required(self):
         start = self.api.index('def hosted_workspace_analytics(')

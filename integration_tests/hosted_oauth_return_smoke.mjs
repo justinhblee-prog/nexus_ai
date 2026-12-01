@@ -58,6 +58,7 @@ const pageErrors = [];
 const apiCalls = [];
 const apiRequests = [];
 let failTopicQueue = false;
+let topicQueueItems = [];
 let analyticsRefreshCalls = 0;
 let failAnalytics = false;
 let failSocialConnections = false;
@@ -180,9 +181,11 @@ try {
     }
     if (path.endsWith("/topic-queue") && request.method() === "POST") {
       createdTopicCalls += 1;
-      return json({ item: { topic_id: "88888888-8888-4888-8888-888888888888", topic: request.postDataJSON().topic } });
+      const item = { topic_id: "88888888-8888-4888-8888-888888888888", topic: request.postDataJSON().topic };
+      topicQueueItems.push(item);
+      return json({ item });
     }
-    if (path.endsWith("/topic-queue")) return json({ items: [] });
+    if (path.endsWith("/topic-queue")) return json({ items: topicQueueItems });
     if (path.endsWith("/analytics")) {
       if (url.searchParams.get("refresh") === "true") {
         analyticsRefreshCalls += 1;
@@ -341,8 +344,8 @@ try {
     throw new Error("The dashboard did not remain available when the optional topic queue failed");
   }
   await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("주제 큐 조회 실패"));
-  if (!(await page.locator("#topic-list").innerText()).includes("불러오지 못했습니다")) {
-    throw new Error("A failed topic queue was incorrectly presented as an empty queue");
+  if (!(await page.locator("#topic-list").innerText()).includes("NEXUS saved topic smoke")) {
+    throw new Error("A failed topic queue did not preserve the last successful topic snapshot");
   }
   failTopicQueue = false;
   reviewFixturesEnabled = false;
@@ -535,7 +538,10 @@ try {
   }
   failAnalytics = true;
   await page.locator("#refresh-analytics").click();
-  await page.waitForFunction(() => document.querySelector("#analytics-status")?.textContent.includes("analytics unavailable"));
+  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("analytics unavailable"));
+  if (!(await page.locator("#analytics-status").innerText()).includes("Mocked Analytics is not connected.")) {
+    throw new Error("A failed Analytics refresh overwrote the last successful snapshot");
+  }
   if (await page.locator("#refresh-analytics").isDisabled()) {
     throw new Error("The Analytics refresh control remained disabled after a failed request");
   }
