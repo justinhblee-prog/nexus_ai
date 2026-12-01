@@ -26,6 +26,16 @@ from audit_log import safe_record_event as record_event, list_events, get_ops_me
 from video_qa import validate_video
 from script_templates import split_manual_script
 from review_workflow import claim_upload, upload_result_stage
+from platform_delivery_store import (
+    DeliverySessionConflict,
+    create_delivery_session,
+    count_delivery_sessions_by_state,
+    get_delivery_session,
+    initialize_delivery_session_schema,
+    list_delivery_sessions,
+    update_delivery_session,
+)
+from platform_delivery_state import advance_delivery_session, new_delivery_session
 from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from hosted_trend_store import read_shared_trends
@@ -3072,6 +3082,7 @@ def init_app_db():
     if "privacy_status" not in pipeline_columns:
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN privacy_status TEXT")
     db.executescript("INSERT OR IGNORE INTO channels (name, platform, yt_id, persona) VALUES\n        ('Brain Glitch', 'YouTube', '', '심리 전문가 톤'),\n        ('Silent Signals', 'YouTube', '', '인간관계 전문가 톤'),\n        ('Unseen Truth', 'YouTube', '', '팩트체크 전문가 톤'),\n        ('Dark Files Global', 'YouTube', '', '미스터리 다큐 톤'),\n        ('99% Missed', 'YouTube', '', '생활 정보 전문가 톤'),\n        ('Money Glitch', 'YouTube', '', '경제 분석가 톤'),\n        ('Secret Vault 24', 'YouTube', '', '자산·습관 전문가 톤'),\n        ('Future Leak', 'YouTube', '', 'AI·기술 분석가 톤'),\n        ('30Sec Shift', 'YouTube', '', '건강 정보 전문가 톤'),\n        ('Why Nobody Tells', 'YouTube', '', '지식 큐레이터 톤');")
+    initialize_delivery_session_schema(db)
     db.commit()
     db.close()
 
@@ -3647,6 +3658,11 @@ def startup_event():
         logger.warning("Hosted auth is enabled; local SQLite initialization, queue workers, and radar scheduler are disabled.")
         return
     init_app_db()
+    recovery = reconcile_pending_delivery_sessions()
+    logger.info(
+        "Delivery-session startup reconciliation checked=%s invalidated=%s",
+        recovery["checked"], recovery["invalidated"],
+    )
     radar_db = trend_radar.init_radar_db()
     radar_db.close()
     threading.Thread(
@@ -3682,6 +3698,11 @@ class UpdateJobReq(BaseModel):
 
 class RejectReq(BaseModel):
     note: str = ""
+
+class DeliverySessionCreateReq(BaseModel):
+    job_id: int = Field(gt=0)
+    platform: str = Field(min_length=1, max_length=64)
+    destination_id: str = Field(min_length=1, max_length=256)
 
 @app.get("/")
 def serve_home():
@@ -3947,6 +3968,178 @@ def _upload_result_metadata(ok: bool, message: str):
     if message.startswith("UPLOAD_RESULT_UNCERTAIN:"):
         return None, "unknown"
     return None, None
+
+
+
+def _sha256_file(path: str) -> str | None:
+    digest = hashlib.sha256()
+    try:
+        with open(path, "rb") as media:
+            for chunk in iter(lambda: media.read(1024 * 1024), b""):
+                digest.update(chunk)
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
+def reconcile_pending_delivery_sessions():
+    """Invalidate local plans when their job or immutable media no longer exists."""
+    db = get_db()
+    checked = 0
+    invalidated = 0
+    try:
+        output_root = os.path.realpath("output")
+        cursor = None
+        while True:
+            page = list_delivery_sessions(db, state="planned", limit=100, cursor=cursor)
+            for session in page["items"]:
+                checked += 1
+                try:
+                    job_id = int(session["job_id"])
+                except (TypeError, ValueError):
+                    job_id = -1
+                job = db.execute(
+                    "SELECT video_path FROM pipeline_jobs WHERE id=?", (job_id,)
+                ).fetchone() if job_id > 0 else None
+                media_path = os.path.realpath(job["video_path"]) if job else ""
+                try:
+                    inside_output = bool(media_path) and os.path.commonpath(
+                        [output_root, media_path]
+                    ) == output_root
+                except ValueError:
+                    inside_output = False
+                actual_sha256 = (
+                    _sha256_file(media_path)
+                    if inside_output and os.path.isfile(media_path) else None
+                )
+                if actual_sha256 and hmac.compare_digest(session["media_sha256"], actual_sha256):
+                    continue
+                failed = advance_delivery_session(
+                    session, "failed",
+                    evidence="startup_reconciliation_job_or_media_missing_or_changed",
+                    error_code="media_missing_or_changed",
+                )
+                update_delivery_session(db, failed, expected_state="planned")
+                invalidated += 1
+                record_event(
+                    "delivery.plan_invalidated", entity_type="pipeline_job",
+                    entity_id=job_id if job_id > 0 else None,
+                    payload={"reason": "media_missing_or_changed"},
+                )
+            cursor = page["next_cursor"]
+            if not cursor:
+                break
+        return {"checked": checked, "invalidated": invalidated}
+    finally:
+        db.close()
+
+
+@app.post("/api/delivery-sessions")
+def create_platform_delivery_session(req: DeliverySessionCreateReq):
+    """Create an immutable local delivery plan; never contact a provider."""
+    allowed_platforms = {
+        "YouTube Shorts", "TikTok", "Instagram Reels", "Facebook Reels", "LinkedIn"
+    }
+    platform = (req.platform or "").strip()
+    destination_id = (req.destination_id or "").strip()
+    if platform not in allowed_platforms or not destination_id:
+        raise HTTPException(status_code=400, detail="지원하지 않는 플랫폼 또는 목적지 식별자입니다.")
+    db = get_db()
+    try:
+        job = db.execute(
+            "SELECT id, stage, video_path FROM pipeline_jobs WHERE id=?", (req.job_id,)
+        ).fetchone()
+        if not job:
+            raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+        if job["stage"] != "최종컨펌 대기":
+            raise HTTPException(status_code=409, detail="최종 검수 대기 상태의 작업만 전달 계획을 만들 수 있습니다.")
+        output_root = os.path.realpath("output")
+        media_path = os.path.realpath(job["video_path"] or "")
+        try:
+            inside_output = os.path.commonpath([output_root, media_path]) == output_root
+        except ValueError:
+            inside_output = False
+        if not inside_output or not os.path.isfile(media_path):
+            raise HTTPException(status_code=400, detail="output 폴더 안의 실제 영상 파일만 계획할 수 있습니다.")
+        media_sha256 = _sha256_file(media_path)
+        if not media_sha256:
+            raise HTTPException(status_code=409, detail="영상 파일 지문을 계산할 수 없어 전달 계획을 차단했습니다.")
+        session = new_delivery_session(
+            job_id=str(req.job_id), platform=platform,
+            destination_id=destination_id, media_sha256=media_sha256,
+        )
+        try:
+            stored = create_delivery_session(db, session)
+        except DeliverySessionConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        record_event(
+            "delivery.plan_created", entity_type="pipeline_job", entity_id=req.job_id,
+            payload={"platform": platform, "state": stored["state"]},
+        )
+        return {
+            "ok": True, "session": stored,
+            "network_request_performed": False,
+            "upload_authorized": False, "publish_authorized": False,
+        }
+    finally:
+        db.close()
+
+
+@app.get("/api/delivery-sessions")
+def list_platform_delivery_sessions(
+    state: str | None = None, limit: int = 50, cursor: str | None = None
+):
+    """Return one bounded, authenticated keyset-paginated page of local plans."""
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=400, detail="limit은 1~100 범위여야 합니다.")
+    db = get_db()
+    try:
+        try:
+            page = list_delivery_sessions(db, state=state, limit=limit, cursor=cursor)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400, detail="유효하지 않은 전달 세션 필터 또는 커서입니다."
+            ) from exc
+        return {
+            "items": page["items"], "count": len(page["items"]),
+            "state_filter": state, "limit": limit,
+            "next_cursor": page["next_cursor"],
+            "network_request_performed": False,
+            "upload_authorized": False, "publish_authorized": False,
+        }
+    finally:
+        db.close()
+
+
+@app.get("/api/delivery-sessions/summary")
+def summarize_platform_delivery_sessions():
+    """Return read-only aggregate counts for every local delivery state."""
+    db = get_db()
+    try:
+        counts = count_delivery_sessions_by_state(db)
+        return {
+            "counts_by_state": counts, "total": sum(counts.values()),
+            "network_request_performed": False,
+            "upload_authorized": False, "publish_authorized": False,
+        }
+    finally:
+        db.close()
+
+
+@app.get("/api/delivery-sessions/{idempotency_key}")
+def read_platform_delivery_session(idempotency_key: str):
+    if len(idempotency_key) != 64 or any(
+        char not in "0123456789abcdef" for char in idempotency_key.lower()
+    ):
+        raise HTTPException(status_code=400, detail="유효하지 않은 전달 세션 키입니다.")
+    db = get_db()
+    try:
+        session = get_delivery_session(db, idempotency_key)
+        if session is None:
+            raise HTTPException(status_code=404, detail="전달 세션을 찾을 수 없습니다.")
+        return {"session": session}
+    finally:
+        db.close()
 
 
 @app.post("/api/approve/{job_id}")
