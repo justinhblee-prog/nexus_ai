@@ -161,6 +161,32 @@ class ApiReviewGuardTests(unittest.TestCase):
             db.close()
         self.assertEqual(json.loads(saved["qa_json"]), qa)
 
+    def test_private_upload_is_blocked_until_every_factual_claim_is_verified(self):
+        source = {
+            "source_id": "pending-source",
+            "title": "Source headline",
+            "url": "https://example.test/source",
+            "retrieved_at": "2026-12-01T09:00:00Z",
+            "excerpt": "A detailed source excerpt for the human reviewer to compare against claims.",
+        }
+        ledger = self.api.build_claim_evidence_ledger(["A claim still awaiting human review."], sources=[source])
+        db = self.api.get_db()
+        try:
+            db.execute(
+                "UPDATE pipeline_jobs SET qa_json=? WHERE id=1",
+                (json.dumps({"factuality_review": ledger}),),
+            )
+            db.commit()
+        finally:
+            db.close()
+        with patch.object(self.api.yt_uploader, "upload_to_youtube", create=True) as upload:
+            with self.assertRaises(HTTPException) as caught:
+                self.api.approve_job(1)
+        self.assertEqual(caught.exception.status_code, 409)
+        self.assertIn("모든 사실성 claim", caught.exception.detail)
+        upload.assert_not_called()
+        self.assertEqual(self._stage(1), "최종컨펌 대기")
+
     def test_final_upload_qa_refresh_preserves_source_and_factuality_review_evidence(self):
         os.makedirs("output", exist_ok=True)
         video_path = os.path.join("output", "source-review.mp4")
@@ -174,7 +200,15 @@ class ApiReviewGuardTests(unittest.TestCase):
             "retrieved_at": "2026-12-01T12:00:00Z",
             "excerpt": "An official source excerpt retained for human factuality review.",
         }
-        factuality = self.api.build_claim_evidence_ledger(["A claim awaiting human review."], sources=[source])
+        factuality = self.api.build_claim_evidence_ledger(
+            ["A claim awaiting human review."], sources=[source],
+            source_ids_by_claim={"1": ["source-review-1"]},
+            reviewer_decisions={"1": {
+                "decision": "verified", "reviewer": "Editor One",
+                "reviewed_at": "2026-12-01T09:00:00+09:00",
+                "note": "Compared against the source excerpt.",
+            }},
+        )
         prior_qa = {"ok": True, "factuality_review": factuality, "source_context": source}
         db = self.api.get_db()
         try:
