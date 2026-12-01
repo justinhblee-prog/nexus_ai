@@ -123,10 +123,14 @@ class HostedWorkerTests(unittest.TestCase):
         finally:
             if os.path.exists(path):
                 os.remove(path)
-        admin.create_job_event.assert_called_once_with(
-            JOB["workspace_id"], JOB["job_id"], "render.qa_passed",
-            {"qa_status": "passed", "qa_passed_count": 3, "qa_failed_count": 0, "qa_error_codes": []},
+        self.assertEqual(
+            [call.args[2] for call in admin.create_job_event.call_args_list],
+            ["render.started", "render.phase", "render.phase", "render.qa_passed", "render.phase"],
         )
+        self.assertEqual(admin.create_job_event.call_args_list[3].args[3], {
+            "qa_status": "passed", "qa_passed_count": 3,
+            "qa_failed_count": 0, "qa_error_codes": [],
+        })
         admin.finish_shorts_job.assert_called_once()
 
     def test_failed_qa_records_safe_error_codes_and_never_uploads(self):
@@ -145,11 +149,14 @@ class HostedWorkerTests(unittest.TestCase):
         finally:
             if os.path.exists(path):
                 os.remove(path)
-        admin.create_job_event.assert_called_once_with(
-            JOB["workspace_id"], JOB["job_id"], "render.qa_failed",
-            {"qa_status": "failed", "qa_passed_count": 0, "qa_failed_count": 2,
-             "qa_error_codes": ["h264_video", "audio_stream_missing"]},
+        self.assertEqual(
+            [call.args[2] for call in admin.create_job_event.call_args_list],
+            ["render.started", "render.phase", "render.phase", "render.qa_failed"],
         )
+        self.assertEqual(admin.create_job_event.call_args_list[-1].args[3], {
+            "qa_status": "failed", "qa_passed_count": 0, "qa_failed_count": 2,
+            "qa_error_codes": ["h264_video", "audio_stream_missing"],
+        })
         admin.upload_storage_object.assert_not_called()
 
     def test_qa_event_persistence_failure_does_not_fail_a_valid_render(self):
