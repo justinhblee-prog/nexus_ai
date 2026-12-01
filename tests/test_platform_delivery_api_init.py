@@ -193,6 +193,13 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                             job_id=1, platform="YouTube Shorts", destination_id="queue-channel"
                         )
                     )
+                    summary = api_server.summarize_platform_delivery_sessions()
+                    self.assertEqual(summary["total"], 1)
+                    self.assertEqual(summary["counts_by_state"]["planned"], 1)
+                    self.assertEqual(summary["counts_by_state"]["published"], 0)
+                    self.assertFalse(summary["network_request_performed"])
+                    self.assertFalse(summary["upload_authorized"])
+                    self.assertFalse(summary["publish_authorized"])
                     response = api_server.list_platform_delivery_sessions(state="planned", limit=10)
                     self.assertEqual(response["count"], 1)
                     self.assertEqual(response["items"][0]["state"], "planned")
