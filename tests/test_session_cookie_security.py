@@ -1,5 +1,6 @@
 import importlib
 import os
+import sqlite3
 import sys
 import types
 import unittest
@@ -57,6 +58,25 @@ class SessionCookieSecurityTests(unittest.TestCase):
     def test_authentication_can_only_be_disabled_explicitly(self):
         with patch.dict(os.environ, {"NEXUS_AUTH_ENABLED": "false"}, clear=True):
             self.assertFalse(self.api.auth_is_required())
+
+    def test_revocation_database_connection_failure_fails_closed(self):
+        cookie = self.api.create_session_cookie(now=1000)
+        with patch.object(self.api, "get_db", side_effect=sqlite3.OperationalError("database unavailable")):
+            self.assertFalse(self.api.verify_session_cookie(cookie))
+
+    def test_logout_reports_unavailable_when_revocation_database_cannot_connect(self):
+        cookie = self.api.create_session_cookie(now=1000)
+        request = Request({
+            "type": "http", "http_version": "1.1", "method": "POST",
+            "scheme": "http", "path": "/api/session/logout",
+            "raw_path": b"/api/session/logout", "query_string": b"",
+            "headers": [(b"cookie", f"nexus_session={cookie}".encode("ascii"))],
+            "server": ("nexus.local", 80), "client": ("127.0.0.1", 12345),
+        })
+        with patch.object(self.api, "get_db", side_effect=sqlite3.OperationalError("database unavailable")):
+            with self.assertRaises(self.api.HTTPException) as raised:
+                self.api.session_logout(request)
+        self.assertEqual(raised.exception.status_code, 503)
 
     def test_logout_revokes_cookie_and_clears_browser_cookie(self):
         cookie = self.api.create_session_cookie(now=1000)

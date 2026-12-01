@@ -93,8 +93,11 @@ def verify_session_cookie(cookie: str | None, now: int | None = None) -> bool:
         return False
     expires, nonce = claims
     current = int(time.time() if now is None else now)
-    db = get_db()
+    db = None
     try:
+        # Include connection creation in the fail-closed boundary: SQLite can
+        # fail before a connection object is returned (e.g. disk/permission errors).
+        db = get_db()
         row = db.execute(
             "SELECT 1 FROM revoked_sessions WHERE nonce=? AND expires_at>?",
             (nonce, current),
@@ -104,7 +107,8 @@ def verify_session_cookie(cookie: str | None, now: int | None = None) -> bool:
         # Authentication fails closed if revocation state cannot be checked.
         return False
     finally:
-        db.close()
+        if db is not None:
+            db.close()
 
 # The compose file binds host ports to loopback; CORS is limited to local UI origins.
 LOCAL_UI_ORIGINS = {
