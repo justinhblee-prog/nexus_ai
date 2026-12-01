@@ -60,12 +60,12 @@ class SessionCookieSecurityTests(unittest.TestCase):
             self.assertFalse(self.api.auth_is_required())
 
     def test_revocation_database_connection_failure_fails_closed(self):
-        cookie = self.api.create_session_cookie(now=1000)
+        cookie = self.api.create_session_cookie()
         with patch.object(self.api, "get_db", side_effect=sqlite3.OperationalError("database unavailable")):
             self.assertFalse(self.api.verify_session_cookie(cookie))
 
     def test_logout_reports_unavailable_when_revocation_database_cannot_connect(self):
-        cookie = self.api.create_session_cookie(now=1000)
+        cookie = self.api.create_session_cookie()
         request = Request({
             "type": "http", "http_version": "1.1", "method": "POST",
             "scheme": "http", "path": "/api/session/logout",
@@ -79,7 +79,7 @@ class SessionCookieSecurityTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 503)
 
     def test_logout_revokes_cookie_and_clears_browser_cookie(self):
-        cookie = self.api.create_session_cookie(now=1000)
+        cookie = self.api.create_session_cookie()
         request = Request({
             "type": "http", "http_version": "1.1", "method": "POST",
             "scheme": "http", "path": "/api/session/logout",
