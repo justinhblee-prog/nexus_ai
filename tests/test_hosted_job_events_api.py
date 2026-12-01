@@ -137,6 +137,9 @@ class HostedJobEventsApiTests(unittest.TestCase):
     def test_workspace_renders_job_event_history_control_only_for_real_jobs(self):
         html = (Path(__file__).resolve().parents[1] / "workspace.html").read_text(encoding="utf-8")
         self.assertIn("data-job-events=", html)
+        self.assertIn("data-job-events-list", html)
+        self.assertIn("b.closest('.item-main')?.querySelector('[data-job-events-list]')", html)
+        self.assertNotIn('id="job-events-', html)
         self.assertIn("'/events?limit=50&offset=0'", html)
         self.assertIn("history=j.job_id?", html)
         self.assertIn("item.event_type", html)
