@@ -81,3 +81,13 @@ The endpoint `POST /api/upload-reconciliation/{job_id}` only records an operator
 After a human approval, the API revalidates the source video using a private immutable QA snapshot, copies the source into a private temporary upload snapshot while calculating SHA-256, and uploads only that snapshot when its fingerprint matches the QA evidence. This prevents a source-file replacement between the final fingerprint check and the provider reading the file. The temporary snapshot is removed after the provider call.
 
 If the provider call raises an exception or returns an unverified result, the job moves to `업로드 상태 확인 필요` and is not returned to the review-pending state. The provider may have accepted the request before a timeout or connection failure; retrying automatically could create a duplicate upload. An operator must reconcile the provider-side result before any further action. A confirmed private upload is the only successful YouTube upload state; unknown or public privacy status is never marked private.
+
+
+## Verified owner-host acceptance — 2026-11-30 (do not repeat)
+
+The following runs were already executed on the owner's Windows/NVIDIA machine before this runner was ported into the canonical PR #11 branch:
+
+- **Full content batch:** 13 original scripts + 17 platform adaptations; after fixing three initial failures (strict Ollama validation, sentence-ending normalization, bounded regeneration retries, and duplicate-script rechecks), the follow-up completed **30 successful / 0 failed** in **397.609 seconds** (~271.6 outputs/hour). Preserved report: `output\\content-batch-30\\content-batch-report.json`.
+- The full batch used local Ollama model `qwen2.5-coder:7b`, TTS, rendering, and ffprobe QA. It was invoked with `--allow-cloud-tts`; Edge TTS/gTTS transmit script text to external TTS services. No provider upload, human approval, or public post was performed.
+- **Separate synthetic FFmpeg/NVENC benchmark:** **30/30 synthetic clips passed** in **14.275 seconds** (~7,565.91 outputs/hour), selected encoder `h264_nvenc`. This is encoder-only and must not be represented as the full content-production rate.
+- These are completed owner-host acceptance runs. Do not request another run merely to re-confirm them. The code and tests are now included in the canonical PR #11 branch; CI is validating the port separately.
