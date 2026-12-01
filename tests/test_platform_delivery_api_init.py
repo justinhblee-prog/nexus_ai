@@ -175,8 +175,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     connection.execute("PRAGMA foreign_keys=ON")
                     return connection
 
-                with patch.object(api_server, "get_db", side_effect=connect_database), \\
-                     patch.object(api_server, "record_event"):
+                with patch.object(api_server, "get_db", side_effect=connect_database), patch.object(api_server, "record_event"):
                     api_server.init_app_db()
                     db = connect_database()
                     try:
