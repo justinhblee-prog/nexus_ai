@@ -253,11 +253,12 @@ This newest section supersedes the earlier 2026-12-01 reconciliation below. Hist
 - PR #12 also changes Supabase browser auth persistence from `localStorage` to `sessionStorage`. This is a meaningful session-lifetime/security behavior change, not an automatic bug fix; keep PR #11's current behavior until a deliberate product/security decision and end-to-end regression coverage justify changing it.
 - Decision: no PR #12 code was ported. Required follow-up is to implement and test a complete OAuth callback handoff (including missing-session return and valid workspace navigation) on the current PR #11 base, while explicitly deciding the intended browser session persistence policy.
 
-### PR #20 delivery-session track — scope and integration boundary confirmed
-- PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20) remains Draft / Open / Unmerged at HEAD `934d686c67f7ab95e2876a03769707136af69229`, based on `feat/nexus-nvenc-ci-20261130`; it is 428 commits ahead and 1,665 behind PR #11's branch (diverged).
-- PR #20 contains delivery-session implementation files absent from PR #11: `platform_delivery_state.py`, `platform_delivery_store.py`, `platform_delivery_preflight.py`, and associated tests. Its `api_server.py` contains delivery-session routes and integration, whereas PR #11's newer API server does not contain these identifiers. The shared `platform_metadata.py` file has the same blob SHA on both branches.
-- This confirms the earlier ledger statement that the local delivery-session API/store/queue-visibility feature is **not integrated**. It is not safe to cherry-pick the PR or replace the newer PR #11 API server with the older divergent version.
-- Decision: no PR #20 code was ported. If delivery-session management remains a required product feature, it needs a focused forward-port against PR #11's current API/auth/tenant model, with isolated store tests, tenant authorization, read-only preflight, UI visibility, and exact-head CI. Do not merge PR #20 as-is.
+### PR #20 delivery-session track — current source reconciliation
+- PR [#20](https://github.com/justinhblee-prog/nexus_ai/pull/20) remains Draft / Open / Unmerged on a divergent feature base. Current comparison against PR #11 shows 428 commits ahead and 1,733 behind; do not merge it wholesale or rewrite either branch.
+- The older statement that delivery-session files and API routes were absent from PR #11 is superseded. Current PR #11 source contains `platform_delivery_state.py`, `platform_delivery_store.py`, `platform_delivery_preflight.py`, API plan creation/read/list/summary endpoints, startup reconciliation of planned sessions against job and media SHA-256 integrity, and associated tests.
+- Current PR #11 source also contains MoviePy-bundled FFmpeg detection, NVENC/CPU selection and fallback, the 30-output harness/benchmark, subtitle layout, visual/media QA, and regression tests. The owner-verified Windows 30/30 run remains closed and was not repeated.
+- Exact PR #11 source-head CI at `bac53b9bf2320720a418149bafcca8ee768cc615` passed NEXUS UI/runtime `46642520678`, Shorts runtime `46642520768`, isolated Supabase `46642520774`, and Graphify Windows `46642520701`.
+- Decision: scoped ENG-001 functionality is VERIFIED in PR #11. Keep PR #20 Draft/Open/Unmerged; only reopen for a demonstrably new, non-duplicated feature or regression. No wholesale cherry-pick is needed.
 
 ### Current acceptance boundary
 - Local Windows/Docker/Ollama/NVENC and 30-output batch results, Google OAuth consent/refresh, and prior application test coverage remain verified as recorded below; do not ask the user to repeat them.
@@ -1131,7 +1132,17 @@ This entry supersedes older workflow-status statements above. The current PR hea
   - Isolated Supabase [46641725181](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46641725181) — empty-database migration replay, PKCE concurrency, two-user RLS, platform variant RPC/RLS, scheduled upload lifecycle/recovery, privileged ACL and DB lint SUCCESS.
   - Graphify Windows [46641725111](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46641725111) — graph build, integrity and privacy-exclusion checks SUCCESS.
 - `GOV-001` is now VERIFIED on the exact-head NEXUS UI/runtime workflow. TikTok capability wording was already integrated; no duplicate adapter/copy was added.
-- Existing verified integration findings remain: PR #12 UI and PR #17/#18 credential redaction are already present in PR #11; PR #16's older TikTok adapter and PR #21 Graphify are superseded. PR #20 remains a separate engine track requiring a careful forward-port review.
+- Existing verified integration findings remain: PR #12 UI and PR #17/#18 credential redaction are already present in PR #11; PR #16's older TikTok adapter and PR #21 Graphify are superseded. PR #20's scoped engine/rendering/delivery-plan functionality is also present and verified in PR #11; do not merge the divergent branch wholesale.
 - Current external blockers remain unchanged: signed-in hosted two-user API/RLS E2E; isolated Windows backup restore/ACL evidence; explicit authorization for a private YouTube test upload; TikTok app/creator approval; owner-approved live migration/Auth-setting window and rollback plan; Meta/LinkedIn scope decision; Vercel Hobby build-rate quota.
 - The latest flow document update is `942b2283b260166d558c28a94eb551b8543bd1f3`; its exact final PR head will be validated by the workflows triggered from the resulting ledger commit.
 - All PRs remain Draft/Open/Unmerged. No main write, merge, force-push, history rewrite, Production deployment, live DB mutation, worker activation, provider upload, or public post.
+
+
+### Authoritative engine-track reconciliation — 2026-12-01 (KST)
+
+- Verified current PR #11 source branch head `bac53b9bf2320720a418149bafcca8ee768cc615` against the actual files and exact-head GitHub Actions runs.
+- Engine/render integration is present: MoviePy-bundled FFmpeg resolution, NVENC auto-selection with CPU fallback, strict explicit-NVENC failure, render integration, and encoder regression tests.
+- Throughput/content tooling is present: 30-output dry-run and execution harness, benchmark contract tests, platform adaptation path, subtitle geometry/contrast checks, visual review artifacts, and media QA.
+- Local delivery-plan integration is present: immutable media fingerprint, idempotent SQLite plan store, bounded paginated API, state summary/read endpoints, startup integrity reconciliation, and regression tests for modified media and pagination. All responses remain non-networking and explicitly unauthorized for upload/publish.
+- Exact source-head CI: NEXUS UI/runtime `46642520678` SUCCESS; Shorts runtime `46642520768` SUCCESS; isolated Supabase `46642520774` SUCCESS; Graphify Windows `46642520701` SUCCESS.
+- Status: ENG-001 VERIFIED. PR #20 remains Draft/Open/Unmerged as a divergent development branch; its scoped work is not an outstanding forward-port. No user-verified Windows batch was repeated, and no provider upload, public post, worker activation, live DB mutation, paid service, Production deployment, merge, main write, force-push, or history rewrite occurred.
