@@ -155,6 +155,11 @@ class HostedTopicQueueApiTests(unittest.TestCase):
         from pathlib import Path
         workspace_html = Path(__file__).resolve().parents[1].joinpath("workspace.html").read_text(encoding="utf-8")
         self.assertIn("source:'trend_radar'", workspace_html)
+        self.assertIn("data-save-trend-region", workspace_html)
+        self.assertIn("source_name:b.dataset.saveTrendSource", workspace_html)
+        self.assertIn("source_url:b.dataset.saveTrendUrl||null", workspace_html)
+        self.assertIn("data-use-topic", workspace_html)
+        self.assertIn("go('studio')", workspace_html)
         self.assertNotIn("source:'trend-radar'", workspace_html)
 
 
