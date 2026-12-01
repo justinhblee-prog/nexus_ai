@@ -7,6 +7,7 @@ from platform_delivery_store import (
     create_delivery_session,
     get_delivery_session,
     initialize_delivery_session_schema,
+    list_delivery_sessions,
     update_delivery_session,
 )
 
@@ -33,6 +34,29 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         # restart test below; this assertion verifies the persisted row is readable.
         loaded = get_delivery_session(self.db, self.session["idempotency_key"])
         self.assertEqual(loaded, created)
+
+    def test_list_sessions_filters_by_state_and_rejects_invalid_state(self):
+        create_delivery_session(self.db, self.session)
+        failed = advance_delivery_session(
+            new_delivery_session(
+                job_id="job-43", platform="TikTok", destination_id="creator-2",
+                media_sha256="d" * 64,
+            ),
+            "failed", evidence="local integrity check failed",
+            error_code="media_changed",
+        )
+        create_delivery_session(self.db, failed)
+        self.assertEqual(len(list_delivery_sessions(self.db)), 2)
+        self.assertEqual(
+            [item["state"] for item in list_delivery_sessions(self.db, state="planned")],
+            ["planned"],
+        )
+        self.assertEqual(
+            [item["state"] for item in list_delivery_sessions(self.db, state="failed")],
+            ["failed"],
+        )
+        with self.assertRaisesRegex(ValueError, "delivery_session_state_invalid"):
+            list_delivery_sessions(self.db, state="unknown-state")
 
     def test_duplicate_create_is_idempotent(self):
         first = create_delivery_session(self.db, self.session)
