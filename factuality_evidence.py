@@ -89,6 +89,8 @@ def build_claim_evidence_ledger(sentences, sources=None, source_ids_by_claim=Non
         decision = (reviewer_decisions or {}).get(str(index))
         status = "unverified"
         reviewer = None
+        reviewer_session_id = None
+        reviewer_auth_method = None
         reviewed_at = None
         decision_note = None
         if decision is not None:
@@ -100,6 +102,15 @@ def build_claim_evidence_ledger(sentences, sources=None, source_ids_by_claim=Non
             reviewer = decision.get("reviewer")
             if not isinstance(reviewer, str) or not reviewer.strip() or len(reviewer) > 200:
                 raise ValueError(f"claim_{index}_reviewer_required")
+            reviewer_session_id = decision.get("reviewer_session_id")
+            reviewer_auth_method = decision.get("reviewer_auth_method")
+            if reviewer_session_id is not None:
+                if not isinstance(reviewer_session_id, str) or not re.fullmatch(r"[0-9a-f]{64}", reviewer_session_id):
+                    raise ValueError(f"claim_{index}_reviewer_session_id_invalid")
+                if reviewer_auth_method != "signed_session_cookie":
+                    raise ValueError(f"claim_{index}_reviewer_auth_method_invalid")
+            elif reviewer_auth_method is not None:
+                raise ValueError(f"claim_{index}_reviewer_auth_method_invalid")
             reviewed_at = _iso_timestamp(decision.get("reviewed_at"), f"claim_{index}_reviewed_at")
             if choice == "verified" and not evidence:
                 raise ValueError(f"claim_{index}_verified_requires_source_evidence")
@@ -112,6 +123,8 @@ def build_claim_evidence_ledger(sentences, sources=None, source_ids_by_claim=Non
             "evidence_sources": evidence,
             "status": status,
             "reviewer": reviewer,
+            "reviewer_session_id": reviewer_session_id,
+            "reviewer_auth_method": reviewer_auth_method,
             "reviewed_at": reviewed_at,
             "review_note": decision_note,
         })
