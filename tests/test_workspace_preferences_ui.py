@@ -119,6 +119,12 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('"p_parent_job_id": str(parent_job_id)', self.api)
         self.assertIn('Only rejected jobs can be revised', self.api)
 
+    def test_dashboard_never_coerces_uncollected_analytics_to_zero(self):
+        self.assertIn("const netSubscribers=an.subscribers_gained!=null&&an.subscribers_lost!=null?", self.html)
+        self.assertIn("['구독자 순증',fmt(netSubscribers)]", self.html)
+        self.assertIn("].map(x=>'<div class=\"statline\"><span>'+x[0]+'</span><b>'+fmt(x[1])+'</b></div>')", self.html)
+        self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
+
     def test_theme_picker_is_responsive_and_accessible(self):
         self.assertIn('aria-pressed="false"', self.html)
         self.assertIn("@media(max-width:680px){.visual-theme-options{grid-template-columns:1fr}", self.html)
