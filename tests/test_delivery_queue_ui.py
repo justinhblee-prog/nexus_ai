@@ -18,6 +18,7 @@ class DeliveryQueueUiTests(unittest.TestCase):
         end = html.index("function startStudio()", start)
         block = html[start:end]
         self.assertNotIn("fetch(\"/api/delivery-sessions/", block.replace("/summary", "").replace("?limit=10", ""))
+        self.assertNotIn("method:", block.lower())
         self.assertNotIn("POST", block.upper())
         self.assertNotIn("upload_authorized", block)
         self.assertNotIn("publish_authorized", block)
