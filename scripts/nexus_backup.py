@@ -376,6 +376,16 @@ def restore_backup(
                     target.parent.mkdir(parents=True, exist_ok=True)
                     with archive.open(entry["path"], "r") as source, target.open("xb") as output:
                         shutil.copyfileobj(source, output, length=CHUNK_BYTES)
+                    # Restored databases and OAuth credentials must not inherit
+                    # world-readable defaults on POSIX hosts.
+                    target.chmod(0o600)
+                for directory in sorted(
+                    (item for item in destination_path.rglob("*") if item.is_dir()),
+                    key=lambda item: len(item.parts),
+                    reverse=True,
+                ):
+                    directory.chmod(0o700)
+                destination_path.chmod(0o700)
             return {
                 "destination": str(destination_path),
                 "file_count": len(manifest["files"]),
