@@ -886,7 +886,9 @@ def hosted_workspace_job_events(
             details = {}
             if isinstance(raw_details, dict):
                 for key in safe_detail_keys:
-                    value = raw_details.get(key)
+                    if key not in raw_details:
+                        continue
+                    value = raw_details[key]
                     if isinstance(value, (str, int, float, bool)) or value is None:
                         if isinstance(value, str):
                             value = value[:120]
