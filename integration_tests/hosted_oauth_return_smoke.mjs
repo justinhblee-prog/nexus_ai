@@ -58,6 +58,7 @@ const pageErrors = [];
 const apiCalls = [];
 const apiRequests = [];
 let failTopicQueue = false;
+let topicQueueItems = [];
 let analyticsRefreshCalls = 0;
 let failAnalytics = false;
 let failSocialConnections = false;
@@ -180,9 +181,11 @@ try {
     }
     if (path.endsWith("/topic-queue") && request.method() === "POST") {
       createdTopicCalls += 1;
-      return json({ item: { topic_id: "88888888-8888-4888-8888-888888888888", topic: request.postDataJSON().topic } });
+      const item = { topic_id: "88888888-8888-4888-8888-888888888888", topic: request.postDataJSON().topic };
+      topicQueueItems.push(item);
+      return json({ item });
     }
-    if (path.endsWith("/topic-queue")) return json({ items: [] });
+    if (path.endsWith("/topic-queue")) return json({ items: topicQueueItems });
     if (path.endsWith("/analytics")) {
       if (url.searchParams.get("refresh") === "true") {
         analyticsRefreshCalls += 1;
