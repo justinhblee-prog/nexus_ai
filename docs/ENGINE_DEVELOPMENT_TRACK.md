@@ -2,6 +2,14 @@
 
 This track is independent of UI/onboarding work. It builds on the isolated GPU/render foundation in PR #14 and must remain independently reviewable.
 
+## 2026-12-01 delivery-plan restart reconciliation
+
+- Added a stable SQLite listing API for delivery sessions, with optional state filtering.
+- API startup now scans sessions still in `planned` state and verifies that the referenced job still exists, its media path remains inside the local `output` directory, and the current file SHA-256 still matches the immutable session fingerprint.
+- Missing jobs, missing/out-of-root media, or changed media move the plan to terminal `failed` through the existing compare-and-swap transition and record a sanitized audit event. Valid plans remain `planned`; no provider call, upload, publish, or automatic retry occurs.
+- Added regression coverage for state-filtered session listing and restart reconciliation of both unchanged and modified media. Exact code head `3cb2f431558c351b98f9ad294867e8ebdea9c508` passed Windows CI [Run 46568015489](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46568015489), with all 30 job steps successful.
+- Scope boundary: this is local plan-integrity recovery only. Provider outcome reconciliation, provider adapters, and an external-delivery worker remain unimplemented and cannot be inferred from this check.
+
 ## 2026-12-01 latest delivery-session API slice
 
 - PR #20 remains Draft/Open/Unmerged. The exact code head `3fc1843730a67ffc7aa50470bdd7d51a399ca132` passed Windows CI [Run 46566438810](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46566438810): all 26 validation steps completed successfully, including the API schema initialization test that previously failed due to missing import dependencies.
