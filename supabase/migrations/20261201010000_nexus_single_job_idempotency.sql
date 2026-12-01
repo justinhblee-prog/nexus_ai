@@ -210,9 +210,9 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.create_hosted_shorts_job(text,uuid,text,text,text,text[],jsonb)
-  FROM PUBLIC, anon;
+  FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_hosted_shorts_job(text,uuid,text,text,text,text[],jsonb)
-  TO authenticated;
+  TO service_role;
 
 REVOKE ALL ON FUNCTION public.create_hosted_shorts_job(text,text,uuid,text,text,text,text[],jsonb)
   FROM PUBLIC, anon;
