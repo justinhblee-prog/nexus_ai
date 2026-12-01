@@ -336,7 +336,8 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         "growth_series_available": False,
         "ranking_basis": "source_local_rank",
     }
-    _PUBLIC_SNAPSHOT_CACHE[period_type] = {"cached_at": now, "result": deepcopy(result)}
+    if items:
+        _PUBLIC_SNAPSHOT_CACHE[period_type] = {"cached_at": now, "result": deepcopy(result)}
     return result
 
 
