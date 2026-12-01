@@ -1350,8 +1350,21 @@ def reconcile_upload(job_id: int, req: UploadReconciliationReq):
             )}
 
 
+def reviewer_session_fingerprint(cookie: str | None) -> str:
+    """Return a non-reversible, session-scoped reviewer identifier for audit records."""
+    if not verify_session_cookie(cookie):
+        raise HTTPException(status_code=401, detail="검수자 인증 세션이 필요합니다.")
+    return hmac.new(
+        SESSION_SECRET.encode("utf-8"),
+        ("nexus-reviewer-session:" + cookie).encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
 @app.post("/api/review/{job_id}/factuality")
-def review_factuality(job_id: int, req: FactualityReviewReq):
+def review_factuality(job_id: int, req: FactualityReviewReq, request: Request):
+    session_cookie = request.cookies.get(SESSION_COOKIE_NAME)
+    reviewer_session_id = reviewer_session_fingerprint(session_cookie)
     reviewer = (req.reviewer or "").strip()
     if not reviewer or len(reviewer) > 200:
         raise HTTPException(status_code=400, detail="검수자 이름은 1~200자여야 합니다.")
@@ -1396,6 +1409,8 @@ def review_factuality(job_id: int, req: FactualityReviewReq):
             decisions[str(index)] = {
                 "decision": item.decision,
                 "reviewer": reviewer,
+                "reviewer_session_id": reviewer_session_id,
+                "reviewer_auth_method": "signed_session_cookie",
                 "reviewed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
                 "note": item.note,
             }
@@ -1428,7 +1443,9 @@ def review_factuality(job_id: int, req: FactualityReviewReq):
         "review.factuality_updated",
         entity_type="pipeline_job",
         entity_id=job_id,
-        payload={"reviewer": reviewer, "decisions_recorded": len(decisions),
+        payload={"reviewer": reviewer, "reviewer_session_id": reviewer_session_id,
+                 "reviewer_auth_method": "signed_session_cookie",
+                 "decisions_recorded": len(decisions),
                  "verified_claims": rebuilt["verified_claim_count"],
                  "claim_count": rebuilt["claim_count"]},
     )
