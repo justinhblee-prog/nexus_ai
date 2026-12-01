@@ -23,6 +23,22 @@ class PlatformDeliveryPreflightTests(unittest.TestCase):
         self.assertFalse(plan["upload_authorized"])
         self.assertFalse(plan["publish_authorized"])
 
+    def test_instagram_rejects_local_and_non_public_media_hosts(self):
+        for url in (
+            "https://localhost/reel.mp4",
+            "https://127.0.0.1/reel.mp4",
+            "https://192.168.1.20/reel.mp4",
+            "https://reel.local/reel.mp4",
+            "https://user:pass@cdn.example/reel.mp4",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaisesRegex(ValueError, "instagram_requires_public_https_video_url"):
+                    build_delivery_preflight(
+                        "Instagram Reels", title="Title", caption="Caption",
+                        media_path="output/reel.mp4", destination_id="ig-user",
+                        api_version="v27.0", media_url=url,
+                    )
+
     def test_facebook_reels_plan_is_two_phase_and_non_executable(self):
         plan = build_delivery_preflight(
             "Facebook Reels", title="Title", caption="Caption",
