@@ -74,6 +74,11 @@ jobs:
           PGPASSWORD: postgres
         run: bash supabase/operations/test_job_platform_variants.sh
 
+      - name: Verify tenant-scoped Studio settings and append-only trend history
+        env:
+          PGPASSWORD: postgres
+        run: bash supabase/operations/test_studio_settings_isolation.sh
+
       - name: Verify scheduled upload due-time claims, cancellation, and recovery
         env:
           PGPASSWORD: postgres
