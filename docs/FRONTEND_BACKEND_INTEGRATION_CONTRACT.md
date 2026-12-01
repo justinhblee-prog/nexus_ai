@@ -77,3 +77,23 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 5. Four presentation modes show the same underlying facts; only hierarchy/layout changes.
 6. Appearance customization does not change data, permissions, or workflow.
 7. API and regression tests pass; no production deployment is part of this PR.
+
+
+## Parallel implementation update — 2026-12-02
+
+### Trend Intelligence read contract
+
+- `GET /api/hosted/workspaces/{workspace_id}/trends?period=daily|weekly` remains behind the verified user JWT and workspace-membership check.
+- Response includes `items[]`, `scan`, `market_summary.KR|US|JP|GB`, `period_type`, `available`, `ranking_basis`, `global_ranking_available`, and `growth_series_available`.
+- Each market summary exposes `signal_count`, `source_count`, `sources[]`, `top_signal`, and `best_source_rank`. These are counts and source-local rankings, not a cross-platform viral score.
+- Google News RSS and Google Trends Trending RSS are collected per KR/US/JP/GB, with Hacker News and BBC News retained. Google Trends `approx_traffic` is preserved as its native approximate traffic count; Hacker News points remain separately labeled.
+- Historical growth and a globally normalized rank remain unavailable until immutable observation history and comparable platform signals exist. UI must display unavailable rather than estimate.
+
+### Creator Studio job contract
+
+- `POST /api/hosted/workspaces/{workspace_id}/jobs` accepts existing `channel_id`, `topic`, `title`, `script`, `platform_ids`, `platform_locales`, and optional `studio_settings`.
+- `studio_settings` is persisted separately in `shorts_job_studio_settings` through `save_hosted_shorts_job_studio_settings`; writes are authenticated, tenant-scoped, editor-role gated, and allowed only while the job remains queued.
+- Supported fields: `voice_profile` (three Korean Edge TTS voices), `voice_rate` (-20..30), `voice_pitch` (-10..10), `caption_style` (nexus/minimal/high_contrast), `caption_language` (ko-KR), and `scene_plan[]` (up to eight prompts).
+- The worker reads settings server-side and passes them to the local renderer. Edge TTS is preferred; existing free Google TTS fallback remains. Scene prompts guide per-sentence procedural visuals; caption style controls font/contrast treatment.
+- Studio UI exposes title/script editor, reorderable scene sequence, voice profile/rate/pitch, caption style/language, and a signed private preview once render reaches review_pending. Human review remains mandatory.
+- No voice provider or caption locale is claimed beyond the supported Korean renderer. No public upload is triggered by Studio creation.
