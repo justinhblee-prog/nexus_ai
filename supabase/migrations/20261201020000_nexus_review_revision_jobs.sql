@@ -108,6 +108,11 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'revision job could not be loaded' USING ERRCODE = '40001';
   END IF;
+  IF v_replay AND v_child.revision_of_job_id IS NULL THEN
+    -- Never adopt an unrelated normal job that happens to reuse the same
+    -- workspace/user idempotency key and request payload.
+    RETURN jsonb_build_object('error', 'revision_idempotency_conflict');
+  END IF;
   IF v_child.revision_of_job_id IS NOT NULL
      AND v_child.revision_of_job_id <> p_parent_job_id THEN
     RETURN jsonb_build_object('error', 'revision_idempotency_conflict');
