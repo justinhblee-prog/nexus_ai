@@ -1,5 +1,32 @@
 ## Authoritative reconciliation — 2026-12-01 (latest CI, Preview and live Supabase security audit)
 
+### Follow-up verification — hosted Preview and migration backlog
+- On the stable branch Preview URL, `/` returned HTTP 200 and served the Korean NEXUS workspace HTML (99,028 bytes; no replacement-character or common UTF-8 mojibake markers). `/api/hosted/auth-config` returned HTTP 200 with the expected Supabase project URL and browser publishable key. No secret values were requested or read.
+- Unauthenticated requests to `/api/hosted/session`, `/api/hosted/workspaces`, and `/api/hosted/account/deletion/preflight` each returned HTTP 401 with `Valid Supabase bearer token required`. This confirms unauthenticated rejection, not signed-in tenant isolation.
+- The Preview page contains four separate visual theme choices (Spotify, Pinterest, RunwayML, Apple), four layout choices (A–D), theme persistence via workspace preferences, and separate accent/card/density/font/chart controls. This is source/served-HTML verification; signed-in interaction persistence has not yet been exercised with real accounts.
+- Vercel runtime error/fatal log query for this Preview over the last 30 minutes returned no records. This is not a substitute for a longer production observation window.
+- The latest documentation reconciliation commit `324af9ae11f234bb8841d7441663fd652f2c40f3` has all six GitHub check-runs **SUCCESS**: validate, both render-integration jobs, Windows code-only graph build, local Supabase migration replay/lint, and python-checks. PR #11 remains Draft/Open/Unmerged. Vercel's GitHub status for this docs-only commit reports deployment rate-limited (retry after 24 hours); the prior exact app commit `fcb30fc...` remains deployed READY as Preview. No upgrade or Production deploy.
+- Live Supabase migration ledger currently shows 27 applied migrations; the branch contains 43. The 16 unapplied migrations are:
+  - `20261129140000_nexus_oauth_pkce_verifier_cleanup`
+  - `20261129160000_nexus_approved_private_job_schedules`
+  - `20261129180000_nexus_due_scheduled_private_upload_worker`
+  - `20261130010000_nexus_preserve_recorded_upload_recovery`
+  - `20261130020000_nexus_atomic_upload_daily_cap`
+  - `20261130030000_nexus_job_platform_variant_inventory`
+  - `20261130040000_nexus_atomic_platform_variant_review`
+  - `20261130050000_nexus_atomic_production_batch`
+  - `20261130060000_nexus_configurable_upload_capacity`
+  - `20261130070000_nexus_canonical_original_platform_variant`
+  - `20261130080000_nexus_tiktok_inbox_delivery_budget`
+  - `20261130090000_nexus_provider_bound_oauth_credentials`
+  - `20261130100000_nexus_tiktok_inbox_consent`
+  - `20261130110000_nexus_tiktok_inbox_status_read`
+  - `20261130120000_nexus_tiktok_inbox_delivery_history`
+  - `20261130130000_nexus_retry_failed_platform_variant`
+- Those migrations have passed isolated replay/lint in GitHub CI but have **not** been applied to the live Supabase project. Do not apply them automatically: they introduce production schema/function/worker behavior and require an explicit owner-approved migration window and backup/rollback plan. Hosted signed-in two-user API/RLS E2E remains unverified without separate real test-user sessions.
+
+
+
 This section supersedes the earlier 2026-12-01 snapshots below. Historical entries remain for audit.
 
 ### Canonical PR and CI
