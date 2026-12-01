@@ -85,7 +85,7 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 
 - `GET /api/hosted/workspaces/{workspace_id}/trends?period=daily|weekly` remains behind the verified user JWT and workspace-membership check.
 - Response includes `items[]`, `scan`, `market_summary.KR|US|JP|GB`, `period_type`, `available`, `ranking_basis`, `global_ranking_available`, and `growth_series_available`.
-- Each market summary exposes `signal_count`, `source_count`, `sources[]`, `top_signal`, and `best_source_rank`. These are counts and source-local rankings, not a cross-platform viral score.
+- Each market summary exposes `signal_count`, `source_count`, `sources[]`, `growth_signal_count`, `stale_signal_count`, `top_signal`, and `best_source_rank`. Summary counts are calculated from the full fetched inventory before the returned `items[]` list is capped; they are not truncated by the UI page size. These are counts and source-local rankings, not a cross-platform viral score.
 - Google News RSS and Google Trends Trending RSS are collected per KR/US/JP/GB, with Hacker News and BBC News retained. Google Trends `approx_traffic` is preserved as its native approximate traffic count; Hacker News points remain separately labeled.
 - Successful-source observations are appended to `public_trend_signal_observations` with source-native score, label, rank and observation timestamp. Growth is computed only from two observations of the same source/region/topic with the same score unit; stale/failed sources are never assigned fresh growth. The UI may render per-signal history sparklines where at least two observations exist. A globally normalized cross-platform rank remains unavailable until comparable platform signals exist.
 
