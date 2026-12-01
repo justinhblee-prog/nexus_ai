@@ -467,6 +467,20 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       document.getElementById("saved-topic-items").replaceChildren();
       document.getElementById("workspace-select").replaceChildren();
       document.getElementById("job-channel").replaceChildren();
+      document.getElementById("workspace").textContent = "";
+      document.getElementById("workspace-members").replaceChildren();
+      document.getElementById("workspace-member-select").replaceChildren();
+      document.getElementById("workspace-members-status").textContent = "";
+      document.getElementById("trend-items").replaceChildren();
+      document.getElementById("trend-scan-status").textContent = "";
+      document.getElementById("saved-topic-queue-status").textContent = "";
+      document.getElementById("account-deletion-status").textContent = "";
+      document.getElementById("account-deletion-blockers").replaceChildren();
+      document.getElementById("deletion-password").value = "";
+      document.getElementById("deletion-confirmation").value = "";
+      for (const metricId of ["metric-channels", "metric-jobs", "metric-review", "metric-published"]) {
+        document.getElementById(metricId).textContent = "—";
+      }
     }
     function selectTab(mode) {
       const signup = mode === "signup";
@@ -603,12 +617,15 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       const status = document.getElementById("trend-scan-status");
       node.replaceChildren();
       if (!activeWorkspaceId || !activeAccessToken) return;
+      const requestedWorkspaceId = activeWorkspaceId;
+      const requestedToken = activeAccessToken;
       try {
         const response = await fetch(
-          "/api/hosted/workspaces/" + encodeURIComponent(activeWorkspaceId) + "/trends",
-          { headers: { Authorization: "Bearer " + activeAccessToken }, cache: "no-store" }
+          "/api/hosted/workspaces/" + encodeURIComponent(requestedWorkspaceId) + "/trends",
+          { headers: { Authorization: "Bearer " + requestedToken }, cache: "no-store" }
         );
         const result = await response.json();
+        if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;
         if (!response.ok) throw new Error(result.detail || "트렌드 정보를 불러오지 못했습니다.");
         const scan = result.scan || {};
         status.textContent = result.available === false
@@ -876,11 +893,14 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
     async function loadWorkspaceOverview() {
       const ids = { channels: "metric-channels", jobs: "metric-jobs", review: "metric-review", published: "metric-published" };
       if (!activeWorkspaceId || !activeAccessToken) return;
+      const requestedWorkspaceId = activeWorkspaceId;
+      const requestedToken = activeAccessToken;
       try {
-        const response = await fetch("/api/hosted/workspaces/" + encodeURIComponent(activeWorkspaceId) + "/overview", {
-          headers: { Authorization: "Bearer " + activeAccessToken }, cache: "no-store"
+        const response = await fetch("/api/hosted/workspaces/" + encodeURIComponent(requestedWorkspaceId) + "/overview", {
+          headers: { Authorization: "Bearer " + requestedToken }, cache: "no-store"
         });
         const result = await response.json();
+        if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;
         if (!response.ok) throw new Error(result.detail || "워크스페이스 현황을 불러오지 못했습니다.");
         document.getElementById(ids.channels).textContent = String(result.active_channel_count ?? 0);
         document.getElementById(ids.jobs).textContent = String(result.job_count ?? 0);
@@ -1062,12 +1082,15 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
         select.replaceChildren();
         return;
       }
+      const requestedWorkspaceId = activeWorkspaceId;
+      const requestedToken = activeAccessToken;
       const response = await fetch(
-        "/api/hosted/workspaces/" + encodeURIComponent(activeWorkspaceId) + "/members",
-        { headers: { Authorization: "Bearer " + activeAccessToken } }
+        "/api/hosted/workspaces/" + encodeURIComponent(requestedWorkspaceId) + "/members",
+        { headers: { Authorization: "Bearer " + requestedToken } }
       );
       if (!response.ok) throw new Error("워크스페이스 구성원을 불러오지 못했습니다.");
       const result = await response.json();
+      if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;
       list.replaceChildren();
       select.replaceChildren();
       for (const member of (result.items || [])) {
@@ -1118,12 +1141,15 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
     async function loadAccountDeletionPreflight() {
       const statusNode = document.getElementById("account-deletion-status");
       const blockersNode = document.getElementById("account-deletion-blockers");
+      if (!activeAccessToken) return;
+      const requestedToken = activeAccessToken;
       try {
         const response = await fetch("/api/hosted/account/deletion/preflight", {
-          headers: { Authorization: "Bearer " + activeAccessToken },
+          headers: { Authorization: "Bearer " + requestedToken },
           cache: "no-store"
         });
         const result = await response.json();
+        if (requestedToken !== activeAccessToken) return;
         if (response.status === 401) {
           showDeletionRetryOnly("계정 삭제 요청이 이미 접수되어 일반 API 접근이 제한되었을 수 있습니다. 현재 비밀번호와 확인 문구를 입력해 요청 절차를 재시도하세요.");
           return;
