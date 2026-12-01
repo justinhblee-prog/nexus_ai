@@ -104,6 +104,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("if(!errors.length)lastSuccessfulLoadAt=new Date()", self.html)
         self.assertIn("실패한 보조 영역은 마지막 정상 데이터를 유지했습니다.", self.html)
 
+    def test_manual_analytics_refresh_failure_keeps_last_successful_snapshot(self):
+        self.assertIn("Analytics 새로고침 실패:", self.html)
+        self.assertIn("기존에 확인된 분석 데이터는 유지됩니다.", self.html)
+        self.assertNotIn("data.analytics={status:'error',note:error.message||'Analytics 조회 실패',channels:[]}", self.html)
+
     def test_refresh_discards_stale_workspace_success_and_failure_responses(self):
         start = self.html.index("async function load(){")
         end = self.html.index("$('production-plan-form').onsubmit", start)
