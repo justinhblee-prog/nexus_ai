@@ -36,6 +36,7 @@ _ALLOWED_TABLES = {
     "shorts_assets",
     "shorts_job_platform_variants",
     "shorts_production_batches",
+    "shorts_job_schedules",
     "shorts_topic_queue",
     "workspace_preferences",
     "public_trend_signals",
