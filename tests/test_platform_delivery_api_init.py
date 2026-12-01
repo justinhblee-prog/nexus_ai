@@ -193,6 +193,11 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                             job_id=1, platform="YouTube Shorts", destination_id="queue-channel"
                         )
                     )
+                    api_server.create_platform_delivery_session(
+                        api_server.DeliverySessionCreateReq(
+                            job_id=1, platform="TikTok", destination_id="queue-creator"
+                        )
+                    )
                     summary = api_server.summarize_platform_delivery_sessions()
                     self.assertEqual(summary["total"], 1)
                     self.assertEqual(summary["counts_by_state"]["planned"], 1)
@@ -200,10 +205,25 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     self.assertFalse(summary["network_request_performed"])
                     self.assertFalse(summary["upload_authorized"])
                     self.assertFalse(summary["publish_authorized"])
-                    response = api_server.list_platform_delivery_sessions(state="planned", limit=10)
+                    response = api_server.list_platform_delivery_sessions(state="planned", limit=1)
                     self.assertEqual(response["count"], 1)
                     self.assertEqual(response["items"][0]["state"], "planned")
+                    self.assertIsNotNone(response["next_cursor"])
                     self.assertFalse(response["network_request_performed"])
+                    next_page = api_server.list_platform_delivery_sessions(
+                        state="planned", limit=1, cursor=response["next_cursor"]
+                    )
+                    self.assertEqual(next_page["count"], 1)
+                    self.assertIsNone(next_page["next_cursor"])
+                    self.assertNotEqual(
+                        response["items"][0]["idempotency_key"],
+                        next_page["items"][0]["idempotency_key"],
+                    )
+                    with self.assertRaises(api_server.HTTPException) as invalid_cursor:
+                        api_server.list_platform_delivery_sessions(
+                            state="planned", limit=1, cursor="not-a-valid-cursor"
+                        )
+                    self.assertEqual(invalid_cursor.exception.status_code, 400)
                     with self.assertRaises(api_server.HTTPException) as invalid_state:
                         api_server.list_platform_delivery_sessions(state="not-a-state")
                     self.assertEqual(invalid_state.exception.status_code, 400)
