@@ -1213,7 +1213,8 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
         raise HTTPException(status_code=422, detail="invalid trend approval status")
     client = _hosted_rest_client(request)
     try:
-        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        user_id = request.state.hosted_user["user_id"]
+        member_role = _require_workspace_member(client, workspace_id, user_id)
         filters = {"workspace_id": f"eq.{workspace_id}", "order": "created_at.desc", "limit": "100"}
         if status != "all":
             filters["status"] = f"eq.{status}"
@@ -1221,6 +1222,50 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
             "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
             **filters,
         }) or []
+        can_review_all = member_role in ("owner", "admin")
+        policy_rows = client.select("workspace_approval_policies", {
+            "select": "trend_approval_mode",
+            "workspace_id": f"eq.{workspace_id}",
+            "limit": "1",
+        }) or []
+        delegated_mode = bool(policy_rows and policy_rows[0].get("trend_approval_mode") == "delegated")
+        delegations = []
+        if not can_review_all and delegated_mode:
+            delegations = client.select("workspace_approval_delegations", {
+                "select": "scope,expires_at,revoked_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "delegate_user_id": f"eq.{user_id}",
+                "revoked_at": "is.null",
+                "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
+                "limit": "100",
+            }) or []
+        now = datetime.now(timezone.utc)
+        for item in rows:
+            can_review = can_review_all
+            if not can_review and delegated_mode:
+                region = str(item.get("region") or "GLOBAL").upper()
+                category = str(item.get("category") or "").casefold()
+                for delegation in delegations:
+                    scope = delegation.get("scope") or {}
+                    if not isinstance(scope, dict):
+                        continue
+                    countries = scope.get("countries", [])
+                    categories = scope.get("categories", [])
+                    if not isinstance(countries, list) or not isinstance(categories, list):
+                        continue
+                    if countries and region not in {str(value).upper() for value in countries}:
+                        continue
+                    if categories and (not category or category not in {str(value).casefold() for value in categories}):
+                        continue
+                    try:
+                        expires_at = datetime.fromisoformat(str(delegation.get("expires_at", "")).replace("Z", "+00:00"))
+                    except (TypeError, ValueError):
+                        continue
+                    if expires_at.tzinfo is None or expires_at <= now:
+                        continue
+                    can_review = True
+                    break
+            item["can_review"] = can_review
         return {"items": rows, "count": len(rows)}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
