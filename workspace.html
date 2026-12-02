@@ -426,6 +426,30 @@ body{ text-rendering:optimizeLegibility; }
  :root[data-layout] .global-analysis-grid,:root[data-layout] .market-hero{grid-template-columns:1fr}
  :root[data-layout] .global-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Keep all workspace content hierarchy identical; only the navigation dock changes. */
+:root[data-layout] .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+:root[data-layout] .two{grid-template-columns:repeat(2,minmax(0,1fr))}
+:root[data-layout] .three{grid-template-columns:repeat(3,minmax(0,1fr))}
+:root[data-layout] #view-dashboard>.two:not(#dashboard-main){grid-template-columns:repeat(2,minmax(0,1fr))}
+:root[data-layout] #view-operations .two,:root[data-layout] #view-publishing .two{grid-template-columns:repeat(2,minmax(0,1fr))}
+:root[data-layout] #view-studio .form{grid-template-columns:minmax(180px,.65fr) minmax(240px,1.6fr) auto}
+:root[data-layout] .metric{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+:root[data-layout] .metric strong{font-size:34px;font-family:inherit;color:var(--text)}
+:root[data-layout] .view-head h2{font-size:20px;letter-spacing:-.03em}
+:root[data-layout] .card h3{font-size:13px;letter-spacing:0;text-transform:none}
+:root[data-layout] .item{padding:10px;border-radius:10px}
+:root[data-layout] #view-review .card{border-left:1px solid var(--line)}
+:root[data-layout] .section{margin-top:14px}
+@media(max-width:980px){
+ :root[data-layout] .grid,:root[data-layout] .two,:root[data-layout] .three,
+ :root[data-layout] #view-dashboard>.two:not(#dashboard-main),
+ :root[data-layout] #view-operations .two,:root[data-layout] #view-publishing .two{grid-template-columns:1fr}
+}
+@media(min-width:981px) and (max-width:1250px){
+ :root[data-layout] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root[data-layout] .three{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
