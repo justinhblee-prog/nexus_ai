@@ -1673,7 +1673,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                     raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
         studio_settings = req.studio_settings
         if studio_settings is not None:
-            allowed_settings = {"voice_profile", "voice_rate", "voice_pitch", "caption_style", "caption_language", "scene_plan"}
+            allowed_settings = {"voice_profile", "voice_rate", "voice_pitch", "caption_style", "caption_language", "scene_plan", "trend_context"}
             if set(studio_settings) - allowed_settings:
                 raise HTTPException(status_code=422, detail="Unsupported Studio setting")
             voice_profile = studio_settings.get("voice_profile", "ko-KR-SunHiNeural")
@@ -1696,6 +1696,42 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 not isinstance(scene, str) or len(scene) > 500 for scene in scene_plan
             ):
                 raise HTTPException(status_code=422, detail="Scene plan must contain at most 8 text prompts of 500 characters")
+            trend_context = studio_settings.get("trend_context")
+            if trend_context is not None:
+                if not isinstance(trend_context, dict):
+                    raise HTTPException(status_code=422, detail="Trend context must be an object")
+                allowed_context = {"region", "source_name", "source_url", "source_score", "source_score_label", "source_rank", "observed_at"}
+                if set(trend_context) - allowed_context:
+                    raise HTTPException(status_code=422, detail="Unsupported trend context field")
+                region = str(trend_context.get("region") or "").strip().upper()
+                configured_regions = {item[0] for item in trend_radar.MARKET_REGIONS}
+                if region not in configured_regions | {"GLOBAL"}:
+                    raise HTTPException(status_code=422, detail="Trend context region is not configured")
+                source_name = str(trend_context.get("source_name") or "").strip()
+                if len(source_name) > 120:
+                    raise HTTPException(status_code=422, detail="Trend source name is too long")
+                source_url = str(trend_context.get("source_url") or "").strip()
+                if source_url and (len(source_url) > 2048 or urlparse(source_url).scheme != "https" or not urlparse(source_url).netloc):
+                    raise HTTPException(status_code=422, detail="Trend source URL must be HTTPS")
+                source_score = trend_context.get("source_score")
+                if source_score is not None and (isinstance(source_score, bool) or not isinstance(source_score, (int, float))):
+                    raise HTTPException(status_code=422, detail="Trend source score must be numeric")
+                source_rank = trend_context.get("source_rank")
+                if source_rank is not None and (isinstance(source_rank, bool) or not isinstance(source_rank, int) or source_rank < 1):
+                    raise HTTPException(status_code=422, detail="Trend source rank must be a positive integer")
+                source_score_label = str(trend_context.get("source_score_label") or "").strip()
+                observed_at = str(trend_context.get("observed_at") or "").strip()
+                if len(source_score_label) > 160 or len(observed_at) > 64:
+                    raise HTTPException(status_code=422, detail="Trend context metadata is too long")
+                trend_context = {
+                    "region": region,
+                    "source_name": source_name,
+                    "source_url": source_url or None,
+                    "source_score": source_score,
+                    "source_score_label": source_score_label or None,
+                    "source_rank": source_rank,
+                    "observed_at": observed_at or None,
+                }
             studio_settings = {
                 "voice_profile": voice_profile,
                 "voice_rate": voice_rate,
@@ -1703,6 +1739,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 "caption_style": caption_style,
                 "caption_language": caption_language,
                 "scene_plan": [scene.strip() for scene in scene_plan if scene.strip()],
+                **({"trend_context": trend_context} if trend_context is not None else {}),
             }
         rpc_name = (
             "create_hosted_shorts_job_with_studio_settings"
