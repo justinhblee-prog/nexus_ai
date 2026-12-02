@@ -5203,3 +5203,37 @@ def delete_job(job_id: int):
         return {"ok": True, "msg": "삭제 완료"}
     finally:
         db.close()
+
+@app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
+def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100):
+    """Return source-attributed shared trend signals to authenticated workspace members."""
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 500:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        from hosted_intelligence import build_intelligence_snapshot
+        trend_data = read_shared_trends(client, limit=limit, period_type="daily")
+        items = trend_data.get("items") or []
+        rows = [{
+            **item,
+            "country_code": item.get("region"),
+            "velocity_pct": item.get("growth_pct"),
+            "observed_at": item.get("created_at") or (trend_data.get("scan") or {}).get("completed_at"),
+        } for item in items]
+        snapshot = build_intelligence_snapshot(rows, limit=limit)
+        snapshot["scan"] = trend_data.get("scan") or {}
+        snapshot["global_summary"] = trend_data.get("global_summary") or {}
+        snapshot["market_summary"] = trend_data.get("market_summary") or {}
+        snapshot["cross_market_topics"] = trend_data.get("cross_market_topics") or []
+        snapshot["category_summary"] = trend_data.get("category_summary") or []
+        snapshot["market_timeseries"] = trend_data.get("market_timeseries") or []
+        snapshot["global_timeseries"] = trend_data.get("global_timeseries") or []
+        snapshot["country_coverage"] = trend_data.get("country_coverage") or []
+        snapshot["scope"] = "shared_public_signals"
+        return snapshot
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
