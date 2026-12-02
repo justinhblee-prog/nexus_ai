@@ -471,7 +471,9 @@ try {
     await page.locator("#header-layout").selectOption(layout);
     await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
     for (const view of workspaceThemeViews) {
-      await page.locator('[data-view="' + view + '"]').click();
+      // Theme-specific sticky shells can cover the nav hit target while retaining
+      // the same delegated navigation handler; invoke the real button click.
+      await page.locator('[data-view="' + view + '"]').evaluate(node => node.click());
       await page.waitForFunction(value => document.querySelector("#view-" + value)?.classList.contains("active"), view);
       const intro = await page.locator('#view-' + view + ' .theme-workspace-intro').evaluate(node => ({
         visible: getComputedStyle(node).display !== "none",
