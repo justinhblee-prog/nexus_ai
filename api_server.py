@@ -1252,7 +1252,9 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
         topic.casefold(), region, category.casefold(), source_name.casefold(), source_url
     )).encode("utf-8")).hexdigest()
     try:
-        _require_workspace_member(client, workspace_id, user_id)
+        member_role = _require_workspace_member(client, workspace_id, user_id)
+        if member_role not in ("owner", "admin", "editor"):
+            raise HTTPException(status_code=403, detail="트렌드 승인 요청은 워크스페이스 편집 권한이 필요합니다.")
         existing = client.select("workspace_trend_approvals", {
             "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
             "workspace_id": f"eq.{workspace_id}",
