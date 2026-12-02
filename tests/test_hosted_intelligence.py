@@ -31,6 +31,18 @@ class HostedIntelligenceTests(unittest.TestCase):
         item = normalize_trend({"topic": "A", "reach_estimate": float("inf"), "views": -10})
         self.assertIsNone(item["reach_estimate"])
 
+    def test_zero_metrics_and_source_local_metadata_are_preserved(self):
+        item = normalize_trend({
+            "topic": "A", "reach_estimate": 0, "source_score": 0,
+            "source_score_label": "Google Trends index", "source_rank": 3,
+            "stale": True,
+        })
+        self.assertEqual(item["reach_estimate"], 0)
+        self.assertEqual(item["source_score"], 0)
+        self.assertEqual(item["source_score_label"], "Google Trends index")
+        self.assertEqual(item["source_rank"], 3)
+        self.assertTrue(item["stale"])
+
 
 if __name__ == "__main__":
     unittest.main()
