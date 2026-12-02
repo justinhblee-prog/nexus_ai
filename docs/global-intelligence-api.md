@@ -14,8 +14,8 @@ The endpoint must authenticate the hosted session and verify workspace membershi
   "trends": [{
     "topic": "Example topic",
     "country_code": "KR",
-    "category": "Technology",
-    "language": "ko",
+    "category": "",
+    "language": "",
     "source": "Provider name",
     "source_url": "https://example.com/trend",
     "reach_estimate": 1200,
