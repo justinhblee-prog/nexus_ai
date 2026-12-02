@@ -668,6 +668,7 @@ def main():
         return 0
     if not args.allow_cloud_tts:
         parser.error("execution requires --allow-cloud-tts because the current TTS adapters use external Edge TTS/gTTS services")
+    os.environ["NEXUS_EXTERNAL_TTS_ENABLED"] = "true"
     if os.getenv("NEXUS_ALLOW_PAID_OPENAI", "0") == "1" or os.getenv("NEXUS_ALLOW_PAID_IMAGE_API", "0") == "1":
         parser.error("disable paid OpenAI/image API flags before running the free local batch")
     try:
