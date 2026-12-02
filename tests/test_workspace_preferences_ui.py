@@ -236,6 +236,12 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
 
 
+
+    def test_theme_switch_refreshes_the_theme_specific_widget_editor(self):
+        start=self.html.index("function applySettings(){")
+        end=self.html.index("function applyDashboardWidgets()",start)
+        self.assertIn("applyDashboardWidgets();renderDashboardWidgetControls()",self.html[start:end])
+
     def test_dashboard_widget_order_moves_sections_across_the_full_dashboard(self):
         for section in ("market", "analysis", "metrics", "queue", "analytics", "ops"):
             self.assertIn('data-dashboard-section="'+section+'"', self.html)
