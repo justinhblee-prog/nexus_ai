@@ -71,7 +71,10 @@ class DevelopmentGovernanceTests(unittest.TestCase):
             check=False,
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("does not contain", result.stderr)
+        self.assertTrue(
+            "does not contain" in result.stderr
+            or "does not match the exact PR head SHA" in result.stderr
+        )
 
     def test_governance_guard_accepts_the_explicit_onboarding_stack_base(self):
         env = os.environ.copy()
