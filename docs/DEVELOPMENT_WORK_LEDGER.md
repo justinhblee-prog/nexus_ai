@@ -1205,3 +1205,8 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Regression fixtures cover a market whose fresh records are outside the visible 100-row page, fallback capacity reservation, and correct per-market output. Corrected the existing missing-market fixture after reviewing the exact assertions.
 - Workflow runs [Shorts #46785968236](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46785968236), [NEXUS UI #46785968590](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46785968590), and [Supabase #46785968264](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46785968264) were observed queued/pending against preceding commit `57068b395fd32fc2c0316d64ceacfd8790d8e092`; they do **not** include the later test-fixture correction at `b357cf5`. Latest-head CI is therefore **not yet verified**.
 - Current status: **IMPLEMENTED_UNVERIFIED** pending a workflow run on the exact latest head. PR #33 remains Draft/Open/Unmerged; no production deployment, live database mutation, worker activation, or public upload.
+
+### On-demand response consistency
+
+- Added `fresh_signal_count` to on-demand snapshot market summaries as well; all included signals originate from sources that completed successfully. Added assertions in `tests/test_trend_radar.py`.
+- Latest code/test commit: `121b4b7384d900eb4d8557394e5c29252f7698b6`; subsequent documentation commit: `5fe3815790bb4ebad1d8daf75143498dec762a6e`. Exact-head CI remains pending; the previously queued run IDs refer to an earlier head and do not validate this change.
