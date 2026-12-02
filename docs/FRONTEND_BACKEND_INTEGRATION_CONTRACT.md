@@ -112,11 +112,11 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 
 ## Verified per-market trend fallback — 2026-12-02
 
-- The authenticated trends endpoint evaluates freshness independently for KR, US, JP, and GB. A healthy shared inventory in one market must not suppress fallback for another market with no fresh shared signals.
+- The authenticated trends endpoint evaluates freshness independently for every configured market in `country_coverage[]` (currently 46 market locales). A healthy shared inventory in one market must not suppress fallback for another configured market with no fresh shared signals. This registry is broad market coverage, not a claim of complete coverage of every country.
 - When `NEXUS_TREND_ON_DEMAND_ENABLED=true`, the endpoint may fill only missing/stale markets from the read-only public-feed snapshot. Fresh shared records remain authoritative and are not replaced or duplicated by fallback records.
 - Each item identifies provenance: `shared_public_signals` or `on_demand_public_feeds`. The response exposes `fallback_regions`, mixed scope when applicable, fallback scan metadata, and updated market summaries for markets actually filled.
 - If the flag is false or no fallback records are available, the existing shared result is returned unchanged. The flag remains off by default; this behavior does not activate workers or write trend rows to Supabase.
-- Regression coverage: `test_trend_endpoint_fills_only_missing_markets_from_on_demand_public_feeds` preserves a stored KR signal, avoids a duplicate KR fallback, and fills missing US/JP from the snapshot.
+- Regression coverage: `test_trend_endpoint_fills_only_missing_markets_from_on_demand_public_feeds` preserves a stored KR signal, avoids a duplicate KR fallback, and fills configured markets that lack fresh shared signals from the snapshot.
 
 ## Follow-up correction — source-local deduplication and visible fallback capacity (2026-12-02)
 
@@ -131,3 +131,12 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 - The authenticated fallback decision uses this field (with legacy `signal_count - stale_signal_count` compatibility for older response fixtures). A market with records outside the visible page is still recognized as fresh when its market summary reports successful observations.
 
 - On-demand snapshots also expose `fresh_signal_count`; because each included item comes from a successfully fetched public source, the count equals that market's snapshot `signal_count`. The field is therefore consistent between shared and fallback market summaries.
+
+
+## Global market registry and freshness contract — 2026-12-02
+
+- The current public-feed registry configures 46 market locales with country-local Google News RSS and Google Trends Trending RSS feeds, plus Hacker News and BBC News. This is not complete worldwide country coverage; the UI must label the configured count and observed count separately.
+- `country_coverage[]` is the authoritative full configured-market inventory. When on-demand fallback is enabled, the API checks every configured region rather than a hard-coded four-market subset, and only fills markets without fresh shared signals.
+- `fresh_signal_count` counts only shared signals whose source status is confirmed successful in the latest scan. On-demand snapshot summaries set it to the count of items fetched successfully for that market. Unknown or failed source health is not considered fresh.
+- The country coverage list is expanded by default. Markets with no successful observation are explicitly shown as not observed; a successful empty scan is distinct from a source failure. Neither state means that a country has no trends.
+- Global time series count persisted observations and observed markets/sources. They are volume measures, not a cross-platform popularity score. Global ranking remains unavailable until comparable native metrics exist.
