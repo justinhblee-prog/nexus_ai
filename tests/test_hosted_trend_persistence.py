@@ -142,10 +142,11 @@ class SharedTrendStoreTests(unittest.TestCase):
             [{"region": "KR", "topic": "Old signal", "source_name": "Google Trends KR", "source_score": 45,
               "source_score_label": "Google Trends approximate search traffic", "observed_at": "2026-12-01T10:00:00+00:00"}],
         ]
-        item = read_shared_trends(client)["items"][0]
+        result = read_shared_trends(client)
+        item = result["items"][0]
         self.assertTrue(item["stale"])
         self.assertIsNone(item["growth_pct"])
-        self.assertEqual(read_shared_trends, read_shared_trends)
+        self.assertEqual(result["market_summary"]["KR"]["fresh_signal_count"], 0)
 
     def test_reader_rejects_unsupported_period(self):
         with self.assertRaises(ValueError):
