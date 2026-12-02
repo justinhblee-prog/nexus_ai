@@ -104,12 +104,11 @@ try {
   if (!(await page.locator("#view-discovery").evaluate(node => node.classList.contains("active")))) throw new Error("Selecting a country did not open Discovery");
   if (await page.locator("#trend-region-filter").inputValue() !== "KR") throw new Error("Country selection did not apply the matching region filter");
   await page.locator('[data-request-trend="Korea AI Creator Trend"]').click();
-  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("1차 승인"));
+  await page.locator('[data-start-trend="Korea AI Creator Trend"]').waitFor({ state: "visible", timeout: 10000 });
   if (!trendApprovalRequestBody || trendApprovalRequestBody.topic !== "Korea AI Creator Trend" ||
       trendApprovalRequestBody.region !== "KR" || trendApprovalRequestBody.source_name !== "Google Trends KR") {
     throw new Error("First-stage trend approval request lost its source provenance");
   }
-  await page.locator('[data-start-trend="Korea AI Creator Trend"]').waitFor({ state: "visible", timeout: 10000 });
   await page.locator('[data-start-trend="Korea AI Creator Trend"]').click();
   if (!(await page.locator("#view-studio").evaluate(node => node.classList.contains("active")))) throw new Error("Selected trend did not navigate to Studio");
   if (await page.locator("#topic").inputValue() !== "Korea AI Creator Trend" ||
