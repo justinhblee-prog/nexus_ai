@@ -1,4 +1,4 @@
-def _trend_fallback_region_limits(regions, total_limit=100, per_market_limit=25):
+def trend_fallback_region_limits(regions, total_limit=100, per_market_limit=25):
     """Allocate a bounded response budget fairly across missing configured markets."""
     ordered = sorted({str(region).upper() for region in regions if region})
     if not ordered or total_limit <= 0 or per_market_limit <= 0:
