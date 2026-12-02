@@ -41,6 +41,12 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("'/voice-preview'", html)
         self.assertIn("LIVE STORYBOARD PREVIEW", studio)
 
+    def test_market_freshness_identifies_mixed_shared_and_fallback_feeds(self):
+        html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
+        self.assertIn("저장 + 실시간 공개 피드", html)
+        self.assertIn("result.fallback_scan?.status", html)
+        self.assertIn("보충 ", html)
+
     def test_production_plan_distinguishes_account_connection_from_publishing(self):
         html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
         self.assertIn("계정 연결 가능", html)
