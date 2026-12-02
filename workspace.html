@@ -928,7 +928,8 @@ function renderMarketIntelligence(){
  const scanLabel=[scan.status||'unavailable',result.fallback_scan?.status?'보충 '+result.fallback_scan.status:null].filter(Boolean).join(' · ');
  $('market-freshness').textContent=provenanceLabel+' · '+scanLabel+' · '+(scan.completed_at||scan.updated_at?new Date(scan.completed_at||scan.updated_at).toLocaleString('ko-KR'):'갱신 시각 없음');
  const workerEnabled=Boolean(data.overview?.worker_activation?.trends),workerLabel=workerEnabled?'수집 워커 활성 설정(프로세스 상태 미확인)':'수집 워커 비활성',noSignals=items.length===0,notScanned=scan.status==='not_scanned';
- const operationalStatus=noSignals?(notScanned?'아직 저장된 트렌드 스캔이 없습니다. '+workerLabel+'. 샘플 데이터는 실제 수집 데이터와 구분됩니다.':'실제 트렌드 신호가 없습니다. '+workerLabel+'.'):(workerEnabled?'실제 저장 신호를 표시 중입니다. '+workerLabel+'.':'저장된 실제 신호를 표시 중이며 신규 수집은 비활성 상태입니다.');
+ const liveFallback=String(result.scope||'').includes('on_demand_public_feeds'),hasStored=items.some(item=>item.scope==='shared_public_signals');
+ const operationalStatus=noSignals?(notScanned?'아직 저장된 트렌드 스캔이 없습니다. '+workerLabel+'. 샘플 데이터는 실제 수집 데이터와 구분됩니다.':'실제 트렌드 신호가 없습니다. '+(result.fallback_scan?.status==='success'?'공개 피드 확인 완료 · 현재 관측된 신호 없음':workerLabel)+'.'):(liveFallback?(hasStored?'저장된 신호와 실시간 공개 피드 보충 데이터를 함께 표시 중입니다.':'실시간 공개 피드에서 확인한 신호를 표시 중입니다. 저장 수집 워커 상태: '+workerLabel+'.'):(workerEnabled?'실제 저장 신호를 표시 중입니다. '+workerLabel+'.':'저장된 실제 신호를 표시 중이며 신규 수집은 비활성 상태입니다.'));
  $('market-operational-status').textContent=operationalStatus;
  const observedCodes=coverage.length?coverage.filter(x=>x.coverage_status==='observed'||(x.signal_count||0)>0).map(x=>x.region):Object.keys(summary).filter(code=>(summary[code]?.signal_count||0)>0);
  const countries=[...new Set(observedCodes.length?observedCodes:items.map(x=>String(x.region||'').toUpperCase()).filter(Boolean))];
