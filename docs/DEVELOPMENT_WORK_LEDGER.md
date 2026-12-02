@@ -1,3 +1,21 @@
+## NEXUS-OPS-ACCEPTANCE-20261202 — exact-head + live read-only reconciliation
+
+- **Status: CODE/CI VERIFIED; live operational acceptance remains BLOCKED by owner-controlled rollout and provider/device gates.**
+- Canonical candidate: PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, exact application/test HEAD `f4daa9f6f8e26b82608af88f01bc3c1ca1a1e1a7`, base `integration/nexus-parallel-stack-reconcile-20261202`. PR #33 and source PRs #29–#32 remain Draft/Open/Unmerged.
+- Exact HEAD workflows all **SUCCESS**, every job completed:
+  - NEXUS UI/runtime [46816306923](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306923): validate, production render integration, Windows encrypted backup/isolated restore.
+  - Shorts runtime [46816306888](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306888): Python checks and production render integration.
+  - Isolated Supabase [46816306793](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306793): migration replay/lint.
+  - Graphify Windows [46816306896](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306896): code-only graph build/integrity/privacy checks.
+- Live Supabase read-only audit (project `ai_studio`, `lmdhgqfqvfyymfrovaty`, ACTIVE_HEALTHY, PostgreSQL 17.11): **27 applied / 47 repository migrations; 20 pending**. Live `public_trend_signals` and `public_trend_scans` each contain 0 rows; `public_trend_signal_observations`, `shorts_job_studio_settings`, and the Studio settings RPC are absent. Existing counts include one YouTube connection, one destination channel, one Shorts job, and four analytics snapshots. No live schema/data/ACL/Auth setting was changed.
+- Pending migrations were source-reviewed by functional group: OAuth PKCE cleanup; approved scheduled-job schema and service-only due-upload claims; upload recovery/daily-cap controls; platform-variant inventory/review and atomic production batches; TikTok inbox budget/consent/status/history; failed-variant retry and job idempotency/revision; Studio settings/trend observations/atomic Studio job creation. These change production DB functions, permissions, worker behavior, and data structures; require an owner-approved maintenance window, backup, and rollback plan before application.
+- Security advisor warnings: leaked-password protection disabled; two authenticated-executable SECURITY DEFINER functions. Read-only live ACL query confirms both functions deny `anon` execution and allow `authenticated`; source review confirms empty search_path and per-caller `auth.uid()` authorization (workspace-owner check for ownership transfer; self-only tombstone lookup). Treat these two as reviewed intentional RPC surfaces, not unexamined privilege leaks. No Auth setting or ACL changes were made.
+- Trend ingestion worker remains disabled by default. Live ingestion/persistence cannot be claimed until the owner-approved migrations and separately configured/authorized worker are active. On-demand public-feed fallback is code-tested but is not persisted shared trend history.
+- Remaining gates: owner approval for live migration window/rollback; authenticated two-user hosted RLS E2E; configured live trend ingestion; user-device Windows/Ollama batch and local MP4 artifact verification; owner-authorized private YouTube upload; TikTok app/creator approval and provider E2E; fresh Preview for this candidate (Vercel Free daily build-rate limit currently blocks new deployment). Do not repeat Google OAuth consent unless provider evidence explicitly requires reauthorization.
+- Safety preserved: no live DB writes/migrations, worker activation, credentials/ACL/Auth changes, provider upload/publication, paid upgrade, Production deployment, merge, main write, force-push, or history rewrite.
+
+---
+
 ## API-ALLOWLIST-001 — hosted schedule REST table allowlist correction — 2026-12-01 (KST)
 
 - **Status: VERIFIED (code and CI); live schedule activation remains gated separately.**
