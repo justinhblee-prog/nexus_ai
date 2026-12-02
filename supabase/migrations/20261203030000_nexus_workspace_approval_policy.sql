@@ -171,6 +171,7 @@ DECLARE
   v_value text;
   v_job_id uuid;
   v_job_platforms text[];
+  v_job_channels text[];
 BEGIN
   IF auth.uid() IS NULL THEN RETURN false; END IF;
   IF private.has_workspace_role(p_workspace_id, ARRAY['owner','admin']) THEN RETURN true; END IF;
@@ -196,8 +197,20 @@ BEGIN
     IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
     v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'channels'));
-    v_value := COALESCE(p_job->>'channel_id', '');
-    IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
+    IF v_job_id IS NOT NULL THEN
+      SELECT COALESCE(array_agg(DISTINCT v.target_channel_id::text), ARRAY[]::text[]) INTO v_job_channels
+      FROM public.shorts_job_platform_variants AS v
+      WHERE v.workspace_id = p_workspace_id AND v.job_id = v_job_id;
+      IF cardinality(COALESCE(v_job_channels, ARRAY[]::text[])) = 0 THEN
+        v_job_channels := ARRAY[COALESCE(p_job->>'channel_id','')];
+      END IF;
+    ELSE
+      v_job_channels := ARRAY[COALESCE(p_job->>'channel_id','')];
+    END IF;
+    IF cardinality(v_values) > 0 AND (
+      cardinality(COALESCE(v_job_channels, ARRAY[]::text[])) = 0
+      OR EXISTS (SELECT 1 FROM unnest(v_job_channels) AS channel(value) WHERE channel.value = '' OR NOT (channel.value = ANY(v_values)))
+    ) THEN CONTINUE; END IF;
 
     v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'categories'));
     v_value := COALESCE(p_job->>'category','');
