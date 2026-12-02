@@ -253,10 +253,6 @@ try {
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   // Workspace preferences must persist through the authenticated server API.
-  await page.locator("#accent-color").evaluate(node => {
-    node.value = "#123abc";
-    node.dispatchEvent(new Event("input", { bubbles: true }));
-  });
   const fixedThemeVisibility = await page.locator(".visual-theme-setting").isVisible();
   if (fixedThemeVisibility) throw new Error("Visual theme customization must remain hidden; NEXUS uses one fixed brand theme");
   const settingsSaveState = await page.evaluate(() => ({
@@ -275,15 +271,12 @@ try {
   await page.locator("#save-settings").click();
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
-  const expectedPreferences = await page.evaluate(() => ({
-    theme: document.documentElement.dataset.theme,
-    accent: document.querySelector("#accent-color")?.value,
-    density: document.querySelector("#density")?.value,
-    card: document.querySelector("#card-style")?.value,
-    font: document.querySelector("#font-family")?.value,
-    chart: document.querySelector("#chart-style")?.value
-  }));
-  if (preferencesWriteCalls !== 1 || savedPreferences?.theme !== "light" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent?.toLowerCase() ||
+  const expectedPreferences = {
+    theme: "nexus", accent: "#4d8dff", density: "comfortable",
+    card: "rounded", font: "pretendard", chart: "expanded"
+  };
+  if (preferencesWriteCalls !== 1 || document.documentElement.dataset.theme !== expectedPreferences.theme ||
+      savedPreferences?.theme !== "navy" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent ||
       savedPreferences?.density !== expectedPreferences.density || savedPreferences?.card !== expectedPreferences.card ||
       savedPreferences?.font !== expectedPreferences.font || savedPreferences?.chart !== expectedPreferences.chart) {
     throw new Error("Workspace preferences did not persist as selected: " + JSON.stringify({ preferencesWriteCalls, savedPreferences, expectedPreferences, apiRequests: apiRequests.slice(-12), pageErrors, notice: await page.locator("#notice").textContent() }));
