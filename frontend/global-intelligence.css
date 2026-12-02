@@ -1,0 +1,23 @@
+/* NEXUS Global Intelligence dashboard */
+.ngi-shell{display:grid;gap:18px;color:var(--text,#f4f7fb)}
+.ngi-header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:24px;border:1px solid var(--line,#263c5d);border-radius:18px;background:radial-gradient(ellipse at 85% 0%,#1b477766,transparent 50%),var(--panel,#0b101d)}
+.ngi-kicker{font-size:10px;letter-spacing:.18em;font-weight:900;color:var(--accent,#5b91ff)}
+.ngi-header h2{font-size:clamp(24px,3vw,36px);letter-spacing:-.04em;margin:7px 0}
+.ngi-header p,.ngi-foot{font-size:12px;color:var(--muted,#91a0b8)}
+.ngi-live{font-size:11px;color:var(--green,#39d6a0);border:1px solid currentColor;border-radius:99px;padding:6px 10px}
+.ngi-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ngi-kpis>div{padding:17px;border:1px solid var(--line,#263c5d);border-radius:13px;background:var(--panel,#0b101d)}
+.ngi-kpis small{display:block;color:var(--muted,#91a0b8);font-size:9px;letter-spacing:.12em}
+.ngi-kpis strong{display:block;font-size:clamp(23px,3vw,32px);margin-top:7px;font-variant-numeric:tabular-nums}
+.ngi-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted,#91a0b8);font-size:11px}
+.ngi-toolbar label{display:flex;align-items:center;gap:7px}.ngi-toolbar select{background:var(--inset,#060a14);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+.ngi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.ngi-trend{min-width:0;padding:17px;border:1px solid var(--line,#263c5d);border-radius:15px;background:linear-gradient(145deg,var(--panel,#0b101d),var(--inset,#060a14));display:flex;flex-direction:column;gap:9px}
+.ngi-trend[hidden]{display:none}.ngi-trend-top,.ngi-signal,.ngi-card-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ngi-country{font-size:10px;font-weight:900;color:var(--accent,#5b91ff)}.ngi-source,.ngi-trend p{font-size:10px;color:var(--muted,#91a0b8)}
+.ngi-trend h3{font-size:15px;line-height:1.4;overflow-wrap:anywhere}.ngi-signal{padding:10px;background:var(--inset,#060a14);border-radius:9px}.ngi-signal strong{font-size:20px}.ngi-signal span{font-size:10px;color:var(--muted)}.ngi-up{color:var(--green,#39d6a0)}.ngi-down{color:var(--rose,#fb8295)}.ngi-flat{color:var(--muted)}
+.ngi-card-actions button{border:0;border-radius:8px;background:var(--accent,#5b91ff);color:#07101d;padding:8px 11px;font-weight:800;cursor:pointer}.ngi-card-actions a{font-size:11px;color:var(--accent,#5b91ff);text-decoration:none}
+.ngi-empty,.ngi-loading,.ngi-error{padding:25px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:12px}.ngi-error{color:var(--rose,#fb8295)}
+.ngi-foot{padding-top:8px;border-top:1px solid var(--line)}
+@media(max-width:1000px){.ngi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.ngi-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ngi-grid{grid-template-columns:1fr}.ngi-header{padding:17px}}
