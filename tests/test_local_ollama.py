@@ -311,6 +311,7 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         self.assertTrue(result["requires_human_review"])
         payload = json.loads(http.call_args.kwargs["json"]["messages"][1]["content"])
         self.assertIn("faster beats", payload["platform_guidance"])
+        self.assertEqual(http.call_args.kwargs["json"]["model"], "qwen2.5-coder:7b")
 
     def test_platform_adaptation_fails_closed_for_near_duplicate_script(self):
         http = Mock()

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from hosted_worker import RenderQualityError, _safe_render_failure_code, process_one_job
+from hosted_worker import RenderQualityError, _safe_render_failure_code, process_one_job, run_worker
 
 
 JOB = {
@@ -19,6 +19,28 @@ JOB = {
 
 
 class HostedWorkerTests(unittest.TestCase):
+    def setUp(self):
+        self.tts_env_patch = patch.dict(os.environ, {"NEXUS_EXTERNAL_TTS_ENABLED": "true"})
+        self.tts_env_patch.start()
+
+    def tearDown(self):
+        self.tts_env_patch.stop()
+
+    def test_direct_job_processing_fails_before_claim_without_external_tts_opt_in(self):
+        admin = Mock()
+        with patch.dict(os.environ, {"NEXUS_EXTERNAL_TTS_ENABLED": "false"}):
+            with self.assertRaisesRegex(RuntimeError, "external_tts_disabled"):
+                process_one_job(admin, "worker-test", renderer=Mock())
+        admin.claim_next_shorts_job.assert_not_called()
+
+    def test_worker_does_not_claim_jobs_when_external_tts_is_disabled(self):
+        with patch.dict(os.environ, {
+            "NEXUS_HOSTED_WORKER_ENABLED": "true",
+            "NEXUS_EXTERNAL_TTS_ENABLED": "false",
+        }), patch("hosted_worker.SupabaseAdminRestClient") as admin_factory:
+            run_worker()
+        admin_factory.assert_not_called()
+
     def test_successful_render_uses_free_fallback_and_stops_for_human_review(self):
         admin = Mock()
         admin.list_job_platform_variants.return_value = []
@@ -38,6 +60,7 @@ class HostedWorkerTests(unittest.TestCase):
                 os.remove(path)
         self.assertTrue(processed)
         self.assertEqual(renderer.call_args.kwargs["openai_key"], "")
+        self.assertIs(renderer.call_args.kwargs["allow_external_tts"], True)
         admin.upload_storage_object.assert_called_once()
         admin.create_asset.assert_called_once()
         admin.finish_shorts_job.assert_called_once()
@@ -45,6 +68,31 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertTrue(finish_args[2])
         self.assertTrue(finish_kwargs["output_storage_key"].startswith(JOB["workspace_id"] + "/"))
         self.assertEqual(finish_kwargs["title"], "Generated title")
+
+    def test_studio_settings_are_loaded_and_passed_to_renderer(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = {**JOB, "script": "첫 문장. 둘째 문장. 셋째 문장. 넷째 문장."}
+        admin.get_job_studio_settings.return_value = {
+            "voice_profile": "ko-KR-InJoonNeural", "voice_rate": 8,
+            "voice_pitch": -2, "caption_style": "minimal", "scene_plan": ["opening"]
+        }
+        admin.list_job_platform_variants.return_value = []
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.return_value = [{"asset_id": "asset-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Edited title", "Edited script"))
+        try:
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=Mock(return_value={"ok": True, "errors": []})))
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+        admin.get_job_studio_settings.assert_called_once_with(JOB["job_id"], JOB["workspace_id"])
+        self.assertEqual(renderer.call_args.kwargs["voice_settings"]["voice_profile"], "ko-KR-InJoonNeural")
+        self.assertEqual(renderer.call_args.kwargs["scene_plan"], ["opening"])
+        self.assertEqual(renderer.call_args.kwargs["caption_style"], "minimal")
 
     def test_ambiguous_finish_response_preserves_media_and_asset(self):
         admin = Mock()
@@ -98,7 +146,7 @@ class HostedWorkerTests(unittest.TestCase):
         _heartbeat_loop(admin, JOB["job_id"], JOB["lease_token"], stop, lost, 6)
 
         self.assertEqual(stop.waits, 2)
-        self.assertEqual(stop.wait_seconds, [2, 2])
+        self.assertEqual(stop.wait_seconds, [2.0, 2.0])
         admin.heartbeat_shorts_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 6)
         self.assertFalse(lost.is_set())
 
@@ -106,7 +154,9 @@ class HostedWorkerTests(unittest.TestCase):
         short_admin.heartbeat_shorts_job.return_value = True
         short_stop = StopAfterOneHeartbeat()
         _heartbeat_loop(short_admin, JOB["job_id"], JOB["lease_token"], short_stop, __import__("threading").Event(), 1)
-        self.assertEqual(short_stop.wait_seconds, [1, 1])
+        self.assertEqual(len(short_stop.wait_seconds), 2)
+        self.assertAlmostEqual(short_stop.wait_seconds[0], 1 / 3, places=6)
+        self.assertAlmostEqual(short_stop.wait_seconds[1], 1 / 3, places=6)
         short_admin.heartbeat_shorts_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 1)
 
     def test_no_available_jobs_does_not_start_renderer(self):

@@ -1,3 +1,92 @@
+## Parallel follow-up — 2026-12-02 — exact application HEAD `888d633e86150ebecac877fb41c197e9d99334d8`
+
+- Canonical PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`; Draft/Open/Unmerged.
+- Parallel frontend/backend fixes:
+  - `workspace.html`: switching among Spotify/Pinterest/RunwayML/Apple keeps a user-custom accent; theme-default accents still switch with the selected product theme.
+  - `hosted_trend_worker.py`: removed the 500-row source inventory cap that could omit signals before successful-source stale cleanup; recursively redact credential-bearing scan metadata before Supabase persistence.
+  - `hosted_trend_store.py`: paginate all public signal and observation rows in stable 1,000-row PostgREST pages, so market totals and historical time-series are not silently truncated by server row limits.
+- Regression tests cover 620 persisted source signals, nested/free-form credential redaction, and 1,001-row pagination for both signals and observation history.
+- Exact application HEAD CI — all four workflows **SUCCESS**:
+  - NEXUS UI/runtime [46867550625](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550625): validate/Playwright, desktop+mobile screens, production-image MP4 render, Windows encrypted backup and isolated restore.
+  - Shorts runtime [46867550513](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550513): **917 tests passed, 2 optional skips**; render integration passed.
+  - Graphify Windows [46867550560](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550560): passed.
+  - Isolated Supabase migration replay [46867550670](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550670): passed; isolated stack stopped; no live Supabase changes.
+- The new tests `test_persist_period_does_not_truncate_successful_scan_before_stale_cleanup`, `test_persist_period_redacts_credentials_from_scan_metadata`, `test_reader_pages_all_signals_and_observations_for_complete_aggregates`, and `test_custom_accent_is_preserved_when_settings_are_applied_and_saved` all passed in the 917-test run.
+- These changes improve code correctness but do not remove owner/device/provider acceptance gates. No live DB mutation, worker activation, external TTS call, account upload, paid upgrade, deployment, merge, main write, force-push or history rewrite.
+
+---
+
+## Authoritative update — 2026-12-02 — PR #33 exact application/test head verified
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202` → `integration/nexus-parallel-stack-reconcile-20261202`.
+- Exact application/test HEAD: `29299c33652e5f8657c1f735e4ed3dc3b3330a56`. PR remains **Draft / Open / Unmerged**. No main write, merge, force-push or history rewrite.
+- All four exact-head CI workflows completed **SUCCESS**:
+  - NEXUS UI/runtime [46864627166](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46864627166): **914 tests passed, 2 optional skips**; Docker Compose config, compile and browser JS syntax; safe 30-output dry run; Playwright desktop/mobile workspace interactions; real market-country → Discovery → Studio handoff; source provenance, live storyboard, consent-gated voice-preview API and mobile market layout; 40 desktop/mobile screenshot files uploaded as artifact [nexus-workspace-ui-screenshots](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46864627166/artifacts/15594308650); production runtime image and real MP4 render/inspection; Windows encrypted backup and isolated restore.
+  - Shorts runtime [46864627148](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46864627148): **914 tests passed, 2 optional skips**; runtime checks and real MP4 render integration passed.
+  - Graphify Windows [46864627164](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46864627164): code-only graph build/validation passed.
+  - Isolated Supabase [46864627158](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46864627158): full migration replay from an empty local database; PKCE concurrency, two-user workspace RLS, platform-variant RLS, tenant Studio settings and trend history, scheduled-upload claim/cancel/recovery, privileged ACL checks and schema lint passed. The isolated stack was stopped; no live Supabase project was changed.
+- Design requirements are reconciled across `AGENTS.md`, `DESIGN.md` and `docs/NEXUS_SCREEN_BLUEPRINT.md`: Spotify, Pinterest, RunwayML and Apple are materially distinct themes (palette, accents, cards, density, dashboard composition and content emphasis), not menu-position variants. The underlying data, provenance, permissions and review gates remain common.
+- External TTS is now fail-closed: `NEXUS_EXTERNAL_TTS_ENABLED=false` in `.env.example` and Compose defaults; the local renderer requires explicit per-invocation `allow_external_tts=True`; local batch execution requires `--allow-cloud-tts`; hosted render workers and local render queue refuse to claim/start work unless the operator enables the server flag. Studio voice preview additionally requires the user checkbox/request field `external_tts_consent=true` and the server flag. The UI discloses that narration text is sent to Microsoft Edge TTS and may fall back to Google TTS. CI uses stubbed/offline audio; **no external TTS provider was called**.
+- No real 30-output workload was run. The 30-output CI step is planning-only dry run; Windows/Ollama throughput and local MP4 acceptance remain unverified on the owner's device.
+- Live Supabase remains read-only: **27/48 repository migrations applied, 21 pending**. No live migration, data, Auth, ACL or credential changes; workers remain disabled.
+- Vercel Preview remains blocked by the Free daily deployment quota ([Vercel status](https://vercel.com/justinhblee-9540?upgradeToPro=build-rate-limit)); no retry, paid upgrade or Production deployment.
+- Remaining owner-controlled gates: approved live migration window with backup/rollback; live trend ingestion and authenticated two-user RLS E2E; local Windows/Ollama 30-output batch and MP4 inspection; explicitly authorized private YouTube E2E; TikTok app/creator approval and provider E2E; fresh Preview after quota reset.
+- Safety: no live database mutation, worker activation, credential/ACL/Auth change, provider upload/publication, paid upgrade, Production deployment, merge, main write, force-push or history rewrite. Human approval remains mandatory before upload.
+
+---
+
+## NEXUS-FINAL-APP-ACCEPTANCE-20261202 — latest verified CI reconciliation
+
+- **Status: APPLICATION + DOCS-HEAD CI VERIFIED; owner/device/provider acceptance remains gated.**
+- Canonical PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`; PR remains Draft/Open/Unmerged.
+- Application/test HEAD: `0019b993df1d603967a63ce9adfc132670bef1b7`; its four exact-head workflows passed: NEXUS UI/runtime [46858417433](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417433), Shorts runtime [46858417529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417529), Graphify [46858417434](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417434), isolated Supabase [46858417493](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417493).
+- Documentation PR HEAD `1420fb654957de9867f950dcc4dc19583d32b365` also completed all four PR-triggered workflows successfully: Supabase [46859024073](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859024073), NEXUS UI/runtime [46859023991](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859023991), Graphify [46859023875](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859023875), Shorts runtime [46859024115](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859024115). All jobs completed successfully.
+- Keep application/test SHA and documentation PR HEAD distinct. The documentation reconciliation does not represent a new runtime-code change.
+- Live Supabase remains 27/48 repository migrations applied, 21 pending; no live changes or worker activation. Local Windows/Ollama 30-output run, local MP4 inspection, authorized YouTube private E2E, TikTok app/provider E2E, and fresh Vercel Preview after quota reset remain outstanding.
+- No merge, main write, force-push/history rewrite, Production deployment, live DB mutation, worker activation, credential/ACL/Auth change, provider upload/publication, or paid upgrade.
+
+---
+
+## NEXUS-FINAL-APP-ACCEPTANCE-20261202 — latest integrated app/test head
+
+- **Status: APPLICATION + ISOLATED CI VERIFIED; operational acceptance remains owner/device/provider gated.**
+- Canonical PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, exact application/test HEAD `5b3fffae629fee7e5633dac985a4909c89a8c9db`; Draft/Open/Unmerged/mergeable.
+- Exact-head workflows all SUCCESS: NEXUS UI/runtime [46826883683](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883683), Shorts runtime [46826883651](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883651), isolated Supabase [46826883624](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883624), Graphify Windows [46826883622](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883622). Python suite: 894 passed, 2 skipped. UI browser and screenshot artifacts uploaded; render integration and Windows encrypted backup/isolated restore passed.
+- Additional correctness fixes verified: 46-market observation SQL/collector parity; discovery provenance is shown in Studio and persisted with the job; source URL and region validation fail closed; A/B/C/D share the approved Editorial Dark content hierarchy and mobile displays all 8 navigation destinations plus Operations worker state.
+- Live Supabase audit remains 27/48 applied/present, 21 pending. Live migrations, worker activation, ACL/Auth/credential changes, and provider uploads were not performed.
+- Vercel Preview is still blocked by Free daily deployment quota. No workaround via paid upgrade or Production deploy.
+- External gates remain: owner-approved migration window + backup/rollback; real trend ingestion; hosted two-user RLS; user's Windows/Ollama artifact acceptance; explicitly authorized private YouTube E2E; TikTok app/creator/provider approval; fresh Preview after quota reset. See handover and rollout runbook for full stop/rollback conditions.
+
+---
+
+## NEXUS-OPS-ACCEPTANCE-20261202 — latest exact-head CI reconciliation
+
+- **Status: CODE/CI VERIFIED; operational acceptance still gated by owner-controlled rollout, device, and provider checks.**
+- Canonical candidate PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, latest exact HEAD `216210da61fe0a79238d36e0dcdc02e0bfa8bdab`; PR #33 and source PRs #29–#32 remain Draft/Open/Unmerged.
+- Exact-HEAD CI all **SUCCESS** and every job completed: NEXUS UI/runtime [46819354750](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354750), Shorts runtime [46819354658](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354658), isolated Supabase [46819354733](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354733), Graphify Windows [46819354775](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354775). Jobs include browser/UI validation, production render integration, Windows encrypted backup/isolated restore, Python checks, PostgreSQL migration replay/lint, and code-only graph privacy/integrity.
+- Live Supabase read-only inventory remains **27 applied / 48 repository migrations / 21 pending**. Live trend signal/scan tables remain empty; Studio settings and trend-observation schema are not live-applied. No live schema/data/ACL/Auth changes.
+- Remaining owner/device/provider gates and safety boundaries are detailed below; no automatic production rollout, worker activation, provider upload, public publishing, merge, main write, force-push, or history rewrite.
+
+---
+
+## NEXUS-OPS-ACCEPTANCE-20261202 — exact-head + live read-only reconciliation
+
+- **Status: CODE/CI VERIFIED; live operational acceptance remains BLOCKED by owner-controlled rollout and provider/device gates.**
+- Canonical candidate: PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, exact application/test HEAD `f4daa9f6f8e26b82608af88f01bc3c1ca1a1e1a7`, base `integration/nexus-parallel-stack-reconcile-20261202`. PR #33 and source PRs #29–#32 remain Draft/Open/Unmerged.
+- Exact HEAD workflows all **SUCCESS**, every job completed:
+  - NEXUS UI/runtime [46816306923](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306923): validate, production render integration, Windows encrypted backup/isolated restore.
+  - Shorts runtime [46816306888](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306888): Python checks and production render integration.
+  - Isolated Supabase [46816306793](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306793): migration replay/lint.
+  - Graphify Windows [46816306896](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306896): code-only graph build/integrity/privacy checks.
+- Live Supabase read-only audit (project `ai_studio`, `lmdhgqfqvfyymfrovaty`, ACTIVE_HEALTHY, PostgreSQL 17.11): **27 applied / 48 repository migrations; 21 pending**. Live `public_trend_signals` and `public_trend_scans` each contain 0 rows; `public_trend_signal_observations`, `shorts_job_studio_settings`, and the Studio settings RPC are absent. Existing counts include one YouTube connection, one destination channel, one Shorts job, and four analytics snapshots. No live schema/data/ACL/Auth setting was changed.
+- Pending migrations were source-reviewed by functional group: OAuth PKCE cleanup; approved scheduled-job schema and service-only due-upload claims; upload recovery/daily-cap controls; platform-variant inventory/review and atomic production batches; TikTok inbox budget/consent/status/history; failed-variant retry and job idempotency/revision; Studio settings/trend observations/atomic Studio job creation. These change production DB functions, permissions, worker behavior, and data structures; require an owner-approved maintenance window, backup, and rollback plan before application.
+- Security advisor warnings: leaked-password protection disabled; two authenticated-executable SECURITY DEFINER functions. Read-only live ACL query confirms both functions deny `anon` execution and allow `authenticated`; source review confirms empty search_path and per-caller `auth.uid()` authorization (workspace-owner check for ownership transfer; self-only tombstone lookup). Treat these two as reviewed intentional RPC surfaces, not unexamined privilege leaks. No Auth setting or ACL changes were made.
+- Trend ingestion worker remains disabled by default. Live ingestion/persistence cannot be claimed until the owner-approved migrations and separately configured/authorized worker are active. On-demand public-feed fallback is code-tested but is not persisted shared trend history.
+- Remaining gates: owner approval for live migration window/rollback; authenticated two-user hosted RLS E2E; configured live trend ingestion; user-device Windows/Ollama batch and local MP4 artifact verification; owner-authorized private YouTube upload; TikTok app/creator approval and provider E2E; fresh Preview for this candidate (Vercel Free daily build-rate limit currently blocks new deployment). Do not repeat Google OAuth consent unless provider evidence explicitly requires reauthorization.
+- Safety preserved: no live DB writes/migrations, worker activation, credentials/ACL/Auth changes, provider upload/publication, paid upgrade, Production deployment, merge, main write, force-push, or history rewrite.
+
+---
+
 ## API-ALLOWLIST-001 — hosted schedule REST table allowlist correction — 2026-12-01 (KST)
 
 - **Status: VERIFIED (code and CI); live schedule activation remains gated separately.**
@@ -1172,3 +1261,151 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - The remaining branch-only `.github/workflows/engine-validation.yml` invokes `tests/test_streamlit_upload_reconciliation_ui.py`, which is absent from PR #11; its asserted Streamlit UI strings and code path are absent from current `app.py`. It is stale and was not ported.
 - Branch-only `docs/LOCAL_OPERATIONS_RUNBOOK.md` contains a manual SQLite backup/restore sequence; the current encrypted backup utility and procedure in `scripts/nexus_backup.py` / `docs/LOCAL_BACKUP_RECOVERY.md` supersede it. `docs/ENGINE_DEVELOPMENT_TRACK.md` includes historical claims that conflict with the current integrated delivery API; `docs/DELIVERY_QUEUE_API_STATUS_2026-12-01.md` is specific to the divergent branch. None was copied into the canonical branch.
 - ENG-002 status: VERIFIED. No additional runtime feature was found that warrants merging PR #20 wholesale. PR #20 remains Draft/Open/Unmerged.
+
+## NEXUS-TWO-TRACK-VERIFY-20261202 — per-market fallback and exact-head verification
+
+- **Status: VERIFIED (code + exact-head CI); operational acceptance remains separately gated.**
+- Canonical candidate: PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, tested code head `b43ad4f7c23c2d373512a167f253ebb72588416e`.
+- Trend endpoint now checks freshness independently for KR/US/JP/GB, preserves healthy shared inventory, and supplements only markets missing fresh signals from the optional read-only public feed. Provenance and fallback region metadata are explicit. Regression test `test_trend_endpoint_fills_only_missing_markets_from_on_demand_public_feeds` verifies KR preservation/no duplicate and US/JP fill.
+- Exact-head CI: NEXUS UI/runtime [#46784217999](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46784217999) SUCCESS (876 tests, 2 optional skips, render integration, Windows encrypted backup/isolated restore); Shorts runtime [#46784218003](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46784218003) SUCCESS (Python checks, MP4 render, public feed connectivity 10/10); isolated Supabase [#46784218071](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46784218071) SUCCESS (migration replay/lint, studio settings tenant isolation, scheduled upload claim safety, privileged ACL assertions).
+- Documentation reconciliation commits: contract `08a9727`, build status `79204fe`, handover `0cef5d9`. Latest PR #33 HEAD is `0cef5d9a2b523dc0f6243b6896db5659dab960bd`. These commits are documentation-only. The workflow-run lookup returned no PR-triggered runs for the docs-only head; the Vercel status is failure due to the Free build-rate limit. Do not claim exact-doc-head CI or a current Preview deployment.
+- PR #33 and source PRs #29–#32 rechecked Draft/Open/Unmerged; PR #33 mergeable. No main write, merge, force-push, production deploy, worker activation, or public upload.
+- Remaining independent operational gates: real live Supabase ingestion/persistence; local Windows/Ollama generation and artifact render; provider-authorized private upload E2E; current Preview blocked by Free build-rate quota. Do not repeat already completed OAuth consent absent provider evidence of invalidation. No routine user action is requested.
+
+## NEXUS-TREND-INVENTORY-20261202 — source-local dedupe and fallback page visibility
+
+- **Status: IMPLEMENTED_UNVERIFIED pending exact-head CI.**
+- Review found two edge cases after the prior per-market fallback patch: (1) dedupe by only region/topic collapsed same-topic signals from distinct sources, corrupting source counts and source-local history; (2) fallback eligibility based only on returned page rows could misclassify a healthy market when its records were beyond the first 100, and appending fallback after 100 stored rows could hide every fallback item.
+- Fix: dedupe by region + case-folded source name + normalized topic; determine fresh-market presence from full market summary counts; reserve up to 25 ranked fallback rows per missing market within the 100-row response budget.
+- Regression tests added: `test_reader_preserves_same_topic_from_distinct_sources_in_one_market` and `test_trend_fallback_uses_full_market_summary_not_visible_page`.
+- Code commits: `08a9c23` (API fallback), `74c03b3` (source-local dedupe). Test commits: `7fc24e1`, `6fc384f`, `9e83dd3`. Current candidate head at ledger update: `9e83dd39f9fec05a2da92871a6755200c155b39c`.
+- Required next evidence: exact-head NEXUS UI/runtime and Shorts runtime CI; do not mark verified before both complete.
+
+### Freshness evidence refinement
+
+- Added `fresh_signal_count` to each market aggregate. Only rows whose source is explicitly marked `success` count as fresh; unknown health is not assumed healthy.
+- API fallback selection now uses the full market summary's confirmed fresh count, with a compatibility fallback for older summary shapes.
+- Added assertions for successful and failed source health. Exact-head CI is still required; the GitHub workflow lookup has not returned a run for the current head yet, so these changes remain **IMPLEMENTED_UNVERIFIED**.
+
+### Exact-head correction — trend freshness and regression fixtures (2026-12-02)
+
+- Latest code/test head: `b357cf53b3e652fcfb87ec434dc8bebc07d0b3c6`.
+- Market summaries now expose `fresh_signal_count`, counting only rows whose source is explicitly `success`; API fallback uses this confirmed count. Legacy summary fixtures without the field retain `signal_count - stale_signal_count` behavior.
+- Regression fixtures cover a market whose fresh records are outside the visible 100-row page, fallback capacity reservation, and correct per-market output. Corrected the existing missing-market fixture after reviewing the exact assertions.
+- Workflow runs [Shorts #46785968236](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46785968236), [NEXUS UI #46785968590](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46785968590), and [Supabase #46785968264](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46785968264) were observed queued/pending against preceding commit `57068b395fd32fc2c0316d64ceacfd8790d8e092`; they do **not** include the later test-fixture correction at `b357cf5`. Latest-head CI is therefore **not yet verified**.
+- Current status: **IMPLEMENTED_UNVERIFIED** pending a workflow run on the exact latest head. PR #33 remains Draft/Open/Unmerged; no production deployment, live database mutation, worker activation, or public upload.
+
+### On-demand response consistency
+
+- Added `fresh_signal_count` to on-demand snapshot market summaries as well; all included signals originate from sources that completed successfully. Added assertions in `tests/test_trend_radar.py`.
+- Latest code/test commit: `121b4b7384d900eb4d8557394e5c29252f7698b6`; subsequent documentation commit: `5fe3815790bb4ebad1d8daf75143498dec762a6e`. Exact-head CI remains pending; the previously queued run IDs refer to an earlier head and do not validate this change.
+
+### CI feedback correction — fallback page-cap fixture
+
+- Exact-head run set for `8a5c0fac3ea17d2af83107574ef2339eb9eaa886` exposed one assertion mismatch in `test_trend_fallback_uses_full_market_summary_not_visible_page`: the implementation intentionally caps each missing market at 25 fallback rows, so 30 JP rows plus 1 GB row produce 26 fallback rows (not 31), leaving 74 shared rows in the 100-row page. This was a test expectation defect, not an API failure.
+- Corrected the fixture assertions to 26 on-demand + 74 shared. Code behavior and the per-market cap remain unchanged.
+- Test correction commit: `fc12aa969df67de30d56678f4de978b25cc83d10`. The next Actions run must validate this new exact head; earlier run #46786124667 / #46786124675 do not validate it.
+- Current item remains **IMPLEMENTED_UNVERIFIED** until latest-head NEXUS UI and Shorts runtime workflows complete successfully. Supabase isolated migration validation succeeded on prior code-equivalent head; this test-only correction does not change migrations.
+
+### Mixed-feed dashboard provenance correction
+
+- Review of the live dashboard renderer found that the freshness pill labeled a mixed shared + on-demand response as only a stored scan, hiding the fallback scan's partial/success state. This contradicted the backend's explicit `mixed_shared_and_on_demand_public_feeds` scope.
+- Updated the market-first dashboard to label mixed responses as `저장 + 실시간 공개 피드` and append the fallback scan status. Added `test_market_freshness_identifies_mixed_shared_and_fallback_feeds`.
+- UI commit: `3adc79fbae4e430b983e51b87732291c551eb815`; regression test commit: `eff9b94b5a57ebb2e635ba04bc6341bafafd1f9c`.
+- Exact-head CI is required for this UI change and the preceding fallback fixture correction. Status remains **IMPLEMENTED_UNVERIFIED** until latest PR-head UI/runtime, Shorts runtime, and isolated Supabase workflows finish. All PRs remain Draft/Open/Unmerged; no deployment or publication.
+
+### Unknown trend-source health fail-closed correction
+
+- Further backend review found that missing/unknown source health was counted as not-fresh but the individual trend row still appeared non-stale and could retain a computed growth percentage. That contradicted the confirmed-source freshness contract.
+- Shared trend rows are now considered fresh only when source health is explicitly `success`; failed, running, and unknown states are stale and do not receive a current growth calculation. The UI distinguishes a known source failure from unconfirmed source health.
+- Added backend regression `test_unknown_source_health_is_stale_and_never_reports_growth` and UI assertions for the distinct unknown-health label.
+- Code commits: `76b891e` (store), `8f368ba` (UI); tests: `78c4b46`, `4d21d21`.
+- Live Supabase read-only check against active project `ai_studio` / `lmdhgqfqvfyymfrovaty` confirms `public_trend_signals` and `public_trend_scans` currently each contain **0 rows**. The trend-store migration is applied, but no live ingestion has populated it. No database write, migration, worker activation, or credential change was performed. Isolated CI success must not be described as live ingestion.
+- Exact-head UI/runtime, Shorts runtime, and isolated Supabase workflows are required for the latest code/test head. Status: **IMPLEMENTED_UNVERIFIED** pending these runs. PR #33 remains Draft/Open/Unmerged.
+
+### On-demand source-local deduplication parity
+
+- Review found the same cross-source deduplication defect in the read-only on-demand snapshot path: it keyed by only region/topic, so identical topics from Google News and Google Trends in the same country could be collapsed before reaching the shared store.
+- Changed the on-demand dedupe key to `(region, source_name, normalized_topic)`, matching the shared-store source-local identity rule. Added `test_on_demand_snapshot_keeps_same_topic_from_distinct_sources`.
+- Code commit: `8e243588f3b53cde0296f7adc79dbea658b126e9`; test commit: `ac407d6f22e387f10b81da772f5a3594f758b7af`.
+- Prior exact code/test head `4d21d21e520a7afc00382eacedc10fe1e24a1fd8` passed 880 tests (2 optional skips), Playwright desktop/mobile interaction smoke, browser JS syntax, safe 30-output dry run, and Windows encrypted backup/restore. MP4 runtime and latest-head CI were still running at that point. This new on-demand dedupe fix requires a fresh exact-head CI run.
+- Current overall status remains **IMPLEMENTED_UNVERIFIED** pending latest-head NEXUS UI/runtime, Shorts runtime, and isolated Supabase workflows. Live Supabase remains read-only and unmodified.
+
+### On-demand dedupe test-fixture correction
+
+- The first CI attempt for the new on-demand cross-source dedupe regression failed during test-module import because a PowerShell/GitHub Contents API escaping layer doubled Python line-continuation backslashes. The failure was isolated to test syntax; the implementation change itself compiled.
+- Rewrote both on-demand snapshot test context managers as nested `with` blocks and restored the original snapshot/caching assertions. Confirmed the corrected source at commit `c5f915200378d7d8d84d83932707b746b0361a34` contains no malformed line continuations in the new test.
+- This is a test-only correction. New exact-head CI is required before marking the on-demand source-local dedupe fix verified.
+
+## NEXUS-TWO-TRACK-VERIFIED-20261202 — latest integration acceptance and live-state audit
+
+- **Status: VERIFIED (repository code + exact-head CI); live operational acceptance remains BLOCKED by unapplied migrations and unconfigured ingestion.**
+- Latest PR #33 HEAD: `4f7b6c48dc4fc926ce91faf21d45fdcf7cc330cc`; application/test head: `c5f915200378d7d8d84d83932707b746b0361a34`. PR #33 Draft/Open/Unmerged/mergeable; PRs #29–#32 Draft/Open/Unmerged.
+- Exact latest-head workflows all **SUCCESS**: NEXUS UI/runtime [#46787904665](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46787904665), Shorts runtime [#46787904528](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46787904528), isolated Supabase [#46787904671](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46787904671).
+- 881 tests passed with 2 optional skips. UI JavaScript syntax, Docker Compose, safe 30-output dry-run, Playwright desktop/mobile interactions/screenshots, production runtime image, real MP4 render/inspection, Windows encrypted backup/restore passed. Shorts Python checks, Windows script parsing, and MP4 render passed. Isolated Supabase replay and PKCE, two-user RLS, platform variants, Studio settings/trend history, scheduled upload lifecycle/recovery, ACL and DB lint passed.
+- Final code fixes in this pass: per-market fallback capacity and freshness based on confirmed successful source counts; source-local deduplication in both shared and on-demand paths; unknown/failed source health marked stale with no growth calculation; dashboard provenance label distinguishes shared + on-demand feed and displays fallback scan state. Regression tests cover all cases.
+- Live Supabase read-only audit: active `ai_studio` / `lmdhgqfqvfyymfrovaty`, PostgreSQL 17.11; 27 applied migrations vs 48 repository SQL migrations (21 pending); live `public_trend_signals` and `public_trend_scans` each have 0 rows; `public_trend_signal_observations`, `shorts_job_studio_settings`, and Studio settings RPC are absent. No live schema/data/ACL/Auth changes or worker activation were performed.
+- Latest Vercel Preview absent due Free daily deployment cap (`api-deployments-free-per-day`, >100/day); no paid upgrade.
+- Remaining owner-only gates: approve a live migration window, authorize/configure actual trend worker ingestion, validate user's local Windows/Ollama and local MP4 artifact, and authorize provider-private YouTube/TikTok E2E. Keep human approval required; no public upload.
+- No main write, PR merge, force-push, Production deployment, live database mutation, credential change, worker activation, public publishing, paid upgrade, Claude, or Codex use.
+
+
+## Superseding reconciliation — 2026-12-02 (current PR #33 candidate)
+
+This section supersedes older status entries above when they identify a different current PR head, application/test head, test count, or Preview status. Historical entries remain for audit only.
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; current integrated candidate: [PR #33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, base `integration/nexus-parallel-stack-reconcile-20261202`.
+- Current PR head is documentation-only SHA `2cdebf4231ffb34d9a9b5921bbf61224ddcf1173`. The exact application/test SHA verified by the latest four workflows is `5b3fffae629fee7e5633dac985a4909c89a8c9db`; do not claim that the later documentation-only head itself received a fresh runtime CI run.
+- Exact application/test-head workflows: NEXUS UI/runtime [46826883683](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883683), Shorts runtime [46826883651](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883651), isolated Supabase migration replay [46826883624](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883624), Graphify Windows [46826883622](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883622) — all **SUCCESS**. Python suite: 894 passed, 2 skipped. Browser PC/mobile and Discovery→Studio provenance flow, storyboard/voice preview, Windows encrypted backup/isolated restore, production MP4 render, isolated full migration replay and DB lint passed.
+- PR #33 and source PRs #29–#32 are Draft/Open/Unmerged; mergeable. No merge, main write, force-push, history rewrite, Production deploy, live database mutation, worker activation, credential/ACL/Auth change, upload/publication, or paid upgrade.
+- Latest READY Vercel Preview that could be verified is deployment `dpl_HkATzRXtkW1Vao47EtFNuMBxXJi1`, source SHA `9d9c970621b09e3bef82c455ed0a288ed90ad34a`; it is stale and is **not** evidence for application/test SHA `5b3fffae`. A newer deployment attempt was blocked by the Vercel Free daily deployment quota. No current-head Preview exists.
+- Live Supabase remains read-only: 27 applied / 48 repository migrations / 21 pending; no live migration or data mutation. Live trend tables remain unpopulated; hosted trend worker remains disabled. The 46-market migration was validated in isolated CI only.
+- Remaining owner-controlled acceptance: approved maintenance window + backup/rollback for 21 migrations; live trend ingestion and persistence; hosted two-user RLS E2E; user's Windows/Ollama and local MP4 verification; explicitly authorized private YouTube E2E; TikTok app/creator approval and provider E2E; fresh Preview after quota permits. Human approval remains mandatory before uploads.
+
+
+
+## 2026-12-02 — Configurable local production volume
+
+- Removed the local runner's fixed 13-original / 17-variant execution guard. Defaults remain 13 + 17 for the existing acceptance workload, while `--originals` and `--variants` now accept other positive/non-negative counts.
+- Topic seeds are cycled with a unique ordinal so the number of originals is no longer bounded by the 13 curated seed strings.
+- Checkpoint validation now accepts zero-padded item IDs beyond the former 13-original / 17-variant regex ceiling and still checks each ID against the requested batch dimensions.
+- Added regression coverage for a 251-original / 749-variant dry-run, invalid counts, and checkpoint identity with 101 originals.
+- This change applies to the local runner only. Hosted production-batch creation remains constrained by the current atomic database RPC (maximum 100 master jobs per transaction); cumulative hosted queueing requires a separate parent-request/chunk orchestration design and migration. No live database changes, worker activation, upload, or publishing were performed.
+
+
+## 2026-12-02 — Parallel frontend customization + hosted production chunk orchestration
+
+- Frontend `workspace.html`: dashboard widget choices are now editable per theme and ordered with up/down controls; order and visibility are stored in the existing tenant-scoped workspace preference payload. Theme defaults remain distinct (Spotify signal/queue, Pinterest discovery/ideas, RunwayML source/analysis, Apple operating/decision overview). Widgets continue to use the same underlying workspace data and provenance.
+- AI Studio now accepts a user-entered total platform-output target (default 30, no arbitrary HTML/API upper bound), displays the number of atomic chunks, and can query chunk progress. If a multi-chunk request partially fails, the UI retains the original request key and parameters and offers a resume action; switching workspaces discards that pending retry state.
+- Backend `api_server.py`: hosted auto-production target no longer has the previous 200-output Pydantic ceiling. It calculates the overall plan, partitions master jobs into balanced chunks of at most 100, enqueues each chunk through the existing atomic `create_hosted_shorts_job_batch` RPC, and uses a deterministic request fingerprint + per-chunk idempotency key. Previously committed chunks are reused on retry; later chunks can continue after a partial failure.
+- Each chunk persists parent request ID, index/count, and expected total in its existing batch plan JSONB. Added a workspace-member/user-scoped progress endpoint that reports queued/rendering/review/failed chunk counts, expected/pending chunks, jobs and variants; reads are paginated in stable 1,000-row pages.
+- Chunk partitioning validates that every chunk can meet the requested per-platform minimum and the existing 30-output minimum. When the request cannot be divided into valid <=100-master-job transactions while preserving those floors, the API rejects it before generation rather than silently changing the target.
+- Manual single-transaction `/production-batches` remains capped at 100 master jobs, matching the database RPC constraint. The hosted auto route is the cumulative chunked path. This does not imply physically unlimited compute, queue throughput, storage, or platform publishing quotas.
+- Regression coverage added for >200 output requests, 300-output/212-master chunking, chunk metadata, tenant-scoped progress, configurable UI volume, widget ordering, and same-key partial retry. Exact-head CI for application/test HEAD `bcc60548f06557d51d64c0cd549fd526855275ab` is currently running: NEXUS UI/runtime [46875607966](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46875607966), Shorts runtime [46875607996](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46875607996), Graphify [46875608045](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46875608045), isolated Supabase migration validation [46875608078](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46875608078). Do not mark verified until these exact-head runs complete.
+- No real large-volume Ollama generation was executed; tests mock generation. No live Supabase migration/data mutation, worker activation, external TTS, account/credential change, upload/publication, deployment, merge, main write, force-push, or history rewrite. PR #33 remains Draft/Open/Unmerged.
+
+
+## Exact-head follow-up — 2026-12-02
+
+- Application/test candidate advanced to `1e0b9609a59cbebc766874387a90aea1ccb559cc` after correcting two test-fixture/assertion issues found by CI: exclusion arrays are now passed as immutable per-chunk snapshots (so later chunks do not mutate the prior generator call's recorded input), and the high-minimum rejection test now matches the API's actual validation message. No production behavior was weakened to make tests pass.
+- Latest exact-head workflows have been queued: NEXUS UI/runtime [46877437841](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46877437841), Shorts runtime [46877437812](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46877437812), Graphify [46877437904](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46877437904), isolated Supabase migration validation [46877437805](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46877437805). These must complete successfully on this exact SHA before this follow-up is marked verified.
+- PR #33 remains Draft/Open/Unmerged. No deployment, live migration, worker activation, external TTS, provider upload/publication, paid upgrade, merge, main write, force-push, or history rewrite.
+
+
+## 2026-12-02 — Parallel follow-up: reload-safe production resume and theme controls
+
+- Frontend: added per-theme default restoration for dashboard widgets; corrected preference normalization so custom widget order survives server reloads, and newly enabled widgets append without reordering existing choices.
+- Frontend: production progress now polls the tenant-scoped request endpoint every five seconds after enqueue and shows completed as well as queued/rendering/review/failed counts. Polling stops when the request settles or after five minutes; manual refresh remains available.
+- Frontend: partial production requests persist their idempotency key, selected platforms, target volume, and mix in browser storage scoped to the signed-in user and workspace, so the same request can resume after a page reload. Successful completion clears the saved retry state.
+- Backend: removed the remaining arbitrary 1,000-output schema ceiling from the atomic batch request model. Each atomic transaction remains bounded at 100 master jobs; the hosted auto-production path partitions larger cumulative requests into those transactions. The 5,000-output regression test verifies 100-job chunk bounds and exact aggregate target allocation with mocked generation.
+- Exact-head verification for `7e89b0901d19897441bf5c5df3679a40c47b22cb`: all four workflows SUCCESS — [Shorts runtime checks](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46881653901) (948 tests passed, 2 optional skips), [NEXUS UI/runtime validation](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46881654143), [Graphify](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46881653918), and [isolated Supabase migration replay/RLS validation](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46881654161).
+- The 5,000-output test uses mocked Ollama generation; no real bulk workload was run. No live Supabase migration/data mutation, worker activation, external TTS, account/credential change, upload/publication, deployment, merge, main write, force-push, or history rewrite. PR #33 remains Draft/Open/Unmerged.
+
+
+## 2026-12-02 — Dashboard widget sizing and exact-head verification
+
+- Frontend: added per-widget Compact / Medium / Wide sizing controls, independent for each product theme. Wide widgets span the dashboard grid; compact widgets use a denser presentation. Size selections are applied immediately, retained across theme switches/reloads, and can be reset with that theme's defaults.
+- Backend: workspace preferences now validate and persist `dashboard_widget_sizes` by theme and widget ID, with only `compact`, `medium`, and `wide` accepted. The additive migration `20261202110000_nexus_dashboard_widget_sizes.sql` stores the configuration as a JSONB object in the existing RLS-protected user/workspace preferences row.
+- Regression coverage includes server persistence, invalid-size rejection (including malformed non-string values), migration shape, and UI sizing controls. The full Python suite completed with 952 passed and 2 optional skips.
+- Exact application/test HEAD `22e4e0b3dbeed4c70f13f3488b21259736994923`: all four CI workflows SUCCESS — [NEXUS UI/runtime and browser checks](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46882950020), [Shorts runtime checks](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46882949833), [Graphify](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46882949884), and [isolated Supabase migration replay/RLS validation](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46882949938).
+- The 5,000-output test uses mocked local generation; no live high-volume generation was executed. No live database migration/data mutation, worker activation, external TTS, account/credential change, upload/publication, deployment, merge, main write, force-push, or history rewrite. PR #33 remains Draft/Open/Unmerged.

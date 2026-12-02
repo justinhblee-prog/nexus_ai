@@ -236,7 +236,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
     def test_main_workspace_settings_exposes_account_and_channel_management(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
-        self.assertIn("['settings','☷','Settings']", workspace)
+        self.assertIn("['settings','☷','Workspace Settings']", workspace)
         self.assertIn("Workspace Settings", workspace)
         self.assertIn("계정 및 채널 관리", workspace)
         self.assertNotIn('href="/signup?manage=1"', workspace)
@@ -250,10 +250,12 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("/social/platforms", workspace)
         self.assertIn("/social/connections", workspace)
         self.assertIn('data-open-account-management]', workspace)
-        self.assertIn('id="visual-theme-options"', workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('data-visual-theme="' + theme + '"', workspace)
-        self.assertNotIn('id="theme"', workspace)
+        self.assertIn("4가지 테마", workspace)
+        self.assertIn("A · Spotify", workspace)
+        self.assertIn("B · Pinterest", workspace)
+        self.assertIn("C · RunwayML", workspace)
+        self.assertIn("D · Apple", workspace)
+        self.assertIn("NEXUS의 데이터와 제작 기능은 동일하게 유지됩니다.", workspace)
 
     def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
@@ -323,15 +325,15 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('showMessage(', self.html)
 
 
-    def test_workspace_settings_exposes_four_product_themes_and_layouts(self):
+    def test_workspace_settings_exposes_four_product_design_systems(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
-        self.assertIn('id="visual-theme-options"', workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('data-visual-theme="' + theme + '"', workspace)
+        self.assertIn("디자인 레이아웃 · 4가지 테마", workspace)
+        for theme in ("Spotify", "Pinterest", "RunwayML", "Apple"):
+            self.assertIn(theme, workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn('data-layout-choice="' + layout + '"', workspace)
-
+        self.assertIn("대시보드의 색상·카드·타이포그래피·정보 배치", workspace)
 
 if __name__ == "__main__":
     unittest.main()

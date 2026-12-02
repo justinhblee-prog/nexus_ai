@@ -7,8 +7,9 @@ These instructions are authoritative for AI-assisted work in this repository.
 - Product: **NEXUS STUDIO PRO**.
 - Canonical GitHub repository: **`justinhblee-prog/nexus_ai`**.
 - Connected Vercel project: **`neural-network`** (`prj_yBDCsWLWzBwMrF2H4aStWNo8gWAz`), linked to `justinhblee-prog/nexus_ai`.
-- Active integration branch: `feat/nexus-user-onboarding-web-oauth-20261127`.
-- Active integration PR: **#11**, based on `integration/nexus-full-stack-20261127`.
+- Authorized integration branch: `feat/nexus-two-track-reconciled-20261202`.
+- Active integration PR: **#33**, based on `integration/nexus-parallel-stack-reconcile-20261202`.
+- Keep PR #33 Draft / Open / Unmerged; do not redirect work to the older PR #11 unless explicitly authorized.
 - **Do not confuse this project with the separate `justinhblee-prog/shorts` repository.** Never use `shorts` as the NEXUS source repository, never switch NEXUS work to it, and never describe the product as the Shorts automation project. NEXUS may contain creator/content workflow features; that does not change its repository identity.
 
 If repository identity is unclear, inspect the connected Vercel Git source and GitHub repository list before editing. Never infer a repository name, owner, branch, or URL.
@@ -32,14 +33,12 @@ If repository identity is unclear, inspect the connected Vercel Git source and G
 
 ## Product and design requirements
 
-- Preserve all four selectable NEXUS workspace layouts:
-  - A — Intelligence Dashboard
-  - B — Modern Creator Workspace
-  - C — Global Analytics Dashboard
-  - D — Operations Intelligence
-- Preserve user-selectable accent colors, card style, density, font, and chart preferences.
-- Apply the project-specific four-layout rules in `DESIGN.md`; do not replace the four layouts with a single theme or copy another brand's logo, assets, or proprietary fonts.
-- Keep all eight workspace navigation destinations usable on desktop, tablet, and mobile.
+- Preserve four selectable, materially distinct product themes: A Spotify, B Pinterest, C RunwayML, D Apple.
+- Theme switching must change the palette, accent colors, card treatments, typography/density, dashboard composition, and content emphasis—not merely navigation placement.
+- Preserve the four structural workspace layouts and keep the full menu reachable in each; responsive navigation may adapt to screen width.
+- Keep the underlying market data, source provenance, workflow capabilities, permissions, and approval safeguards consistent across themes.
+- Implement the complete menu and screen hierarchy in `docs/NEXUS_SCREEN_BLUEPRINT.md`; do not reduce the agreed product to a dashboard mockup or a few menu cards.
+- Keep all workspace destinations usable on desktop, tablet, and mobile.
 - Visual changes must not weaken authentication, OAuth, tenant isolation, RLS, role checks, human approval, private-upload defaults, or publishing safeguards.
 
 ## Live Supabase and account safety
@@ -86,7 +85,7 @@ Apply Ponytail in **full** mode to every coding, debugging, refactoring, and rev
 ### Parallel workstream boundaries
 
 - Core engine: real/provenance-backed trend ingestion and ranking; topic selection; script/voice/video/subtitle production; policy/copyright checks; approval-gated publishing and analytics feedback.
-- Frontend: continue independently; preserve the four selectable visual themes and four structural layouts, all workspace navigation, responsive behavior, accessibility, and existing user preferences. Connect to real API contracts; do not replace real data with fixtures in production paths.
+- Frontend: preserve the four selectable visual themes (Spotify/Pinterest/RunwayML/Apple) and four structural layouts, all workspace navigation, responsive behavior, accessibility, and existing user preferences. Connect to real API contracts; do not replace real data with fixtures in production paths.
 - Integration: define and test shared API contracts; avoid concurrent edits to the same files; integrate only through Draft PRs and exact-head CI.
 - Do not claim parallel agents are running unless an actual runner/agent dispatch is observable. The GitHub PR/CI workstreams are the source of truth.
 

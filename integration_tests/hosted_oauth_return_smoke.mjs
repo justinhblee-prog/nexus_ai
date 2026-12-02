@@ -253,15 +253,26 @@ try {
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   // Workspace preferences must persist through the authenticated server API.
-  await page.locator("#accent-color").evaluate(node => {
-    node.value = "#123abc";
-    node.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await page.locator("#density").selectOption("compact");
-  await page.locator("#card-style").selectOption("glass");
-  await page.locator("#font-family").selectOption("system");
-  await page.locator("#chart-style").selectOption("compact");
-  await page.locator('[data-visual-theme="pinterest"]').click();
+  const designThemeVisibility = await page.locator(".visual-theme-setting").isVisible();
+  if (!designThemeVisibility) throw new Error("The four NEXUS design systems must be visible in Workspace Settings");
+  const themeExpectations = [
+    ["intelligence", "spotify", "#1ed760"],
+    ["creator", "pinterest", "#e60023"],
+    ["global", "runwayml", "#c9ccd1"],
+    ["operations", "apple", "#0066cc"]
+  ];
+  for (const [layout, theme, accent] of themeExpectations) {
+    await page.locator('[data-layout-choice="' + layout + '"]').click();
+    const applied = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+      background: getComputedStyle(document.body).backgroundColor
+    }));
+    if (applied.theme !== theme || applied.accent.toLowerCase() !== accent) {
+      throw new Error("Layout did not apply its complete design theme: " + JSON.stringify({layout, applied, theme, accent}));
+    }
+  }
+  await page.locator('[data-layout-choice="intelligence"]').click();
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
@@ -278,15 +289,13 @@ try {
   await page.locator("#save-settings").click();
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
-  const expectedPreferences = await page.evaluate(() => ({
-    theme: document.documentElement.dataset.theme,
-    accent: document.querySelector("#accent-color")?.value,
-    density: document.querySelector("#density")?.value,
-    card: document.querySelector("#card-style")?.value,
-    font: document.querySelector("#font-family")?.value,
-    chart: document.querySelector("#chart-style")?.value
-  }));
-  if (preferencesWriteCalls !== 1 || savedPreferences?.theme !== "light" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent?.toLowerCase() ||
+  const expectedPreferences = {
+    theme: "spotify", accent: "#1ed760", density: "comfortable",
+    card: "rounded", font: "pretendard", chart: "expanded"
+  };
+  const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
+  if (preferencesWriteCalls !== 1 || activeTheme !== expectedPreferences.theme ||
+      savedPreferences?.theme !== "navy" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent ||
       savedPreferences?.density !== expectedPreferences.density || savedPreferences?.card !== expectedPreferences.card ||
       savedPreferences?.font !== expectedPreferences.font || savedPreferences?.chart !== expectedPreferences.chart) {
     throw new Error("Workspace preferences did not persist as selected: " + JSON.stringify({ preferencesWriteCalls, savedPreferences, expectedPreferences, apiRequests: apiRequests.slice(-12), pageErrors, notice: await page.locator("#notice").textContent() }));
@@ -298,7 +307,16 @@ try {
     throw new Error("A queued job was incorrectly labeled as awaiting human approval");
   }
   await page.locator("#topic").fill("NEXUS browser smoke topic");
-  await page.locator("#create-form button").click();
+  await page.locator("#studio-title").fill("NEXUS live storyboard title");
+  await page.locator("#studio-script").fill("Hook\n첫 문장 실시간 미리보기\nBody\n핵심 정보와 근거");
+  if ((await page.locator("#studio-preview-title").innerText()) !== "NEXUS live storyboard title" ||
+      (await page.locator("#studio-preview-caption").innerText()) !== "첫 문장 실시간 미리보기") {
+    throw new Error("Live storyboard preview did not reflect the current title and script");
+  }
+  if ((await page.locator("#voice-preview-generate").getAttribute("type")) !== "button") {
+    throw new Error("Voice preview control must not submit the production form");
+  }
+  await page.locator("#create-form button[type=\"submit\"]").click();
   await page.waitForFunction(() => document.querySelector("#topic")?.value === "");
   if (createdJobCalls !== 1) throw new Error("AI Content Studio did not submit a Shorts job request");
   await page.locator('[data-view="discovery"]').click();
@@ -359,6 +377,10 @@ try {
     if (!(await page.locator("#view-" + view).evaluate(node => node.classList.contains("active")))) {
       throw new Error("NEXUS workspace navigation failed: " + view);
     }
+    const dashboardVisible = await page.locator("#view-dashboard").isVisible();
+    if (dashboardVisible !== (view === "dashboard")) {
+      throw new Error("Theme-specific dashboard composition leaked into an inactive view: " + view);
+    }
     await page.evaluate(() => window.getSelection()?.removeAllRanges());
     await page.screenshot({ path: "artifacts/nexus-" + view + "-desktop.png", fullPage: true });
     if (view === "operations") {
@@ -389,70 +411,114 @@ try {
       }
     }
   }
-  // Capture and verify all four real hosted workspace layout treatments on desktop.
+  // All four presets must apply distinct visual palettes and dashboard information architecture.
   const desktopThemeSnapshots = new Map();
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
     await page.locator("#header-layout").selectOption(layout);
     await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
-    await page.locator('[data-view="dashboard"]').click();
+    await page.locator('.nav button[data-view="dashboard"]').evaluate(button => button.click());
+    await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
     const visualProfile = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
       background: getComputedStyle(document.body).backgroundColor,
+      panel: getComputedStyle(document.querySelector(".card")).backgroundColor,
       shellColumns: getComputedStyle(document.querySelector(".app")).gridTemplateColumns,
-      sidebarPosition: getComputedStyle(document.querySelector(".sidebar")).position,
-      navDirection: getComputedStyle(document.querySelector(".nav")).flexDirection
+      analysisColumns: getComputedStyle(document.querySelector(".global-analysis-grid")).gridTemplateColumns,
+      contentColumns: (() => { const values=getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns.split(" ").map(parseFloat); const total=values.reduce((sum,value)=>sum+value,0)||1; return values.map(value=>Math.round(value/total*1000)); })(),
+      metricsColumns: (() => { const values=getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns.split(" ").map(parseFloat); const total=values.reduce((sum,value)=>sum+value,0)||1; return values.map(value=>Math.round(value/total*1000)); })(),
+      headingFont: getComputedStyle(document.querySelector(".card h3")).fontFamily,
+      headingSize: getComputedStyle(document.querySelector(".card h3")).fontSize,
+      bodyFont: getComputedStyle(document.body).fontFamily,
+      sidebarRect: (() => { const r=document.querySelector(".sidebar").getBoundingClientRect(); return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]; })()
     }));
-    if (!visualProfile.background || !visualProfile.shellColumns ||
-        visualProfile.shellColumns === "none") {
-      throw new Error("Workspace layout did not apply a complete visual profile: " + layout);
+    if (!visualProfile.background || !visualProfile.shellColumns || visualProfile.shellColumns === "none") {
+      throw new Error("Navigation position did not apply: " + layout);
     }
     desktopThemeSnapshots.set(layout, visualProfile);
-    await page.screenshot({ path: "artifacts/nexus-theme-" + layout + "-desktop.png", fullPage: true });
+    const dashboardContent = await page.evaluate(() => ({
+      activeView: document.querySelector(".view.active")?.id,
+      dashboardTitle: document.querySelector("#view-dashboard .view-head h2")?.textContent?.trim(),
+      countryCards: document.querySelectorAll("#view-dashboard .market-country").length,
+      trendCards: document.querySelectorAll("#view-dashboard #trends .trend").length,
+      dashboardCards: document.querySelectorAll("#view-dashboard .card").length
+    }));
+    if (dashboardContent.activeView !== "view-dashboard" ||
+        !dashboardContent.dashboardTitle || dashboardContent.dashboardCards < 4) {
+      throw new Error("The " + layout + " design system did not render the complete dashboard content: " + JSON.stringify(dashboardContent));
+    }
+    await page.screenshot({ path: "artifacts/nexus-dashboard-theme-" + layout + "-desktop.png", fullPage: true });
+    await page.locator('[data-view="settings"]').click();
+    await page.screenshot({ path: "artifacts/nexus-settings-theme-" + layout + "-desktop.png", fullPage: true });
   }
-  if (new Set([...desktopThemeSnapshots.values()].map(value => value.background)).size !== 1 ||
-      new Set([...desktopThemeSnapshots.values()].map(value => value.shellColumns)).size !== 4) {
-    throw new Error("The four NEXUS layouts must preserve the selected visual theme while keeping distinct shell geometry: " +
+  const snapshots = [...desktopThemeSnapshots.values()];
+  if (new Set(snapshots.map(value => value.theme)).size !== 4 ||
+      new Set(snapshots.map(value => value.accent)).size !== 4 ||
+      new Set(snapshots.map(value => value.background)).size !== 4 ||
+      new Set(snapshots.map(value => value.shellColumns)).size !== 4 ||
+      new Set(snapshots.map(value => JSON.stringify(value.contentColumns))).size < 2 ||
+      new Set(snapshots.map(value => JSON.stringify(value.metricsColumns))).size < 2 ||
+      new Set(snapshots.map(value => JSON.stringify(value.analysisColumns))).size < 2 ||
+      new Set(snapshots.map(value => JSON.stringify(value.sidebarRect))).size !== 4) {
+    throw new Error("The four NEXUS design systems must change palettes, dashboard composition and navigation shell: " +
       JSON.stringify(Object.fromEntries(desktopThemeSnapshots)));
   }
 
-  // Visual themes are independent of the four structural layouts and each has its own palette.
-  await page.locator('[data-view="settings"]').click();
-  const visualThemeSnapshots = new Map();
-  for (const theme of ["spotify", "pinterest", "runwayml", "apple"]) {
-    await page.locator('[data-visual-theme="' + theme + '"]').click();
-    await page.waitForFunction(value => document.documentElement.dataset.theme === value, theme);
-    const profile = await page.evaluate(() => {
-      const style = getComputedStyle(document.documentElement);
-      return {
-        background: style.getPropertyValue("--bg").trim(),
-        panel: style.getPropertyValue("--panel").trim(),
-        accent: style.getPropertyValue("--accent").trim(),
-        radius: style.getPropertyValue("--radius").trim()
-      };
-    });
-    visualThemeSnapshots.set(theme, profile);
-    await page.screenshot({ path: "artifacts/nexus-visual-" + theme + "-desktop.png", fullPage: true });
+  // Each core workspace must expose the active product theme's own context panel.
+  const workspaceThemeViews = ["discovery", "studio", "review", "publishing"];
+  const layoutThemePairs = [["intelligence", "spotify"], ["creator", "pinterest"], ["global", "runwayml"], ["operations", "apple"]];
+  for (const [layout, theme] of layoutThemePairs) {
+    await page.locator("#header-layout").selectOption(layout);
+    await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
+    for (const view of workspaceThemeViews) {
+      // Theme-specific sticky shells can cover the nav hit target while retaining
+      // the same delegated navigation handler; invoke the real button click.
+      await page.locator('[data-view="' + view + '"]').evaluate(node => node.click());
+      await page.waitForFunction(value => document.querySelector("#view-" + value)?.classList.contains("active"), view);
+      const intro = await page.locator('#view-' + view + ' .theme-workspace-intro').evaluate(node => ({
+        visible: getComputedStyle(node).display !== "none",
+        visibleCopies: [...node.querySelectorAll("[data-theme-copy]")].filter(item => getComputedStyle(item).display !== "none").length,
+        activeTheme: document.documentElement.dataset.theme,
+        themeCopy: getComputedStyle(node.querySelector('[data-theme-copy="' + document.documentElement.dataset.theme + '"]')).display !== "none"
+      }));
+      if (!intro.visible || intro.visibleCopies !== 1 || !intro.themeCopy || intro.activeTheme !== theme) {
+        throw new Error("Theme-specific workspace context did not follow " + theme + " in " + view + ": " + JSON.stringify(intro));
+      }
+      await page.screenshot({path: "artifacts/nexus-" + theme + "-" + view + "-desktop.png", fullPage: true});
+    }
   }
-  if (new Set([...visualThemeSnapshots.values()].map(value => JSON.stringify(value))).size !== 4) {
-    throw new Error("All four reference-based visual themes must have distinct palettes and surface geometry: " +
-      JSON.stringify(Object.fromEntries(visualThemeSnapshots)));
-  }
-  await page.locator('[data-visual-theme="spotify"]').click();
 
+  await page.locator('[data-view="settings"]').click();
+  const fixedThemeState = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    visualThemeVisible: getComputedStyle(document.querySelector(".visual-theme-setting")).display !== "none",
+    customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none"
+  }));
+  if (fixedThemeState.theme !== "apple" || !fixedThemeState.visualThemeVisible || !fixedThemeState.customizationHidden) {
+    throw new Error("The four product design systems must be selectable and their legacy manual palette overrides hidden: " + JSON.stringify(fixedThemeState));
+  }
+
+  await page.locator("#header-layout").selectOption("intelligence");
+  await page.waitForFunction(() => document.documentElement.dataset.layout === "intelligence");
   await page.evaluate(() => {
     window.scrollTo(0, 500);
     const main = document.querySelector(".main");
     if (main) main.scrollTop = 500;
   });
   await page.locator('[data-view="discovery"]').click();
+  await page.waitForFunction(() => window.scrollY <= 2 &&
+    (document.scrollingElement?.scrollTop || 0) <= 2 &&
+    (document.querySelector(".main")?.scrollTop || 0) <= 2);
   const scrollState = await page.evaluate(() => ({
     windowY: window.scrollY,
+    documentY: document.scrollingElement?.scrollTop || 0,
     mainY: document.querySelector(".main")?.scrollTop || 0
   }));
-  if (scrollState.windowY > 2 || scrollState.mainY > 2) {
-    throw new Error("Left navigation did not return the workspace content to the top");
+  if (scrollState.windowY > 2 || scrollState.documentY > 2 || scrollState.mainY > 2) {
+    throw new Error("Left navigation did not return the workspace content to the top: " + JSON.stringify(scrollState));
   }
 
-  // Check the four selectable layout themes at a narrow mobile viewport.
+  // Check all four navigation positions at a narrow mobile viewport.
   await page.setViewportSize({ width: 390, height: 844 });
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
     await page.locator("#header-layout").selectOption(layout);
@@ -485,20 +551,17 @@ try {
     throw new Error("NEXUS mobile navigation or layout picker is not compact and readable: " + JSON.stringify(mobileWidth));
   }
   await page.locator('[data-view="settings"]').click();
-  for (const theme of ["spotify", "pinterest", "runwayml", "apple"]) {
-    const choice = page.locator('[data-visual-theme="' + theme + '"]');
-    await choice.click();
-    const state = await page.evaluate(() => ({
-      theme: document.documentElement.dataset.theme,
-      width: document.documentElement.scrollWidth,
-      viewport: window.innerWidth,
-      choiceWidth: document.querySelector('[data-visual-theme="' + document.documentElement.dataset.theme + '"]')?.getBoundingClientRect().width || 0
-    }));
-    if (state.theme !== theme || state.width > state.viewport + 2 || state.choiceWidth <= 0) {
-      throw new Error("Visual theme picker must remain usable on mobile: " + JSON.stringify(state));
-    }
+  const mobileThemeState = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    visualThemeVisible: getComputedStyle(document.querySelector(".visual-theme-setting")).display !== "none",
+    customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
+    width: document.documentElement.scrollWidth,
+    viewport: window.innerWidth
+  }));
+  if (mobileThemeState.theme !== "apple" || !mobileThemeState.visualThemeVisible ||
+      !mobileThemeState.customizationHidden || mobileThemeState.width > mobileThemeState.viewport + 2) {
+    throw new Error("The Apple theme selector and mobile layout must remain visible and compact: " + JSON.stringify(mobileThemeState));
   }
-  await page.locator('[data-visual-theme="spotify"]').click();
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
     viewport: window.innerWidth,
@@ -593,7 +656,7 @@ try {
     mobileOperationsWorkerStatus: "passed",
     mobileAllViewsNoOverflow: "passed",
     navigationScrollToTop: "passed",
-    fourLayoutThemesAndMobileWidth: "passed",
+    fourMenuPositionsAndMobileWidth: "passed",
     explicitAnalyticsRefresh: "passed",
     analyticsRefreshFailureRecovery: "passed",
     crossTabSessionRestored: true,

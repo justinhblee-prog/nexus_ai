@@ -38,7 +38,7 @@ def translate_with_ollama(
         pass
     if host not in {"localhost", "host.docker.internal", "ollama"} and not is_private_ip and not host.endswith(".local"):
         raise RuntimeError("local_ollama_endpoint_must_be_private")
-    model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5:7b")).strip()
+    model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5-coder:7b")).strip()
     if not model:
         raise RuntimeError("local_ollama_model_not_configured")
     try:
@@ -151,7 +151,7 @@ def generate_short_content_batch(
         pass
     if host not in {"localhost", "host.docker.internal"} and not is_private_ip and not host.endswith(".local"):
         raise RuntimeError("local_ollama_endpoint_must_be_private")
-    model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5:7b")).strip()
+    model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5-coder:7b")).strip()
     if not model:
         raise RuntimeError("local_ollama_model_not_configured")
     if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= 100:
@@ -319,7 +319,7 @@ def adapt_short_content_for_platform(
     source_script = " ".join(str(script or "").split())
     if not source_title or not 180 <= len(source_script) <= 12000:
         raise ValueError("source title and script are required")
-    model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5:7b")).strip()
+    model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5-coder:7b")).strip()
     if not model:
         raise RuntimeError("local_ollama_model_not_configured")
     try:

@@ -28,8 +28,18 @@ async def _synth_edge(text, voice, rate, pitch, out_path):
     communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
     await communicate.save(out_path)
 
-def generate_announcer_audio(text, channel_name, out_path):
+def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
     voice, rate, pitch = VOICE_PROFILES.get(channel_name, ("ko-KR-SunHiNeural", "+13%", "+2Hz"))
+    if isinstance(voice_settings, dict):
+        selected_voice = voice_settings.get("voice_profile")
+        if selected_voice in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
+            voice = selected_voice
+        selected_rate = voice_settings.get("voice_rate", 12)
+        selected_pitch = voice_settings.get("voice_pitch", 2)
+        if isinstance(selected_rate, int) and not isinstance(selected_rate, bool) and -20 <= selected_rate <= 30:
+            rate = f"{selected_rate:+d}%"
+        if isinstance(selected_pitch, int) and not isinstance(selected_pitch, bool) and -10 <= selected_pitch <= 10:
+            pitch = f"{selected_pitch:+d}Hz"
     try:
         asyncio.run(_synth_edge(text, voice, rate, pitch, out_path))
         if os.path.exists(out_path) and os.path.getsize(out_path) > 500:
@@ -81,10 +91,13 @@ def create_cinematic_bg(openai_key, image_prompt):
     return create_procedural_background(image_prompt)
 
 def render_pro_short(channel_name, persona, topic, openai_key="", script_override=None,
-                     title_override=None):
-    os.makedirs("output", exist_ok=True)
+                     title_override=None, voice_settings=None, scene_plan=None, caption_style="nexus",
+                     output_dir="output", allow_external_tts=False):
+    if allow_external_tts is not True:
+        raise RuntimeError("external_tts_disabled: explicit per-run operator consent is required")
+    os.makedirs(output_dir, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:18]
-    mp4_path = f"output/studio_{ts}.mp4"
+    mp4_path = os.path.join(output_dir, f"studio_{ts}.mp4")
     if script_override is not None:
         sentences = split_manual_script(script_override)
         title = (str(title_override or "").strip() or str(topic or "NEXUS Shorts").strip())[:100]
@@ -96,7 +109,8 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     paid_images_allowed = bool(openai_key and os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true")
     base_visual_prompt = img_prompt or f"{topic} {title}"
     master_bg = create_cinematic_bg(openai_key, base_visual_prompt) if paid_images_allowed else None
-    font_sub = get_korean_font(62)
+    caption_style = caption_style if caption_style in {"nexus", "minimal", "high_contrast"} else "nexus"
+    font_sub = get_korean_font(54 if caption_style == "minimal" else 62)
     font_badge = get_korean_font(34)
     font_head = get_korean_font(42)
     clips = []
@@ -107,10 +121,10 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     try:
         total_s = len(sentences)
         for idx, sent in enumerate(sentences):
-            seg_mp3 = f"output/seg_{ts}_{idx}.mp3"
-            seg_png = f"output/seg_{ts}_{idx}.png"
+            seg_mp3 = os.path.join(output_dir, f"seg_{ts}_{idx}.mp3")
+            seg_png = os.path.join(output_dir, f"seg_{ts}_{idx}.png")
             temp_files.extend([seg_mp3, seg_png])
-            generate_announcer_audio(sent, channel_name, seg_mp3)
+            generate_announcer_audio(sent, channel_name, seg_mp3, voice_settings=voice_settings)
             ac = AudioFileClip(seg_mp3)
             audio_clips.append(ac)
             dur = max(ac.duration, 1.2)
@@ -118,7 +132,8 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
             crop_w, crop_h = int(1080 / zoom), int(1920 / zoom)
             left = (1200 - crop_w) // 2
             top = (2133 - crop_h) // 2
-            scene_bg = master_bg if paid_images_allowed else create_cinematic_bg("", f"{base_visual_prompt} {sent} scene {idx}")
+            scene_hint = scene_plan[idx] if isinstance(scene_plan, list) and idx < len(scene_plan) and scene_plan[idx] else sent
+            scene_bg = master_bg if paid_images_allowed else create_cinematic_bg("", f"{base_visual_prompt} {scene_hint} {sent} scene {idx}")
             frame = scene_bg.crop((left, top, left + crop_w, top + crop_h)).resize((1080, 1920), Image.Resampling.LANCZOS)
             draw = ImageDraw.Draw(frame, "RGBA")
             draw.rounded_rectangle([(56, 120), (1024, 295)], radius=28, fill=(10, 15, 30, 210), outline=(56, 189, 248, 160), width=3)
@@ -136,19 +151,21 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
             geometry = subtitle_box_geometry(len(lines), frame_height=1920)
             block_h = geometry["height"]
             box_top = geometry["top"]
-            draw.rounded_rectangle([(64, box_top), (1016, box_top + block_h)], radius=24, fill=(5, 8, 18, 165))
+            box_alpha = 225 if caption_style == "high_contrast" else (105 if caption_style == "minimal" else 165)
+            draw.rounded_rectangle([(64, box_top), (1016, box_top + block_h)], radius=24, fill=(5, 8, 18, box_alpha))
             for li, line_txt in enumerate(lines):
                 y_pos = box_top + 28 + (li * 90)
                 x1, y1, x2, y2 = draw.textbbox((0, 0), line_txt, font=font_sub)
                 x_pos = max(80, (1080 - (x2 - x1)) // 2)
-                t_color = (250, 204, 21) if idx == 0 else ((56, 189, 248) if idx == total_s - 1 else (255, 255, 255))
+                t_color = (250, 204, 21) if idx == 0 else ((56, 189, 248) if idx == total_s - 1 and caption_style != "high_contrast" else (255, 255, 255))
                 if contrast_ratio(t_color, (0, 0, 0)) < 4.5:
                     raise ValueError("subtitle_contrast_below_wcag_aa")
                 validate_text_bounds(
                     draw, line_txt, font_sub, (x_pos, y_pos), (64, 340, 1016, 1540),
                     "subtitle_outside_safe_area", stroke_width=6,
                 )
-                draw.text((x_pos, y_pos), line_txt, font=font_sub, fill=t_color, stroke_width=6, stroke_fill=(0, 0, 0))
+                stroke_width = 8 if caption_style == "high_contrast" else (3 if caption_style == "minimal" else 6)
+                draw.text((x_pos, y_pos), line_txt, font=font_sub, fill=t_color, stroke_width=stroke_width, stroke_fill=(0, 0, 0))
             prog_w = int(960 * ((idx + 1) / total_s))
             draw.rounded_rectangle([(60, 1680), (1020, 1698)], radius=9, fill=(30, 41, 59, 200))
             draw.rounded_rectangle([(60, 1680), (60 + prog_w, 1698)], radius=9, fill=(56, 189, 248, 255))

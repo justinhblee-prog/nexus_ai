@@ -235,6 +235,18 @@ class SupabaseAdminRestClient:
             prefer="return=minimal",
         )
 
+    def insert_public_trend_observations(self, rows):
+        if not isinstance(rows, list) or not rows:
+            return []
+        if len(rows) > 100:
+            raise ValueError("Trend observation batches may contain at most 100 rows")
+        return self._call(
+            "POST", "public_trend_signal_observations",
+            params={"on_conflict": "period_type,region,source_name,topic,observed_at"},
+            payload=rows,
+            prefer="resolution=ignore-duplicates,return=minimal",
+        ) or []
+
     def upsert_public_trend_scan(self, payload):
         if not isinstance(payload, dict) or payload.get("period_type") not in ("daily", "weekly"):
             raise ValueError("Public trend scan payload is invalid")
@@ -455,6 +467,25 @@ class SupabaseAdminRestClient:
         if response.status_code not in (200, 201):
             raise SupabaseAdminError("Rendered media could not be stored", response.status_code if 400 <= response.status_code < 500 else 502)
         return storage_key
+
+    def get_job_studio_settings(self, job_id, workspace_id):
+        try:
+            rows = self._call(
+                "GET", "shorts_job_studio_settings",
+                params={
+                    "select": "settings",
+                    "job_id": f"eq.{job_id}",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "limit": "1",
+                },
+            ) or []
+        except SupabaseAdminError as exc:
+            # Older local databases may not have the optional settings migration yet.
+            # Default rendering remains safe; explicit settings are applied only when read succeeds.
+            logger.warning("Studio settings are unavailable for job %s (%s)", job_id, type(exc).__name__)
+            return {}
+        settings = rows[0].get("settings") if rows else None
+        return settings if isinstance(settings, dict) else {}
 
     def get_job_creator(self, job_id, workspace_id):
         rows = self._call(

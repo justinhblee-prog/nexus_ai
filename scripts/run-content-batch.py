@@ -1,4 +1,4 @@
-"""End-to-end local batch runner for 13 original Shorts + 17 platform adaptations.
+"""Resumable local batch runner for configurable original Shorts and platform adaptations.
 
 No upload or publishing is performed. Ollama must be local. TTS uses the
 existing Edge TTS / gTTS implementation, so execution requires explicit
@@ -89,7 +89,7 @@ def _strict_generate(topic, seen, attempts=3):
 def preflight_local_runtime():
     """Fail fast before a long batch if Ollama, model, or media QA tools are missing."""
     base_url = os.getenv("NEXUS_OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip().rstrip("/")
-    model = os.getenv("NEXUS_OLLAMA_MODEL", "qwen2.5:7b").strip()
+    model = os.getenv("NEXUS_OLLAMA_MODEL", "qwen2.5-coder:7b").strip()
     parsed = urlsplit(base_url)
     if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
         raise RuntimeError("NEXUS_OLLAMA_BASE_URL must point to local Ollama")
@@ -175,7 +175,8 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
         sentences = master.get("sentences")
         if (
             not isinstance(master_id, str)
-            or not re.fullmatch(r"original-(0[1-9]|1[0-3])", master_id)
+            or not re.fullmatch(r"original-[0-9]{2,}", master_id)
+            or int(master_id.split("-")[1]) > original_count
             or master_id in master_ids
             or not isinstance(title, str) or not title.strip()
             or not isinstance(sentences, list)
@@ -201,14 +202,14 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
         if not isinstance(item_id, str) or item_id in record_ids or not isinstance(ok, bool):
             return False
         if kind == "original":
-            if not re.fullmatch(r"original-(0[1-9]|1[0-3])", item_id):
+            if not re.fullmatch(r"original-[0-9]{2,}", item_id) or int(item_id.split("-")[1]) > original_count:
                 return False
             if item.get("platform") is not None or item.get("parent_id") is not None:
                 return False
             if (ok or item.get("script_sha256") is not None) and item_id not in master_ids:
                 return False
         elif kind == "platform_variant":
-            if not re.fullmatch(r"variant-(0[1-9]|1[0-7])", item_id):
+            if not re.fullmatch(r"variant-[0-9]{2,}", item_id) or int(item_id.split("-")[1]) > variant_count:
                 return False
             if item.get("platform") not in PLATFORMS:
                 return False
@@ -240,12 +241,20 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
         record_ids.add(item_id)
     return True
 
-def _reuse_checkpoint_record(item, reused_video_paths):
-    """Reuse only a successful, fingerprint-matching artifact not already claimed by another record."""
+def _reuse_checkpoint_record(item, reused_video_paths, destination=None):
+    """Reuse a valid artifact once, and only from the batch output directory when supplied."""
     if not isinstance(item, dict) or not item.get("ok") or not item.get("video_path"):
         return None
     try:
         resolved_path = os.path.realpath(item["video_path"])
+        if destination is not None:
+            resolved_destination = os.path.realpath(destination)
+            try:
+                if os.path.commonpath([resolved_destination, resolved_path]) != resolved_destination:
+                    return None
+            except ValueError:
+                # Different Windows drives cannot share an output directory.
+                return None
         if resolved_path in reused_video_paths or not os.path.isfile(resolved_path):
             return None
         previous_fingerprint = (
@@ -276,6 +285,8 @@ def _reuse_checkpoint_record(item, reused_video_paths):
 
 
 def run_batch(original_count=13, variant_count=17, output_dir="output/content-batch-30", resume=False):
+    if original_count < 1 or variant_count < 0:
+        raise ValueError("original_count must be positive and variant_count cannot be negative")
     destination = Path(output_dir).resolve()
     destination.mkdir(parents=True, exist_ok=True)
     with _batch_execution_lock(destination):
@@ -286,8 +297,8 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
 
 
 def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/content-batch-30", resume=False):
-    if original_count != 13 or variant_count != 17:
-        raise ValueError("The production acceptance workload is fixed at 13 originals + 17 variants")
+    if original_count < 1 or variant_count < 0:
+        raise ValueError("original_count must be positive and variant_count cannot be negative")
     destination = Path(output_dir).resolve()
     destination.mkdir(parents=True, exist_ok=True)
     report_path = destination / "content-batch-report.json"
@@ -310,7 +321,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
         seen = set(checkpoint.get("seen_fingerprints") or [])
         reused_video_paths = set()
         for item in checkpoint.get("records") or []:
-            reusable = _reuse_checkpoint_record(item, reused_video_paths)
+            reusable = _reuse_checkpoint_record(item, reused_video_paths, destination=destination)
             if reusable is not None:
                 records.append(reusable)
             # Failed, missing, duplicate-path, or no-longer-valid outputs are regenerated on resume.
@@ -356,6 +367,8 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                 video_path, rendered_title, full_script = render_pro_short(
                     CHANNEL, PERSONA, f"{platform or 'master'} {title}", "",
                     script_override=" ".join(sentences), title_override=title,
+                    output_dir=output_dir,
+                    allow_external_tts=os.getenv("NEXUS_EXTERNAL_TTS_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"},
                 )
                 stage_times["render_and_tts"] = round(time.perf_counter() - render_started, 3)
                 qa_started = time.perf_counter()
@@ -442,8 +455,9 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
             if attempt < max_attempts:
                 time.sleep(1.0 * attempt)
 
-    # Generate and render 13 independent original masters.
-    for index, seed in enumerate(TOPIC_SEEDS[:original_count], start=1):
+    # Cycle curated seed categories with a unique ordinal so requests are not capped by seed count.
+    for index in range(1, original_count + 1):
+        seed = f"{TOPIC_SEEDS[(index - 1) % len(TOPIC_SEEDS)]} (기획 번호 {index})"
         item_id = f"original-{index:02d}"
         if any(item.get("id") == item_id and item.get("ok") for item in records):
             continue
@@ -471,7 +485,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
             record_failure(item_id, "original", None, None, "local_ollama_generation",
                            generation_started, exc)
 
-    # Generate 17 genuinely rewritten variants, distributed across five destinations.
+    # Generate the requested number of genuinely rewritten variants, distributed across destinations.
     for index in range(variant_count):
         item_id = f"variant-{index + 1:02d}"
         if any(item.get("id") == item_id and item.get("ok") for item in records):
@@ -480,7 +494,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
         platform = PLATFORMS[index % len(PLATFORMS)]
         generation_started = time.perf_counter()
         if parent is None:
-            record_failure(item_id, "variant", None, platform, "parent_generation",
+            record_failure(item_id, "platform_variant", None, platform, "parent_generation",
                            generation_started, RuntimeError("no_successful_master_available"))
             continue
         adaptation_prompt = (
@@ -603,7 +617,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
         "resumed_from_checkpoint": bool(resume),
         "checkpoint_path": str(checkpoint_path),
         "quality_summary": quality_summary,
-        "target": {"originals": original_count, "platform_variants": variant_count, "total": 30},
+        "target": {"originals": original_count, "platform_variants": variant_count, "total": original_count + variant_count},
         "completed_records": len(records),
         "successful_outputs": successful,
         "failed_outputs": failed,
@@ -632,7 +646,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
     report["report_path"] = str(report_path)
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=True, indent=2))
-    return 0 if successful == 30 and failed == 0 else 1
+    return 0 if successful == original_count + variant_count and failed == 0 else 1
 
 
 def main():
@@ -641,13 +655,17 @@ def main():
                         help="run local Ollama generation, TTS, rendering and QA")
     parser.add_argument("--allow-cloud-tts", action="store_true",
                         help="acknowledge that Edge TTS/gTTS sends script text to their service")
-    parser.add_argument("--originals", type=int, default=13)
-    parser.add_argument("--variants", type=int, default=17)
+    parser.add_argument("--originals", type=int, default=13,
+                        help="number of original master videos (default: 13; no product-level maximum)")
+    parser.add_argument("--variants", type=int, default=17,
+                        help="number of platform adaptations (default: 17; may be zero)")
     parser.add_argument("--output-dir", default="output/content-batch-30",
                         help="directory for video outputs, checkpoint, and report")
     parser.add_argument("--resume", action="store_true",
                         help="resume an interrupted batch from its validated checkpoint")
     args = parser.parse_args()
+    if args.originals < 1 or args.variants < 0:
+        parser.error("--originals must be at least 1 and --variants cannot be negative")
     if not args.execute:
         print(json.dumps({
             "mode": "dry-run", "originals": args.originals,
@@ -657,6 +675,7 @@ def main():
         return 0
     if not args.allow_cloud_tts:
         parser.error("execution requires --allow-cloud-tts because the current TTS adapters use external Edge TTS/gTTS services")
+    os.environ["NEXUS_EXTERNAL_TTS_ENABLED"] = "true"
     if os.getenv("NEXUS_ALLOW_PAID_OPENAI", "0") == "1" or os.getenv("NEXUS_ALLOW_PAID_IMAGE_API", "0") == "1":
         parser.error("disable paid OpenAI/image API flags before running the free local batch")
     try:

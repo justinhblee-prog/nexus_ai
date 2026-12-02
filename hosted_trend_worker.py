@@ -7,10 +7,12 @@ import sqlite3
 import time
 
 import trend_radar
+from audit_log import _redact_payload
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 
 logger = logging.getLogger("nexus.hosted_trend_worker")
 BATCH_SIZE = 50
+OBSERVATION_REGIONS = frozenset(region for region, *_ in trend_radar.MARKET_REGIONS)
 
 
 def _chunks(items, size=BATCH_SIZE):
@@ -30,7 +32,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
                       source_score, source_score_label, growth_pct, viral_score,
                       ai_reason, created_at
                FROM trend_recommendations WHERE period_type=?
-               ORDER BY rank_no, region, source_name, created_at DESC LIMIT 500""",
+               ORDER BY rank_no, region, source_name, created_at DESC""",
             (period_type,),
         ).fetchall()]
         scan_row = conn.execute(
@@ -43,6 +45,19 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     finally:
         conn.close()
 
+    try:
+        import json
+        source_summary = json.loads(scan_row["source_summary_json"] or "{}") if scan_row else {}
+    except (TypeError, ValueError):
+        source_summary = {}
+    source_summary = _redact_payload(source_summary)
+    successful_sources = {
+        name for name, details in source_summary.items()
+        if scan_row and scan_row["status"] in ("success", "partial")
+        and isinstance(details, dict) and details.get("status") == "success"
+    }
+    observed_at = (scan_row["completed_at"] if scan_row else None)
+
     payload = []
     for row in rows:
         topic = str(row.get("topic") or "").strip()
@@ -54,6 +69,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "period_type": period_type,
             "region": str(row.get("region") or "UN"),
             "rank_no": max(1, int(row.get("rank_no") or 1)),
+            "matched_channel": trend_radar.match_ch(topic),
             "topic": topic[:500],
             "source_name": source_name[:120],
             "source_url": source_url if source_url.startswith("https://") else None,
@@ -67,18 +83,29 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     for batch in _chunks(payload):
         admin.upsert_public_trend_signals(batch)
 
+    observation_payload = [
+        {
+            "period_type": period_type,
+            "region": item["region"],
+            "topic": item["topic"],
+            "source_name": item["source_name"],
+            "source_url": item["source_url"],
+            "source_score": item["source_score"],
+            "source_score_label": item["source_score_label"],
+            "source_rank": item["rank_no"],
+            "observed_at": observed_at or item.get("created_at"),
+        }
+        for item in payload
+        if item["source_name"] in successful_sources
+        and item["region"] in OBSERVATION_REGIONS
+        and (observed_at or item.get("created_at"))
+    ]
+    for batch in _chunks(observation_payload):
+        admin.insert_public_trend_observations(batch)
+
     if scan_row:
-        try:
-            import json
-            source_summary = json.loads(scan_row["source_summary_json"] or "{}")
-        except (TypeError, ValueError):
-            source_summary = {}
         if scan_row["status"] in ("success", "partial") and scan_row["started_at"]:
-            successful_sources = sorted(
-                name for name, details in source_summary.items()
-                if isinstance(details, dict) and details.get("status") == "success"
-            )
-            for source_name in successful_sources:
+            for source_name in sorted(successful_sources):
                 admin.delete_stale_public_trend_signals(
                     period_type, source_name, scan_row["started_at"]
                 )

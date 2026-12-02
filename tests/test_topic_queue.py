@@ -33,6 +33,8 @@ class DurableTopicQueueTests(unittest.TestCase):
         sys.modules.pop("api_server", None)
 
     def setUp(self):
+        self.tts_env_patch = patch.dict(os.environ, {"NEXUS_EXTERNAL_TTS_ENABLED": "true"})
+        self.tts_env_patch.start()
         self.temp = tempfile.TemporaryDirectory()
         self.previous_cwd = os.getcwd()
         os.chdir(self.temp.name)
@@ -41,6 +43,7 @@ class DurableTopicQueueTests(unittest.TestCase):
     def tearDown(self):
         os.chdir(self.previous_cwd)
         self.temp.cleanup()
+        self.tts_env_patch.stop()
 
     def _rows(self):
         db = self.api.get_db()

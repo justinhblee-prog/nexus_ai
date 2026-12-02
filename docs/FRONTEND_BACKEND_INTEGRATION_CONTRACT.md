@@ -1,14 +1,14 @@
 # NEXUS Frontend / Backend Integration Contract
 
 Status: working contract for parallel implementation
-Branch: `feat/nexus-workspace-ui-four-layouts`
-Updated: 2026-11-27
+Branch: `feat/nexus-two-track-reconciled-20261202`
+Updated: 2026-12-02
 
 ## Product invariants
 
 - Seven workspaces: Dashboard, AI Content Studio, Discovery, Review, Publishing, Analytics, Operations.
-- The four dashboard presentation modes (Intelligence, Creator, Global Analytics, Executive Intelligence) are views over the same data and capabilities. They must not fork business logic or fabricate metrics.
-- Appearance settings (palette, accent, density, typography/card treatment) are independent from the selected presentation mode.
+- The four dashboard presentation modes are product-specific visual systems: A · Spotify (streaming signals and production queue), B · Pinterest (country discovery and cross-market idea board), C · RunwayML (source provenance, coverage and analysis canvas), and D · Apple (spacious market overview and decision summary). They are views over the same data and capabilities; they must not fork business logic or fabricate metrics.
+- Selecting a presentation mode changes its coordinated palette, accent, card treatment, typography, information density, dashboard panel composition and content emphasis. User appearance controls may refine the selected system, but must not silently collapse the four modes into one generic theme.
 - Human approval is mandatory before upload. Upload defaults to private. No automatic public transition.
 - Missing measurements remain unavailable/null; never invent views, engagement, growth, or revenue.
 
@@ -77,3 +77,86 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 5. Four presentation modes show the same underlying facts; only hierarchy/layout changes.
 6. Appearance customization does not change data, permissions, or workflow.
 7. API and regression tests pass; no production deployment is part of this PR.
+
+
+## Presentation-mode contract reconciliation — 2026-12-02
+
+The four named dashboard layouts are intentionally not navigation-only variants. Each applies a coordinated visual and information architecture:
+- Spotify prioritizes fast-moving market signals and production queue.
+- Pinterest prioritizes country discovery, pin-style trend cards and cross-market topic discovery.
+- RunwayML prioritizes source attribution, freshness, market coverage and dense analysis.
+- Apple prioritizes a spacious market overview and concise decision summaries.
+
+All modes must display the same underlying measured facts, provenance, missing-data state and workflow permissions. A theme may change ordering, grouping, card composition, emphasis and explanatory copy, but must never manufacture different metrics or hide material source-health limitations. The selected mode is persisted as a workspace preference and applied consistently across dashboard and workspaces.
+
+## Parallel implementation update — 2026-12-02
+
+### Trend Intelligence read contract
+
+- `GET /api/hosted/workspaces/{workspace_id}/trends?period=daily|weekly` remains behind the verified user JWT and workspace-membership check.
+- Response includes `items[]`, `scan`, `market_summary.KR|US|JP|GB`, `period_type`, `available`, `ranking_basis`, `global_ranking_available`, and `growth_series_available`.
+- Each market summary exposes `signal_count`, `source_count`, `sources[]`, `growth_signal_count`, `stale_signal_count`, `top_signal`, and `best_source_rank`. Summary counts are calculated from the full fetched inventory before the returned `items[]` list is capped; they are not truncated by the UI page size. These are counts and source-local rankings, not a cross-platform viral score.
+- Google News RSS and Google Trends Trending RSS are collected per KR/US/JP/GB, with Hacker News and BBC News retained. Google Trends `approx_traffic` is preserved as its native approximate traffic count; Hacker News points remain separately labeled.
+- Successful-source observations are appended to `public_trend_signal_observations` with source-native score, label, rank and observation timestamp. Growth is computed only from two observations of the same source/region/topic with the same score unit; stale/failed sources are never assigned fresh growth. The UI may render per-signal history sparklines where at least two observations exist. A globally normalized cross-platform rank remains unavailable until comparable platform signals exist.
+
+- If the shared inventory is empty or entirely stale and NEXUS_TREND_ON_DEMAND_ENABLED=true, the authenticated trends endpoint may return a five-minute cached, read-only snapshot from the same free public RSS sources. This path performs no SQLite/Supabase writes, labels the result as on-demand public feeds, and never invents growth/history. The flag defaults false in local/compose configuration; only the integration Preview opts in.
+
+### Creator Studio job contract
+
+- `POST /api/hosted/workspaces/{workspace_id}/jobs` accepts existing `channel_id`, `topic`, `title`, `script`, `platform_ids`, `platform_locales`, and optional `studio_settings`.
+- `studio_settings` is persisted separately in `shorts_job_studio_settings` through `save_hosted_shorts_job_studio_settings`; writes are authenticated, tenant-scoped, editor-role gated, and allowed only while the job remains queued.
+- Supported fields: `voice_profile` (three Korean Edge TTS voices), `voice_rate` (-20..30), `voice_pitch` (-10..10), `caption_style` (nexus/minimal/high_contrast), `caption_language` (ko-KR), and `scene_plan[]` (up to eight prompts).
+- The worker reads settings server-side and passes them to the local renderer. Edge TTS is preferred; existing free Google TTS fallback remains. Scene prompts guide per-sentence procedural visuals; caption style controls font/contrast treatment.
+- Studio UI exposes title/script editor, reorderable scene sequence, voice profile/rate/pitch, caption style/language, and a signed private preview once render reaches review_pending. Human review remains mandatory.
+- No voice provider or caption locale is claimed beyond the supported Korean renderer. No public upload is triggered by Studio creation.
+
+
+## Ephemeral Creator Studio voice preview
+
+- `POST /api/hosted/workspaces/{workspace_id}/voice-preview`
+- Requires a valid Supabase bearer session and membership in the target workspace.
+- Request JSON: `text` (1–500 characters), `voice_profile` (`ko-KR-SunHiNeural`, `ko-KR-InJoonNeural`, or `ko-KR-HyunsuMultilingualNeural`), `voice_rate` (-20 to +30), and `voice_pitch` (-10 to +10).
+- Response JSON: `content_type: audio/mpeg`, `audio_base64`, and the selected `voice_profile`.
+- Audio is generated with Edge TTS in a temporary serverless file, returned to the authorized browser, and deleted in a `finally` block. It is not persisted to Supabase Storage or the job record.
+- This is a preview only; the final render still uses the voice and scene settings saved with the job. No paid API, public upload, or publication is triggered.
+
+## Verified per-market trend fallback — 2026-12-02
+
+- The authenticated trends endpoint evaluates freshness independently for every configured market in `country_coverage[]` (currently 46 market locales). A healthy shared inventory in one market must not suppress fallback for another configured market with no fresh shared signals. This registry is broad market coverage, not a claim of complete coverage of every country.
+- When `NEXUS_TREND_ON_DEMAND_ENABLED=true`, the endpoint may fill only missing/stale markets from the read-only public-feed snapshot. Fresh shared records remain authoritative and are not replaced or duplicated by fallback records.
+- Each item identifies provenance: `shared_public_signals` or `on_demand_public_feeds`. The response exposes `fallback_regions`, mixed scope when applicable, fallback scan metadata, and updated market summaries for markets actually filled.
+- If the flag is false or no fallback records are available, the existing shared result is returned unchanged. The flag remains off by default; this behavior does not activate workers or write trend rows to Supabase.
+- Regression coverage: `test_trend_endpoint_fills_only_missing_markets_from_on_demand_public_feeds` preserves a stored KR signal, avoids a duplicate KR fallback, and fills configured markets that lack fresh shared signals from the snapshot.
+
+## Follow-up correction — source-local deduplication and visible fallback capacity (2026-12-02)
+
+- Shared trend deduplication is scoped to `(region, source_name, normalized_topic)`. The same topic observed by Google News and Google Trends in one market remains two distinct source-local signals; only repeats from the same source/market are collapsed.
+- Fallback eligibility uses the full per-market `market_summary` counts (`signal_count > stale_signal_count` means that market has fresh shared inventory), not only the first 100 display rows. A healthy market whose rows fall outside the visible page is not incorrectly treated as missing.
+- The 100-row response budget reserves space for up to 25 on-demand signals per missing market, ranked by source-local rank, so healthy-market rows cannot crowd all fallback rows out of the visible response. Provenance remains explicit.
+- Regression coverage: same-topic cross-source retention; full-market summary freshness despite page truncation; and fallback visibility with a full stored page.
+
+## Freshness contract refinement — confirmed successful source observations
+
+- Market summaries expose `fresh_signal_count`, counting only signals whose source is explicitly marked successful in the latest scan. Unknown source health is not silently treated as fresh.
+- The authenticated fallback decision uses this field (with legacy `signal_count - stale_signal_count` compatibility for older response fixtures). A market with records outside the visible page is still recognized as fresh when its market summary reports successful observations.
+
+- On-demand snapshots also expose `fresh_signal_count`; because each included item comes from a successfully fetched public source, the count equals that market's snapshot `signal_count`. The field is therefore consistent between shared and fallback market summaries.
+
+
+## Global market registry and freshness contract — 2026-12-02
+
+- The current public-feed registry configures 46 market locales with country-local Google News RSS and Google Trends Trending RSS feeds, plus Hacker News and BBC News. This is not complete worldwide country coverage; the UI must label the configured count and observed count separately.
+- `country_coverage[]` is the authoritative full configured-market inventory. When on-demand fallback is enabled, the API checks every configured region rather than a hard-coded four-market subset, and only fills markets without fresh shared signals.
+- `fresh_signal_count` counts only shared signals whose source status is confirmed successful in the latest scan. On-demand snapshot summaries set it to the count of items fetched successfully for that market. Unknown or failed source health is not considered fresh.
+- The country coverage list is expanded by default. Markets with no successful observation are explicitly shown as not observed; a successful empty scan is distinct from a source failure. Neither state means that a country has no trends.
+- Global time series count persisted observations and observed markets/sources. They are volume measures, not a cross-platform popularity score. Global ranking remains unavailable until comparable native metrics exist.
+
+
+## Discovery provenance handoff into Creator Studio — 2026-12-02
+
+- The Discovery `Studio에서 제작` action transfers the selected topic together with region, source name, HTTPS source URL, native source score/label, source-local rank, and observation timestamp.
+- Studio displays this as a distinct `DISCOVERY SOURCE CONTEXT` brief. The user can explicitly detach the source context without changing the topic or script.
+- On job creation, the optional context is included in `studio_settings.trend_context` and persisted with the job's existing `shorts_job_studio_settings` JSON record. No additional table or migration is required.
+- The API accepts only configured market region codes (plus the explicit `GLOBAL` legacy scope), HTTPS source URLs, numeric source scores, positive integer ranks, and bounded metadata. Unknown fields and invalid URLs/regions fail with 422 before the atomic create RPC.
+- Context is provenance metadata, not a script prompt or popularity score. It is retained with the job for auditability; the renderer continues to consume only voice, scene, and caption settings.
+- Saved topic-queue items restore their stored region/source metadata when opened in Studio. Manual topics without provenance remain untagged.

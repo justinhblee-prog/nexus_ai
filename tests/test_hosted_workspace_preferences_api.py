@@ -55,11 +55,55 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             },
         })
 
-    def payload(self):
+    def payload(self, dashboard_widgets=None):
         return self.api.HostedWorkspacePreferencesReq(
             layout="global", theme="charcoal", accent="#9b87f5",
             card="glass", density="compact", font="system", chart="compact",
+            dashboard_widgets=dashboard_widgets or {},
+            dashboard_widget_sizes={},
         )
+
+    def test_live_public_trend_fallback_requires_explicit_opt_in_for_empty_shared_markets(self):
+        client = Mock()
+        client.select.return_value = [{"role": "owner"}]
+        shared = {
+            "items": [],
+            "market_summary": {"KR": {"fresh_signal_count": 0, "signal_count": 0}},
+            "country_coverage": [{"region": "KR"}],
+        }
+        snapshot = {
+            "items": [{"region": "KR", "topic": "Live public signal", "rank_no": 1,
+                       "source_name": "Google Trends KR", "source_url": "https://trends.google.com/"}],
+            "market_summary": {"KR": {"signal_count": 1, "fresh_signal_count": 1,
+                                       "coverage_status": "observed"}},
+            "country_coverage": [{"region": "KR", "signal_count": 1, "coverage_status": "observed"}],
+            "scan": {"status": "success"},
+        }
+        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}, clear=False):
+            with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+                 patch.object(self.api, "read_shared_trends", return_value=shared), \
+                 patch.object(self.api.trend_radar, "fetch_public_trend_snapshot", return_value=snapshot, create=True) as fetch:
+                result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), "daily")
+        fetch.assert_called_once_with(period_type="daily")
+        self.assertEqual(result["scope"], "on_demand_public_feeds")
+        self.assertEqual(result["items"][0]["topic"], "Live public signal")
+        self.assertEqual(result["global_summary"]["observed_signal_count"], 1)
+        self.assertEqual(result["global_summary"]["observed_market_count"], 1)
+        self.assertEqual(result["global_summary"]["observed_region_codes"], ["KR"])
+        self.assertEqual(result["category_summary"][0]["category"], "Unclassified")
+        self.assertEqual(result["category_summary"][0]["signal_count"], 1)
+
+    def test_live_public_trend_fallback_can_be_disabled_explicitly(self):
+        client = Mock()
+        client.select.return_value = [{"role": "owner"}]
+        shared = {"items": [], "market_summary": {}, "country_coverage": []}
+        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "false"}), \
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "read_shared_trends", return_value=shared), \
+             patch.object(self.api.trend_radar, "fetch_public_trend_snapshot", create=True) as fetch:
+            result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), "daily")
+        fetch.assert_not_called()
+        self.assertEqual(result, shared)
 
     def test_get_returns_safe_defaults_when_no_saved_row_exists(self):
         client = Mock()
@@ -70,7 +114,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         self.assertFalse(result["configured"])
         self.assertEqual(result["settings"]["layout"], "intelligence")
         client.select.assert_called_with("workspace_preferences", {
-            "select": "layout,theme,accent,card,density,font,chart,updated_at",
+            "select": "layout,theme,accent,card,density,font,chart,dashboard_widgets,dashboard_widget_sizes,updated_at",
             "workspace_id": f"eq.{WORKSPACE_ID}",
             "user_id": f"eq.{USER_ID}",
             "limit": "1",
@@ -108,6 +152,71 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             self.api.HostedWorkspacePreferencesReq(layout="unknown")
         with self.assertRaises(Exception):
             self.api.HostedWorkspacePreferencesReq(accent="red")
+
+
+    def test_put_persists_theme_scoped_dashboard_widgets(self):
+        config = {
+            "spotify": ["market", "signals", "queue"],
+            "pinterest": ["market", "crossmarket", "category"],
+        }
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], []]
+        client.insert.return_value = [{"layout": "global"}]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_preferences_put(
+                WORKSPACE_ID, self.payload(config), self.request()
+            )
+        self.assertTrue(result["saved"])
+        self.assertEqual(client.insert.call_args.args[1]["dashboard_widgets"], config)
+        self.assertEqual(result["settings"]["dashboard_widgets"], config)
+
+    def test_put_rejects_unknown_theme_widget_and_duplicate_widget_ids(self):
+        invalid_configs = [
+            {"unknown": ["market"]},
+            {"spotify": ["not-a-widget"]},
+            {"spotify": ["market", "market"]},
+            {"spotify": ["market", {"bad": "type"}]},
+        ]
+        for config in invalid_configs:
+            with self.subTest(config=config):
+                client = Mock()
+                with patch.object(self.api, "_hosted_rest_client", return_value=client):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_workspace_preferences_put(
+                            WORKSPACE_ID, self.payload(config), self.request()
+                        )
+                self.assertEqual(raised.exception.status_code, 422)
+                client.select.assert_not_called()
+
+    def test_put_persists_theme_scoped_widget_sizes(self):
+        sizes = {"spotify": {"market": "wide", "signals": "compact"}, "apple": {"analytics": "medium"}}
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], []]
+        client.insert.return_value = [{"layout": "global"}]
+        payload = self.payload()
+        payload.dashboard_widget_sizes = sizes
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, payload, self.request())
+        self.assertEqual(client.insert.call_args.args[1]["dashboard_widget_sizes"], sizes)
+        self.assertEqual(result["settings"]["dashboard_widget_sizes"], sizes)
+
+    def test_put_rejects_unknown_widget_size_or_size_value(self):
+        for sizes in (
+            {"unknown": {"market": "wide"}},
+            {"spotify": {"not-a-widget": "wide"}},
+            {"spotify": {"market": "giant"}},
+            {"spotify": {"market": ["wide"]}},
+            {"spotify": ["wide"]},
+        ):
+            with self.subTest(sizes=sizes):
+                client = Mock()
+                payload = self.payload()
+                payload.dashboard_widget_sizes = sizes
+                with patch.object(self.api, "_hosted_rest_client", return_value=client):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_workspace_preferences_put(WORKSPACE_ID, payload, self.request())
+                self.assertEqual(raised.exception.status_code, 422)
+                client.select.assert_not_called()
 
     def test_missing_migration_fails_closed_with_actionable_status(self):
         client = Mock()

@@ -1,4 +1,5 @@
 import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
+import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
 from uuid import UUID
@@ -17,9 +18,10 @@ from hosted_auth import (
 # analytics/radar workers. Avoid importing MoviePy, Google client libraries,
 # and local schedulers on every serverless cold start.
 if is_hosted_auth_enabled():
-    trend_radar = SimpleNamespace(
-        DB_PATH=os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")
-    )
+    # Trend ingestion is read-only and lightweight; hosted requests may use it for a
+    # cached public-feed fallback without loading the local video/analytics stack.
+    import trend_radar
+    trend_radar.DB_PATH = os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")
 else:
     import video_maker, trend_radar, youtube_analytics, yt_uploader
 from audit_log import safe_record_event as record_event, list_events, get_ops_metrics
@@ -39,6 +41,7 @@ from platform_delivery_state import advance_delivery_session, new_delivery_sessi
 from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from hosted_trend_store import read_shared_trends
+from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
@@ -273,6 +276,8 @@ class HostedWorkspacePreferencesReq(BaseModel):
     density: str = Field(default="comfortable", pattern="^(comfortable|compact)$")
     font: str = Field(default="pretendard", pattern="^(pretendard|malgun|system)$")
     chart: str = Field(default="expanded", pattern="^(expanded|compact)$")
+    dashboard_widgets: dict = Field(default_factory=dict)
+    dashboard_widget_sizes: dict = Field(default_factory=dict)
 
     class Config:
         extra = "forbid"
@@ -311,9 +316,24 @@ class HostedJobCreateReq(BaseModel):
     script: str = Field(default="", max_length=12000)
     platform_ids: list[str] | None = Field(default=None, max_length=5)
     platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
+    studio_settings: dict | None = None
 
     class Config:
         extra = "forbid"
+
+class HostedVoicePreviewReq(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    external_tts_consent: bool = False
+    voice_profile: str = Field(
+        default="ko-KR-SunHiNeural",
+        pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural)$",
+    )
+    voice_rate: int = Field(default=12, ge=-20, le=30)
+    voice_pitch: int = Field(default=2, ge=-10, le=10)
+
+    class Config:
+        extra = "forbid"
+
 
 class HostedJobRevisionReq(BaseModel):
     idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
@@ -329,8 +349,8 @@ class HostedJobRevisionReq(BaseModel):
 
 class HostedProductionPlanReq(BaseModel):
     platform_ids: list[str] = Field(min_length=1, max_length=20)
-    total_target: int = Field(default=30, ge=30, le=1000)
-    minimum_per_platform: int = Field(default=5, ge=5, le=100)
+    total_target: int = Field(default=30, ge=1)
+    minimum_per_platform: int = Field(default=5, ge=1)
     original_share: float | None = Field(default=None, gt=0, lt=1)
 
     class Config:
@@ -352,10 +372,14 @@ class HostedProductionBatchJobReq(BaseModel):
 class HostedProductionBatchReq(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
     platform_ids: list[str] = Field(min_length=1, max_length=5)
-    total_target: int = Field(default=30, ge=30, le=1000)
-    minimum_per_platform: int = Field(default=5, ge=5, le=100)
+    total_target: int = Field(default=30, ge=1)
+    minimum_per_platform: int = Field(default=5, ge=1)
     original_share: float | None = Field(default=None, gt=0, lt=1)
     jobs: list[HostedProductionBatchJobReq] = Field(min_length=1, max_length=100)
+    parent_request_id: str | None = Field(default=None, pattern="^[0-9a-f]{24}$")
+    parent_chunk_index: int | None = Field(default=None, ge=1)
+    parent_chunk_count: int | None = Field(default=None, ge=1)
+    parent_total_target: int | None = Field(default=None, ge=30)
 
     class Config:
         extra = "forbid"
@@ -364,8 +388,8 @@ class HostedProductionBatchReq(BaseModel):
 class HostedProductionAutoBatchReq(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
     platform_ids: list[str] = Field(min_length=2, max_length=5)
-    total_target: int = Field(default=30, ge=30, le=200)
-    minimum_per_platform: int = Field(default=5, ge=5, le=100)
+    total_target: int = Field(default=30, ge=1)
+    minimum_per_platform: int = Field(default=5, ge=1)
     original_share: float | None = Field(default=None, gt=0, lt=1)
     source_channel_id: UUID | None = None
     source_locale: str = Field(default="ko-KR", pattern="^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
@@ -410,6 +434,22 @@ def _hosted_rest_error(exc: SupabaseRestError):
 def _validate_workspace_id(workspace_id: str):
     if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}", workspace_id or ""):
         raise HTTPException(status_code=404, detail="Workspace not found")
+
+def _is_safe_https_source_url(value: str) -> bool:
+    candidate = str(value or "").strip()
+    if not candidate or "\\" in candidate or any(char.isspace() for char in candidate):
+        return False
+    try:
+        parsed = urlparse(candidate)
+        _ = parsed.port  # Force invalid-port validation before persisting or rendering.
+    except ValueError:
+        return False
+    return (
+        parsed.scheme.lower() == "https"
+        and bool(parsed.hostname)
+        and parsed.username is None
+        and parsed.password is None
+    )
 
 
 @app.get("/api/hosted/workspaces")
@@ -965,8 +1005,8 @@ def hosted_topic_queue_add(
     if not topic:
         raise HTTPException(status_code=422, detail="Topic is required")
     source_url = req.source_url.strip() if req.source_url else None
-    if source_url and not source_url.startswith("https://"):
-        raise HTTPException(status_code=422, detail="Only HTTPS source URLs are accepted")
+    if source_url and not _is_safe_https_source_url(source_url):
+        raise HTTPException(status_code=422, detail="Only absolute HTTPS source URLs without credentials are accepted")
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     try:
@@ -1025,12 +1065,12 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
     defaults = {
         "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
         "card": "rounded", "density": "comfortable", "font": "pretendard",
-        "chart": "expanded",
+        "chart": "expanded", "dashboard_widgets": {}, "dashboard_widget_sizes": {},
     }
     try:
         _require_workspace_member(client, workspace_id, user_id)
         rows = client.select("workspace_preferences", {
-            "select": "layout,theme,accent,card,density,font,chart,updated_at",
+            "select": "layout,theme,accent,card,density,font,chart,dashboard_widgets,dashboard_widget_sizes,updated_at",
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{user_id}",
             "limit": "1",
@@ -1062,6 +1102,41 @@ def hosted_workspace_preferences_put(
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     settings = req.dict()
+    widget_config = settings.get("dashboard_widgets") or {}
+    allowed_themes = {"spotify", "pinterest", "runwayml", "apple"}
+    allowed_widgets = {
+        "market", "signals", "coverage", "crossmarket", "category",
+        "timeline", "comparison", "metrics", "queue", "channels",
+        "analytics", "ops",
+    }
+    if not isinstance(widget_config, dict) or set(widget_config) - allowed_themes:
+        raise HTTPException(status_code=422, detail="Dashboard widget configuration has an unsupported theme")
+    for theme_name, widget_ids in widget_config.items():
+        if (
+            not isinstance(widget_ids, list)
+            or len(widget_ids) > len(allowed_widgets)
+            or any(not isinstance(widget_id, str) or widget_id not in allowed_widgets for widget_id in widget_ids)
+            or len(set(widget_ids)) != len(widget_ids)
+        ):
+            raise HTTPException(status_code=422, detail=f"Invalid dashboard widgets for theme: {theme_name}")
+    if len(str(widget_config)) > 8192:
+        raise HTTPException(status_code=413, detail="Dashboard widget configuration is too large")
+    size_config = settings.get("dashboard_widget_sizes") or {}
+    if not isinstance(size_config, dict) or set(size_config) - allowed_themes:
+        raise HTTPException(status_code=422, detail="Dashboard widget sizes have an unsupported theme")
+    for theme_name, widget_sizes in size_config.items():
+        if (
+            not isinstance(widget_sizes, dict)
+            or len(widget_sizes) > len(allowed_widgets)
+            or any(
+                not isinstance(widget_id, str) or widget_id not in allowed_widgets
+                or not isinstance(size, str) or size not in {"compact", "medium", "wide"}
+                for widget_id, size in widget_sizes.items()
+            )
+        ):
+            raise HTTPException(status_code=422, detail=f"Invalid dashboard widget sizes for theme: {theme_name}")
+    if len(str(size_config)) > 8192:
+        raise HTTPException(status_code=413, detail="Dashboard widget size configuration is too large")
     payload = {
         "workspace_id": workspace_id,
         "user_id": user_id,
@@ -1158,8 +1233,10 @@ def hosted_workspace_overview(workspace_id: str, request: Request):
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
-def hosted_workspace_trends(workspace_id: str, request: Request):
-    """Read shared public trend signals from Supabase after tenant membership verification."""
+def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
+    """Read shared public trend signals and market aggregates after membership verification."""
+    if period not in ("daily", "weekly"):
+        raise HTTPException(status_code=422, detail="period must be daily or weekly")
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
@@ -1171,7 +1248,155 @@ def hosted_workspace_trends(workspace_id: str, request: Request):
         }) or []
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        return read_shared_trends(client, limit=30)
+        result = read_shared_trends(client, limit=100, period_type=period)
+        stored_items = result.get("items") or []
+        fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        if not fallback_enabled:
+            return result
+
+        # Fill only markets with no fresh shared signals. A healthy market's
+        # persisted inventory is never replaced by an on-demand public snapshot.
+        market_summary = result.get("market_summary") or {}
+        configured_regions = [
+            str(item.get("region") or "").upper()
+            for item in (result.get("country_coverage") or [])
+            if item.get("region")
+        ] or list(market_summary)
+        fallback_regions = {
+            region for region in configured_regions
+            if int((market_summary.get(region) or {}).get(
+                "fresh_signal_count",
+                int((market_summary.get(region) or {}).get("signal_count") or 0)
+                - int((market_summary.get(region) or {}).get("stale_signal_count") or 0),
+            ) or 0) <= 0
+        }
+        if not fallback_regions:
+            return result
+
+        fetch_snapshot = getattr(trend_radar, "fetch_public_trend_snapshot", None)
+        if not callable(fetch_snapshot):
+            return result
+        snapshot = fetch_snapshot(period_type=period)
+        snapshot_market_summary = snapshot.get("market_summary") or {}
+        for region in fallback_regions:
+            if region in snapshot_market_summary:
+                market_summary[region] = snapshot_market_summary[region]
+        result["market_summary"] = market_summary
+        snapshot_coverage = {
+            str(item.get("region") or "").upper(): item
+            for item in (snapshot.get("country_coverage") or [])
+            if item.get("region")
+        }
+        for coverage in (result.get("country_coverage") or []):
+            region = str(coverage.get("region") or "").upper()
+            if region in fallback_regions and region in snapshot_market_summary:
+                coverage.update(snapshot_coverage.get(region) or snapshot_market_summary[region])
+        result["fallback_scan"] = snapshot.get("scan")
+        result["fallback_scanned_regions"] = sorted(
+            region for region in fallback_regions
+            if (snapshot_market_summary.get(region) or {}).get("coverage_status") != "not_observed"
+        )
+
+        fallback_by_region = {}
+        for item in (snapshot.get("items") or []):
+            region = str(item.get("region") or "").upper()
+            if region not in fallback_regions:
+                continue
+            fallback_by_region.setdefault(region, []).append(item)
+        # Reserve a bounded share for each missing market. The complete
+        # fallback payload must stay within the 100-row API response budget.
+        fallback_items = []
+        fallback_limits = _trend_fallback_region_limits(fallback_by_region)
+        for region in sorted(fallback_by_region):
+            ranked = sorted(
+                fallback_by_region[region],
+                key=lambda item: (int(item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()),
+            )
+            fallback_items.extend(
+                {**item, "scope": "on_demand_public_feeds"}
+                for item in ranked[:fallback_limits.get(region, 0)]
+            )
+        for item in stored_items:
+            item.setdefault("scope", "shared_public_signals")
+        stored_budget = max(0, 100 - len(fallback_items))
+        combined_items = stored_items[:stored_budget] + fallback_items
+        result["items"] = combined_items
+        result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
+        result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
+
+        # Keep the dashboard's headline aggregates in sync with the merged
+        # country inventory. Previously the cards could show zero/stale global
+        # totals while the trend list below contained live fallback rows.
+        topic_regions = {}
+        category_buckets = {}
+        for item in combined_items:
+            region = str(item.get("region") or "").upper()
+            topic = " ".join(str(item.get("topic") or "").casefold().split())
+            if topic and region != "GLOBAL":
+                bucket = topic_regions.setdefault(topic, {
+                    "topic": item.get("topic") or "",
+                    "regions": set(),
+                    "sources": set(),
+                })
+                bucket["regions"].add(region)
+                if item.get("source_name"):
+                    bucket["sources"].add(item["source_name"])
+            category = str(item.get("matched_channel") or "Unclassified")
+            category_bucket = category_buckets.setdefault(category, {
+                "regions": set(), "sources": set(), "signal_count": 0,
+            })
+            category_bucket["signal_count"] += 1
+            if region:
+                category_bucket["regions"].add(region)
+            if item.get("source_name"):
+                category_bucket["sources"].add(item["source_name"])
+
+        cross_market_topics = [
+            {
+                "topic": bucket["topic"],
+                "regions": sorted(bucket["regions"]),
+                "market_count": len(bucket["regions"]),
+                "source_count": len(bucket["sources"]),
+            }
+            for bucket in topic_regions.values()
+            if len(bucket["regions"]) >= 2
+        ]
+        cross_market_topics.sort(
+            key=lambda row: (-row["market_count"], -row["source_count"], row["topic"].casefold())
+        )
+        result["cross_market_topics"] = cross_market_topics[:20]
+        result["category_summary"] = [
+            {
+                "category": category,
+                "signal_count": bucket["signal_count"],
+                "market_count": len(bucket["regions"]),
+                "source_count": len(bucket["sources"]),
+                "regions": sorted(bucket["regions"]),
+            }
+            for category, bucket in sorted(
+                category_buckets.items(),
+                key=lambda pair: (-pair[1]["signal_count"], -len(pair[1]["regions"]), pair[0].casefold()),
+            )
+        ]
+        observed_regions = sorted(
+            region for region, market in market_summary.items()
+            if int((market or {}).get("signal_count") or 0) > 0
+        )
+        configured_count = len(configured_regions)
+        result["global_summary"] = {
+            **(result.get("global_summary") or {}),
+            "configured_market_count": configured_count,
+            "configured_region_codes": configured_regions,
+            "observed_market_count": len(observed_regions),
+            "observed_region_codes": observed_regions,
+            "coverage_pct": round(len(observed_regions) / configured_count * 100, 1) if configured_count else 0,
+            "observed_signal_count": len(combined_items),
+            "observed_source_count": len({item.get("source_name") for item in combined_items if item.get("source_name")}),
+            "cross_market_topic_count": len(cross_market_topics),
+            "coverage_status": "partial" if len(observed_regions) < configured_count else "configured_markets_observed",
+            "coverage_note": f"설정된 {configured_count}개 시장 중 실제 데이터가 관측된 {len(observed_regions)}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 국가 간 통합 인기 순위를 의미하지 않습니다.",
+        }
+        return result
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
@@ -1593,7 +1818,81 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                     raise HTTPException(status_code=422, detail="A platform locale must match a selected platform")
                 if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale or ""):
                     raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
-        job = client.rpc("create_hosted_shorts_job", {
+        studio_settings = req.studio_settings
+        if studio_settings is not None:
+            allowed_settings = {"voice_profile", "voice_rate", "voice_pitch", "caption_style", "caption_language", "scene_plan", "trend_context"}
+            if set(studio_settings) - allowed_settings:
+                raise HTTPException(status_code=422, detail="Unsupported Studio setting")
+            voice_profile = studio_settings.get("voice_profile", "ko-KR-SunHiNeural")
+            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
+                raise HTTPException(status_code=422, detail="Unsupported voice profile")
+            voice_rate = studio_settings.get("voice_rate", 12)
+            voice_pitch = studio_settings.get("voice_pitch", 2)
+            if isinstance(voice_rate, bool) or not isinstance(voice_rate, int) or not -20 <= voice_rate <= 30:
+                raise HTTPException(status_code=422, detail="Voice rate must be an integer from -20 to 30")
+            if isinstance(voice_pitch, bool) or not isinstance(voice_pitch, int) or not -10 <= voice_pitch <= 10:
+                raise HTTPException(status_code=422, detail="Voice pitch must be an integer from -10 to 10")
+            caption_style = studio_settings.get("caption_style", "nexus")
+            if caption_style not in {"nexus", "minimal", "high_contrast"}:
+                raise HTTPException(status_code=422, detail="Unsupported caption style")
+            caption_language = studio_settings.get("caption_language", "ko-KR")
+            if caption_language != "ko-KR":
+                raise HTTPException(status_code=422, detail="Only Korean captions are currently supported")
+            scene_plan = studio_settings.get("scene_plan", [])
+            if not isinstance(scene_plan, list) or len(scene_plan) > 8 or any(
+                not isinstance(scene, str) or len(scene) > 500 for scene in scene_plan
+            ):
+                raise HTTPException(status_code=422, detail="Scene plan must contain at most 8 text prompts of 500 characters")
+            trend_context = studio_settings.get("trend_context")
+            if trend_context is not None:
+                if not isinstance(trend_context, dict):
+                    raise HTTPException(status_code=422, detail="Trend context must be an object")
+                allowed_context = {"region", "source_name", "source_url", "source_score", "source_score_label", "source_rank", "observed_at"}
+                if set(trend_context) - allowed_context:
+                    raise HTTPException(status_code=422, detail="Unsupported trend context field")
+                region = str(trend_context.get("region") or "").strip().upper()
+                configured_regions = {item[0] for item in trend_radar.MARKET_REGIONS}
+                if region not in configured_regions | {"GLOBAL"}:
+                    raise HTTPException(status_code=422, detail="Trend context region is not configured")
+                source_name = str(trend_context.get("source_name") or "").strip()
+                if len(source_name) > 120:
+                    raise HTTPException(status_code=422, detail="Trend source name is too long")
+                source_url = str(trend_context.get("source_url") or "").strip()
+                if source_url and (len(source_url) > 2048 or not _is_safe_https_source_url(source_url)):
+                    raise HTTPException(status_code=422, detail="Trend source URL must be absolute HTTPS without credentials")
+                source_score = trend_context.get("source_score")
+                if source_score is not None and (isinstance(source_score, bool) or not isinstance(source_score, (int, float))):
+                    raise HTTPException(status_code=422, detail="Trend source score must be numeric")
+                source_rank = trend_context.get("source_rank")
+                if source_rank is not None and (isinstance(source_rank, bool) or not isinstance(source_rank, int) or source_rank < 1):
+                    raise HTTPException(status_code=422, detail="Trend source rank must be a positive integer")
+                source_score_label = str(trend_context.get("source_score_label") or "").strip()
+                observed_at = str(trend_context.get("observed_at") or "").strip()
+                if len(source_score_label) > 160 or len(observed_at) > 64:
+                    raise HTTPException(status_code=422, detail="Trend context metadata is too long")
+                trend_context = {
+                    "region": region,
+                    "source_name": source_name,
+                    "source_url": source_url or None,
+                    "source_score": source_score,
+                    "source_score_label": source_score_label or None,
+                    "source_rank": source_rank,
+                    "observed_at": observed_at or None,
+                }
+            studio_settings = {
+                "voice_profile": voice_profile,
+                "voice_rate": voice_rate,
+                "voice_pitch": voice_pitch,
+                "caption_style": caption_style,
+                "caption_language": caption_language,
+                "scene_plan": [scene.strip() for scene in scene_plan if scene.strip()],
+                **({"trend_context": trend_context} if trend_context is not None else {}),
+            }
+        rpc_name = (
+            "create_hosted_shorts_job_with_studio_settings"
+            if studio_settings is not None else "create_hosted_shorts_job"
+        )
+        rpc_params = {
             "p_workspace_id": workspace_id,
             "p_idempotency_key": req.idempotency_key,
             "p_channel_id": str(req.channel_id),
@@ -1602,16 +1901,66 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             "p_script": req.script.strip(),
             "p_platform_ids": req.platform_ids,
             "p_platform_locales": req.platform_locales or {},
-        })
+        }
+        if studio_settings is not None:
+            rpc_params["p_studio_settings"] = studio_settings
+        job = client.rpc(rpc_name, rpc_params)
         if isinstance(job, dict) and job.get("error") == "idempotency_conflict":
-            raise HTTPException(status_code=409, detail="This request key was already used for different job content")
+            raise HTTPException(status_code= 409, detail="This request key was already used for different job content or Studio settings")
         if not isinstance(job, dict) or not job.get("job_id"):
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
+        if studio_settings is not None and job.get("studio_settings_saved") is not True:
+            raise HTTPException(status_code=503, detail="Studio voice and scene settings could not be confirmed")
         return {"job": job, "idempotent_replay": bool(job.get("idempotent_replay"))}
     except HTTPException:
         raise
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/voice-preview")
+async def hosted_voice_preview(workspace_id: str, req: HostedVoicePreviewReq, request: Request):
+    """Generate a short, tenant-authorized Edge TTS sample without persisting audio."""
+    _validate_workspace_id(workspace_id)
+    if req.external_tts_consent is not True:
+        raise HTTPException(status_code=403, detail="External TTS text-transfer consent is required")
+    client = _hosted_rest_client(request)
+    temp_path = None
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if os.getenv("NEXUS_EXTERNAL_TTS_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+            raise HTTPException(status_code=503, detail="External TTS is disabled by server configuration")
+        import edge_tts
+
+        with tempfile.NamedTemporaryFile(prefix="nexus-voice-preview-", suffix=".mp3", delete=False) as handle:
+            temp_path = handle.name
+        await edge_tts.Communicate(
+            req.text.strip(),
+            req.voice_profile,
+            rate=f"{req.voice_rate:+d}%",
+            pitch=f"{req.voice_pitch:+d}Hz",
+        ).save(temp_path)
+        audio = Path(temp_path).read_bytes()
+        if len(audio) < 500 or len(audio) > 1_000_000:
+            raise HTTPException(status_code=502, detail="음성 미리듣기 파일 크기가 허용 범위를 벗어났습니다.")
+        return {
+            "content_type": "audio/mpeg",
+            "audio_base64": base64.b64encode(audio).decode("ascii"),
+            "voice_profile": req.voice_profile,
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except Exception as exc:
+        logger.warning("Hosted voice preview failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="음성 미리듣기를 생성할 수 없습니다.") from exc
+    finally:
+        if temp_path:
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{parent_job_id}/revision")
@@ -1746,6 +2095,20 @@ def hosted_create_production_batch(
             minimum_per_site=req.minimum_per_platform,
             original_share=req.original_share,
         )
+        if req.parent_request_id:
+            if (
+                req.parent_chunk_index is None
+                or req.parent_chunk_count is None
+                or req.parent_total_target is None
+                or req.parent_chunk_index > req.parent_chunk_count
+            ):
+                raise HTTPException(status_code=422, detail="Parent production chunk metadata is incomplete")
+            plan["parent_request"] = {
+                "request_id": req.parent_request_id,
+                "chunk_index": req.parent_chunk_index,
+                "chunk_count": req.parent_chunk_count,
+                "total_target": req.parent_total_target,
+            }
         if len(req.jobs) != plan["original_content_count"]:
             raise HTTPException(status_code=422, detail="Batch must contain one master job per planned original item")
 
@@ -1855,15 +2218,16 @@ def hosted_generate_production_batch(
         if unready:
             raise HTTPException(status_code=422, detail="Platform adapters are not ready: " + ", ".join(unready))
 
-        existing = client.select("shorts_production_batches", {
+        # Preserve compatibility with batches created by the previous single-transaction endpoint.
+        legacy = client.select("shorts_production_batches", {
             "select": "batch_id,job_ids,job_count,variant_count,status,plan",
             "workspace_id": f"eq.{workspace_id}",
             "created_by": f"eq.{user['user_id']}",
             "idempotency_key": f"eq.{req.idempotency_key}",
             "limit": "1",
         }) or []
-        if existing:
-            saved = existing[0]
+        if legacy:
+            saved = legacy[0]
             return {
                 "batch": {
                     "batch_id": saved["batch_id"],
@@ -1879,15 +2243,18 @@ def hosted_generate_production_batch(
                 "generation": {"provider": "existing_batch", "reused": True},
             }
 
-        from production_plan import allocate_platform_targets, build_daily_production_plan
+        from production_plan import allocate_platform_targets, build_daily_production_plan, partition_production_plan
         plan = build_daily_production_plan(
             req.platform_ids,
             total_target=req.total_target,
             minimum_per_site=req.minimum_per_platform,
             original_share=req.original_share,
         )
-        if plan["original_content_count"] > 100:
-            raise HTTPException(status_code=422, detail="This batch size exceeds the current 100-master-job transaction limit")
+        master_count = plan["original_content_count"]
+        chunk_sizes, chunk_targets = partition_production_plan(
+            plan, platform_count=len(req.platform_ids), max_master_jobs=100
+        )
+        chunk_count = len(chunk_sizes)
 
         channels = client.select("shorts_channels", {
             "select": "channel_id,platform,is_active,created_at",
@@ -1960,41 +2327,120 @@ def hosted_generate_production_batch(
         exclude_scripts = [str(item.get("script") or "") for item in recent_jobs if item.get("script")]
 
         from local_ollama import generate_short_content_batch
-        generated = generate_short_content_batch(
-            trend_seeds=trend_seeds,
-            exclude_topics=exclude_topics,
-            exclude_scripts=exclude_scripts,
-            count=plan["original_content_count"],
-            language=req.source_locale,
-        )
-        allocations = allocate_platform_targets(
-            plan["site_targets"], plan["original_content_count"]
-        )
-        batch_req = HostedProductionBatchReq(
-            idempotency_key=req.idempotency_key,
-            platform_ids=req.platform_ids,
-            total_target=req.total_target,
-            minimum_per_platform=req.minimum_per_platform,
-            original_share=req.original_share,
-            jobs=[
-                HostedProductionBatchJobReq(
-                    channel_id=source_channel["channel_id"],
-                    topic=item["topic"],
-                    title=item["title"],
-                    script=item["script"],
-                    platform_ids=allocations[index],
-                )
-                for index, item in enumerate(generated)
-            ],
-        )
-        result = hosted_create_production_batch(workspace_id, batch_req, request)
-        result["generation"] = {
-            "provider": "local_ollama",
-            "source": generation_source,
-            "language": req.source_locale,
-            "master_items": len(generated),
+        request_fingerprint = __import__("hashlib").sha256(req.idempotency_key.encode("utf-8")).hexdigest()[:24]
+        batch_results = []
+        generation_items = 0
+        generated_topics = list(exclude_topics)
+        generated_scripts = list(exclude_scripts)
+        for chunk_index, (chunk_size, chunk_target) in enumerate(zip(chunk_sizes, chunk_targets), start=1):
+            chunk_key = f"nexus:{request_fingerprint}:chunk:{chunk_index:06d}"
+            saved_chunks = client.select("shorts_production_batches", {
+                "select": "batch_id,job_ids,job_count,variant_count,status,plan",
+                "workspace_id": f"eq.{workspace_id}",
+                "created_by": f"eq.{user['user_id']}",
+                "idempotency_key": f"eq.{chunk_key}",
+                "limit": "1",
+            }) or []
+            if saved_chunks:
+                saved = saved_chunks[0]
+                saved_job_ids = [str(value) for value in (saved.get("job_ids") or [])]
+                if saved_job_ids:
+                    saved_jobs = client.select("shorts_jobs", {
+                        "select": "topic,script",
+                        "workspace_id": f"eq.{workspace_id}",
+                        "job_id": "in.(" + ",".join(saved_job_ids) + ")",
+                        "limit": "100",
+                    }) or []
+                    generated_topics.extend(str(item.get("topic") or "") for item in saved_jobs)
+                    generated_scripts.extend(str(item.get("script") or "") for item in saved_jobs)
+                batch_results.append({
+                    "batch_id": saved["batch_id"],
+                    "job_ids": saved_job_ids,
+                    "job_count": saved.get("job_count") or 0,
+                    "variant_count": saved.get("variant_count") or 0,
+                    "status": saved.get("status") or "queued_for_render",
+                    "idempotent_replay": True,
+                })
+                continue
+
+            chunk_plan = build_daily_production_plan(
+                req.platform_ids,
+                total_target=chunk_target,
+                minimum_per_site=1,
+                original_share=chunk_size / chunk_target,
+            )
+            if chunk_plan["original_content_count"] != chunk_size:
+                raise HTTPException(status_code=422, detail="Chunk allocation could not preserve the requested master-job count")
+            generated = generate_short_content_batch(
+                trend_seeds=trend_seeds,
+                exclude_topics=list(generated_topics),
+                exclude_scripts=list(generated_scripts),
+                count=chunk_size,
+                language=req.source_locale,
+            )
+            if len(generated) != chunk_size:
+                raise RuntimeError("local_ollama_returned_incomplete_chunk")
+            allocations = allocate_platform_targets(chunk_plan["site_targets"], chunk_size)
+            batch_req = HostedProductionBatchReq(
+                idempotency_key=chunk_key,
+                platform_ids=req.platform_ids,
+                total_target=chunk_plan["daily_target"],
+                minimum_per_platform=1,
+                original_share=chunk_plan["original_share"],
+                parent_request_id=request_fingerprint,
+                parent_chunk_index=chunk_index,
+                parent_chunk_count=chunk_count,
+                parent_total_target=plan["daily_target"],
+                jobs=[
+                    HostedProductionBatchJobReq(
+                        channel_id=source_channel["channel_id"],
+                        topic=item["topic"],
+                        title=item["title"],
+                        script=item["script"],
+                        platform_ids=allocations[index],
+                    )
+                    for index, item in enumerate(generated)
+                ],
+            )
+            result = hosted_create_production_batch(workspace_id, batch_req, request)
+            batch_results.append(result["batch"])
+            generated_topics.extend(str(item.get("topic") or "") for item in generated)
+            generated_scripts.extend(str(item.get("script") or "") for item in generated)
+            generation_items += len(generated)
+
+        total_jobs = sum(int(item.get("job_count") or 0) for item in batch_results)
+        total_variants = sum(int(item.get("variant_count") or 0) for item in batch_results)
+        statuses = {str(item.get("status") or "queued_for_render") for item in batch_results}
+        execution_status = next(iter(statuses)) if len(statuses) == 1 else "partially_queued"
+        return {
+            "batch": {
+                "parent_request_id": request_fingerprint,
+                "chunks": batch_results,
+                "chunk_count": len(batch_results),
+                "job_count": total_jobs,
+                "variant_count": total_variants,
+                "status": execution_status,
+                "idempotent_replay": generation_items == 0,
+            },
+            "plan": {
+                **plan,
+                "chunk_count": len(batch_results),
+                "chunk_master_counts": chunk_sizes,
+                "chunk_variant_targets": chunk_targets,
+                "daily_target": total_variants,
+                "original_content_count": total_jobs,
+                "adapted_variant_count": total_variants - total_jobs,
+            },
+            "execution_status": execution_status,
+            "publishing_status": "requires_human_approval",
+            "generation": {
+                "provider": "local_ollama",
+                "source": generation_source,
+                "language": req.source_locale,
+                "master_items": generation_items,
+                "reused_chunks": len(batch_results) - sum(1 for item in batch_results if not item.get("idempotent_replay")),
+            },
         }
-        return result
     except HTTPException:
         raise
     except ValueError as exc:
@@ -2004,6 +2450,72 @@ def hosted_generate_production_batch(
             status_code=503,
             detail="Local Ollama generation is unavailable or the generated batch failed quality validation",
         ) from exc
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/production-batches/requests/{request_key}")
+def hosted_get_production_batch_request(workspace_id: str, request_key: str, request: Request):
+    """Return tenant-scoped progress across all idempotent chunks of an auto-production request."""
+    _validate_workspace_id(workspace_id)
+    if not request_key or len(request_key) > 128:
+        raise HTTPException(status_code=422, detail="Production request key is invalid")
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
+        fingerprint = __import__("hashlib").sha256(request_key.encode("utf-8")).hexdigest()[:24]
+        chunks = []
+        offset = 0
+        while True:
+            page = client.select("shorts_production_batches", {
+                "select": "batch_id,job_ids,job_count,variant_count,status,created_at,plan",
+                "workspace_id": f"eq.{workspace_id}",
+                "created_by": f"eq.{user['user_id']}",
+                "idempotency_key": f"like.nexus:{fingerprint}:chunk:*",
+                "order": "created_at.asc,batch_id.asc",
+                "limit": "1000",
+                "offset": str(offset),
+            }) or []
+            chunks.extend(page)
+            if len(page) < 1000:
+                break
+            offset += len(page)
+        if not chunks:
+            raise HTTPException(status_code=404, detail="Production request has no queued chunks")
+        statuses = [str(item.get("status") or "queued_for_render") for item in chunks]
+        total_jobs = sum(int(item.get("job_count") or 0) for item in chunks)
+        total_variants = sum(int(item.get("variant_count") or 0) for item in chunks)
+        parent = next((item.get("plan", {}).get("parent_request") for item in chunks if isinstance(item.get("plan"), dict) and item["plan"].get("parent_request")), {})
+        expected_chunks = int(parent.get("chunk_count") or len(chunks))
+        expected_variants = int(parent.get("total_target") or total_variants)
+        return {
+            "request_id": fingerprint,
+            "status": (
+                "failed" if "failed" in statuses
+                else "rendering" if "rendering" in statuses
+                else "queued_for_render" if "queued_for_render" in statuses
+                else "review_pending" if "review_pending" in statuses
+                else "completed"
+            ),
+            "progress": {
+                "chunks_total": len(chunks),
+                "chunks_expected": expected_chunks,
+                "chunks_pending": max(0, expected_chunks - len(chunks)),
+                "chunks_failed": statuses.count("failed"),
+                "chunks_rendering": statuses.count("rendering"),
+                "chunks_review_pending": statuses.count("review_pending"),
+                "chunks_completed": statuses.count("completed"),
+                "chunks_queued": statuses.count("queued_for_render"),
+                "jobs_total": total_jobs,
+                "variants_total": total_variants,
+                "variants_expected": expected_variants,
+            },
+            "chunks": chunks,
+            "publishing_status": "requires_human_approval",
+        }
+    except HTTPException:
+        raise
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
@@ -3284,17 +3796,20 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
                    title_override: str | None = None, target_job_id: int | None = None):
     if not topic or not topic.strip():
         raise ValueError("topic must not be empty")
+    if os.getenv("NEXUS_EXTERNAL_TTS_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise RuntimeError("external_tts_disabled: local render queue is blocked until the operator explicitly enables external TTS")
     if target_job_id is not None and queue_id is None:
         raise ValueError("target_job_id requires a claimed queue item")
     started = time.monotonic()
     record_event("render.started", entity_type="render", payload={"channel": ch_name, "topic_length": len(topic)})
     try:
         if script_override is None:
-            mp4, title, script = video_maker.render_pro_short(ch_name, persona, topic, get_oa_key())
+            mp4, title, script = video_maker.render_pro_short(ch_name, persona, topic, get_oa_key(), allow_external_tts=True)
         else:
             mp4, title, script = video_maker.render_pro_short(
                 ch_name, persona, topic, get_oa_key(),
                 script_override=script_override, title_override=title_override,
+                allow_external_tts=True,
             )
         qa = validate_video(mp4)
         record_event("qa.passed" if qa["ok"] else "qa.failed", entity_type="render",

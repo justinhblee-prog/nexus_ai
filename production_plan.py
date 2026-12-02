@@ -30,8 +30,8 @@ def build_daily_production_plan(
         raise ValueError("at least one non-empty site_id is required")
     if len(set(sites)) != len(sites):
         raise ValueError("site_ids must be unique")
-    if isinstance(total_target, bool) or not isinstance(total_target, int) or total_target < 2:
-        raise ValueError("total_target must be an integer >= 2")
+    if isinstance(total_target, bool) or not isinstance(total_target, int) or total_target < 1:
+        raise ValueError("total_target must be an integer >= 1")
     if isinstance(minimum_per_site, bool) or not isinstance(minimum_per_site, int) or minimum_per_site < 1:
         raise ValueError("minimum_per_site must be an integer >= 1")
     if original_share is not None:
@@ -122,3 +122,51 @@ def allocate_platform_targets(site_targets: dict[str, int], master_job_count: in
     if any(len(targets) > len(sites) for targets in jobs):
         raise ValueError("a master job cannot exceed the selected platform count")
     return jobs
+
+
+def partition_production_plan(
+    plan: dict, *, platform_count: int, max_master_jobs: int = 100
+) -> tuple[list[int], list[int]]:
+    """Split a valid plan into atomic chunks without reapplying global minima.
+
+    The platform minimum is already satisfied by the parent plan. Chunking
+    only preserves at least one adaptation per chunk and the per-job rule
+    (at most one variant for each selected platform).
+    """
+    if not isinstance(plan, dict):
+        raise ValueError("plan must be a mapping")
+    if isinstance(platform_count, bool) or not isinstance(platform_count, int) or platform_count < 2:
+        raise ValueError("platform_count must be an integer >= 2")
+    if isinstance(max_master_jobs, bool) or not isinstance(max_master_jobs, int) or max_master_jobs < 1:
+        raise ValueError("max_master_jobs must be a positive integer")
+    master_count = plan.get("original_content_count")
+    total_target = plan.get("daily_target")
+    if isinstance(master_count, bool) or not isinstance(master_count, int) or master_count < 1:
+        raise ValueError("plan original_content_count must be a positive integer")
+    if isinstance(total_target, bool) or not isinstance(total_target, int) or total_target <= master_count:
+        raise ValueError("plan must include at least one adapted variant")
+    chunk_count = (master_count + max_master_jobs - 1) // max_master_jobs
+    sizes = [
+        master_count // chunk_count + (1 if index < master_count % chunk_count else 0)
+        for index in range(chunk_count)
+    ]
+    extra = total_target - master_count
+    if extra < chunk_count:
+        raise ValueError("plan must include at least one adapted variant per atomic chunk")
+    capacities = [size * (platform_count - 1) for size in sizes]
+    if extra > sum(capacities):
+        raise ValueError("platform variants exceed the selected-platform capacity")
+    base, remainder = divmod(extra, chunk_count)
+    extras = [min(capacity, base + (1 if index < remainder else 0))
+              for index, capacity in enumerate(capacities)]
+    remaining = extra - sum(extras)
+    for index, capacity in enumerate(capacities):
+        if remaining <= 0:
+            break
+        addition = min(remaining, capacity - extras[index])
+        extras[index] += addition
+        remaining -= addition
+    if remaining:
+        raise ValueError("platform variants cannot be distributed across atomic chunks")
+    targets = [size + count for size, count in zip(sizes, extras)]
+    return sizes, targets

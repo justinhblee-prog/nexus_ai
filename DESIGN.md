@@ -1,25 +1,27 @@
 # NEXUS STUDIO PRO — Design System
 
-> A four-layout design system for the authenticated NEXUS workspace. This document adapts publicly observable design principles collected by [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) (MIT) without copying brand assets, logos, proprietary fonts, or exact page compositions. The four NEXUS layouts remain distinct and user-selectable.
+> Four selectable NEXUS product themes with materially distinct visual identities and dashboard compositions. All themes share the same underlying data, provenance, workflows, permissions and screen destinations. The approved screen hierarchy is defined in `docs/NEXUS_SCREEN_BLUEPRINT.md`.
 
 ## 1. Product intent
 
 NEXUS is a professional, multi-workspace creator intelligence product. Its interface must make account state, content workflows, review gates, publishing permissions, analytics provenance, and operational health understandable at a glance. The visual system must never make sample data look real or imply that a worker, connection, or upload succeeded when it has not been verified.
 
-## 2. Four layout profiles
+## 2. Four selectable product themes
 
-| Layout | Design references | NEXUS character | Primary use |
-|---|---|---|---|
-| A — Intelligence Dashboard | Linear + Vercel | Dark, precise, quietly premium; a balanced command center | Overview, queue, channel health |
-| B — Modern Creator Workspace | Apple + Linear | Warm paper surfaces, generous whitespace, editorial hierarchy | Content creation and review |
-| C — Global Analytics Dashboard | Stripe | Data-first hierarchy, tabular metrics, restrained gradient accents | Market and channel comparison |
-| D — Operations Intelligence | Vercel + Supabase | Graphite technical console, compact density, explicit status semantics | Security, review pipeline, system operations |
+The four choices are complete visual systems, not menu-position presets. Each changes palette, accent, card treatment, typography/density, dashboard composition and content emphasis while retaining the same underlying data, provenance, navigation destinations, permissions and workflow behavior.
 
-These are four complete layout treatments, not four color presets. Each profile may change shell structure, navigation treatment, content density, hierarchy, and card geometry. Keep all eight workspace destinations reachable in every profile.
+| Option | Product reference | Visual identity and information emphasis |
+|---|---|---|
+| A — Spotify | Streaming intelligence | Deep green/black surfaces, vivid green accent, signal-led dashboard and production-queue hierarchy |
+| B — Pinterest | Discovery boards | Warm light canvas, red accent, visual trend cards and exploratory pin-board hierarchy |
+| C — RunwayML | Creative intelligence console | Near-black technical canvas, silver/neutral accent, dense source provenance and coverage analysis |
+| D — Apple | Market overview | Light neutral surfaces, restrained blue accent, spacious summaries and decision-oriented hierarchy |
+
+These are original NEXUS implementations inspired by broad visual principles only; do not copy logos, proprietary assets, fonts or exact page compositions. All eight workspace destinations remain reachable in every theme. Navigation may adapt responsively without collapsing the themes into one visual system.
 
 ## 3. Semantic color roles
 
-The existing per-layout palettes are the source of truth. Preserve the current NEXUS palette values and user-selected accent color; do not replace them with literal copies of reference-brand palettes.
+Each theme defines its own palette for canvas, panels, inset surfaces, borders, text, accent and semantic statuses. Theme-specific accents must remain legible and must not be used as a substitute for explicit status labels.
 
 | Token | Role |
 |---|---|
@@ -59,14 +61,11 @@ Never use color alone to communicate a status; pair it with a label or icon. Nev
 
 Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep the main content aligned to a predictable reading column, use CSS grid with `minmax(0, 1fr)`, and prevent long Korean labels, emails, and provider identifiers from forcing horizontal overflow.
 
-- A: balanced 4-up metrics at wide widths, queue as the dominant panel, compact persistent side navigation.
-- B: wider creation surface, generous content spacing, warm editorial header, creation form receives priority.
-- C: analytics-first cards, consistent KPI alignment, tabular figures, and chart comparisons with explicit units.
-- D: compact operational tables/lists, monospace metadata, clear severity hierarchy, and dense but scannable status panels.
+- Each theme may change dashboard content emphasis, panel order, card geometry, density and chart composition to support its information model. Do not remove required market intelligence, source health, review gates or workflow destinations.
 
 ## 7. Responsive behavior
 
-- Desktop: preserve each profile's distinct shell and information hierarchy.
+- Desktop: preserve each theme's distinct shell, palette, dashboard composition and information hierarchy.
 - Tablet: collapse multi-column content before text or controls become cramped; keep navigation usable.
 - Mobile: use a full-width content column, a compact top navigation area, four-column menu grid where appropriate, touch targets around 40–44px, and single-column forms/cards when needed.
 - On every navigation change, the destination content starts at the top of the workspace view.
@@ -82,7 +81,7 @@ Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep t
 - Keep authentication, OAuth, tenant authorization, review approval, and publishing behavior unchanged during visual work.
 
 **Don't**
-- Don't collapse the four layouts into one theme with only different colors.
+- Don't reduce the four product themes to navigation-position variants or a single palette.
 - Don't copy reference brand logos, proprietary fonts, illustrations, or exact page compositions.
 - Don't invent analytics, connection state, queue activity, worker health, or publish success.
 - Don't weaken human approval, private-upload defaults, tenant isolation, or permission checks for visual convenience.
@@ -90,8 +89,8 @@ Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep t
 
 ## 9. Acceptance checklist
 
-- [ ] A/B/C/D are independently selectable and remain selected after workspace reload.
-- [ ] Accent color, card style, density, font, and chart preferences remain editable.
+- [ ] A/B/C/D themes are independently selectable and persist after workspace reload.
+- [ ] Spotify, Pinterest, RunwayML and Apple have materially distinct palettes, accent colors, card treatments, typography/density and dashboard/content emphasis.
 - [ ] All eight workspace menu destinations work in each layout.
 - [ ] Desktop, tablet, and 320px mobile layouts have no clipped content or horizontal page overflow.
 - [ ] Keyboard focus and disabled/loading/error states are visible.

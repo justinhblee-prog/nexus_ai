@@ -34,6 +34,7 @@ DISABLED_DEFAULTS = (
     "NEXUS_HOSTED_WORKER_ENABLED=false",
     "NEXUS_HOSTED_UPLOAD_ENABLED=false",
     "NEXUS_TREND_WORKER_ENABLED=false",
+    "NEXUS_TREND_ON_DEMAND_ENABLED=false",
     "NEXUS_ACCOUNT_DELETION_WORKER_ENABLED=false",
 )
 
@@ -80,7 +81,7 @@ def verify_pull_request_checkout() -> None:
         if line.startswith("parent ") and len(line.split()) == 2
     ]
     if len(parent_shas) != 2:
-        fail("CI checkout commit does not match the exact PR head SHA")
+        fail("CI checkout commit does not contain the exact PR head SHA (checkout SHA mismatch)")
     if parent_shas[1] != expected_head:
         fail("CI checkout merge commit does not contain the exact pull_request event head SHA")
 
@@ -153,6 +154,7 @@ def main() -> None:
         "NEXUS_HOSTED_WORKER_ENABLED: ${NEXUS_HOSTED_WORKER_ENABLED:-false}",
         "NEXUS_HOSTED_UPLOAD_ENABLED: ${NEXUS_HOSTED_UPLOAD_ENABLED:-false}",
         "NEXUS_TREND_WORKER_ENABLED: ${NEXUS_TREND_WORKER_ENABLED:-false}",
+        "NEXUS_TREND_ON_DEMAND_ENABLED: ${NEXUS_TREND_ON_DEMAND_ENABLED:-false}",
         "NEXUS_ACCOUNT_DELETION_WORKER_ENABLED: ${NEXUS_ACCOUNT_DELETION_WORKER_ENABLED:-false}",
     ):
         if setting not in compose:

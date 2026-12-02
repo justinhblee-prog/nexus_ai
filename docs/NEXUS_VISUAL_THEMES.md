@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Four visual themes
 
-This document records the four visual references used by the Workspace Settings theme picker. The existing A/B/C/D workspace layouts remain independent; users can combine any layout with any visual theme.
+This document records the four visual references used by the NEXUS A/B/C/D layout selector. Each layout preset is intentionally paired one-to-one with its visual theme: A—Spotify, B—Pinterest, C—RunwayML, and D—Apple. The header quick selector and Workspace Settings layout choices both switch the paired layout, palette, dashboard composition, and content emphasis together.
 
 ## Source references
 
@@ -37,7 +37,7 @@ The UI maps the stored value back to the descriptive key on load. This is an int
 
 ## Implementation
 
-- Theme selection is independent from the existing A/B/C/D structural layout selector.
+- The four A/B/C/D structural layout presets are paired with their corresponding Spotify/Pinterest/RunwayML/Apple visual identities; both selectors update the same paired preset.
 - Theme changes preview immediately; **설정 저장** persists the complete appearance settings through the existing authenticated workspace preferences API.
 - Workspace switching reloads that workspace's theme and preferences.
 - User accent, card style, density, font, and chart settings remain available.
