@@ -5228,11 +5228,11 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
     _validate_workspace_id(workspace_id)
     if limit < 1 or limit > 100:
         raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
-    client = _hosted_rest_client(request)
     try:
-        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        # Reuse the established member-gated trend endpoint so the optional
+        # free public-feed fallback is represented consistently in both views.
+        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
         from hosted_intelligence import build_intelligence_snapshot
-        trend_data = read_shared_trends(client, limit=limit, period_type="daily")
         items = trend_data.get("items") or []
         rows = [{
             **item,
@@ -5241,7 +5241,9 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
             "observed_at": item.get("created_at") or (trend_data.get("scan") or {}).get("completed_at"),
         } for item in items]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
-        snapshot["scan"] = trend_data.get("scan") or {}
+        snapshot["scan"] = trend_data.get("scan") or trend_data.get("fallback_scan") or {}
+        snapshot["fallback_scan"] = trend_data.get("fallback_scan") or {}
+        snapshot["fallback_regions"] = trend_data.get("fallback_regions") or []
         snapshot["global_summary"] = trend_data.get("global_summary") or {}
         snapshot["market_summary"] = trend_data.get("market_summary") or {}
         snapshot["cross_market_topics"] = trend_data.get("cross_market_topics") or []
@@ -5249,7 +5251,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["market_timeseries"] = trend_data.get("market_timeseries") or []
         snapshot["global_timeseries"] = trend_data.get("global_timeseries") or []
         snapshot["country_coverage"] = trend_data.get("country_coverage") or []
-        snapshot["scope"] = "shared_public_signals"
+        snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
         return snapshot
     except HTTPException:
         raise
