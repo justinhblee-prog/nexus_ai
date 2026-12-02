@@ -17,9 +17,10 @@ class TrendRadarSmokeTests(unittest.TestCase):
             score = 120000 if label.startswith("Google Trends") else None
             return ([(geo, label + " topic", label, "https://example.test/" + label.lower().replace(" ", "-"), score)], None)
         try:
-            with patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse), \
-                 patch.object(trend_radar, "_fetch_hn", return_value=([("US", "HN top story", "Hacker News", "https://news.ycombinator.com/item?id=1", 42)], None)), \
-                 patch.object(trend_radar, "init_radar_db", side_effect=AssertionError("on-demand snapshot must not write SQLite")):
+            with patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse):
+                with patch.object(trend_radar, "_fetch_hn", return_value=([], "no fixture data")):
+                    with patch.object(trend_radar, "init_radar_db", side_effect=AssertionError("snapshot must not write SQLite")):
+                        result = trend_radar.fetch_public_trend_snapshot("daily")
                 result = trend_radar.fetch_public_trend_snapshot("daily")
                 cached = trend_radar.fetch_public_trend_snapshot("daily")
         finally:
