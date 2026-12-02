@@ -190,6 +190,41 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(result["market_summary"]["KR"]["signal_count"], 1)
         radar.fetch_public_trend_snapshot.assert_called_once_with(period_type="daily")
 
+    def test_trend_fallback_uses_full_market_summary_not_visible_page(self):
+        client = Mock()
+        snapshot = {
+            "items": [
+                {"region": "US", "topic": f"US fallback {i}", "rank_no": i + 1}
+                for i in range(30)
+            ],
+            "market_summary": {"JP": {"signal_count": 0, "source_count": 0}},
+            "scan": {"status": "partial"},
+        }
+        shared_items = [
+            {"region": "KR", "topic": f"KR stored {i}", "stale": False}
+            for i in range(100)
+        ]
+        shared_summary = {
+            "KR": {"signal_count": 100, "stale_signal_count": 0},
+            "US": {"signal_count": 2, "stale_signal_count": 0},
+            "JP": {"signal_count": 0, "stale_signal_count": 0},
+            "GB": {"signal_count": 0, "stale_signal_count": 0},
+        }
+        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}), \\
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "trend_radar", create=True) as radar, \\
+             patch.object(self.api, "read_shared_trends", return_value={
+                 "items": shared_items, "market_summary": shared_summary,
+                 "scan": {"status": "success"}, "scope": "shared_public_signals",
+             }):
+            radar.fetch_public_trend_snapshot.return_value = snapshot
+            result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), period="daily")
+        self.assertEqual(result["fallback_regions"], ["JP", "US"])
+        self.assertEqual(result["market_summary"]["US"]["signal_count"], 2)
+        self.assertEqual(len(result["items"]), 100)
+        self.assertEqual(sum(item.get("scope") == "on_demand_public_feeds" for item in result["items"]), 30)
+        self.assertEqual(sum(item.get("scope") == "shared_public_signals" for item in result["items"]), 70)
+
     def test_trend_endpoint_rejects_unsupported_period(self):
         client = Mock()
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
