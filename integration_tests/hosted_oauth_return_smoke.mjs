@@ -253,12 +253,17 @@ try {
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   // Workspace preferences must persist through the authenticated server API.
-  const themePickerVisible = await page.locator(".visual-theme-setting").isVisible();
-  const themeOptionCount = await page.locator("[data-visual-theme]").count();
+  const themePickerVisible = await page.locator("#header-theme").isVisible();
+  const themeOptionCount = await page.locator("#header-theme option").count();
   if (!themePickerVisible || themeOptionCount !== 4) {
-    throw new Error("Workspace settings must expose the four approved brand themes");
+    throw new Error("The global header must expose the four approved brand themes");
   }
-  await page.locator('[data-visual-theme="pinterest"]').click();
+  const preferenceResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/preferences") && response.request().method() === "PUT"
+  );
+  await page.locator("#header-theme").selectOption("pinterest");
+  const preferenceResponse = await preferenceResponsePromise;
+  if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
@@ -269,12 +274,7 @@ try {
   if (!settingsSaveState.active || !settingsSaveState.hasHandler || !(await page.locator("#save-settings").isVisible())) {
     throw new Error("Workspace settings save control is not active: " + JSON.stringify(settingsSaveState));
   }
-  const preferenceResponsePromise = page.waitForResponse(response =>
-    response.url().includes("/preferences") && response.request().method() === "PUT"
-  );
-  await page.locator("#save-settings").click();
-  const preferenceResponse = await preferenceResponsePromise;
-  if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
+  if (!(await page.locator("#save-settings").isVisible())) throw new Error("Workspace settings save control is not visible");
   const expectedPreferences = {
     theme: "pinterest", accent: "#e60023", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
