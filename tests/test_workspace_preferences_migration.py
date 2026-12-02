@@ -26,7 +26,8 @@ class WorkspacePreferencesMigrationTests(unittest.TestCase):
     def test_dashboard_widget_preferences_are_json_object_and_default_empty(self):
         self.assertIn("ADD COLUMN IF NOT EXISTS dashboard_widgets jsonb NOT NULL DEFAULT '{}'::jsonb", self.widgets_sql)
         self.assertIn("CHECK (jsonb_typeof(dashboard_widgets) = 'object')", self.widgets_sql)
-\n    def test_authenticated_access_is_self_and_membership_scoped(self):
+
+    def test_authenticated_access_is_self_and_membership_scoped(self):
         self.assertIn("REVOKE ALL ON TABLE public.workspace_preferences FROM PUBLIC, anon, authenticated", self.sql)
         self.assertIn("GRANT SELECT, INSERT, UPDATE ON TABLE public.workspace_preferences TO authenticated", self.sql)
         self.assertEqual(self.sql.count("user_id = (SELECT auth.uid())"), 4)
