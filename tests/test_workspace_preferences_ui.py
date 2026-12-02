@@ -81,6 +81,12 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('app.mount("/frontend", StaticFiles(directory=_FRONTEND_ASSETS_DIR), name="frontend")', self.api)
         self.assertIn('href="/frontend/global-intelligence.css"', self.html)
         self.assertIn('<script src="/frontend/global-intelligence.js"></script>', self.html)
+        dashboard_start = self.html.index('id="view-dashboard"')
+        discovery_start = self.html.index('id="view-discovery"')
+        radar_root = self.html.index('id="global-intelligence-root"')
+        self.assertLess(dashboard_start, radar_root)
+        self.assertLess(radar_root, discovery_start)
+        self.assertNotIn('id="global-intelligence-root"', self.html[discovery_start:self.html.index('id="view-studio"', discovery_start)])
 
     def test_api_has_allowlisted_read_and_write_routes(self):
         self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/preferences")', self.api)
