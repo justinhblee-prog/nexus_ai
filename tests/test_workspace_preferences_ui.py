@@ -45,6 +45,16 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
         self.assertIn("const defaultSettings={layout:'intelligence',theme:'nexus',accent:'#4d8dff'", self.html)
 
+    def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):
+        self.assertIn('id="studio-source-context"', self.html)
+        self.assertIn('data-start-trend-region=', self.html)
+        self.assertIn('data-start-trend-source=', self.html)
+        self.assertIn('data-start-trend-score-label=', self.html)
+        self.assertIn('selectedTrendContext={region:b.dataset.startTrendRegion', self.html)
+        self.assertIn('function renderStudioTrendContext()', self.html)
+        self.assertIn('trend_context:selectedTrendContext', self.html)
+        self.assertIn('renderStudioTrendContext();go(\'studio\')', self.html)
+
     def test_preferences_load_and_save_through_authenticated_workspace_api(self):
         self.assertIn("async function loadWorkspaceSettings()", self.html)
         self.assertIn("async function persistWorkspaceSettings()", self.html)
