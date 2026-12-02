@@ -240,12 +240,20 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
         record_ids.add(item_id)
     return True
 
-def _reuse_checkpoint_record(item, reused_video_paths):
-    """Reuse only a successful, fingerprint-matching artifact not already claimed by another record."""
+def _reuse_checkpoint_record(item, reused_video_paths, destination=None):
+    """Reuse a valid artifact once, and only from the batch output directory when supplied."""
     if not isinstance(item, dict) or not item.get("ok") or not item.get("video_path"):
         return None
     try:
         resolved_path = os.path.realpath(item["video_path"])
+        if destination is not None:
+            resolved_destination = os.path.realpath(destination)
+            try:
+                if os.path.commonpath([resolved_destination, resolved_path]) != resolved_destination:
+                    return None
+            except ValueError:
+                # Different Windows drives cannot share an output directory.
+                return None
         if resolved_path in reused_video_paths or not os.path.isfile(resolved_path):
             return None
         previous_fingerprint = (
@@ -310,7 +318,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
         seen = set(checkpoint.get("seen_fingerprints") or [])
         reused_video_paths = set()
         for item in checkpoint.get("records") or []:
-            reusable = _reuse_checkpoint_record(item, reused_video_paths)
+            reusable = _reuse_checkpoint_record(item, reused_video_paths, destination=destination)
             if reusable is not None:
                 records.append(reusable)
             # Failed, missing, duplicate-path, or no-longer-valid outputs are regenerated on resume.
