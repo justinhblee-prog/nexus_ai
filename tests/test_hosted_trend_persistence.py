@@ -302,6 +302,52 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual({row["source_name"] for row in signal_rows}, set(source_summary))
             self.assertEqual(len(admin.delete_stale_public_trend_signals.call_args_list), 620)
 
+    def test_persist_period_redacts_credentials_from_scan_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            unsafe_summary = {
+                "Feed": {
+                    "status": "failed",
+                    "error": "Authorization: Bearer trend-secret access_token=feed-token",
+                },
+                "access_token": "top-level-secret",
+            }
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "failed", "2026-12-02T00:00:00",
+                 "2026-12-02T00:01:00", 0, 0, 1,
+                 json.dumps(unsafe_summary)),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin, "daily", str(path)), 0)
+            persisted = admin.upsert_public_trend_scan.call_args.args[0]["source_summary"]
+            encoded = json.dumps(persisted)
+            self.assertNotIn("trend-secret", encoded)
+            self.assertNotIn("feed-token", encoded)
+            self.assertNotIn("top-level-secret", encoded)
+            self.assertIn("[REDACTED]", encoded)
+
     def test_persist_period_upserts_source_rows_and_scan_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "radar.db"
