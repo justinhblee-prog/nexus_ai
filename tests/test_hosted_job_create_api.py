@@ -184,6 +184,20 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(len(base64.b64decode(result["audio_base64"])), len(b"nexus-voice-preview" * 80))
         self.assertEqual(client.select.call_count, 0)
 
+    def test_voice_preview_rejects_whitespace_only_text_before_provider_call(self):
+        fake_edge_tts = types.SimpleNamespace(Communicate=Mock())
+        body = self.api.HostedVoicePreviewReq(text=" \n\t ")
+        client = Mock()
+        with patch.dict(sys.modules, {"edge_tts": fake_edge_tts}), \\
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "_require_workspace_member", return_value="editor"), \\
+             patch.object(self.api.tempfile, "NamedTemporaryFile") as temp_file:
+            with self.assertRaises(HTTPException) as raised:
+                asyncio.run(self.api.hosted_voice_preview(WORKSPACE_ID, body, self.request()))
+        self.assertEqual(raised.exception.status_code, 422)
+        fake_edge_tts.Communicate.assert_not_called()
+        temp_file.assert_not_called()
+
     def test_voice_preview_rejects_non_member_before_generating_audio(self):
         body = self.api.HostedVoicePreviewReq(text="NEXUS")
         client = Mock()
