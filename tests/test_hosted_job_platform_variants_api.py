@@ -30,6 +30,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             "yt_uploader": types.ModuleType("yt_uploader"),
             "trend_radar": types.ModuleType("trend_radar"),
         }
+        cls.stubs["trend_radar"].MARKET_REGIONS = tuple((code,) for code in ("KR", "US", "JP", "GB"))
         cls.module_patch = patch.dict(sys.modules, cls.stubs)
         cls.module_patch.start()
         sys.modules.pop("api_server", None)
@@ -88,16 +89,48 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         })
         client.insert.assert_not_called()
 
-    def test_editor_cannot_create_manual_topic_without_first_stage_approval(self):
+    def test_legacy_manual_job_request_requires_approved_trend_for_editor(self):
         client = Mock()
-        client.select.return_value = [{"role": "editor"}]
-        req = self.api.HostedJobCreateReq(channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic")
-        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+        client.select.return_value = [{"production_approval_mode": "required"}]
+        req = self.api.HostedJobCreateReq(
+            channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic"
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=False):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 403)
         self.assertIn("Discovery에서 승인된 트렌드를 선택하세요", raised.exception.detail)
         client.rpc.assert_not_called()
+
+    def test_approved_trend_job_preserves_legacy_platform_defaults(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"production_approval_mode": "required"}],
+            [{
+                "approval_id": "55555555-5555-4555-8555-555555555555",
+                "topic": "topic", "region": "KR", "category": "technology",
+                "source_name": "Google News", "source_url": "https://example.test/story",
+                "status": "approved",
+            }],
+        ]
+        client.rpc.return_value = {"job_id": "44444444-4444-4444-8444-444444444444", "studio_settings_saved": True}
+        context = {
+            "trend_approval_id": "55555555-5555-4555-8555-555555555555",
+            "region": "KR", "category": "technology", "source_name": "Google News",
+            "source_url": "https://example.test/story",
+        }
+        req = self.api.HostedJobCreateReq(
+            channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic",
+            studio_settings={"trend_context": context},
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=False):
+            self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
+        self.assertIsNone(client.rpc.call_args.args[1]["p_platform_ids"])
+        self.assertEqual(client.rpc.call_args.args[1]["p_platform_locales"], {})
 
     def test_duplicate_platforms_are_rejected_before_rpc(self):
         client = Mock()
