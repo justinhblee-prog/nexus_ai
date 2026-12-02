@@ -375,6 +375,10 @@ class HostedProductionBatchReq(BaseModel):
     minimum_per_platform: int = Field(default=5, ge=5, le=100)
     original_share: float | None = Field(default=None, gt=0, lt=1)
     jobs: list[HostedProductionBatchJobReq] = Field(min_length=1, max_length=100)
+    parent_request_id: str | None = Field(default=None, pattern="^[0-9a-f]{24}$")
+    parent_chunk_index: int | None = Field(default=None, ge=1)
+    parent_chunk_count: int | None = Field(default=None, ge=1)
+    parent_total_target: int | None = Field(default=None, ge=30)
 
     class Config:
         extra = "forbid"
@@ -1984,6 +1988,20 @@ def hosted_create_production_batch(
             minimum_per_site=req.minimum_per_platform,
             original_share=req.original_share,
         )
+        if req.parent_request_id:
+            if (
+                req.parent_chunk_index is None
+                or req.parent_chunk_count is None
+                or req.parent_total_target is None
+                or req.parent_chunk_index > req.parent_chunk_count
+            ):
+                raise HTTPException(status_code=422, detail="Parent production chunk metadata is incomplete")
+            plan["parent_request"] = {
+                "request_id": req.parent_request_id,
+                "chunk_index": req.parent_chunk_index,
+                "chunk_count": req.parent_chunk_count,
+                "total_target": req.parent_total_target,
+            }
         if len(req.jobs) != plan["original_content_count"]:
             raise HTTPException(status_code=422, detail="Batch must contain one master job per planned original item")
 
@@ -2263,6 +2281,10 @@ def hosted_generate_production_batch(
                 total_target=chunk_plan["daily_target"],
                 minimum_per_platform=req.minimum_per_platform,
                 original_share=chunk_plan["original_share"],
+                parent_request_id=request_fingerprint,
+                parent_chunk_index=chunk_index,
+                parent_chunk_count=chunk_count,
+                parent_total_target=plan["daily_target"],
                 jobs=[
                     HostedProductionBatchJobReq(
                         channel_id=source_channel["channel_id"],
@@ -2338,7 +2360,7 @@ def hosted_get_production_batch_request(workspace_id: str, request_key: str, req
         _require_workspace_member(client, workspace_id, user["user_id"])
         fingerprint = __import__("hashlib").sha256(request_key.encode("utf-8")).hexdigest()[:24]
         chunks = client.select("shorts_production_batches", {
-            "select": "batch_id,job_ids,job_count,variant_count,status,created_at",
+            "select": "batch_id,job_ids,job_count,variant_count,status,created_at,plan",
             "workspace_id": f"eq.{workspace_id}",
             "created_by": f"eq.{user['user_id']}",
             "idempotency_key": f"like.nexus:{fingerprint}:chunk:*",
@@ -2349,17 +2371,23 @@ def hosted_get_production_batch_request(workspace_id: str, request_key: str, req
         statuses = [str(item.get("status") or "queued_for_render") for item in chunks]
         total_jobs = sum(int(item.get("job_count") or 0) for item in chunks)
         total_variants = sum(int(item.get("variant_count") or 0) for item in chunks)
+        parent = next((item.get("plan", {}).get("parent_request") for item in chunks if isinstance(item.get("plan"), dict) and item["plan"].get("parent_request")), {})
+        expected_chunks = int(parent.get("chunk_count") or len(chunks))
+        expected_variants = int(parent.get("total_target") or total_variants)
         return {
             "request_id": fingerprint,
             "status": "failed" if "failed" in statuses else ("review_pending" if all(x == "review_pending" for x in statuses) else ("rendering" if "rendering" in statuses else "queued_for_render")),
             "progress": {
                 "chunks_total": len(chunks),
+                "chunks_expected": expected_chunks,
+                "chunks_pending": max(0, expected_chunks - len(chunks)),
                 "chunks_failed": statuses.count("failed"),
                 "chunks_rendering": statuses.count("rendering"),
                 "chunks_review_pending": statuses.count("review_pending"),
                 "chunks_queued": statuses.count("queued_for_render"),
                 "jobs_total": total_jobs,
                 "variants_total": total_variants,
+                "variants_expected": expected_variants,
             },
             "chunks": chunks,
             "publishing_status": "requires_human_approval",
