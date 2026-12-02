@@ -237,21 +237,25 @@ BEGIN
     END IF;
     IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
-    v_values := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(v_scope->'channels') AS channel_scope(value));
-    IF v_job_id IS NOT NULL THEN
-      SELECT COALESCE(array_agg(DISTINCT lower(COALESCE(v.target_channel_id::text,''))), ARRAY[]::text[]) INTO v_job_channels
-      FROM public.shorts_job_platform_variants AS v
-      WHERE v.workspace_id = p_workspace_id AND v.job_id = v_job_id;
-      IF cardinality(COALESCE(v_job_channels, ARRAY[]::text[])) = 0 THEN
-        v_job_channels := ARRAY[lower(COALESCE(p_job->>'channel_id',''))];
+    -- Trend-selection authority is scoped by country/category only. Platform
+    -- and channel constraints apply to production and final-review decisions.
+    IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN
+      v_values := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(v_scope->'channels') AS channel_scope(value));
+      IF v_job_id IS NOT NULL THEN
+        SELECT COALESCE(array_agg(DISTINCT lower(COALESCE(v.target_channel_id::text,''))), ARRAY[]::text[]) INTO v_job_channels
+        FROM public.shorts_job_platform_variants AS v
+        WHERE v.workspace_id = p_workspace_id AND v.job_id = v_job_id;
+        IF cardinality(COALESCE(v_job_channels, ARRAY[]::text[])) = 0 THEN
+          v_job_channels := ARRAY[lower(COALESCE(p_job->>'channel_id',''))];
+        END IF;
+      ELSE
+        v_job_channels := ARRAY[COALESCE(p_job->>'channel_id','')];
       END IF;
-    ELSE
-      v_job_channels := ARRAY[COALESCE(p_job->>'channel_id','')];
+      IF cardinality(v_values) > 0 AND (
+        cardinality(COALESCE(v_job_channels, ARRAY[]::text[])) = 0
+        OR EXISTS (SELECT 1 FROM unnest(v_job_channels) AS channel(value) WHERE channel.value = '' OR NOT (channel.value = ANY(v_values)))
+      ) THEN CONTINUE; END IF;
     END IF;
-    IF cardinality(v_values) > 0 AND (
-      cardinality(COALESCE(v_job_channels, ARRAY[]::text[])) = 0
-      OR EXISTS (SELECT 1 FROM unnest(v_job_channels) AS channel(value) WHERE channel.value = '' OR NOT (channel.value = ANY(v_values)))
-    ) THEN CONTINUE; END IF;
 
     v_values := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(v_scope->'categories') AS category_scope(value));
     v_value := lower(COALESCE(p_job->>'category',''));
@@ -263,18 +267,20 @@ BEGIN
     END IF;
     IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
-    v_values := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(v_scope->'platforms') AS platform_scope(value));
-    IF v_job_id IS NOT NULL THEN
-      SELECT COALESCE(array_agg(DISTINCT lower(v.platform_id)), ARRAY[]::text[]) INTO v_job_platforms
-      FROM public.shorts_job_platform_variants AS v
-      WHERE v.workspace_id = p_workspace_id AND v.job_id = v_job_id;
-    ELSE
-      v_job_platforms := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(COALESCE(p_job->'platform_ids','[]'::jsonb)) AS platform_scope(value));
+    IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN
+      v_values := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(v_scope->'platforms') AS platform_scope(value));
+      IF v_job_id IS NOT NULL THEN
+        SELECT COALESCE(array_agg(DISTINCT lower(v.platform_id)), ARRAY[]::text[]) INTO v_job_platforms
+        FROM public.shorts_job_platform_variants AS v
+        WHERE v.workspace_id = p_workspace_id AND v.job_id = v_job_id;
+      ELSE
+        v_job_platforms := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(COALESCE(p_job->'platform_ids','[]'::jsonb)) AS platform_scope(value));
+      END IF;
+      IF cardinality(v_values) > 0 AND (
+        cardinality(COALESCE(v_job_platforms, ARRAY[]::text[])) = 0
+        OR EXISTS (SELECT 1 FROM unnest(v_job_platforms) AS platform(value) WHERE NOT (platform.value = ANY(v_values)))
+      ) THEN CONTINUE; END IF;
     END IF;
-    IF cardinality(v_values) > 0 AND (
-      cardinality(COALESCE(v_job_platforms, ARRAY[]::text[])) = 0
-      OR EXISTS (SELECT 1 FROM unnest(v_job_platforms) AS platform(value) WHERE NOT (platform.value = ANY(v_values)))
-    ) THEN CONTINUE; END IF;
 
     RETURN true;
   END LOOP;
@@ -317,7 +323,7 @@ BEGIN
      AND (v_mode <> 'delegated'
        OR NOT private.has_workspace_approval_authority(
          v_approval.workspace_id,
-         jsonb_build_object('region',v_approval.region,'category',v_approval.category,'source_name',v_approval.source_name)
+         jsonb_build_object('approval_stage','trend_selection','region',v_approval.region,'category',v_approval.category,'source_name',v_approval.source_name)
        )) THEN
     RAISE EXCEPTION 'workspace owner, admin, or scoped delegated trend approver required'
       USING ERRCODE = '42501';
