@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
+      - "fix/short-lease-heartbeat-margin-20261202"
 
 jobs:
   validate:
