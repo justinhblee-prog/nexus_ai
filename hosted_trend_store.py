@@ -60,6 +60,13 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     for item in all_items:
         key = (item.get("region"), str(item.get("source_name") or ""))
         source_groups.setdefault(key, []).append(item)
+    for item in all_items:
+        # The hosted table stores rank_no as the source-local rank; expose the
+        # semantic field explicitly so clients never mistake it for a global rank.
+        try:
+            item["source_rank"] = max(1, int(item.get("rank_no") or 1))
+        except (TypeError, ValueError):
+            item["source_rank"] = None
     for group in source_groups.values():
         ranked = sorted(
             group,
