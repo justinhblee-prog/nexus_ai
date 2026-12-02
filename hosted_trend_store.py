@@ -179,6 +179,21 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         if len(bucket["regions"]) >= 2
     ]
     cross_market_topics.sort(key=lambda entry: (-entry["market_count"], -entry["source_count"], entry["topic"].casefold()))
+    category_buckets = {}
+    for item in all_items:
+        category = str(item.get("matched_channel") or "Unclassified")
+        bucket = category_buckets.setdefault(category, {"regions": set(), "sources": set(), "signal_count": 0})
+        bucket["signal_count"] += 1
+        bucket["regions"].add(item["region"])
+        if item.get("source_name"):
+            bucket["sources"].add(str(item["source_name"]))
+    category_summary = [
+        {"category": category, "signal_count": bucket["signal_count"],
+         "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]),
+         "regions": sorted(bucket["regions"])}
+        for category, bucket in category_buckets.items()
+    ]
+    category_summary.sort(key=lambda row: (-row["signal_count"], -row["market_count"], row["category"].casefold()))
     observed_regions = sorted({region for region, market in market_summary.items() if market.get("signal_count", 0) > 0} | {item["region"] for item in all_items})
     observed_signal_count = len(all_items)
     observed_source_count = len({str(item.get("source_name")) for item in all_items if item.get("source_name")})
@@ -202,6 +217,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "market_summary": market_summary,
         "global_summary": global_summary,
         "cross_market_topics": cross_market_topics[:20],
+        "category_summary": category_summary,
         "country_coverage": [
             {
                 "region": region,
