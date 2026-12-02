@@ -82,7 +82,8 @@ try {
   if (!(await page.locator("#cross-market-topics").innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
   if (!(await page.locator("#global-trend-timeline").innerText()).includes("마이그레이션이 아직 적용되지 않았습니다")) throw new Error("Missing trend-history schema was incorrectly presented as an empty history");
   if (!(await page.locator("#category-breakdown").innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
-  if (await page.locator("#market-hot-signals [data-start-hot-trend]").count() !== 4) throw new Error("Dashboard hot signals must expose direct Studio actions");
+  if (await page.locator("#market-hot-signals [data-start-hot-trend]").count() !== 5) throw new Error("Dashboard hot signals must expose direct Studio actions");
+  if (await page.locator('#market-hot-signals a[href^="javascript:"]').count() !== 0) throw new Error("Dashboard rendered an unsafe source URL as a clickable link");
   await page.locator('#market-hot-signals [data-start-hot-trend="0"]').click();
   if (!(await page.locator("#view-studio").evaluate(node => node.classList.contains("active")))) throw new Error("Dashboard hot trend did not open Studio");
   if (await page.locator("#topic").inputValue() !== "Korea AI Creator Trend" || !(await page.locator("#studio-source-context").innerText()).includes("Google Trends KR")) {
@@ -97,6 +98,7 @@ try {
   await page.locator('[data-market-region="KR"]').click();
   if (!(await page.locator("#view-discovery").evaluate(node => node.classList.contains("active")))) throw new Error("Selecting a country did not open Discovery");
   if (await page.locator("#trend-region-filter").inputValue() !== "KR") throw new Error("Country selection did not apply the matching region filter");
+  if (await page.locator('#trends a[href^="javascript:"]').count() !== 0) throw new Error("Discovery rendered an unsafe source URL as a clickable link");
   await page.locator('[data-start-trend="Korea AI Creator Trend"]').click();
   if (!(await page.locator("#view-studio").evaluate(node => node.classList.contains("active")))) throw new Error("Selected trend did not navigate to Studio");
   if (await page.locator("#topic").inputValue() !== "Korea AI Creator Trend" ||
