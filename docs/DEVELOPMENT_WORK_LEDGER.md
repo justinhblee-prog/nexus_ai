@@ -1217,3 +1217,10 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Corrected the fixture assertions to 26 on-demand + 74 shared. Code behavior and the per-market cap remain unchanged.
 - Test correction commit: `fc12aa969df67de30d56678f4de978b25cc83d10`. The next Actions run must validate this new exact head; earlier run #46786124667 / #46786124675 do not validate it.
 - Current item remains **IMPLEMENTED_UNVERIFIED** until latest-head NEXUS UI and Shorts runtime workflows complete successfully. Supabase isolated migration validation succeeded on prior code-equivalent head; this test-only correction does not change migrations.
+
+### Mixed-feed dashboard provenance correction
+
+- Review of the live dashboard renderer found that the freshness pill labeled a mixed shared + on-demand response as only a stored scan, hiding the fallback scan's partial/success state. This contradicted the backend's explicit `mixed_shared_and_on_demand_public_feeds` scope.
+- Updated the market-first dashboard to label mixed responses as `저장 + 실시간 공개 피드` and append the fallback scan status. Added `test_market_freshness_identifies_mixed_shared_and_fallback_feeds`.
+- UI commit: `3adc79fbae4e430b983e51b87732291c551eb815`; regression test commit: `eff9b94b5a57ebb2e635ba04bc6341bafafd1f9c`.
+- Exact-head CI is required for this UI change and the preceding fallback fixture correction. Status remains **IMPLEMENTED_UNVERIFIED** until latest PR-head UI/runtime, Shorts runtime, and isolated Supabase workflows finish. All PRs remain Draft/Open/Unmerged; no deployment or publication.
