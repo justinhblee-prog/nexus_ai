@@ -2277,8 +2277,8 @@ def hosted_generate_production_batch(
                 raise HTTPException(status_code=422, detail="Chunk allocation could not preserve the requested master-job count")
             generated = generate_short_content_batch(
                 trend_seeds=trend_seeds,
-                exclude_topics=generated_topics,
-                exclude_scripts=generated_scripts,
+                exclude_topics=list(generated_topics),
+                exclude_scripts=list(generated_scripts),
                 count=chunk_size,
                 language=req.source_locale,
             )
