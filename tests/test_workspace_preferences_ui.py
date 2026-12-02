@@ -77,6 +77,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("await loadWorkspaceSettings()", self.html)
         self.assertIn("await load()", self.html)
 
+    def test_global_intelligence_assets_are_served_in_local_and_hosted_runtimes(self):
+        self.assertIn('app.mount("/frontend", StaticFiles(directory=_FRONTEND_ASSETS_DIR), name="frontend")', self.api)
+        self.assertIn('href="/frontend/global-intelligence.css"', self.html)
+        self.assertIn('<script src="/frontend/global-intelligence.js"></script>', self.html)
+
     def test_api_has_allowlisted_read_and_write_routes(self):
         self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/preferences")', self.api)
         self.assertIn('@app.put("/api/hosted/workspaces/{workspace_id}/preferences")', self.api)
