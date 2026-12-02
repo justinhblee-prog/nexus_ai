@@ -11,7 +11,7 @@ from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 
 logger = logging.getLogger("nexus.hosted_trend_worker")
 BATCH_SIZE = 50
-OBSERVATION_REGIONS = frozenset({"KR", "US", "JP", "GB"})
+OBSERVATION_REGIONS = frozenset(region for region, *_ in trend_radar.MARKET_REGIONS)
 
 
 def _chunks(items, size=BATCH_SIZE):
