@@ -128,8 +128,8 @@ BEGIN
 
     v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'platforms'));
     IF cardinality(v_values) > 0 AND (
-      jsonb_typeof(p_job->'platform_ids') <> 'array'
-      OR jsonb_array_length(p_job->'platform_ids') = 0
+      jsonb_typeof(p_job->'platform_ids') IS DISTINCT FROM 'array'
+      OR jsonb_array_length(COALESCE(p_job->'platform_ids','[]'::jsonb)) = 0
       OR EXISTS (
         SELECT 1
         FROM jsonb_array_elements_text(p_job->'platform_ids') AS job_platform(value)
