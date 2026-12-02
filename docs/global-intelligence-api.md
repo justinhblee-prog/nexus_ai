@@ -51,3 +51,6 @@ The hosted workspace shell mounts this module in Discovery and sends selected tr
 
 
 The endpoint is read-only. It does not create content jobs, change approval state, or publish to any platform. Trend selection must use the workspace first-stage approval workflow; Studio receives only a trend that the approval service reports as approved.
+
+
+Workspace appearance preferences expose the four visual theme IDs (`spotify`, `pinterest`, `runwayml`, `apple`). The API maps them onto the legacy database enum values while preserving the selected palette accent, so existing hosted databases do not require a destructive table rebuild.
