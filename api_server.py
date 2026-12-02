@@ -2051,10 +2051,10 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             "country_code": str((trend_context_for_scope or {}).get("region") or "").upper(),
         }
         delegated = _hosted_user_has_delegated_authority(client, workspace_id, user["user_id"], production_scope)
-        if member_role not in ("owner", "admin") and production_mode != "delegated":
-            raise HTTPException(status_code=403, detail="현재 제작 승인 정책에 따라 소유자 또는 관리자 권한이 필요합니다.")
         if member_role not in ("owner", "admin") and production_mode == "delegated" and not delegated:
             raise HTTPException(status_code=403, detail="유효한 범위의 제작 전결 권한이 필요합니다.")
+        if member_role not in ("owner", "admin") and production_mode == "required" and not trend_context_for_scope:
+            raise HTTPException(status_code=403, detail="수동 주제는 관리자 승인 또는 전결 권한이 필요합니다. Discovery에서 승인된 트렌드를 선택하세요.")
         if trend_context_for_scope:
             approval_id = str(trend_context_for_scope.get("trend_approval_id") or "")
             if not re.fullmatch(r"[0-9a-fA-F-]{36}", approval_id):
