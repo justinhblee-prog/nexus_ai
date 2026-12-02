@@ -941,13 +941,17 @@ async function loadTikTokInboxVariants(){
 }
 async function loadApprovalGovernance(){
  const id=encodeURIComponent(active.workspace_id),state=$('approval-policy-state'),list=$('approval-delegation-list');
+ approvalCanReview=false;trendApprovalCanReview=false;approvalPreventSelf=true;
+ const controlIds=['approval-trend-mode','approval-production-mode','approval-publishing-mode','approval-prevent-self','approval-policy-save','delegation-user-id','delegation-countries','delegation-platforms','delegation-channels','delegation-categories','delegation-expires','delegation-note','delegation-create'];
+ controlIds.forEach(k=>$(k).disabled=true);
+ render();
  try{
   const result=await api('/api/hosted/workspaces/'+id+'/approval-policy'),p=result.policy||{};
   $('approval-trend-mode').value=p.trend_approval_mode||'required';$('approval-production-mode').value=p.production_approval_mode||'required';$('approval-publishing-mode').value=p.publishing_approval_mode||'required';$('approval-prevent-self').checked=p.prevent_self_approval!==false;approvalPreventSelf=p.prevent_self_approval!==false;
   approvalCanReview=['owner','admin'].includes(active.member_role)||!!result.can_review_delegated;state.textContent=result.configured?'서버 저장 정책':'기본 정책 · 미저장';state.className='pill '+(result.configured?'green':'amber');
   const canManage=!!result.can_manage;
   const delegateSelect=$('delegation-user-id');if(canManage){try{const memberResult=await api('/api/hosted/workspaces/'+id+'/members'),eligible=(memberResult.items||[]).filter(m=>m.user_id!==verify.user.user_id);delegateSelect.innerHTML='<option value="">위임받을 멤버 선택</option>'+eligible.map(m=>'<option value="'+esc(m.user_id)+'">'+esc(m.role)+' · '+esc(m.user_id)+'</option>').join('')}catch(memberError){delegateSelect.innerHTML='<option value="">멤버 목록 조회 실패</option>'}}
-  ['approval-trend-mode','approval-production-mode','approval-publishing-mode','approval-prevent-self','approval-policy-save','delegation-user-id','delegation-countries','delegation-platforms','delegation-channels','delegation-categories','delegation-expires','delegation-note','delegation-create'].forEach(k=>$(k).disabled=!canManage);render();
+  controlIds.forEach(k=>$(k).disabled=!canManage);render();
   $('approval-policy-help').textContent=canManage?'관리자 권한으로 정책을 변경할 수 있습니다. 자동 공개 게시와 YouTube 공개 업로드는 안전 정책상 비활성 상태입니다.':'현재 역할은 조회 전용입니다. 소유자 또는 관리자에게 정책 변경을 요청하세요.';
   trendApprovalCanReview=['owner','admin'].includes(active.member_role)||!!result.can_review_trend_delegated;
   const trendQueue=$('trend-approval-queue');
@@ -964,7 +968,7 @@ async function loadApprovalGovernance(){
    const history=await api('/api/hosted/workspaces/'+id+'/approval-events?limit=50'),events=history.items||[];
    eventList.innerHTML=events.length?events.map(e=>'<div class="approval-delegation"><div><b>'+((e.decision==='approved')?'승인':'반려')+' · '+(e.stage==='final_review'?'최종 검수':e.stage==='trend_selection'?'트렌드 1차 승인':esc(e.stage))+'</b><small>'+(e.job_id?'작업 '+esc(e.job_id):'트렌드 '+esc(e.details?.topic||e.trend_approval_id||''))+' · 처리자 '+esc(e.actor_user_id)+'</small><small>'+esc(new Date(e.created_at).toLocaleString('ko-KR'))+'</small></div><span class="pill '+(e.decision==='approved'?'green':'amber')+'">'+(e.decision==='approved'?'APPROVED':'REJECTED')+'</span></div>').join(''):'<div class="empty">기록된 승인·반려 이력이 없습니다.</div>';
   }catch(historyError){eventList.innerHTML='<div class="empty">감사 로그를 불러오지 못했습니다: '+esc(historyError.message)+'</div>'}
- }catch(error){state.textContent='정책 API 연결 실패';state.className='pill amber';list.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
+ }catch(error){controlIds.forEach(k=>$(k).disabled=true);approvalCanReview=false;trendApprovalCanReview=false;approvalPreventSelf=true;state.textContent='정책 API 연결 실패';state.className='pill amber';list.innerHTML='<div class="empty">'+esc(error.message)+'</div>';render()}
 }
 async function saveApprovalPolicy(){
  const button=$('approval-policy-save');button.disabled=true;
