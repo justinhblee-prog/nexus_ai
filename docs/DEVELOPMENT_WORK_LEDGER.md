@@ -1,3 +1,21 @@
+## Parallel follow-up — 2026-12-02 — exact application HEAD `888d633e86150ebecac877fb41c197e9d99334d8`
+
+- Canonical PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`; Draft/Open/Unmerged.
+- Parallel frontend/backend fixes:
+  - `workspace.html`: switching among Spotify/Pinterest/RunwayML/Apple keeps a user-custom accent; theme-default accents still switch with the selected product theme.
+  - `hosted_trend_worker.py`: removed the 500-row source inventory cap that could omit signals before successful-source stale cleanup; recursively redact credential-bearing scan metadata before Supabase persistence.
+  - `hosted_trend_store.py`: paginate all public signal and observation rows in stable 1,000-row PostgREST pages, so market totals and historical time-series are not silently truncated by server row limits.
+- Regression tests cover 620 persisted source signals, nested/free-form credential redaction, and 1,001-row pagination for both signals and observation history.
+- Exact application HEAD CI — all four workflows **SUCCESS**:
+  - NEXUS UI/runtime [46867550625](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550625): validate/Playwright, desktop+mobile screens, production-image MP4 render, Windows encrypted backup and isolated restore.
+  - Shorts runtime [46867550513](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550513): **917 tests passed, 2 optional skips**; render integration passed.
+  - Graphify Windows [46867550560](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550560): passed.
+  - Isolated Supabase migration replay [46867550670](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550670): passed; isolated stack stopped; no live Supabase changes.
+- The new tests `test_persist_period_does_not_truncate_successful_scan_before_stale_cleanup`, `test_persist_period_redacts_credentials_from_scan_metadata`, `test_reader_pages_all_signals_and_observations_for_complete_aggregates`, and `test_custom_accent_is_preserved_when_settings_are_applied_and_saved` all passed in the 917-test run.
+- These changes improve code correctness but do not remove owner/device/provider acceptance gates. No live DB mutation, worker activation, external TTS call, account upload, paid upgrade, deployment, merge, main write, force-push or history rewrite.
+
+---
+
 ## Authoritative update — 2026-12-02 — PR #33 exact application/test head verified
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202` → `integration/nexus-parallel-stack-reconcile-20261202`.
