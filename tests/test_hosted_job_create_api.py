@@ -165,9 +165,9 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             },
             "scan": {"status": "partial"},
         }
-        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}), \\
-             patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "trend_radar", create=True) as radar, \\
+        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}), \
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "trend_radar", create=True) as radar, \
              patch.object(self.api, "read_shared_trends", return_value={
                  "items": [{"region": "KR", "topic": "Stored KR trend", "stale": False}],
                  "market_summary": {
