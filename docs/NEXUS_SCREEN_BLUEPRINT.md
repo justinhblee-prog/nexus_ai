@@ -96,3 +96,12 @@ Global Intelligence → Country/Trend Discovery → save/select topic → AI Con
 - Review is human-gated; publishing remains private/approval-gated.
 - Desktop, tablet and mobile layouts remain usable without horizontal overflow.
 - Existing authentication, OAuth, tenant isolation, RLS, role checks and publishing safeguards remain unchanged.
+
+
+## Current market-data scope and display rules
+
+- The first integrated market registry configures 46 country/market locales. It is broad global coverage, not a claim that every country in the world is covered.
+- Display configured-market count separately from markets with observed signals. Show the full configured-market coverage list by default, including observed, scanned-with-no-signals, source-failed, and not-observed states.
+- A market absent from the latest successful scan is not a zero-trend market. Missing history is unavailable, not 0% growth.
+- Preserve each source's native score and source-local rank. Do not combine unlike platform metrics into a global popularity rank. Global ranking remains unavailable until comparable measurements exist.
+- Global timelines report persisted observation volume, market count, and source count only; they are not synthetic popularity scores.
