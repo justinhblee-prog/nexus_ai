@@ -83,13 +83,14 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(result["scope"], "shared_public_signals")
 
     def test_endpoint_rejects_out_of_range_limit_before_database_access(self):
-        with patch.object(self.api, "_hosted_rest_client") as make_client:
-            with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_workspace_global_intelligence(
-                    WORKSPACE_ID, self.request(), limit=0
-                )
-        self.assertEqual(raised.exception.status_code, 422)
-        make_client.assert_not_called()
+        for limit in (0, 501):
+            with self.subTest(limit=limit), patch.object(self.api, "_hosted_rest_client") as make_client:
+                with self.assertRaises(HTTPException) as raised:
+                    self.api.hosted_workspace_global_intelligence(
+                        WORKSPACE_ID, self.request(), limit=limit
+                    )
+            self.assertEqual(raised.exception.status_code, 422)
+            make_client.assert_not_called()
 
 
 if __name__ == "__main__":
