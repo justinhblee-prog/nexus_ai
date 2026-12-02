@@ -1197,3 +1197,11 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Added `fresh_signal_count` to each market aggregate. Only rows whose source is explicitly marked `success` count as fresh; unknown health is not assumed healthy.
 - API fallback selection now uses the full market summary's confirmed fresh count, with a compatibility fallback for older summary shapes.
 - Added assertions for successful and failed source health. Exact-head CI is still required; the GitHub workflow lookup has not returned a run for the current head yet, so these changes remain **IMPLEMENTED_UNVERIFIED**.
+
+### Exact-head correction — trend freshness and regression fixtures (2026-12-02)
+
+- Latest code/test head: `b357cf53b3e652fcfb87ec434dc8bebc07d0b3c6`.
+- Market summaries now expose `fresh_signal_count`, counting only rows whose source is explicitly `success`; API fallback uses this confirmed count. Legacy summary fixtures without the field retain `signal_count - stale_signal_count` behavior.
+- Regression fixtures cover a market whose fresh records are outside the visible 100-row page, fallback capacity reservation, and correct per-market output. Corrected the existing missing-market fixture after reviewing the exact assertions.
+- Workflow runs [Shorts #46785968236](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46785968236), [NEXUS UI #46785968590](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46785968590), and [Supabase #46785968264](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46785968264) were observed queued/pending against preceding commit `57068b395fd32fc2c0316d64ceacfd8790d8e092`; they do **not** include the later test-fixture correction at `b357cf5`. Latest-head CI is therefore **not yet verified**.
+- Current status: **IMPLEMENTED_UNVERIFIED** pending a workflow run on the exact latest head. PR #33 remains Draft/Open/Unmerged; no production deployment, live database mutation, worker activation, or public upload.
