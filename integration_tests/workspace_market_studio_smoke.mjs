@@ -41,7 +41,19 @@ try {
       US: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
       JP: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
       GB: { signal_count: 1, source_count: 1, growth_signal_count: 0 }
-    }, scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" } });
+    }, global_summary: {
+      configured_market_count: 46, observed_market_count: 4, observed_signal_count: 4,
+      observed_source_count: 4, cross_market_topic_count: 1,
+      coverage_note: "설정된 46개 시장 중 실제 데이터가 관측된 4개 시장만 집계합니다."
+    }, country_coverage: [
+      { region: "KR", name: "대한민국", coverage_status: "observed", signal_count: 1, source_count: 1 },
+      { region: "US", name: "미국", coverage_status: "observed", signal_count: 1, source_count: 1 },
+      { region: "JP", name: "일본", coverage_status: "observed", signal_count: 1, source_count: 1 },
+      { region: "GB", name: "영국", coverage_status: "observed", signal_count: 1, source_count: 1 },
+      { region: "DE", name: "독일", coverage_status: "not_observed", signal_count: 0, source_count: 0 }
+    ], cross_market_topics: [
+      { topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }
+    ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" } });
     if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
     if (path.endsWith("/schedules")) return json({ items: [] });
     if (path.endsWith("/voice-preview") && request.method() === "POST") {
@@ -53,8 +65,12 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   await page.locator("#market-countries .market-country").first().waitFor({ state: "visible", timeout: 10000 });
-  if (await page.locator("#market-countries .market-country").count() !== 4) throw new Error("Expected KR/US/JP/GB market cards");
+  if (await page.locator("#market-countries .market-country").count() !== 4) throw new Error("Expected four observed market cards");
   if (!(await page.locator("#market-hot-signals").innerText()).includes("Korea AI Creator Trend")) throw new Error("Market hot-signal feed did not render the API result");
+  if (!(await page.locator("#global-market-kpis").innerText()).includes("4/46")) throw new Error("Global coverage KPI did not distinguish configured and observed markets");
+  if (!(await page.locator("#cross-market-topics").innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
+  if (!(await page.locator("#country-coverage-list").innerText()).includes("미관측")) throw new Error("Unobserved markets must be distinguished from zero-trend markets");
+  if (!(await page.locator("#trend-region-filter").innerText()).includes("독일")) throw new Error("Country filter did not include configured but currently unobserved markets");
 
   await page.locator('[data-market-region="KR"]').click();
   if (!(await page.locator("#view-discovery").evaluate(node => node.classList.contains("active")))) throw new Error("Selecting a country did not open Discovery");
