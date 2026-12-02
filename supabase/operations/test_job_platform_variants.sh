@@ -31,9 +31,9 @@ trap cleanup EXIT
     ('$user_a', 'authenticated', 'authenticated', 'variant-a@nexus.invalid', '', now(),
      '{\"provider\":\"email\",\"providers\":[\"email\"]}'::jsonb, '{}'::jsonb, now(), now()),
     ('$user_b', 'authenticated', 'authenticated', 'variant-b@nexus.invalid', '', now(),
+     '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()),
     ('$user_c', 'authenticated', 'authenticated', 'variant-c@nexus.invalid', '', now(),
      '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now());
-     '{\"provider\":\"email\",\"providers\":[\"email\"]}'::jsonb, '{}'::jsonb, now(), now());
 "
 
 workspace_a="$("${psql_base[@]}" --command "SELECT workspace_id FROM public.workspaces WHERE owner_id = '$user_a' ORDER BY created_at DESC LIMIT 1;")"
