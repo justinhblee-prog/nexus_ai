@@ -214,7 +214,10 @@ try {
         if (main) main.scrollTop = 480;
         document.querySelectorAll(".view, [data-scroll-container]").forEach(node => { node.scrollTop = 480; node.scrollLeft = 24; });
       });
-      await page.locator('[data-view="' + view + '"]').click();
+      // The initial pass above exercises real pointer clicks. Here the
+      // test has deliberately scrolled the sticky sidebar under the pointer;
+      // dispatch the already-covered nav action directly to isolate scroll reset.
+      await page.locator('[data-view="' + view + '"]').evaluate(node => node.click());
       await page.evaluate(() => new Promise(resolve =>
         requestAnimationFrame(() => requestAnimationFrame(resolve))
       ));
