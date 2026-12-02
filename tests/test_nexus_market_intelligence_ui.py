@@ -27,6 +27,12 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("b.closest('.item')?.querySelector", self.html)
         self.assertIn("동일 출처 성장", self.html)
 
+    def test_dashboard_creation_copy_is_platform_neutral(self):
+        self.assertIn("새 콘텐츠 제작", self.html)
+        self.assertIn("첫 콘텐츠를 제작할 수 있습니다.", self.html)
+        self.assertNotIn("새 Shorts 제작", self.html)
+        self.assertNotIn("첫 Shorts를 제작할 수 있습니다.", self.html)
+
     def test_dashboard_discloses_worker_activation_and_missing_live_scan(self):
         self.assertIn('id="market-operational-status"', self.html)
         self.assertIn("data.overview?.worker_activation?.trends", self.html)
