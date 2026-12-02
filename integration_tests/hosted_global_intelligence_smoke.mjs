@@ -1,0 +1,125 @@
+import { chromium } from "playwright";
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
+const approvalRequests = [];
+const jobRequests = [];
+const intelligence = {
+  as_of: "2026-12-03T00:00:00Z",
+  total: 2,
+  regions: [{ country_code: "KR", trend_count: 2 }],
+  country_coverage: [{ country_code: "KR", trend_count: 2 }],
+  trends: [
+    {
+      topic: "NEXUS Global Radar Signal",
+      country_code: "KR",
+      category: "technology",
+      source: "Google Trends KR",
+      source_url: "https://trends.google.com/trending?geo=KR",
+      source_score: 81,
+      source_score_label: "Google Trends index",
+      source_rank: 1,
+      velocity_pct: null,
+      observed_at: "2026-12-03T00:00:00Z"
+    },
+    {
+      topic: "Unsafe source must not become a link",
+      country_code: "US",
+      category: "technology",
+      source: "Untrusted provider",
+      source_url: "javascript:alert(1)",
+      source_score: null,
+      source_score_label: "Provider score",
+      source_rank: null,
+      velocity_pct: null
+    }
+  ]
+};
+
+try {
+  await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: `window.supabase = { createClient: () => ({ auth: {
+        getSession: async () => ({ data: { session: { access_token: "mock-token", user: { id: "11111111-1111-4111-8111-111111111111", email: "owner@nexus.test" } } }, error: null }),
+        signOut: async () => ({ error: null })
+      } }) };`
+    })
+  );
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const json = value => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+    if (path === "/api/hosted/auth-config") return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
+    if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
+    if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS QA", member_role: "owner" }] });
+    if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
+    if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS QA Channel", is_active: true }] });
+    if (path.endsWith("/jobs") && request.method() === "POST") {
+      jobRequests.push(request.postDataJSON());
+      return json({ job: { job_id: "unexpected-job" }, idempotent_replay: false });
+    }
+    if (path.endsWith("/jobs")) return json({ items: [] });
+    if (path.endsWith("/topic-queue")) return json({ items: [] });
+    if (path.endsWith("/trends")) return json({ items: [] });
+    if (path.endsWith("/intelligence")) return json(intelligence);
+    if (path.endsWith("/trend-approvals") && request.method() === "POST") {
+      approvalRequests.push(request.postDataJSON());
+      return json({ approval: {
+        approval_id: "55555555-5555-4555-8555-555555555555",
+        status: "approved",
+        region: "KR",
+        category: "technology",
+        source_name: "Google Trends KR",
+        source_url: "https://trends.google.com/trending?geo=KR"
+      }});
+    }
+    if (path.endsWith("/trend-approvals")) return json({ items: [] });
+    if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
+    if (path.endsWith("/schedules")) return json({ items: [] });
+    return json({});
+  });
+
+  await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
+  const radar = page.locator("#global-intelligence-root");
+  await radar.locator(".ngi-trend").first().waitFor({ state: "attached", timeout: 15000 });
+  if (!(await radar.innerText()).includes("NEXUS Global Radar Signal")) throw new Error("Global Intelligence API signal did not render");
+  if (!(await radar.innerText()).includes("81") || !(await radar.innerText()).includes("Google Trends index")) {
+    throw new Error("Source-local score and score label were not displayed");
+  }
+  if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
+  if (await radar.locator('a[href^="javascript:"]').count()) throw new Error("Unsafe source URL was rendered as a clickable link");
+
+  await radar.locator('[data-select="0"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
+  if (approvalRequests.length !== 1) throw new Error("Selecting a trend did not create exactly one first-stage approval request");
+  if (approvalRequests[0].topic !== "NEXUS Global Radar Signal" || approvalRequests[0].region !== "KR" ||
+      approvalRequests[0].source_name !== "Google Trends KR") throw new Error("Approval request lost trend provenance");
+  if (jobRequests.length) throw new Error("Trend selection bypassed approval and created a production job");
+  if (await page.locator("#topic").inputValue() !== "NEXUS Global Radar Signal") throw new Error("Approved trend topic was not handed to Studio");
+  const context = await page.locator("#studio-source-context").innerText();
+  if (!context.includes("KR") || !context.includes("Google Trends KR") || !context.includes("81")) {
+    throw new Error("Approved trend provenance was not preserved in the Studio brief");
+  }
+
+  await page.locator('.nav button[data-view="dashboard"]').click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  if (overflow) throw new Error("Global Intelligence workspace overflows the mobile viewport");
+
+  console.log(JSON.stringify({
+    result: "passed",
+    sourceBackedSignal: "passed",
+    unknownMetricHandling: "passed",
+    unsafeSourceUrlRejected: "passed",
+    firstStageApproval: "passed",
+    approvedTrendStudioHandoff: "passed",
+    productionNotStarted: "passed",
+    mobileViewport: "passed"
+  }, null, 2));
+} finally {
+  await browser.close();
+}

@@ -4,6 +4,8 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
 const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
 const requests = [];
+let trendApprovalItems = [];
+let trendApprovalRequestBody = null;
 let voicePreviewBody = null;
 let createJobBody = null;
 const trends = [
@@ -41,6 +43,22 @@ try {
     }
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
+    if (path.endsWith("/trend-approvals") && request.method() === "POST") {
+      trendApprovalRequestBody = request.postDataJSON();
+      const approval = {
+        approval_id: "55555555-5555-4555-8555-555555555555",
+        status: "approved",
+        topic: trendApprovalRequestBody.topic,
+        region: trendApprovalRequestBody.region,
+        category: trendApprovalRequestBody.category,
+        source_name: trendApprovalRequestBody.source_name,
+        source_url: trendApprovalRequestBody.source_url
+      };
+      trendApprovalItems = [approval];
+      return json({ approval });
+    }
+    if (path.endsWith("/trend-approvals")) return json({ items: trendApprovalItems });
+    if (path.endsWith("/intelligence")) return json({ as_of: "2026-12-02T00:00:00Z", total: 0, regions: [], trends: [] });
     if (path.endsWith("/trends")) return json({ items: trends, market_summary: {
       KR: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
       US: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
@@ -85,6 +103,12 @@ try {
   await page.locator('[data-market-region="KR"]').click();
   if (!(await page.locator("#view-discovery").evaluate(node => node.classList.contains("active")))) throw new Error("Selecting a country did not open Discovery");
   if (await page.locator("#trend-region-filter").inputValue() !== "KR") throw new Error("Country selection did not apply the matching region filter");
+  await page.locator('[data-request-trend="Korea AI Creator Trend"]').click();
+  await page.locator('[data-start-trend="Korea AI Creator Trend"]').waitFor({ state: "visible", timeout: 10000 });
+  if (!trendApprovalRequestBody || trendApprovalRequestBody.topic !== "Korea AI Creator Trend" ||
+      trendApprovalRequestBody.region !== "KR" || trendApprovalRequestBody.source_name !== "Google Trends KR") {
+    throw new Error("First-stage trend approval request lost its source provenance");
+  }
   await page.locator('[data-start-trend="Korea AI Creator Trend"]').click();
   if (!(await page.locator("#view-studio").evaluate(node => node.classList.contains("active")))) throw new Error("Selected trend did not navigate to Studio");
   if (await page.locator("#topic").inputValue() !== "Korea AI Creator Trend" ||
