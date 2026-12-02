@@ -60,6 +60,7 @@ class HostedWorkerTests(unittest.TestCase):
                 os.remove(path)
         self.assertTrue(processed)
         self.assertEqual(renderer.call_args.kwargs["openai_key"], "")
+        self.assertIs(renderer.call_args.kwargs["allow_external_tts"], True)
         admin.upload_storage_object.assert_called_once()
         admin.create_asset.assert_called_once()
         admin.finish_shorts_job.assert_called_once()
