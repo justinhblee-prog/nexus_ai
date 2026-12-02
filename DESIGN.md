@@ -1,25 +1,27 @@
 # NEXUS STUDIO PRO — Design System
 
-> A four-layout design system for the authenticated NEXUS workspace. This document adapts publicly observable design principles collected by [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) (MIT) without copying brand assets, logos, proprietary fonts, or exact page compositions. The four NEXUS layouts remain distinct and user-selectable.
+> A single fixed visual theme with four navigation-placement options for the authenticated NEXUS workspace. The approved screen hierarchy is defined in `docs/NEXUS_SCREEN_BLUEPRINT.md`.
 
 ## 1. Product intent
 
 NEXUS is a professional, multi-workspace creator intelligence product. Its interface must make account state, content workflows, review gates, publishing permissions, analytics provenance, and operational health understandable at a glance. The visual system must never make sample data look real or imply that a worker, connection, or upload succeeded when it has not been verified.
 
-## 2. Four layout profiles
+## 2. Fixed visual theme and navigation placement
 
-| Layout | Design references | NEXUS character | Primary use |
-|---|---|---|---|
-| A — Intelligence Dashboard | Linear + Vercel | Dark, precise, quietly premium; a balanced command center | Overview, queue, channel health |
-| B — Modern Creator Workspace | Apple + Linear | Warm paper surfaces, generous whitespace, editorial hierarchy | Content creation and review |
-| C — Global Analytics Dashboard | Stripe | Data-first hierarchy, tabular metrics, restrained gradient accents | Market and channel comparison |
-| D — Operations Intelligence | Vercel + Supabase | Graphite technical console, compact density, explicit status semantics | Security, review pipeline, system operations |
+All four options use the same Editorial Dark Intelligence theme, typography, card treatment, content hierarchy and data. They change **navigation placement only**:
 
-These are four complete layout treatments, not four color presets. Each profile may change shell structure, navigation treatment, content density, hierarchy, and card geometry. Keep all eight workspace destinations reachable in every profile.
+| Option | Navigation placement |
+|---|---|
+| A — Intelligence | Left sidebar |
+| B — Creator | Top horizontal navigation |
+| C — Global | Compact icon rail |
+| D — Operations | Right sidebar |
+
+Do not change the theme, palette, card geometry, typography, content density or screen hierarchy when switching options. Keep all workspace destinations reachable in every option.
 
 ## 3. Semantic color roles
 
-The existing per-layout palettes are the source of truth. Preserve the current NEXUS palette values and user-selected accent color; do not replace them with literal copies of reference-brand palettes.
+Use one fixed Editorial Dark Intelligence palette in every navigation option. Do not switch palettes when the navigation placement changes.
 
 | Token | Role |
 |---|---|
@@ -59,10 +61,7 @@ Never use color alone to communicate a status; pair it with a label or icon. Nev
 
 Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep the main content aligned to a predictable reading column, use CSS grid with `minmax(0, 1fr)`, and prevent long Korean labels, emails, and provider identifiers from forcing horizontal overflow.
 
-- A: balanced 4-up metrics at wide widths, queue as the dominant panel, compact persistent side navigation.
-- B: wider creation surface, generous content spacing, warm editorial header, creation form receives priority.
-- C: analytics-first cards, consistent KPI alignment, tabular figures, and chart comparisons with explicit units.
-- D: compact operational tables/lists, monospace metadata, clear severity hierarchy, and dense but scannable status panels.
+- All four options retain identical content order, card hierarchy, metrics and chart layouts. Only the menu dock changes position.
 
 ## 7. Responsive behavior
 
@@ -82,7 +81,7 @@ Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep t
 - Keep authentication, OAuth, tenant authorization, review approval, and publishing behavior unchanged during visual work.
 
 **Don't**
-- Don't collapse the four layouts into one theme with only different colors.
+- Don't introduce alternate color themes or change the visual theme when navigation placement changes.
 - Don't copy reference brand logos, proprietary fonts, illustrations, or exact page compositions.
 - Don't invent analytics, connection state, queue activity, worker health, or publish success.
 - Don't weaken human approval, private-upload defaults, tenant isolation, or permission checks for visual convenience.
@@ -90,8 +89,8 @@ Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep t
 
 ## 9. Acceptance checklist
 
-- [ ] A/B/C/D are independently selectable and remain selected after workspace reload.
-- [ ] Accent color, card style, density, font, and chart preferences remain editable.
+- [ ] A/B/C/D navigation placements are independently selectable and remain selected after workspace reload.
+- [ ] The Editorial Dark Intelligence palette and typography remain identical across A/B/C/D.
 - [ ] All eight workspace menu destinations work in each layout.
 - [ ] Desktop, tablet, and 320px mobile layouts have no clipped content or horizontal page overflow.
 - [ ] Keyboard focus and disabled/loading/error states are visible.
