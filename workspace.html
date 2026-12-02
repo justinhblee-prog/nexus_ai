@@ -1091,7 +1091,7 @@ $('production-plan-result').addEventListener('click',async event=>{
  try{
   const state=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/production-batches/requests/'+encodeURIComponent(requestKey));
   const p=state.progress||{};
-  host.querySelector('.muted').textContent='상태: '+(state.status||'unknown')+' · 청크 '+p.chunks_total+'개 · 대기 '+p.chunks_queued+'개 · 렌더 중 '+p.chunks_rendering+'개 · 검수 대기 '+p.chunks_review_pending+'개 · 실패 '+p.chunks_failed+'개 · 원본 '+p.jobs_total+'개 · 산출물 '+p.variants_total+'개';
+  host.querySelector('.muted').textContent='상태: '+(state.status||'unknown')+' · 청크 '+p.chunks_total+'/'+p.chunks_expected+'개 · 미등록 '+p.chunks_pending+'개 · 대기 '+p.chunks_queued+'개 · 렌더 중 '+p.chunks_rendering+'개 · 검수 대기 '+p.chunks_review_pending+'개 · 실패 '+p.chunks_failed+'개 · 원본 '+p.jobs_total+'개 · 산출물 '+p.variants_total+'개';
  }catch(error){host.querySelector('.muted').textContent='진행 상황 조회 실패: '+(error.message||'요청 오류')}
  finally{button.disabled=false;button.textContent='진행 상황 새로고침'}
 });
