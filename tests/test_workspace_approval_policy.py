@@ -57,7 +57,8 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn(gate, self.sql)
         self.assertIn("v_mode <> 'delegated'", self.sql)
         self.assertIn("NOT private.has_workspace_approval_authority(v_job.workspace_id, to_jsonb(v_job))", self.sql)
-        self.assertLess(self.sql.index(gate), self.sql.index("INSERT INTO public.workspace_approval_events"))
+        final_review = self.sql.index("CREATE OR REPLACE FUNCTION public.review_hosted_shorts_job")
+        self.assertLess(self.sql.index(gate, final_review), self.sql.index("INSERT INTO public.workspace_approval_events", final_review))
 
     def test_trend_selection_requires_a_first_stage_approval(self):
         self.assertIn("CREATE TABLE IF NOT EXISTS public.workspace_trend_approvals", self.sql)
