@@ -27,6 +27,13 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("b.closest('.item')?.querySelector", self.html)
         self.assertIn("동일 출처 성장", self.html)
 
+    def test_dashboard_discloses_worker_activation_and_missing_live_scan(self):
+        self.assertIn('id="market-operational-status"', self.html)
+        self.assertIn("data.overview?.worker_activation?.trends", self.html)
+        self.assertIn("수집 워커 비활성", self.html)
+        self.assertIn("프로세스 상태 미확인", self.html)
+        self.assertIn("아직 저장된 트렌드 스캔이 없습니다.", self.html)
+
     def test_market_rank_is_not_misrepresented_as_cross_source_viral_rank(self):
         self.assertIn("ranking_basis", self.html) if "ranking_basis" in self.html else self.assertIn("출처 내 순위", self.html)
         self.assertIn("국가 간 종합 순위 아님", self.html)
