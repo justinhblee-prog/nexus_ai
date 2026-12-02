@@ -441,7 +441,7 @@ def _is_safe_https_source_url(value: str) -> bool:
         return False
     try:
         parsed = urlparse(candidate)
-        parsed.port  # Force invalid-port validation before persisting or rendering.
+        _ = parsed.port  # Force invalid-port validation before persisting or rendering.
     except ValueError:
         return False
     return (
