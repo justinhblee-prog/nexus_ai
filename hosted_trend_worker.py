@@ -7,6 +7,7 @@ import sqlite3
 import time
 
 import trend_radar
+from audit_log import _redact_payload
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 
 logger = logging.getLogger("nexus.hosted_trend_worker")
@@ -49,6 +50,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
         source_summary = json.loads(scan_row["source_summary_json"] or "{}") if scan_row else {}
     except (TypeError, ValueError):
         source_summary = {}
+    source_summary = _redact_payload(source_summary)
     successful_sources = {
         name for name, details in source_summary.items()
         if scan_row and scan_row["status"] in ("success", "partial")
