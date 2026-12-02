@@ -136,10 +136,54 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "best_source_rank": min((int(item.get("rank_no") or 0) for item in market_items if item.get("rank_no") is not None), default=None),
         }
     growth_available = any(item.get("growth_pct") is not None for item in all_items)
+    # Cross-market overlap is an observed co-occurrence count, not a synthetic
+    # global popularity score. Only topics present in >=2 distinct markets qualify.
+    topic_markets = {}
+    for item in all_items:
+        normalized = " ".join(str(item.get("topic") or "").casefold().split())
+        if not normalized:
+            continue
+        bucket = topic_markets.setdefault(normalized, {
+            "topic": str(item.get("topic") or "").strip(),
+            "regions": set(),
+            "sources": set(),
+        })
+        bucket["regions"].add(item["region"])
+        if item.get("source_name"):
+            bucket["sources"].add(str(item["source_name"]))
+    cross_market_topics = [
+        {
+            "topic": bucket["topic"],
+            "regions": sorted(bucket["regions"]),
+            "market_count": len(bucket["regions"]),
+            "source_count": len(bucket["sources"]),
+        }
+        for bucket in topic_markets.values()
+        if len(bucket["regions"]) >= 2
+    ]
+    cross_market_topics.sort(key=lambda entry: (-entry["market_count"], -entry["source_count"], entry["topic"].casefold()))
+    observed_regions = sorted(set(market_summary) | {item["region"] for item in all_items})
+    observed_signal_count = len(all_items)
+    observed_source_count = len({str(item.get("source_name")) for item in all_items if item.get("source_name")})
+    global_summary = {
+        "observed_market_count": sum(1 for region in observed_regions if market_summary.get(region, {}).get("signal_count", 0) > 0),
+        "observed_region_codes": observed_regions,
+        "observed_signal_count": observed_signal_count,
+        "observed_source_count": observed_source_count,
+        "cross_market_topic_count": len(cross_market_topics),
+        "coverage_status": "partial",
+        "coverage_note": "현재 데이터가 관측된 시장만 집계합니다. 전 세계 전체 국가 커버리지 또는 국가 간 통합 인기 순위를 의미하지 않습니다.",
+    }
     return {
         "items": all_items[:safe_limit],
         "scan": scan,
         "market_summary": market_summary,
+        "global_summary": global_summary,
+        "cross_market_topics": cross_market_topics[:20],
+        "country_coverage": [
+            {"region": region, **market_summary.get(region, {})}
+            for region in observed_regions
+        ],
         "scope": "shared_public_signals",
         "period_type": period_type,
         "available": bool(scans or all_items),
