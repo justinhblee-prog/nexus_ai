@@ -17,7 +17,7 @@
   };
 
   function render(root, data, onSelect) {
-    const regions = Array.isArray(data.regions) ? data.regions : [];
+    const regions = Array.isArray(data.regions) ? data.regions : (Array.isArray(data.country_coverage) ? data.country_coverage : []);
     const trends = Array.isArray(data.trends) ? data.trends : [];
     const total = trends.length;
     const countries = new Set(trends.map((t) => t.country_code).filter(Boolean)).size;
