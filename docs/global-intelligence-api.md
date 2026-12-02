@@ -38,7 +38,8 @@ Load `frontend/global-intelligence.css` and `frontend/global-intelligence.js`, t
 ```js
 NexusGlobalIntelligence.mount({
   root: document.querySelector("#global-intelligence-root"),
-  workspaceId: activeWorkspaceId
+  workspaceId: activeWorkspaceId,
+  accessToken: session.access_token
 });
 ```
 
