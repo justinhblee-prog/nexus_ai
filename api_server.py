@@ -309,10 +309,31 @@ class HostedApprovalDelegationReq(BaseModel):
         extra = "forbid"
 
 
+WORKSPACE_THEME_ACCENTS = {
+    "spotify": "#1ed760",
+    "pinterest": "#e60023",
+    "runwayml": "#c9ccd1",
+    "apple": "#0066cc",
+}
+WORKSPACE_THEME_DB_VALUES = {
+    "spotify": "navy",
+    "pinterest": "black",
+    "runwayml": "charcoal",
+    "apple": "light",
+}
+WORKSPACE_THEME_LEGACY_MAP = {
+    "navy": "spotify",
+    "black": "pinterest",
+    "charcoal": "runwayml",
+    "light": "apple",
+}
+WORKSPACE_THEME_BY_ACCENT = {value: key for key, value in WORKSPACE_THEME_ACCENTS.items()}
+
+
 class HostedWorkspacePreferencesReq(BaseModel):
     layout: str = Field(default="intelligence", pattern="^(intelligence|creator|global|operations)$")
-    theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")
-    accent: str = Field(default="#4d8dff", pattern="^#[0-9A-Fa-f]{6}$")
+    theme: str = Field(default="spotify", pattern="^(spotify|pinterest|runwayml|apple|black|charcoal|navy|light)$")
+    accent: str = Field(default="#1ed760", pattern="^#[0-9A-Fa-f]{6}$")
     card: str = Field(default="rounded", pattern="^(flat|rounded|glass)$")
     density: str = Field(default="comfortable", pattern="^(comfortable|compact)$")
     font: str = Field(default="pretendard", pattern="^(pretendard|malgun|system)$")
@@ -1109,7 +1130,7 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     defaults = {
-        "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
+        "layout": "intelligence", "theme": "spotify", "accent": "#1ed760",
         "card": "rounded", "density": "comfortable", "font": "pretendard",
         "chart": "expanded",
     }
@@ -1124,6 +1145,12 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
         if not rows:
             return {"settings": defaults, "configured": False, "storage": "server"}
         settings = {key: rows[0][key] for key in defaults}
+        theme = WORKSPACE_THEME_BY_ACCENT.get(
+            str(settings.get("accent") or "").lower(),
+            WORKSPACE_THEME_LEGACY_MAP.get(str(settings.get("theme") or "").lower(), "spotify"),
+        )
+        settings["theme"] = theme
+        settings["accent"] = WORKSPACE_THEME_ACCENTS[theme]
         return {
             "settings": settings,
             "configured": True,
@@ -1148,10 +1175,17 @@ def hosted_workspace_preferences_put(
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     settings = req.dict()
+    theme = WORKSPACE_THEME_LEGACY_MAP.get(settings["theme"], settings["theme"])
+    settings["theme"] = theme
+    settings["accent"] = WORKSPACE_THEME_ACCENTS[theme]
+    persisted_settings = {
+        **settings,
+        "theme": WORKSPACE_THEME_DB_VALUES[theme],
+    }
     payload = {
         "workspace_id": workspace_id,
         "user_id": user_id,
-        **settings,
+        **persisted_settings,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     filters = {
@@ -1167,7 +1201,7 @@ def hosted_workspace_preferences_put(
         }) or []
         if existing:
             rows = client.update("workspace_preferences", filters, {
-                **settings, "updated_at": payload["updated_at"],
+                **persisted_settings, "updated_at": payload["updated_at"],
             }) or []
         else:
             try:
@@ -1177,7 +1211,7 @@ def hosted_workspace_preferences_put(
                 if insert_error.status_code != 409:
                     raise
                 rows = client.update("workspace_preferences", filters, {
-                    **settings, "updated_at": payload["updated_at"],
+                    **persisted_settings, "updated_at": payload["updated_at"],
                 }) or []
         if not rows:
             raise HTTPException(status_code=403, detail="워크스페이스 설정 저장 권한이 없습니다.")
