@@ -95,15 +95,19 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("settings->'trend_context'->>'region'", self.sql)
         self.assertIn("settings->'trend_context'->>'category'", self.sql)
         self.assertIn("private.is_workspace_member(workspace_id, delegate_user_id)", self.sql)
-        trend_gate = self.sql.index("'approval_stage','trend_selection'")
-        trend_review = self.sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval")
-        self.assertIn("CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval", self.sql)
-        self.assertGreaterEqual(
-            self.sql.count("IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN"), 2
-        )
-        self.assertGreaterEqual(
-            self.sql.count("IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN"), 2
-        )
+        authority_start = self.sql.index("CREATE OR REPLACE FUNCTION private.has_workspace_approval_authority")
+        trend_review_start = self.sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval")
+        authority_end = self.sql.index("$function$;", authority_start)
+        scoped_trend_gates = [
+            index for index in range(authority_start, authority_end)
+            if self.sql.startswith(
+                "IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN", index
+            )
+        ]
+        self.assertGreaterEqual(len(scoped_trend_gates), 2)
+        self.assertLess(authority_start, scoped_trend_gates[0])
+        self.assertLess(scoped_trend_gates[-1], authority_end)
+        self.assertLess(authority_end, trend_review_start)
         self.assertIn("country/category only", self.sql)
 
     def test_saved_topic_queue_preserves_trend_category(self):
