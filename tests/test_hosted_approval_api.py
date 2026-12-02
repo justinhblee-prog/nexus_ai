@@ -213,5 +213,46 @@ class HostedApprovalApiTests(unittest.TestCase):
         self.assertEqual(client.select.call_args.args[0], "workspace_approval_events")
 
 
+
+    def test_trend_queue_marks_only_country_and_category_scoped_items_reviewable(self):
+        client = Mock()
+        client.select.side_effect = [
+            [
+                {"approval_id": "kr-technology", "region": "KR", "category": "Technology",
+                 "requested_by": DELEGATE_ID, "status": "pending"},
+                {"approval_id": "us-finance", "region": "US", "category": "Finance",
+                 "requested_by": DELEGATE_ID, "status": "pending"},
+            ],
+            [{"trend_approval_mode": "delegated"}],
+            [{"scope": {"countries": ["KR"], "categories": ["technology"],
+                        "platforms": ["youtube"], "channels": []},
+              "expires_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+              "revoked_at": None}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ):
+            result = self.api.hosted_trend_approvals_list(
+                WORKSPACE_ID, self.request(method="GET"), status="pending"
+            )
+        self.assertTrue(result["items"][0]["can_review"])
+        self.assertFalse(result["items"][1]["can_review"])
+
+    def test_trend_queue_does_not_grant_delegated_review_in_required_mode(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"approval_id": "kr-technology", "region": "KR", "category": "Technology",
+              "requested_by": DELEGATE_ID, "status": "pending"}],
+            [{"trend_approval_mode": "required"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ):
+            result = self.api.hosted_trend_approvals_list(
+                WORKSPACE_ID, self.request(method="GET"), status="pending"
+            )
+        self.assertFalse(result["items"][0]["can_review"])
+
+
 if __name__ == "__main__":
     unittest.main()
