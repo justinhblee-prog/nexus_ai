@@ -1,3 +1,17 @@
+## Current authoritative handover — exact PR #33 HEAD — 2026-12-02
+
+### Repository and CI
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, exact HEAD `216210da61fe0a79238d36e0dcdc02e0bfa8bdab`.
+- PR #33 remains **Draft / Open / Unmerged / mergeable**. PRs #29–#32 remain Draft/Open/Unmerged.
+- Exact-HEAD CI all **SUCCESS**, every job completed: NEXUS UI/runtime [46819354750](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354750); Shorts runtime [46819354658](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354658); isolated Supabase [46819354733](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354733); Graphify Windows [46819354775](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354775).
+- Live Supabase: **27/48 migrations applied/present, 21 pending**; no live migration or data/security setting changes. Trend worker remains disabled. Vercel Preview for this exact HEAD is unavailable due Free daily deployment quota.
+
+### Remaining acceptance gates
+- Owner-approved live migration window with backup/rollback; live trend ingestion configuration after schema approval; authenticated two-user hosted RLS E2E; user-device Windows/Ollama generation and local MP4 verification; explicitly authorized private YouTube E2E; TikTok app/creator approval and provider E2E; fresh Preview after quota reset.
+- Keep all PRs Draft/Open/Unmerged. No main write, merge, force-push/history rewrite, Production deployment, live DB mutation, worker activation, credential/ACL/Auth change, provider upload/publication, or paid upgrade. Human approval remains mandatory before upload.
+
+---
+
 ## Current authoritative handover — 2026-12-02 (read-only live audit)
 
 ### Repository and exact verification
