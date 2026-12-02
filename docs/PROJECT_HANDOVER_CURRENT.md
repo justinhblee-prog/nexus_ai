@@ -1,3 +1,31 @@
+## Current authoritative handover — 2026-12-02 (read-only live audit)
+
+### Repository and exact verification
+- Canonical repository: `justinhblee-prog/nexus_ai`; candidate PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202` → `integration/nexus-parallel-stack-reconcile-20261202`.
+- Current PR head: `f19a844e0a5f3cffe875e7ec29926a2b44c67457` (documentation-only ledger reconciliation after application/test head `f4daa9f6f8e26b82608af88f01bc3c1ca1a1e1a7)). PR #33 and source PRs #29–#32 remain Draft/Open/Unmerged.
+- Exact application/test head `f4daa9f6f8e26b82608af88f01bc3c1ca1a1e1a7` passed all required workflows: NEXUS UI/runtime [46816306923](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306923), Shorts runtime [46816306888](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306888), isolated Supabase [46816306793](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306793), Graphify [46816306896](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306896). All jobs completed SUCCESS. The new docs-only head has no workflow run because path filters did not trigger one; do not claim the docs commit itself was re-tested.
+  
+### Live Supabase — read-only state
+- Project `ai_studio` (`lmdhgqfqvfyymfrovaty`) is ACTIVE_HEALTHY, PostgreSQL 17.11, Free plan.
+- Live migration ledger: **27 applied / 47 repository migrations; 20 pending**. Pending migrations cover OAuth PKCE cleanup; scheduled upload schema/worker; upload recovery and daily cap; platform variants and production batches; TikTok inbox budgets/consent/status/history; job retry/idempotency/revision; Studio settings; trend observations; atomic Studio job creation.
+- Live row counts: `public_trend_signals=0`, `public_trend_scans=0`; one YouTube connection, one destination channel, one Shorts job, four analytics snapshots. `public_trend_signal_observations`, `shorts_job_studio_settings`, and Studio settings RPC are absent. No live schema/data change was made.
+- Security findings: leaked-password protection disabled; two SECURITY DEFINER functions are executable by authenticated users but not anon. Read-only ACL query confirmed `anon=false`, `authenticated=true`; source review confirmed empty search_path and caller-specific `auth.uid()` checks. No ACL/Auth setting change was made.
+- Trend worker remains disabled by default. Code/CI success does not establish live ingestion or persistence.
+
+### Remaining acceptance gates
+- Owner-approved live migration window plus backup/rollback plan; no automatic migration application.
+- Live trend ingestion configuration/activation after schema approval.
+- Authenticated two-user hosted RLS E2E.
+- User-device Windows/Ollama batch generation and local MP4 artifact check.
+- Explicitly authorized private YouTube upload E2E; TikTok app/creator approval and provider E2E.
+- Fresh Preview for this candidate is blocked by the Vercel Free daily deployment cap. No paid upgrade.
+- Do not repeat prior Google OAuth consent unless the provider explicitly reports reauthorization is required.
+
+### Safety
+No live DB writes/migrations, worker activation, credential/ACL/Auth changes, provider upload/publication, paid upgrade, Production deployment, merge, main write, force-push, or history rewrite. Keep all PRs Draft/Open/Unmerged and publishing private with Human-in-the-Loop approval.
+
+---
+
 ## Current handover — 2026-12-02 (authoritative)
 
 ### Repository and review state
