@@ -371,7 +371,7 @@ class HostedProductionBatchJobReq(BaseModel):
 class HostedProductionBatchReq(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
     platform_ids: list[str] = Field(min_length=1, max_length=5)
-    total_target: int = Field(default=30, ge=30, le=1000)
+    total_target: int = Field(default=30, ge=30)
     minimum_per_platform: int = Field(default=5, ge=5, le=100)
     original_share: float | None = Field(default=None, gt=0, lt=1)
     jobs: list[HostedProductionBatchJobReq] = Field(min_length=1, max_length=100)
