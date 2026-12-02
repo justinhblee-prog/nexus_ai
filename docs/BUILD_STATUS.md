@@ -1,3 +1,13 @@
+## Parallel follow-up — 2026-12-02 — application HEAD `888d633e86150ebecac877fb41c197e9d99334d8`
+
+- Frontend: custom accent survives product-layout changes while each layout's default accent remains distinct.
+- Backend trend publishing: removed the 500-row inventory cap before stale cleanup; redact credential-bearing scan metadata before persistence; paginate all signal and observation reads in stable 1,000-row pages.
+- Regression coverage: 620 signal persistence; recursive scan metadata redaction; 1,001 signal + observation pagination; custom accent preservation.
+- Exact application HEAD CI all SUCCESS: UI/runtime [46867550625](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550625), Shorts runtime [46867550513](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550513) (**917 passed, 2 optional skips**), Graphify [46867550560](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550560), isolated Supabase [46867550670](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550670).
+- No live Supabase mutation, worker activation, external TTS provider call, OAuth/account change, upload/publication, paid upgrade, deployment, merge, main write or history rewrite.
+
+---
+
 ## Authoritative update — 2026-12-02 — PR #33 exact application/test head verified
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202` → `integration/nexus-parallel-stack-reconcile-20261202`.
