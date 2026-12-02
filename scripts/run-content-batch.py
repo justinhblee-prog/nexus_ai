@@ -89,7 +89,7 @@ def _strict_generate(topic, seen, attempts=3):
 def preflight_local_runtime():
     """Fail fast before a long batch if Ollama, model, or media QA tools are missing."""
     base_url = os.getenv("NEXUS_OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip().rstrip("/")
-    model = os.getenv("NEXUS_OLLAMA_MODEL", "qwen2.5:7b").strip()
+    model = os.getenv("NEXUS_OLLAMA_MODEL", "qwen2.5-coder:7b").strip()
     parsed = urlsplit(base_url)
     if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
         raise RuntimeError("NEXUS_OLLAMA_BASE_URL must point to local Ollama")
