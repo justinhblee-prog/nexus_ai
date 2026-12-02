@@ -80,6 +80,8 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             "source_url": "https://trends.example.test/ai",
             "source_score": 73,
             "source_score_label": "interest index",
+            "rank_scope": "same_region_and_source",
+            "source_status": "success",
             "growth_pct": None,
             "created_at": "2026-12-03T00:00:00Z",
         }]
@@ -93,6 +95,9 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(result["trends"][0]["source"], "Google Trends")
         self.assertEqual(result["trends"][0]["source_score"], 73)
         self.assertEqual(result["trends"][0]["source_rank"], 4)
+        self.assertEqual(result["trends"][0]["rank_scope"], "same_region_and_source")
+        self.assertEqual(result["trends"][0]["source_status"], "success")
+        self.assertEqual(result["trends"][0]["category"], "")
         self.assertIsNone(result["trends"][0]["velocity_pct"])
         self.assertIsNone(result["trends"][0]["reach_estimate"])
 
