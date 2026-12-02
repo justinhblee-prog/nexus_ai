@@ -1191,8 +1191,42 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             raise HTTPException(status_code=404, detail="Workspace not found")
         result = read_shared_trends(client, limit=100, period_type=period)
         stored_items = result.get("items") or []
-        if (not stored_items or all(item.get("stale") for item in stored_items)) and os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
-            return trend_radar.fetch_public_trend_snapshot(period_type=period)
+        fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        if not fallback_enabled:
+            return result
+
+        # Fill only markets with no fresh shared signals. A healthy market's
+        # persisted inventory is never replaced by an on-demand public snapshot.
+        market_summary = result.get("market_summary") or {}
+        fallback_regions = {
+            region for region in ("KR", "US", "JP", "GB")
+            if not any(
+                item.get("region") == region and not item.get("stale")
+                for item in stored_items
+            )
+        }
+        if not fallback_regions:
+            return result
+
+        snapshot = trend_radar.fetch_public_trend_snapshot(period_type=period)
+        fallback_items = [
+            {**item, "scope": "on_demand_public_feeds"}
+            for item in (snapshot.get("items") or [])
+            if item.get("region") in fallback_regions
+        ]
+        if not fallback_items:
+            return result
+
+        for item in stored_items:
+            item.setdefault("scope", "shared_public_signals")
+        result["items"] = (stored_items + fallback_items)[:100]
+        result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
+        result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
+        for region in fallback_regions:
+            if region in (snapshot.get("market_summary") or {}):
+                market_summary[region] = snapshot["market_summary"][region]
+        result["market_summary"] = market_summary
+        result["fallback_scan"] = snapshot.get("scan")
         return result
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
