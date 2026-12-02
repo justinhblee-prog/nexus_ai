@@ -1300,15 +1300,85 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
                 {**item, "scope": "on_demand_public_feeds"}
                 for item in ranked[:fallback_limits.get(region, 0)]
             )
-        if not fallback_items:
-            return result
-
         for item in stored_items:
             item.setdefault("scope", "shared_public_signals")
         stored_budget = max(0, 100 - len(fallback_items))
-        result["items"] = stored_items[:stored_budget] + fallback_items
+        combined_items = stored_items[:stored_budget] + fallback_items
+        result["items"] = combined_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
+
+        # Keep the dashboard's headline aggregates in sync with the merged
+        # country inventory. Previously the cards could show zero/stale global
+        # totals while the trend list below contained live fallback rows.
+        topic_regions = {}
+        category_buckets = {}
+        for item in combined_items:
+            region = str(item.get("region") or "").upper()
+            topic = " ".join(str(item.get("topic") or "").casefold().split())
+            if topic and region != "GLOBAL":
+                bucket = topic_regions.setdefault(topic, {
+                    "topic": item.get("topic") or "",
+                    "regions": set(),
+                    "sources": set(),
+                })
+                bucket["regions"].add(region)
+                if item.get("source_name"):
+                    bucket["sources"].add(item["source_name"])
+            category = str(item.get("matched_channel") or "Unclassified")
+            category_bucket = category_buckets.setdefault(category, {
+                "regions": set(), "sources": set(), "signal_count": 0,
+            })
+            category_bucket["signal_count"] += 1
+            if region:
+                category_bucket["regions"].add(region)
+            if item.get("source_name"):
+                category_bucket["sources"].add(item["source_name"])
+
+        cross_market_topics = [
+            {
+                "topic": bucket["topic"],
+                "regions": sorted(bucket["regions"]),
+                "market_count": len(bucket["regions"]),
+                "source_count": len(bucket["sources"]),
+            }
+            for bucket in topic_regions.values()
+            if len(bucket["regions"]) >= 2
+        ]
+        cross_market_topics.sort(
+            key=lambda row: (-row["market_count"], -row["source_count"], row["topic"].casefold())
+        )
+        result["cross_market_topics"] = cross_market_topics[:20]
+        result["category_summary"] = [
+            {
+                "category": category,
+                "signal_count": bucket["signal_count"],
+                "market_count": len(bucket["regions"]),
+                "source_count": len(bucket["sources"]),
+                "regions": sorted(bucket["regions"]),
+            }
+            for category, bucket in sorted(
+                category_buckets.items(),
+                key=lambda pair: (-pair[1]["signal_count"], -len(pair[1]["regions"]), pair[0].casefold()),
+            )
+        ]
+        observed_regions = sorted(
+            region for region, market in market_summary.items()
+            if int((market or {}).get("signal_count") or 0) > 0
+        )
+        configured_count = len(configured_regions)
+        result["global_summary"] = {
+            **(result.get("global_summary") or {}),
+            "configured_market_count": configured_count,
+            "configured_region_codes": configured_regions,
+            "observed_market_count": len(observed_regions),
+            "observed_region_codes": observed_regions,
+            "coverage_pct": round(len(observed_regions) / configured_count * 100, 1) if configured_count else 0,
+            "observed_signal_count": len(combined_items),
+            "observed_source_count": len({item.get("source_name") for item in combined_items if item.get("source_name")}),
+            "cross_market_topic_count": len(cross_market_topics),
+            "coverage_status": "partial" if len(observed_regions) < configured_count else "configured_markets_observed",
+        }
         return result
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
