@@ -11,6 +11,7 @@ from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 
 logger = logging.getLogger("nexus.hosted_trend_worker")
 BATCH_SIZE = 50
+OBSERVATION_REGIONS = frozenset({"KR", "US", "JP", "GB"})
 
 
 def _chunks(items, size=BATCH_SIZE):
@@ -92,7 +93,9 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "observed_at": observed_at or item.get("created_at"),
         }
         for item in payload
-        if item["source_name"] in successful_sources and (observed_at or item.get("created_at"))
+        if item["source_name"] in successful_sources
+        and item["region"] in OBSERVATION_REGIONS
+        and (observed_at or item.get("created_at"))
     ]
     for batch in _chunks(observation_payload):
         admin.insert_public_trend_observations(batch)
