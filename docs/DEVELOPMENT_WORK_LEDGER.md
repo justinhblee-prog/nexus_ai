@@ -1191,3 +1191,9 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Regression tests added: `test_reader_preserves_same_topic_from_distinct_sources_in_one_market` and `test_trend_fallback_uses_full_market_summary_not_visible_page`.
 - Code commits: `08a9c23` (API fallback), `74c03b3` (source-local dedupe). Test commits: `7fc24e1`, `6fc384f`, `9e83dd3`. Current candidate head at ledger update: `9e83dd39f9fec05a2da92871a6755200c155b39c`.
 - Required next evidence: exact-head NEXUS UI/runtime and Shorts runtime CI; do not mark verified before both complete.
+
+### Freshness evidence refinement
+
+- Added `fresh_signal_count` to each market aggregate. Only rows whose source is explicitly marked `success` count as fresh; unknown health is not assumed healthy.
+- API fallback selection now uses the full market summary's confirmed fresh count, with a compatibility fallback for older summary shapes.
+- Added assertions for successful and failed source health. Exact-head CI is still required; the GitHub workflow lookup has not returned a run for the current head yet, so these changes remain **IMPLEMENTED_UNVERIFIED**.
