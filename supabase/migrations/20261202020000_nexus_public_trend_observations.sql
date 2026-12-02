@@ -2,7 +2,7 @@
 CREATE TABLE IF NOT EXISTS public.public_trend_signal_observations (
   observation_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   period_type text NOT NULL CHECK (period_type IN ('daily', 'weekly')),
-  region text NOT NULL CHECK (region IN ('KR', 'US', 'JP', 'GB')),
+  region text NOT NULL CHECK (region IN ('KR', 'US', 'JP', 'GB', 'CA', 'AU', 'DE', 'FR', 'ES', 'IT', 'BR', 'MX', 'IN', 'ID', 'SG', 'MY', 'TH', 'PH', 'VN', 'TR', 'NL', 'SE', 'NO', 'DK', 'FI', 'PL', 'CH', 'AT', 'BE', 'AR', 'CL', 'CO', 'ZA', 'NG', 'EG', 'AE', 'SA', 'NZ', 'IE', 'PT', 'IL', 'HK', 'TW', 'PK', 'BD', 'KE')),
   topic text NOT NULL CHECK (length(topic) BETWEEN 1 AND 500),
   source_name text NOT NULL CHECK (length(source_name) BETWEEN 1 AND 120),
   source_url text,
