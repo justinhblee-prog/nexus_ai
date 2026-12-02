@@ -285,6 +285,14 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("pendingProductionRequest?'부분 실패 요청 재개'", self.html)
         self.assertIn("pendingProductionRequest.workspaceId!==active.workspace_id", self.html)
 
+    def test_partial_production_request_survives_browser_reload(self):
+        self.assertIn("const pendingProductionStorageKey=()", self.html)
+        self.assertIn("function loadPendingProductionRequest()", self.html)
+        self.assertIn("function savePendingProductionRequest(value)", self.html)
+        self.assertIn("localStorage.setItem(pendingProductionStorageKey(),JSON.stringify(value))", self.html)
+        self.assertIn("pendingProductionRequest=pendingProductionRequest||loadPendingProductionRequest()", self.html)
+        self.assertIn("savePendingProductionRequest(null)", self.html)
+
     def test_legacy_manual_appearance_overrides_are_hidden(self):
         self.assertIn(".appearance-customization{display:none!important}", self.html)
         self.assertIn("디자인 레이아웃 · 4가지 테마", self.html)
