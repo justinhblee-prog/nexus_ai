@@ -525,6 +525,79 @@ body{ text-rendering:optimizeLegibility; }
 @media(max-width:620px){#trends .trend .item-main{width:100%;min-width:0}}
 @media(max-width:620px){#trends .trend .toolbar{display:flex;width:100%;min-width:0;flex-wrap:wrap}}
 .appearance-customization{display:none!important;}
+
+/* Layout-only enforcement: keep the approved Editorial Dark Intelligence content system identical in A/B/C/D. */
+:root[data-layout]{
+  color-scheme:dark;
+  --bg:#050811;--panel:#0b101d;--inset:#060a14;--line:#202a3d;
+  --muted:#91a0b8;--text:#f4f7fb;--accent:#4d8dff;
+  --green:#39d6a0;--amber:#f4c16b;--rose:#fb8295;--radius:16px;
+}
+:root[data-layout] body{background:radial-gradient(ellipse at 18% -10%,#142448 0,transparent 42%),var(--bg);color:var(--text)}
+:root[data-layout] .main{max-width:1680px;padding:26px clamp(16px,3vw,46px) 60px;grid-column:auto;grid-row:auto}
+:root[data-layout] .card{background:linear-gradient(145deg,var(--panel),#090f1b);border:1px solid var(--line);border-radius:var(--radius);box-shadow:none}
+:root[data-layout] .metric{background:linear-gradient(145deg,var(--panel),#090f1b);border:1px solid var(--line);border-top:1px solid var(--line);border-radius:var(--radius);padding:17px}
+:root[data-layout] .item,:root[data-layout] .setting{background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:11px;color:var(--text)}
+:root[data-layout] .view-head{background:transparent;border:0;border-radius:0;padding:0}
+:root[data-layout] .top{position:static;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;color:var(--text);padding:0 0 18px;margin:0 0 23px}
+:root[data-layout] .top .subline,:root[data-layout] .top .user{color:var(--muted)}
+:root[data-layout] .metric strong{font-family:inherit;font-size:31px;color:var(--text)}
+:root[data-layout] .bar i{background:var(--accent)}
+:root[data-layout] .section{margin-top:14px}
+:root[data-layout] .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+:root[data-layout] .two{grid-template-columns:1.25fr .75fr}
+:root[data-layout] .three{grid-template-columns:repeat(3,minmax(0,1fr))}
+:root[data-layout] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+:root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}
+:root[data-layout] #view-dashboard>.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+:root[data-layout] #view-dashboard>.two:not(#dashboard-main){grid-template-columns:1.25fr .75fr}
+:root[data-layout] #view-operations .two,:root[data-layout] #view-publishing .two{grid-template-columns:1.25fr .75fr}
+:root[data-layout] #view-studio>.card:first-of-type{padding:17px;border:1px solid var(--line);box-shadow:none}
+:root[data-layout] #view-studio .form{display:flex;grid-template-columns:none}
+:root[data-layout] #view-review .card{border-left:1px solid var(--line)}
+:root[data-layout] .nav button{font-family:inherit;font-size:12px;font-weight:600;border-radius:10px;padding:11px 12px}
+:root[data-layout] .nav button.active{background:#14213a;border-color:#29456e;color:#fff}
+:root[data-layout] .nav .nav-icon{color:var(--accent)}
+:root[data-layout="intelligence"] .app{grid-template-columns:244px minmax(0,1fr)}
+:root[data-layout="intelligence"] .sidebar{grid-column:1;grid-row:1;position:sticky;top:0;height:100vh;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:23px 15px;gap:24px;background:#080d18;border-right:1px solid var(--line);border-bottom:0}
+:root[data-layout="intelligence"] .nav{display:grid;grid-template-columns:1fr;width:100%;gap:6px}
+:root[data-layout="intelligence"] .main{grid-column:2;grid-row:1}
+:root[data-layout="creator"] .app{grid-template-columns:1fr}
+:root[data-layout="creator"] .sidebar{grid-column:1;grid-row:1;position:sticky;top:0;height:auto;min-height:74px;flex-direction:row;align-items:center;justify-content:space-between;padding:12px clamp(14px,3vw,42px);gap:20px;background:#080d18;border:0;border-bottom:1px solid var(--line)}
+:root[data-layout="creator"] .nav{display:flex;flex:1;justify-content:center;gap:5px;overflow-x:auto}
+:root[data-layout="creator"] .nav button{width:auto;white-space:nowrap}
+:root[data-layout="creator"] .main{grid-column:1;grid-row:2}
+:root[data-layout="global"] .app{grid-template-columns:76px minmax(0,1fr)}
+:root[data-layout="global"] .sidebar{grid-column:1;grid-row:1;position:sticky;top:0;height:100vh;flex-direction:column;align-items:center;justify-content:flex-start;padding:20px 8px;gap:20px;background:#080d18;border-right:1px solid var(--line);border-bottom:0}
+:root[data-layout="global"] .brand{font-size:0;padding:4px}
+:root[data-layout="global"] .brand:before{content:"N";font-size:24px;color:var(--accent);font-weight:900}
+:root[data-layout="global"] .brand small{display:none}
+:root[data-layout="global"] .nav{display:flex;flex-direction:column;align-items:center;width:100%;gap:9px}
+:root[data-layout="global"] .nav button{display:grid;place-items:center;width:48px;height:48px;padding:8px;font-size:0;text-align:center}
+:root[data-layout="global"] .nav .nav-icon{width:auto;margin:0;font-size:19px}
+:root[data-layout="global"] .main{grid-column:2;grid-row:1}
+:root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 244px}
+:root[data-layout="operations"] .sidebar{grid-column:2;grid-row:1;position:sticky;right:0;top:0;height:100vh;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:23px 15px;gap:24px;background:#080d18;border:0;border-left:1px solid var(--line)}
+:root[data-layout="operations"] .nav{display:grid;grid-template-columns:1fr;width:100%;gap:6px}
+:root[data-layout="operations"] .main{grid-column:1;grid-row:1}
+@media(max-width:980px){
+  :root[data-layout] .app{grid-template-columns:1fr}
+  :root[data-layout] .sidebar{grid-column:1;grid-row:1;position:sticky;top:0;height:auto;min-height:0;flex-direction:row;align-items:center;justify-content:space-between;overflow-x:auto;padding:10px 12px;gap:8px;border:0;border-bottom:1px solid var(--line)}
+  :root[data-layout] .nav{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;overflow-x:auto;gap:4px;width:auto}
+  :root[data-layout] .nav button{width:auto;flex:0 0 auto;white-space:nowrap}
+  :root[data-layout] .main{grid-column:1;grid-row:2;padding:20px 15px 40px}
+  :root[data-layout] .two,:root[data-layout] #dashboard-main,:root[data-layout] #view-dashboard>.two:not(#dashboard-main){grid-template-columns:1fr}
+  :root[data-layout] .three{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-layout="global"] .nav button{width:44px;flex:0 0 44px;font-size:0}
+}
+@media(max-width:620px){
+  :root[data-layout] .grid,:root[data-layout] .three,:root[data-layout] .split,:root[data-layout] .settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-layout] .two,:root[data-layout] #dashboard-main{grid-template-columns:1fr}
+}
+@media(max-width:390px){
+  :root[data-layout] .grid,:root[data-layout] .three,:root[data-layout] .split,:root[data-layout] .settings-grid{grid-template-columns:1fr}
+}
+
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
@@ -561,7 +634,7 @@ try{
  const themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'};
  const themeNameFromStored=value=>({spotify:'spotify',pinterest:'pinterest',runwayml:'runwayml',apple:'apple',navy:'spotify',light:'pinterest',black:'runwayml',charcoal:'apple'})[value]||'spotify';
  const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'};
- const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'};
+ const defaultSettings={layout:'intelligence',theme:'nexus',accent:'#4d8dff',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'};
  const readLegacySettings=()=>({layout:localStorage.getItem('nexus-layout')||defaultSettings.layout,theme:themeNameFromStored(localStorage.getItem('nexus-theme')||'navy'),accent:localStorage.getItem('nexus-accent')||defaultSettings.accent,card:localStorage.getItem('nexus-card')||defaultSettings.card,density:localStorage.getItem('nexus-density')||defaultSettings.density,font:localStorage.getItem('nexus-font')||defaultSettings.font,chart:localStorage.getItem('nexus-chart')||defaultSettings.chart});
  let settings={...defaultSettings,...readLegacySettings()},settingsStorageMode='local';
  let active=workspaces[0],data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null},layout=settings.layout,samplePreview=false,pendingCreateRequestKey=null,pendingCreateFingerprint=null,loadRequestId=0,workspaceSettingsRequestId=0,socialAccountsRequestId=0,analyticsRefreshRequestId=0,tiktokInboxRequestId=0,settingsSaveRequestId=0,lastSuccessfulLoadAt=null;
