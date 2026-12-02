@@ -51,6 +51,7 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "category": _text(row.get("category"), 80),
         "language": _text(row.get("language"), 16),
         "source": _text(row.get("source") or row.get("source_name"), 80),
+        "scope": _text(row.get("scope"), 64) or "shared_public_signals",
         "source_url": source_url,
         "reach_estimate": _number(next((row[key] for key in ("reach_estimate", "views", "volume") if row.get(key) is not None), None)),
         "source_score": _number(row.get("source_score")),
