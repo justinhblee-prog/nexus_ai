@@ -2067,7 +2067,9 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             raise HTTPException(status_code=403, detail="수동 주제는 관리자 승인 또는 전결 권한이 필요합니다. Discovery에서 승인된 트렌드를 선택하세요.")
         if trend_context_for_scope:
             approval_id = str(trend_context_for_scope.get("trend_approval_id") or "")
-            if not re.fullmatch(r"[0-9a-fA-F-]{36}", approval_id):
+            try:
+                approval_id = str(UUID(approval_id))
+            except (ValueError, AttributeError):
                 raise HTTPException(status_code=403, detail="선택한 트렌드는 먼저 1차 승인을 받아야 제작할 수 있습니다.")
             approved_trends = client.select("workspace_trend_approvals", {
                 "select": "approval_id,topic,region,category,source_name,status",
