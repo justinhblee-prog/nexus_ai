@@ -41,6 +41,7 @@ from platform_delivery_state import advance_delivery_session, new_delivery_sessi
 from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from hosted_trend_store import read_shared_trends
+from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
@@ -1171,19 +1172,6 @@ def hosted_workspace_overview(workspace_id: str, request: Request):
         }
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
-
-
-def _trend_fallback_region_limits(regions, total_limit=100, per_market_limit=25):
-    """Allocate a bounded response budget fairly across missing configured markets."""
-    ordered = sorted({str(region).upper() for region in regions if region})
-    if not ordered or total_limit <= 0 or per_market_limit <= 0:
-        return {}
-    base = min(per_market_limit, total_limit // len(ordered))
-    extra = 0 if base >= per_market_limit else total_limit - base * len(ordered)
-    return {
-        region: base + (1 if index < extra else 0)
-        for index, region in enumerate(ordered)
-    }
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
