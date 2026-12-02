@@ -241,6 +241,67 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             observation_rows = admin.insert_public_trend_observations.call_args.args[0]
             self.assertEqual([item["region"] for item in observation_rows], ["KR", "CA", "KE"])
 
+    def test_persist_period_does_not_truncate_successful_scan_before_stale_cleanup(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            rows = [
+                ("daily", "KR", index + 1, f"Topic {index}", f"Feed {index:03d}",
+                 f"https://example.test/{index}", index, "source points", None, None,
+                 "source rank", "2026-12-02T00:00:00")
+                for index in range(620)
+            ]
+            conn.executemany(
+                "INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                rows,
+            )
+            source_summary = {
+                f"Feed {index:03d}": {"status": "success"}
+                for index in range(620)
+            }
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-12-02T00:00:00",
+                 "2026-12-02T00:01:00", 620, 620, 0,
+                 json.dumps(source_summary)),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin, "daily", str(path)), 620)
+            signal_rows = [
+                row
+                for call in admin.upsert_public_trend_signals.call_args_list
+                for row in call.args[0]
+            ]
+            observation_rows = [
+                row
+                for call in admin.insert_public_trend_observations.call_args_list
+                for row in call.args[0]
+            ]
+            self.assertEqual(len(signal_rows), 620)
+            self.assertEqual(len(observation_rows), 620)
+            self.assertEqual({row["source_name"] for row in signal_rows}, set(source_summary))
+            self.assertEqual(len(admin.delete_stale_public_trend_signals.call_args_list), 620)
+
     def test_persist_period_upserts_source_rows_and_scan_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "radar.db"
