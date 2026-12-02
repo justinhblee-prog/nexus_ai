@@ -1001,14 +1001,35 @@ async function loadGlobalIntelligence(){
       body:JSON.stringify({
        topic:trend.topic,
        region:trend.country_code||'GLOBAL',
-       category:trend.category||'other',
+       category:trend.category||'',
        source_name:trend.source||'',
        source_url:trend.source_url||''
       })
      });
-     say(result.approval?.status==='approved'?'트렌드가 정책에 따라 승인되었습니다.':'트렌드 1차 승인 요청을 등록했습니다.');
-     await loadApprovalGovernance();
-     await load();
+     const approval=result.approval||{};
+     if(approval.status==='approved'){
+      $('topic').value=trend.topic;
+      $('studio-title').value=trend.topic;
+      selectedTrendContext={
+       trend_approval_id:approval.approval_id,
+       region:approval.region||trend.country_code||'GLOBAL',
+       category:approval.category||'',
+       source_name:approval.source_name||trend.source||'',
+       source_url:approval.source_url||trend.source_url||null,
+       source_score:trend.source_score??null,
+       source_score_label:trend.source_score_label||null,
+       source_rank:trend.source_rank??null,
+       observed_at:trend.observed_at||null
+      };
+      renderStudioTrendContext();
+      go('studio');
+      $('studio-script').focus();
+      say('1차 승인된 글로벌 트렌드를 AI Content Studio 제작 브리프에 연결했습니다. 채널과 제작 내용을 확인한 뒤 시작하세요.');
+     }else{
+      say('트렌드 1차 승인 요청을 등록했습니다. Operations에서 별도 승인 후 이 항목을 다시 선택하면 Studio로 전달됩니다.');
+      await loadApprovalGovernance();
+      await load();
+     }
     }catch(error){say('트렌드 승인 요청 실패: '+error.message,true)}
    }
   });
