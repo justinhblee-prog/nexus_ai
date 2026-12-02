@@ -1190,6 +1190,28 @@ def _hosted_worker_enabled(variable: str) -> bool:
     return os.getenv(variable, "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/approval-events")
+def hosted_approval_events(workspace_id: str, request: Request, limit: int = 50):
+    """Return immutable approval and rejection history for workspace members."""
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        events = client.select("workspace_approval_events", {
+            "select": "event_id,workspace_id,job_id,actor_user_id,decision,stage,details,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.desc",
+            "limit": str(limit),
+        }) or []
+        return {"items": events, "count": len(events)}
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="승인 이력 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/approval-policy")
 def hosted_approval_policy_get(workspace_id: str, request: Request):
     """Return workspace approval policy and active delegation records."""
