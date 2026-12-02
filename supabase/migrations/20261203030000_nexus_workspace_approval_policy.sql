@@ -43,7 +43,7 @@ CREATE INDEX IF NOT EXISTS idx_workspace_approval_delegations_active
 
 ALTER TABLE public.workspace_approval_policies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workspace_approval_delegations ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.workspace_approval_policies, public.workspace_approval_delegations FROM PUBLIC, anon;
+REVOKE ALL ON public.workspace_approval_policies, public.workspace_approval_delegations FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.workspace_approval_policies TO authenticated;
 GRANT SELECT, INSERT ON public.workspace_approval_delegations TO authenticated;
 
@@ -67,7 +67,7 @@ BEGIN
   );
 END;
 $function$;
-REVOKE ALL ON FUNCTION private.is_workspace_member(text,uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.is_workspace_member(text,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.is_workspace_member(text,uuid) TO authenticated;
 
 DROP POLICY IF EXISTS workspace_approval_policy_member_read ON public.workspace_approval_policies;
