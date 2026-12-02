@@ -347,6 +347,14 @@ body{ text-rendering:optimizeLegibility; }
 .studio-audio-status{font-size:10px;color:var(--muted);min-height:16px}
 @media(max-width:520px){.studio-stage{grid-template-columns:1fr 1fr;gap:10px}.studio-stage-phone{max-height:290px}.studio-stage-phone h4{font-size:14px}.studio-stage-caption{font-size:11px}.studio-stage-meta{font-size:10px}}
 @media(max-width:760px){.market-hero,.studio-editor{grid-template-columns:1fr}.market-countries{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Keep Discovery trend cards readable on narrow screens: prevent the action toolbar's intrinsic width from collapsing the text column. */
+@media(max-width:680px){
+ #trends .trend{grid-template-columns:minmax(0,1fr);width:100%;min-width:0}
+ #trends .trend .item-main{width:100%;min-width:0}
+ #trends .trend .toolbar{display:flex;width:100%;min-width:0;flex-wrap:wrap;justify-content:flex-start;gap:6px}
+ #trends .trend .toolbar .btn{max-width:100%;white-space:normal}
+}
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
