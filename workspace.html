@@ -639,6 +639,9 @@ body{ text-rendering:optimizeLegibility; }
   .widget-order-controls{display:flex;gap:4px}
   .widget-order-controls button{min-width:30px;height:28px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);cursor:pointer}
   .widget-order-controls button:disabled{opacity:.3;cursor:not-allowed}
+  .production-volume-field{display:flex;flex-direction:column;gap:6px;min-width:150px;color:var(--muted);font-size:12px}
+  .production-volume-field input{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text);padding:9px 12px}
+  .production-progress{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px}
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
@@ -711,6 +714,7 @@ try{
  <div class="view-head"><div><h2>Daily Hybrid Production Plan</h2><p>물량 계획을 계산하거나 로컬 Ollama로 원본 주제·대본을 자동 생성해 배치 큐에 등록합니다. 게시 전 최종 승인은 유지됩니다.</p></div><span class="pill">PLAN ONLY · AUTO QUEUE</span></div>
  <form class="form" id="production-plan-form">
   <input id="production-platforms" aria-label="대상 플랫폼 ID" placeholder="플랫폼 ID 예: youtube,tiktok" autocomplete="off">
+  <label class="production-volume-field" for="production-total-target">총 플랫폼 산출 목표<input id="production-total-target" type="number" min="30" step="1" value="30" inputmode="numeric"></label>
   <input id="production-share" aria-label="독창 콘텐츠 비율(선택)" type="number" min="1" max="99" placeholder="자동" style="max-width:130px" title="비우면 대상 플랫폼 수에 따라 자동 계산; 입력 시 비율을 지정">
   <button class="btn primary" type="submit" id="production-plan-submit">물량 계산</button>
   <button class="btn" type="button" id="production-auto-submit">로컬 AI 자동 배치 생성</button>
@@ -1034,7 +1038,7 @@ $('production-plan-form').onsubmit=async e=>{
  if(!platformIds.length){say('대상 플랫폼 ID를 입력하세요.',true);return}
  const button=$('production-plan-submit'),result=$('production-plan-result');button.disabled=true;button.textContent='계산 중…';
  try{
-  const plan=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/production-plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({platform_ids:platformIds,total_target:30,minimum_per_platform:5,original_share:share})});
+  const plan=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/production-plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({platform_ids:platformIds,total_target:Math.max(30,Math.floor(Number($('production-total-target').value)||30)),minimum_per_platform:5,original_share:share})});
   result.innerHTML='<div class="grid">'+
    '<div class="item"><div class="item-main"><div class="meta">일일 제작 목표</div><b>'+esc(plan.daily_target)+'개</b></div></div>'+
    '<div class="item"><div class="item-main"><div class="meta">독창 콘텐츠</div><b>'+esc(plan.original_content_count)+'개</b></div></div>'+
@@ -1058,7 +1062,7 @@ $('production-auto-submit').onclick=async()=>{
    method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({
     idempotency_key:'nexus-auto-'+active.workspace_id+'-'+Date.now(),
-    platform_ids:platformIds,total_target:30,minimum_per_platform:5,original_share:share
+    platform_ids:platformIds,total_target:Math.max(30,Math.floor(Number($('production-total-target').value)||30)),minimum_per_platform:5,original_share:share
    })
   });
   const batch=payload.batch||{},generation=payload.generation||{};
@@ -1066,17 +1070,31 @@ $('production-auto-submit').onclick=async()=>{
   const outputCount=Number(batch.variant_count||0);
   const adaptationCount=Math.max(0,outputCount-masterCount);
   const sourceLabel={public_trend_signals:'공개 트렌드',saved_topic_queue:'저장 주제 큐',curated_evergreen_fallback:'상시 주제 기반',existing_batch:'기존 배치 재사용'}[generation.source]||'로컬 생성';
+  const requestKey='nexus-auto-'+active.workspace_id+'-'+Date.now();
   result.innerHTML='<div class="grid">'+
-   '<div class="item"><div class="item-main"><div class="meta">원본 마스터 예정</div><b>'+esc(masterCount)+'개</b></div></div>'+
-   '<div class="item"><div class="item-main"><div class="meta">재편집 변형 예정</div><b>'+esc(adaptationCount)+'개</b></div></div>'+
-   '<div class="item"><div class="item-main"><div class="meta">총 플랫폼 산출물 예정</div><b>'+esc(outputCount)+'개</b></div></div>'+
-   '<div class="item"><div class="item-main"><div class="meta">생성 엔진</div><b>Local Ollama</b></div></div></div>'+
-   '<div class="notice">상태: '+esc(payload.execution_status||batch.status||'queued_for_render')+' · 주제 출처: '+esc(sourceLabel)+' · 게시: 최종 사용자 승인 필요 · 배치 ID: '+esc(batch.batch_id||'—')+'</div>';
+   '<div class="item"><div class="item-main"><div class="meta">원본 마스터</div><b>'+esc(masterCount)+'개</b></div></div>'+
+   '<div class="item"><div class="item-main"><div class="meta">재편집 변형</div><b>'+esc(adaptationCount)+'개</b></div></div>'+
+   '<div class="item"><div class="item-main"><div class="meta">총 플랫폼 산출물</div><b>'+esc(outputCount)+'개</b></div></div>'+
+   '<div class="item"><div class="item-main"><div class="meta">분할 배치</div><b>'+esc(batch.chunk_count||1)+'개</b></div></div></div>'+
+   '<div class="notice">상태: '+esc(payload.execution_status||batch.status||'queued_for_render')+' · 주제 출처: '+esc(sourceLabel)+' · 게시: 최종 사용자 승인 필요</div>'+
+   '<div class="production-progress" id="production-progress" data-request-key="'+esc(requestKey)+'"><button class="btn" type="button" data-production-progress-refresh>분할 배치 진행 상황 새로고침</button><span class="muted">작업 상태를 서버에서 조회합니다.</span></div>';
   say('로컬 Ollama가 원본 대본을 생성하고 하이브리드 제작 배치를 큐에 등록했습니다. 게시하지 않았습니다.');
   await load();
  }catch(error){say('자동 배치 생성 실패: '+error.message,true)}
  finally{button.disabled=false;button.textContent='로컬 AI 자동 배치 생성'}
 };
+
+$('production-plan-result').addEventListener('click',async event=>{
+ const button=event.target.closest('[data-production-progress-refresh]');if(!button)return;
+ const host=$('production-progress'),requestKey=host?.dataset.requestKey;if(!requestKey)return;
+ button.disabled=true;button.textContent='진행 상황 조회 중…';
+ try{
+  const state=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/production-batches/requests/'+encodeURIComponent(requestKey));
+  const p=state.progress||{};
+  host.querySelector('.muted').textContent='상태: '+(state.status||'unknown')+' · 청크 '+p.chunks_total+'개 · 대기 '+p.chunks_queued+'개 · 렌더 중 '+p.chunks_rendering+'개 · 검수 대기 '+p.chunks_review_pending+'개 · 실패 '+p.chunks_failed+'개 · 원본 '+p.jobs_total+'개 · 산출물 '+p.variants_total+'개';
+ }catch(error){host.querySelector('.muted').textContent='진행 상황 조회 실패: '+(error.message||'요청 오류')}
+ finally{button.disabled=false;button.textContent='진행 상황 새로고침'}
+});
 function renderStudioCanvas(){const title=$('studio-title')?.value.trim()||$('topic')?.value.trim()||'NEXUS STUDIO PRO';const raw=$('studio-script')?.value||'';const lines=raw.split(/\n+/).map(x=>x.trim()).filter(x=>x&&!/^(hook|body|payoff|opening|intro|outro)[:：]?$/i.test(x));const first=(lines[0]||'대본 첫 문장이 자막으로 표시됩니다.').slice(0,120);const scene=($('studio-scenes')?.value||'').split(/\n+/).map(x=>x.trim()).filter(Boolean)[0]||'SCENE 01 · STORYBOARD';const labels={nexus:'NEXUS 기본',minimal:'Minimal · 미니멀',high_contrast:'High Contrast · 고대비'};$('studio-preview-title').textContent=title;$('studio-preview-caption').textContent=first;$('studio-preview-scene').textContent=scene;$('studio-preview-caption-style').textContent=labels[$('studio-caption').value]||'NEXUS 기본'}
 $('studio-scenes').oninput=()=>{renderSceneTimeline();renderStudioCanvas()};renderSceneTimeline();renderStudioCanvas();['studio-title','studio-script','topic'].forEach(id=>$(id).addEventListener('input',renderStudioCanvas));$('studio-caption').onchange=renderStudioCanvas;
 $('voice-preview-generate').onclick=async()=>{const button=$('voice-preview-generate'),status=$('voice-preview-status'),player=$('voice-preview-audio');if(!$('external-tts-consent').checked){status.textContent='외부 TTS로 텍스트가 전송되는 것에 동의한 경우에만 미리듣기를 요청할 수 있습니다.';return}let text=$('voice-preview-text').value.trim();if(!text)text=($('studio-script').value||$('topic').value||'NEXUS STUDIO PRO 음성 샘플입니다.').trim().slice(0,500);if(!text){status.textContent='미리 들을 문장을 입력하세요.';return}button.disabled=true;button.textContent='음성 샘플 생성 중…';status.textContent='동의한 텍스트를 외부 TTS 서비스로 전송해 샘플을 생성하고 있습니다.';try{const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/voice-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,voice_profile:$('studio-voice').value,voice_rate:Number($('studio-voice-rate').value),voice_pitch:Number($('studio-voice-pitch').value),external_tts_consent:true})});player.src='data:'+result.content_type+';base64,'+result.audio_base64;player.hidden=false;status.textContent='음성 샘플 생성 완료 · 실제 렌더 전 미리듣기';try{await player.play()}catch(_){status.textContent+=' · 재생 버튼을 눌러 들으세요.'}}catch(error){status.textContent='음성 샘플 생성 실패: '+error.message;say(error.message,true)}finally{button.disabled=false;button.textContent='선택한 음성으로 샘플 듣기'}};
