@@ -2081,7 +2081,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             except (ValueError, AttributeError):
                 raise HTTPException(status_code=403, detail="선택한 트렌드는 먼저 1차 승인을 받아야 제작할 수 있습니다.")
             approved_trends = client.select("workspace_trend_approvals", {
-                "select": "approval_id,topic,region,category,source_name,status",
+                "select": "approval_id,topic,region,category,source_name,source_url,status",
                 "workspace_id": f"eq.{workspace_id}",
                 "approval_id": f"eq.{approval_id}",
                 "status": "eq.approved",
@@ -2098,6 +2098,8 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 카테고리 정보가 일치하지 않습니다.")
             if str(approved_trend.get("source_name") or "").casefold() != str(trend_context_for_scope.get("source_name") or "").casefold():
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 출처 정보가 일치하지 않습니다.")
+            if str(approved_trend.get("source_url") or "") != str(trend_context_for_scope.get("source_url") or ""):
+                raise HTTPException(status_code=403, detail="승인된 트렌드의 원본 URL이 일치하지 않습니다.")
         if req.platform_ids is not None:
             if len(set(req.platform_ids)) != len(req.platform_ids):
                 raise HTTPException(status_code=422, detail="platform_ids must be unique")
