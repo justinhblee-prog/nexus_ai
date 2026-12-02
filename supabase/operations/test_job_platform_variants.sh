@@ -465,4 +465,123 @@ if "${psql_base[@]}" --command "
   exit 1
 fi
 
-echo "Platform variant and production batch RPCs: atomic creation, idempotent replay, rollback, tenant isolation, and failed-variant retry passed."
+
+# Verify rejected-job revisions are isolated from ordinary idempotent job creation.
+collision_key="revision-collision-key-20261202"
+normal_collision_job_id="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job(
+    '$workspace_a', '$collision_key', '$youtube_channel',
+    'Revision collision topic', 'Revision title', 'Revision script',
+    ARRAY['youtube']::text[], '{}'::jsonb
+  )->>'job_id';
+  COMMIT;
+")"
+test -n "$normal_collision_job_id"
+
+rejected_parent_job_id="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job(
+    '$workspace_a', 'revision-parent-job-key-0001', '$youtube_channel',
+    'Rejected revision parent', 'Parent title', 'Parent script',
+    ARRAY['youtube']::text[], '{}'::jsonb
+  )->>'job_id';
+  COMMIT;
+")"
+test -n "$rejected_parent_job_id"
+"${psql_base[@]}" --command "
+  INSERT INTO public.shorts_assets (
+    workspace_id, created_by, asset_kind, storage_key, media_type, size_bytes, checksum_sha256
+  )
+  SELECT workspace_id, '$user_a', 'rendered_video',
+         workspace_id || '/' || job_id || '/revision-parent-' || platform_id || '.mp4',
+         'video/mp4', 2048, repeat('b', 64)
+    FROM public.shorts_job_platform_variants
+   WHERE workspace_id='$workspace_a' AND job_id='$rejected_parent_job_id';
+  UPDATE public.shorts_job_platform_variants AS variant
+     SET status='review_pending',
+         asset_id=asset.asset_id,
+         storage_key=asset.storage_key
+    FROM public.shorts_assets AS asset
+   WHERE variant.workspace_id='$workspace_a'
+     AND variant.job_id='$rejected_parent_job_id'
+     AND asset.workspace_id=variant.workspace_id
+     AND asset.storage_key=variant.workspace_id || '/' || variant.job_id || '/revision-parent-' || variant.platform_id || '.mp4';
+  UPDATE public.shorts_jobs
+     SET stage='review_pending'
+   WHERE workspace_id='$workspace_a' AND job_id='$rejected_parent_job_id';
+"
+"${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.review_hosted_shorts_job('$rejected_parent_job_id', 'reject');
+  COMMIT;
+"
+rejected_parent_state="$("${psql_base[@]}" --command "
+  SELECT stage || ':' || approval_status
+    FROM public.shorts_jobs
+   WHERE workspace_id='$workspace_a' AND job_id='$rejected_parent_job_id';
+")"
+test "$rejected_parent_state" = "cancelled:rejected"
+
+collision_error="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job_revision(
+    '$workspace_a', '$rejected_parent_job_id'::uuid, '$collision_key',
+    'Revision collision topic', 'Revision title', 'Revision script',
+    ARRAY['youtube']::text[], '{}'::jsonb
+  )->>'error';
+  COMMIT;
+")"
+test "$collision_error" = "revision_idempotency_conflict"
+normal_job_parent="$("${psql_base[@]}" --command "
+  SELECT COALESCE(revision_of_job_id::text, '')
+    FROM public.shorts_jobs
+   WHERE workspace_id='$workspace_a' AND job_id='$normal_collision_job_id';
+")"
+test -z "$normal_job_parent"
+
+revision_job_id="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job_revision(
+    '$workspace_a', '$rejected_parent_job_id'::uuid, 'revision-valid-key-20261202',
+    'Revised topic', 'Revised title', 'Revised script',
+    NULL, '{}'::jsonb
+  )->'job'->>'job_id';
+  COMMIT;
+")"
+test -n "$revision_job_id"
+revision_replay="$("${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.create_hosted_shorts_job_revision(
+    '$workspace_a', '$rejected_parent_job_id'::uuid, 'revision-valid-key-20261202',
+    'Revised topic', 'Revised title', 'Revised script',
+    NULL, '{}'::jsonb
+  )->>'idempotent_replay';
+  COMMIT;
+")"
+test "$revision_replay" = "true"
+revision_parent="$("${psql_base[@]}" --command "
+  SELECT revision_of_job_id::text
+    FROM public.shorts_jobs
+   WHERE workspace_id='$workspace_a' AND job_id='$revision_job_id';
+")"
+test "$revision_parent" = "$rejected_parent_job_id"
+revision_child_count="$("${psql_base[@]}" --command "
+  SELECT count(*) FROM public.shorts_jobs
+   WHERE workspace_id='$workspace_a' AND revision_of_job_id='$rejected_parent_job_id';
+")"
+test "$revision_child_count" = "1"
+
+echo "Platform variants, production batches, and rejected-job revisions: atomic creation, idempotent replay, rollback, tenant isolation, and failed-variant retry passed."

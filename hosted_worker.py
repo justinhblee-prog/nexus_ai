@@ -89,7 +89,8 @@ def _record_qa_event(admin, job, qa):
 
 
 def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_seconds):
-    interval = max(20, lease_seconds // 3)
+    # Renew within one third of the lease, even when the configured lease is short.
+    interval = max(1, lease_seconds // 3)
     while not stop_event.wait(interval):
         try:
             if not admin.heartbeat_shorts_job(job_id, lease_token, lease_seconds):
@@ -156,6 +157,9 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                     openai_key="",
                     script_override=variant_script,
                     title_override=variant_title,
+                    voice_settings=job.get("_studio_settings") or None,
+                    scene_plan=(job.get("_studio_settings") or {}).get("scene_plan"),
+                    caption_style=(job.get("_studio_settings") or {}).get("caption_style", "nexus"),
                 )
                 if not isinstance(adapted_source_path, str) or not os.path.isfile(adapted_source_path):
                     raise RenderQualityError("creative_variant_render_missing")
@@ -320,7 +324,20 @@ def process_one_job(
             "attempt": job.get("attempts"),
         })
         _record_job_event(admin, job, "render.phase", {"phase": "generating"})
+        # Settings are loaded through the server-only adapter; user JWTs never receive service credentials.
+        settings_reader = getattr(admin, "get_job_studio_settings", None)
+        if callable(settings_reader):
+            settings = settings_reader(job_id, workspace_id)
+            if isinstance(settings, dict):
+                job["_studio_settings"] = settings
         # Empty key is deliberate: hosted free tier must not trigger paid OpenAI/DALL-E calls.
+        render_kwargs = {}
+        if isinstance(job.get("_studio_settings"), dict):
+            render_kwargs = {
+                "voice_settings": job["_studio_settings"],
+                "scene_plan": job["_studio_settings"].get("scene_plan"),
+                "caption_style": job["_studio_settings"].get("caption_style", "nexus"),
+            }
         video_path, title, script = renderer(
             job.get("channel_name") or "NEXUS",
             job.get("persona") or "전문가 톤",
@@ -328,6 +345,7 @@ def process_one_job(
             openai_key="",
             script_override=job.get("script") or None,
             title_override=job.get("title") or None,
+            **render_kwargs,
         )
         if lost_event.is_set():
             raise LeaseLostError("worker lease was lost during rendering")

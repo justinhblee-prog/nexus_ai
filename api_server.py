@@ -1,4 +1,5 @@
 import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
+import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
 from uuid import UUID
@@ -17,9 +18,10 @@ from hosted_auth import (
 # analytics/radar workers. Avoid importing MoviePy, Google client libraries,
 # and local schedulers on every serverless cold start.
 if is_hosted_auth_enabled():
-    trend_radar = SimpleNamespace(
-        DB_PATH=os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")
-    )
+    # Trend ingestion is read-only and lightweight; hosted requests may use it for a
+    # cached public-feed fallback without loading the local video/analytics stack.
+    import trend_radar
+    trend_radar.DB_PATH = os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")
 else:
     import video_maker, trend_radar, youtube_analytics, yt_uploader
 from audit_log import safe_record_event as record_event, list_events, get_ops_metrics
@@ -311,9 +313,35 @@ class HostedJobCreateReq(BaseModel):
     script: str = Field(default="", max_length=12000)
     platform_ids: list[str] | None = Field(default=None, max_length=5)
     platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
+    studio_settings: dict | None = None
 
     class Config:
         extra = "forbid"
+
+class HostedVoicePreviewReq(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    voice_profile: str = Field(
+        default="ko-KR-SunHiNeural",
+        pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural)$",
+    )
+    voice_rate: int = Field(default=12, ge=-20, le=30)
+    voice_pitch: int = Field(default=2, ge=-10, le=10)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedJobRevisionReq(BaseModel):
+    idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
+    topic: str = Field(min_length=1, max_length=300)
+    title: str = Field(default="", max_length=200)
+    script: str = Field(default="", max_length=12000)
+    platform_ids: list[str] | None = Field(default=None, max_length=5)
+    platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
+
+    class Config:
+        extra = "forbid"
+
 
 class HostedProductionPlanReq(BaseModel):
     platform_ids: list[str] = Field(min_length=1, max_length=20)
@@ -1146,8 +1174,10 @@ def hosted_workspace_overview(workspace_id: str, request: Request):
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
-def hosted_workspace_trends(workspace_id: str, request: Request):
-    """Read shared public trend signals from Supabase after tenant membership verification."""
+def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
+    """Read shared public trend signals and market aggregates after membership verification."""
+    if period not in ("daily", "weekly"):
+        raise HTTPException(status_code=422, detail="period must be daily or weekly")
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
@@ -1159,7 +1189,11 @@ def hosted_workspace_trends(workspace_id: str, request: Request):
         }) or []
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        return read_shared_trends(client, limit=30)
+        result = read_shared_trends(client, limit=100, period_type=period)
+        stored_items = result.get("items") or []
+        if (not stored_items or all(item.get("stale") for item in stored_items)) and os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
+            return trend_radar.fetch_public_trend_snapshot(period_type=period)
+        return result
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
@@ -1215,12 +1249,15 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 latest.setdefault(str(snapshot["channel_id"]), snapshot)
             if all(channel_id in latest for channel_id in channel_ids):
                 cached_channels = []
-                cached_totals = {key: 0.0 for key in (
-                    "views", "watch_minutes", "likes", "comments", "shares",
-                    "subscribers_gained", "subscribers_lost",
-                )}
+                cached_metric_values = {
+                    key: [] for key in (
+                        "views", "watch_minutes", "likes", "comments", "shares",
+                        "subscribers_gained", "subscribers_lost",
+                    )
+                }
                 cached_weighted_duration = 0.0
-                cached_views = 0.0
+                cached_views_for_duration = 0.0
+                cached_duration_complete = True
                 cached_subscribers = []
                 for channel in channel_rows:
                     snapshot = latest[str(channel["channel_id"])]
@@ -1228,13 +1265,17 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     if metric.get("provider_channel_id") != channel.get("provider_channel_id"):
                         cached_channels = []
                         break
-                    for key in cached_totals:
-                        cached_totals[key] += float(metric.get(key) or 0)
-                    views = float(metric.get("views") or 0)
-                    cached_views += views
-                    cached_weighted_duration += float(metric.get("average_view_duration_seconds") or 0) * views
-                    if metric.get("subscriber_count") is not None:
-                        cached_subscribers.append(int(metric["subscriber_count"]))
+                    for key in cached_metric_values:
+                        cached_metric_values[key].append(metric.get(key))
+                    views_value = metric.get("views")
+                    duration_value = metric.get("average_view_duration_seconds")
+                    if views_value is None or duration_value is None:
+                        cached_duration_complete = False
+                    else:
+                        views = float(views_value)
+                        cached_views_for_duration += views
+                        cached_weighted_duration += float(duration_value) * views
+                    cached_subscribers.append(metric.get("subscriber_count"))
                     cached_channels.append({
                         "channel_id": str(channel["channel_id"]),
                         "display_name": channel.get("display_name") or "YouTube",
@@ -1256,9 +1297,32 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     cached_period_start, cached_period_end = next(iter(cached_periods))
                     cached_period_start = cached_period_start or start_text
                     cached_period_end = cached_period_end or end_text
-                    engagement = (
-                        (cached_totals["likes"] + cached_totals["comments"] + cached_totals["shares"])
-                        / cached_views * 100 if cached_views else 0.0
+                    cached_totals = {
+                        key: (
+                            sum(float(value) for value in values)
+                            if values and all(value is not None for value in values)
+                            else None
+                        )
+                        for key, values in cached_metric_values.items()
+                    }
+                    engagement_inputs = (
+                        cached_totals["views"], cached_totals["likes"],
+                        cached_totals["comments"], cached_totals["shares"],
+                    )
+                    engagement = None
+                    if all(value is not None for value in engagement_inputs) and cached_totals["views"] > 0:
+                        engagement = (
+                            cached_totals["likes"] + cached_totals["comments"] + cached_totals["shares"]
+                        ) / cached_totals["views"] * 100
+                    subscriber_count = (
+                        sum(int(value) for value in cached_subscribers)
+                        if cached_subscribers and all(value is not None for value in cached_subscribers)
+                        else None
+                    )
+                    average_view_duration = (
+                        cached_weighted_duration / cached_views_for_duration
+                        if cached_duration_complete and cached_views_for_duration > 0
+                        else None
                     )
                     return {
                         "status": "connected",
@@ -1266,8 +1330,8 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                         "period_start": cached_period_start,
                         "period_end": cached_period_end,
                         **cached_totals,
-                        "average_view_duration_seconds": cached_weighted_duration / cached_views if cached_views else 0.0,
-                        "subscriber_count": sum(cached_subscribers) if cached_subscribers else None,
+                        "average_view_duration_seconds": average_view_duration,
+                        "subscriber_count": subscriber_count,
                         "engagement_rate": engagement,
                         "source": "YouTube Analytics API · saved snapshot",
                         "updated_at": max(item["fetched_at"] for item in latest.values()),
@@ -1551,6 +1615,39 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                     raise HTTPException(status_code=422, detail="A platform locale must match a selected platform")
                 if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale or ""):
                     raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
+        studio_settings = req.studio_settings
+        if studio_settings is not None:
+            allowed_settings = {"voice_profile", "voice_rate", "voice_pitch", "caption_style", "caption_language", "scene_plan"}
+            if set(studio_settings) - allowed_settings:
+                raise HTTPException(status_code=422, detail="Unsupported Studio setting")
+            voice_profile = studio_settings.get("voice_profile", "ko-KR-SunHiNeural")
+            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
+                raise HTTPException(status_code=422, detail="Unsupported voice profile")
+            voice_rate = studio_settings.get("voice_rate", 12)
+            voice_pitch = studio_settings.get("voice_pitch", 2)
+            if isinstance(voice_rate, bool) or not isinstance(voice_rate, int) or not -20 <= voice_rate <= 30:
+                raise HTTPException(status_code=422, detail="Voice rate must be an integer from -20 to 30")
+            if isinstance(voice_pitch, bool) or not isinstance(voice_pitch, int) or not -10 <= voice_pitch <= 10:
+                raise HTTPException(status_code=422, detail="Voice pitch must be an integer from -10 to 10")
+            caption_style = studio_settings.get("caption_style", "nexus")
+            if caption_style not in {"nexus", "minimal", "high_contrast"}:
+                raise HTTPException(status_code=422, detail="Unsupported caption style")
+            caption_language = studio_settings.get("caption_language", "ko-KR")
+            if caption_language != "ko-KR":
+                raise HTTPException(status_code=422, detail="Only Korean captions are currently supported")
+            scene_plan = studio_settings.get("scene_plan", [])
+            if not isinstance(scene_plan, list) or len(scene_plan) > 8 or any(
+                not isinstance(scene, str) or len(scene) > 500 for scene in scene_plan
+            ):
+                raise HTTPException(status_code=422, detail="Scene plan must contain at most 8 text prompts of 500 characters")
+            studio_settings = {
+                "voice_profile": voice_profile,
+                "voice_rate": voice_rate,
+                "voice_pitch": voice_pitch,
+                "caption_style": caption_style,
+                "caption_language": caption_language,
+                "scene_plan": [scene.strip() for scene in scene_plan if scene.strip()],
+            }
         job = client.rpc("create_hosted_shorts_job", {
             "p_workspace_id": workspace_id,
             "p_idempotency_key": req.idempotency_key,
@@ -1565,7 +1662,122 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             raise HTTPException(status_code=409, detail="This request key was already used for different job content")
         if not isinstance(job, dict) or not job.get("job_id"):
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
+        if studio_settings is not None:
+            saved = client.rpc("save_hosted_shorts_job_studio_settings", {
+                "p_workspace_id": workspace_id,
+                "p_job_id": str(job["job_id"]),
+                "p_settings": studio_settings,
+            })
+            if saved is not True and not (isinstance(saved, dict) and saved.get("saved") is True):
+                raise HTTPException(status_code=503, detail="Studio voice and scene settings could not be confirmed")
         return {"job": job, "idempotent_replay": bool(job.get("idempotent_replay"))}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/voice-preview")
+async def hosted_voice_preview(workspace_id: str, req: HostedVoicePreviewReq, request: Request):
+    """Generate a short, tenant-authorized Edge TTS sample without persisting audio."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    temp_path = None
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        sample_text = req.text.strip()
+        if not sample_text:
+            raise HTTPException(status_code=422, detail="음성 미리듣기 텍스트를 입력해 주세요.")
+        import edge_tts
+
+        with tempfile.NamedTemporaryFile(prefix="nexus-voice-preview-", suffix=".mp3", delete=False) as handle:
+            temp_path = handle.name
+        await edge_tts.Communicate(
+            sample_text,
+            req.voice_profile,
+            rate=f"{req.voice_rate:+d}%",
+            pitch=f"{req.voice_pitch:+d}Hz",
+        ).save(temp_path)
+        audio = Path(temp_path).read_bytes()
+        if len(audio) < 500 or len(audio) > 1_000_000:
+            raise HTTPException(status_code=502, detail="음성 미리듣기 파일 크기가 허용 범위를 벗어났습니다.")
+        return {
+            "content_type": "audio/mpeg",
+            "audio_base64": base64.b64encode(audio).decode("ascii"),
+            "voice_profile": req.voice_profile,
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except Exception as exc:
+        logger.warning("Hosted voice preview failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="음성 미리듣기를 생성할 수 없습니다.") from exc
+    finally:
+        if temp_path:
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{parent_job_id}/revision")
+def hosted_create_job_revision(
+    workspace_id: str, parent_job_id: UUID, req: HostedJobRevisionReq, request: Request
+):
+    """Create a fresh render/QA job from a rejected item without reopening its approval."""
+    _validate_workspace_id(workspace_id)
+    topic = req.topic.strip()
+    if not topic:
+        raise HTTPException(status_code=422, detail="Topic is required")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if req.platform_ids is not None:
+            if not req.platform_ids or len(set(req.platform_ids)) != len(req.platform_ids):
+                raise HTTPException(status_code=422, detail="platform_ids must be non-empty and unique")
+            catalog = {item["id"]: item for item in get_social_platform_catalog()}
+            unknown = sorted(set(req.platform_ids) - set(catalog))
+            if unknown:
+                raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
+            unavailable = sorted(
+                platform_id for platform_id in req.platform_ids
+                if not catalog[platform_id]["adapter_ready"]
+            )
+            if unavailable:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Platform adapters are not ready: " + ", ".join(unavailable),
+                )
+        if req.platform_locales:
+            for platform_id, locale in req.platform_locales.items():
+                if req.platform_ids is not None and platform_id not in req.platform_ids:
+                    raise HTTPException(status_code=422, detail="A platform locale must match a selected platform")
+                if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale or ""):
+                    raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
+        result = client.rpc("create_hosted_shorts_job_revision", {
+            "p_workspace_id": workspace_id,
+            "p_parent_job_id": str(parent_job_id),
+            "p_idempotency_key": req.idempotency_key,
+            "p_topic": topic,
+            "p_title": req.title.strip(),
+            "p_script": req.script.strip(),
+            "p_platform_ids": req.platform_ids,
+            "p_platform_locales": req.platform_locales or {},
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="Revision result could not be confirmed")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="Rejected job not found")
+        if result.get("error") == "not_revisable":
+            raise HTTPException(status_code=409, detail="Only rejected jobs can be revised")
+        if result.get("error") == "idempotency_conflict":
+            raise HTTPException(status_code=409, detail="This request key was already used for different content")
+        if result.get("error") == "revision_idempotency_conflict":
+            raise HTTPException(status_code=409, detail="This request key belongs to a different rejected job")
+        if not result.get("job", {}).get("job_id"):
+            raise HTTPException(status_code=502, detail="Revision job was not created")
+        return result
     except HTTPException:
         raise
     except SupabaseRestError as exc:

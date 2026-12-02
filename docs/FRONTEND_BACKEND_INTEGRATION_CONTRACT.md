@@ -77,3 +77,46 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 5. Four presentation modes show the same underlying facts; only hierarchy/layout changes.
 6. Appearance customization does not change data, permissions, or workflow.
 7. API and regression tests pass; no production deployment is part of this PR.
+
+
+## Parallel implementation update — 2026-12-02
+
+### Trend Intelligence read contract
+
+- `GET /api/hosted/workspaces/{workspace_id}/trends?period=daily|weekly` remains behind the verified user JWT and workspace-membership check.
+- Response includes `items[]`, `scan`, `market_summary.KR|US|JP|GB`, `period_type`, `available`, `ranking_basis`, `global_ranking_available`, and `growth_series_available`.
+- Each market summary exposes `signal_count`, `source_count`, `sources[]`, `growth_signal_count`, `stale_signal_count`, `top_signal`, and `best_source_rank`. Summary counts are calculated from the full fetched inventory before the returned `items[]` list is capped; they are not truncated by the UI page size. These are counts and source-local rankings, not a cross-platform viral score.
+- Google News RSS and Google Trends Trending RSS are collected per KR/US/JP/GB, with Hacker News and BBC News retained. Google Trends `approx_traffic` is preserved as its native approximate traffic count; Hacker News points remain separately labeled.
+- Successful-source observations are appended to `public_trend_signal_observations` with source-native score, label, rank and observation timestamp. Growth is computed only from two observations of the same source/region/topic with the same score unit; stale/failed sources are never assigned fresh growth. The UI may render per-signal history sparklines where at least two observations exist. A globally normalized cross-platform rank remains unavailable until comparable platform signals exist.
+
+- If the shared inventory is empty or entirely stale and NEXUS_TREND_ON_DEMAND_ENABLED=true, the authenticated trends endpoint may return a five-minute cached, read-only snapshot from the same free public RSS sources. This path performs no SQLite/Supabase writes, labels the result as on-demand public feeds, and never invents growth/history. The flag defaults false in local/compose configuration; only the integration Preview opts in.
+
+### Creator Studio job contract
+
+- `POST /api/hosted/workspaces/{workspace_id}/jobs` accepts existing `channel_id`, `topic`, `title`, `script`, `platform_ids`, `platform_locales`, and optional `studio_settings`.
+- `studio_settings` is persisted separately in `shorts_job_studio_settings` through `save_hosted_shorts_job_studio_settings`; writes are authenticated, tenant-scoped, editor-role gated, and allowed only while the job remains queued.
+- Supported fields: `voice_profile` (three Korean Edge TTS voices), `voice_rate` (-20..30), `voice_pitch` (-10..10), `caption_style` (nexus/minimal/high_contrast), `caption_language` (ko-KR), and `scene_plan[]` (up to eight prompts).
+- The worker reads settings server-side and passes them to the local renderer. Edge TTS is preferred; existing free Google TTS fallback remains. Scene prompts guide per-sentence procedural visuals; caption style controls font/contrast treatment.
+- Studio UI exposes title/script editor, reorderable scene sequence, voice profile/rate/pitch, caption style/language, and a signed private preview once render reaches review_pending. Human review remains mandatory.
+- No voice provider or caption locale is claimed beyond the supported Korean renderer. No public upload is triggered by Studio creation.
+
+
+## Ephemeral Creator Studio voice preview
+
+- `POST /api/hosted/workspaces/{workspace_id}/voice-preview`
+- Requires a valid Supabase bearer session and membership in the target workspace.
+- Request JSON: `text` (1–500 characters), `voice_profile` (`ko-KR-SunHiNeural`, `ko-KR-InJoonNeural`, or `ko-KR-HyunsuMultilingualNeural`), `voice_rate` (-20 to +30), and `voice_pitch` (-10 to +10).
+- Response JSON: `content_type: audio/mpeg`, `audio_base64`, and the selected `voice_profile`.
+- Audio is generated with Edge TTS in a temporary serverless file, returned to the authorized browser, and deleted in a `finally` block. It is not persisted to Supabase Storage or the job record.
+- This is a preview only; the final render still uses the voice and scene settings saved with the job. No paid API, public upload, or publication is triggered.
+
+
+## Integrated two-track handoff
+
+1. Dashboard reads the KR/US/JP/GB market summary and source-attributed trend signals.
+2. Discovery filters signals by market/source/period, displays source-local rank and comparable history, and hands the selected topic to Studio.
+3. Studio edits title/script/scene order, previews a 9:16 storyboard, requests an ephemeral Edge TTS sample, and saves voice/scene/caption settings with the hosted job.
+4. The worker reads the tenant-scoped settings, renders the MP4, and stores it privately; the Studio job card requests a short-lived signed preview URL after render.
+5. Review retains explicit human approval. Scheduling is separate; public publishing remains disabled unless separately authorized.
+
+Trend ranks are scoped to the same region and source. Growth is displayed only when observations share a comparable source, region, topic and metric. Public RSS signals are not a substitute for YouTube/TikTok native view, engagement or creator-trend APIs; unavailable platform metrics must remain explicitly unavailable rather than being synthesized.

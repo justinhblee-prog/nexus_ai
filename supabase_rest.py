@@ -22,7 +22,7 @@ class SupabaseRestError(RuntimeError):
         self.public_message = message
 
 
-_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job"}
+_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings"}
 
 
 _ALLOWED_TABLES = {
@@ -41,6 +41,7 @@ _ALLOWED_TABLES = {
     "workspace_preferences",
     "public_trend_signals",
     "public_trend_scans",
+    "public_trend_signal_observations",
 }
 
 

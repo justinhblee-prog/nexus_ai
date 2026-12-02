@@ -46,6 +46,31 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertTrue(finish_kwargs["output_storage_key"].startswith(JOB["workspace_id"] + "/"))
         self.assertEqual(finish_kwargs["title"], "Generated title")
 
+    def test_studio_settings_are_loaded_and_passed_to_renderer(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = {**JOB, "script": "첫 문장. 둘째 문장. 셋째 문장. 넷째 문장."}
+        admin.get_job_studio_settings.return_value = {
+            "voice_profile": "ko-KR-InJoonNeural", "voice_rate": 8,
+            "voice_pitch": -2, "caption_style": "minimal", "scene_plan": ["opening"]
+        }
+        admin.list_job_platform_variants.return_value = []
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.return_value = [{"asset_id": "asset-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Edited title", "Edited script"))
+        try:
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=Mock(return_value={"ok": True, "errors": []})))
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+        admin.get_job_studio_settings.assert_called_once_with(JOB["job_id"], JOB["workspace_id"])
+        self.assertEqual(renderer.call_args.kwargs["voice_settings"]["voice_profile"], "ko-KR-InJoonNeural")
+        self.assertEqual(renderer.call_args.kwargs["scene_plan"], ["opening"])
+        self.assertEqual(renderer.call_args.kwargs["caption_style"], "minimal")
+
     def test_ambiguous_finish_response_preserves_media_and_asset(self):
         admin = Mock()
         admin.list_job_platform_variants.return_value = []
@@ -76,6 +101,38 @@ class HostedWorkerTests(unittest.TestCase):
         admin.delete_asset.assert_not_called()
         admin.delete_storage_object.assert_not_called()
         self.assertEqual(admin.finish_shorts_job.call_count, 1)
+
+    def test_heartbeat_interval_scales_down_for_short_worker_leases(self):
+        from hosted_worker import _heartbeat_loop
+
+        class StopAfterOneHeartbeat:
+            def __init__(self):
+                self.waits = 0
+                self.wait_seconds = []
+
+            def wait(self, seconds):
+                self.waits += 1
+                self.wait_seconds.append(seconds)
+                return self.waits > 1
+
+        admin = Mock()
+        admin.heartbeat_shorts_job.return_value = True
+        stop = StopAfterOneHeartbeat()
+        lost = __import__("threading").Event()
+
+        _heartbeat_loop(admin, JOB["job_id"], JOB["lease_token"], stop, lost, 6)
+
+        self.assertEqual(stop.waits, 2)
+        self.assertEqual(stop.wait_seconds, [2, 2])
+        admin.heartbeat_shorts_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 6)
+        self.assertFalse(lost.is_set())
+
+        short_admin = Mock()
+        short_admin.heartbeat_shorts_job.return_value = True
+        short_stop = StopAfterOneHeartbeat()
+        _heartbeat_loop(short_admin, JOB["job_id"], JOB["lease_token"], short_stop, __import__("threading").Event(), 1)
+        self.assertEqual(short_stop.wait_seconds, [1, 1])
+        short_admin.heartbeat_shorts_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 1)
 
     def test_no_available_jobs_does_not_start_renderer(self):
         admin = Mock()
