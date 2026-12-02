@@ -17,17 +17,29 @@ def _parse_timestamp(value):
         return None
 
 
+def _select_all(client, table: str, params: dict, page_size: int = 1000) -> list:
+    """Read a complete ordered PostgREST result without relying on server max_rows."""
+    rows = []
+    offset = 0
+    while True:
+        page_params = {**params, "limit": str(page_size), "offset": str(offset)}
+        page = client.select(table, page_params) or []
+        rows.extend(page)
+        if len(page) < page_size:
+            return rows
+        offset += len(page)
+
+
 def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
     """Return source-local ranks, measured history and honest per-market aggregates."""
     if period_type not in ("daily", "weekly"):
         raise ValueError("period_type must be daily or weekly")
     safe_limit = max(1, min(100, int(limit)))
-    rows = client.select("public_trend_signals", {
+    rows = _select_all(client, "public_trend_signals", {
         "select": "region,rank_no,topic,matched_channel,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
         "period_type": f"eq.{period_type}",
-        "order": "rank_no.asc,created_at.desc",
-        "limit": str(max(1, min(500, safe_limit * 20))),
-    }) or []
+        "order": "rank_no.asc,created_at.desc,region.asc,source_name.asc",
+    })
     all_items = []
     seen = set()
     for row in rows:
@@ -88,12 +100,11 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     # scan may legitimately return zero current signals while prior observations
     # remain useful for timelines and must not disappear from the dashboard.
     try:
-        observations = client.select("public_trend_signal_observations", {
+        observations = _select_all(client, "public_trend_signal_observations", {
             "select": "region,topic,source_name,source_score,source_score_label,source_rank,observed_at",
             "period_type": f"eq.{period_type}",
-            "order": "observed_at.desc",
-            "limit": "2000",
-        }) or []
+            "order": "observed_at.desc,region.asc,source_name.asc,topic.asc",
+        })
         observation_store_available = True
     except Exception as exc:
         # Keep the dashboard readable during a staged rollout where the
