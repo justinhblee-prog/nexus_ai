@@ -129,6 +129,45 @@ try {
     throw new Error("Studio job creation did not persist selected trend provenance: " + JSON.stringify(createJobBody));
   }
 
+  // Exercise every workspace destination, not just the trend-to-Studio path.
+  // Each navigation must clear document, main, active-view and declared nested scroll offsets.
+  const menuViews = ["dashboard", "discovery", "studio", "review", "publishing", "analytics", "operations", "settings"];
+  let commonShell = null;
+  for (const view of menuViews) {
+    await page.evaluate(() => {
+      window.scrollTo(0, 480);
+      const main = document.querySelector(".main");
+      if (main) main.scrollTop = 480;
+      document.querySelectorAll(".view, [data-scroll-container]").forEach(node => { node.scrollTop = 480; node.scrollLeft = 24; });
+    });
+    await page.locator('[data-view="' + view + '"]').click();
+    await page.waitForFunction(name => {
+      const main = document.querySelector(".main");
+      return document.querySelector("#view-" + name)?.classList.contains("active") &&
+        window.scrollY <= 2 && (document.scrollingElement?.scrollTop || 0) <= 2 &&
+        (main?.scrollTop || 0) <= 2 &&
+        [...document.querySelectorAll(".view, [data-scroll-container]")].every(node => node.scrollTop <= 2 && node.scrollLeft <= 2);
+    }, view);
+    const geometry = await page.evaluate(() => {
+      const main = document.querySelector(".main");
+      const top = document.querySelector(".top");
+      const active = document.querySelector(".view.active");
+      const first = active?.firstElementChild;
+      return {
+        mainTop: main?.getBoundingClientRect().top ?? null,
+        topHeaderTop: top?.getBoundingClientRect().top ?? null,
+        activeViewTop: active?.getBoundingClientRect().top ?? null,
+        firstContentTop: first?.getBoundingClientRect().top ?? null
+      };
+    });
+    if (commonShell === null) commonShell = geometry;
+    for (const key of ["mainTop", "topHeaderTop", "activeViewTop"]) {
+      if (geometry[key] === null || Math.abs(geometry[key] - commonShell[key]) > 2) {
+        throw new Error("Workspace menu destination does not share a consistent top alignment (" + view + "): " + JSON.stringify({ baseline: commonShell, current: geometry }));
+      }
+    }
+  }
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('[data-view="dashboard"]').click();
   const mobile = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, cards: [...document.querySelectorAll("#market-countries .market-country")].map(node => {
