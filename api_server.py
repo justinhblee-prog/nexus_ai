@@ -1450,7 +1450,8 @@ def hosted_approval_delegation_create(
     allowed_scope = {"countries", "platforms", "channels", "categories"}
     if set(req.scope) - allowed_scope:
         raise HTTPException(status_code=422, detail="위임 범위에는 countries, platforms, channels, categories만 사용할 수 있습니다.")
-    for key, values in req.scope.items():
+    normalized_scope = {key: req.scope.get(key, []) for key in allowed_scope}
+    for key, values in normalized_scope.items():
         if not isinstance(values, list) or len(values) > 100 or any(not isinstance(v, str) or not v.strip() or len(v) > 128 for v in values):
             raise HTTPException(status_code=422, detail=f"{key} 위임 범위 값이 올바르지 않습니다.")
     if str(req.delegate_user_id) == str(user_id):
@@ -1464,7 +1465,7 @@ def hosted_approval_delegation_create(
             "workspace_id": workspace_id,
             "delegator_user_id": user_id,
             "delegate_user_id": str(req.delegate_user_id),
-            "scope": req.scope,
+            "scope": normalized_scope,
             "expires_at": expires.astimezone(timezone.utc).isoformat(),
             "note": req.note.strip(),
         }) or []
