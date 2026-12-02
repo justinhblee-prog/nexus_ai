@@ -1329,7 +1329,7 @@ def hosted_approval_events(workspace_id: str, request: Request, limit: int = 50)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
         events = client.select("workspace_approval_events", {
-            "select": "event_id,workspace_id,job_id,actor_user_id,decision,stage,details,created_at",
+            "select": "event_id,workspace_id,job_id,trend_approval_id,actor_user_id,decision,stage,details,created_at",
             "workspace_id": f"eq.{workspace_id}",
             "order": "created_at.desc",
             "limit": str(limit),
