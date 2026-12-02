@@ -16,7 +16,7 @@
     catch { return ""; }
   };
 
-  function render(root, data, onSelect) {
+  function render(root, data, onSelect, approvals = []) {
     const regions = Array.isArray(data.regions) ? data.regions : [];
     const trends = Array.isArray(data.trends) ? data.trends : [];
     const total = trends.length;
@@ -24,6 +24,15 @@
     const sources = new Set(trends.map((t) => t.source).filter(Boolean)).size;
     const cards = trends.map((trend, index) => {
       const url = safeUrl(trend.source_url);
+      const approval = (Array.isArray(approvals) ? approvals : []).find((item) =>
+        String(item.topic || "").trim().toLocaleLowerCase() === String(trend.topic || "").trim().toLocaleLowerCase() &&
+        String(item.region || "GLOBAL").toUpperCase() === String(trend.country_code || "GLOBAL").toUpperCase() &&
+        String(item.category || "").trim().toLocaleLowerCase() === String(trend.category || "").trim().toLocaleLowerCase() &&
+        String(item.source_name || "").trim().toLocaleLowerCase() === String(trend.source || "").trim().toLocaleLowerCase() &&
+        String(item.source_url || "") === String(trend.source_url || "")
+      );
+      const approvalPending = approval?.status === "pending";
+      const actionLabel = approvalPending ? "1차 승인 대기" : approval?.status === "approved" ? "Studio에서 제작" : "1차 승인 요청";
       const delta = Number(trend.velocity_pct);
       const direction = Number.isFinite(delta) ? (delta >= 0 ? "up" : "down") : "flat";
       return `<article class="ngi-trend" data-index="${index}">
@@ -31,7 +40,7 @@
         <h3>${esc(trend.topic || "Untitled trend")}</h3>
         <p>${esc(trend.category || "카테고리 미분류")} · ${esc(trend.source_status || "출처 상태 미확인")}${trend.stale ? " · 이전 관측" : ""}</p>
         <div class="ngi-signal"><strong>${number(trend.source_score)}</strong><span>${esc(trend.source_score_label || "source score")} · rank ${number(trend.source_rank)}</span><b class="ngi-${direction}">${pct(trend.velocity_pct)}</b></div>
-        <div class="ngi-card-actions"><button type="button" data-select="${index}" aria-label="1차 승인 요청: ${esc(trend.topic || "트렌드")}">1차 승인 요청</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
+        <div class="ngi-card-actions"><button type="button" data-select="${index}" aria-label="${esc(actionLabel)}: ${esc(trend.topic || "트렌드")}" ${approvalPending ? "disabled" : ""}>${actionLabel}</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
       </article>`;
     }).join("");
     root.innerHTML = `
@@ -54,7 +63,7 @@
     root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => onSelect?.(trends[Number(el.dataset.select)])));
   }
 
-  async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect }) {
+  async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, approvals = [] }) {
     if (!root || !workspaceId || !accessToken) throw new Error("root, workspaceId and accessToken are required");
     root.innerHTML = '<div class="ngi-loading" role="status">글로벌 트렌드 데이터를 불러오는 중…</div>';
     try {
@@ -67,11 +76,11 @@
       render(root, data, (trend) => {
         root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
         if (typeof onSelect === "function") onSelect(trend);
-      });
+      }, approvals);
       return data;
     } catch (error) {
       root.innerHTML = `<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>${esc(error.message)}</p><button type="button" data-retry>다시 시도</button></div>`;
-      root.querySelector("[data-retry]")?.addEventListener("click", () => mount({ root, workspaceId, accessToken, apiBase, onSelect }));
+      root.querySelector("[data-retry]")?.addEventListener("click", () => mount({ root, workspaceId, accessToken, apiBase, onSelect, approvals }));
       throw error;
     }
   }
