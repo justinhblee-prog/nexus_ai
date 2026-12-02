@@ -67,6 +67,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "period_type": period_type,
             "region": str(row.get("region") or "UN"),
             "rank_no": max(1, int(row.get("rank_no") or 1)),
+            "matched_channel": trend_radar.match_ch(topic),
             "topic": topic[:500],
             "source_name": source_name[:120],
             "source_url": source_url if source_url.startswith("https://") else None,
