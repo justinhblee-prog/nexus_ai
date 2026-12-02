@@ -53,9 +53,12 @@ jobs:
           if [[ "${NEXUS_TREND_COLLECTOR_ENABLED,,}" != "true" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Trend collection skipped. Explicitly set the repository Actions variable NEXUS_TREND_COLLECTOR_ENABLED=true to opt in."
-          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${CONFIRM_LIVE_WRITE,,}" != "true" ]]; then
+          elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Manual collection skipped. Re-run workflow_dispatch with confirm_live_write=true to authorize Supabase writes."
+            echo "::notice::Collection skipped. Live Supabase writes are permitted only for an explicitly confirmed manual workflow_dispatch run."
+          elif [[ "${CONFIRM_LIVE_WRITE,,}" != "true" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Manual collection skipped. Set confirm_live_write=true to authorize Supabase writes."
           elif [[ -z "$NEXUS_SUPABASE_URL" || ( -z "$NEXUS_SUPABASE_SECRET_KEY" && -z "$NEXUS_SUPABASE_SERVICE_ROLE_KEY" ) ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Trend collection skipped. Configure NEXUS_SUPABASE_URL and NEXUS_SUPABASE_SECRET_KEY (or NEXUS_SUPABASE_SERVICE_ROLE_KEY) as repository Actions secrets."
