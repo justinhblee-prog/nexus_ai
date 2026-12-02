@@ -119,6 +119,13 @@ class ContentBatchTests(unittest.TestCase):
         }]
         self.assertFalse(batch._validate_checkpoint_payload(missing_variant_parent, destination, 13, 17))
 
+        parent_generation_failure = dict(valid)
+        parent_generation_failure["records"] = [{
+            "id": "variant-01", "kind": "platform_variant", "parent_id": None,
+            "platform": batch.PLATFORMS[0], "ok": False, "failed_stage": "parent_generation",
+        }]
+        self.assertTrue(batch._validate_checkpoint_payload(parent_generation_failure, destination, 13, 17))
+
     def test_checkpoint_reuse_rejects_duplicate_video_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             artifact = Path(tmp) / "one.mp4"
