@@ -465,10 +465,10 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             }, "plan": {}, "execution_status": "queued_for_render",
                 "publishing_status": "requires_human_approval"}
 
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \\
-             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}), \\
-             patch("local_ollama.generate_short_content_batch", side_effect=generate), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
+             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}), \
+             patch("local_ollama.generate_short_content_batch", side_effect=generate), \
              patch.object(self.api, "hosted_create_production_batch", side_effect=enqueue):
             req = self.api.HostedProductionAutoBatchReq(
                 idempotency_key="auto-five-thousand-outputs",
