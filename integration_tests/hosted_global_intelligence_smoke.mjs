@@ -106,6 +106,7 @@ try {
     throw new Error("Approved trend provenance was not preserved in the Studio brief");
   }
 
+  await page.locator('.nav button').filter({ hasText: "Discovery" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   if (overflow) throw new Error("Global Intelligence workspace overflows the mobile viewport");
