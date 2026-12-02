@@ -1198,8 +1198,13 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         # Fill only markets with no fresh shared signals. A healthy market's
         # persisted inventory is never replaced by an on-demand public snapshot.
         market_summary = result.get("market_summary") or {}
+        configured_regions = [
+            str(item.get("region") or "").upper()
+            for item in (result.get("country_coverage") or [])
+            if item.get("region")
+        ] or list(market_summary)
         fallback_regions = {
-            region for region in ("KR", "US", "JP", "GB")
+            region for region in configured_regions
             if int((market_summary.get(region) or {}).get(
                 "fresh_signal_count",
                 int((market_summary.get(region) or {}).get("signal_count") or 0)
