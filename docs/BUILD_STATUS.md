@@ -1,3 +1,23 @@
+## Current authoritative status — 2026-12-02 — application/test HEAD `0019b993df1d603967a63ce9adfc132670bef1b7`
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`. PR remains **Draft / Open / Unmerged**.
+- Exact application/test HEAD: `0019b993df1d603967a63ce9adfc132670bef1b7`. All four exact-head GitHub Actions workflows completed **SUCCESS**:
+  - NEXUS UI/runtime [46858417433](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417433): 907 Python regression tests passed, 2 optional skips; desktop/mobile browser interaction and screenshot checks passed; real MP4 render integration passed; Windows encrypted backup and isolated restore passed (8 backup tests).
+  - Shorts runtime [46858417529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417529): Python checks passed (907 tests, 2 optional skips); real MP4 render and platform derivative integration passed.
+  - Graphify [46858417434](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417434): Windows code-only graph validation passed (2,496 nodes / 5,574 edges).
+  - Isolated Supabase migration validation [46858417493](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417493): full migration replay from an empty local database, PKCE concurrency, two-user workspace RLS, platform variant/RLS, tenant Studio settings, trend history, scheduled upload claim/cancel/recovery, privileged ACL checks and schema/function lint all passed.
+- Batch runner hardening in this application/test head: resumed MP4 artifacts are accepted only when their resolved path stays inside the configured output directory; external paths and symlink escapes are rejected. Parent-generation failure records now use the correct platform-variant kind and remain valid resumable checkpoint records. Regression tests for path escape, symlink escape and checkpoint recovery passed in CI.
+- Media rendering used the documented NVENC-to-libx264 fallback on CI runners without a working NVENC encoder. This proves render integration on CI, not the user's local NVIDIA/Ollama throughput or completion of a real 30-output batch on their device.
+- Frontend remains market/trend-first with four materially distinct themes (Spotify, Pinterest, RunwayML, Apple); trend provenance and human-review gates remain intact. YouTube upload remains private by default.
+- Live Supabase remains read-only: 27/48 repository migrations applied, 21 pending. No live migration/data/security/Auth/ACL mutation; hosted trend worker remains disabled. The successful migration run above was isolated CI only.
+- Vercel Preview remains blocked by the Free daily deployment quota. No retry or paid upgrade was attempted.
+- Remaining owner-controlled acceptance: approved live migration window with backup/rollback; hosted trend ingestion and authenticated two-user RLS E2E; user-device Windows/Ollama 30-output batch and local MP4 inspection; explicitly authorized private YouTube E2E; TikTok app/creator approval and provider E2E; fresh Preview after quota reset.
+- Safety: no merge, main-branch write, force-push/history rewrite, Production deployment, live database mutation, worker activation, credential/ACL/Auth change, provider upload/publication or paid upgrade.
+
+**Documentation note:** This exact application/test SHA is CI-verified. This status-only documentation revision does not alter runtime code and may become a later PR HEAD; do not describe a documentation-only SHA as a separately tested application change.
+
+---
+
 ## Current authoritative status — 2026-12-02 — exact application/test head verified
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`. PR #33 remains **Draft / Open / Unmerged**. No merge or main-branch write.
