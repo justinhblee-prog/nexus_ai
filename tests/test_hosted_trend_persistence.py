@@ -31,6 +31,26 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(result["scan"]["status"], "partial")
         self.assertTrue(result["available"])
 
+    def test_reader_preserves_same_topic_from_distinct_sources_in_one_market(self):
+        client = Mock()
+        client.select.side_effect = [
+            [
+                {"region": "KR", "topic": "AI agents", "source_name": "Google News KR", "rank_no": 1},
+                {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1},
+                {"region": "KR", "topic": " AI   AGENTS ", "source_name": "Google News KR", "rank_no": 2},
+            ],
+            [{"status": "success", "source_summary": {}}],
+            [],
+        ]
+        result = read_shared_trends(client)
+        self.assertEqual(len(result["items"]), 2)
+        self.assertEqual(
+            {item["source_name"] for item in result["items"]},
+            {"Google News KR", "Google Trends KR"},
+        )
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 2)
+        self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
+
     def test_reader_returns_real_market_aggregates_and_declares_missing_growth(self):
         client = Mock()
         client.select.side_effect = [
