@@ -1,0 +1,63 @@
+name: NEXUS validation
+
+on:
+  pull_request:
+    branches:
+      - feat/nexus-frontend-theme-layout-20261203
+      - feat/nexus-global-command-center-20261203
+  push:
+    branches:
+      - feat/nexus-global-command-center-20261203
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXUS_AUTH_ENABLED: "true"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install project dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Compile backend modules
+        run: python -m compileall -q api_server.py hosted_intelligence.py
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+  frontend-syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check workspace JavaScript
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          for name in ("index.html", "workspace.html"):
+              source = Path(name).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", source, re.S | re.I)
+              if not scripts:
+                  raise SystemExit(f"No inline scripts found in {name}")
+              Path("/tmp/" + name + ".js").write_text("\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/index.html.js
+          node --check /tmp/workspace.html.js
+          if [ -f frontend/global-intelligence.js ]; then node --check frontend/global-intelligence.js; fi
+          if [ -f tests/test_global_intelligence_frontend.js ]; then node tests/test_global_intelligence_frontend.js; fi

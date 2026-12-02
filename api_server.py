@@ -261,8 +261,49 @@ class HostedTopicQueueCreateReq(BaseModel):
     topic: str = Field(min_length=1, max_length=300)
     source: str = Field(default="manual", pattern="^(manual|trend_radar)$", max_length=40)
     region: str = Field(default="", max_length=12)
+    category: str = Field(default="", max_length=128)
     source_name: str = Field(default="", max_length=120)
     source_url: str | None = Field(default=None, max_length=2048)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedTrendApprovalReq(BaseModel):
+    topic: str = Field(min_length=1, max_length=300)
+    region: str = Field(default="GLOBAL", max_length=32)
+    category: str = Field(default="", max_length=128)
+    source_name: str = Field(default="", max_length=120)
+    source_url: str = Field(default="", max_length=2048)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedTrendApprovalReviewReq(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedApprovalPolicyReq(BaseModel):
+    trend_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
+    production_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
+    publishing_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
+    prevent_self_approval: bool = True
+    allow_auto_publish: bool = False
+    youtube_privacy_status: str = Field(default="private", pattern="^private$")
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedApprovalDelegationReq(BaseModel):
+    delegate_user_id: UUID
+    scope: dict = Field(default_factory=dict)
+    expires_at: datetime
+    note: str = Field(default="", max_length=500)
 
     class Config:
         extra = "forbid"
@@ -419,6 +460,43 @@ def _require_workspace_member(client: SupabaseRestClient, workspace_id: str, use
     return str(memberships[0].get("role") or "")
 
 
+def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
+    """Fail-closed check for a time-limited delegated approval scope."""
+    if not isinstance(scope, dict):
+        return False
+    dimensions = {
+        "countries": str(job.get("country_code") or job.get("region") or "").upper(),
+        "channels": str(job.get("channel_id") or "").lower(),
+        "categories": str(job.get("category") or "").casefold(),
+    }
+    for key, value in dimensions.items():
+        allowed = scope.get(key, [])
+        if not isinstance(allowed, list):
+            return False
+        if allowed and (not value or value not in [str(item).casefold() if key == "categories" else str(item).lower() if key == "channels" else str(item).upper() if key == "countries" else str(item) for item in allowed]):
+            return False
+    allowed_platforms = scope.get("platforms", [])
+    job_platforms = job.get("platform_ids", [])
+    if not isinstance(allowed_platforms, list) or not isinstance(job_platforms, list):
+        return False
+    if allowed_platforms and (not job_platforms or not set(map(lambda x: str(x).lower(), job_platforms)).issubset(set(map(lambda x: str(x).lower(), allowed_platforms)))):
+        return False
+    return True
+
+
+def _hosted_user_has_delegated_authority(client, workspace_id: str, user_id: str, job: dict) -> bool:
+    now = datetime.now(timezone.utc).isoformat()
+    rows = client.select("workspace_approval_delegations", {
+        "select": "scope,expires_at",
+        "workspace_id": f"eq.{workspace_id}",
+        "delegate_user_id": f"eq.{user_id}",
+        "revoked_at": "is.null",
+        "expires_at": f"gt.{now}",
+        "order": "created_at.desc",
+        "limit": "100",
+    }) or []
+    return any(_hosted_delegation_scope_matches(row.get("scope") or {}, job) for row in rows)
+
 def _hosted_rest_error(exc: SupabaseRestError):
     status = exc.status_code if 400 <= exc.status_code < 500 else 502
     raise HTTPException(status_code=status, detail=exc.public_message) from exc
@@ -463,14 +541,9 @@ def hosted_update_workspace_member_role(
     if str(member_id) == str(user_id):
         raise HTTPException(status_code=400, detail="The current owner role cannot be changed here")
     try:
-        own_membership = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
-        if not own_membership or own_membership[0].get("role") != "owner":
-            raise HTTPException(status_code=403, detail="Workspace owner permission required")
+        own_role = _require_workspace_member(client, workspace_id, user_id)
+        if own_role not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
         target = client.select("workspace_members", {
             "select": "user_id",
             "workspace_id": f"eq.{workspace_id}",
@@ -509,19 +582,14 @@ def hosted_transfer_workspace_ownership(
 
 @app.get("/api/hosted/workspaces/{workspace_id}/members")
 def hosted_workspace_members(workspace_id: str, request: Request):
-    """List workspace members only for the verified workspace owner."""
+    """List workspace members for verified workspace owners and admins."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
     try:
-        own_membership = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
-        if not own_membership or own_membership[0].get("role") != "owner":
-            raise HTTPException(status_code=403, detail="Workspace owner permission required")
+        member_role = _require_workspace_member(client, workspace_id, user_id)
+        if member_role not in {"owner", "admin"}:
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
         items = client.select("workspace_members", {
             "select": "user_id,role,created_at",
             "workspace_id": f"eq.{workspace_id}",
@@ -957,7 +1025,7 @@ def hosted_topic_queue_list(workspace_id: str, request: Request):
     try:
         _require_workspace_member(client, workspace_id, user_id)
         items = client.select("shorts_topic_queue", {
-            "select": "topic_id,topic,source,region,source_name,source_url,created_at",
+            "select": "topic_id,topic,source,region,category,source_name,source_url,created_at",
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{user_id}",
             "order": "created_at.desc,topic_id.desc",
@@ -994,6 +1062,7 @@ def hosted_topic_queue_add(
             "topic": topic,
             "source": req.source.strip() or "manual",
             "region": req.region.strip(),
+            "category": req.category.strip(),
             "source_name": req.source_name.strip(),
             "source_url": source_url,
         }) or []
@@ -1130,6 +1199,364 @@ def hosted_workspace_preferences_put(
 def _hosted_worker_enabled(variable: str) -> bool:
     """Expose only safe worker activation flags; never expose credentials or claim process health."""
     return os.getenv(variable, "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/trend-approvals")
+def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str = "all"):
+    _validate_workspace_id(workspace_id)
+    if status not in ("all", "pending", "approved", "rejected"):
+        raise HTTPException(status_code=422, detail="invalid trend approval status")
+    client = _hosted_rest_client(request)
+    try:
+        user_id = request.state.hosted_user["user_id"]
+        member_role = _require_workspace_member(client, workspace_id, user_id)
+        filters = {"workspace_id": f"eq.{workspace_id}", "order": "created_at.desc", "limit": "100"}
+        if status != "all":
+            filters["status"] = f"eq.{status}"
+        rows = client.select("workspace_trend_approvals", {
+            "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+            **filters,
+        }) or []
+        can_review_all = member_role in ("owner", "admin")
+        policy_rows = client.select("workspace_approval_policies", {
+            "select": "trend_approval_mode",
+            "workspace_id": f"eq.{workspace_id}",
+            "limit": "1",
+        }) or []
+        delegated_mode = bool(policy_rows and policy_rows[0].get("trend_approval_mode") == "delegated")
+        delegations = []
+        if not can_review_all and delegated_mode:
+            delegations = client.select("workspace_approval_delegations", {
+                "select": "scope,expires_at,revoked_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "delegate_user_id": f"eq.{user_id}",
+                "revoked_at": "is.null",
+                "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
+                "limit": "100",
+            }) or []
+        now = datetime.now(timezone.utc)
+        for item in rows:
+            can_review = can_review_all
+            if not can_review and delegated_mode:
+                region = str(item.get("region") or "GLOBAL").upper()
+                category = str(item.get("category") or "").casefold()
+                for delegation in delegations:
+                    scope = delegation.get("scope") or {}
+                    if not isinstance(scope, dict):
+                        continue
+                    countries = scope.get("countries", [])
+                    categories = scope.get("categories", [])
+                    if not isinstance(countries, list) or not isinstance(categories, list):
+                        continue
+                    if countries and region not in {str(value).upper() for value in countries}:
+                        continue
+                    if categories and (not category or category not in {str(value).casefold() for value in categories}):
+                        continue
+                    try:
+                        expires_at = datetime.fromisoformat(str(delegation.get("expires_at", "")).replace("Z", "+00:00"))
+                    except (TypeError, ValueError):
+                        continue
+                    if expires_at.tzinfo is None or expires_at <= now:
+                        continue
+                    can_review = True
+                    break
+            item["can_review"] = can_review
+        return {"items": rows, "count": len(rows)}
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="트렌드 승인 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/trend-approvals")
+def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq, request: Request):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    topic = req.topic.strip()
+    region = (req.region or "GLOBAL").strip().upper()
+    category = req.category.strip()
+    source_name = req.source_name.strip()
+    source_url = req.source_url.strip()
+    if not topic:
+        raise HTTPException(status_code=422, detail="topic is required")
+    if source_url:
+        parsed = urlparse(source_url)
+        if parsed.scheme != "https" or not parsed.netloc:
+            raise HTTPException(status_code=422, detail="source_url must be an HTTPS URL")
+    trend_key = hashlib.sha256("\x1f".join((
+        topic.casefold(), region, category.casefold(), source_name.casefold(), source_url
+    )).encode("utf-8")).hexdigest()
+    try:
+        member_role = _require_workspace_member(client, workspace_id, user_id)
+        if member_role not in ("owner", "admin", "editor"):
+            raise HTTPException(status_code=403, detail="트렌드 승인 요청은 워크스페이스 편집 권한이 필요합니다.")
+        existing = client.select("workspace_trend_approvals", {
+            "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "trend_key": f"eq.{trend_key}",
+            "status": "in.(pending,approved)",
+            "limit": "1",
+        }) or []
+        if existing:
+            return {"created": False, "idempotent_replay": True, "approval": existing[0]}
+        now = datetime.now(timezone.utc).isoformat()
+        try:
+            rows = client.insert("workspace_trend_approvals", {
+                "workspace_id": workspace_id,
+                "trend_key": trend_key,
+                "topic": topic,
+                "region": region,
+                "category": category,
+                "source_name": source_name,
+                "source_url": source_url,
+                "requested_by": user_id,
+                "status": "pending",
+                "created_at": now,
+                "updated_at": now,
+            }) or []
+        except SupabaseRestError as insert_error:
+            if insert_error.status_code != 409:
+                raise
+            rows = client.select("workspace_trend_approvals", {
+                "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "trend_key": f"eq.{trend_key}",
+                "status": "in.(pending,approved)",
+                "limit": "1",
+            }) or []
+            return {"created": False, "idempotent_replay": True, "approval": rows[0] if rows else None}
+        if not rows:
+            raise HTTPException(status_code=502, detail="트렌드 승인 요청 저장 결과를 확인할 수 없습니다.")
+        return {"created": True, "approval": rows[0]}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="트렌드 승인 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/trend-approvals/{approval_id}/review")
+def hosted_trend_approval_review(
+    workspace_id: str, approval_id: UUID, req: HostedTrendApprovalReviewReq, request: Request
+):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        result = client.rpc("review_workspace_trend_approval", {
+            "p_approval_id": str(approval_id),
+            "p_decision": req.decision,
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="트렌드 승인 결과를 확인할 수 없습니다.")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="트렌드 승인 요청을 찾을 수 없습니다.")
+        if result.get("error") == "not_reviewable":
+            raise HTTPException(status_code=409, detail="이미 처리된 트렌드 승인 요청입니다.")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/approval-events")
+def hosted_approval_events(workspace_id: str, request: Request, limit: int = 50):
+    """Return immutable approval and rejection history for workspace members."""
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        events = client.select("workspace_approval_events", {
+            "select": "event_id,workspace_id,job_id,trend_approval_id,actor_user_id,decision,stage,details,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.desc",
+            "limit": str(limit),
+        }) or []
+        return {"items": events, "count": len(events)}
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="승인 이력 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/approval-policy")
+def hosted_approval_policy_get(workspace_id: str, request: Request):
+    """Return workspace approval policy and active delegation records."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    defaults = {
+        "trend_approval_mode": "required",
+        "production_approval_mode": "required",
+        "publishing_approval_mode": "required",
+        "prevent_self_approval": True,
+        "allow_auto_publish": False,
+        "youtube_privacy_status": "private",
+    }
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        rows = client.select("workspace_approval_policies", {
+            "select": "trend_approval_mode,production_approval_mode,publishing_approval_mode,prevent_self_approval,allow_auto_publish,youtube_privacy_status,updated_at,updated_by",
+            "workspace_id": f"eq.{workspace_id}", "limit": "1",
+        }) or []
+        delegations = client.select("workspace_approval_delegations", {
+            "select": "delegation_id,delegate_user_id,scope,expires_at,revoked_at,note,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.desc", "limit": "100",
+        }) or []
+        my_delegations = client.select("workspace_approval_delegations", {
+            "select": "delegation_id",
+            "workspace_id": f"eq.{workspace_id}",
+            "delegate_user_id": f"eq.{user_id}",
+            "revoked_at": "is.null",
+            "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
+            "limit": "1",
+        }) or []
+        return {
+            "policy": ({**defaults, **rows[0]} if rows else defaults),
+            "configured": bool(rows),
+            "delegations": delegations,
+            "can_manage": role in ("owner", "admin"),
+            "can_review_delegated": bool(my_delegations) and ((rows[0].get("publishing_approval_mode") if rows else defaults["publishing_approval_mode"]) == "delegated"),
+            "can_review_trend_delegated": bool(my_delegations) and ((rows[0].get("trend_approval_mode") if rows else defaults["trend_approval_mode"]) == "delegated"),
+            "storage": "supabase",
+        }
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="승인 정책 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.put("/api/hosted/workspaces/{workspace_id}/approval-policy")
+def hosted_approval_policy_put(workspace_id: str, req: HostedApprovalPolicyReq, request: Request):
+    """Persist approval policy; auto-publication is intentionally hard-disabled."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="워크스페이스 소유자 또는 관리자만 승인 정책을 변경할 수 있습니다.")
+        if req.allow_auto_publish:
+            raise HTTPException(status_code=422, detail="자동 공개 게시 기능은 안전 정책상 현재 활성화할 수 없습니다.")
+        settings = req.dict()
+        settings["youtube_privacy_status"] = "private"
+        payload = {
+            "workspace_id": workspace_id, **settings,
+            "updated_by": user_id, "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        existing = client.select("workspace_approval_policies", {
+            "select": "workspace_id", "workspace_id": f"eq.{workspace_id}", "limit": "1",
+        }) or []
+        if existing:
+            rows = client.update("workspace_approval_policies", {
+                "workspace_id": f"eq.{workspace_id}",
+            }, payload) or []
+        else:
+            try:
+                rows = client.insert("workspace_approval_policies", payload) or []
+            except SupabaseRestError as insert_error:
+                if insert_error.status_code != 409:
+                    raise
+                rows = client.update("workspace_approval_policies", {
+                    "workspace_id": f"eq.{workspace_id}",
+                }, payload) or []
+        if not rows:
+            raise HTTPException(status_code=403, detail="승인 정책을 저장하지 못했습니다.")
+        return {"saved": True, "policy": settings, "updated_at": payload["updated_at"]}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="승인 정책 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/approval-delegations")
+def hosted_approval_delegation_create(
+    workspace_id: str, req: HostedApprovalDelegationReq, request: Request
+):
+    """Grant time-limited, scoped approval authority to an existing workspace member."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    now = datetime.now(timezone.utc)
+    expires = req.expires_at
+    if expires.tzinfo is None:
+        raise HTTPException(status_code=422, detail="위임 만료 시각에는 시간대가 포함되어야 합니다.")
+    if expires <= now or expires > now + timedelta(days=365):
+        raise HTTPException(status_code=422, detail="위임 만료는 현재 이후 365일 이내여야 합니다.")
+    allowed_scope = {"countries", "platforms", "channels", "categories"}
+    if set(req.scope) - allowed_scope:
+        raise HTTPException(status_code=422, detail="위임 범위에는 countries, platforms, channels, categories만 사용할 수 있습니다.")
+    normalized_scope = {key: req.scope.get(key, []) for key in allowed_scope}
+    for key, values in normalized_scope.items():
+        if not isinstance(values, list) or len(values) > 100 or any(not isinstance(v, str) or not v.strip() or len(v) > 128 for v in values):
+            raise HTTPException(status_code=422, detail=f"{key} 위임 범위 값이 올바르지 않습니다.")
+    try:
+        normalized_scope["countries"] = list(dict.fromkeys(v.strip().upper() for v in normalized_scope["countries"]))
+        if any(not re.fullmatch(r"[A-Z]{2}", value) for value in normalized_scope["countries"]):
+            raise ValueError("country code must be ISO alpha-2")
+        normalized_scope["platforms"] = list(dict.fromkeys(v.strip().lower() for v in normalized_scope["platforms"]))
+        normalized_scope["channels"] = list(dict.fromkeys(str(UUID(v.strip())) for v in normalized_scope["channels"]))
+        normalized_scope["categories"] = list(dict.fromkeys(v.strip().casefold() for v in normalized_scope["categories"]))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="위임 범위의 국가 코드 또는 채널 UUID가 올바르지 않습니다.") from exc
+    if str(req.delegate_user_id) == str(user_id):
+        raise HTTPException(status_code=422, detail="본인에게 승인 권한을 위임할 수 없습니다.")
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="워크스페이스 소유자 또는 관리자만 승인 권한을 위임할 수 있습니다.")
+        _require_workspace_member(client, workspace_id, str(req.delegate_user_id))
+        rows = client.insert("workspace_approval_delegations", {
+            "workspace_id": workspace_id,
+            "delegator_user_id": user_id,
+            "delegate_user_id": str(req.delegate_user_id),
+            "scope": normalized_scope,
+            "expires_at": expires.astimezone(timezone.utc).isoformat(),
+            "note": req.note.strip(),
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=502, detail="위임 권한 저장 결과를 확인할 수 없습니다.")
+        return {"created": True, "delegation": rows[0]}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="승인 위임 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/approval-delegations/{delegation_id}/revoke")
+def hosted_approval_delegation_revoke(workspace_id: str, delegation_id: UUID, request: Request):
+    """Revoke a delegation without deleting its audit history."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="워크스페이스 소유자 또는 관리자만 위임을 해제할 수 있습니다.")
+        result = client.rpc("revoke_workspace_approval_delegation", {"p_delegation_id": str(delegation_id)})
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="위임 회수 결과를 확인할 수 없습니다.")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="위임 내역을 찾을 수 없습니다.")
+        if result.get("error") == "already_revoked":
+            raise HTTPException(status_code=409, detail="이미 회수된 위임입니다.")
+        return {"revoked": True, "delegation": result.get("delegation")}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="승인 위임 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/overview")
@@ -1663,7 +2090,55 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
     if not topic:
         raise HTTPException(status_code=422, detail="Topic is required")
     try:
-        _require_workspace_member(client, workspace_id, user["user_id"])
+        member_role = _require_workspace_member(client, workspace_id, user["user_id"])
+        policy_rows = client.select("workspace_approval_policies", {
+            "select": "production_approval_mode",
+            "workspace_id": f"eq.{workspace_id}",
+            "limit": "1",
+        }) or []
+        production_mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
+        trend_context_for_scope = (req.studio_settings or {}).get("trend_context", {})
+        if trend_context_for_scope is None:
+            trend_context_for_scope = {}
+        if not isinstance(trend_context_for_scope, dict):
+            raise HTTPException(status_code=422, detail="Trend context must be an object")
+        production_scope = {
+            "channel_id": str(req.channel_id),
+            "platform_ids": list(req.platform_ids or []),
+            "country_code": str((trend_context_for_scope or {}).get("region") or "").upper(),
+            "category": str((trend_context_for_scope or {}).get("category") or ""),
+        }
+        delegated = _hosted_user_has_delegated_authority(client, workspace_id, user["user_id"], production_scope)
+        if member_role not in ("owner", "admin") and production_mode == "delegated" and not delegated:
+            raise HTTPException(status_code=403, detail="유효한 범위의 제작 전결 권한이 필요합니다.")
+        if member_role not in ("owner", "admin") and production_mode == "required" and not trend_context_for_scope:
+            raise HTTPException(status_code=403, detail="수동 주제는 관리자 승인 또는 전결 권한이 필요합니다. Discovery에서 승인된 트렌드를 선택하세요.")
+        if trend_context_for_scope:
+            approval_id = str(trend_context_for_scope.get("trend_approval_id") or "")
+            try:
+                approval_id = str(UUID(approval_id))
+            except (ValueError, AttributeError):
+                raise HTTPException(status_code=403, detail="선택한 트렌드는 먼저 1차 승인을 받아야 제작할 수 있습니다.")
+            approved_trends = client.select("workspace_trend_approvals", {
+                "select": "approval_id,topic,region,category,source_name,source_url,status",
+                "workspace_id": f"eq.{workspace_id}",
+                "approval_id": f"eq.{approval_id}",
+                "status": "eq.approved",
+                "limit": "1",
+            }) or []
+            if not approved_trends:
+                raise HTTPException(status_code=403, detail="트렌드 1차 승인 상태를 확인할 수 없습니다.")
+            approved_trend = approved_trends[0]
+            if approved_trend.get("topic", "").casefold() != topic.casefold():
+                raise HTTPException(status_code=403, detail="승인된 트렌드와 제작 주제가 일치하지 않습니다.")
+            if str(approved_trend.get("region") or "GLOBAL").upper() != str(trend_context_for_scope.get("region") or "GLOBAL").upper():
+                raise HTTPException(status_code=403, detail="승인된 트렌드의 국가 정보가 일치하지 않습니다.")
+            if str(approved_trend.get("category") or "").casefold() != str(trend_context_for_scope.get("category") or "").casefold():
+                raise HTTPException(status_code=403, detail="승인된 트렌드의 카테고리 정보가 일치하지 않습니다.")
+            if str(approved_trend.get("source_name") or "").casefold() != str(trend_context_for_scope.get("source_name") or "").casefold():
+                raise HTTPException(status_code=403, detail="승인된 트렌드의 출처 정보가 일치하지 않습니다.")
+            if str(approved_trend.get("source_url") or "") != str(trend_context_for_scope.get("source_url") or ""):
+                raise HTTPException(status_code=403, detail="승인된 트렌드의 원본 URL이 일치하지 않습니다.")
         if req.platform_ids is not None:
             if len(set(req.platform_ids)) != len(req.platform_ids):
                 raise HTTPException(status_code=422, detail="platform_ids must be unique")
@@ -1715,13 +2190,19 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if trend_context is not None:
                 if not isinstance(trend_context, dict):
                     raise HTTPException(status_code=422, detail="Trend context must be an object")
-                allowed_context = {"region", "source_name", "source_url", "source_score", "source_score_label", "source_rank", "observed_at"}
+                allowed_context = {"trend_approval_id", "region", "category", "source_name", "source_url", "source_score", "source_score_label", "source_rank", "observed_at"}
                 if set(trend_context) - allowed_context:
                     raise HTTPException(status_code=422, detail="Unsupported trend context field")
+                trend_approval_id = str(trend_context.get("trend_approval_id") or "").strip()
+                if not re.fullmatch(r"[0-9a-fA-F-]{36}", trend_approval_id):
+                    raise HTTPException(status_code=422, detail="Trend context must include an approved trend approval id")
                 region = str(trend_context.get("region") or "").strip().upper()
                 configured_regions = {item[0] for item in trend_radar.MARKET_REGIONS}
                 if region not in configured_regions | {"GLOBAL"}:
                     raise HTTPException(status_code=422, detail="Trend context region is not configured")
+                category = str(trend_context.get("category") or "").strip()
+                if len(category) > 128:
+                    raise HTTPException(status_code=422, detail="Trend category is too long")
                 source_name = str(trend_context.get("source_name") or "").strip()
                 if len(source_name) > 120:
                     raise HTTPException(status_code=422, detail="Trend source name is too long")
@@ -1739,7 +2220,9 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 if len(source_score_label) > 160 or len(observed_at) > 64:
                     raise HTTPException(status_code=422, detail="Trend context metadata is too long")
                 trend_context = {
+                    "trend_approval_id": trend_approval_id,
                     "region": region,
+                    "category": category,
                     "source_name": source_name,
                     "source_url": source_url or None,
                     "source_score": source_score,

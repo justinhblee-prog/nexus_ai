@@ -253,8 +253,17 @@ try {
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   // Workspace preferences must persist through the authenticated server API.
-  const fixedThemeVisibility = await page.locator(".visual-theme-setting").isVisible();
-  if (fixedThemeVisibility) throw new Error("Visual theme customization must remain hidden; NEXUS uses one fixed brand theme");
+  const themePickerVisible = await page.locator("#header-theme").isVisible();
+  const themeOptionCount = await page.locator("#header-theme option").count();
+  if (!themePickerVisible || themeOptionCount !== 4) {
+    throw new Error("The global header must expose the four approved brand themes");
+  }
+  const preferenceResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/preferences") && response.request().method() === "PUT"
+  );
+  await page.locator("#header-theme").selectOption("pinterest");
+  const preferenceResponse = await preferenceResponsePromise;
+  if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
@@ -265,19 +274,14 @@ try {
   if (!settingsSaveState.active || !settingsSaveState.hasHandler || !(await page.locator("#save-settings").isVisible())) {
     throw new Error("Workspace settings save control is not active: " + JSON.stringify(settingsSaveState));
   }
-  const preferenceResponsePromise = page.waitForResponse(response =>
-    response.url().includes("/preferences") && response.request().method() === "PUT"
-  );
-  await page.locator("#save-settings").click();
-  const preferenceResponse = await preferenceResponsePromise;
-  if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
+  if (!(await page.locator("#save-settings").isVisible())) throw new Error("Workspace settings save control is not visible");
   const expectedPreferences = {
-    theme: "nexus", accent: "#4d8dff", density: "comfortable",
+    theme: "pinterest", accent: "#e60023", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
   if (preferencesWriteCalls !== 1 || activeTheme !== expectedPreferences.theme ||
-      savedPreferences?.theme !== "navy" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent ||
+      savedPreferences?.theme !== "light" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent ||
       savedPreferences?.density !== expectedPreferences.density || savedPreferences?.card !== expectedPreferences.card ||
       savedPreferences?.font !== expectedPreferences.font || savedPreferences?.chart !== expectedPreferences.chart) {
     throw new Error("Workspace preferences did not persist as selected: " + JSON.stringify({ preferencesWriteCalls, savedPreferences, expectedPreferences, apiRequests: apiRequests.slice(-12), pageErrors, notice: await page.locator("#notice").textContent() }));
