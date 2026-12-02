@@ -48,10 +48,15 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
-  SELECT EXISTS (
+BEGIN
+  IF NOT private.has_workspace_role(p_workspace_id, ARRAY['owner','admin']) THEN
+    RETURN false;
+  END IF;
+  RETURN EXISTS (
     SELECT 1 FROM public.workspace_members AS wm
     WHERE wm.workspace_id = p_workspace_id AND wm.user_id = p_user_id
   );
+END;
 $function$;
 REVOKE ALL ON FUNCTION private.is_workspace_member(text,uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.is_workspace_member(text,uuid) TO authenticated;
@@ -221,8 +226,7 @@ BEGIN
   RETURN false;
 END;
 $function$;
-REVOKE ALL ON FUNCTION private.has_workspace_approval_authority(text,jsonb) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.has_workspace_approval_authority(text,jsonb) TO authenticated;
+REVOKE ALL ON FUNCTION private.has_workspace_approval_authority(text,jsonb) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval(
   p_approval_id uuid,
