@@ -253,7 +253,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("Editorial Dark Intelligence", workspace)
         self.assertIn("#050811", workspace)
         self.assertIn("#0b101d", workspace)
-        self.assertIn("모든 화면과 메뉴 배치에서 동일하게 유지", workspace)
+        self.assertIn("레이아웃은 정보의 우선순위와 배치를 바꿉니다.", workspace)
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
             self.assertIn('data-visual-theme="' + theme + '"', workspace)
         self.assertIn("const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", workspace)
@@ -330,7 +330,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
         self.assertIn("Editorial Dark Intelligence", workspace)
-        self.assertIn('id="visual-theme-options"', workspace)
+        self.assertIn('class="visual-theme-options"', workspace)
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
             self.assertIn('data-visual-theme="' + theme + '"', workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
