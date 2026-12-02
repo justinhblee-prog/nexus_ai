@@ -81,7 +81,7 @@ def verify_pull_request_checkout() -> None:
         if line.startswith("parent ") and len(line.split()) == 2
     ]
     if len(parent_shas) != 2:
-        fail("CI checkout commit does not match the exact PR head SHA")
+        fail("CI checkout merge commit does not contain the exact PR head SHA")
     if parent_shas[1] != expected_head:
         fail("CI checkout merge commit does not contain the exact pull_request event head SHA")
 
