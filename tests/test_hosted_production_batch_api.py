@@ -468,6 +468,57 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(result["publishing_status"], "requires_human_approval")
 
 
+    def test_auto_batch_applies_platform_minimum_to_parent_not_each_atomic_chunk(self):
+        client = Mock()
+        plan = build_daily_production_plan(
+            ["youtube", "tiktok"], total_target=300, minimum_per_site=100
+        )
+        chunk_count = (plan["original_content_count"] + 99) // 100
+        client.select.side_effect = [
+            [{"role": "owner"}], [], self.channel_rows(), [], [],
+            *([[]] * chunk_count),
+        ]
+        generated_counts, enqueued = [], []
+
+        def generate(*, trend_seeds, exclude_topics, exclude_scripts, count, language):
+            generated_counts.append(count)
+            offset = sum(generated_counts[:-1])
+            return [
+                {"topic": f"Platform minimum topic {offset + index}",
+                 "title": f"Platform minimum title {offset + index}", "script": "S" * 220}
+                for index in range(count)
+            ]
+
+        def enqueue(workspace_id, batch_req, request):
+            enqueued.append(batch_req)
+            return {"batch": {
+                "batch_id": f"minimum-{len(enqueued)}", "job_count": len(batch_req.jobs),
+                "variant_count": batch_req.total_target, "status": "queued_for_render",
+                "idempotent_replay": False,
+            }, "plan": {}, "execution_status": "queued_for_render",
+                "publishing_status": "requires_human_approval"}
+
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \\
+             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}), \\
+             patch("local_ollama.generate_short_content_batch", side_effect=generate), \\
+             patch.object(self.api, "hosted_create_production_batch", side_effect=enqueue):
+            req = self.api.HostedProductionAutoBatchReq(
+                idempotency_key="auto-parent-platform-minimum",
+                platform_ids=["youtube", "tiktok"], total_target=300,
+                minimum_per_platform=100,
+            )
+            result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
+
+        self.assertEqual(result["plan"]["daily_target"], 300)
+        self.assertEqual(result["batch"]["variant_count"], 300)
+        self.assertEqual(result["batch"]["chunk_count"], chunk_count)
+        self.assertEqual(sum(generated_counts), plan["original_content_count"])
+        self.assertEqual(sum(batch.total_target for batch in enqueued), 300)
+        self.assertTrue(all(1 <= len(batch.jobs) <= 100 for batch in enqueued))
+        self.assertTrue(all(batch.minimum_per_platform == 1 for batch in enqueued))
+        self.assertEqual(result["publishing_status"], "requires_human_approval")
+
     def test_auto_batch_partitions_five_thousand_outputs_without_product_ceiling(self):
         client = Mock()
         plan = build_daily_production_plan(["youtube", "tiktok"], total_target=5000)
@@ -576,25 +627,6 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             total_target=5000,
         )
         self.assertEqual(req.total_target, 5000)
-
-
-    def test_auto_batch_rejects_unpartitionable_minimum_before_ollama_generation(self):
-        client = Mock()
-        client.select.side_effect = [[{"role": "owner"}], []]
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
-             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
-             patch("local_ollama.generate_short_content_batch") as generator:
-            req = self.api.HostedProductionAutoBatchReq(
-                idempotency_key="auto-minimum-too-high",
-                platform_ids=["youtube", "tiktok"],
-                total_target=300,
-                minimum_per_platform=100,
-            )
-            with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
-        self.assertEqual(raised.exception.status_code, 422)
-        self.assertIn("platform minimum", raised.exception.detail)
-        generator.assert_not_called()
 
 
     def test_auto_batch_rejects_original_heavy_mix_that_cannot_supply_one_adaptation_per_chunk(self):
