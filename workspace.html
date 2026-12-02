@@ -1057,9 +1057,18 @@ $('production-plan-form').onsubmit=async e=>{
 };
 
 let pendingProductionRequest=null;
+const pendingProductionStorageKey=()=> 'nexus-pending-production:'+verify.user.user_id+':'+active.workspace_id;
+function loadPendingProductionRequest(){
+ try{const saved=JSON.parse(localStorage.getItem(pendingProductionStorageKey())||'null');return saved&&saved.workspaceId===active.workspace_id?saved:null}catch(_){return null}
+}
+function savePendingProductionRequest(value){
+ pendingProductionRequest=value;
+ try{if(value)localStorage.setItem(pendingProductionStorageKey(),JSON.stringify(value));else localStorage.removeItem(pendingProductionStorageKey())}catch(_){}
+}
 $('production-auto-submit').onclick=async()=>{
  const button=$('production-auto-submit'),result=$('production-plan-result');
  if(pendingProductionRequest&&pendingProductionRequest.workspaceId!==active.workspace_id)pendingProductionRequest=null;
+ pendingProductionRequest=pendingProductionRequest||loadPendingProductionRequest();
  const request=pendingProductionRequest||{
   key:'nexus-auto-'+active.workspace_id+'-'+Date.now(),
   workspaceId:active.workspace_id,
@@ -1068,7 +1077,7 @@ $('production-auto-submit').onclick=async()=>{
   share:(()=>{const raw=$('production-share').value.trim();return raw?Number(raw)/100:null})()
  };
  if(request.platformIds.length<2){say('하이브리드 자동 배치는 준비된 플랫폼을 2개 이상 선택해야 합니다.',true);return}
- pendingProductionRequest=request;
+ savePendingProductionRequest(request);
  button.disabled=true;button.textContent='로컬 AI 생성 중…';
  try{
   const payload=await localAgentApi('/api/hosted/workspaces/'+encodeURIComponent(request.workspaceId)+'/production-batches/auto',{
@@ -1078,7 +1087,7 @@ $('production-auto-submit').onclick=async()=>{
     platform_ids:request.platformIds,total_target:request.totalTarget,minimum_per_platform:5,original_share:request.share
    })
   });
-  pendingProductionRequest=null;
+  savePendingProductionRequest(null);
   const batch=payload.batch||{},generation=payload.generation||{};
   const masterCount=Number(batch.job_count||generation.master_items||0);
   const outputCount=Number(batch.variant_count||0);
