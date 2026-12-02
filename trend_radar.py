@@ -14,17 +14,64 @@ HTTP_HEADERS = {"User-Agent": "NEXUS-STUDIO-PRO/1.0 (trend research)"}
 REQUEST_TIMEOUT = 8
 HN_API_BASE = "https://hacker-news.firebaseio.com/v0"
 HN_TOP_STORIES_URL = f"{HN_API_BASE}/topstories.json"
-RSS_FEEDS = (
-    ("KR", "Google News KR", "https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko"),
-    ("US", "Google News US", "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en"),
-    ("JP", "Google News JP", "https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja"),
-    ("GB", "Google News UK", "https://news.google.com/rss?hl=en-GB&gl=GB&ceid=GB:en"),
-    ("GB", "BBC News", "https://feeds.bbci.co.uk/news/rss.xml"),
-    ("KR", "Google Trends KR", "https://trends.google.com/trending/rss?geo=KR"),
-    ("US", "Google Trends US", "https://trends.google.com/trending/rss?geo=US"),
-    ("JP", "Google Trends JP", "https://trends.google.com/trending/rss?geo=JP"),
-    ("GB", "Google Trends GB", "https://trends.google.com/trending/rss?geo=GB"),
+MARKET_REGIONS = (
+    ("KR", "대한민국", "ko-KR", "KR", "ko"),
+    ("US", "미국", "en-US", "US", "en"),
+    ("JP", "일본", "ja", "JP", "ja"),
+    ("GB", "영국", "en-GB", "GB", "en"),
+    ("CA", "캐나다", "en-CA", "CA", "en"),
+    ("AU", "호주", "en-AU", "AU", "en"),
+    ("DE", "독일", "de-DE", "DE", "de"),
+    ("FR", "프랑스", "fr-FR", "FR", "fr"),
+    ("ES", "스페인", "es-ES", "ES", "es"),
+    ("IT", "이탈리아", "it-IT", "IT", "it"),
+    ("BR", "브라질", "pt-BR", "BR", "pt"),
+    ("MX", "멕시코", "es-MX", "MX", "es-419"),
+    ("IN", "인도", "en-IN", "IN", "en"),
+    ("ID", "인도네시아", "id-ID", "ID", "id"),
+    ("SG", "싱가포르", "en-SG", "SG", "en"),
+    ("MY", "말레이시아", "ms-MY", "MY", "ms"),
+    ("TH", "태국", "th-TH", "TH", "th"),
+    ("PH", "필리핀", "en-PH", "PH", "en"),
+    ("VN", "베트남", "vi-VN", "VN", "vi"),
+    ("TR", "튀르키예", "tr-TR", "TR", "tr"),
+    ("NL", "네덜란드", "nl-NL", "NL", "nl"),
+    ("SE", "스웨덴", "sv-SE", "SE", "sv"),
+    ("NO", "노르웨이", "nb-NO", "NO", "no"),
+    ("DK", "덴마크", "da-DK", "DK", "da"),
+    ("FI", "핀란드", "fi-FI", "FI", "fi"),
+    ("PL", "폴란드", "pl-PL", "PL", "pl"),
+    ("CH", "스위스", "de-CH", "CH", "de"),
+    ("AT", "오스트리아", "de-AT", "AT", "de"),
+    ("BE", "벨기에", "nl-BE", "BE", "nl"),
+    ("AR", "아르헨티나", "es-AR", "AR", "es-419"),
+    ("CL", "칠레", "es-CL", "CL", "es-419"),
+    ("CO", "콜롬비아", "es-CO", "CO", "es-419"),
+    ("ZA", "남아프리카공화국", "en-ZA", "ZA", "en"),
+    ("NG", "나이지리아", "en-NG", "NG", "en"),
+    ("EG", "이집트", "ar", "EG", "ar"),
+    ("AE", "아랍에미리트", "ar-AE", "AE", "ar"),
+    ("SA", "사우디아라비아", "ar-SA", "SA", "ar"),
+    ("NZ", "뉴질랜드", "en-NZ", "NZ", "en"),
+    ("IE", "아일랜드", "en-IE", "IE", "en"),
+    ("PT", "포르투갈", "pt-PT", "PT", "pt"),
+    ("IL", "이스라엘", "he", "IL", "iw"),
+    ("HK", "홍콩", "zh-HK", "HK", "zh-HK"),
+    ("TW", "대만", "zh-TW", "TW", "zh-TW"),
+    ("PK", "파키스탄", "en-PK", "PK", "en"),
+    ("BD", "방글라데시", "bn", "BD", "bn"),
+    ("KE", "케냐", "en-KE", "KE", "en"),
 )
+
+# Independent Google News and Google Trends feeds per configured market.
+RSS_FEEDS = tuple(
+    feed
+    for code, name, language, geo, trends_language in MARKET_REGIONS
+    for feed in (
+        (code, f"Google News {code}", f"https://news.google.com/rss?hl={language}&gl={geo}&ceid={geo}:{trends_language}"),
+        (code, f"Google Trends {code}", f"https://trends.google.com/trending/rss?geo={geo}"),
+    )
+) + (("GB", "BBC News", "https://feeds.bbci.co.uk/news/rss.xml"),)
 
 
 def init_radar_db():
