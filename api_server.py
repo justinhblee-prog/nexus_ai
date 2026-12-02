@@ -5218,7 +5218,10 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
         from hosted_intelligence import build_intelligence_snapshot
-        trend_data = read_shared_trends(client, limit=limit, period_type="daily")
+        # Use the same membership-checked trend reader as the workspace Trends
+        # view so the global dashboard receives the opt-in public-feed fallback
+        # when no fresh shared signals exist for a market.
+        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
         items = trend_data.get("items") or []
         rows = [{
             **item,
@@ -5235,7 +5238,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["market_timeseries"] = trend_data.get("market_timeseries") or []
         snapshot["global_timeseries"] = trend_data.get("global_timeseries") or []
         snapshot["country_coverage"] = trend_data.get("country_coverage") or []
-        snapshot["scope"] = "shared_public_signals"
+        snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
         return snapshot
     except HTTPException:
         raise
