@@ -49,6 +49,9 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
 
     def test_voice_preview_control_calls_tenant_scoped_api_and_plays_ephemeral_audio(self):
         self.assertIn('voice-preview-generate', self.html)
+        self.assertIn('external-tts-consent', self.html)
+        self.assertIn('external_tts_consent:true', self.html)
+        self.assertIn('외부 TTS 전송은 기본 차단됩니다', self.html)
         self.assertIn('/voice-preview', self.html)
         self.assertIn('audio_base64', self.html)
         self.assertIn('player.src=', self.html)
