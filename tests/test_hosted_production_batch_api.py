@@ -494,6 +494,32 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         )
         self.assertEqual(req.total_target, 5000)
 
+
+    def test_auto_batch_rejects_unpartitionable_minimum_before_ollama_generation(self):
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], []]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
+             patch("local_ollama.generate_short_content_batch") as generator:
+            req = self.api.HostedProductionAutoBatchReq(
+                idempotency_key="auto-minimum-too-high",
+                platform_ids=["youtube", "tiktok"],
+                total_target=300,
+                minimum_per_platform=100,
+            )
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
+        self.assertEqual(raised.exception.status_code, 422)
+        self.assertIn("per-platform minimum", raised.exception.detail)
+        generator.assert_not_called()
+
+    def test_production_plan_request_has_no_arbitrary_1000_output_ceiling(self):
+        req = self.api.HostedProductionPlanReq(
+            platform_ids=["youtube", "tiktok"],
+            total_target=10000,
+        )
+        self.assertEqual(req.total_target, 10000)
+
     def test_production_request_progress_is_workspace_and_user_scoped(self):
         client = Mock()
         client.select.side_effect = [[{"role": "owner"}], [
