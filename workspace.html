@@ -729,7 +729,7 @@ try{
  <form class="form" id="production-plan-form">
   <input id="production-platforms" aria-label="대상 플랫폼 ID" placeholder="플랫폼 ID 예: youtube,tiktok" autocomplete="off">
   <label class="production-volume-field" for="production-total-target">총 플랫폼 산출 목표<input id="production-total-target" type="number" min="2" step="1" value="30" inputmode="numeric"></label>
-  <label class="production-volume-field" for="production-minimum-platform">플랫폼별 최소 산출<input id="production-minimum-platform" type="number" min="1" max="100" step="1" value="5" inputmode="numeric"></label>
+  <label class="production-volume-field" for="production-minimum-platform">플랫폼별 최소 산출<input id="production-minimum-platform" type="number" min="1" step="1" value="5" inputmode="numeric"></label>
   <input id="production-share" aria-label="독창 콘텐츠 비율(선택)" type="number" min="1" max="99" placeholder="자동" style="max-width:130px" title="비우면 대상 플랫폼 수에 따라 자동 계산; 입력 시 비율을 지정">
   <button class="btn primary" type="submit" id="production-plan-submit">물량 계산</button>
   <button class="btn" type="button" id="production-auto-submit">로컬 AI 자동 배치 생성</button>
@@ -1076,7 +1076,7 @@ $('production-plan-form').onsubmit=async e=>{
  if(!platformIds.length){say('대상 플랫폼 ID를 입력하세요.',true);return}
  const button=$('production-plan-submit'),result=$('production-plan-result');button.disabled=true;button.textContent='계산 중…';
  try{
-  const plan=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/production-plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({platform_ids:platformIds,total_target:Math.max(2,Math.floor(Number($('production-total-target').value)||30)),minimum_per_platform:Math.min(100,Math.max(1,Math.floor(Number($('production-minimum-platform').value)||5))),original_share:share})});
+  const plan=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/production-plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({platform_ids:platformIds,total_target:Math.max(2,Math.floor(Number($('production-total-target').value)||30)),minimum_per_platform:Math.max(1,Math.floor(Number($('production-minimum-platform').value)||5)),original_share:share})});
   result.innerHTML='<div class="grid">'+
    '<div class="item"><div class="item-main"><div class="meta">일일 제작 목표</div><b>'+esc(plan.daily_target)+'개</b></div></div>'+
    '<div class="item"><div class="item-main"><div class="meta">독창 콘텐츠</div><b>'+esc(plan.original_content_count)+'개</b></div></div>'+
@@ -1107,7 +1107,7 @@ $('production-auto-submit').onclick=async()=>{
   workspaceId:active.workspace_id,
   platformIds:[...new Set($('production-platforms').value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean))],
   totalTarget:Math.max(2,Math.floor(Number($('production-total-target').value)||30)),
-  minimumPerPlatform:Math.min(100,Math.max(1,Math.floor(Number($('production-minimum-platform').value)||5))),
+  minimumPerPlatform:Math.max(1,Math.floor(Number($('production-minimum-platform').value)||5)),
   share:(()=>{const raw=$('production-share').value.trim();return raw?Number(raw)/100:null})()
  };
  if(request.platformIds.length<2){say('하이브리드 자동 배치는 준비된 플랫폼을 2개 이상 선택해야 합니다.',true);return}
