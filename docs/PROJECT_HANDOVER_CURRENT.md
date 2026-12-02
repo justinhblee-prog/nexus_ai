@@ -1,3 +1,14 @@
+## Latest authoritative handover — 2026-12-02 — PR #33 documentation-head CI reconciled
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR #33 remains **Draft / Open / Unmerged**. Current documentation PR HEAD before this note: `1420fb654957de9867f950dcc4dc19583d32b365`; application/test HEAD: `0019b993df1d603967a63ce9adfc132670bef1b7`. These are distinct SHAs; this note is documentation-only.
+- All four PR-triggered workflows for documentation HEAD `1420fb65` completed **SUCCESS**: Supabase local migration validation [46859024073](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859024073), NEXUS UI/runtime [46859023991](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859023991), Graphify [46859023875](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859023875), Shorts runtime [46859024115](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859024115). UI jobs (validate, render integration, Windows encrypted backup/isolated restore) all succeeded.
+- The application/test HEAD `0019b993` separately passed its four exact-head workflows: NEXUS UI/runtime [46858417433](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417433), Shorts runtime [46858417529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417529), Graphify [46858417434](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417434), isolated Supabase [46858417493](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417493).
+- Existing current operational runbooks were inspected: `docs/LOCAL_API_AUTH_SETUP.md`, `docs/LOCAL_BACKUP_RECOVERY.md`, `docs/LOCAL_DAILY_BENCHMARK.md`, and `docs/OPERATIONS_MIGRATION_ROLLOUT.md`. The older root `HANDOVER.md` is explicitly marked LEGACY; use this document and the current runbooks instead.
+- Local Windows/Ollama 30-output acceptance remains unrun on the owner's device. Live Supabase remains read-only at 27/48 migrations applied, 21 pending; worker activation and live changes remain gated. YouTube private provider E2E, TikTok approval/provider E2E, and fresh Vercel Preview after Free quota reset remain outstanding.
+- No merge, main write, force-push/history rewrite, Production deploy, live DB mutation, worker activation, credential/ACL/Auth change, provider upload/publication, or paid upgrade.
+
+---
+
 ## Current authoritative handover — 2026-12-02 15:13 KST — PR #33 exact application/test head
 
 ### Repository and exact-head validation
