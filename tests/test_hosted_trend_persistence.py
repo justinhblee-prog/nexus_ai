@@ -183,7 +183,7 @@ class SharedTrendStoreTests(unittest.TestCase):
 
     def test_reader_reports_unavailable_when_store_has_no_scan_or_items(self):
         client = Mock()
-        client.select.side_effect = [[], []]
+        client.select.side_effect = [[], [], []]
         result = read_shared_trends(client)
         self.assertEqual(result["items"], [])
         self.assertFalse(result["available"])
