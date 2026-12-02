@@ -455,6 +455,9 @@ def run_worker():
     if os.getenv("NEXUS_HOSTED_WORKER_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         logger.info("Hosted Shorts worker is disabled; no jobs will be claimed.")
         return
+    if os.getenv("NEXUS_EXTERNAL_TTS_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        logger.info("External TTS is disabled; hosted render worker will not claim jobs.")
+        return
     try:
         admin = SupabaseAdminRestClient()
     except SupabaseAdminError as exc:
