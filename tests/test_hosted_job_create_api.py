@@ -97,16 +97,17 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             },
         )
         client = Mock()
-        client.rpc.side_effect = [
-            {"job_id": "job-studio-1", "idempotent_replay": False},
-            {"saved": True, "job_id": "job-studio-1"},
-        ]
+        client.rpc.return_value = {
+            "job_id": "job-studio-1", "idempotent_replay": False,
+            "studio_settings_saved": True,
+        }
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="owner"):
             result = self.api.hosted_create_job(WORKSPACE_ID, body, self.request())
         self.assertEqual(result["job"]["job_id"], "job-studio-1")
-        self.assertEqual(client.rpc.call_args_list[1].args[0], "save_hosted_shorts_job_studio_settings")
-        settings = client.rpc.call_args_list[1].args[1]["p_settings"]
+        client.rpc.assert_called_once()
+        self.assertEqual(client.rpc.call_args.args[0], "create_hosted_shorts_job_with_studio_settings")
+        settings = client.rpc.call_args.args[1]["p_studio_settings"]
         self.assertEqual(settings["voice_profile"], "ko-KR-InJoonNeural")
         self.assertEqual(settings["scene_plan"], ["opening shot"])
 
