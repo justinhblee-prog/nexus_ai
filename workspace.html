@@ -599,6 +599,39 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-theme="apple"] #view-review .review-item,:root[data-theme="apple"] #view-publishing .card{box-shadow:0 2px 12px #00000008}
 :root[data-theme="runwayml"] #view-review .review-item,:root[data-theme="runwayml"] #view-publishing .card{border-radius:6px}
 @media(max-width:680px){.theme-workspace-intro{padding:13px;min-height:68px}}
+
+/* Final palette authority: the selected named theme wins over legacy layout presets. */
+:root[data-theme="spotify"]{color-scheme:dark;--bg:#080d0b;--panel:#121a16;--inset:#0c1410;--line:#293b31;--text:#f2f7f3;--muted:#9eafa4;--accent:#1ed760;--green:#1ed760;--amber:#f4c16b;--rose:#fb8295;--radius:18px}
+:root[data-theme="spotify"] body{background:radial-gradient(ellipse at 18% -10%,#183c28 0,transparent 44%),var(--bg)}
+:root[data-theme="spotify"] .sidebar{background:#090f0b;border-color:#293b31}
+:root[data-theme="spotify"] .card{background:linear-gradient(145deg,#142019,#0e1511);border-color:#293b31;border-radius:18px}
+:root[data-theme="spotify"] .item,:root[data-theme="spotify"] .setting{background:#0c1410;border-color:#293b31}
+:root[data-theme="spotify"] .metric strong{color:#1ed760}
+:root[data-theme="spotify"] .nav button.active{background:#173323;border-color:#28613b}
+:root[data-theme="pinterest"]{color-scheme:light;--bg:#fffaf7;--panel:#fff;--inset:#fff6f2;--line:#f0ded7;--text:#302724;--muted:#88766f;--accent:#e60023;--green:#36856a;--amber:#bd8131;--rose:#c94d5d;--radius:22px}
+:root[data-theme="pinterest"] body{background:radial-gradient(ellipse at 12% 0%,#ffe8e8 0,transparent 42%),var(--bg)}
+:root[data-theme="pinterest"] .sidebar{background:#fff;border-color:#f0ded7}
+:root[data-theme="pinterest"] .card{background:#fff;border-color:#f0ded7;border-radius:22px;box-shadow:0 8px 24px #8c49300b}
+:root[data-theme="pinterest"] .item,:root[data-theme="pinterest"] .setting{background:#fff6f2;border-color:#f0ded7}
+:root[data-theme="pinterest"] .nav button.active{background:#ffe8e8;border-color:#f3c5c8;color:#8f1427}
+:root[data-theme="pinterest"] .metric strong{color:#c91d36}
+:root[data-theme="runwayml"]{color-scheme:dark;--bg:#08090a;--panel:#111315;--inset:#0b0d0f;--line:#303438;--text:#f1f2f3;--muted:#969da3;--accent:#c9ccd1;--green:#9bc8a7;--amber:#d5b477;--rose:#e18a91;--radius:7px}
+:root[data-theme="runwayml"] body{background:radial-gradient(ellipse at 50% -20%,#24282b 0,transparent 48%),#08090a}
+:root[data-theme="runwayml"] .sidebar{background:#0a0b0c;border-color:#303438}
+:root[data-theme="runwayml"] .card{background:linear-gradient(145deg,#151719,#0d0f10);border-color:#303438;border-radius:7px;box-shadow:none}
+:root[data-theme="runwayml"] .item,:root[data-theme="runwayml"] .setting{background:#0b0d0f;border-color:#303438;border-radius:5px}
+:root[data-theme="runwayml"] .nav button.active{background:#292d30;border-color:#60676d;color:#fff}
+:root[data-theme="runwayml"] .metric strong{color:#e1e4e7}
+:root[data-theme="apple"]{color-scheme:light;--bg:#f5f6f8;--panel:#fff;--inset:#f7f8fa;--line:#e3e6eb;--text:#1d1d1f;--muted:#6e7178;--accent:#0066cc;--green:#27845b;--amber:#a66a17;--rose:#c94d5d;--radius:16px}
+:root[data-theme="apple"] body{background:linear-gradient(180deg,#fff 0,#f5f6f8 65%,#eef1f5 100%)}
+:root[data-theme="apple"] .sidebar{background:#fff;border-color:#e3e6eb}
+:root[data-theme="apple"] .card{background:#fff;border-color:#e3e6eb;border-radius:16px;box-shadow:0 3px 16px #1d1d1f08}
+:root[data-theme="apple"] .item,:root[data-theme="apple"] .setting{background:#f7f8fa;border-color:#e3e6eb}
+:root[data-theme="apple"] .nav button.active{background:#e8f1fc;border-color:#c7ddf7;color:#064b91}
+:root[data-theme="apple"] .metric strong{color:#0066cc}
+:root[data-theme="apple"] .top{background:#ffffffcc;border-color:#e3e6eb}
+:root[data-theme="apple"] .top .eyebrow{color:#0066cc}
+
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
