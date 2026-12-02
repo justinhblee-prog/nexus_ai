@@ -246,6 +246,10 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                      "KR": {"signal_count": 0, "stale_signal_count": 0, "fresh_signal_count": 0},
                      "US": {"signal_count": 0, "stale_signal_count": 0, "fresh_signal_count": 0},
                  },
+                 "country_coverage": [
+                     {"region": "KR", "name": "대한민국", "coverage_status": "not_observed", "signal_count": 0},
+                     {"region": "US", "name": "미국", "coverage_status": "not_observed", "signal_count": 0},
+                 ],
                  "scan": {"status": "success"},
                  "scope": "shared_public_signals",
              }):
@@ -255,6 +259,9 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(result["items"], [])
         self.assertEqual(result["market_summary"]["KR"]["coverage_status"], "scanned_no_signals")
         self.assertEqual(result["market_summary"]["US"]["coverage_status"], "source_failed")
+        coverage_by_region = {item["region"]: item for item in result["country_coverage"]}
+        self.assertEqual(coverage_by_region["KR"]["coverage_status"], "scanned_no_signals")
+        self.assertEqual(coverage_by_region["US"]["coverage_status"], "source_failed")
         self.assertEqual(result["fallback_scanned_regions"], ["KR", "US"])
         self.assertEqual(result["fallback_scan"]["status"], "partial")
 
