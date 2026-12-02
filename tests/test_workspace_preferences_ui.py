@@ -234,6 +234,16 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("아래로", self.html)
         self.assertIn(".widget-order-controls", self.html)
 
+
+    def test_studio_exposes_requested_volume_and_chunk_progress(self):
+        self.assertIn('id="production-total-target"', self.html)
+        self.assertIn('min="30" step="1" value="30"', self.html)
+        self.assertIn("total_target:Math.max(30,Math.floor(Number($('production-total-target').value)||30))", self.html)
+        self.assertIn("/production-batches/requests/", self.html)
+        self.assertIn("p.chunks_expected", self.html)
+        self.assertIn("p.chunks_pending", self.html)
+        self.assertIn("p.variants_expected", self.html)
+
     def test_legacy_manual_appearance_overrides_are_hidden(self):
         self.assertIn(".appearance-customization{display:none!important}", self.html)
         self.assertIn("디자인 레이아웃 · 4가지 테마", self.html)
