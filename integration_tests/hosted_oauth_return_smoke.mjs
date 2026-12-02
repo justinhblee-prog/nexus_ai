@@ -277,7 +277,7 @@ try {
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = {
-    theme: "nexus", accent: "#4d8dff", density: "comfortable",
+    theme: "spotify", accent: "#1ed760", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
