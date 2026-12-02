@@ -130,7 +130,7 @@ CREATE POLICY workspace_trend_approvals_member_insert
     AND status = 'pending'
     AND reviewed_by IS NULL
     AND reviewed_at IS NULL
-    AND private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor','viewer'])
+    AND private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor'])
   );
 
 CREATE TABLE IF NOT EXISTS public.workspace_approval_events (
