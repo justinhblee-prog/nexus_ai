@@ -21,3 +21,6 @@
 .ngi-foot{padding-top:8px;border-top:1px solid var(--line)}
 @media(max-width:1000px){.ngi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.ngi-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ngi-grid{grid-template-columns:1fr}.ngi-header{padding:17px}}
+
+.ngi-trend button:focus-visible,.ngi-toolbar select:focus-visible,.ngi-card-actions a:focus-visible{outline:2px solid var(--accent,#5b91ff);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.ngi-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
