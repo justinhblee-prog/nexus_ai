@@ -217,7 +217,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("spotify:['market','signals','metrics','queue','analytics','ops']", self.html)
         self.assertIn("pinterest:['market','crossmarket','category','signals','queue']", self.html)
         self.assertIn("runwayml:['market','coverage','timeline','comparison','signals','analytics']", self.html)
-        self.assertIn("apple:['market','metrics','analytics','ops','queue']", self.html)
+        self.assertIn("apple:['market','signals','metrics','analytics','ops','queue']", self.html)
         self.assertIn('id="dashboard-widget-options"', self.html)
         self.assertIn("data-dashboard-widget-toggle", self.html)
         self.assertIn("function applyDashboardWidgets()", self.html)
