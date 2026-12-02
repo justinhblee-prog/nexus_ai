@@ -541,14 +541,9 @@ def hosted_update_workspace_member_role(
     if str(member_id) == str(user_id):
         raise HTTPException(status_code=400, detail="The current owner role cannot be changed here")
     try:
-        own_membership = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
-        if not own_membership or own_membership[0].get("role") != "owner":
-            raise HTTPException(status_code=403, detail="Workspace owner permission required")
+        own_role = _require_workspace_member(client, workspace_id, user_id)
+        if own_role not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
         target = client.select("workspace_members", {
             "select": "user_id",
             "workspace_id": f"eq.{workspace_id}",
