@@ -236,7 +236,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
     def test_main_workspace_settings_exposes_account_and_channel_management(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
-        self.assertIn("['settings','☷','Settings']", workspace)
+        self.assertIn("['settings','☷','Workspace Settings']", workspace)
         self.assertIn("Workspace Settings", workspace)
         self.assertIn("계정 및 채널 관리", workspace)
         self.assertNotIn('href="/signup?manage=1"', workspace)

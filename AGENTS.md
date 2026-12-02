@@ -32,14 +32,11 @@ If repository identity is unclear, inspect the connected Vercel Git source and G
 
 ## Product and design requirements
 
-- Preserve all four selectable NEXUS workspace layouts:
-  - A — Intelligence Dashboard
-  - B — Modern Creator Workspace
-  - C — Global Analytics Dashboard
-  - D — Operations Intelligence
-- Preserve user-selectable accent colors, card style, density, font, and chart preferences.
-- Apply the project-specific four-layout rules in `DESIGN.md`; do not replace the four layouts with a single theme or copy another brand's logo, assets, or proprietary fonts.
-- Keep all eight workspace navigation destinations usable on desktop, tablet, and mobile.
+- Preserve one fixed **Editorial Dark Intelligence** visual theme across all navigation options.
+- Preserve four selectable navigation placements only: A left sidebar, B top navigation, C compact icon rail, D right sidebar.
+- Switching navigation placement must not change palette, typography, card treatment, density, content hierarchy, or data.
+- Implement the complete menu and screen hierarchy in `docs/NEXUS_SCREEN_BLUEPRINT.md`; do not reduce the agreed product to a dashboard mockup or a few menu cards.
+- Keep all workspace destinations usable on desktop, tablet, and mobile.
 - Visual changes must not weaken authentication, OAuth, tenant isolation, RLS, role checks, human approval, private-upload defaults, or publishing safeguards.
 
 ## Live Supabase and account safety

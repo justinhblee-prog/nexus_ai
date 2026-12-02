@@ -23,17 +23,18 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("window.scrollTo({top:0,behavior:'smooth'})", self.html)
         self.assertIn("function go(name)", self.html)
 
-    def test_four_layouts_have_distinct_shell_structure_and_color_palettes(self):
-        self.assertIn(':root[data-layout="intelligence"]{color-scheme:dark;--bg:#070d1a', self.html)
-        self.assertIn(':root[data-layout="creator"]{color-scheme:light;--bg:#f4efe7', self.html)
-        self.assertIn(':root[data-layout="global"]{color-scheme:dark;--bg:#061b20', self.html)
-        self.assertIn(':root[data-layout="operations"]{color-scheme:dark;--bg:#101214', self.html)
-        self.assertIn(':root[data-layout="creator"] .app{grid-template-columns:minmax(0,1fr)}', self.html)
-        self.assertIn(':root[data-layout="global"] .app{grid-template-columns:88px minmax(0,1fr)}', self.html)
-        self.assertIn(':root[data-layout="operations"] .top{position:sticky', self.html)
-        self.assertIn(':root[data-layout="intelligence"] #dashboard-main{grid-template-columns:minmax(0,1.6fr)', self.html)
-        self.assertIn('메인 레이아웃', self.html)
-        self.assertIn('시각 테마', self.html)
+    def test_layout_presets_share_the_nexus_theme_and_only_move_navigation(self):
+        self.assertIn("NEXUS 다크 테마와 콘텐츠 배치는 고정됩니다. 메뉴 위치만 변경됩니다.", self.html)
+        self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
+        self.assertIn(':root[data-layout="global"] .app{grid-template-columns:76px', self.html)
+        self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.html)
+        self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
+        self.assertIn(':root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr)', self.html)
+        self.assertIn(':root[data-layout] .card{background:var(--panel)', self.html)
+        self.assertIn("A · 왼쪽 메뉴", self.html)
+        self.assertIn("B · 상단 메뉴", self.html)
+        self.assertIn("C · 아이콘 메뉴", self.html)
+        self.assertIn("D · 오른쪽 메뉴", self.html)
 
     def test_preferences_load_and_save_through_authenticated_workspace_api(self):
         self.assertIn("async function loadWorkspaceSettings()", self.html)
@@ -70,13 +71,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn('"private.workspace_preferences"', self.rest)
 
 
-    def test_four_awesome_design_md_visual_themes_are_selectable_and_distinct(self):
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('data-visual-theme="' + theme + '"', self.html)
-            self.assertIn(':root[data-theme="' + theme + '"]{', self.html)
-        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", self.html)
-        self.assertIn("document.querySelectorAll('[data-visual-theme]')", self.html)
-        self.assertIn("await persistWorkspaceSettings()", self.html)
+    def test_visual_theme_picker_is_hidden_and_nexus_dark_is_fixed(self):
+        self.assertIn(":root[data-layout] .visual-theme-setting,:root[data-layout] .appearance-customization{display:none!important}", self.html)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", self.html)
+        self.assertIn("theme:'nexus',accent:'#4d8dff',card:'rounded',density:'comfortable'", self.html)
+        self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
 
     def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
         self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
@@ -85,14 +84,10 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('theme:themeNameFromStored(result.settings.theme)', self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
 
-    def test_visual_theme_accent_defaults_follow_the_selected_reference(self):
-        for value in ("#1ed760", "#e60023", "#c9ccd1", "#0066cc"):
-            self.assertIn(value, self.html)
-        self.assertIn("settings.accent=themeAccentMap[next]", self.html)
-        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent)", self.html)
-        self.assertIn("--on-accent:#121212", self.html)
-        self.assertIn("--on-accent:#ffffff", self.html)
-        self.assertIn("#trends{display:block;columns:2", self.html)
+    def test_nexus_theme_uses_fixed_brand_accent_and_typography(self):
+        self.assertIn("document.documentElement.style.setProperty('--accent','#4d8dff')", self.html)
+        self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
+        self.assertIn("settings={...settings,theme:'nexus',accent:'#4d8dff'", self.html)
 
     def test_workspace_refresh_ignores_out_of_order_responses(self):
         self.assertIn("loadRequestId=0", self.html)
@@ -137,7 +132,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_unqueried_trends_and_schedules_are_not_rendered_as_confirmed_empty(self):
         self.assertIn("trends:null", self.html)
-        self.assertIn("unavailable?'공개 트렌드 데이터를 불러오지 못했습니다.':'현재 제공되는 공개 트렌드 신호가 없습니다.'", self.html)
+        self.assertIn("unavailable?'공개 트렌드 데이터를 불러오지 못했습니다.':'필터에 맞는 트렌드 신호가 없습니다.'", self.html)
         self.assertIn("schedules:null", self.html)
         self.assertIn("data.schedules===null?'예약 목록을 불러오지 못했습니다.':'저장된 예약이 없습니다.'", self.html)
 
@@ -183,10 +178,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("].map(x=>'<div class=\"statline\"><span>'+x[0]+'</span><b>'+fmt(x[1])+'</b></div>')", self.html)
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
-    def test_theme_picker_is_responsive_and_accessible(self):
-        self.assertIn('aria-pressed="false"', self.html)
-        self.assertIn("@media(max-width:680px){.visual-theme-options{grid-template-columns:1fr}", self.html)
-        self.assertIn(".visual-theme-choice:hover,.visual-theme-choice[aria-pressed=\"true\"]", self.html)
+    def test_legacy_theme_picker_is_not_visible_in_workspace_settings(self):
+        self.assertIn(".visual-theme-setting,:root[data-layout] .appearance-customization{display:none!important}", self.html)
 
 
 if __name__ == "__main__":
