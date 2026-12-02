@@ -561,6 +561,30 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(query["created_by"], f"eq.{USER_ID}")
         self.assertIn("like.nexus:", query["idempotency_key"])
 
+
+    def test_production_request_progress_paginates_past_default_rest_row_limit(self):
+        parent = {"parent_request": {"request_id": "b" * 24, "chunk_count": 1001, "total_target": 30000}}
+        first_page = [
+            {"batch_id": f"chunk-{index}", "job_ids": [], "job_count": 1, "variant_count": 30,
+             "status": "queued_for_render", "plan": parent}
+            for index in range(1000)
+        ]
+        last_page = [{
+            "batch_id": "chunk-1000", "job_ids": [], "job_count": 1, "variant_count": 30,
+            "status": "queued_for_render", "plan": parent,
+        }]
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], first_page, last_page]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_get_production_batch_request(
+                WORKSPACE_ID, "progress-pagination-key", self.request()
+            )
+        self.assertEqual(result["progress"]["chunks_total"], 1001)
+        self.assertEqual(result["progress"]["chunks_pending"], 0)
+        self.assertEqual(result["progress"]["variants_total"], 30030)
+        self.assertEqual(client.select.call_args_list[1].args[1]["offset"], "0")
+        self.assertEqual(client.select.call_args_list[2].args[1]["offset"], "1000")
+
     def test_rejects_batch_with_incomplete_platform_allocations(self):
         client = Mock()
         client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
