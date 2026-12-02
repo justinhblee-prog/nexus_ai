@@ -437,6 +437,53 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(result["publishing_status"], "requires_human_approval")
 
 
+    def test_auto_batch_partitions_five_thousand_outputs_without_product_ceiling(self):
+        client = Mock()
+        plan = self.api.build_daily_production_plan(["youtube", "tiktok"], total_target=5000)
+        chunk_count = (plan["original_content_count"] + 99) // 100
+        client.select.side_effect = [
+            [{"role": "owner"}], [], self.channel_rows(), [], [],
+            *([[]] * chunk_count),
+        ]
+        generated_counts, enqueued = [], []
+
+        def generate(*, trend_seeds, exclude_topics, exclude_scripts, count, language):
+            generated_counts.append(count)
+            offset = sum(generated_counts[:-1])
+            return [
+                {"topic": f"Five-thousand request topic {offset + index}",
+                 "title": f"Five-thousand title {offset + index}", "script": "S" * 220}
+                for index in range(count)
+            ]
+
+        def enqueue(workspace_id, batch_req, request):
+            enqueued.append(batch_req)
+            return {"batch": {
+                "batch_id": f"large-{len(enqueued)}", "job_count": len(batch_req.jobs),
+                "variant_count": batch_req.total_target, "status": "queued_for_render",
+                "idempotent_replay": False,
+            }, "plan": {}, "execution_status": "queued_for_render",
+                "publishing_status": "requires_human_approval"}
+
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \\
+             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}), \\
+             patch("local_ollama.generate_short_content_batch", side_effect=generate), \\
+             patch.object(self.api, "hosted_create_production_batch", side_effect=enqueue):
+            req = self.api.HostedProductionAutoBatchReq(
+                idempotency_key="auto-five-thousand-outputs",
+                platform_ids=["youtube", "tiktok"], total_target=5000,
+            )
+            result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
+
+        self.assertEqual(result["batch"]["variant_count"], 5000)
+        self.assertEqual(result["batch"]["chunk_count"], chunk_count)
+        self.assertEqual(sum(generated_counts), plan["original_content_count"])
+        self.assertTrue(all(1 <= count <= 100 for count in generated_counts))
+        self.assertEqual(sum(batch.total_target for batch in enqueued), 5000)
+        self.assertTrue(all(len(batch.jobs) <= 100 for batch in enqueued))
+        self.assertEqual(result["publishing_status"], "requires_human_approval")
+
     def test_auto_batch_resume_reuses_existing_chunks_and_excludes_saved_topics(self):
         client = Mock()
         client.select.side_effect = [
