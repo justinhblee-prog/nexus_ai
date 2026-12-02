@@ -68,6 +68,8 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('id="studio-caption-language"', self.html)
         self.assertIn('scene_plan:', self.html)
         self.assertIn('id="studio-scene-timeline"', self.html)
+        self.assertIn("$('studio-scenes').value=next.join", self.html)
+        self.assertIn("renderSceneTimeline();renderStudioCanvas()", self.html)
 
 
     def test_mobile_trend_cards_keep_text_column_full_width(self):
