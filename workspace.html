@@ -450,6 +450,50 @@ body{ text-rendering:optimizeLegibility; }
  :root[data-layout] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  :root[data-layout] .three{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Approved NEXUS theme lock: layout presets move navigation only. */
+:root[data-layout="intelligence"],
+:root[data-layout="creator"],
+:root[data-layout="global"],
+:root[data-layout="operations"],
+:root[data-theme="charcoal"],
+:root[data-theme="navy"],
+:root[data-theme="light"]{
+  color-scheme:dark;
+  --bg:#050811;--panel:#0b101d;--inset:#060a14;--line:#202a3d;
+  --muted:#91a0b8;--text:#f4f7fb;--accent:#4d8dff;
+  --green:#39d6a0;--amber:#f4c16b;--rose:#fb8295;--radius:16px;
+  font-family:Pretendard,"Malgun Gothic",system-ui,sans-serif;
+}
+:root[data-layout] .card,
+:root[data-layout] .metric,
+:root[data-layout] .item,
+:root[data-layout] .view-head,
+:root[data-layout] .top{
+  border-radius:var(--radius);
+  box-shadow:none;
+  background:var(--panel);
+  border-color:var(--line);
+  color:var(--text);
+  font-family:inherit;
+}
+:root[data-layout] .sidebar{background:var(--panel);border-color:var(--line)}
+:root[data-layout] .top{background:var(--panel);color:var(--text)}
+:root[data-layout] .top .subline,
+:root[data-layout] .top .user{color:var(--muted)}
+:root[data-layout] .metric strong{color:var(--text);font-family:inherit}
+:root[data-layout] .bar i{background:var(--accent)}
+:root[data-layout] .nav button{font-family:inherit;border-radius:10px}
+:root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}
+:root[data-layout="operations"] .main{grid-column:1;grid-row:1}
+:root[data-layout="operations"] .sidebar{grid-column:2;grid-row:1;position:sticky;right:0;top:0;height:100vh;border-right:0;border-left:1px solid var(--line)}
+:root[data-layout="operations"] .nav button{font-size:13px;padding:10px 12px}
+:root[data-layout="operations"] .top{position:relative;backdrop-filter:none}
+@media(max-width:900px){
+  :root[data-layout="operations"] .app{grid-template-columns:1fr}
+  :root[data-layout="operations"] .main{grid-column:1;grid-row:2}
+  :root[data-layout="operations"] .sidebar{grid-column:1;grid-row:1;position:sticky;top:0;height:auto;border-left:0;border-bottom:1px solid var(--line)}
+}
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
