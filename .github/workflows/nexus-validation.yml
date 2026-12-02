@@ -9,6 +9,7 @@ on:
     branches:
       - feat/nexus-global-command-center-20261203
       - feat/nexus-global-intelligence-frontend-v2-20261203
+      - feat/nexus-global-intelligence-frontend-v2-20261203
 
 permissions:
   contents: read
