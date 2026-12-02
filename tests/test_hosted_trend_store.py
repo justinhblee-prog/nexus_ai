@@ -5,6 +5,22 @@ from hosted_trend_store import REGIONS, read_shared_trends
 from supabase_rest import SupabaseRestError
 
 
+def test_reader_requests_persisted_category_and_uses_source_local_rank():
+    client = Mock()
+    client.select.side_effect = [
+        [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR",
+          "rank_no": 1, "matched_channel": "Future Leak"}],
+        [{"status": "success", "source_summary": {"Google Trends KR": {"region": "KR", "status": "success"}}}],
+        [],
+    ]
+    result = read_shared_trends(client)
+    requested = client.select.call_args_list[0].args[1]["select"]
+    assert "matched_channel" in requested
+    assert result["items"][0]["matched_channel"] == "Future Leak"
+    assert result["items"][0]["source_rank"] == 1
+    assert result["category_summary"][0]["category"] == "Future Leak"
+
+
 def test_reports_configured_and_observed_markets_without_fabricating_zero_trends():
     client = Mock()
     client.select.side_effect = [
