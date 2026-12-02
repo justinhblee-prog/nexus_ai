@@ -1,18 +1,19 @@
-## Current authoritative status — 2026-12-02 — application/test HEAD and documentation HEAD distinguished
+## Current authoritative status — 2026-12-02 — exact application/test head verified
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`. PR #33 remains **Draft / Open / Unmerged**. Do not merge or write to `main`.
-- Latest application/test HEAD with exact-head CI evidence: `69a447375945217d1c3c56f67e0f2440f6cb239f`. Four workflows completed successfully on that exact SHA:
-  - Graphify Local Knowledge Graph Validation [46846288119](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46846288119): Windows code-only graph build.
-  - NEXUS UI and runtime validation [46846288164](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46846288164): validate, production render integration, Windows encrypted backup and isolated restore.
-  - Shorts runtime checks [46846288205](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46846288205): Python checks and production render integration. Current-head test report: **901 passed, 2 skipped**.
-  - Supabase local migration validation [46846288223](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46846288223): isolated migration replay and lint.
-- Documentation-only commits after that tested application SHA: `d75fc37b7ed47be765384b58340120721a4bb666` and `7a692a822890d5208acf568205db0f0fb7ffbba6`. The current PR HEAD is `7a692a8...`; those doc-only commits do **not** have new CI runs. Do not describe the doc HEAD as the tested application SHA.
-- Frontend: dashboard is market-first and country-aware. Four presets map to four distinct systems: Spotify (dark/green, signal/queue), Pinterest (light/red, discovery board), RunwayML (black/silver, source-analysis canvas), Apple (light/blue, spacious market overview). Theme-specific palettes, card treatments, dashboard composition and content hierarchy are implemented in `workspace.html`; Discovery selection carries source provenance into Studio.
-- Backend: 46 configured markets, Google News/Trends RSS feeds, bounded fair fallback, source-local ranking and explicit freshness/coverage. Cross-source global rank and growth are not fabricated. Human approval remains mandatory; YouTube upload is private by default.
-- Live Supabase audit remains read-only: 27 migrations applied / 48 repository migrations / 21 pending. Shared trend signal/scan tables are empty; observation history and Studio settings schema are not live yet. Worker remains disabled. No live schema/data/security/Auth/ACL changes.
-- Vercel Preview for current candidate remains unavailable due Free daily deployment quota. No retry, paid upgrade or Production deployment.
-- Operational gates remain: owner-approved live migration window with backup/rollback, actual 46-market hosted ingestion, authenticated two-user RLS E2E, user-device Windows/Ollama batch and MP4 acceptance, explicitly authorized private YouTube provider E2E, TikTok app/creator approval and provider E2E, and a fresh Preview after quota reset.
-- Safety: no live DB mutation, worker activation, credentials/ACL/Auth change, provider upload/publication, paid upgrade, Production deployment, merge, main-branch write, force-push or history rewrite.
+- Exact application/test HEAD: `8ffb05838c5a723a0daa445307aa7bf0947a6fda`. All four exact-head GitHub Actions workflows completed **SUCCESS**:
+  - NEXUS UI/runtime [46850322587](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46850322587): browser/static-preview validation, regression suite, production render integration, Windows encrypted backup and isolated restore.
+  - Shorts runtime [46850322668](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46850322668): Python regression checks and production MP4 render integration.
+  - Graphify [46850322748](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46850322748): Windows code-only graph validation.
+  - Isolated Supabase migration validation [46850322781](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46850322781): full migration replay, PKCE concurrency, two-user RLS, platform variants, Studio settings/trend history, scheduled-upload recovery, privileged ACL and schema lint.
+- Frontend: dashboard is global-market/trend-first. Selecting a trend carries source provenance into Creator Studio. Four complete product themes are materially distinct: Spotify (green-black), Pinterest (warm light/red), RunwayML (near-black/silver), Apple (light neutral/blue). The final CSS palette authority block ensures each named theme overrides legacy layout colors; a regression test asserts each theme's background, panel and accent tokens.
+- Backend: 46 configured markets; source-local ranks, honest source health, stale/fresh state, bounded fallback, and append-only observations. No invented global popularity ranking or growth where comparable observations do not exist. Trend persistence and on-demand fallback remain opt-in and default disabled.
+- Live Supabase remains read-only: 27 applied / 48 repository migrations / 21 pending. Shared trend tables currently contain no live signals; the observation-history and Studio-settings schema are not installed remotely. No live migration, data/security/Auth/ACL mutation. Trend worker remains disabled.
+- Vercel Preview for this candidate remains unavailable because the Free daily deployment quota is exceeded. No retry, paid upgrade or Production deployment.
+- Remaining owner-controlled acceptance: approved live migration/backup/rollback window; real hosted trend ingestion; authenticated hosted two-user RLS E2E; user-device Windows/Ollama batch and MP4 acceptance; explicitly authorized private YouTube provider E2E; TikTok app/creator approval and provider E2E; fresh Preview after quota reset.
+- Safety: no live DB mutation, worker activation, credential/ACL/Auth change, provider upload/publication, paid upgrade, Production deployment, merge, main-branch write, force-push or history rewrite.
+
+**Documentation revision note:** this status block records the tested application/test SHA above. If this documentation update creates a later documentation-only HEAD, that later SHA is not a new application/test SHA and is not represented as separately CI-tested.
 
 ---
 
