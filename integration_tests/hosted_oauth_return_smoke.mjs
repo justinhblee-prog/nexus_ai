@@ -275,7 +275,8 @@ try {
     theme: "nexus", accent: "#4d8dff", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
-  if (preferencesWriteCalls !== 1 || document.documentElement.dataset.theme !== expectedPreferences.theme ||
+  const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
+  if (preferencesWriteCalls !== 1 || activeTheme !== expectedPreferences.theme ||
       savedPreferences?.theme !== "navy" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent ||
       savedPreferences?.density !== expectedPreferences.density || savedPreferences?.card !== expectedPreferences.card ||
       savedPreferences?.font !== expectedPreferences.font || savedPreferences?.chart !== expectedPreferences.chart) {
