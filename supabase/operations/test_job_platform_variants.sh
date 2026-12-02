@@ -11,17 +11,18 @@ export PGHOST PGPORT PGUSER PGDATABASE PGPASSWORD
 psql_base=(psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1)
 user_a="a12b4c60-3f7a-4c8b-9d2e-6f0a1b2c3d40"
 user_b="b23c5d71-4a8b-4d9c-8e3f-7a1b2c3d4e50"
+user_c="c34d6e82-5b9c-4e0d-9f4a-8b2c3d4e5f60"
 tmpdir="$(mktemp -d)"
 
 trap 'status=$?; echo "test_job_platform_variants.sh failed at line ${LINENO}: ${BASH_COMMAND}" >&2; exit "$status"' ERR
 
 cleanup() {
-  "${psql_base[@]}" --command "DELETE FROM auth.users WHERE id IN ('$user_a', '$user_b');" >/dev/null 2>&1 || true
+  "${psql_base[@]}" --command "DELETE FROM auth.users WHERE id IN ('$user_a', '$user_b', '$user_c');" >/dev/null 2>&1 || true
   rm -rf "$tmpdir"
 }
 trap cleanup EXIT
 
-"${psql_base[@]}" --command "DELETE FROM auth.users WHERE id IN ('$user_a', '$user_b');"
+"${psql_base[@]}" --command "DELETE FROM auth.users WHERE id IN ('$user_a', '$user_b', '$user_c');"
 "${psql_base[@]}" --command "
   INSERT INTO auth.users (
     id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -30,6 +31,8 @@ trap cleanup EXIT
     ('$user_a', 'authenticated', 'authenticated', 'variant-a@nexus.invalid', '', now(),
      '{\"provider\":\"email\",\"providers\":[\"email\"]}'::jsonb, '{}'::jsonb, now(), now()),
     ('$user_b', 'authenticated', 'authenticated', 'variant-b@nexus.invalid', '', now(),
+    ('$user_c', 'authenticated', 'authenticated', 'variant-c@nexus.invalid', '', now(),
+     '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now());
      '{\"provider\":\"email\",\"providers\":[\"email\"]}'::jsonb, '{}'::jsonb, now(), now());
 "
 
@@ -37,6 +40,12 @@ workspace_a="$("${psql_base[@]}" --command "SELECT workspace_id FROM public.work
 workspace_b="$("${psql_base[@]}" --command "SELECT workspace_id FROM public.workspaces WHERE owner_id = '$user_b' ORDER BY created_at DESC LIMIT 1;")"
 test -n "$workspace_a"
 test -n "$workspace_b"
+
+# A separate workspace admin must review the creator's job; self-approval is forbidden.
+${psql_base[@]} --command "
+  INSERT INTO public.workspace_members (workspace_id, user_id, role)
+  VALUES ('$workspace_a', '$user_c', 'admin');
+"
 
 channels="$("${psql_base[@]}" --command "
   INSERT INTO public.shorts_channels (
@@ -149,18 +158,28 @@ test "$adaptation_role_count" = "1"
      SET stage = 'review_pending'
    WHERE workspace_id = '$workspace_a' AND job_id = '$job_id';
 "
+if psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{"sub":"$user_a","role":"authenticated"}';
+  SELECT public.review_hosted_shorts_job('$job_id', 'approve');
+  COMMIT;
+" >/dev/null 2>&1; then
+  echo "A creator must not approve their own job." >&2
+  exit 1
+fi
 reviewed_variant_count="$(psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
-  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SET LOCAL request.jwt.claims = '{"sub":"$user_c","role":"authenticated"}';
   SELECT public.review_hosted_shorts_job('$job_id', 'approve')->>'variant_count';
   COMMIT;
 ")"
 test "$reviewed_variant_count" = "2"
-approved_parent_count="$("${psql_base[@]}" --command "
+approved_parent_count="$(psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --command "
   SELECT count(*) FROM public.shorts_jobs
    WHERE workspace_id = '$workspace_a' AND job_id = '$job_id'
-     AND approval_status = 'approved' AND approved_by = '$user_a';
+     AND approval_status = 'approved' AND approved_by = '$user_c';
 ")"
 approved_variant_count="$("${psql_base[@]}" --command "
   SELECT count(*) FROM public.shorts_job_platform_variants
