@@ -114,7 +114,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
                 "status": "approved",
             }],
         ]
-        client.rpc.return_value = {"job_id": "44444444-4444-4444-8444-444444444444"}
+        client.rpc.return_value = {"job_id": "44444444-4444-4444-8444-444444444444", "studio_settings_saved": True}
         context = {
             "trend_approval_id": "55555555-5555-4555-8555-555555555555",
             "region": "KR", "category": "technology", "source_name": "Google News",
