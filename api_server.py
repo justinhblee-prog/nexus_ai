@@ -1379,6 +1379,7 @@ def hosted_approval_policy_get(workspace_id: str, request: Request):
             "delegations": delegations,
             "can_manage": role in ("owner", "admin"),
             "can_review_delegated": bool(my_delegations) and ((rows[0].get("publishing_approval_mode") if rows else defaults["publishing_approval_mode"]) == "delegated"),
+            "can_review_trend_delegated": bool(my_delegations) and ((rows[0].get("trend_approval_mode") if rows else defaults["trend_approval_mode"]) == "delegated"),
             "storage": "supabase",
         }
     except SupabaseRestError as exc:
@@ -2054,9 +2055,26 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             raise HTTPException(status_code=403, detail="현재 제작 승인 정책에 따라 소유자 또는 관리자 권한이 필요합니다.")
         if member_role not in ("owner", "admin") and production_mode == "delegated" and not delegated:
             raise HTTPException(status_code=403, detail="유효한 범위의 제작 전결 권한이 필요합니다.")
-        if trend_context_for_scope and member_role not in ("owner", "admin"):
-            if trend_mode != "delegated" or not delegated:
-                raise HTTPException(status_code=403, detail="선택한 트렌드의 1차 승인 권한이 없습니다. 관리자 승인 또는 범위 내 전결 권한이 필요합니다.")
+        if trend_context_for_scope:
+            approval_id = str(trend_context_for_scope.get("trend_approval_id") or "")
+            if not re.fullmatch(r"[0-9a-fA-F-]{36}", approval_id):
+                raise HTTPException(status_code=403, detail="선택한 트렌드는 먼저 1차 승인을 받아야 제작할 수 있습니다.")
+            approved_trends = client.select("workspace_trend_approvals", {
+                "select": "approval_id,topic,region,source_name,status",
+                "workspace_id": f"eq.{workspace_id}",
+                "approval_id": f"eq.{approval_id}",
+                "status": "eq.approved",
+                "limit": "1",
+            }) or []
+            if not approved_trends:
+                raise HTTPException(status_code=403, detail="트렌드 1차 승인 상태를 확인할 수 없습니다.")
+            approved_trend = approved_trends[0]
+            if approved_trend.get("topic", "").casefold() != topic.casefold():
+                raise HTTPException(status_code=403, detail="승인된 트렌드와 제작 주제가 일치하지 않습니다.")
+            if str(approved_trend.get("region") or "GLOBAL").upper() != str(trend_context_for_scope.get("region") or "GLOBAL").upper():
+                raise HTTPException(status_code=403, detail="승인된 트렌드의 국가 정보가 일치하지 않습니다.")
+            if str(approved_trend.get("source_name") or "").casefold() != str(trend_context_for_scope.get("source_name") or "").casefold():
+                raise HTTPException(status_code=403, detail="승인된 트렌드의 출처 정보가 일치하지 않습니다.")
         if req.platform_ids is not None:
             if len(set(req.platform_ids)) != len(req.platform_ids):
                 raise HTTPException(status_code=422, detail="platform_ids must be unique")
