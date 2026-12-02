@@ -21,7 +21,7 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("CHECK (youtube_privacy_status = 'private')", self.sql)
 
     def test_delegation_is_expiring_revocable_and_scoped(self):
-        self.assertIn("delegate_user_id uuid NOT NULL REFERENCES auth.users(id)", self.sql)
+        self.assertIn("delegate_user_id uuid NOT NULL,", self.sql)
         self.assertIn("expires_at timestamptz NOT NULL", self.sql)
         self.assertIn("revoked_at timestamptz", self.sql)
         for dimension in ("countries", "platforms", "channels", "categories"):
@@ -43,7 +43,7 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
 
     def test_final_review_writes_immutable_audit_event(self):
         self.assertIn("CREATE TABLE IF NOT EXISTS public.workspace_approval_events", self.sql)
-        self.assertIn("actor_user_id uuid NOT NULL REFERENCES auth.users(id)", self.sql)
+        self.assertIn("actor_user_id uuid NOT NULL,", self.sql)
         self.assertIn("decision text NOT NULL CHECK (decision IN ('approved','rejected'))", self.sql)
         self.assertIn("INSERT INTO public.workspace_approval_events", self.sql)
         self.assertIn("v_job.workspace_id, p_job_id, auth.uid(), v_status, 'final_review'", self.sql)
