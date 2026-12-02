@@ -91,6 +91,37 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True},
         ]
 
+    def test_batch_request_schemas_accept_small_targets_with_one_per_platform(self):
+        plan = build_daily_production_plan(
+            ["youtube", "tiktok"], total_target=2, minimum_per_site=1,
+        )
+        allocations = allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
+        jobs = [
+            self.api.HostedProductionBatchJobReq(
+                channel_id=YOUTUBE_CHANNEL,
+                topic="Small target schema test",
+                platform_ids=allocations[index],
+            )
+            for index in range(plan["original_content_count"])
+        ]
+        batch = self.api.HostedProductionBatchReq(
+            idempotency_key="small-target-batch",
+            platform_ids=["youtube", "tiktok"],
+            total_target=2,
+            minimum_per_platform=1,
+            jobs=jobs,
+        )
+        automatic = self.api.HostedProductionAutoBatchReq(
+            idempotency_key="small-target-auto",
+            platform_ids=["youtube", "tiktok"],
+            total_target=2,
+            minimum_per_platform=1,
+        )
+        self.assertEqual(batch.total_target, 2)
+        self.assertEqual(batch.minimum_per_platform, 1)
+        self.assertEqual(automatic.total_target, 2)
+        self.assertEqual(automatic.minimum_per_platform, 1)
+
     def test_creates_exact_hybrid_batch_through_one_atomic_rpc(self):
         client = Mock()
         client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
