@@ -57,7 +57,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
 
     def payload(self):
         return self.api.HostedWorkspacePreferencesReq(
-            layout="global", theme="charcoal", accent="#9b87f5",
+            layout="global", theme="runwayml", accent="#c9ccd1",
             card="glass", density="compact", font="system", chart="compact",
         )
 
@@ -69,6 +69,8 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         self.assertEqual(result["storage"], "server")
         self.assertFalse(result["configured"])
         self.assertEqual(result["settings"]["layout"], "intelligence")
+        self.assertEqual(result["settings"]["theme"], "spotify")
+        self.assertEqual(result["settings"]["accent"], "#1ed760")
         client.select.assert_called_with("workspace_preferences", {
             "select": "layout,theme,accent,card,density,font,chart,updated_at",
             "workspace_id": f"eq.{WORKSPACE_ID}",
@@ -88,7 +90,9 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         self.assertEqual(inserted["workspace_id"], WORKSPACE_ID)
         self.assertEqual(inserted["user_id"], USER_ID)
         self.assertEqual(inserted["layout"], "global")
-        self.assertEqual(inserted["accent"], "#9b87f5")
+        self.assertEqual(inserted["theme"], "charcoal")
+        self.assertEqual(inserted["accent"], "#c9ccd1")
+        self.assertEqual(result["settings"]["theme"], "runwayml")
 
     def test_put_updates_existing_row_without_changing_owner_scope(self):
         client = Mock()
@@ -103,6 +107,29 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             "user_id": f"eq.{USER_ID}",
         })
 
+    def test_get_migrates_legacy_theme_row_to_current_visual_theme(self):
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], [{
+            "layout": "global", "theme": "navy", "accent": "#4d8dff",
+            "card": "rounded", "density": "comfortable", "font": "pretendard",
+            "chart": "expanded", "updated_at": "2026-12-03T10:00:00Z",
+        }]]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_preferences_get(WORKSPACE_ID, self.request())
+        self.assertEqual(result["settings"]["theme"], "spotify")
+        self.assertEqual(result["settings"]["accent"], "#1ed760")
+
+    def test_palette_accent_identifies_theme_even_when_legacy_theme_is_stale(self):
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], [{
+            "layout": "global", "theme": "navy", "accent": "#e60023",
+            "card": "rounded", "density": "comfortable", "font": "pretendard",
+            "chart": "expanded", "updated_at": "2026-12-03T10:00:00Z",
+        }]]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_preferences_get(WORKSPACE_ID, self.request())
+        self.assertEqual(result["settings"]["theme"], "pinterest")
+        self.assertEqual(result["settings"]["accent"], "#e60023")
     def test_put_rejects_invalid_accent_and_layout(self):
         with self.assertRaises(Exception):
             self.api.HostedWorkspacePreferencesReq(layout="unknown")
