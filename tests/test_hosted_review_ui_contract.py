@@ -18,10 +18,11 @@ class HostedReviewUiContractTests(unittest.TestCase):
         self.assertIn("+'/reject'", self.ui)
         self.assertIn('@app.post("/api/hosted/jobs/{job_id}/reject")', self.api)
 
-    def test_rejection_requires_owner_admin_and_explicit_confirmation(self):
-        self.assertIn("반려 처리는 워크스페이스 소유자 또는 관리자만 할 수 있습니다.", self.ui)
+    def test_rejection_requires_policy_authorized_reviewer_and_explicit_confirmation(self):
+        self.assertIn("approvalCanReview=['owner','admin'].includes(active.member_role)||!!result.can_review_delegated", self.ui)
+        self.assertIn("if(!approvalCanReview)", self.ui)
         self.assertIn("confirm('이 콘텐츠를 반려하시겠습니까?", self.ui)
-        self.assertIn("if(!['owner','admin'].includes(active.member_role))", self.ui)
+
 
     def test_rejection_api_uses_atomic_authenticated_review_rpc(self):
         route = self.api.split('def hosted_reject_job', 1)[1].split(

@@ -253,8 +253,13 @@ try {
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   // Workspace preferences must persist through the authenticated server API.
-  const fixedThemeVisibility = await page.locator(".visual-theme-setting").isVisible();
-  if (fixedThemeVisibility) throw new Error("Visual theme customization must remain hidden; NEXUS uses one fixed brand theme");
+  const themePickerVisible = await page.locator(".visual-theme-setting").isVisible();
+  const visibleThemes = await page.locator(".visual-theme-choice:visible").count();
+  const themeNames = await page.locator("[data-visual-theme]").evaluateAll(nodes => nodes.map(node => node.dataset.visualTheme));
+  if (!themePickerVisible || visibleThemes !== 4 ||
+      !["spotify", "pinterest", "runwayml", "apple"].every(theme => themeNames.includes(theme))) {
+    throw new Error("Workspace Settings must expose all four selectable brand themes");
+  }
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
@@ -272,7 +277,7 @@ try {
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = {
-    theme: "nexus", accent: "#4d8dff", density: "comfortable",
+    theme: "spotify", accent: "#1ed760", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
@@ -429,11 +434,13 @@ try {
   await page.locator('[data-view="settings"]').click();
   const fixedThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeHidden: getComputedStyle(document.querySelector(".visual-theme-setting")).display === "none",
+    visualThemeVisible: getComputedStyle(document.querySelector(".visual-theme-setting")).display !== "none",
+    themeCount: document.querySelectorAll(".visual-theme-choice").length,
     customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none"
   }));
-  if (fixedThemeState.theme !== "nexus" || !fixedThemeState.visualThemeHidden || !fixedThemeState.customizationHidden) {
-    throw new Error("NEXUS brand theme must remain fixed across menu positions: " + JSON.stringify(fixedThemeState));
+  if (fixedThemeState.theme !== "spotify" || !fixedThemeState.visualThemeVisible ||
+      fixedThemeState.themeCount !== 4 || !fixedThemeState.customizationHidden) {
+    throw new Error("NEXUS must keep four selectable brand themes across menu positions: " + JSON.stringify(fixedThemeState));
   }
 
   await page.evaluate(() => {
@@ -485,14 +492,16 @@ try {
   await page.locator('[data-view="settings"]').click();
   const mobileFixedTheme = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeHidden: getComputedStyle(document.querySelector(".visual-theme-setting")).display === "none",
+    visualThemeVisible: getComputedStyle(document.querySelector(".visual-theme-setting")).display !== "none",
+    themeCount: document.querySelectorAll(".visual-theme-choice").length,
     customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "nexus" || !mobileFixedTheme.visualThemeHidden ||
-      !mobileFixedTheme.customizationHidden || mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS fixed theme must remain consistent and compact on mobile: " + JSON.stringify(mobileFixedTheme));
+  if (mobileFixedTheme.theme !== "spotify" || !mobileFixedTheme.visualThemeVisible ||
+      mobileFixedTheme.themeCount !== 4 || !mobileFixedTheme.customizationHidden ||
+      mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
+    throw new Error("NEXUS four-theme selector must remain visible and compact on mobile: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
