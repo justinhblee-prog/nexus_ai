@@ -277,6 +277,7 @@ class HostedWorkspacePreferencesReq(BaseModel):
     font: str = Field(default="pretendard", pattern="^(pretendard|malgun|system)$")
     chart: str = Field(default="expanded", pattern="^(expanded|compact)$")
     dashboard_widgets: dict = Field(default_factory=dict)
+    dashboard_widget_sizes: dict = Field(default_factory=dict)
 
     class Config:
         extra = "forbid"
@@ -1048,12 +1049,12 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
     defaults = {
         "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
         "card": "rounded", "density": "comfortable", "font": "pretendard",
-        "chart": "expanded", "dashboard_widgets": {},
+        "chart": "expanded", "dashboard_widgets": {}, "dashboard_widget_sizes": {},
     }
     try:
         _require_workspace_member(client, workspace_id, user_id)
         rows = client.select("workspace_preferences", {
-            "select": "layout,theme,accent,card,density,font,chart,dashboard_widgets,updated_at",
+            "select": "layout,theme,accent,card,density,font,chart,dashboard_widgets,dashboard_widget_sizes,updated_at",
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{user_id}",
             "limit": "1",
@@ -1104,6 +1105,22 @@ def hosted_workspace_preferences_put(
             raise HTTPException(status_code=422, detail=f"Invalid dashboard widgets for theme: {theme_name}")
     if len(str(widget_config)) > 8192:
         raise HTTPException(status_code=413, detail="Dashboard widget configuration is too large")
+    size_config = settings.get("dashboard_widget_sizes") or {}
+    if not isinstance(size_config, dict) or set(size_config) - allowed_themes:
+        raise HTTPException(status_code=422, detail="Dashboard widget sizes have an unsupported theme")
+    for theme_name, widget_sizes in size_config.items():
+        if (
+            not isinstance(widget_sizes, dict)
+            or len(widget_sizes) > len(allowed_widgets)
+            or any(
+                not isinstance(widget_id, str) or widget_id not in allowed_widgets
+                or size not in {"compact", "medium", "wide"}
+                for widget_id, size in widget_sizes.items()
+            )
+        ):
+            raise HTTPException(status_code=422, detail=f"Invalid dashboard widget sizes for theme: {theme_name}")
+    if len(str(size_config)) > 8192:
+        raise HTTPException(status_code=413, detail="Dashboard widget size configuration is too large")
     payload = {
         "workspace_id": workspace_id,
         "user_id": user_id,
