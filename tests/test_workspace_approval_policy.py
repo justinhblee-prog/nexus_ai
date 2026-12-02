@@ -29,7 +29,7 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("private.has_workspace_approval_authority", self.sql)
         self.assertIn("d.expires_at > now()", self.sql)
         self.assertIn("d.revoked_at IS NULL", self.sql)
-        self.assertIn("GRANT EXECUTE ON FUNCTION private.has_workspace_approval_authority(text,jsonb) TO authenticated", self.sql)
+        self.assertIn("REVOKE ALL ON FUNCTION private.has_workspace_approval_authority(text,jsonb) FROM PUBLIC, anon, authenticated", self.sql)
 
     def test_api_and_ui_expose_policy_workflow(self):
         self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/approval-policy")', self.api)
@@ -79,6 +79,19 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("AND reviewed_at IS NULL", self.sql)
         self.assertIn("REVOKE ALL ON public.workspace_trend_approvals FROM PUBLIC, anon, authenticated", self.sql)
         self.assertIn("private.is_workspace_member(workspace_id, delegate_user_id)", self.sql)
+
+    def test_delegated_scopes_use_persisted_channel_country_category_and_platform_data(self):
+        self.assertIn("shorts_job_studio_settings AS s", self.sql)
+        self.assertIn("shorts_job_platform_variants AS v", self.sql)
+        self.assertIn("settings->'trend_context'->>'region'", self.sql)
+        self.assertIn("settings->'trend_context'->>'category'", self.sql)
+        self.assertIn("private.is_workspace_member(workspace_id, delegate_user_id)", self.sql)
+
+    def test_saved_topic_queue_preserves_trend_category(self):
+        topic_migration = (ROOT / "supabase/migrations/20261203040000_nexus_topic_queue_category.sql").read_text(encoding="utf-8")
+        self.assertIn("ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT ''", topic_migration)
+        self.assertIn("category: str = Field(default=\"\", max_length=128)", self.api)
+        self.assertIn("topic_id,topic,source,region,category,source_name,source_url,created_at", self.api)
 
     def test_approved_trend_is_required_before_creator_can_start_production(self):
         self.assertIn("if member_role not in (\"owner\", \"admin\") and production_mode == \"required\" and not trend_context_for_scope:", self.api)
