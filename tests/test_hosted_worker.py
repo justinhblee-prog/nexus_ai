@@ -123,7 +123,7 @@ class HostedWorkerTests(unittest.TestCase):
         _heartbeat_loop(admin, JOB["job_id"], JOB["lease_token"], stop, lost, 6)
 
         self.assertEqual(stop.waits, 2)
-        self.assertEqual(stop.wait_seconds, [2, 2])
+        self.assertEqual(stop.wait_seconds, [2.0, 2.0])
         admin.heartbeat_shorts_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 6)
         self.assertFalse(lost.is_set())
 
@@ -131,7 +131,9 @@ class HostedWorkerTests(unittest.TestCase):
         short_admin.heartbeat_shorts_job.return_value = True
         short_stop = StopAfterOneHeartbeat()
         _heartbeat_loop(short_admin, JOB["job_id"], JOB["lease_token"], short_stop, __import__("threading").Event(), 1)
-        self.assertEqual(short_stop.wait_seconds, [1, 1])
+        self.assertEqual(len(short_stop.wait_seconds), 2)
+        self.assertAlmostEqual(short_stop.wait_seconds[0], 1 / 3, places=6)
+        self.assertAlmostEqual(short_stop.wait_seconds[1], 1 / 3, places=6)
         short_admin.heartbeat_shorts_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], 1)
 
     def test_no_available_jobs_does_not_start_renderer(self):

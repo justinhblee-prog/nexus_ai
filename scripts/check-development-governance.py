@@ -81,7 +81,7 @@ def verify_pull_request_checkout() -> None:
         if line.startswith("parent ") and len(line.split()) == 2
     ]
     if len(parent_shas) != 2:
-        fail("CI checkout commit does not match the exact PR head SHA")
+        fail("CI checkout merge commit does not contain the exact PR head SHA")
     if parent_shas[1] != expected_head:
         fail("CI checkout merge commit does not contain the exact pull_request event head SHA")
 
@@ -127,6 +127,7 @@ def main() -> None:
         # Explicit stack base for NEXUS delivery feature PRs; never allow main writes.
         "feat/nexus-job-event-progress-20261201",
         "integration/nexus-parallel-stack-reconcile-20261202",
+        "integration/nexus-two-track-product-20261202",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")

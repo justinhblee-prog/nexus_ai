@@ -8,9 +8,11 @@ on:
       - "integration/nexus-full-stack-20261127"
       - "feat/nexus-job-event-progress-20261201"
       - "integration/nexus-parallel-stack-reconcile-20261202"
+      - "integration/nexus-two-track-product-20261202"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
+      - "fix/short-lease-heartbeat-margin-20261202"
 
 jobs:
   validate:
