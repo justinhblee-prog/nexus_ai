@@ -138,6 +138,17 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn(':root[data-theme="runwayml"] #view-studio .studio-editor', self.html)
         self.assertIn(':root[data-theme="pinterest"] #view-discovery #trends .trend', self.html)
 
+    def test_every_theme_keeps_trend_signals_actionable_on_dashboard(self):
+        for prefix in (
+            "spotify:['market','signals'",
+            "pinterest:['market','crossmarket','category','signals'",
+            "runwayml:['market','coverage','timeline','comparison','signals'",
+            "apple:['market','signals'",
+        ):
+            self.assertIn(prefix, self.html)
+        self.assertIn('data-start-hot-trend=', self.html)
+        self.assertIn('이 트렌드로 제작', self.html)
+
     def test_each_layout_has_its_own_dashboard_content_focus_and_panel_composition(self):
         for theme, copy in (
             ("spotify", "NOW PLAYING · TREND SIGNALS"),
