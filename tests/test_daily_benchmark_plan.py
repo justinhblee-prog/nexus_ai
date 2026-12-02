@@ -41,6 +41,11 @@ class DailyBenchmarkPlanTests(unittest.TestCase):
             self.assertEqual(main([]), 0)
         execute.assert_not_called()
 
+    def test_run_benchmark_rejects_missing_tts_consent_before_starting_work(self):
+        from scripts.benchmark_nexus_daily_batch import run_benchmark
+        with self.assertRaisesRegex(ValueError, "cloud_tts_acknowledgement_required"):
+            run_benchmark(build_benchmark_plan())
+
     def test_execute_requires_explicit_external_tts_acknowledgement(self):
         from unittest.mock import patch
         from scripts.benchmark_nexus_daily_batch import main
@@ -77,8 +82,9 @@ class DailyBenchmarkPlanTests(unittest.TestCase):
 
     def test_report_path_is_exclusively_reserved_and_existing_report_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
-            report = Path(tmp) / "benchmark.json"
+            report = Path(tmp) / "nested" / "reports" / "benchmark.json"
             handle = _reserve_report_file(report)
+            self.assertTrue(report.parent.is_dir())
             with self.assertRaises(FileExistsError):
                 _reserve_report_file(report)
             _write_reserved_report(handle, {"completed_outputs": 30})
