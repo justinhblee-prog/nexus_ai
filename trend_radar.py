@@ -309,6 +309,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         sources = sorted({item["source_name"] for item in market_items})
         market_summary[region] = {
             "signal_count": len(market_items),
+            "fresh_signal_count": len(market_items),
             "source_count": len(sources),
             "sources": sources,
             "growth_signal_count": 0,
