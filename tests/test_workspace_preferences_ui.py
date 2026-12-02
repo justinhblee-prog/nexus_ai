@@ -289,8 +289,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_studio_exposes_requested_volume_and_chunk_progress(self):
         self.assertIn('id="production-total-target"', self.html)
         self.assertIn('id="production-minimum-platform"', self.html)
-        self.assertIn('min="2" step="1" value="30"', self.html)
-        self.assertIn("total_target:Math.max(2,Math.floor(Number($('production-total-target').value)||30))", self.html)
+        self.assertIn('min="1" step="1" value="30"', self.html)
+        self.assertIn("total_target:Math.max(1,Math.floor(Number($('production-total-target').value)||30))", self.html)
         self.assertIn("minimum_per_platform:Math.max(1,Math.floor(Number($('production-minimum-platform').value)||5))", self.html)
         self.assertNotIn('max="100"', self.html)
         self.assertIn("minimumPerPlatform:Math.max(1,Math.floor(Number($('production-minimum-platform').value)||5))", self.html)
