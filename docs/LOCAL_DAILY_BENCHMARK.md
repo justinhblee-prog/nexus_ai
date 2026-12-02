@@ -33,7 +33,7 @@ Benchmark output is non-destructive: `--artifact-dir` must name a new directory 
 ## Safety and interpretation
 
 - Dry-run is the default; `--execute` is required for real model and rendering work.
-- Uses local Ollama for script generation and adaptation. Narration is not local/offline: `render_pro_short` sends script text to Microsoft Edge TTS and may fall back to Google gTTS. `--allow-cloud-tts` is mandatory for execution and records operator acknowledgement in the report.
+- Uses local Ollama for script generation and adaptation. Narration is not local/offline: `render_pro_short` sends script text to Microsoft Edge TTS and may fall back to Google gTTS. `--allow-cloud-tts` is mandatory for execution and records operator acknowledgement in the report. The flag enables `NEXUS_EXTERNAL_TTS_ENABLED` only inside the benchmark process; the shared default remains disabled.
 - The TTS services may be free to use but are external providers; do not use this mode for confidential scripts. No paid OpenAI/image API key is supplied.
 - Does not create database rows, enqueue jobs, activate workers, connect social providers, or publish.
 - The result is a measured local workload for the tested hardware/model/settings, not a guarantee of sustained 24-hour production or platform quota approval.
