@@ -148,6 +148,27 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertIsNone(item["growth_pct"])
         self.assertEqual(result["market_summary"]["KR"]["fresh_signal_count"], 0)
 
+    def test_unknown_source_health_is_stale_and_never_reports_growth(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1,
+              "source_score": 100, "source_score_label": "Google Trends approximate search traffic"}],
+            [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}],
+            [
+                {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 100,
+                 "source_score_label": "Google Trends approximate search traffic", "observed_at": "2026-12-02T10:00:00+00:00"},
+                {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 50,
+                 "source_score_label": "Google Trends approximate search traffic", "observed_at": "2026-12-01T10:00:00+00:00"},
+            ],
+        ]
+        result = read_shared_trends(client)
+        item = result["items"][0]
+        self.assertEqual(item["source_status"], "unknown")
+        self.assertTrue(item["stale"])
+        self.assertIsNone(item["growth_pct"])
+        self.assertEqual(result["market_summary"]["KR"]["fresh_signal_count"], 0)
+        self.assertEqual(result["market_summary"]["KR"]["stale_signal_count"], 1)
+
     def test_reader_rejects_unsupported_period(self):
         with self.assertRaises(ValueError):
             read_shared_trends(Mock(), period_type="monthly")
