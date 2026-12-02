@@ -2397,7 +2397,13 @@ def hosted_get_production_batch_request(workspace_id: str, request_key: str, req
         expected_variants = int(parent.get("total_target") or total_variants)
         return {
             "request_id": fingerprint,
-            "status": "failed" if "failed" in statuses else ("review_pending" if all(x == "review_pending" for x in statuses) else ("rendering" if "rendering" in statuses else "queued_for_render")),
+            "status": (
+                "failed" if "failed" in statuses
+                else "rendering" if "rendering" in statuses
+                else "queued_for_render" if "queued_for_render" in statuses
+                else "review_pending" if "review_pending" in statuses
+                else "completed"
+            ),
             "progress": {
                 "chunks_total": len(chunks),
                 "chunks_expected": expected_chunks,
@@ -2405,6 +2411,7 @@ def hosted_get_production_batch_request(workspace_id: str, request_key: str, req
                 "chunks_failed": statuses.count("failed"),
                 "chunks_rendering": statuses.count("rendering"),
                 "chunks_review_pending": statuses.count("review_pending"),
+                "chunks_completed": statuses.count("completed"),
                 "chunks_queued": statuses.count("queued_for_render"),
                 "jobs_total": total_jobs,
                 "variants_total": total_variants,
