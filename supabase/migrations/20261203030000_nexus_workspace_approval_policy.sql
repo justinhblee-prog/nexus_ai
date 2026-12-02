@@ -1,5 +1,13 @@
 -- Workspace-scoped approval policy and delegated approval authority.
 -- Apply only after explicit production migration approval.
+DROP POLICY IF EXISTS workspace_members_read_member ON public.workspace_members;
+CREATE POLICY workspace_members_read_member
+  ON public.workspace_members FOR SELECT TO authenticated
+  USING (
+    user_id = (SELECT auth.uid())
+    OR private.has_workspace_role(workspace_id, ARRAY['owner','admin'])
+  );
+
 CREATE TABLE IF NOT EXISTS public.workspace_approval_policies (
   workspace_id text PRIMARY KEY REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
   trend_approval_mode text NOT NULL DEFAULT 'required'
