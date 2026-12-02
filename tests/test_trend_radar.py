@@ -239,6 +239,25 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertTrue(all(row["viral_score"] is None for row in rows))
         self.assertTrue(all(row["is_global_top10"] == 0 for row in rows))
 
+    def test_valid_empty_feeds_are_successful_observations_not_source_failures(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous_path = trend_radar.DB_PATH
+            trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
+            try:
+                with patch.object(trend_radar, "_fetch_hn", return_value=([], None)), \
+                     patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)):
+                    result = trend_radar.scan_global_trends("daily")
+                scan = trend_radar.get_scan_status("daily")
+                health = trend_radar.get_source_health()
+            finally:
+                trend_radar.DB_PATH = previous_path
+        self.assertEqual(result, [])
+        self.assertEqual(scan["status"], "success")
+        self.assertEqual(scan["item_count"], 0)
+        self.assertEqual(scan["successful_sources"], len(trend_radar.RSS_FEEDS) + 1)
+        self.assertEqual(scan["failed_sources"], 0)
+        self.assertEqual(health["Google News DE"], ("success", 0, 0))
+
     def test_empty_failed_scan_keeps_last_good_data_and_marks_it_stale(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH
