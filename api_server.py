@@ -593,8 +593,8 @@ def hosted_workspace_members(workspace_id: str, request: Request):
             "user_id": f"eq.{user_id}",
             "limit": "1",
         }) or []
-        if not own_membership or own_membership[0].get("role") != "owner":
-            raise HTTPException(status_code=403, detail="Workspace owner permission required")
+        if not own_membership or own_membership[0].get("role") not in {"owner", "admin"}:
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
         items = client.select("workspace_members", {
             "select": "user_id,role,created_at",
             "workspace_id": f"eq.{workspace_id}",
