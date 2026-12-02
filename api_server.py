@@ -582,7 +582,7 @@ def hosted_transfer_workspace_ownership(
 
 @app.get("/api/hosted/workspaces/{workspace_id}/members")
 def hosted_workspace_members(workspace_id: str, request: Request):
-    """List workspace members only for the verified workspace owner."""
+    """List workspace members for verified workspace owners and admins."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
