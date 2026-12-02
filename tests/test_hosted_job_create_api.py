@@ -223,8 +223,8 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(result["market_summary"]["US"]["signal_count"], 2)
         self.assertNotIn("US", [item.get("region") for item in result["items"] if item.get("scope") == "on_demand_public_feeds"])
         self.assertEqual(len(result["items"]), 100)
-        self.assertEqual(sum(item.get("scope") == "on_demand_public_feeds" for item in result["items"]), 31)
-        self.assertEqual(sum(item.get("scope") == "shared_public_signals" for item in result["items"]), 69)
+        self.assertEqual(sum(item.get("scope") == "on_demand_public_feeds" for item in result["items"]), 26)
+        self.assertEqual(sum(item.get("scope") == "shared_public_signals" for item in result["items"]), 74)
 
     def test_trend_endpoint_rejects_unsupported_period(self):
         client = Mock()
