@@ -392,6 +392,20 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         for bucket in topic_regions.values() if len(bucket["regions"]) >= 2
     ]
     cross_market_topics.sort(key=lambda row: (-row["market_count"], -row["source_count"], row["topic"].casefold()))
+    category_buckets = {}
+    for item in items:
+        category = str(item.get("matched_channel") or "Unclassified")
+        bucket = category_buckets.setdefault(category, {"regions": set(), "sources": set(), "signal_count": 0})
+        bucket["signal_count"] += 1
+        bucket["regions"].add(item["region"])
+        bucket["sources"].add(item["source_name"])
+    category_summary = [
+        {"category": category, "signal_count": bucket["signal_count"],
+         "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]),
+         "regions": sorted(bucket["regions"])}
+        for category, bucket in category_buckets.items()
+    ]
+    category_summary.sort(key=lambda row: (-row["signal_count"], -row["market_count"], row["category"].casefold()))
     global_summary = {
         "configured_market_count": len(MARKET_REGIONS),
         "configured_region_codes": [region for region, *_ in MARKET_REGIONS],
@@ -423,6 +437,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         "global_summary": global_summary,
         "country_coverage": country_coverage,
         "cross_market_topics": cross_market_topics[:20],
+        "category_summary": category_summary,
         "scope": "on_demand_public_feeds",
         "period_type": period_type,
         "available": bool(items),
