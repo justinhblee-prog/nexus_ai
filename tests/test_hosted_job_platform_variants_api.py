@@ -30,6 +30,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             "yt_uploader": types.ModuleType("yt_uploader"),
             "trend_radar": types.ModuleType("trend_radar"),
         }
+        cls.stubs["trend_radar"].MARKET_REGIONS = tuple((code,) for code in ("KR", "US", "JP", "GB"))
         cls.module_patch = patch.dict(sys.modules, cls.stubs)
         cls.module_patch.start()
         sys.modules.pop("api_server", None)
