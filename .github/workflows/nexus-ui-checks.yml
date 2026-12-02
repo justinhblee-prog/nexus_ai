@@ -9,10 +9,12 @@ on:
       - "feat/nexus-job-event-progress-20261201"
       - "integration/nexus-parallel-stack-reconcile-20261202"
       - "feat/nexus-frontend-theme-layout-20261203"
+      - "feat/nexus-global-command-center-20261203"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
       - "feat/nexus-frontend-intelligence-studio-20261202"
+      - "feat/nexus-global-intelligence-e2e-20261203"
 
 jobs:
   validate:
@@ -53,6 +55,7 @@ jobs:
           python -c "from pathlib import Path; import re; html=Path('workspace.html').read_text(encoding='utf-8'); scripts=re.findall(r'<script>(.*?)</script>', html, re.S); assert scripts; Path('/tmp/nexus-workspace.js').write_text(scripts[-1], encoding='utf-8')"
           node --check /tmp/nexus-signup.mjs
           node --check /tmp/nexus-workspace.js
+          node --check frontend/global-intelligence.js
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
       - name: Verify safe 30-output benchmark dry run
