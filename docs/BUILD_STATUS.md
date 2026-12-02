@@ -659,3 +659,18 @@ This section supersedes older status entries above when they identify a differen
 - Live Supabase remains read-only: 27 applied / 48 repository migrations / 21 pending; no live migration or data mutation. Live trend tables remain unpopulated; hosted trend worker remains disabled. The 46-market migration was validated in isolated CI only.
 - Remaining owner-controlled acceptance: approved maintenance window + backup/rollback for 21 migrations; live trend ingestion and persistence; hosted two-user RLS E2E; user's Windows/Ollama and local MP4 verification; explicitly authorized private YouTube E2E; TikTok app/creator approval and provider E2E; fresh Preview after quota permits. Human approval remains mandatory before uploads.
 
+
+
+---
+
+## Current authoritative handover — 2026-12-02 16:xx KST
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`.
+- Exact PR head verified immediately before this documentation update: `69a447375945217d1c3c56f67e0f2440f6cb239f`. PR #33 is Draft / Open / Unmerged / mergeable. Keep it that way; no merge, main write, force-push, or history rewrite.
+- Four workflows completed SUCCESS on that exact application/test head: Graphify Local Knowledge Graph Validation (`46846288119`), NEXUS UI and runtime validation (`46846288164`), Shorts runtime checks (`46846288205`), and Supabase local migration validation (`46846288223`). The current-head regression run reported 901 Python tests passed and 2 skipped. These are CI results, not hosted/live acceptance.
+- Frontend correction: the four presets are distinct dashboard/product systems, not navigation-only variants: A Spotify (dark/green, compact signal + queue hierarchy); B Pinterest (light/warm/red, discovery board); C RunwayML (near-black/silver, dense source/coverage analysis); D Apple (light/blue, spacious market overview). Palette, card treatment, navigation shell, dashboard emphasis and information hierarchy change by preset; underlying market data/provenance and approval-gated workflows remain consistent. Latest exact-head UI CI verifies all four theme palettes and dashboard content, settings, mobile theme picker/navigation, screenshots, render integration and encrypted Windows backup/restore.
+- Backend safeguards remain: trend provenance is validated and passed from Discovery into Studio; human approval is mandatory; upload defaults private. No public auto-publish.
+- Live Supabase is unchanged and not rollout-ready: 27/48 migrations applied (21 pending); trend signal tables currently empty and observation/settings schema is not yet fully deployed. No live migration/data/security/Auth/ACL mutation; worker remains disabled. Real trend ingestion and hosted two-user RLS E2E remain operational gates.
+- Vercel Preview for current head remains unavailable due Free daily deployment quota. No retry, paid upgrade, or Production deployment.
+- Still requires separate owner/device/provider acceptance: approved live DB maintenance+backup/rollback window, live 46-market ingestion, hosted two-user RLS E2E, user-device Windows/Ollama run, explicitly authorized private YouTube E2E, TikTok app/creator approval/provider E2E, and a fresh Preview after quota reset.
+- No live DB mutation, worker activation, credential/ACL/Auth change, provider upload/publication, paid upgrade, Production deployment, merge or main-branch write was performed.
