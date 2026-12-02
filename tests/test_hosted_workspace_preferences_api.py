@@ -63,7 +63,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             dashboard_widget_sizes={},
         )
 
-    def test_live_public_trend_fallback_is_enabled_by_default_for_empty_shared_markets(self):
+    def test_live_public_trend_fallback_requires_explicit_opt_in_for_empty_shared_markets(self):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
         shared = {
@@ -79,8 +79,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             "country_coverage": [{"region": "KR", "signal_count": 1, "coverage_status": "observed"}],
             "scan": {"status": "success"},
         }
-        with patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("NEXUS_TREND_ON_DEMAND_ENABLED", None)
+        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}, clear=False):
             with patch.object(self.api, "_hosted_rest_client", return_value=client), \
                  patch.object(self.api, "read_shared_trends", return_value=shared), \
                  patch.object(self.api.trend_radar, "fetch_public_trend_snapshot", return_value=snapshot, create=True) as fetch:
