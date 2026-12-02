@@ -288,8 +288,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_studio_exposes_requested_volume_and_chunk_progress(self):
         self.assertIn('id="production-total-target"', self.html)
-        self.assertIn('min="30" step="1" value="30"', self.html)
-        self.assertIn("total_target:Math.max(30,Math.floor(Number($('production-total-target').value)||30))", self.html)
+        self.assertIn('id="production-minimum-platform"', self.html)
+        self.assertIn('min="2" step="1" value="30"', self.html)
+        self.assertIn("total_target:Math.max(2,Math.floor(Number($('production-total-target').value)||30))", self.html)
+        self.assertIn("minimum_per_platform:Math.min(100,Math.max(1,Math.floor(Number($('production-minimum-platform').value)||5)))", self.html)
+        self.assertIn("minimumPerPlatform:Math.min(100,Math.max(1,Math.floor(Number($('production-minimum-platform').value)||5)))", self.html)
         self.assertIn("/production-batches/requests/", self.html)
         self.assertIn("p.chunks_expected", self.html)
         self.assertIn("p.chunks_pending", self.html)
