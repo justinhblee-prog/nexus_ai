@@ -444,7 +444,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             [{
                 "batch_id": "existing-chunk",
                 "job_ids": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"],
-                "job_count": 71, "variant_count": 100, "status": "queued_for_render",
+                "job_count": 71, "variant_count": 101, "status": "queued_for_render",
             }],
             [{"topic": "Already queued chunk topic", "script": "Previously queued script " * 8}],
             [], [],
