@@ -71,6 +71,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
     def call_with_rpc_result(self, rpc_result):
         client = Mock()
         client.rpc.return_value = rpc_result
+        client.select.return_value = []
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="owner"):
             result = self.api.hosted_create_job(WORKSPACE_ID, self.request_body(), self.request())
@@ -96,7 +97,8 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 "voice_pitch": -2, "caption_style": "high_contrast",
                 "caption_language": "ko-KR", "scene_plan": ["opening shot"],
                 "trend_context": {
-                    "region": "CA", "source_name": "Google Trends CA",
+                    "trend_approval_id": "55555555-5555-4555-8555-555555555555",
+                    "region": "CA", "category": "Technology", "source_name": "Google Trends CA",
                     "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=CA",
                     "source_score": 120, "source_score_label": "Approximate traffic",
                     "source_rank": 2, "observed_at": "2026-12-02T10:00:00+00:00",
@@ -104,6 +106,12 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             },
         )
         client = Mock()
+        client.select.side_effect = [
+            [{"production_approval_mode": "required"}],
+            [],
+            [{"approval_id": "55555555-5555-4555-8555-555555555555", "topic": "NEXUS studio settings test",
+              "region": "CA", "category": "Technology", "source_name": "Google Trends CA", "status": "approved"}],
+        ]
         client.rpc.return_value = {
             "job_id": "job-studio-1", "idempotent_replay": False,
             "studio_settings_saved": True,
@@ -120,6 +128,8 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(settings["trend_context"]["region"], "CA")
         self.assertEqual(settings["trend_context"]["source_name"], "Google Trends CA")
         self.assertEqual(settings["trend_context"]["source_rank"], 2)
+        self.assertEqual(settings["trend_context"]["trend_approval_id"], "55555555-5555-4555-8555-555555555555")
+        self.assertEqual(settings["trend_context"]["category"], "Technology")
 
     def test_invalid_voice_settings_are_rejected_before_job_creation(self):
         body = self.api.HostedJobCreateReq(
@@ -127,6 +137,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             topic="Invalid voice", studio_settings={"voice_profile": "unsupported-voice"},
         )
         client = Mock()
+        client.select.return_value = []
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="owner"):
             with self.assertRaises(HTTPException) as raised:
@@ -135,9 +146,10 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         client.rpc.assert_not_called()
 
     def test_invalid_trend_context_region_or_non_https_source_is_rejected(self):
+        approval_id = "55555555-5555-4555-8555-555555555555"
         for context in (
-            {"region": "XX", "source_name": "Unknown"},
-            {"region": "CA", "source_url": "javascript:alert(1)"},
+            {"trend_approval_id": approval_id, "region": "XX", "category": "", "source_name": "Unknown"},
+            {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "javascript:alert(1)"},
         ):
             body = self.api.HostedJobCreateReq(
                 channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY,
@@ -145,6 +157,12 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 studio_settings={"trend_context": context},
             )
             client = Mock()
+            client.select.side_effect = [
+                [{"production_approval_mode": "required"}],
+                [],
+                [{"approval_id": approval_id, "topic": "Invalid trend context", "region": context["region"],
+                  "category": context["category"], "source_name": context["source_name"], "status": "approved"}],
+            ]
             with patch.object(self.api, "_hosted_rest_client", return_value=client), \
                  patch.object(self.api, "_require_workspace_member", return_value="owner"):
                 with self.assertRaises(HTTPException) as raised:
@@ -312,6 +330,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
 
     def test_reusing_key_for_different_payload_returns_conflict(self):
         client = Mock()
+        client.select.return_value = []
         client.rpc.return_value = {"error": "idempotency_conflict"}
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="owner"):
