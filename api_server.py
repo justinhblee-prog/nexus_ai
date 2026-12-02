@@ -3502,17 +3502,20 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
                    title_override: str | None = None, target_job_id: int | None = None):
     if not topic or not topic.strip():
         raise ValueError("topic must not be empty")
+    if os.getenv("NEXUS_EXTERNAL_TTS_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise RuntimeError("external_tts_disabled: local render queue is blocked until the operator explicitly enables external TTS")
     if target_job_id is not None and queue_id is None:
         raise ValueError("target_job_id requires a claimed queue item")
     started = time.monotonic()
     record_event("render.started", entity_type="render", payload={"channel": ch_name, "topic_length": len(topic)})
     try:
         if script_override is None:
-            mp4, title, script = video_maker.render_pro_short(ch_name, persona, topic, get_oa_key())
+            mp4, title, script = video_maker.render_pro_short(ch_name, persona, topic, get_oa_key(), allow_external_tts=True)
         else:
             mp4, title, script = video_maker.render_pro_short(
                 ch_name, persona, topic, get_oa_key(),
                 script_override=script_override, title_override=title_override,
+                allow_external_tts=True,
             )
         qa = validate_video(mp4)
         record_event("qa.passed" if qa["ok"] else "qa.failed", entity_type="render",
