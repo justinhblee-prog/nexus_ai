@@ -85,6 +85,57 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "limit": "2000",
         }) or []
 
+    # Aggregate only persisted observations into a real cross-market time series.
+    # This is an observation-volume series, not a synthetic popularity score.
+    timeseries_buckets = {}
+    for observation in observations:
+        stamp = _parse_timestamp(observation.get("observed_at"))
+        region = str(observation.get("region") or "").strip().upper()
+        topic = " ".join(str(observation.get("topic") or "").casefold().split())
+        source = str(observation.get("source_name") or "").strip()
+        if not stamp or not region or not topic:
+            continue
+        day = stamp.date().isoformat()
+        bucket = timeseries_buckets.setdefault((day, region), {
+            "date": day, "region": region, "observation_count": 0,
+            "topics": set(), "sources": set(),
+        })
+        bucket["observation_count"] += 1
+        bucket["topics"].add(topic)
+        if source:
+            bucket["sources"].add(source)
+    market_timeseries = [
+        {
+            "date": bucket["date"], "region": bucket["region"],
+            "observation_count": bucket["observation_count"],
+            "unique_topic_count": len(bucket["topics"]),
+            "source_count": len(bucket["sources"]),
+        }
+        for _, bucket in sorted(timeseries_buckets.items())
+    ]
+    global_timeseries_buckets = {}
+    for point in market_timeseries:
+        bucket = global_timeseries_buckets.setdefault(point["date"], {
+            "date": point["date"], "observation_count": 0,
+            "regions": set(), "sources": set(),
+        })
+        bucket["observation_count"] += point["observation_count"]
+        bucket["regions"].add(point["region"])
+        bucket["sources"].update(
+            item["source_name"] for item in observations
+            if str(item.get("region") or "").upper() == point["region"]
+            and _parse_timestamp(item.get("observed_at"))
+            and _parse_timestamp(item.get("observed_at")).date().isoformat() == point["date"]
+            and item.get("source_name")
+        )
+    global_timeseries = [
+        {
+            "date": bucket["date"], "observation_count": bucket["observation_count"],
+            "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]),
+        }
+        for _, bucket in sorted(global_timeseries_buckets.items())
+    ]
+
     history_by_key = {}
     for observation in observations:
         key = (
@@ -218,6 +269,15 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "global_summary": global_summary,
         "cross_market_topics": cross_market_topics[:20],
         "category_summary": category_summary,
+        "market_timeseries": market_timeseries,
+        "global_timeseries": global_timeseries,
+        "market_comparison": [
+            {"region": region, "name": REGION_NAMES.get(region, region), **market}
+            for region, market in sorted(
+                market_summary.items(),
+                key=lambda pair: (-int(pair[1].get("signal_count") or 0), pair[0]),
+            )
+        ],
         "country_coverage": [
             {
                 "region": region,
