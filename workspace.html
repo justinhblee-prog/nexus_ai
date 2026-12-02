@@ -1114,7 +1114,7 @@ async function refreshProductionProgress(host){
  const requestKey=host?.dataset.requestKey,workspaceId=host?.dataset.workspaceId;
  if(!requestKey||!workspaceId)return null;
  const state=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/production-batches/requests/'+encodeURIComponent(requestKey));
- const p=state.progress||{},label='상태: '+(state.status||'unknown')+' · 청크 '+p.chunks_total+'/'+p.chunks_expected+'개 · 미등록 '+p.chunks_pending+'개 · 대기 '+p.chunks_queued+'개 · 렌더 중 '+p.chunks_rendering+'개 · 검수 대기 '+p.chunks_review_pending+'개 · 실패 '+p.chunks_failed+'개 · 원본 '+p.jobs_total+'개 · 산출물 '+p.variants_total+'/'+p.variants_expected+'개';
+ const p=state.progress||{},label='상태: '+(state.status||'unknown')+' · 청크 '+p.chunks_total+'/'+p.chunks_expected+'개 · 미등록 '+p.chunks_pending+'개 · 대기 '+p.chunks_queued+'개 · 렌더 중 '+p.chunks_rendering+'개 · 검수 대기 '+p.chunks_review_pending+'개 · 완료 '+p.chunks_completed+'개 · 실패 '+p.chunks_failed+'개 · 원본 '+p.jobs_total+'개 · 산출물 '+p.variants_total+'/'+p.variants_expected+'개';
  const status=host.querySelector('.muted');if(status)status.textContent=label;
  return state;
 }
