@@ -1,3 +1,28 @@
+## Current handover — 2026-12-02 (authoritative)
+
+### Repository and review state
+- Canonical repo: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202` into `integration/nexus-parallel-stack-reconcile-20261202`.
+- Latest PR HEAD: `4f7b6c48dc4fc926ce91faf21d45fdcf7cc330cc` (documentation-only commit after application/test head `c5f915200378d7d8d84d83932707b746b0361a34)). PR #33 and source PRs #29–#32 remain Draft/Open/Unmerged. Do not merge or deploy Production.
+
+### Verified application and tests
+- NEXUS UI/runtime [#46787904665](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46787904665): **SUCCESS** — 881 tests, 2 optional skips; Playwright desktop/mobile interaction smoke; browser JavaScript syntax; safe 30-output dry run; production image and real MP4 render/inspection; Windows encrypted backup and isolated restore.
+- Shorts runtime [#46787904528](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46787904528): **SUCCESS** — 881 tests, 2 optional skips; local setup script parsing and real MP4 render/inspection.
+- Isolated Supabase [#46787904671](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46787904671): **SUCCESS** — full migration replay from empty PostgreSQL; PKCE concurrency; two-user workspace RLS; platform variant RLS; Studio settings and trend history; scheduled upload lifecycle/recovery; privileged ACL and schema lint.
+- Frontend flow is country-first (KR/US/JP/GB) → select trend → Creator Studio; mixed stored/on-demand provenance is labeled; unknown source health is shown as unconfirmed and cannot produce growth claims. Same topic from different sources is retained in both collection paths.
+
+### Live Supabase — read only
+- Active project: `ai_studio` (`lmdhgqfqvfyymfrovaty`), PostgreSQL 17.11, ACTIVE_HEALTHY.
+- 27 migrations are applied in the live project; repository contains 47 SQL migrations (20 pending). The new Studio settings and trend-history migrations are not live-applied.
+- Live `public_trend_signals` rows: 0; live `public_trend_scans` rows: 0. The live observation-history table and Studio settings table/RPC are absent. Consequently, isolated CI does not prove live trend ingestion, persistence, or settings persistence.
+- No live migrations, schema/data/ACL/Auth settings, credentials, or workers were changed. Trend worker defaults to disabled.
+
+### Deployment and remaining gates
+- Latest PR HEAD has no Vercel Preview deployment. Vercel rejected further builds because the Free daily deployment cap was exceeded (`api-deployments-free-per-day`). No paid upgrade and no Production deployment.
+- Still unverified: real live trend ingestion/persistence after owner-approved migrations; user's Windows/Ollama batch generation; local MP4 artifact on the user's machine; signed-in YouTube/TikTok private-upload E2E. Keep publishing private-only and require Human-in-the-Loop approval. Do not ask the user to rerun routine scripts; only escalate an actual owner-only external gate.
+- Safety state: no main writes, merges, force-pushes, Production deploys, worker activation, public uploads, or publishing.
+
+---
+
 ## Authoritative update — 2026-12-02: latest integration CI verified
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; integration candidate PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, exact tested head `c43c6955fe5bd49569d84c0d92858c450a707873`.
