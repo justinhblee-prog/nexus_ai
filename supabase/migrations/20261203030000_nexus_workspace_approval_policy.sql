@@ -45,7 +45,7 @@ ALTER TABLE public.workspace_approval_policies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workspace_approval_delegations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.workspace_approval_policies, public.workspace_approval_delegations FROM PUBLIC, anon;
 GRANT SELECT, INSERT, UPDATE ON public.workspace_approval_policies TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.workspace_approval_delegations TO authenticated;
+GRANT SELECT, INSERT ON public.workspace_approval_delegations TO authenticated;
 
 CREATE OR REPLACE FUNCTION private.is_workspace_member(
   p_workspace_id text,
@@ -97,10 +97,39 @@ CREATE POLICY workspace_approval_delegation_admin_insert
     AND private.is_workspace_member(workspace_id, delegate_user_id)
   );
 DROP POLICY IF EXISTS workspace_approval_delegation_admin_update ON public.workspace_approval_delegations;
-CREATE POLICY workspace_approval_delegation_admin_update
-  ON public.workspace_approval_delegations FOR UPDATE TO authenticated
-  USING (private.has_workspace_role(workspace_id, ARRAY['owner','admin']))
-  WITH CHECK (private.has_workspace_role(workspace_id, ARRAY['owner','admin']));
+
+CREATE OR REPLACE FUNCTION public.revoke_workspace_approval_delegation(p_delegation_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_delegation public.workspace_approval_delegations%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'authenticated user required' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO v_delegation
+  FROM public.workspace_approval_delegations
+  WHERE delegation_id = p_delegation_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('error','not_found'); END IF;
+  IF NOT private.has_workspace_role(v_delegation.workspace_id, ARRAY['owner','admin']) THEN
+    RAISE EXCEPTION 'workspace owner or admin required' USING ERRCODE = '42501';
+  END IF;
+  IF v_delegation.revoked_at IS NOT NULL THEN
+    RETURN jsonb_build_object('error','already_revoked');
+  END IF;
+  UPDATE public.workspace_approval_delegations
+     SET revoked_at = now()
+   WHERE delegation_id = p_delegation_id
+   RETURNING * INTO v_delegation;
+  RETURN jsonb_build_object('delegation',to_jsonb(v_delegation));
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.revoke_workspace_approval_delegation(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.revoke_workspace_approval_delegation(uuid) TO authenticated;
 
 CREATE TABLE IF NOT EXISTS public.workspace_trend_approvals (
   approval_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
