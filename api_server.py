@@ -276,6 +276,7 @@ class HostedWorkspacePreferencesReq(BaseModel):
     density: str = Field(default="comfortable", pattern="^(comfortable|compact)$")
     font: str = Field(default="pretendard", pattern="^(pretendard|malgun|system)$")
     chart: str = Field(default="expanded", pattern="^(expanded|compact)$")
+    dashboard_widgets: dict = Field(default_factory=dict)
 
     class Config:
         extra = "forbid"
@@ -1043,12 +1044,12 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
     defaults = {
         "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
         "card": "rounded", "density": "comfortable", "font": "pretendard",
-        "chart": "expanded",
+        "chart": "expanded", "dashboard_widgets": {},
     }
     try:
         _require_workspace_member(client, workspace_id, user_id)
         rows = client.select("workspace_preferences", {
-            "select": "layout,theme,accent,card,density,font,chart,updated_at",
+            "select": "layout,theme,accent,card,density,font,chart,dashboard_widgets,updated_at",
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{user_id}",
             "limit": "1",
@@ -1080,6 +1081,25 @@ def hosted_workspace_preferences_put(
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     settings = req.dict()
+    widget_config = settings.get("dashboard_widgets") or {}
+    allowed_themes = {"spotify", "pinterest", "runwayml", "apple"}
+    allowed_widgets = {
+        "market", "signals", "coverage", "crossmarket", "category",
+        "timeline", "comparison", "metrics", "queue", "channels",
+        "analytics", "ops",
+    }
+    if not isinstance(widget_config, dict) or set(widget_config) - allowed_themes:
+        raise HTTPException(status_code=422, detail="Dashboard widget configuration has an unsupported theme")
+    for theme_name, widget_ids in widget_config.items():
+        if (
+            not isinstance(widget_ids, list)
+            or len(widget_ids) > len(allowed_widgets)
+            or len(set(widget_ids)) != len(widget_ids)
+            or any(not isinstance(widget_id, str) or widget_id not in allowed_widgets for widget_id in widget_ids)
+        ):
+            raise HTTPException(status_code=422, detail=f"Invalid dashboard widgets for theme: {theme_name}")
+    if len(str(widget_config)) > 8192:
+        raise HTTPException(status_code=413, detail="Dashboard widget configuration is too large")
     payload = {
         "workspace_id": workspace_id,
         "user_id": user_id,
