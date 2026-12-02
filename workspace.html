@@ -1126,7 +1126,7 @@ function applySettings(){
  document.documentElement.dataset.chart=settings.chart;
  document.body.style.fontFamily=settings.font==='system'?'system-ui,sans-serif':settings.font==='malgun'?'Malgun Gothic,sans-serif':'Pretendard,Malgun Gothic,system-ui,sans-serif';
  document.documentElement.style.setProperty('--accent',settings.accent);
- applyDashboardWidgets();
+ applyDashboardWidgets();renderDashboardWidgetControls();
  $('header-layout').value=layout;
  $('layout-label').textContent=({intelligence:'SPOTIFY',creator:'PINTEREST',global:'RUNWAYML',operations:'APPLE'})[layout]||'SPOTIFY';
 }
