@@ -179,13 +179,13 @@ class TrendRadarSmokeTests(unittest.TestCase):
                     connection.close()
             finally:
                 trend_radar.DB_PATH = previous_path
-        self.assertEqual(len(items), 9)
-        self.assertEqual(len(health), 10)
+        self.assertEqual(len(items), len(trend_radar.RSS_FEEDS))
+        self.assertEqual(len(health), len(trend_radar.RSS_FEEDS) + 1)
         self.assertEqual(health["Google News JP"], ("failed", 0, 1))
         self.assertEqual(health["Google News KR"], ("success", 1, 0))
         self.assertEqual(health["Hacker News"], ("success", 1, 0))
         self.assertEqual(scan["status"], "partial")
-        self.assertEqual(scan["successful_sources"], 9)
+        self.assertEqual(scan["successful_sources"], len(trend_radar.RSS_FEEDS))
         self.assertEqual(scan["failed_sources"], 1)
 
     def test_google_trends_rss_traffic_is_preserved_as_native_source_metric(self):
