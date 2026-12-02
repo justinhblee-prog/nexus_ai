@@ -94,6 +94,7 @@ CREATE TABLE IF NOT EXISTS public.workspace_trend_approvals (
   trend_key text NOT NULL CHECK (trend_key ~ '^[0-9a-f]{64}$'),
   topic text NOT NULL CHECK (char_length(topic) BETWEEN 1 AND 300),
   region text NOT NULL DEFAULT 'GLOBAL' CHECK (char_length(region) <= 32),
+  category text NOT NULL DEFAULT '' CHECK (char_length(category) <= 128),
   source_name text NOT NULL DEFAULT '' CHECK (char_length(source_name) <= 200),
   source_url text NOT NULL DEFAULT '' CHECK (char_length(source_url) <= 2048),
   requested_by uuid NOT NULL,
@@ -251,7 +252,7 @@ BEGIN
      AND (v_mode <> 'delegated'
        OR NOT private.has_workspace_approval_authority(
          v_approval.workspace_id,
-         jsonb_build_object('region',v_approval.region,'source_name',v_approval.source_name)
+         jsonb_build_object('region',v_approval.region,'category',v_approval.category,'source_name',v_approval.source_name)
        )) THEN
     RAISE EXCEPTION 'workspace owner, admin, or scoped delegated trend approver required'
       USING ERRCODE = '42501';
