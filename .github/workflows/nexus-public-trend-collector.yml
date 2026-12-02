@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
+    inputs:
+      confirm_live_write:
+        description: "Confirm that this run may write public trend data to the configured Supabase project"
+        required: false
+        type: boolean
+        default: false
   push:
     branches:
       - feat/nexus-global-command-center-20261203
@@ -20,6 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      NEXUS_TREND_COLLECTOR_ENABLED: ${{ vars.NEXUS_TREND_COLLECTOR_ENABLED }}
+      CONFIRM_LIVE_WRITE: ${{ inputs.confirm_live_write }}
       NEXUS_SUPABASE_URL: ${{ secrets.NEXUS_SUPABASE_URL }}
       NEXUS_SUPABASE_SECRET_KEY: ${{ secrets.NEXUS_SUPABASE_SECRET_KEY }}
       NEXUS_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.NEXUS_SUPABASE_SERVICE_ROLE_KEY }}
@@ -41,7 +49,13 @@ jobs:
         id: config
         shell: bash
         run: |
-          if [[ -z "$NEXUS_SUPABASE_URL" || ( -z "$NEXUS_SUPABASE_SECRET_KEY" && -z "$NEXUS_SUPABASE_SERVICE_ROLE_KEY" ) ]]; then
+          if [[ "${NEXUS_TREND_COLLECTOR_ENABLED,,}" != "true" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Trend collection skipped. Explicitly set the repository Actions variable NEXUS_TREND_COLLECTOR_ENABLED=true to opt in."
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${CONFIRM_LIVE_WRITE,,}" != "true" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Manual collection skipped. Re-run workflow_dispatch with confirm_live_write=true to authorize Supabase writes."
+          elif [[ -z "$NEXUS_SUPABASE_URL" || ( -z "$NEXUS_SUPABASE_SECRET_KEY" && -z "$NEXUS_SUPABASE_SERVICE_ROLE_KEY" ) ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Trend collection skipped. Configure NEXUS_SUPABASE_URL and NEXUS_SUPABASE_SECRET_KEY (or NEXUS_SUPABASE_SERVICE_ROLE_KEY) as repository Actions secrets."
           else
