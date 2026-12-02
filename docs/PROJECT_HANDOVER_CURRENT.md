@@ -2,7 +2,7 @@
 
 ### Repository and exact verification
 - Canonical repository: `justinhblee-prog/nexus_ai`; candidate PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202` → `integration/nexus-parallel-stack-reconcile-20261202`.
-- Current PR head: `f19a844e0a5f3cffe875e7ec29926a2b44c67457` (documentation-only ledger reconciliation after application/test head `f4daa9f6f8e26b82608af88f01bc3c1ca1a1e1a7)). PR #33 and source PRs #29–#32 remain Draft/Open/Unmerged.
+- Current PR head: this documentation-only handover reconciliation follows application/test head `f4daa9f6f8e26b82608af88f01bc3c1ca1a1e1a7`; use the live branch pointer for the exact documentation HEAD. PR #33 and source PRs #29–#32 remain Draft/Open/Unmerged.
 - Exact application/test head `f4daa9f6f8e26b82608af88f01bc3c1ca1a1e1a7` passed all required workflows: NEXUS UI/runtime [46816306923](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306923), Shorts runtime [46816306888](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306888), isolated Supabase [46816306793](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306793), Graphify [46816306896](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46816306896). All jobs completed SUCCESS. The new docs-only head has no workflow run because path filters did not trigger one; do not claim the docs commit itself was re-tested.
   
 ### Live Supabase — read-only state
