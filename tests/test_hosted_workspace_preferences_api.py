@@ -60,6 +60,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             layout="global", theme="charcoal", accent="#9b87f5",
             card="glass", density="compact", font="system", chart="compact",
             dashboard_widgets=dashboard_widgets or {},
+            dashboard_widget_sizes={},
         )
 
     def test_get_returns_safe_defaults_when_no_saved_row_exists(self):
@@ -71,7 +72,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         self.assertFalse(result["configured"])
         self.assertEqual(result["settings"]["layout"], "intelligence")
         client.select.assert_called_with("workspace_preferences", {
-            "select": "layout,theme,accent,card,density,font,chart,dashboard_widgets,updated_at",
+            "select": "layout,theme,accent,card,density,font,chart,dashboard_widgets,dashboard_widget_sizes,updated_at",
             "workspace_id": f"eq.{WORKSPACE_ID}",
             "user_id": f"eq.{USER_ID}",
             "limit": "1",
@@ -142,6 +143,35 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
                         self.api.hosted_workspace_preferences_put(
                             WORKSPACE_ID, self.payload(config), self.request()
                         )
+                self.assertEqual(raised.exception.status_code, 422)
+                client.select.assert_not_called()
+
+    def test_put_persists_theme_scoped_widget_sizes(self):
+        sizes = {"spotify": {"market": "wide", "signals": "compact"}, "apple": {"analytics": "medium"}}
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], []]
+        client.insert.return_value = [{"layout": "global"}]
+        payload = self.payload()
+        payload.dashboard_widget_sizes = sizes
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, payload, self.request())
+        self.assertEqual(client.insert.call_args.args[1]["dashboard_widget_sizes"], sizes)
+        self.assertEqual(result["settings"]["dashboard_widget_sizes"], sizes)
+
+    def test_put_rejects_unknown_widget_size_or_size_value(self):
+        for sizes in (
+            {"unknown": {"market": "wide"}},
+            {"spotify": {"not-a-widget": "wide"}},
+            {"spotify": {"market": "giant"}},
+            {"spotify": ["wide"]},
+        ):
+            with self.subTest(sizes=sizes):
+                client = Mock()
+                payload = self.payload()
+                payload.dashboard_widget_sizes = sizes
+                with patch.object(self.api, "_hosted_rest_client", return_value=client):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_workspace_preferences_put(WORKSPACE_ID, payload, self.request())
                 self.assertEqual(raised.exception.status_code, 422)
                 client.select.assert_not_called()
 
