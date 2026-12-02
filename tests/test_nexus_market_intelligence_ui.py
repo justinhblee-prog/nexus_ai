@@ -67,6 +67,8 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('id="global-market-kpis"', self.html)
         self.assertIn('id="country-coverage-list"', self.html)
         self.assertIn('id="cross-market-topics"', self.html)
+        self.assertIn('id="category-breakdown"', self.html)
+        self.assertIn('category_summary', self.html)
         self.assertIn('global_summary', self.html)
         self.assertIn('configured_market_count', self.html)
         self.assertIn('cross_market_topics', self.html)
