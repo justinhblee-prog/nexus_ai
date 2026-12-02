@@ -196,7 +196,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             "items": [
                 {"region": "US", "topic": f"US fallback {i}", "rank_no": i + 1}
                 for i in range(30)
-            ],
+            ] + [{"region": "JP", "topic": "JP fallback", "rank_no": 1}],
             "market_summary": {"JP": {"signal_count": 0, "source_count": 0}},
             "scan": {"status": "partial"},
         }
@@ -210,9 +210,9 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             "JP": {"signal_count": 0, "stale_signal_count": 0},
             "GB": {"signal_count": 0, "stale_signal_count": 0},
         }
-        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}), \\
-             patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "trend_radar", create=True) as radar, \\
+        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}), \
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "trend_radar", create=True) as radar, \
              patch.object(self.api, "read_shared_trends", return_value={
                  "items": shared_items, "market_summary": shared_summary,
                  "scan": {"status": "success"}, "scope": "shared_public_signals",
@@ -222,8 +222,8 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(result["fallback_regions"], ["JP", "US"])
         self.assertEqual(result["market_summary"]["US"]["signal_count"], 2)
         self.assertEqual(len(result["items"]), 100)
-        self.assertEqual(sum(item.get("scope") == "on_demand_public_feeds" for item in result["items"]), 30)
-        self.assertEqual(sum(item.get("scope") == "shared_public_signals" for item in result["items"]), 70)
+        self.assertEqual(sum(item.get("scope") == "on_demand_public_feeds" for item in result["items"]), 31)
+        self.assertEqual(sum(item.get("scope") == "shared_public_signals" for item in result["items"]), 69)
 
     def test_trend_endpoint_rejects_unsupported_period(self):
         client = Mock()
