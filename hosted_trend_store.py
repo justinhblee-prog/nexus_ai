@@ -34,7 +34,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         topic = str(item.get("topic") or "").strip()
         normalized = " ".join(topic.casefold().split())
         region = str(item.get("region") or "").strip().upper()
-        dedupe_key = (region, normalized)
+        # Keep same-topic signals from different sources: their ranks,
+        # scores, freshness and history are source-local observations.
+        source_name = str(item.get("source_name") or "").strip()
+        dedupe_key = (region, source_name.casefold(), normalized)
         if not topic or dedupe_key in seen:
             continue
         seen.add(dedupe_key)
