@@ -11,7 +11,14 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
             {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1},
             {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1},
         ],
-        [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}],
+        [{
+            "status": "success",
+            "completed_at": "2026-12-02T10:00:00+00:00",
+            "source_summary": {
+                "Google News DE": {"region": "DE", "status": "success", "item_count": 0},
+                "Google Trends DE": {"region": "DE", "status": "success", "item_count": 0},
+            },
+        }],
         [],
     ]
 
@@ -26,6 +33,9 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert by_region["US"]["coverage_status"] == "observed"
     assert by_region["JP"]["coverage_status"] == "not_observed"
     assert by_region["JP"]["signal_count"] == 0
+    assert by_region["DE"]["coverage_status"] == "scanned_no_signals"
+    assert by_region["DE"]["successful_source_count"] == 2
+    assert by_region["DE"]["signal_count"] == 0
     assert "미관측 시장은 트렌드가 없다는 뜻이 아니며" in result["global_summary"]["coverage_note"]
     assert result["cross_market_topics"][0]["topic"] == "AI agents"
     assert result["cross_market_topics"][0]["market_count"] == 2
