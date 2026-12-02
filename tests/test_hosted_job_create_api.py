@@ -35,6 +35,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             "yt_uploader": types.ModuleType("yt_uploader"),
             "trend_radar": types.ModuleType("trend_radar"),
         }
+        cls.stubs["trend_radar"].MARKET_REGIONS = tuple((code,) for code in ("KR", "US", "JP", "GB", "CA", "KE"))
         cls.module_patch = patch.dict(sys.modules, cls.stubs)
         cls.module_patch.start()
         sys.modules.pop("api_server", None)
@@ -94,6 +95,12 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 "voice_profile": "ko-KR-InJoonNeural", "voice_rate": 8,
                 "voice_pitch": -2, "caption_style": "high_contrast",
                 "caption_language": "ko-KR", "scene_plan": ["opening shot"],
+                "trend_context": {
+                    "region": "CA", "source_name": "Google Trends CA",
+                    "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=CA",
+                    "source_score": 120, "source_score_label": "Approximate traffic",
+                    "source_rank": 2, "observed_at": "2026-12-02T10:00:00+00:00",
+                },
             },
         )
         client = Mock()
@@ -110,6 +117,9 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         settings = client.rpc.call_args.args[1]["p_studio_settings"]
         self.assertEqual(settings["voice_profile"], "ko-KR-InJoonNeural")
         self.assertEqual(settings["scene_plan"], ["opening shot"])
+        self.assertEqual(settings["trend_context"]["region"], "CA")
+        self.assertEqual(settings["trend_context"]["source_name"], "Google Trends CA")
+        self.assertEqual(settings["trend_context"]["source_rank"], 2)
 
     def test_invalid_voice_settings_are_rejected_before_job_creation(self):
         body = self.api.HostedJobCreateReq(
@@ -123,6 +133,24 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 self.api.hosted_create_job(WORKSPACE_ID, body, self.request())
         self.assertEqual(raised.exception.status_code, 422)
         client.rpc.assert_not_called()
+
+    def test_invalid_trend_context_region_or_non_https_source_is_rejected(self):
+        for context in (
+            {"region": "XX", "source_name": "Unknown"},
+            {"region": "CA", "source_url": "javascript:alert(1)"},
+        ):
+            body = self.api.HostedJobCreateReq(
+                channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY,
+                topic="Invalid trend context",
+                studio_settings={"trend_context": context},
+            )
+            client = Mock()
+            with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+                 patch.object(self.api, "_require_workspace_member", return_value="owner"):
+                with self.assertRaises(HTTPException) as raised:
+                    self.api.hosted_create_job(WORKSPACE_ID, body, self.request())
+            self.assertEqual(raised.exception.status_code, 422)
+            client.rpc.assert_not_called()
 
     def test_exact_retry_returns_existing_job_without_duplicate_creation(self):
         result, client = self.call_with_rpc_result({"job_id": "job-existing", "idempotent_replay": True})
