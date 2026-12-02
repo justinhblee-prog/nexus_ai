@@ -81,6 +81,14 @@ try {
   if (!(await page.locator("#cross-market-topics").innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
   if (!(await page.locator("#global-trend-timeline").innerText()).includes("마이그레이션이 아직 적용되지 않았습니다")) throw new Error("Missing trend-history schema was incorrectly presented as an empty history");
   if (!(await page.locator("#category-breakdown").innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
+  if (await page.locator("#market-hot-signals [data-start-hot-trend]").count() !== 4) throw new Error("Dashboard hot signals must expose direct Studio actions");
+  await page.locator('#market-hot-signals [data-start-hot-trend="0"]').click();
+  if (!(await page.locator("#view-studio").evaluate(node => node.classList.contains("active")))) throw new Error("Dashboard hot trend did not open Studio");
+  if (await page.locator("#topic").inputValue() !== "Korea AI Creator Trend" || !(await page.locator("#studio-source-context").innerText()).includes("Google Trends KR")) {
+    throw new Error("Dashboard trend action did not transfer topic and source provenance into Studio");
+  }
+  await page.locator('[data-view="dashboard"]').click();
+  if (!(await page.locator("#view-dashboard").evaluate(node => node.classList.contains("active")))) throw new Error("Could not return to dashboard after direct Studio handoff");
   if (!(await page.locator(".coverage-details").evaluate(node => node.open))) await page.locator(".coverage-details summary").click();
   if (!(await page.locator("#country-coverage-list").innerText()).includes("미관측")) throw new Error("Unobserved markets must be distinguished from zero-trend markets");
   if (!(await page.locator("#trend-region-filter").innerText()).includes("독일")) throw new Error("Country filter did not include configured but currently unobserved markets");
