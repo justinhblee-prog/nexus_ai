@@ -350,3 +350,29 @@ This entry supersedes older snapshots in this file where they report an earlier 
 - **User-owned acceptance only:** sign in to the Preview, confirm the already-connected YouTube channel appears, and run the read-only Analytics refresh. Do not repeat Google consent unless the UI explicitly requests reauthorization.
 - Remaining external gates: second test account for tenant-isolation E2E; explicit approval and a test channel for a private-only upload; the user's Windows host for Docker/FFmpeg and backup/restore checks; secure administrator access plus separate approval for live privileged ACL cleanup. Hosted workers remain disabled; SNS provider registration/reviews remain deferred as requested.
 - Governance preserved: no merge, no main-branch write, no force-push/rewrite, no Production deployment, no public upload, no paid service/plan use, and no live data mutation.
+
+
+## 2026-12-02 — Market-to-Studio two-track candidate reconciliation
+
+## Canonical source and PRs
+
+- Canonical NEXUS repository: `justinhblee-prog/nexus_ai`. The separate `justinhblee-prog/shorts` repository is not the NEXUS source of truth.
+- Active canonical PR #11 remains Draft/Open/Unmerged on `feat/nexus-user-onboarding-web-oauth-20261127`; observed branch HEAD `4642c34c721e478d47def5f8d03dfeb56183a219`. Exact-head NEXUS UI/runtime, Shorts runtime, isolated Supabase and Graphify Windows workflows all succeeded (46691477432, 46691477398, 46691477445, 46691477412); Vercel status is SUCCESS.
+- Frontend PR #29 and backend PR #30 remain separate Draft/Open/Unmerged source tracks. Integrated candidate PR #31 remains Draft/Open/Unmerged on `integration/nexus-two-track-product-20261202`; code/test head `0d436814f5c6a1cc2bd2310b3466962219293fae`, latest docs head `55429be0fa0b3ce2a7315a16a6133f98c9bd912a`.
+- PR #31 exact-head GitHub workflows all succeeded on both the code/test head and docs-only head. Its combined Vercel status is blocked by HTTP 402 Free-plan daily API deployment quota; the available combined Preview is older than the latest integrated HEAD. Do not upgrade or bypass the quota.
+- PR #31 is not yet reconciled with the latest PR #11 feature branch: comparison is 205 ahead / 1 behind, merge base `4ab846f4e46b20a53f873d33359f765c5f8d449e`. No merge/rebase/force-push/history rewrite has been performed.
+
+## Current product flow
+
+- Dashboard starts with KR/US/JP/GB market intelligence; Discovery filters by country/source/period and hands the selected trend to AI Content Studio.
+- Studio supports title/script/scene editing, an editable 9:16 storyboard explicitly labeled pre-render, and an ephemeral Korean Edge TTS voice sample endpoint with workspace membership checks and bounded inputs.
+- Trend ranking is source/region scoped; growth is shown only for comparable observations. Public RSS trends are not YouTube/TikTok native analytics and must not be represented as such.
+- The final render, private preview, Review and human approval remain separate pipeline stages. Public publishing remains disabled without explicit authorization.
+
+## Remaining acceptance gates
+
+- Live trend-source freshness and worker operation remain unverified; DISC-001 is not promoted from IMPLEMENTED_UNVERIFIED.
+- Real Edge TTS provider request and signed-in owner audio acceptance remain unverified.
+- Hosted worker activation, live render/review lifecycle, private YouTube test upload, TikTok app/creator approval, two-user signed-in tenant E2E, Windows/OneDrive isolated restore/ACL, and live database maintenance remain gated by their existing authorization requirements.
+- The integrated PR #31 Preview needs a fresh exact-head Preview after the Vercel Free quota becomes available; no paid upgrade or Production deployment is authorized.
+- Keep all PRs Draft/Open/Unmerged. No main write, merge, force-push, branch rewrite, live DB mutation, worker activation, provider upload, public post, or paid service.
