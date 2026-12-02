@@ -224,6 +224,20 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("dashboard_widgets jsonb", (ROOT / "supabase/migrations/20261202093000_nexus_dashboard_widget_preferences.sql").read_text(encoding="utf-8"))
 
 
+    def test_dashboard_widget_preferences_can_restore_current_theme_defaults(self):
+        self.assertIn('id="reset-theme-widgets"', self.html)
+        self.assertIn("function renderDashboardWidgetControls()", self.html)
+        self.assertIn("defaultDashboardWidgetsByTheme[settings.theme].slice()", self.html)
+        self.assertIn("현재 테마 위젯 기본값 복원", self.html)
+
+    def test_production_progress_is_refreshed_automatically_after_enqueue(self):
+        self.assertIn("function refreshProductionProgress(host)", self.html)
+        self.assertIn("function startProductionProgressPolling(host)", self.html)
+        self.assertIn("setInterval(tick,5000)", self.html)
+        self.assertIn("startProductionProgressPolling($('production-progress'))", self.html)
+        self.assertIn("chunks_pending", self.html)
+        self.assertIn("chunks_failed", self.html)
+
     def test_dashboard_widget_order_is_user_editable_and_theme_scoped(self):
         self.assertIn("function moveDashboardWidget(widgetId,direction)", self.html)
         self.assertIn("data-widget-move=", self.html)
