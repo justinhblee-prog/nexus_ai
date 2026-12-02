@@ -206,6 +206,23 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("].map(x=>'<div class=\"statline\"><span>'+x[0]+'</span><b>'+fmt(x[1])+'</b></div>')", self.html)
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
+
+    def test_dashboard_widgets_are_theme_specific_and_user_configurable(self):
+        self.assertIn("defaultDashboardWidgetsByTheme", self.html)
+        self.assertIn("spotify:['market','signals','metrics','queue','analytics','ops']", self.html)
+        self.assertIn("pinterest:['market','crossmarket','category','signals','queue']", self.html)
+        self.assertIn("runwayml:['market','coverage','timeline','comparison','signals','analytics']", self.html)
+        self.assertIn("apple:['market','metrics','analytics','ops','queue']", self.html)
+        self.assertIn('id="dashboard-widget-options"', self.html)
+        self.assertIn("data-dashboard-widget-toggle", self.html)
+        self.assertIn("function applyDashboardWidgets()", self.html)
+        self.assertIn("function renderDashboardWidgetControls()", self.html)
+        for widget in ("market", "signals", "coverage", "crossmarket", "category", "timeline", "comparison", "metrics", "queue", "analytics", "ops"):
+            self.assertIn('data-dashboard-widget="'+widget+'"', self.html)
+        self.assertIn("dashboard_widgets:normalizeDashboardWidgets(result.settings.dashboard_widgets)", self.html)
+        self.assertIn("dashboard_widgets", self.api)
+        self.assertIn("dashboard_widgets jsonb", (ROOT / "supabase/migrations/20261202093000_nexus_dashboard_widget_preferences.sql").read_text(encoding="utf-8"))
+
     def test_legacy_manual_appearance_overrides_are_hidden(self):
         self.assertIn(".appearance-customization{display:none!important}", self.html)
         self.assertIn("디자인 레이아웃 · 4가지 테마", self.html)
