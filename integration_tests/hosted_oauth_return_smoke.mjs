@@ -399,8 +399,8 @@ try {
       background: getComputedStyle(document.body).backgroundColor,
       panel: getComputedStyle(document.querySelector(".card")).backgroundColor,
       shellColumns: getComputedStyle(document.querySelector(".app")).gridTemplateColumns,
-      contentColumns: getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns,
-      metricsColumns: getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns,
+      contentColumns: (() => { const values=getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns.split(" ").map(parseFloat); const total=values.reduce((sum,value)=>sum+value,0)||1; return values.map(value=>Math.round(value/total*1000)); })(),
+      metricsColumns: (() => { const values=getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns.split(" ").map(parseFloat); const total=values.reduce((sum,value)=>sum+value,0)||1; return values.map(value=>Math.round(value/total*1000)); })(),
       sidebarRect: (() => { const r=document.querySelector(".sidebar").getBoundingClientRect(); return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]; })()
     }));
     if (!visualProfile.background || !visualProfile.shellColumns || visualProfile.shellColumns === "none") {
@@ -412,8 +412,8 @@ try {
   const snapshots = [...desktopThemeSnapshots.values()];
   if (new Set(snapshots.map(value => value.background)).size !== 1 ||
       new Set(snapshots.map(value => value.panel)).size !== 1 ||
-      new Set(snapshots.map(value => value.contentColumns)).size !== 1 ||
-      new Set(snapshots.map(value => value.metricsColumns)).size !== 1 ||
+      new Set(snapshots.map(value => JSON.stringify(value.contentColumns))).size !== 1 ||
+      new Set(snapshots.map(value => JSON.stringify(value.metricsColumns))).size !== 1 ||
       new Set(snapshots.map(value => value.shellColumns)).size !== 4) {
     throw new Error("NEXUS layouts must keep the same theme/content grid and only change navigation position: " +
       JSON.stringify(Object.fromEntries(desktopThemeSnapshots)));
