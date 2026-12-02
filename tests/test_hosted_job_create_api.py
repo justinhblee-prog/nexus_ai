@@ -198,6 +198,32 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         fake_edge_tts.Communicate.assert_not_called()
         temp_file.assert_not_called()
 
+    def test_voice_preview_removes_partial_temp_audio_when_provider_fails(self):
+        from pathlib import Path
+
+        created_paths = []
+
+        class FailingCommunicate:
+            def __init__(self, text, voice, rate, pitch):
+                pass
+
+            async def save(self, path):
+                created_paths.append(path)
+                Path(path).write_bytes(b"partial voice preview")
+                raise RuntimeError("simulated provider failure")
+
+        fake_edge_tts = types.SimpleNamespace(Communicate=FailingCommunicate)
+        body = self.api.HostedVoicePreviewReq(text="NEXUS")
+        client = Mock()
+        with patch.dict(sys.modules, {"edge_tts": fake_edge_tts}), \\
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "_require_workspace_member", return_value="editor"):
+            with self.assertRaises(HTTPException) as raised:
+                asyncio.run(self.api.hosted_voice_preview(WORKSPACE_ID, body, self.request()))
+        self.assertEqual(raised.exception.status_code, 502)
+        self.assertEqual(len(created_paths), 1)
+        self.assertFalse(Path(created_paths[0]).exists())
+
     def test_voice_preview_rejects_non_member_before_generating_audio(self):
         body = self.api.HostedVoicePreviewReq(text="NEXUS")
         client = Mock()
