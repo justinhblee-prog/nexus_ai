@@ -275,6 +275,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("/production-batches/requests/", self.html)
         self.assertIn("p.chunks_expected", self.html)
         self.assertIn("p.chunks_pending", self.html)
+        self.assertIn("p.chunks_completed", self.html)
         self.assertIn("p.variants_expected", self.html)
 
 
