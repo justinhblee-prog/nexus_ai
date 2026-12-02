@@ -48,3 +48,6 @@ NexusGlobalIntelligence.mount({
 ```
 
 The hosted workspace shell mounts this module in Discovery and sends selected trends to the existing first-stage trend-approval request endpoint. A selection never starts production directly; the workspace approval policy and human review remain authoritative.
+
+
+The endpoint is read-only. It does not create content jobs, change approval state, or publish to any platform. Trend selection must use the workspace first-stage approval workflow; Studio receives only a trend that the approval service reports as approved.
