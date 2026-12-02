@@ -1257,7 +1257,10 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         if not fallback_regions:
             return result
 
-        snapshot = trend_radar.fetch_public_trend_snapshot(period_type=period)
+        fetch_snapshot = getattr(trend_radar, "fetch_public_trend_snapshot", None)
+        if not callable(fetch_snapshot):
+            return result
+        snapshot = fetch_snapshot(period_type=period)
         snapshot_market_summary = snapshot.get("market_summary") or {}
         for region in fallback_regions:
             if region in snapshot_market_summary:
