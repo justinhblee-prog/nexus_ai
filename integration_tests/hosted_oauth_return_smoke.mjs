@@ -199,7 +199,16 @@ try {
         channels: []
       });
     }
-    if (path.endsWith("/intelligence")) return json({ as_of: "2026-12-03T00:00:00Z", total: 0, regions: [], trends: [] });
+    if (path.endsWith("/intelligence")) return json({
+      as_of: "2026-12-03T00:00:00Z",
+      total: 3,
+      regions: [{ country_code: "KR", trend_count: 1 }, { country_code: "US", trend_count: 1 }, { country_code: "JP", trend_count: 1 }],
+      trends: [
+        { topic: "Korea AI Creator Trend", country_code: "KR", category: "technology", source: "QA fixture · Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", source_score: 82, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" },
+        { topic: "US Robotics Trend", country_code: "US", category: "technology", source: "QA fixture · Google Trends US", source_url: "https://trends.google.com/trending?geo=US", source_score: 79, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" },
+        { topic: "Japan Anime Trend", country_code: "JP", category: "entertainment", source: "QA fixture · Google Trends JP", source_url: "https://trends.google.com/trending?geo=JP", source_score: 74, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" }
+      ]
+    });
     if (path.endsWith("/trend-approvals")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({
       items: [],
