@@ -29,8 +29,8 @@
       return `<article class="ngi-trend" data-index="${index}">
         <div class="ngi-trend-top"><span class="ngi-country">${esc(trend.country_code || "GLOBAL")}</span><span class="ngi-source">${esc(trend.source || "Unknown source")}</span></div>
         <h3>${esc(trend.topic || "Untitled trend")}</h3>
-        <p>${esc(trend.category || "Uncategorised")} · ${esc(trend.language || "—")}</p>
-        <div class="ngi-signal"><strong>${number(trend.reach_estimate)}</strong><span>reach signal</span><b class="ngi-${direction}">${pct(trend.velocity_pct)}</b></div>
+        <p>${esc(trend.category || "카테고리 미분류")} · ${esc(trend.source_status || "출처 상태 미확인")}${trend.stale ? " · 이전 관측" : ""}</p>
+        <div class="ngi-signal"><strong>${number(trend.source_score)}</strong><span>${esc(trend.source_score_label || "source score")} · rank ${number(trend.source_rank)}</span><b class="ngi-${direction}">${pct(trend.velocity_pct)}</b></div>
         <div class="ngi-card-actions"><button type="button" data-select="${index}">검토 요청</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
       </article>`;
     }).join("");
