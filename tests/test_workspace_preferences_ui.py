@@ -198,8 +198,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("].map(x=>'<div class=\"statline\"><span>'+x[0]+'</span><b>'+fmt(x[1])+'</b></div>')", self.html)
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
-    def test_legacy_theme_picker_is_not_visible_in_workspace_settings(self):
-        self.assertIn(".visual-theme-setting,:root[data-layout] .appearance-customization{display:none!important}", self.html)
+    def test_legacy_custom_color_controls_are_hidden_but_brand_theme_picker_remains_visible(self):
+        self.assertIn(":root[data-layout] .appearance-customization{display:none!important}", self.html)
+        self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('data-visual-theme="' + theme + '"', self.html)
 
 
 if __name__ == "__main__":
