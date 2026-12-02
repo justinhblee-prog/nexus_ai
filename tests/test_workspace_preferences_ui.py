@@ -224,6 +224,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("dashboard_widgets jsonb", (ROOT / "supabase/migrations/20261202093000_nexus_dashboard_widget_preferences.sql").read_text(encoding="utf-8"))
 
 
+    def test_dashboard_widget_order_is_preserved_when_preferences_reload(self):
+        self.assertIn("const normalizeDashboardWidgets=value=>", self.html)
+        self.assertIn("value[theme].filter(id=>allowed.has(id)&&!seen.has(id)&&seen.add(id))", self.html)
+        self.assertIn("current.includes(widgetId)?current:[...current,widgetId]", self.html)
+
     def test_dashboard_widget_preferences_can_restore_current_theme_defaults(self):
         self.assertIn('id="reset-theme-widgets"', self.html)
         self.assertIn("function renderDashboardWidgetControls()", self.html)
