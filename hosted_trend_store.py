@@ -131,6 +131,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         sources = sorted({str(item.get("source_name")) for item in market_items if item.get("source_name")})
         market_summary[region] = {
             "signal_count": len(market_items),
+            "fresh_signal_count": sum(item.get("source_status") == "success" for item in market_items),
             "source_count": len(sources),
             "sources": sources,
             "growth_signal_count": sum(item.get("growth_pct") is not None for item in market_items),
