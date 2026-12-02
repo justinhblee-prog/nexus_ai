@@ -20,7 +20,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("await persistWorkspaceSettings()", self.html)
 
     def test_switching_navigation_views_resets_the_page_to_top(self):
-        self.assertIn("window.scrollTo(0,0)", self.html)
+        self.assertIn("window.scrollTo({top:0,left:0,behavior:'instant'})", self.html)
+        self.assertIn("document.scrollingElement.scrollTop=0", self.html)
+        self.assertIn("document.querySelectorAll('.view, .main, [data-scroll-container]')", self.html)
         self.assertIn("function go(name)", self.html)
 
     def test_layout_presets_select_named_themes_and_keep_distinct_shells(self):
