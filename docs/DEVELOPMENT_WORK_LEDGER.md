@@ -1,3 +1,15 @@
+## NEXUS-FINAL-APP-ACCEPTANCE-20261202 — latest integrated app/test head
+
+- **Status: APPLICATION + ISOLATED CI VERIFIED; operational acceptance remains owner/device/provider gated.**
+- Canonical PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, exact application/test HEAD `5b3fffae629fee7e5633dac985a4909c89a8c9db`; Draft/Open/Unmerged/mergeable.
+- Exact-head workflows all SUCCESS: NEXUS UI/runtime [46826883683](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883683), Shorts runtime [46826883651](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883651), isolated Supabase [46826883624](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883624), Graphify Windows [46826883622](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883622). Python suite: 894 passed, 2 skipped. UI browser and screenshot artifacts uploaded; render integration and Windows encrypted backup/isolated restore passed.
+- Additional correctness fixes verified: 46-market observation SQL/collector parity; discovery provenance is shown in Studio and persisted with the job; source URL and region validation fail closed; A/B/C/D share the approved Editorial Dark content hierarchy and mobile displays all 8 navigation destinations plus Operations worker state.
+- Live Supabase audit remains 27/48 applied/present, 21 pending. Live migrations, worker activation, ACL/Auth/credential changes, and provider uploads were not performed.
+- Vercel Preview is still blocked by Free daily deployment quota. No workaround via paid upgrade or Production deploy.
+- External gates remain: owner-approved migration window + backup/rollback; real trend ingestion; hosted two-user RLS; user's Windows/Ollama artifact acceptance; explicitly authorized private YouTube E2E; TikTok app/creator/provider approval; fresh Preview after quota reset. See handover and rollout runbook for full stop/rollback conditions.
+
+---
+
 ## NEXUS-OPS-ACCEPTANCE-20261202 — latest exact-head CI reconciliation
 
 - **Status: CODE/CI VERIFIED; operational acceptance still gated by owner-controlled rollout, device, and provider checks.**
