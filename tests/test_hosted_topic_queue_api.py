@@ -71,7 +71,7 @@ class HostedTopicQueueApiTests(unittest.TestCase):
         self.assertEqual(result, {"items": [{"topic_id": TOPIC_ID, "topic": "AI"}], "storage": "server"})
         self.assertEqual(client.select.call_args_list[0].args[0], "workspace_members")
         client.select.assert_called_with("shorts_topic_queue", {
-            "select": "topic_id,topic,source,region,source_name,source_url,created_at",
+            "select": "topic_id,topic,source,region,category,source_name,source_url,created_at",
             "workspace_id": f"eq.{WORKSPACE_ID}",
             "user_id": f"eq.{USER_ID}",
             "order": "created_at.desc,topic_id.desc",
@@ -99,6 +99,7 @@ class HostedTopicQueueApiTests(unittest.TestCase):
             "topic": "AI workflow",
             "source": "trend_radar",
             "region": "KR",
+            "category": "",
             "source_name": "Google News",
             "source_url": "https://example.test/story",
         })
