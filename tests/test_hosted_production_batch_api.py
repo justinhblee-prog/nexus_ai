@@ -264,6 +264,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
                 "topic": "Previously published topic",
                 "script": "A previous workspace script with distinct content " * 5,
             }],
+            [],
         ]
         generated = [
             {"topic": f"Original generated angle {index}", "title": f"Unique title {index}", "script": "S" * 220}
@@ -350,6 +351,82 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 503)
+
+
+    def test_auto_batch_accepts_large_volume_and_enqueues_resumable_chunks(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}], [], self.channel_rows(), [],
+            [], [], [],
+        ]
+        generated_counts = []
+        def generate(*, trend_seeds, exclude_topics, exclude_scripts, count, language):
+            generated_counts.append(count)
+            offset = sum(generated_counts[:-1])
+            return [
+                {"topic": f"Large request topic {offset + index}", "title": f"Large title {offset + index}", "script": "S" * 220}
+                for index in range(count)
+            ]
+        def enqueue(workspace_id, batch_req, request):
+            return {"batch": {
+                "batch_id": f"batch-{len(enqueued) + 1}",
+                "job_count": len(batch_req.jobs),
+                "variant_count": batch_req.total_target,
+                "status": "queued_for_render",
+                "idempotent_replay": False,
+            }, "plan": {}, "execution_status": "queued_for_render", "publishing_status": "requires_human_approval"}
+        enqueued = []
+        def record_enqueue(workspace_id, batch_req, request):
+            enqueued.append(batch_req)
+            return enqueue(workspace_id, batch_req, request)
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \\
+             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}), \\
+             patch("local_ollama.generate_short_content_batch", side_effect=generate), \\
+             patch.object(self.api, "hosted_create_production_batch", side_effect=record_enqueue):
+            req = self.api.HostedProductionAutoBatchReq(
+                idempotency_key="auto-large-volume-request",
+                platform_ids=["youtube", "tiktok"],
+                total_target=300,
+            )
+            result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
+
+        self.assertEqual(result["batch"]["chunk_count"], 3)
+        self.assertEqual(result["batch"]["variant_count"], 300)
+        self.assertEqual(result["batch"]["job_count"], 212)
+        self.assertEqual(sum(generated_counts), 212)
+        self.assertTrue(all(1 <= count <= 100 for count in generated_counts))
+        self.assertEqual([len(item.jobs) for item in enqueued], generated_counts)
+        self.assertEqual(len({item.idempotency_key for item in enqueued}), 3)
+        self.assertEqual(sum(item.total_target for item in enqueued), 300)
+        self.assertEqual(result["publishing_status"], "requires_human_approval")
+
+    def test_auto_batch_total_target_has_no_arbitrary_200_output_ceiling(self):
+        req = self.api.HostedProductionAutoBatchReq(
+            idempotency_key="auto-batch-unbounded",
+            platform_ids=["youtube", "tiktok"],
+            total_target=5000,
+        )
+        self.assertEqual(req.total_target, 5000)
+
+    def test_production_request_progress_is_workspace_and_user_scoped(self):
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], [
+            {"batch_id": "a", "job_ids": ["1", "2"], "job_count": 2, "variant_count": 3, "status": "queued_for_render"},
+            {"batch_id": "b", "job_ids": ["3"], "job_count": 1, "variant_count": 2, "status": "rendering"},
+        ]]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_get_production_batch_request(
+                WORKSPACE_ID, "progress-request-key", self.request()
+            )
+        self.assertEqual(result["progress"]["chunks_total"], 2)
+        self.assertEqual(result["progress"]["jobs_total"], 3)
+        self.assertEqual(result["progress"]["variants_total"], 5)
+        self.assertEqual(result["status"], "rendering")
+        query = client.select.call_args.args[1]
+        self.assertEqual(query["workspace_id"], f"eq.{WORKSPACE_ID}")
+        self.assertEqual(query["created_by"], f"eq.{USER_ID}")
+        self.assertIn("like.nexus:", query["idempotency_key"])
 
     def test_rejects_batch_with_incomplete_platform_allocations(self):
         client = Mock()
