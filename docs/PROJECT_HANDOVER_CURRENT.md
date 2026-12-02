@@ -7,7 +7,7 @@
   
 ### Live Supabase — read-only state
 - Project `ai_studio` (`lmdhgqfqvfyymfrovaty`) is ACTIVE_HEALTHY, PostgreSQL 17.11, Free plan.
-- Live migration ledger: **27 applied / 47 repository migrations; 20 pending**. Pending migrations cover OAuth PKCE cleanup; scheduled upload schema/worker; upload recovery and daily cap; platform variants and production batches; TikTok inbox budgets/consent/status/history; job retry/idempotency/revision; Studio settings; trend observations; atomic Studio job creation.
+- Live migration ledger: **27 applied / 48 repository migrations; 21 pending**. Pending migrations cover OAuth PKCE cleanup; scheduled upload schema/worker; upload recovery and daily cap; platform variants and production batches; TikTok inbox budgets/consent/status/history; job retry/idempotency/revision; Studio settings; trend observations; atomic Studio job creation.
 - Live row counts: `public_trend_signals=0`, `public_trend_scans=0`; one YouTube connection, one destination channel, one Shorts job, four analytics snapshots. `public_trend_signal_observations`, `shorts_job_studio_settings`, and Studio settings RPC are absent. No live schema/data change was made.
 - Security findings: leaked-password protection disabled; two SECURITY DEFINER functions are executable by authenticated users but not anon. Read-only ACL query confirmed `anon=false`, `authenticated=true`; source review confirmed empty search_path and caller-specific `auth.uid()` checks. No ACL/Auth setting change was made.
 - Trend worker remains disabled by default. Code/CI success does not establish live ingestion or persistence.
