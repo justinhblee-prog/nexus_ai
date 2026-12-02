@@ -1359,13 +1359,14 @@ def hosted_approval_policy_get(workspace_id: str, request: Request):
         "trend_approval_mode": "required",
         "production_approval_mode": "required",
         "publishing_approval_mode": "required",
+        "prevent_self_approval": True,
         "allow_auto_publish": False,
         "youtube_privacy_status": "private",
     }
     try:
         role = _require_workspace_member(client, workspace_id, user_id)
         rows = client.select("workspace_approval_policies", {
-            "select": "trend_approval_mode,production_approval_mode,publishing_approval_mode,allow_auto_publish,youtube_privacy_status,updated_at,updated_by",
+            "select": "trend_approval_mode,production_approval_mode,publishing_approval_mode,prevent_self_approval,allow_auto_publish,youtube_privacy_status,updated_at,updated_by",
             "workspace_id": f"eq.{workspace_id}", "limit": "1",
         }) or []
         delegations = client.select("workspace_approval_delegations", {
