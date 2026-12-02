@@ -43,9 +43,8 @@ class GlobalIntelligenceFrontendContractTests(unittest.TestCase):
     def test_four_brand_themes_round_trip_through_preferences_api(self):
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
             self.assertIn('data-visual-theme="' + theme + '"', self.workspace)
-        self.assertIn('pattern="^(spotify|pinterest|runwayml|apple|black|charcoal|navy|light)$"', self.api)
-        self.assertIn("WORKSPACE_THEME_DB_VALUES", self.api)
-        self.assertIn("WORKSPACE_THEME_ACCENTS", self.api)
+        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.workspace)
+        self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
     def test_missing_metrics_and_unsafe_urls_are_not_fabricated_or_linked(self):
         self.assertIn('value === null || value === undefined || value === "" ? "—"', self.javascript)
         self.assertIn('["https:", "http:"]', self.javascript)
