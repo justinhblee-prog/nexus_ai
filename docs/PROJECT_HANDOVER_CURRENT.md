@@ -1,3 +1,15 @@
+## Latest parallel engineering update — 2026-12-02
+
+- Application/test HEAD: `888d633e86150ebecac877fb41c197e9d99334d8` (PR #33, Draft/Open/Unmerged).
+- Frontend theme switching preserves a user-defined accent instead of overwriting it with the next theme default.
+- Trend worker no longer truncates a successful scan at 500 signals before stale-row cleanup; scan metadata is recursively redacted before Supabase persistence.
+- Shared trend reader paginates all signals and observation history in 1,000-row pages; dashboard aggregates and historical timelines are no longer limited to the first 500/2,000 records.
+- Regression coverage for 620-signal persistence, credential redaction, 1,001-row signal/history pagination and custom accent retention passed.
+- Exact application-head CI all SUCCESS: [UI/runtime](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550625), [Shorts runtime — 917 passed, 2 optional skips](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550513), [Graphify](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550560), [isolated Supabase](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46867550670).
+- This does not constitute live production acceptance. Live Supabase remains untouched; trend workers remain disabled; no external TTS, OAuth changes, provider upload, paid deployment, merge, main write or force-push occurred.
+
+---
+
 ## Authoritative update — 2026-12-02 — PR #33 exact application/test head verified
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202` → `integration/nexus-parallel-stack-reconcile-20261202`.
