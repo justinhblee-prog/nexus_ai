@@ -111,8 +111,13 @@ try {
     throw new Error("Voice preview audio was not attached to the audio player");
   }
 
+  const createResponse = page.waitForResponse(response =>
+    response.url().includes("/api/hosted/workspaces/") &&
+    new URL(response.url()).pathname.endsWith("/jobs") &&
+    response.request().method() === "POST"
+  );
   await page.locator('#create-form button[type="submit"]').click();
-  await page.waitForFunction(() => window.__nexusCreateCaptured === true, { timeout: 1000 }).catch(() => {});
+  await createResponse;
   if (!createJobBody?.studio_settings?.trend_context ||
       createJobBody.studio_settings.trend_context.region !== "KR" ||
       createJobBody.studio_settings.trend_context.source_name !== "Google Trends KR" ||
