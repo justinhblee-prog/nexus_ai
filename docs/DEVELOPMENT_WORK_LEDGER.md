@@ -1241,3 +1241,9 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Code commit: `8e243588f3b53cde0296f7adc79dbea658b126e9`; test commit: `ac407d6f22e387f10b81da772f5a3594f758b7af`.
 - Prior exact code/test head `4d21d21e520a7afc00382eacedc10fe1e24a1fd8` passed 880 tests (2 optional skips), Playwright desktop/mobile interaction smoke, browser JS syntax, safe 30-output dry run, and Windows encrypted backup/restore. MP4 runtime and latest-head CI were still running at that point. This new on-demand dedupe fix requires a fresh exact-head CI run.
 - Current overall status remains **IMPLEMENTED_UNVERIFIED** pending latest-head NEXUS UI/runtime, Shorts runtime, and isolated Supabase workflows. Live Supabase remains read-only and unmodified.
+
+### On-demand dedupe test-fixture correction
+
+- The first CI attempt for the new on-demand cross-source dedupe regression failed during test-module import because a PowerShell/GitHub Contents API escaping layer doubled Python line-continuation backslashes. The failure was isolated to test syntax; the implementation change itself compiled.
+- Rewrote both on-demand snapshot test context managers as nested `with` blocks and restored the original snapshot/caching assertions. Confirmed the corrected source at commit `c5f915200378d7d8d84d83932707b746b0361a34` contains no malformed line continuations in the new test.
+- This is a test-only correction. New exact-head CI is required before marking the on-demand source-local dedupe fix verified.
