@@ -435,7 +435,20 @@ try {
       throw new Error("Navigation position did not apply: " + layout);
     }
     desktopThemeSnapshots.set(layout, visualProfile);
-    await page.screenshot({ path: "artifacts/nexus-menu-" + layout + "-desktop.png", fullPage: true });
+    const dashboardContent = await page.evaluate(() => ({
+      activeView: document.querySelector(".view.active")?.id,
+      dashboardTitle: document.querySelector("#view-dashboard .view-head h2")?.textContent?.trim(),
+      countryCards: document.querySelectorAll("#view-dashboard .market-country").length,
+      trendCards: document.querySelectorAll("#view-dashboard #trends .trend").length,
+      dashboardCards: document.querySelectorAll("#view-dashboard .card").length
+    }));
+    if (dashboardContent.activeView !== "view-dashboard" ||
+        !dashboardContent.dashboardTitle || dashboardContent.dashboardCards < 4) {
+      throw new Error("The " + layout + " design system did not render the complete dashboard content: " + JSON.stringify(dashboardContent));
+    }
+    await page.screenshot({ path: "artifacts/nexus-dashboard-theme-" + layout + "-desktop.png", fullPage: true });
+    await page.locator('[data-view="settings"]').click();
+    await page.screenshot({ path: "artifacts/nexus-settings-theme-" + layout + "-desktop.png", fullPage: true });
   }
   const snapshots = [...desktopThemeSnapshots.values()];
   if (new Set(snapshots.map(value => value.theme)).size !== 4 ||
