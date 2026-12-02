@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - feat/nexus-frontend-theme-layout-20261203
+      - feat/nexus-global-command-center-20261203
   push:
     branches:
       - feat/nexus-global-command-center-20261203
@@ -30,6 +31,7 @@ jobs:
       - name: Install project dependencies
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
       - name: Run unit tests
+        run: python -m compileall -q api_server.py hosted_intelligence.py
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
   frontend-syntax:
@@ -56,3 +58,4 @@ jobs:
           PY
           node --check /tmp/index.html.js
           node --check /tmp/workspace.html.js
+          node --check frontend/global-intelligence.js
