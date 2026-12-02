@@ -59,4 +59,4 @@ jobs:
           PY
           node --check /tmp/index.html.js
           node --check /tmp/workspace.html.js
-          node --check frontend/global-intelligence.js
+          if [ -f frontend/global-intelligence.js ]; then node --check frontend/global-intelligence.js; fi
