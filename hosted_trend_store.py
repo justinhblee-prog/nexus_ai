@@ -77,14 +77,15 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
 
     source_summary = scan.get("source_summary") if isinstance(scan.get("source_summary"), dict) else {}
     current_scan_at = _parse_timestamp(scan.get("completed_at"))
-    observations = []
-    if all_items:
-        observations = client.select("public_trend_signal_observations", {
-            "select": "region,topic,source_name,source_score,source_score_label,source_rank,observed_at",
-            "period_type": f"eq.{period_type}",
-            "order": "observed_at.desc",
-            "limit": "2000",
-        }) or []
+    # History is independent of the current ranking inventory. A successful
+    # scan may legitimately return zero current signals while prior observations
+    # remain useful for timelines and must not disappear from the dashboard.
+    observations = client.select("public_trend_signal_observations", {
+        "select": "region,topic,source_name,source_score,source_score_label,source_rank,observed_at",
+        "period_type": f"eq.{period_type}",
+        "order": "observed_at.desc",
+        "limit": "2000",
+    }) or []
 
     # Aggregate only persisted observations into a real cross-market time series.
     # This is an observation-volume series, not a synthetic popularity score.
