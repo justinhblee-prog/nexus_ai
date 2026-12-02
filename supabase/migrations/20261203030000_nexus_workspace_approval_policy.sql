@@ -3,9 +3,9 @@
 CREATE TABLE IF NOT EXISTS public.workspace_approval_policies (
   workspace_id text PRIMARY KEY REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
   trend_approval_mode text NOT NULL DEFAULT 'required'
-    CHECK (trend_approval_mode IN ('required','delegated','conditional_auto')),
+    CHECK (trend_approval_mode IN ('required','delegated')),
   production_approval_mode text NOT NULL DEFAULT 'required'
-    CHECK (production_approval_mode IN ('required','delegated','preapproved_auto')),
+    CHECK (production_approval_mode IN ('required','delegated')),
   publishing_approval_mode text NOT NULL DEFAULT 'required'
     CHECK (publishing_approval_mode IN ('required','delegated')),
   allow_auto_publish boolean NOT NULL DEFAULT false CHECK (allow_auto_publish = false),
