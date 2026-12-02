@@ -28,6 +28,8 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(result["scan"]["status"], "success")
         self.assertEqual(result["scan"]["successful_sources"], len(trend_radar.RSS_FEEDS) + 1)
         self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
+        self.assertEqual(result["market_summary"]["KR"]["fresh_signal_count"], 2)
+        self.assertEqual(result["market_summary"]["US"]["fresh_signal_count"], 2)
         self.assertEqual(result["market_summary"]["US"]["source_count"], 2)
         hn_item = next(item for item in result["items"] if item["source_name"] == "Hacker News")
         self.assertEqual(hn_item["region"], "GLOBAL")
