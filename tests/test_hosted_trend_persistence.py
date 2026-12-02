@@ -192,6 +192,16 @@ class SharedTrendStoreTests(unittest.TestCase):
 
 
 class SharedTrendPersistenceTests(unittest.TestCase):
+    def test_free_collector_workflow_is_scheduled_and_secret_guarded(self):
+        workflow = Path(".github/workflows/nexus-public-trend-collector.yml").read_text(encoding="utf-8")
+        self.assertIn('cron: "17 */6 * * *"', workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("NEXUS_SUPABASE_URL", workflow)
+        self.assertIn("NEXUS_SUPABASE_SECRET_KEY", workflow)
+        self.assertIn("NEXUS_SUPABASE_SERVICE_ROLE_KEY", workflow)
+        self.assertIn("from hosted_trend_worker import run_once", workflow)
+        self.assertIn("No Supabase writes were made", workflow)
+
     def test_observation_migration_region_constraint_matches_all_collector_markets(self):
         migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
         constraint = migration.split("region text NOT NULL CHECK (region IN (", 1)[1].split("))", 1)[0]
