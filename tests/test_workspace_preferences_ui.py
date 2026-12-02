@@ -108,7 +108,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("themeAccentMap", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
         self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent)", self.html)
-        self.assertIn("settings={...settings,theme:'spotify',accent:'#1ed760'", self.html)
+        self.assertIn("const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
 
     def test_workspace_refresh_ignores_out_of_order_responses(self):
         self.assertIn("loadRequestId=0", self.html)
