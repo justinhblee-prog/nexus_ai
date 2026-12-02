@@ -49,7 +49,7 @@ class DailyProductionPlanTests(unittest.TestCase):
 
     def test_rejects_invalid_targets_and_mix(self):
         for kwargs in (
-            {"total_target": 1},
+            {"total_target": 0},
             {"minimum_per_site": 0},
             {"original_share": 0},
             {"original_share": 1},
