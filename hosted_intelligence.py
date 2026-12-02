@@ -53,6 +53,10 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "source": _text(row.get("source") or row.get("source_name"), 80),
         "source_url": source_url,
         "reach_estimate": _number(next((row[key] for key in ("reach_estimate", "views", "volume") if row.get(key) is not None), None)),
+        "source_score": _number(row.get("source_score")),
+        "source_score_label": _text(row.get("source_score_label"), 48),
+        "source_rank": _number(row.get("source_rank") or row.get("rank_no")),
+        "stale": bool(row.get("stale", False)),
         "velocity_pct": velocity,
         "observed_at": _text(row.get("observed_at") or row.get("created_at"), 40),
     }
