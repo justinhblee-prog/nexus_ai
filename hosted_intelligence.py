@@ -1,0 +1,80 @@
+"""Pure domain logic for source-backed global trend intelligence.
+
+No synthetic metrics are generated here. Missing or invalid source metrics remain None.
+The API layer can call build_intelligence_snapshot() after applying workspace authorization.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from datetime import datetime, timezone
+from math import isfinite
+from typing import Any, Iterable
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if isfinite(result) and result >= 0 else None
+
+
+def _text(value: Any, limit: int = 240) -> str:
+    return str(value or "").strip()[:limit]
+
+
+def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
+    """Normalize a provider row while retaining only safe, displayable fields."""
+    if not isinstance(row, dict):
+        return None
+    topic = _text(row.get("topic") or row.get("title"))
+    if not topic:
+        return None
+    source_url = _text(row.get("source_url") or row.get("url"), 2048)
+    if source_url:
+        from urllib.parse import urlparse
+        parsed = urlparse(source_url)
+        if parsed.scheme not in {"https", "http"} or not parsed.netloc:
+            source_url = ""
+    velocity = row.get("velocity_pct")
+    try:
+        velocity = float(velocity) if velocity is not None else None
+        if velocity is not None and not isfinite(velocity):
+            velocity = None
+    except (TypeError, ValueError):
+        velocity = None
+    return {
+        "topic": topic,
+        "country_code": _text(row.get("country_code") or row.get("region"), 8).upper(),
+        "category": _text(row.get("category"), 80),
+        "language": _text(row.get("language"), 16),
+        "source": _text(row.get("source") or row.get("source_name"), 80),
+        "source_url": source_url,
+        "reach_estimate": _number(next((row[key] for key in ("reach_estimate", "views", "volume") if row.get(key) is not None), None)),
+        "source_score": _number(row.get("source_score")),
+        "source_score_label": _text(row.get("source_score_label"), 48),
+        "source_rank": _number(row.get("source_rank") or row.get("rank_no")),
+        "stale": bool(row.get("stale", False)),
+        "velocity_pct": velocity,
+        "observed_at": _text(row.get("observed_at") or row.get("created_at"), 40),
+    }
+
+
+def build_intelligence_snapshot(rows: Iterable[dict[str, Any]], *, limit: int = 100) -> dict[str, Any]:
+    """Return normalized trends and aggregate counts without inventing measurements."""
+    safe_limit = max(1, min(int(limit), 500))
+    trends = [item for row in rows if (item := normalize_trend(row)) is not None][:safe_limit]
+    country_counts = Counter(item["country_code"] or "GLOBAL" for item in trends)
+    region_counts = [
+        {"country_code": country, "trend_count": count}
+        for country, count in sorted(country_counts.items(), key=lambda pair: (-pair[1], pair[0]))
+    ]
+    observed = [item["observed_at"] for item in trends if item["observed_at"]]
+    return {
+        "as_of": max(observed) if observed else datetime.now(timezone.utc).isoformat(),
+        "total": len(trends),
+        "regions": region_counts,
+        "trends": trends,
+    }
