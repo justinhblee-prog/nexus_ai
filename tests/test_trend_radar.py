@@ -256,7 +256,10 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(scan["item_count"], 0)
         self.assertEqual(scan["successful_sources"], len(trend_radar.RSS_FEEDS) + 1)
         self.assertEqual(scan["failed_sources"], 0)
-        self.assertEqual(health["Google News DE"], ("success", 0, 0))
+        de_health = next(row for row in health if row["source_name"] == "Google News DE")
+        self.assertEqual(de_health["last_status"], "success")
+        self.assertEqual(de_health["item_count"], 0)
+        self.assertEqual(de_health["consecutive_failures"], 0)
 
     def test_empty_failed_scan_keeps_last_good_data_and_marks_it_stale(self):
         with tempfile.TemporaryDirectory() as directory:
