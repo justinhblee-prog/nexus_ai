@@ -458,7 +458,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
     # Cycle curated seed categories with a unique ordinal so requests are not capped by seed count.
     for index in range(1, original_count + 1):
         seed = f"{TOPIC_SEEDS[(index - 1) % len(TOPIC_SEEDS)]} (기획 번호 {index})"
-        item_id = f"original-{index:06d}"
+        item_id = f"original-{index:02d}"
         if any(item.get("id") == item_id and item.get("ok") for item in records):
             continue
         generation_started = time.perf_counter()
@@ -487,7 +487,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
 
     # Generate the requested number of genuinely rewritten variants, distributed across destinations.
     for index in range(variant_count):
-        item_id = f"variant-{index + 1:06d}"
+        item_id = f"variant-{index + 1:02d}"
         if any(item.get("id") == item_id and item.get("ok") for item in records):
             continue
         parent = masters[index % len(masters)] if masters else None
