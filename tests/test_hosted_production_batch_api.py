@@ -353,6 +353,40 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 503)
 
 
+
+    def test_batch_parent_chunk_metadata_is_validated_and_persisted_in_plan(self):
+        req = self.build_request(
+            parent_request_id="a" * 24,
+            parent_chunk_index=2,
+            parent_chunk_count=4,
+            parent_total_target=120,
+        )
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
+        client.rpc.return_value = {
+            "batch_id": "99999999-9999-4999-8999-999999999999",
+            "job_ids": ["1"] * 21, "job_count": 21, "variant_count": 30,
+            "status": "queued_for_render", "idempotent_replay": False,
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            self.api.hosted_create_production_batch(WORKSPACE_ID, req, self.request())
+        plan = client.rpc.call_args.args[1]["p_plan"]
+        self.assertEqual(plan["parent_request"], {
+            "request_id": "a" * 24, "chunk_index": 2, "chunk_count": 4, "total_target": 120,
+        })
+
+    def test_batch_parent_chunk_metadata_rejects_incomplete_values(self):
+        req = self.build_request(parent_request_id="a" * 24)
+        client = Mock()
+        client.select.return_value = [{"role": "owner"}]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_production_batch(WORKSPACE_ID, req, self.request())
+        self.assertEqual(raised.exception.status_code, 422)
+        client.rpc.assert_not_called()
+
     def test_auto_batch_accepts_large_volume_and_enqueues_resumable_chunks(self):
         client = Mock()
         client.select.side_effect = [
@@ -412,16 +446,19 @@ class HostedProductionBatchApiTests(unittest.TestCase):
     def test_production_request_progress_is_workspace_and_user_scoped(self):
         client = Mock()
         client.select.side_effect = [[{"role": "owner"}], [
-            {"batch_id": "a", "job_ids": ["1", "2"], "job_count": 2, "variant_count": 3, "status": "queued_for_render"},
-            {"batch_id": "b", "job_ids": ["3"], "job_count": 1, "variant_count": 2, "status": "rendering"},
+            {"batch_id": "a", "job_ids": ["1", "2"], "job_count": 2, "variant_count": 3, "status": "queued_for_render", "plan": {"parent_request": {"request_id": "f" * 24, "chunk_count": 4, "total_target": 12}}},
+            {"batch_id": "b", "job_ids": ["3"], "job_count": 1, "variant_count": 2, "status": "rendering", "plan": {"parent_request": {"request_id": "f" * 24, "chunk_count": 4, "total_target": 12}}},
         ]]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_get_production_batch_request(
                 WORKSPACE_ID, "progress-request-key", self.request()
             )
         self.assertEqual(result["progress"]["chunks_total"], 2)
+        self.assertEqual(result["progress"]["chunks_expected"], 4)
+        self.assertEqual(result["progress"]["chunks_pending"], 2)
         self.assertEqual(result["progress"]["jobs_total"], 3)
         self.assertEqual(result["progress"]["variants_total"], 5)
+        self.assertEqual(result["progress"]["variants_expected"], 12)
         self.assertEqual(result["status"], "rendering")
         query = client.select.call_args.args[1]
         self.assertEqual(query["workspace_id"], f"eq.{WORKSPACE_ID}")
