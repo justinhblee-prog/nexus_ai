@@ -116,6 +116,15 @@ class HostedProductionPlanApiTests(unittest.TestCase):
         client.insert.assert_not_called()
         client.update.assert_not_called()
 
+    def test_plan_schema_has_no_arbitrary_total_or_platform_minimum_ceiling(self):
+        req = self.api.HostedProductionPlanReq(
+            platform_ids=["youtube", "tiktok"],
+            total_target=5000,
+            minimum_per_platform=1000,
+        )
+        self.assertEqual(req.total_target, 5000)
+        self.assertEqual(req.minimum_per_platform, 1000)
+
     def test_rejects_duplicate_platform_ids(self):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
