@@ -42,7 +42,7 @@ test -n "$workspace_a"
 test -n "$workspace_b"
 
 # A separate workspace admin must review the creator's job; self-approval is forbidden.
-${psql_base[@]} --command "
+"${psql_base[@]}" --command "
   INSERT INTO public.workspace_members (workspace_id, user_id, role)
   VALUES ('$workspace_a', '$user_c', 'admin');
 "
