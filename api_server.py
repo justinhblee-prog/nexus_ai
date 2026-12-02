@@ -2039,11 +2039,10 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
     try:
         member_role = _require_workspace_member(client, workspace_id, user["user_id"])
         policy_rows = client.select("workspace_approval_policies", {
-            "select": "trend_approval_mode,production_approval_mode",
+            "select": "production_approval_mode",
             "workspace_id": f"eq.{workspace_id}",
             "limit": "1",
         }) or []
-        trend_mode = policy_rows[0].get("trend_approval_mode", "required") if policy_rows else "required"
         production_mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
         trend_context_for_scope = (req.studio_settings or {}).get("trend_context", {})
         production_scope = {
