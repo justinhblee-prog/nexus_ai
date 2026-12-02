@@ -321,6 +321,7 @@ class HostedJobCreateReq(BaseModel):
 
 class HostedVoicePreviewReq(BaseModel):
     text: str = Field(min_length=1, max_length=500)
+    external_tts_consent: bool = False
     voice_profile: str = Field(
         default="ko-KR-SunHiNeural",
         pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural)$",
@@ -1790,10 +1791,14 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
 async def hosted_voice_preview(workspace_id: str, req: HostedVoicePreviewReq, request: Request):
     """Generate a short, tenant-authorized Edge TTS sample without persisting audio."""
     _validate_workspace_id(workspace_id)
+    if req.external_tts_consent is not True:
+        raise HTTPException(status_code=403, detail="External TTS text-transfer consent is required")
     client = _hosted_rest_client(request)
     temp_path = None
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if os.getenv("NEXUS_EXTERNAL_TTS_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+            raise HTTPException(status_code=503, detail="External TTS is disabled by server configuration")
         import edge_tts
 
         with tempfile.NamedTemporaryFile(prefix="nexus-voice-preview-", suffix=".mp3", delete=False) as handle:
