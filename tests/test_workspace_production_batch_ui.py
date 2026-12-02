@@ -46,6 +46,8 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("저장 + 실시간 공개 피드", html)
         self.assertIn("result.fallback_scan?.status", html)
         self.assertIn("보충 ", html)
+        self.assertIn("출처 상태 미확인", html)
+        self.assertIn("t.source_status==='failed'", html)
 
     def test_production_plan_distinguishes_account_connection_from_publishing(self):
         html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
