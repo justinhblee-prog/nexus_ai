@@ -19,6 +19,20 @@ JOB = {
 
 
 class HostedWorkerTests(unittest.TestCase):
+    def setUp(self):
+        self.tts_env_patch = patch.dict(os.environ, {"NEXUS_EXTERNAL_TTS_ENABLED": "true"})
+        self.tts_env_patch.start()
+
+    def tearDown(self):
+        self.tts_env_patch.stop()
+
+    def test_direct_job_processing_fails_before_claim_without_external_tts_opt_in(self):
+        admin = Mock()
+        with patch.dict(os.environ, {"NEXUS_EXTERNAL_TTS_ENABLED": "false"}):
+            with self.assertRaisesRegex(RuntimeError, "external_tts_disabled"):
+                process_one_job(admin, "worker-test", renderer=Mock())
+        admin.claim_next_shorts_job.assert_not_called()
+
     def test_worker_does_not_claim_jobs_when_external_tts_is_disabled(self):
         with patch.dict(os.environ, {
             "NEXUS_HOSTED_WORKER_ENABLED": "true",
