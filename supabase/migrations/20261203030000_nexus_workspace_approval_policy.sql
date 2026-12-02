@@ -332,6 +332,9 @@ CREATE POLICY workspace_trend_approvals_member_insert
   ON public.workspace_trend_approvals FOR INSERT TO authenticated
   WITH CHECK (
     requested_by = auth.uid()
+    AND status = 'pending'
+    AND reviewed_by IS NULL
+    AND reviewed_at IS NULL
     AND private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor','viewer'])
   );
 
