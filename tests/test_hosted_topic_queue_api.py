@@ -103,13 +103,22 @@ class HostedTopicQueueApiTests(unittest.TestCase):
             "source_url": "https://example.test/story",
         })
 
-    def test_add_rejects_non_https_source_before_database_access(self):
-        req = self.api.HostedTopicQueueCreateReq(topic="AI", source_url="http://example.test/story")
-        with patch.object(self.api, "_hosted_rest_client") as make_client:
-            with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_topic_queue_add(WORKSPACE_ID, req, self.request())
-        self.assertEqual(raised.exception.status_code, 422)
-        make_client.assert_not_called()
+    def test_add_rejects_non_https_and_unsafe_sources_before_database_access(self):
+        for source_url in (
+            "http://example.test/story",
+            "javascript:alert(1)",
+            "https://user:secret@example.test/story",
+            "https://example.test:bad/story",
+            "https://example.test\\\\@attacker.test/story",
+            "https://example.test/story with spaces",
+        ):
+            with self.subTest(source_url=source_url):
+                req = self.api.HostedTopicQueueCreateReq(topic="AI", source_url=source_url)
+                with patch.object(self.api, "_hosted_rest_client") as make_client:
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_topic_queue_add(WORKSPACE_ID, req, self.request())
+                self.assertEqual(raised.exception.status_code, 422)
+                make_client.assert_not_called()
 
     def test_add_maps_duplicate_to_conflict(self):
         client = Mock()
