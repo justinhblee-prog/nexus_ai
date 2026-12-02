@@ -2145,6 +2145,8 @@ def hosted_generate_production_batch(
         )
         master_count = plan["original_content_count"]
         chunk_count = (master_count + 99) // 100
+        if plan["daily_target"] - master_count < chunk_count:
+            raise HTTPException(status_code=422, detail="Requested original/adaptation mix cannot provide at least one adapted variant per atomic chunk")
         chunk_sizes = [master_count // chunk_count + (1 if index < master_count % chunk_count else 0) for index in range(chunk_count)]
         minimum_chunk_jobs = max(req.minimum_per_platform, (30 + len(req.platform_ids) - 1) // len(req.platform_ids))
         minimum_chunk_target = max(30, len(req.platform_ids) * req.minimum_per_platform)
