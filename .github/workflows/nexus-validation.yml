@@ -5,6 +5,7 @@ on:
     branches:
       - feat/nexus-frontend-theme-layout-20261203
       - feat/nexus-global-command-center-20261203
+      - feat/nexus-global-intelligence-backend-v2-20261203
   push:
     branches:
       - feat/nexus-global-command-center-20261203
