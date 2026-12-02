@@ -253,8 +253,26 @@ try {
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   // Workspace preferences must persist through the authenticated server API.
-  const fixedThemeVisibility = await page.locator(".visual-theme-setting").isVisible();
-  if (fixedThemeVisibility) throw new Error("Visual theme customization must remain hidden; NEXUS uses one fixed brand theme");
+  const designThemeVisibility = await page.locator(".visual-theme-setting").isVisible();
+  if (!designThemeVisibility) throw new Error("The four NEXUS design systems must be visible in Workspace Settings");
+  const themeExpectations = [
+    ["intelligence", "spotify", "#1ed760"],
+    ["creator", "pinterest", "#e60023"],
+    ["global", "runwayml", "#c9ccd1"],
+    ["operations", "apple", "#0066cc"]
+  ];
+  for (const [layout, theme, accent] of themeExpectations) {
+    await page.locator('[data-layout-choice="' + layout + '"]').click();
+    const applied = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+      background: getComputedStyle(document.body).backgroundColor
+    }));
+    if (applied.theme !== theme || applied.accent.toLowerCase() !== accent) {
+      throw new Error("Layout did not apply its complete design theme: " + JSON.stringify({layout, applied, theme, accent}));
+    }
+  }
+  await page.locator('[data-layout-choice="intelligence"]').click();
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
@@ -272,7 +290,7 @@ try {
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = {
-    theme: "nexus", accent: "#4d8dff", density: "comfortable",
+    theme: "spotify", accent: "#1ed760", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
