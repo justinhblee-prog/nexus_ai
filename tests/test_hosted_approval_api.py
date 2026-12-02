@@ -174,6 +174,34 @@ class HostedApprovalApiTests(unittest.TestCase):
         self.assertEqual(scope["platforms"], ["youtube"])
         self.assertEqual(scope["categories"], ["technology"])
 
+    def test_delegation_revoke_uses_restricted_database_rpc(self):
+        client = Mock()
+        client.rpc.return_value = {"delegation": {"delegation_id": "delegation-1", "revoked_at": "2026-12-03T00:00:00Z"}}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="admin"
+        ):
+            result = self.api.hosted_approval_delegation_revoke(WORKSPACE_ID, APPROVAL_ID, self.request())
+        self.assertTrue(result["revoked"])
+        client.rpc.assert_called_once_with("revoke_workspace_approval_delegation", {"p_delegation_id": str(APPROVAL_ID)})
+
+    def test_delegation_revoke_conflict_is_returned_as_409(self):
+        client = Mock()
+        client.rpc.return_value = {"error": "already_revoked"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="owner"
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_approval_delegation_revoke(WORKSPACE_ID, APPROVAL_ID, self.request())
+        self.assertEqual(raised.exception.status_code, 409)
+
+    def test_workspace_admin_can_load_members_for_delegation(self):
+        client = Mock()
+        client.select.return_value = [{"user_id": DELEGATE_ID, "role": "editor"}]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="admin"
+        ):
+            result = self.api.hosted_workspace_members(WORKSPACE_ID, self.request(method="GET"))
+        self.assertEqual(result["items"][0]["user_id"], DELEGATE_ID)
     def test_approval_events_are_workspace_scoped(self):
         client = Mock()
         client.select.return_value = [{"event_id": "event-1", "decision": "approved"}]
