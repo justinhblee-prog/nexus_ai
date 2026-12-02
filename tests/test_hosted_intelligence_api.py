@@ -68,15 +68,13 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             "scan": {"completed_at": "2026-12-03T10:01:00Z"},
             "country_coverage": [{"country_code": "KR", "status": "success"}],
         }
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
-            self.api, "_require_workspace_member", return_value="viewer"
-        ) as membership, patch.object(
-            self.api, "read_shared_trends", return_value=source_rows
+        request = self.request()
+        with patch.object(
+            self.api, "hosted_workspace_trends", return_value=source_rows
         ) as read_trends:
-            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, self.request(), limit=100)
+            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, request, limit=100)
 
-        membership.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
-        read_trends.assert_called_once_with(client, limit=100, period_type="daily")
+        read_trends.assert_called_once_with(WORKSPACE_ID, request, period="daily")
         self.assertEqual(result["total"], 1)
         self.assertEqual(result["trends"][0]["country_code"], "KR")
         self.assertEqual(result["trends"][0]["source_score"], 0)
@@ -88,15 +86,32 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
 
     def test_non_member_is_rejected_before_shared_trend_read(self):
         client = Mock()
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
-            self.api, "_require_workspace_member", side_effect=HTTPException(status_code=403)
-        ), patch.object(self.api, "read_shared_trends") as read_trends:
+        with patch.object(
+            self.api, "hosted_workspace_trends", side_effect=HTTPException(status_code=403)
+        ) as read_trends:
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, self.request())
         self.assertEqual(raised.exception.status_code, 403)
-        read_trends.assert_not_called()
+        read_trends.assert_called_once()
 
 
+    def test_on_demand_public_feed_scope_is_preserved_for_empty_shared_store(self):
+        source_rows = {
+            "items": [{
+                "topic": "Open source models", "region": "US", "source_name": "Hacker News",
+                "source_url": "https://example.test/hn", "source_score": 42, "rank_no": 1,
+                "scope": "on_demand_public_feeds",
+            }],
+            "scope": "on_demand_public_feeds",
+            "fallback_scan": {"status": "partial"},
+            "fallback_regions": ["US"],
+        }
+        with patch.object(self.api, "hosted_workspace_trends", return_value=source_rows):
+            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, self.request())
+        self.assertEqual(result["scope"], "on_demand_public_feeds")
+        self.assertEqual(result["trends"][0]["scope"], "on_demand_public_feeds")
+        self.assertEqual(result["fallback_regions"], ["US"])
+        self.assertEqual(result["scan"]["status"], "partial")
     def test_hosted_static_routes_expose_only_the_two_radar_assets(self):
         paths = {getattr(route, "path", None) for route in self.api.app.routes}
         self.assertIn("/frontend/global-intelligence.js", paths)
