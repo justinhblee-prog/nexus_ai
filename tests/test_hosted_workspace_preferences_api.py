@@ -55,10 +55,11 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             },
         })
 
-    def payload(self):
+    def payload(self, dashboard_widgets=None):
         return self.api.HostedWorkspacePreferencesReq(
             layout="global", theme="charcoal", accent="#9b87f5",
             card="glass", density="compact", font="system", chart="compact",
+            dashboard_widgets=dashboard_widgets or {},
         )
 
     def test_get_returns_safe_defaults_when_no_saved_row_exists(self):
@@ -70,7 +71,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         self.assertFalse(result["configured"])
         self.assertEqual(result["settings"]["layout"], "intelligence")
         client.select.assert_called_with("workspace_preferences", {
-            "select": "layout,theme,accent,card,density,font,chart,updated_at",
+            "select": "layout,theme,accent,card,density,font,chart,dashboard_widgets,updated_at",
             "workspace_id": f"eq.{WORKSPACE_ID}",
             "user_id": f"eq.{USER_ID}",
             "limit": "1",
@@ -108,6 +109,41 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             self.api.HostedWorkspacePreferencesReq(layout="unknown")
         with self.assertRaises(Exception):
             self.api.HostedWorkspacePreferencesReq(accent="red")
+
+
+    def test_put_persists_theme_scoped_dashboard_widgets(self):
+        config = {
+            "spotify": ["market", "signals", "queue"],
+            "pinterest": ["market", "crossmarket", "category"],
+        }
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], []]
+        client.insert.return_value = [{"layout": "global"}]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_preferences_put(
+                WORKSPACE_ID, self.payload(config), self.request()
+            )
+        self.assertTrue(result["saved"])
+        self.assertEqual(client.insert.call_args.args[1]["dashboard_widgets"], config)
+        self.assertEqual(result["settings"]["dashboard_widgets"], config)
+
+    def test_put_rejects_unknown_theme_widget_and_duplicate_widget_ids(self):
+        invalid_configs = [
+            {"unknown": ["market"]},
+            {"spotify": ["not-a-widget"]},
+            {"spotify": ["market", "market"]},
+            {"spotify": ["market", {"bad": "type"}]},
+        ]
+        for config in invalid_configs:
+            with self.subTest(config=config):
+                client = Mock()
+                with patch.object(self.api, "_hosted_rest_client", return_value=client):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_workspace_preferences_put(
+                            WORKSPACE_ID, self.payload(config), self.request()
+                        )
+                self.assertEqual(raised.exception.status_code, 422)
+                client.select.assert_not_called()
 
     def test_missing_migration_fails_closed_with_actionable_status(self):
         client = Mock()
