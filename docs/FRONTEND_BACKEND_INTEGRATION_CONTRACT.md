@@ -1,14 +1,14 @@
 # NEXUS Frontend / Backend Integration Contract
 
 Status: working contract for parallel implementation
-Branch: `feat/nexus-workspace-ui-four-layouts`
-Updated: 2026-11-27
+Branch: `feat/nexus-two-track-reconciled-20261202`
+Updated: 2026-12-02
 
 ## Product invariants
 
 - Seven workspaces: Dashboard, AI Content Studio, Discovery, Review, Publishing, Analytics, Operations.
-- The four dashboard presentation modes (Intelligence, Creator, Global Analytics, Executive Intelligence) are views over the same data and capabilities. They must not fork business logic or fabricate metrics.
-- Appearance settings (palette, accent, density, typography/card treatment) are independent from the selected presentation mode.
+- The four dashboard presentation modes are product-specific visual systems: A · Spotify (streaming signals and production queue), B · Pinterest (country discovery and cross-market idea board), C · RunwayML (source provenance, coverage and analysis canvas), and D · Apple (spacious market overview and decision summary). They are views over the same data and capabilities; they must not fork business logic or fabricate metrics.
+- Selecting a presentation mode changes its coordinated palette, accent, card treatment, typography, information density, dashboard panel composition and content emphasis. User appearance controls may refine the selected system, but must not silently collapse the four modes into one generic theme.
 - Human approval is mandatory before upload. Upload defaults to private. No automatic public transition.
 - Missing measurements remain unavailable/null; never invent views, engagement, growth, or revenue.
 
@@ -78,6 +78,16 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 6. Appearance customization does not change data, permissions, or workflow.
 7. API and regression tests pass; no production deployment is part of this PR.
 
+
+## Presentation-mode contract reconciliation — 2026-12-02
+
+The four named dashboard layouts are intentionally not navigation-only variants. Each applies a coordinated visual and information architecture:
+- Spotify prioritizes fast-moving market signals and production queue.
+- Pinterest prioritizes country discovery, pin-style trend cards and cross-market topic discovery.
+- RunwayML prioritizes source attribution, freshness, market coverage and dense analysis.
+- Apple prioritizes a spacious market overview and concise decision summaries.
+
+All modes must display the same underlying measured facts, provenance, missing-data state and workflow permissions. A theme may change ordering, grouping, card composition, emphasis and explanatory copy, but must never manufacture different metrics or hide material source-health limitations. The selected mode is persisted as a workspace preference and applied consistently across dashboard and workspaces.
 
 ## Parallel implementation update — 2026-12-02
 
