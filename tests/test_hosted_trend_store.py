@@ -1,0 +1,31 @@
+"""Tests for honest multi-market coverage aggregation."""
+from unittest.mock import Mock
+
+from hosted_trend_store import REGIONS, read_shared_trends
+
+
+def test_reports_configured_and_observed_markets_without_fabricating_zero_trends():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1},
+            {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1},
+        ],
+        [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}],
+        [],
+    ]
+
+    result = read_shared_trends(client, limit=30)
+
+    assert result["global_summary"]["configured_market_count"] == len(REGIONS)
+    assert result["global_summary"]["observed_market_count"] == 2
+    assert set(result["global_summary"]["observed_region_codes"]) == {"KR", "US"}
+    assert len(result["country_coverage"]) == len(REGIONS)
+    by_region = {item["region"]: item for item in result["country_coverage"]}
+    assert by_region["KR"]["coverage_status"] == "observed"
+    assert by_region["US"]["coverage_status"] == "observed"
+    assert by_region["JP"]["coverage_status"] == "not_observed"
+    assert by_region["JP"]["signal_count"] == 0
+    assert "미관측 시장은 트렌드가 없다는 뜻이 아니며" in result["global_summary"]["coverage_note"]
+    assert result["cross_market_topics"][0]["topic"] == "AI agents"
+    assert result["cross_market_topics"][0]["market_count"] == 2
