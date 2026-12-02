@@ -2321,6 +2321,50 @@ def hosted_generate_production_batch(
         _hosted_rest_error(exc)
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/production-batches/requests/{request_key}")
+def hosted_get_production_batch_request(workspace_id: str, request_key: str, request: Request):
+    """Return tenant-scoped progress across all idempotent chunks of an auto-production request."""
+    _validate_workspace_id(workspace_id)
+    if not request_key or len(request_key) > 128:
+        raise HTTPException(status_code=422, detail="Production request key is invalid")
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
+        fingerprint = __import__("hashlib").sha256(request_key.encode("utf-8")).hexdigest()[:24]
+        chunks = client.select("shorts_production_batches", {
+            "select": "batch_id,job_ids,job_count,variant_count,status,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "created_by": f"eq.{user['user_id']}",
+            "idempotency_key": f"like.nexus:{fingerprint}:chunk:*",
+            "order": "created_at.asc",
+        }) or []
+        if not chunks:
+            raise HTTPException(status_code=404, detail="Production request has no queued chunks")
+        statuses = [str(item.get("status") or "queued_for_render") for item in chunks]
+        total_jobs = sum(int(item.get("job_count") or 0) for item in chunks)
+        total_variants = sum(int(item.get("variant_count") or 0) for item in chunks)
+        return {
+            "request_id": fingerprint,
+            "status": "failed" if "failed" in statuses else ("review_pending" if all(x == "review_pending" for x in statuses) else ("rendering" if "rendering" in statuses else "queued_for_render")),
+            "progress": {
+                "chunks_total": len(chunks),
+                "chunks_failed": statuses.count("failed"),
+                "chunks_rendering": statuses.count("rendering"),
+                "chunks_review_pending": statuses.count("review_pending"),
+                "chunks_queued": statuses.count("queued_for_render"),
+                "jobs_total": total_jobs,
+                "variants_total": total_variants,
+            },
+            "chunks": chunks,
+            "publishing_status": "requires_human_approval",
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/social/platforms")
 def hosted_social_platforms(workspace_id: str, request: Request):
     """Return the provider catalogue and per-workspace connection counts."""
