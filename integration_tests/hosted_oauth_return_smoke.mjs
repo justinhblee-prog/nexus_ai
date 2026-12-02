@@ -200,8 +200,26 @@ try {
       });
     }
     if (path.endsWith("/trends")) return json({
-      items: [],
-      scan: { status: "not_scanned", item_count: 0 }
+      items: [{
+        region: "KR",
+        topic: "Korea browser trend handoff",
+        source_name: "Google Trends KR",
+        source_url: "https://trends.google.com/trending?geo=KR",
+        rank_no: 1,
+        source_rank: 1,
+        source_rank_percentile: 100,
+        source_score: 82,
+        source_score_label: "Google Trends approximate search traffic",
+        growth_pct: null,
+        stale: false
+      }],
+      market_summary: {
+        KR: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
+        US: { signal_count: 0, source_count: 0, growth_signal_count: 0 },
+        JP: { signal_count: 0, source_count: 0, growth_signal_count: 0 },
+        GB: { signal_count: 0, source_count: 0, growth_signal_count: 0 }
+      },
+      scan: { status: "success", item_count: 1, completed_at: "2026-12-02T00:00:00Z" }
     });
     return json({});
   });
@@ -310,6 +328,19 @@ try {
   await page.locator("#create-form button[type=\"submit\"]").click();
   await page.waitForFunction(() => document.querySelector("#topic")?.value === "");
   if (createdJobCalls !== 1) throw new Error("AI Content Studio did not submit a Shorts job request");
+  await page.locator('[data-view="discovery"]').click();
+  await page.waitForSelector('[data-start-trend="Korea browser trend handoff"]');
+  if (!(await page.locator("#market-countries").innerText()).includes("대한민국") ||
+      !(await page.locator("#market-countries").innerText()).includes("1")) {
+    throw new Error("The country-first market intelligence panel did not render the KR signal aggregate");
+  }
+  await page.locator('[data-start-trend="Korea browser trend handoff"]').click();
+  await page.waitForSelector("#view-studio.active");
+  if ((await page.locator("#topic").inputValue()) !== "Korea browser trend handoff" ||
+      (await page.locator("#studio-title").inputValue()) !== "Korea browser trend handoff") {
+    throw new Error("Selecting a country trend did not transfer its topic into Creator Studio");
+  }
+  // Save a topic through the Discovery workspace API after validating trend handoff.
   await page.locator('[data-view="discovery"]').click();
   await page.locator("#saved-topic").fill("NEXUS saved topic smoke");
   await page.locator("#topic-form button").click();
