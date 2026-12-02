@@ -349,7 +349,7 @@ class HostedJobRevisionReq(BaseModel):
 
 class HostedProductionPlanReq(BaseModel):
     platform_ids: list[str] = Field(min_length=1, max_length=20)
-    total_target: int = Field(default=30, ge=2)
+    total_target: int = Field(default=30, ge=1)
     minimum_per_platform: int = Field(default=5, ge=1)
     original_share: float | None = Field(default=None, gt=0, lt=1)
 
@@ -372,7 +372,7 @@ class HostedProductionBatchJobReq(BaseModel):
 class HostedProductionBatchReq(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
     platform_ids: list[str] = Field(min_length=1, max_length=5)
-    total_target: int = Field(default=30, ge=2)
+    total_target: int = Field(default=30, ge=1)
     minimum_per_platform: int = Field(default=5, ge=1)
     original_share: float | None = Field(default=None, gt=0, lt=1)
     jobs: list[HostedProductionBatchJobReq] = Field(min_length=1, max_length=100)
@@ -388,7 +388,7 @@ class HostedProductionBatchReq(BaseModel):
 class HostedProductionAutoBatchReq(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
     platform_ids: list[str] = Field(min_length=2, max_length=5)
-    total_target: int = Field(default=30, ge=2)
+    total_target: int = Field(default=30, ge=1)
     minimum_per_platform: int = Field(default=5, ge=1)
     original_share: float | None = Field(default=None, gt=0, lt=1)
     source_channel_id: UUID | None = None
