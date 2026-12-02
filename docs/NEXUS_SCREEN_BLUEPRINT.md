@@ -2,16 +2,19 @@
 
 Status: implementation baseline for the existing NEXUS STUDIO PRO workspace.
 Repository: `justinhblee-prog/nexus_ai`.
-Reference visual language: **Editorial Dark Intelligence**.
+Reference visual language: four distinct selectable product themes — **Spotify, Pinterest, RunwayML and Apple**.
 
 ## Non-negotiable visual rule
 
-Use one consistent NEXUS visual theme across every navigation layout:
-- Canvas `#050811`, primary card `#0B101D`, inset `#060A14`, border `#202A3D`.
-- Primary text `#F4F7FB`, muted text `#91A0B8`, blue `#4D8DFF`, green `#39D6A0`, amber `#F4C16B`, rose `#FB8295`.
-- Pretendard first for Korean UI; restrained typography, precise data hierarchy, thin borders, no oversized marketing hero.
-- Layout variants may move the navigation only (left sidebar, top navigation, icon rail, right sidebar). They must not change palette, typography, card treatment, content hierarchy, or data.
-- Desktop and mobile must expose the same destinations and capabilities.
+The four choices must be materially different visual systems, not navigation-position presets:
+- **A — Spotify:** deep green/black canvas, streaming-signal green accent, dark layered cards, compact signal and production-queue hierarchy.
+- **B — Pinterest:** warm light canvas, red accent, visual discovery boards, pin-style trend cards and exploratory content emphasis.
+- **C — RunwayML:** near-black technical canvas, silver/neutral accent, dense analytical cards, source provenance and market-coverage emphasis.
+- **D — Apple:** light neutral canvas, restrained blue accent, spacious cards, clear typography and decision-summary emphasis.
+- Each selection changes palette, accent colors, card treatments, typography/density, dashboard composition and content emphasis. It is not enough to move the navigation or recolor a few buttons.
+- The same underlying trend data, provenance, screen destinations, permissions, review gates and publishing safeguards apply across all four themes.
+- Use Pretendard first for Korean UI, with accessible contrast and no oversized marketing hero. Do not copy brand logos, proprietary assets, fonts or exact page compositions.
+- Desktop and mobile must expose the same destinations and capabilities; responsive navigation may adapt to screen width without erasing theme identity.
 
 ## Navigation and screen hierarchy
 
@@ -87,8 +90,8 @@ Global Intelligence → Country/Trend Discovery → save/select topic → AI Con
 
 ## Acceptance criteria
 
-- The same Editorial Dark Intelligence theme is visible in every navigation layout.
-- Only menu placement changes between navigation layouts.
+- All four product themes are selectable and materially distinct in palette, accent, card treatment, typography/density, dashboard composition and content emphasis.
+- Switching themes preserves the same underlying data, source provenance, workspace capabilities, permissions and approval gates.
 - Every screen above is represented in the authenticated workspace navigation/content hierarchy.
 - Global/country analysis is data-backed and distinguishes unavailable, stale, empty and successful states.
 - Selecting a trend transfers its topic and provenance into Studio.
