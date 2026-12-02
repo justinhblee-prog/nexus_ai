@@ -1,3 +1,13 @@
+## NEXUS-OPS-ACCEPTANCE-20261202 — latest exact-head CI reconciliation
+
+- **Status: CODE/CI VERIFIED; operational acceptance still gated by owner-controlled rollout, device, and provider checks.**
+- Canonical candidate PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, latest exact HEAD `216210da61fe0a79238d36e0dcdc02e0bfa8bdab`; PR #33 and source PRs #29–#32 remain Draft/Open/Unmerged.
+- Exact-HEAD CI all **SUCCESS** and every job completed: NEXUS UI/runtime [46819354750](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354750), Shorts runtime [46819354658](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354658), isolated Supabase [46819354733](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354733), Graphify Windows [46819354775](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354775). Jobs include browser/UI validation, production render integration, Windows encrypted backup/isolated restore, Python checks, PostgreSQL migration replay/lint, and code-only graph privacy/integrity.
+- Live Supabase read-only inventory remains **27 applied / 48 repository migrations / 21 pending**. Live trend signal/scan tables remain empty; Studio settings and trend-observation schema are not live-applied. No live schema/data/ACL/Auth changes.
+- Remaining owner/device/provider gates and safety boundaries are detailed below; no automatic production rollout, worker activation, provider upload, public publishing, merge, main write, force-push, or history rewrite.
+
+---
+
 ## NEXUS-OPS-ACCEPTANCE-20261202 — exact-head + live read-only reconciliation
 
 - **Status: CODE/CI VERIFIED; live operational acceptance remains BLOCKED by owner-controlled rollout and provider/device gates.**
