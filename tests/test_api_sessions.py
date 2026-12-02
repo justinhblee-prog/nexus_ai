@@ -827,7 +827,7 @@ class SignedSessionTests(unittest.TestCase):
         ))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.side_effect = [
-                [{"role": "owner"}], [], []
+                [{"role": "owner"}], [], [], []
             ]
             result = self.api.hosted_workspace_trends(
                 "wsp_11111111-1111-4111-8111-111111111111", request
@@ -847,7 +847,7 @@ class SignedSessionTests(unittest.TestCase):
         with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}), \
              patch.object(self.api, "SupabaseRestClient") as client_type, \
              patch.object(self.api.trend_radar, "fetch_public_trend_snapshot", return_value=snapshot, create=True) as fetch_snapshot:
-            client_type.return_value.select.side_effect = [[{"role": "owner"}], [], []]
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], [], [], []]
             result = self.api.hosted_workspace_trends(
                 "wsp_11111111-1111-4111-8111-111111111111", request, period="daily"
             )
