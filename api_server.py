@@ -2366,7 +2366,7 @@ def hosted_generate_production_batch(
             chunk_plan = build_daily_production_plan(
                 req.platform_ids,
                 total_target=chunk_target,
-                minimum_per_site=req.minimum_per_platform,
+                minimum_per_site=1,
                 original_share=chunk_size / chunk_target,
             )
             if chunk_plan["original_content_count"] != chunk_size:
