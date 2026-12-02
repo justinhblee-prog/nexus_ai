@@ -31,6 +31,10 @@ class HostedIntelligenceTests(unittest.TestCase):
         item = normalize_trend({"topic": "A", "reach_estimate": float("inf"), "views": -10})
         self.assertIsNone(item["reach_estimate"])
 
+    def test_negative_velocity_is_a_valid_directional_change(self):
+        item = normalize_trend({"topic": "A", "velocity_pct": -12.5})
+        self.assertEqual(item["velocity_pct"], -12.5)
+
     def test_zero_metrics_and_source_local_metadata_are_preserved(self):
         item = normalize_trend({
             "topic": "A", "reach_estimate": 0, "source_score": 0,
