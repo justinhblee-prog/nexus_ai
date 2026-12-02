@@ -182,6 +182,10 @@ DECLARE
   v_job_channels text[];
 BEGIN
   IF auth.uid() IS NULL THEN RETURN false; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.workspace_members AS wm
+    WHERE wm.workspace_id = p_workspace_id AND wm.user_id = auth.uid()
+  ) THEN RETURN false; END IF;
   IF private.has_workspace_role(p_workspace_id, ARRAY['owner','admin']) THEN RETURN true; END IF;
   v_job_id := NULLIF(p_job->>'job_id','')::uuid;
 
