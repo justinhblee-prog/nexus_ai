@@ -1,3 +1,19 @@
+## Current authoritative handover — 2026-12-02 15:13 KST — PR #33 exact application/test head
+
+### Repository and exact-head validation
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, application/test HEAD `5b3fffae629fee7e5633dac985a4909c89a8c9db`.
+- PR #33 remains Draft/Open/Unmerged/mergeable. Source PRs remain open/draft/unmerged.
+- All exact-head CI SUCCESS: NEXUS UI/runtime [46826883683](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883683); Shorts runtime [46826883651](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883651); isolated Supabase [46826883624](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883624); Graphify Windows [46826883622](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883622). The Python suite ran 894 tests (2 skipped); browser/desktop/mobile, real MP4 render, encrypted backup/isolated restore, migration replay, ACL and DB lint all passed.
+- UI behavior now preserves the approved Editorial Dark Intelligence hierarchy across A/B/C/D; mobile shows all eight workspace destinations and the Operations worker status. Discovery source provenance is carried into Studio, displayed, validated, and stored with the created job. Trend observation SQL accepts the exact 46-market collector registry.
+
+### Live and external acceptance state
+- Live Supabase remains **27 applied / 48 repository migrations / 21 pending**. No live migration or data/security setting changes. Trend worker remains disabled.
+- Vercel Preview for this exact head remains unavailable due the Free daily deployment cap; prior preview URLs are stale for this head.
+- Remaining: owner-approved live migration window and backup/rollback; actual trend ingestion; hosted two-user RLS E2E; user's Windows/Ollama and local MP4 acceptance; explicitly authorized private YouTube E2E; TikTok app/creator approval and provider E2E; fresh Preview after quota reset.
+- No merge, main write, force-push/history rewrite, Production deployment, live DB mutation, worker activation, credential/ACL/Auth change, upload/publication, paid upgrade, or OAuth re-consent. Human approval remains mandatory before uploads.
+
+---
+
 ## Current authoritative handover — exact PR #33 HEAD — 2026-12-02
 
 ### Repository and CI
