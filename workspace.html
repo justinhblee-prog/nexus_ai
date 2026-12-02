@@ -412,9 +412,9 @@ body{ text-rendering:optimizeLegibility; }
 @media(max-width:980px){
  :root[data-layout] .app{grid-template-columns:1fr}
  :root[data-layout] .sidebar{grid-column:1;grid-row:1;position:relative;top:auto;right:auto;width:100%;height:auto;min-height:0;flex-direction:column;align-items:stretch;padding:12px 14px;border:0;border-bottom:1px solid var(--line)}
- :root[data-layout] .brand{width:100%;font-size:14px}
+ :root[data-layout] .brand{width:100%;height:26px;min-height:26px;font-size:14px;line-height:26px;padding:0 6px;overflow:hidden}
  :root[data-layout] .brand:before{content:none}
- :root[data-layout] .brand small{display:block}
+ :root[data-layout] .brand small{display:none}
  :root[data-layout] .nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex-direction:row;width:100%;gap:6px;overflow:visible}
  :root[data-layout] .nav button{justify-content:center;width:100%;min-width:0;white-space:normal;text-align:center;padding:8px 4px;font-size:10px}
  :root[data-layout] .nav .nav-icon{width:auto;margin:0 4px 0 0;font-size:12px}
