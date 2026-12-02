@@ -32,6 +32,9 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("private.has_workspace_approval_authority", self.sql)
         self.assertIn("d.expires_at > now()", self.sql)
         self.assertIn("d.revoked_at IS NULL", self.sql)
+        self.assertIn("CREATE OR REPLACE FUNCTION public.revoke_workspace_approval_delegation", self.sql)
+        self.assertIn("REVOKE ALL ON FUNCTION public.revoke_workspace_approval_delegation(uuid)", self.sql)
+        self.assertIn("GRANT SELECT, INSERT ON public.workspace_approval_delegations TO authenticated", self.sql)
         self.assertIn("REVOKE ALL ON FUNCTION private.has_workspace_approval_authority(text,jsonb) FROM PUBLIC, anon, authenticated", self.sql)
 
     def test_api_and_ui_expose_policy_workflow(self):
