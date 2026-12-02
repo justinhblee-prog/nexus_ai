@@ -95,6 +95,12 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("settings->'trend_context'->>'region'", self.sql)
         self.assertIn("settings->'trend_context'->>'category'", self.sql)
         self.assertIn("private.is_workspace_member(workspace_id, delegate_user_id)", self.sql)
+        trend_gate = self.sql.index("'approval_stage','trend_selection'")
+        self.assertLess(
+            self.sql.index("IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN", trend_gate - 5000),
+            self.sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval", trend_gate),
+        )
+        self.assertIn("country/category only", self.sql)
 
     def test_saved_topic_queue_preserves_trend_category(self):
         topic_migration = (ROOT / "supabase/migrations/20261203040000_nexus_topic_queue_category.sql").read_text(encoding="utf-8")
