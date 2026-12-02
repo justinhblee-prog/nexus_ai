@@ -110,7 +110,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             [{"production_approval_mode": "required"}],
             [],
             [{"approval_id": "55555555-5555-4555-8555-555555555555", "topic": "NEXUS studio settings test",
-              "region": "CA", "category": "Technology", "source_name": "Google Trends CA", "status": "approved"}],
+              "region": "CA", "category": "Technology", "source_name": "Google Trends CA", "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=CA", "status": "approved"}],
         ]
         client.rpc.return_value = {
             "job_id": "job-studio-1", "idempotent_replay": False,
@@ -161,7 +161,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 [{"production_approval_mode": "required"}],
                 [],
                 [{"approval_id": approval_id, "topic": "Invalid trend context", "region": context["region"],
-                  "category": context["category"], "source_name": context["source_name"], "status": "approved"}],
+                  "category": context["category"], "source_name": context["source_name"], "source_url": context.get("source_url", ""), "status": "approved"}],
             ]
             with patch.object(self.api, "_hosted_rest_client", return_value=client), \
                  patch.object(self.api, "_require_workspace_member", return_value="owner"):
