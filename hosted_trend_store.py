@@ -189,6 +189,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         )
         market_summary[region] = {
             "signal_count": len(market_items),
+            "fresh_signal_count": sum(item.get("source_status") == "success" for item in market_items),
             "source_count": len(sources),
             "configured_source_count": len(region_health),
             "successful_source_count": successful_source_count,
