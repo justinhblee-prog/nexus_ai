@@ -1233,3 +1233,11 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Code commits: `76b891e` (store), `8f368ba` (UI); tests: `78c4b46`, `4d21d21`.
 - Live Supabase read-only check against active project `ai_studio` / `lmdhgqfqvfyymfrovaty` confirms `public_trend_signals` and `public_trend_scans` currently each contain **0 rows**. The trend-store migration is applied, but no live ingestion has populated it. No database write, migration, worker activation, or credential change was performed. Isolated CI success must not be described as live ingestion.
 - Exact-head UI/runtime, Shorts runtime, and isolated Supabase workflows are required for the latest code/test head. Status: **IMPLEMENTED_UNVERIFIED** pending these runs. PR #33 remains Draft/Open/Unmerged.
+
+### On-demand source-local deduplication parity
+
+- Review found the same cross-source deduplication defect in the read-only on-demand snapshot path: it keyed by only region/topic, so identical topics from Google News and Google Trends in the same country could be collapsed before reaching the shared store.
+- Changed the on-demand dedupe key to `(region, source_name, normalized_topic)`, matching the shared-store source-local identity rule. Added `test_on_demand_snapshot_keeps_same_topic_from_distinct_sources`.
+- Code commit: `8e243588f3b53cde0296f7adc79dbea658b126e9`; test commit: `ac407d6f22e387f10b81da772f5a3594f758b7af`.
+- Prior exact code/test head `4d21d21e520a7afc00382eacedc10fe1e24a1fd8` passed 880 tests (2 optional skips), Playwright desktop/mobile interaction smoke, browser JS syntax, safe 30-output dry run, and Windows encrypted backup/restore. MP4 runtime and latest-head CI were still running at that point. This new on-demand dedupe fix requires a fresh exact-head CI run.
+- Current overall status remains **IMPLEMENTED_UNVERIFIED** pending latest-head NEXUS UI/runtime, Shorts runtime, and isolated Supabase workflows. Live Supabase remains read-only and unmodified.
