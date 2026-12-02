@@ -122,6 +122,46 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(result["market_summary"]["US"]["signal_count"], 1)
         self.assertEqual(result["market_summary"]["KR"]["source_count"], 1)
 
+    def test_reader_pages_all_signals_and_observations_for_complete_aggregates(self):
+        signals = [
+            {
+                "region": "KR", "topic": f"Trend {index:04d}",
+                "source_name": "Google Trends KR", "rank_no": index + 1,
+                "source_rank": index + 1, "created_at": "2026-12-02T10:00:00+00:00",
+            }
+            for index in range(1001)
+        ]
+        observations = [
+            {
+                "region": "KR", "topic": f"Trend {index:04d}",
+                "source_name": "Google Trends KR", "source_rank": index + 1,
+                "observed_at": "2026-12-02T10:00:00+00:00",
+            }
+            for index in range(1001)
+        ]
+        client = Mock()
+        client.select.side_effect = [
+            signals[:1000], signals[1000:],
+            [{
+                "status": "success",
+                "completed_at": "2026-12-02T10:00:00+00:00",
+                "source_summary": {"Google Trends KR": {"status": "success", "region": "KR"}},
+            }],
+            observations[:1000], observations[1000:],
+        ]
+
+        result = read_shared_trends(client, limit=30)
+
+        self.assertEqual(len(result["items"]), 30)
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 1001)
+        self.assertEqual(result["global_summary"]["observed_signal_count"], 1001)
+        self.assertEqual(sum(point["observation_count"] for point in result["global_timeseries"]), 1001)
+        calls = client.select.call_args_list
+        self.assertEqual(calls[0].args[1]["offset"], "0")
+        self.assertEqual(calls[1].args[1]["offset"], "1000")
+        self.assertEqual(calls[3].args[1]["offset"], "0")
+        self.assertEqual(calls[4].args[1]["offset"], "1000")
+
     def test_source_rank_percentile_is_scoped_to_region_and_source(self):
         client = Mock()
         client.select.side_effect = [
