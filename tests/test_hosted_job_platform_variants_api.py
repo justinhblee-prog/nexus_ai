@@ -88,15 +88,15 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         })
         client.insert.assert_not_called()
 
-    def test_legacy_job_request_defaults_to_selected_channel_platform(self):
+    def test_legacy_manual_topic_is_blocked_until_first_stage_approval(self):
         client = Mock()
-        client.select.return_value = [{"role": "editor"}]
-        client.rpc.return_value = {"job_id": "44444444-4444-4444-8444-444444444444"}
+        client.select.side_effect = [[{"role": "editor"}], [{"production_approval_mode": "required"}]]
         req = self.api.HostedJobCreateReq(channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic")
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
-            self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
-        self.assertIsNone(client.rpc.call_args.args[1]["p_platform_ids"])
-        self.assertEqual(client.rpc.call_args.args[1]["p_platform_locales"], {})
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
+        self.assertEqual(raised.exception.status_code, 403)
+        client.rpc.assert_not_called()
 
     def test_duplicate_platforms_are_rejected_before_rpc(self):
         client = Mock()
