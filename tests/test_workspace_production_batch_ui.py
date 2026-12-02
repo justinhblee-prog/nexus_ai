@@ -41,14 +41,6 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("'/voice-preview'", html)
         self.assertIn("LIVE STORYBOARD PREVIEW", studio)
 
-    def test_market_freshness_identifies_mixed_shared_and_fallback_feeds(self):
-        html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
-        self.assertIn("저장 + 실시간 공개 피드", html)
-        self.assertIn("result.fallback_scan?.status", html)
-        self.assertIn("보충 ", html)
-        self.assertIn("출처 상태 미확인", html)
-        self.assertIn("t.source_status==='failed'", html)
-
     def test_production_plan_distinguishes_account_connection_from_publishing(self):
         html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
         self.assertIn("계정 연결 가능", html)
@@ -61,6 +53,15 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("NEXUS_OLLAMA_BASE_URL: ${NEXUS_OLLAMA_BASE_URL:-}", api_service)
         self.assertIn("NEXUS_OLLAMA_MODEL: ${NEXUS_OLLAMA_MODEL:-qwen2.5:7b}", api_service)
         self.assertIn("NEXUS_OLLAMA_TIMEOUT_SECONDS: ${NEXUS_OLLAMA_TIMEOUT_SECONDS:-180}", api_service)
+
+
+    def test_market_freshness_identifies_mixed_shared_and_fallback_feeds(self):
+        html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
+        self.assertIn("저장 + 실시간 공개 피드", html)
+        self.assertIn("result.fallback_scan?.status", html)
+        self.assertIn("보충 ", html)
+        self.assertIn("출처 상태 미확인", html)
+        self.assertIn("t.source_status==='failed'", html)
 
 if __name__ == "__main__":
     unittest.main()
