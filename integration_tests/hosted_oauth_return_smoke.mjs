@@ -456,6 +456,8 @@ try {
     throw new Error("The four product design systems must be selectable and their legacy manual palette overrides hidden: " + JSON.stringify(fixedThemeState));
   }
 
+  await page.locator("#header-layout").selectOption("intelligence");
+  await page.waitForFunction(() => document.documentElement.dataset.layout === "intelligence");
   await page.evaluate(() => {
     window.scrollTo(0, 500);
     const main = document.querySelector(".main");
