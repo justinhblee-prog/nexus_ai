@@ -961,7 +961,7 @@ async function loadApprovalGovernance(){
   const eventList=$('approval-event-list');
   try{
    const history=await api('/api/hosted/workspaces/'+id+'/approval-events?limit=50'),events=history.items||[];
-   eventList.innerHTML=events.length?events.map(e=>'<div class="approval-delegation"><div><b>'+((e.decision==='approved')?'승인':'반려')+' · '+(e.stage==='final_review'?'최종 검수':esc(e.stage))+'</b><small>작업 '+esc(e.job_id)+' · 처리자 '+esc(e.actor_user_id)+'</small><small>'+esc(new Date(e.created_at).toLocaleString('ko-KR'))+'</small></div><span class="pill '+(e.decision==='approved'?'green':'amber')+'">'+(e.decision==='approved'?'APPROVED':'REJECTED')+'</span></div>').join(''):'<div class="empty">기록된 승인·반려 이력이 없습니다.</div>';
+   eventList.innerHTML=events.length?events.map(e=>'<div class="approval-delegation"><div><b>'+((e.decision==='approved')?'승인':'반려')+' · '+(e.stage==='final_review'?'최종 검수':e.stage==='trend_selection'?'트렌드 1차 승인':esc(e.stage))+'</b><small>'+(e.job_id?'작업 '+esc(e.job_id):'트렌드 '+esc(e.details?.topic||e.trend_approval_id||''))+' · 처리자 '+esc(e.actor_user_id)+'</small><small>'+esc(new Date(e.created_at).toLocaleString('ko-KR'))+'</small></div><span class="pill '+(e.decision==='approved'?'green':'amber')+'">'+(e.decision==='approved'?'APPROVED':'REJECTED')+'</span></div>').join(''):'<div class="empty">기록된 승인·반려 이력이 없습니다.</div>';
   }catch(historyError){eventList.innerHTML='<div class="empty">감사 로그를 불러오지 못했습니다: '+esc(historyError.message)+'</div>'}
  }catch(error){state.textContent='정책 API 연결 실패';state.className='pill amber';list.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
 }
