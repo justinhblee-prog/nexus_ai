@@ -52,6 +52,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('external-tts-consent', self.html)
         self.assertIn('external_tts_consent:true', self.html)
         self.assertIn('외부 TTS 전송은 기본 차단됩니다', self.html)
+        self.assertIn('대본 텍스트가 Microsoft Edge TTS로 전송되며 실패하면 Google TTS로 전송될 수 있습니다', self.html)
         self.assertIn('/voice-preview', self.html)
         self.assertIn('audio_base64', self.html)
         self.assertIn('player.src=', self.html)
