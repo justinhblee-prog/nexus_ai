@@ -12,6 +12,14 @@ from video_qa import validate_video
 
 
 class VideoRenderIntegrationTests(unittest.TestCase):
+    def test_renderer_fails_closed_without_external_tts_opt_in(self):
+        with patch.dict(os.environ, {"NEXUS_EXTERNAL_TTS_ENABLED": "false"}):
+            with self.assertRaisesRegex(RuntimeError, "external_tts_disabled"):
+                video_maker.render_pro_short(
+                    "NEXUS Test", "테스트", "외부 TTS 차단 검증",
+                    script_override="렌더링은 외부 TTS 동의 전에는 시작되지 않습니다.",
+                )
+
     def test_manual_script_renders_a_real_vertical_mp4_without_external_credentials(self):
         script = "첫 번째 핵심 사실을 확인합니다. 두 번째 배경을 살펴봅니다. 세 번째 근거를 비교합니다. 마지막으로 확인된 결론을 정리합니다."
 
