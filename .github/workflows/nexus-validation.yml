@@ -49,10 +49,10 @@ jobs:
           from pathlib import Path
           for name in ("index.html", "workspace.html"):
               source = Path(name).read_text(encoding="utf-8")
-              scripts = re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>", source, re.S | re.I)
+              scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", source, re.S | re.I)
               if not scripts:
                   raise SystemExit(f"No inline scripts found in {name}")
-              Path("/tmp/" + name + ".js").write_text("\\n".join(scripts), encoding="utf-8")
+              Path("/tmp/" + name + ".js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/index.html.js
           node --check /tmp/workspace.html.js
