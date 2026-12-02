@@ -250,13 +250,13 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("/social/platforms", workspace)
         self.assertIn("/social/connections", workspace)
         self.assertIn('data-open-account-management]', workspace)
-        self.assertIn("Editorial Dark Intelligence", workspace)
+        self.assertIn("Fixed NEXUS Editorial Dark theme", workspace)
         self.assertIn("#050811", workspace)
-        self.assertIn("#0B101D", workspace)
-        self.assertIn("모든 화면과 메뉴 배치에서 동일하게 유지", workspace)
-        self.assertNotIn('id="visual-theme-options"', workspace)
-        self.assertNotIn('data-visual-theme="spotify"', workspace)
-        self.assertIn(".appearance-customization{display:none!important;}", workspace)
+        self.assertIn("#0b101d", workspace)
+        self.assertIn("디자인 테마 · 4개 브랜드 시스템", workspace)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('data-visual-theme="' + theme + '"', workspace)
+        self.assertIn("레이아웃은 정보의 우선순위와 배치를 바꿉니다.", workspace)
 
     def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
@@ -326,15 +326,15 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('showMessage(', self.html)
 
 
-    def test_workspace_settings_exposes_fixed_editorial_theme_and_navigation_layouts(self):
+    def test_workspace_settings_exposes_four_brand_themes_and_navigation_layouts(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
-        self.assertIn("Editorial Dark Intelligence", workspace)
-        self.assertNotIn('id="visual-theme-options"', workspace)
-        self.assertNotIn('data-visual-theme="spotify"', workspace)
+        self.assertIn('aria-label="디자인 테마 선택"', workspace)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('data-visual-theme="' + theme + '"', workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn('data-layout-choice="' + layout + '"', workspace)
-        self.assertIn("메뉴 위치만 변경합니다", workspace)
+        self.assertIn("레이아웃은 정보의 우선순위와 배치를 바꿉니다.", workspace)
 
 
 if __name__ == "__main__":

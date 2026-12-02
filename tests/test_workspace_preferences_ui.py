@@ -24,11 +24,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("function go(name)", self.html)
 
     def test_layout_presets_share_the_nexus_theme_and_only_move_navigation(self):
-        self.assertIn("NEXUS 다크 테마와 콘텐츠 배치는 고정됩니다. 메뉴 위치만 변경됩니다.", self.html)
+        self.assertIn("레이아웃은 정보의 우선순위와 배치를 바꿉니다.", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
-        self.assertIn(':root[data-layout="global"] .app{grid-template-columns:76px', self.html)
-        self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.html)
-        self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
+        self.assertIn(':root[data-layout="global"] .app{grid-template-columns:88px minmax(0,1fr)}', self.html)
+        self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:218px minmax(0,1fr)}', self.html)
+        self.assertIn(':root[data-layout="operations"] .main{max-width:none;padding:18px 24px 48px}', self.html)
         self.assertIn(':root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr)', self.html)
         self.assertIn(':root[data-layout] .card{background:var(--panel)', self.html)
         self.assertIn("A · 왼쪽 메뉴", self.html)
@@ -37,20 +37,20 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("D · 오른쪽 메뉴", self.html)
 
     def test_all_navigation_layouts_preserve_identical_content_hierarchy_and_brand_tokens(self):
-        self.assertIn("/* Layout-only enforcement: keep the approved Editorial Dark Intelligence content system identical in A/B/C/D. */", self.html)
+        self.assertIn("/* Keep all workspace content hierarchy identical; only the navigation dock changes. */", self.html)
         self.assertIn(":root[data-layout] .grid{grid-template-columns:repeat(4,minmax(0,1fr))}", self.html)
-        self.assertIn(":root[data-layout] .two{grid-template-columns:1.25fr .75fr}", self.html)
-        self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
-        self.assertIn(":root[data-layout] #view-studio .form{display:flex;grid-template-columns:none}", self.html)
+        self.assertIn(":root[data-layout] .two{grid-template-columns:repeat(2,minmax(0,1fr))}", self.html)
+        self.assertIn(":root[data-layout] #view-dashboard>.two:not(#dashboard-main){grid-template-columns:repeat(2,minmax(0,1fr))}", self.html)
+        self.assertIn(":root[data-layout] #view-studio .form{grid-template-columns:minmax(180px,.65fr) minmax(240px,1.6fr) auto}", self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
-        self.assertIn("const defaultSettings={layout:'intelligence',theme:'nexus',accent:'#4d8dff'", self.html)
+        self.assertIn("const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
 
     def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):
         self.assertIn('id="studio-source-context"', self.html)
         self.assertIn('data-start-trend-region=', self.html)
         self.assertIn('data-start-trend-source=', self.html)
         self.assertIn('data-start-trend-score-label=', self.html)
-        self.assertIn('selectedTrendContext={region:b.dataset.startTrendRegion', self.html)
+        self.assertIn('selectedTrendContext={trend_approval_id:b.dataset.trendApprovalId,region:b.dataset.startTrendRegion', self.html)
         self.assertIn('function renderStudioTrendContext()', self.html)
         self.assertIn('trend_context:selectedTrendContext', self.html)
         self.assertIn('renderStudioTrendContext();go(\'studio\')', self.html)
@@ -77,6 +77,17 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("await loadWorkspaceSettings()", self.html)
         self.assertIn("await load()", self.html)
 
+    def test_global_intelligence_assets_are_served_in_local_and_hosted_runtimes(self):
+        self.assertIn('app.mount("/frontend", StaticFiles(directory=_FRONTEND_ASSETS_DIR), name="frontend")', self.api)
+        self.assertIn('href="/frontend/global-intelligence.css"', self.html)
+        self.assertIn('<script src="/frontend/global-intelligence.js"></script>', self.html)
+        dashboard_start = self.html.index('id="view-dashboard"')
+        discovery_start = self.html.index('id="view-discovery"')
+        radar_root = self.html.index('id="global-intelligence-root"')
+        self.assertLess(dashboard_start, radar_root)
+        self.assertLess(radar_root, discovery_start)
+        self.assertNotIn('id="global-intelligence-root"', self.html[discovery_start:self.html.index('id="view-studio"', discovery_start)])
+
     def test_api_has_allowlisted_read_and_write_routes(self):
         self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/preferences")', self.api)
         self.assertIn('@app.put("/api/hosted/workspaces/{workspace_id}/preferences")', self.api)
@@ -90,11 +101,12 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn('"private.workspace_preferences"', self.rest)
 
 
-    def test_visual_theme_picker_is_hidden_and_nexus_dark_is_fixed(self):
-        self.assertIn(":root[data-layout] .visual-theme-setting,:root[data-layout] .appearance-customization{display:none!important}", self.html)
-        self.assertIn("document.documentElement.dataset.theme='nexus'", self.html)
-        self.assertIn("theme:'nexus',accent:'#4d8dff',card:'rounded',density:'comfortable'", self.html)
-        self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
+    def test_four_brand_theme_picker_is_visible_and_persisted(self):
+        self.assertIn('aria-label="디자인 테마 선택"', self.html)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('data-visual-theme="' + theme + '"', self.html)
+        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", self.html)
+        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
 
     def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
         self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
@@ -103,10 +115,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('theme:themeNameFromStored(result.settings.theme)', self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
 
-    def test_nexus_theme_uses_fixed_brand_accent_and_typography(self):
-        self.assertIn("document.documentElement.style.setProperty('--accent','#4d8dff')", self.html)
+    def test_brand_themes_use_consistent_typography_and_theme_specific_accents(self):
+        self.assertIn("themeAccentMap", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
-        self.assertIn("settings={...settings,theme:'nexus',accent:'#4d8dff'", self.html)
+        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent)", self.html)
+        self.assertIn("const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
 
     def test_workspace_refresh_ignores_out_of_order_responses(self):
         self.assertIn("loadRequestId=0", self.html)

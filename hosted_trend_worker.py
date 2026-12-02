@@ -98,7 +98,18 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
         and (observed_at or item.get("created_at"))
     ]
     for batch in _chunks(observation_payload):
-        admin.insert_public_trend_observations(batch)
+        try:
+            admin.insert_public_trend_observations(batch)
+        except SupabaseAdminError as exc:
+            # The current-signal table is independently useful during staged
+            # rollouts. If the append-only history migration is not deployed
+            # yet, publish the snapshot and scan health without inventing history.
+            if exc.status_code != 404:
+                raise
+            logger.warning(
+                "Trend observation table is not available; publishing current signals without history."
+            )
+            break
 
     if scan_row:
         if scan_row["status"] in ("success", "partial") and scan_row["started_at"]:
