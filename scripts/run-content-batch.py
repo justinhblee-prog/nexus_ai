@@ -365,6 +365,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                     CHANNEL, PERSONA, f"{platform or 'master'} {title}", "",
                     script_override=" ".join(sentences), title_override=title,
                     output_dir=output_dir,
+                    allow_external_tts=os.getenv("NEXUS_EXTERNAL_TTS_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"},
                 )
                 stage_times["render_and_tts"] = round(time.perf_counter() - render_started, 3)
                 qa_started = time.perf_counter()
