@@ -58,6 +58,7 @@ try {
       return json({ approval });
     }
     if (path.endsWith("/trend-approvals")) return json({ items: trendApprovalItems });
+    if (path.endsWith("/intelligence")) return json({ as_of: "2026-12-02T00:00:00Z", total: 0, regions: [], trends: [] });
     if (path.endsWith("/trends")) return json({ items: trends, market_summary: {
       KR: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
       US: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
