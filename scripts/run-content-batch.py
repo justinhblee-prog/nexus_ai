@@ -489,7 +489,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
         platform = PLATFORMS[index % len(PLATFORMS)]
         generation_started = time.perf_counter()
         if parent is None:
-            record_failure(item_id, "variant", None, platform, "parent_generation",
+            record_failure(item_id, "platform_variant", None, platform, "parent_generation",
                            generation_started, RuntimeError("no_successful_master_available"))
             continue
         adaptation_prompt = (
