@@ -1,4 +1,4 @@
-"""End-to-end local batch runner for 13 original Shorts + 17 platform adaptations.
+"""Resumable local batch runner for configurable original Shorts and platform adaptations.
 
 No upload or publishing is performed. Ollama must be local. TTS uses the
 existing Edge TTS / gTTS implementation, so execution requires explicit
@@ -175,7 +175,8 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
         sentences = master.get("sentences")
         if (
             not isinstance(master_id, str)
-            or not re.fullmatch(r"original-(0[1-9]|1[0-3])", master_id)
+            or not re.fullmatch(r"original-[0-9]{2,}", master_id)
+            or int(master_id.split("-")[1]) > original_count
             or master_id in master_ids
             or not isinstance(title, str) or not title.strip()
             or not isinstance(sentences, list)
@@ -201,14 +202,14 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
         if not isinstance(item_id, str) or item_id in record_ids or not isinstance(ok, bool):
             return False
         if kind == "original":
-            if not re.fullmatch(r"original-(0[1-9]|1[0-3])", item_id):
+            if not re.fullmatch(r"original-[0-9]{2,}", item_id) or int(item_id.split("-")[1]) > original_count:
                 return False
             if item.get("platform") is not None or item.get("parent_id") is not None:
                 return False
             if (ok or item.get("script_sha256") is not None) and item_id not in master_ids:
                 return False
         elif kind == "platform_variant":
-            if not re.fullmatch(r"variant-(0[1-9]|1[0-7])", item_id):
+            if not re.fullmatch(r"variant-[0-9]{2,}", item_id) or int(item_id.split("-")[1]) > variant_count:
                 return False
             if item.get("platform") not in PLATFORMS:
                 return False
@@ -284,6 +285,8 @@ def _reuse_checkpoint_record(item, reused_video_paths, destination=None):
 
 
 def run_batch(original_count=13, variant_count=17, output_dir="output/content-batch-30", resume=False):
+    if original_count < 1 or variant_count < 0:
+        raise ValueError("original_count must be positive and variant_count cannot be negative")
     destination = Path(output_dir).resolve()
     destination.mkdir(parents=True, exist_ok=True)
     with _batch_execution_lock(destination):
@@ -294,8 +297,8 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
 
 
 def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/content-batch-30", resume=False):
-    if original_count != 13 or variant_count != 17:
-        raise ValueError("The production acceptance workload is fixed at 13 originals + 17 variants")
+    if original_count < 1 or variant_count < 0:
+        raise ValueError("original_count must be positive and variant_count cannot be negative")
     destination = Path(output_dir).resolve()
     destination.mkdir(parents=True, exist_ok=True)
     report_path = destination / "content-batch-report.json"
@@ -452,9 +455,10 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
             if attempt < max_attempts:
                 time.sleep(1.0 * attempt)
 
-    # Generate and render 13 independent original masters.
-    for index, seed in enumerate(TOPIC_SEEDS[:original_count], start=1):
-        item_id = f"original-{index:02d}"
+    # Cycle curated seed categories with a unique ordinal so requests are not capped by seed count.
+    for index in range(1, original_count + 1):
+        seed = f"{TOPIC_SEEDS[(index - 1) % len(TOPIC_SEEDS)]} (기획 번호 {index})"
+        item_id = f"original-{index:06d}"
         if any(item.get("id") == item_id and item.get("ok") for item in records):
             continue
         generation_started = time.perf_counter()
@@ -481,9 +485,9 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
             record_failure(item_id, "original", None, None, "local_ollama_generation",
                            generation_started, exc)
 
-    # Generate 17 genuinely rewritten variants, distributed across five destinations.
+    # Generate the requested number of genuinely rewritten variants, distributed across destinations.
     for index in range(variant_count):
-        item_id = f"variant-{index + 1:02d}"
+        item_id = f"variant-{index + 1:06d}"
         if any(item.get("id") == item_id and item.get("ok") for item in records):
             continue
         parent = masters[index % len(masters)] if masters else None
@@ -651,15 +655,17 @@ def main():
                         help="run local Ollama generation, TTS, rendering and QA")
     parser.add_argument("--allow-cloud-tts", action="store_true",
                         help="acknowledge that Edge TTS/gTTS sends script text to their service")
-    parser.add_argument("--originals", type=int, default=13)
-    parser.add_argument("--variants", type=int, default=17)
+    parser.add_argument("--originals", type=int, default=13,
+                        help="number of original master videos (default: 13; no product-level maximum)")
+    parser.add_argument("--variants", type=int, default=17,
+                        help="number of platform adaptations (default: 17; may be zero)")
     parser.add_argument("--output-dir", default="output/content-batch-30",
                         help="directory for video outputs, checkpoint, and report")
     parser.add_argument("--resume", action="store_true",
                         help="resume an interrupted batch from its validated checkpoint")
     args = parser.parse_args()
-    if args.originals != 13 or args.variants != 17:
-        parser.error("the production acceptance workload is fixed at --originals 13 --variants 17")
+    if args.originals < 1 or args.variants < 0:
+        parser.error("--originals must be at least 1 and --variants cannot be negative")
     if not args.execute:
         print(json.dumps({
             "mode": "dry-run", "originals": args.originals,
