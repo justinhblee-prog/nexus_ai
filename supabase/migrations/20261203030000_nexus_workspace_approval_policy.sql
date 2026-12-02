@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS public.workspace_trend_approvals (
   region text NOT NULL DEFAULT 'GLOBAL' CHECK (char_length(region) <= 32),
   category text NOT NULL DEFAULT '' CHECK (char_length(category) <= 128),
   source_name text NOT NULL DEFAULT '' CHECK (char_length(source_name) <= 200),
-  source_url text NOT NULL DEFAULT '' CHECK (char_length(source_url) <= 2048),
+  source_url text NOT NULL DEFAULT '' CHECK (char_length(source_url) <= 2048 AND (source_url = '' OR source_url ~ '^https://')),
   requested_by uuid NOT NULL,
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
   reviewed_by uuid,
