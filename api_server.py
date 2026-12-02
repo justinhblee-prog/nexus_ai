@@ -2243,7 +2243,7 @@ def hosted_generate_production_batch(
                 "generation": {"provider": "existing_batch", "reused": True},
             }
 
-        from production_plan import allocate_platform_targets, build_daily_production_plan
+        from production_plan import allocate_platform_targets, build_daily_production_plan, partition_production_plan
         plan = build_daily_production_plan(
             req.platform_ids,
             total_target=req.total_target,
@@ -2251,23 +2251,10 @@ def hosted_generate_production_batch(
             original_share=req.original_share,
         )
         master_count = plan["original_content_count"]
-        chunk_count = (master_count + 99) // 100
-        if plan["daily_target"] - master_count < chunk_count:
-            raise HTTPException(status_code=422, detail="Requested original/adaptation mix cannot provide at least one adapted variant per atomic chunk")
-        chunk_sizes = [master_count // chunk_count + (1 if index < master_count % chunk_count else 0) for index in range(chunk_count)]
-        minimum_chunk_jobs = max(req.minimum_per_platform, (30 + len(req.platform_ids) - 1) // len(req.platform_ids))
-        minimum_chunk_target = max(30, len(req.platform_ids) * req.minimum_per_platform)
-        if chunk_count > 1 and master_count // chunk_count < minimum_chunk_jobs:
-            raise HTTPException(status_code=422, detail="Requested volume cannot be divided into 100-master-job transactions while preserving each chunk's platform minimum")
-        if minimum_chunk_target * chunk_count > plan["daily_target"]:
-            raise HTTPException(status_code=422, detail="Requested output target is too small to preserve the per-platform minimum in every atomic chunk")
-        remaining_target = plan["daily_target"] - minimum_chunk_target * chunk_count
-        chunk_targets = [
-            minimum_chunk_target + (remaining_target * size) // master_count
-            for size in chunk_sizes
-        ]
-        for index in range(plan["daily_target"] - sum(chunk_targets)):
-            chunk_targets[index] += 1
+        chunk_sizes, chunk_targets = partition_production_plan(
+            plan, platform_count=len(req.platform_ids), max_master_jobs=100
+        )
+        chunk_count = len(chunk_sizes)
 
         channels = client.select("shorts_channels", {
             "select": "channel_id,platform,is_active,created_at",
