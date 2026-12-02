@@ -233,11 +233,22 @@ try {
         const top = document.querySelector(".top");
         const active = document.querySelector(".view.active");
         const first = active?.firstElementChild;
+        const sidebar = document.querySelector(".sidebar");
+        const nav = document.querySelector(".sidebar .nav");
+        const app = document.querySelector(".app");
+        const rect = node => {
+          const box = node?.getBoundingClientRect();
+          return box ? { top: box.top, height: box.height, width: box.width } : null;
+        };
         return {
           mainTop: main?.getBoundingClientRect().top ?? null,
           topHeaderTop: top?.getBoundingClientRect().top ?? null,
           activeViewTop: active?.getBoundingClientRect().top ?? null,
-          firstContentTop: first?.getBoundingClientRect().top ?? null
+          firstContentTop: first?.getBoundingClientRect().top ?? null,
+          sidebar: rect(sidebar), nav: rect(nav),
+          sidebarDirection: sidebar ? getComputedStyle(sidebar).flexDirection : null,
+          navDirection: nav ? getComputedStyle(nav).flexDirection : null,
+          appRows: app ? getComputedStyle(app).gridTemplateRows : null
         };
       });
       if (themeShell === null) themeShell = geometry;
