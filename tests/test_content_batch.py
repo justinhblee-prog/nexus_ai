@@ -204,14 +204,27 @@ class ContentBatchTests(unittest.TestCase):
             with batch._batch_execution_lock(destination):
                 self.assertTrue((destination / ".content-batch.lock").is_file())
 
-    def test_cli_rejects_unsupported_workload_before_preflight(self):
+    def test_cli_accepts_counts_above_legacy_fixed_workload_in_dry_run(self):
         with patch.object(sys, "argv", [
-            "run-content-batch.py", "--execute", "--allow-cloud-tts", "--originals", "12",
+            "run-content-batch.py", "--originals", "251", "--variants", "749",
+        ]):
+            with patch.object(batch, "run_batch") as run:
+                self.assertEqual(batch.main(), 0)
+                run.assert_not_called()
+
+    def test_cli_rejects_invalid_counts_before_preflight(self):
+        with patch.object(sys, "argv", [
+            "run-content-batch.py", "--execute", "--allow-cloud-tts", "--originals", "0",
         ]), patch.object(batch, "preflight_local_runtime") as preflight:
             with self.assertRaises(SystemExit) as raised:
                 batch.main()
         self.assertEqual(raised.exception.code, 2)
         preflight.assert_not_called()
+
+    def test_batch_rejects_nonpositive_original_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "original_count must be positive"):
+                batch.run_batch(0, 100, output_dir=tmp)
 
     def test_default_command_is_dry_run(self):
         with patch.object(sys, "argv", ["run-content-batch.py"]):
