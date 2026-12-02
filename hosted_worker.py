@@ -282,6 +282,8 @@ def process_one_job(
     lease_seconds=DEFAULT_LEASE_SECONDS,
     max_attempts=DEFAULT_MAX_ATTEMPTS,
 ):
+    if os.getenv("NEXUS_EXTERNAL_TTS_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise RuntimeError("external_tts_disabled: hosted render cannot claim a job without operator consent")
     if renderer is None:
         # Import the full media stack only in the actual worker process.
         from video_maker import render_pro_short
