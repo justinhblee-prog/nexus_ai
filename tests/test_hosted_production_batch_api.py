@@ -339,6 +339,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             [],
             self.channel_rows(),
             [],
+            [],
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
