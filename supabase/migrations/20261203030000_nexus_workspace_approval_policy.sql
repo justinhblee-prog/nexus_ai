@@ -162,9 +162,12 @@ DECLARE
   v_scope jsonb;
   v_values text[];
   v_value text;
+  v_job_id uuid;
+  v_job_platforms text[];
 BEGIN
   IF auth.uid() IS NULL THEN RETURN false; END IF;
   IF private.has_workspace_role(p_workspace_id, ARRAY['owner','admin']) THEN RETURN true; END IF;
+  v_job_id := NULLIF(p_job->>'job_id','')::uuid;
 
   FOR v_scope IN
     SELECT d.scope
@@ -177,6 +180,11 @@ BEGIN
   LOOP
     v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'countries'));
     v_value := COALESCE(p_job->>'country_code', p_job->>'region', '');
+    IF v_value = '' AND v_job_id IS NOT NULL THEN
+      SELECT COALESCE(s.settings->'trend_context'->>'region','') INTO v_value
+      FROM public.shorts_job_studio_settings AS s
+      WHERE s.workspace_id = p_workspace_id AND s.job_id = v_job_id;
+    END IF;
     IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
     v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'channels'));
@@ -185,17 +193,24 @@ BEGIN
 
     v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'categories'));
     v_value := COALESCE(p_job->>'category','');
+    IF v_value = '' AND v_job_id IS NOT NULL THEN
+      SELECT COALESCE(s.settings->'trend_context'->>'category','') INTO v_value
+      FROM public.shorts_job_studio_settings AS s
+      WHERE s.workspace_id = p_workspace_id AND s.job_id = v_job_id;
+    END IF;
     IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
     v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'platforms'));
+    IF v_job_id IS NOT NULL THEN
+      SELECT COALESCE(array_agg(DISTINCT v.platform_id), ARRAY[]::text[]) INTO v_job_platforms
+      FROM public.shorts_job_platform_variants AS v
+      WHERE v.workspace_id = p_workspace_id AND v.job_id = v_job_id;
+    ELSE
+      v_job_platforms := ARRAY(SELECT jsonb_array_elements_text(COALESCE(p_job->'platform_ids','[]'::jsonb)));
+    END IF;
     IF cardinality(v_values) > 0 AND (
-      jsonb_typeof(p_job->'platform_ids') IS DISTINCT FROM 'array'
-      OR jsonb_array_length(COALESCE(p_job->'platform_ids','[]'::jsonb)) = 0
-      OR EXISTS (
-        SELECT 1
-        FROM jsonb_array_elements_text(p_job->'platform_ids') AS job_platform(value)
-        WHERE NOT (job_platform.value = ANY(v_values))
-      )
+      cardinality(COALESCE(v_job_platforms, ARRAY[]::text[])) = 0
+      OR EXISTS (SELECT 1 FROM unnest(v_job_platforms) AS platform(value) WHERE NOT (platform.value = ANY(v_values)))
     ) THEN CONTINUE; END IF;
 
     RETURN true;
