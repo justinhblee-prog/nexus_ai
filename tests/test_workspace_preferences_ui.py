@@ -85,6 +85,10 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('client.update("workspace_preferences"', self.api)
         self.assertIn('client.insert("workspace_preferences"', self.api)
 
+    def test_frontend_modules_are_served_from_the_workspace_origin(self):
+        self.assertIn('FRONTEND_ASSET_DIR = Path(__file__).resolve().parent / "frontend"', self.api)
+        self.assertIn('app.mount("/frontend", StaticFiles(directory=str(FRONTEND_ASSET_DIR)), name="frontend")', self.api)
+
     def test_user_jwt_rest_allowlist_includes_only_public_preferences_table(self):
         self.assertIn('"workspace_preferences"', self.rest)
         self.assertNotIn('"private.workspace_preferences"', self.rest)
