@@ -127,9 +127,25 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     for region in REGIONS:
         market_items = [item for item in all_items if item["region"] == region]
         sources = sorted({str(item.get("source_name")) for item in market_items if item.get("source_name")})
+        region_health = [
+            details for details in source_summary.values()
+            if isinstance(details, dict) and str(details.get("region") or "").upper() == region
+        ]
+        successful_source_count = sum(details.get("status") == "success" for details in region_health)
+        failed_source_count = sum(details.get("status") == "failed" for details in region_health)
+        coverage_status = (
+            "observed" if market_items else
+            "scanned_no_signals" if successful_source_count else
+            "source_failed" if failed_source_count else
+            "not_observed"
+        )
         market_summary[region] = {
             "signal_count": len(market_items),
             "source_count": len(sources),
+            "configured_source_count": len(region_health),
+            "successful_source_count": successful_source_count,
+            "failed_source_count": failed_source_count,
+            "coverage_status": coverage_status,
             "sources": sources,
             "growth_signal_count": sum(item.get("growth_pct") is not None for item in market_items),
             "stale_signal_count": sum(bool(item.get("stale")) for item in market_items),
@@ -190,7 +206,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             {
                 "region": region,
                 "name": REGION_NAMES.get(region, region),
-                "coverage_status": "observed" if market_summary.get(region, {}).get("signal_count", 0) > 0 else "not_observed",
+                "coverage_status": market_summary.get(region, {}).get("coverage_status", "not_observed"),
                 **market_summary.get(region, {}),
             }
             for region in REGIONS
