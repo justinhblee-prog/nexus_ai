@@ -7,7 +7,7 @@ Updated: 2026-11-27
 ## Product invariants
 
 - Seven workspaces: Dashboard, AI Content Studio, Discovery, Review, Publishing, Analytics, Operations.
-- The four dashboard presentation modes (Intelligence, Creator, Global Analytics, Executive Intelligence) are views over the same data and capabilities. They must not fork business logic or fabricate metrics.
+- The four navigation layouts (left sidebar, top navigation, compact icon rail, right sidebar) use the same NEXUS Editorial Dark theme and identical content hierarchy. Only the navigation dock position changes; they must not fork business logic or fabricate metrics.
 - Appearance settings (palette, accent, density, typography/card treatment) are independent from the selected presentation mode.
 - Human approval is mandatory before upload. Upload defaults to private. No automatic public transition.
 - Missing measurements remain unavailable/null; never invent views, engagement, growth, or revenue.
@@ -87,7 +87,7 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 - Response includes `items[]`, `scan`, dynamic `market_summary`, `global_summary`, `country_coverage[]`, `cross_market_topics[]`, `period_type`, `available`, `ranking_basis`, `global_ranking_available`, and `growth_series_available`.
 - The configured registry currently contains 46 market locales. Google News RSS and Google Trends Trending RSS are configured per market; Hacker News and BBC News remain additional feeds. This is 46 configured markets, not a claim of complete worldwide country coverage or 46 independent local publishers.
 - Each market summary exposes signal/source counts, successful/failed configured-source counts, source names, growth/stale counts, top signal, best source rank, and a coverage status. Coverage states distinguish `observed`, `scanned_no_signals`, `source_failed`, and `not_observed`. A valid empty feed is a successful observation; a failed request or parse is not.
-- `global_summary` reports configured markets, signal-observed markets, observed signals/sources, cross-market topic count, and a coverage note. `cross_market_topics[]` reports normalized exact-topic overlap across markets; it is not a globally normalized popularity ranking.
+- `global_summary` reports configured markets, signal-observed markets, observed signals/sources, cross-market topic count, and a coverage note. `cross_market_topics[]` reports normalized exact-topic overlap across markets; `category_summary[]` groups observed signals by NEXUS content category and reports signal/market/source counts. Neither is a globally normalized popularity ranking.
 - Summary counts are calculated from the full fetched inventory before returned `items[]` is capped. Source-local ranks and native scores are retained; no cross-platform viral score, fabricated growth, or synthetic zero-trend data is produced.
 - Successful-source observations are appended to `public_trend_signal_observations` with source-native score, label, rank and observation timestamp. Growth is computed only from two observations of the same source/region/topic with the same score unit; stale/failed sources are never assigned fresh growth. The UI may render per-signal history sparklines where at least two observations exist. A globally normalized cross-platform rank remains unavailable until comparable platform signals exist.
 
