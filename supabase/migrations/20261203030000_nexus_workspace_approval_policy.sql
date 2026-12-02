@@ -105,40 +105,45 @@ BEGIN
   IF auth.uid() IS NULL THEN RETURN false; END IF;
   IF private.has_workspace_role(p_workspace_id, ARRAY['owner','admin']) THEN RETURN true; END IF;
 
-  SELECT d.scope INTO v_scope
-  FROM public.workspace_approval_delegations AS d
-  WHERE d.workspace_id = p_workspace_id
-    AND d.delegate_user_id = auth.uid()
-    AND d.revoked_at IS NULL
-    AND d.expires_at > now()
-  ORDER BY d.created_at DESC
-  LIMIT 1;
-  IF v_scope IS NULL THEN RETURN false; END IF;
+  FOR v_scope IN
+    SELECT d.scope
+    FROM public.workspace_approval_delegations AS d
+    WHERE d.workspace_id = p_workspace_id
+      AND d.delegate_user_id = auth.uid()
+      AND d.revoked_at IS NULL
+      AND d.expires_at > now()
+    ORDER BY d.created_at DESC
+  LOOP
+    v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'countries'));
+    v_value := COALESCE(p_job->>'country_code', p_job->>'region', '');
+    IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
-  v_values := ARRAY(SELECT jsonb_array_elements_text(COALESCE(v_scope->'countries','[]'::jsonb)));
-  v_value := COALESCE(p_job->>'country_code', p_job->>'region', '');
-  IF cardinality(v_values) > 0 AND NOT (v_value = ANY(v_values)) THEN RETURN false; END IF;
+    v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'channels'));
+    v_value := COALESCE(p_job->>'channel_id', '');
+    IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
-  v_values := ARRAY(SELECT jsonb_array_elements_text(COALESCE(v_scope->'channels','[]'::jsonb)));
-  v_value := COALESCE(p_job->>'channel_id', '');
-  IF cardinality(v_values) > 0 AND NOT (v_value = ANY(v_values)) THEN RETURN false; END IF;
+    v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'categories'));
+    v_value := COALESCE(p_job->>'category','');
+    IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
-  v_values := ARRAY(SELECT jsonb_array_elements_text(COALESCE(v_scope->'categories','[]'::jsonb)));
-  v_value := COALESCE(p_job->>'category','');
-  IF cardinality(v_values) > 0 AND NOT (v_value = ANY(v_values)) THEN RETURN false; END IF;
+    v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'platforms'));
+    IF cardinality(v_values) > 0 AND (
+      jsonb_typeof(p_job->'platform_ids') <> 'array'
+      OR jsonb_array_length(p_job->'platform_ids') = 0
+      OR EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements_text(p_job->'platform_ids') AS job_platform(value)
+        WHERE NOT (job_platform.value = ANY(v_values))
+      )
+    ) THEN CONTINUE; END IF;
 
-  v_values := ARRAY(SELECT jsonb_array_elements_text(COALESCE(v_scope->'platforms','[]'::jsonb)));
-  IF cardinality(v_values) > 0 AND NOT EXISTS (
-    SELECT 1
-    FROM jsonb_array_elements_text(COALESCE(p_job->'platform_ids','[]'::jsonb)) AS job_platform(value)
-    WHERE job_platform.value = ANY(v_values)
-  ) THEN RETURN false; END IF;
-
-  RETURN true;
+    RETURN true;
+  END LOOP;
+  RETURN false;
 END;
 $function$;
 REVOKE ALL ON FUNCTION private.has_workspace_approval_authority(text,jsonb) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.has_workspace_approval_authority(uuid,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.has_workspace_approval_authority(text,jsonb) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.review_hosted_shorts_job(
   p_job_id uuid,
