@@ -88,6 +88,26 @@ CREATE POLICY workspace_approval_delegation_admin_update
   USING (private.has_workspace_role(workspace_id, ARRAY['owner','admin']))
   WITH CHECK (private.has_workspace_role(workspace_id, ARRAY['owner','admin']));
 
+CREATE TABLE IF NOT EXISTS public.workspace_approval_events (
+  event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
+  job_id uuid NOT NULL REFERENCES public.shorts_jobs(job_id) ON DELETE CASCADE,
+  actor_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+  decision text NOT NULL CHECK (decision IN ('approved','rejected')),
+  stage text NOT NULL DEFAULT 'final_review' CHECK (stage IN ('trend_selection','production_start','final_review')),
+  details jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(details) = 'object'),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_workspace_approval_events_recent
+  ON public.workspace_approval_events(workspace_id, created_at DESC);
+ALTER TABLE public.workspace_approval_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.workspace_approval_events FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.workspace_approval_events TO authenticated;
+DROP POLICY IF EXISTS workspace_approval_events_member_read ON public.workspace_approval_events;
+CREATE POLICY workspace_approval_events_member_read
+  ON public.workspace_approval_events FOR SELECT TO authenticated
+  USING (private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor','viewer']));
+
 CREATE OR REPLACE FUNCTION private.has_workspace_approval_authority(
   p_workspace_id text,
   p_job jsonb
@@ -199,6 +219,13 @@ BEGIN
            approved_at = NULL, updated_at = now()
      WHERE job_id = p_job_id RETURNING * INTO v_job;
   END IF;
+
+  INSERT INTO public.workspace_approval_events (
+    workspace_id, job_id, actor_user_id, decision, stage, details
+  ) VALUES (
+    v_job.workspace_id, p_job_id, auth.uid(), v_status, 'final_review',
+    jsonb_build_object('approval_status', v_job.approval_status)
+  );
 
   UPDATE public.shorts_job_platform_variants
      SET status = v_status, updated_at = now()
