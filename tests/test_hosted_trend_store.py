@@ -47,6 +47,7 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert result["category_summary"][0]["market_count"] == 2
     assert result["global_timeseries"][0]["observation_count"] == 2
     assert result["global_timeseries"][0]["market_count"] == 2
+    assert result["global_timeseries"][0]["source_count"] == 2
     assert len(result["market_timeseries"]) == 2
     assert {point["region"] for point in result["market_timeseries"]} == {"KR", "US"}
     assert len(result["market_comparison"]) == len(REGIONS)
