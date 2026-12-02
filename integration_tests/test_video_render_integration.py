@@ -50,6 +50,7 @@ class VideoRenderIntegrationTests(unittest.TestCase):
                         voice_settings={"voice_profile": "ko-KR-InJoonNeural", "voice_rate": 8, "voice_pitch": -2},
                         scene_plan=["도시 야경 오프닝", "핵심 사실 화면", "자료 비교 화면", "결론 장면"],
                         caption_style="high_contrast",
+                        allow_external_tts=True,
                     )
 
                 self.assertTrue(os.path.isfile(video_path))
