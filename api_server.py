@@ -1685,12 +1685,15 @@ async def hosted_voice_preview(workspace_id: str, req: HostedVoicePreviewReq, re
     temp_path = None
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        sample_text = req.text.strip()
+        if not sample_text:
+            raise HTTPException(status_code=422, detail="음성 미리듣기 텍스트를 입력해 주세요.")
         import edge_tts
 
         with tempfile.NamedTemporaryFile(prefix="nexus-voice-preview-", suffix=".mp3", delete=False) as handle:
             temp_path = handle.name
         await edge_tts.Communicate(
-            req.text.strip(),
+            sample_text,
             req.voice_profile,
             rate=f"{req.voice_rate:+d}%",
             pitch=f"{req.voice_pitch:+d}Hz",
