@@ -464,6 +464,27 @@ try {
       JSON.stringify(Object.fromEntries(desktopThemeSnapshots)));
   }
 
+  // Each core workspace must expose the active product theme's own context panel.
+  const workspaceThemeViews = ["discovery", "studio", "review", "publishing"];
+  const layoutThemePairs = [["intelligence", "spotify"], ["creator", "pinterest"], ["global", "runwayml"], ["operations", "apple"]];
+  for (const [layout, theme] of layoutThemePairs) {
+    await page.locator("#header-layout").selectOption(layout);
+    await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
+    for (const view of workspaceThemeViews) {
+      await page.locator('[data-view="' + view + '"]').click();
+      await page.waitForFunction(value => document.querySelector("#view-" + value)?.classList.contains("active"), view);
+      const intro = await page.locator('#view-' + view + ' .theme-workspace-intro').evaluate(node => ({
+        visible: getComputedStyle(node).display !== "none",
+        visibleCopies: [...node.querySelectorAll("[data-theme-copy]")].filter(item => getComputedStyle(item).display !== "none").length,
+        themeCopy: getComputedStyle(node.querySelector('[data-theme-copy="' + document.documentElement.dataset.theme + '"]')).display !== "none"
+      }));
+      if (!intro.visible || intro.visibleCopies !== 1 || !intro.themeCopy || document.documentElement.dataset.theme !== theme) {
+        throw new Error("Theme-specific workspace context did not follow " + theme + " in " + view + ": " + JSON.stringify(intro));
+      }
+      await page.screenshot({path: "artifacts/nexus-" + theme + "-" + view + "-desktop.png", fullPage: true});
+    }
+  }
+
   await page.locator('[data-view="settings"]').click();
   const fixedThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
