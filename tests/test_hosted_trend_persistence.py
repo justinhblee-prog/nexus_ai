@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 
 from hosted_trend_store import read_shared_trends
 from hosted_trend_worker import OBSERVATION_REGIONS, persist_period
+from supabase_admin import SupabaseAdminError
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 
 
@@ -289,6 +290,49 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual(observations[0]["observed_at"], "2026-11-28T00:01:00")
             admin.delete_stale_public_trend_signals.assert_called_once_with(
                 "daily", "Feed", "2026-11-28T00:00:00"
+            )
+
+    def test_persist_period_keeps_current_signals_when_history_table_is_not_deployed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            conn.execute(
+                "INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("daily", "KR", 1, "AI agents", "Google Trends KR", "https://example.test",
+                 80, "interest index", None, None, "source rank", "2026-12-03T00:00:00"),
+            )
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-12-03T00:00:00", "2026-12-03T00:01:00",
+                 1, 1, 0, json.dumps({"Google Trends KR": {"status": "success"}})),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            admin.insert_public_trend_observations.side_effect = SupabaseAdminError("not found", 404)
+            self.assertEqual(persist_period(admin, "daily", str(path)), 1)
+            admin.upsert_public_trend_signals.assert_called_once()
+            admin.upsert_public_trend_scan.assert_called_once()
+            admin.delete_stale_public_trend_signals.assert_called_once_with(
+                "daily", "Google Trends KR", "2026-12-03T00:00:00"
             )
 
     def test_run_once_honors_configured_persistent_database_path(self):
