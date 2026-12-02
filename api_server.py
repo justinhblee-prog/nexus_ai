@@ -1503,14 +1503,14 @@ def hosted_approval_delegation_revoke(workspace_id: str, delegation_id: UUID, re
         role = _require_workspace_member(client, workspace_id, user_id)
         if role not in ("owner", "admin"):
             raise HTTPException(status_code=403, detail="워크스페이스 소유자 또는 관리자만 위임을 해제할 수 있습니다.")
-        rows = client.update("workspace_approval_delegations", {
-            "workspace_id": f"eq.{workspace_id}",
-            "delegation_id": f"eq.{delegation_id}",
-            "revoked_at": "is.null",
-        }, {"revoked_at": datetime.now(timezone.utc).isoformat()}) or []
-        if not rows:
-            raise HTTPException(status_code=404, detail="활성 위임을 찾을 수 없습니다.")
-        return {"revoked": True, "delegation": rows[0]}
+        result = client.rpc("revoke_workspace_approval_delegation", {"p_delegation_id": str(delegation_id)})
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="위임 회수 결과를 확인할 수 없습니다.")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="위임 내역을 찾을 수 없습니다.")
+        if result.get("error") == "already_revoked":
+            raise HTTPException(status_code=409, detail="이미 회수된 위임입니다.")
+        return {"revoked": True, "delegation": result.get("delegation")}
     except HTTPException:
         raise
     except SupabaseRestError as exc:
