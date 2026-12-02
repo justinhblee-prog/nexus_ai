@@ -60,7 +60,7 @@ try {
       { topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }
     ], category_summary: [
       { category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }
-    ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" } });
+    ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" }, observation_store_available: false });
     if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
     if (path.endsWith("/schedules")) return json({ items: [] });
     if (path.endsWith("/voice-preview") && request.method() === "POST") {
@@ -76,6 +76,7 @@ try {
   if (!(await page.locator("#market-hot-signals").innerText()).includes("Korea AI Creator Trend")) throw new Error("Market hot-signal feed did not render the API result");
   if (!(await page.locator("#global-market-kpis").innerText()).includes("4/46")) throw new Error("Global coverage KPI did not distinguish configured and observed markets");
   if (!(await page.locator("#cross-market-topics").innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
+  if (!(await page.locator("#global-trend-timeline").innerText()).includes("마이그레이션이 아직 적용되지 않았습니다")) throw new Error("Missing trend-history schema was incorrectly presented as an empty history");
   if (!(await page.locator("#category-breakdown").innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
   if (!(await page.locator(".coverage-details").evaluate(node => node.open))) await page.locator(".coverage-details summary").click();
   if (!(await page.locator("#country-coverage-list").innerText()).includes("미관측")) throw new Error("Unobserved markets must be distinguished from zero-trend markets");
