@@ -1200,8 +1200,11 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         market_summary = result.get("market_summary") or {}
         fallback_regions = {
             region for region in ("KR", "US", "JP", "GB")
-            if int((market_summary.get(region) or {}).get("signal_count") or 0)
-               <= int((market_summary.get(region) or {}).get("stale_signal_count") or 0)
+            if int((market_summary.get(region) or {}).get(
+                "fresh_signal_count",
+                int((market_summary.get(region) or {}).get("signal_count") or 0)
+                - int((market_summary.get(region) or {}).get("stale_signal_count") or 0),
+            ) or 0) <= 0
         }
         if not fallback_regions:
             return result
