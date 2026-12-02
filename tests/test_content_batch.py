@@ -269,6 +269,7 @@ class ContentBatchTests(unittest.TestCase):
     def test_executes_thirteen_originals_and_seventeen_platform_variants(self):
         fake_renderer = types.ModuleType("video_maker")
         calls = {"generated": 0, "rendered": 0}
+        rendered_output_dirs = []
 
         def generate(channel_name, persona, topic, strict=False):
             calls["generated"] += 1
@@ -281,9 +282,11 @@ class ContentBatchTests(unittest.TestCase):
 
         def render(*args, **kwargs):
             calls["rendered"] += 1
+            rendered_output_dirs.append(kwargs.get("output_dir"))
             if calls["rendered"] == 1:
                 raise RuntimeError("simulated_transient_tts_failure")
-            path = Path(tempfile.gettempdir()) / f"nexus-batch-test-{calls['rendered']}.mp4"
+            path = Path(kwargs["output_dir"]) / f"nexus-batch-test-{calls['rendered']}.mp4"
+            path.write_bytes(b"generated artifact")
             return str(path), kwargs.get("title_override", "test"), kwargs.get("script_override", "")
 
         fake_renderer.render_pro_short = render
@@ -303,6 +306,8 @@ class ContentBatchTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertEqual(calls["generated"], 30)
         self.assertEqual(calls["rendered"], 31)
+        self.assertEqual(set(rendered_output_dirs), {tmp})
+        self.assertTrue(all(Path(item["video_path"]).parent == Path(tmp) for item in report["records"] if item.get("ok")))
         self.assertEqual(report["target"]["originals"], 13)
         self.assertEqual(report["target"]["platform_variants"], 17)
         self.assertEqual(report["successful_outputs"], 30)
