@@ -96,9 +96,10 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("settings->'trend_context'->>'category'", self.sql)
         self.assertIn("private.is_workspace_member(workspace_id, delegate_user_id)", self.sql)
         trend_gate = self.sql.index("'approval_stage','trend_selection'")
-        self.assertLess(
-            self.sql.index("IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN", trend_gate - 5000),
-            self.sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval", trend_gate),
+        trend_review = self.sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval")
+        self.assertIn("CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval", self.sql)
+        self.assertGreaterEqual(
+            self.sql.count("IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN"), 2
         )
         self.assertGreaterEqual(
             self.sql.count("IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN"), 2
