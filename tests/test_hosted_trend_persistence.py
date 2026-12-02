@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from hosted_trend_store import read_shared_trends
 from hosted_trend_worker import persist_period
-from api_server import _trend_fallback_region_limits
+from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 
 
 class SharedTrendStoreTests(unittest.TestCase):
