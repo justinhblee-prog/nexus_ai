@@ -1224,3 +1224,12 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Updated the market-first dashboard to label mixed responses as `저장 + 실시간 공개 피드` and append the fallback scan status. Added `test_market_freshness_identifies_mixed_shared_and_fallback_feeds`.
 - UI commit: `3adc79fbae4e430b983e51b87732291c551eb815`; regression test commit: `eff9b94b5a57ebb2e635ba04bc6341bafafd1f9c`.
 - Exact-head CI is required for this UI change and the preceding fallback fixture correction. Status remains **IMPLEMENTED_UNVERIFIED** until latest PR-head UI/runtime, Shorts runtime, and isolated Supabase workflows finish. All PRs remain Draft/Open/Unmerged; no deployment or publication.
+
+### Unknown trend-source health fail-closed correction
+
+- Further backend review found that missing/unknown source health was counted as not-fresh but the individual trend row still appeared non-stale and could retain a computed growth percentage. That contradicted the confirmed-source freshness contract.
+- Shared trend rows are now considered fresh only when source health is explicitly `success`; failed, running, and unknown states are stale and do not receive a current growth calculation. The UI distinguishes a known source failure from unconfirmed source health.
+- Added backend regression `test_unknown_source_health_is_stale_and_never_reports_growth` and UI assertions for the distinct unknown-health label.
+- Code commits: `76b891e` (store), `8f368ba` (UI); tests: `78c4b46`, `4d21d21`.
+- Live Supabase read-only check against active project `ai_studio` / `lmdhgqfqvfyymfrovaty` confirms `public_trend_signals` and `public_trend_scans` currently each contain **0 rows**. The trend-store migration is applied, but no live ingestion has populated it. No database write, migration, worker activation, or credential change was performed. Isolated CI success must not be described as live ingestion.
+- Exact-head UI/runtime, Shorts runtime, and isolated Supabase workflows are required for the latest code/test head. Status: **IMPLEMENTED_UNVERIFIED** pending these runs. PR #33 remains Draft/Open/Unmerged.
