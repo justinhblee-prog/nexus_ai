@@ -1094,8 +1094,8 @@ def hosted_workspace_preferences_put(
         if (
             not isinstance(widget_ids, list)
             or len(widget_ids) > len(allowed_widgets)
-            or len(set(widget_ids)) != len(widget_ids)
             or any(not isinstance(widget_id, str) or widget_id not in allowed_widgets for widget_id in widget_ids)
+            or len(set(widget_ids)) != len(widget_ids)
         ):
             raise HTTPException(status_code=422, detail=f"Invalid dashboard widgets for theme: {theme_name}")
     if len(str(widget_config)) > 8192:
