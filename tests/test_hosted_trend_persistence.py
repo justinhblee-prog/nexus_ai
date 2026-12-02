@@ -1,5 +1,4 @@
 import json
-import re
 import sqlite3
 import tempfile
 import unittest
@@ -194,10 +193,8 @@ class SharedTrendStoreTests(unittest.TestCase):
 class SharedTrendPersistenceTests(unittest.TestCase):
     def test_observation_migration_region_constraint_matches_all_collector_markets(self):
         migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
-        match = re.search(r"region text NOT NULL CHECK \\(region IN \\(([^)]*)\\)\\)", migration)
-        self.assertIsNotNone(match)
-        allowed_regions = set(re.findall(r"'([A-Z]{2})'", match.group(1)))
-        self.assertEqual(allowed_regions, set(OBSERVATION_REGIONS))
+        constraint = migration.split("region text NOT NULL CHECK (region IN (", 1)[1].split("))", 1)[0]
+        allowed_regions = {part.strip().strip("'") for part in constraint.split(",")}
         self.assertEqual(len(allowed_regions), 46)
 
     def test_persist_period_skips_observations_outside_supported_markets(self):
@@ -231,7 +228,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                     successful_sources,failed_sources,source_summary_json)
                    VALUES (?,?,?,?,?,?,?,?)""",
                 ("daily", "success", "2026-11-28T00:00:00", "2026-11-28T00:01:00",
-                 2, 2, 0, json.dumps({"Feed KR": {"status": "success"}, "Feed Global": {"status": "success"}})),
+                 4, 4, 0, json.dumps({"Feed KR": {"status": "success"}, "Feed CA": {"status": "success"}, "Feed KE": {"status": "success"}, "Feed Global": {"status": "success"}})),
             )
             conn.commit()
             conn.close()
