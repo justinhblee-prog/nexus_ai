@@ -356,6 +356,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                 video_path, rendered_title, full_script = render_pro_short(
                     CHANNEL, PERSONA, f"{platform or 'master'} {title}", "",
                     script_override=" ".join(sentences), title_override=title,
+                    output_dir=output_dir,
                 )
                 stage_times["render_and_tts"] = round(time.perf_counter() - render_started, 3)
                 qa_started = time.perf_counter()
