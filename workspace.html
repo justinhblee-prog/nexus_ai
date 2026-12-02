@@ -1051,21 +1051,28 @@ $('production-plan-form').onsubmit=async e=>{
  finally{button.disabled=false;button.textContent='물량 계산'}
 };
 
+let pendingProductionRequest=null;
 $('production-auto-submit').onclick=async()=>{
- const platformIds=[...new Set($('production-platforms').value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean))];
- const shareRaw=$('production-share').value.trim();const share=shareRaw?Number(shareRaw)/100:null;
- if(platformIds.length<2){say('하이브리드 자동 배치는 준비된 플랫폼을 2개 이상 선택해야 합니다.',true);return}
  const button=$('production-auto-submit'),result=$('production-plan-result');
+ const request=pendingProductionRequest||{
+  key:'nexus-auto-'+active.workspace_id+'-'+Date.now(),
+  workspaceId:active.workspace_id,
+  platformIds:[...new Set($('production-platforms').value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean))],
+  totalTarget:Math.max(30,Math.floor(Number($('production-total-target').value)||30)),
+  share:(()=>{const raw=$('production-share').value.trim();return raw?Number(raw)/100:null})()
+ };
+ if(request.platformIds.length<2){say('하이브리드 자동 배치는 준비된 플랫폼을 2개 이상 선택해야 합니다.',true);return}
+ pendingProductionRequest=request;
  button.disabled=true;button.textContent='로컬 AI 생성 중…';
  try{
-  const requestKey='nexus-auto-'+active.workspace_id+'-'+Date.now();
-  const payload=await localAgentApi('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/production-batches/auto',{
+  const payload=await localAgentApi('/api/hosted/workspaces/'+encodeURIComponent(request.workspaceId)+'/production-batches/auto',{
    method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({
-    idempotency_key:requestKey,
-    platform_ids:platformIds,total_target:Math.max(30,Math.floor(Number($('production-total-target').value)||30)),minimum_per_platform:5,original_share:share
+    idempotency_key:request.key,
+    platform_ids:request.platformIds,total_target:request.totalTarget,minimum_per_platform:5,original_share:request.share
    })
   });
+  pendingProductionRequest=null;
   const batch=payload.batch||{},generation=payload.generation||{};
   const masterCount=Number(batch.job_count||generation.master_items||0);
   const outputCount=Number(batch.variant_count||0);
@@ -1081,7 +1088,7 @@ $('production-auto-submit').onclick=async()=>{
   say('로컬 Ollama가 원본 대본을 생성하고 하이브리드 제작 배치를 큐에 등록했습니다. 게시하지 않았습니다.');
   await load();
  }catch(error){say('자동 배치 생성 실패: '+error.message,true)}
- finally{button.disabled=false;button.textContent='로컬 AI 자동 배치 생성'}
+ finally{button.disabled=false;button.textContent=pendingProductionRequest?'부분 실패 요청 재개':'로컬 AI 자동 배치 생성'}
 };
 
 $('production-plan-result').addEventListener('click',async event=>{
