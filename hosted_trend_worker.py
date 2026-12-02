@@ -79,6 +79,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     for batch in _chunks(payload):
         admin.upsert_public_trend_signals(batch)
 
+    supported_regions = {str(item[0]).upper() for item in trend_radar.MARKET_REGIONS}
     observation_payload = [
         {
             "period_type": period_type,
@@ -92,7 +93,9 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "observed_at": observed_at or item.get("created_at"),
         }
         for item in payload
-        if item["source_name"] in successful_sources and (observed_at or item.get("created_at"))
+        if item["source_name"] in successful_sources
+        and str(item["region"]).upper() in supported_regions
+        and (observed_at or item.get("created_at"))
     ]
     for batch in _chunks(observation_payload):
         admin.insert_public_trend_observations(batch)
