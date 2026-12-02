@@ -1054,6 +1054,7 @@ $('production-plan-form').onsubmit=async e=>{
 let pendingProductionRequest=null;
 $('production-auto-submit').onclick=async()=>{
  const button=$('production-auto-submit'),result=$('production-plan-result');
+ if(pendingProductionRequest&&pendingProductionRequest.workspaceId!==active.workspace_id)pendingProductionRequest=null;
  const request=pendingProductionRequest||{
   key:'nexus-auto-'+active.workspace_id+'-'+Date.now(),
   workspaceId:active.workspace_id,
