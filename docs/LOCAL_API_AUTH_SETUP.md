@@ -30,7 +30,7 @@ Keep NEXUS_COOKIE_SECURE=false for localhost HTTP. Set it to true only when serv
 
 ## External TTS consent gate
 
-External narration sends script text to Microsoft Edge TTS and may fall back to Google TTS. Keep `NEXUS_EXTERNAL_TTS_ENABLED=false` by default. The hosted render worker claims no jobs and the renderer refuses to start unless the operator explicitly enables this setting. The hosted voice-preview API additionally requires a per-request `external_tts_consent=true` acknowledgement from the UI; the checkbox explains the text transfer. Local batch scripts require `--allow-cloud-tts` and enable the setting only within that process.
+External narration sends script text to Microsoft Edge TTS and may fall back to Google TTS. Keep `NEXUS_EXTERNAL_TTS_ENABLED=false` by default. The hosted render worker claims no jobs and the renderer refuses to start unless the operator explicitly enables this setting. The hosted voice-preview API additionally requires a per-request `external_tts_consent=true` acknowledgement from the UI; the checkbox explains the text transfer. Local batch scripts require `--allow-cloud-tts` and pass explicit per-run renderer permission; the legacy content-batch CLI scopes its environment override to that process only. Neither changes persistent server configuration.
 
 ## Verification and recovery
 
