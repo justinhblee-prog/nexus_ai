@@ -505,6 +505,10 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-layout][data-theme="apple"] .top{background:transparent}
 @media(max-width:680px){:root[data-layout][data-theme="pinterest"] #trends{columns:1}:root[data-layout][data-theme="pinterest"] .global-analysis-grid,:root[data-layout][data-theme="apple"] .global-analysis-grid{grid-template-columns:1fr}:root[data-layout][data-theme="runwayml"] .app{grid-template-columns:1fr}}
 
+
+/* Legacy manual overrides are intentionally hidden: the four named themes own their palettes. */
+.appearance-customization{display:none!important}
+@media(max-width:680px){#trends .trend{grid-template-columns:minmax(0,1fr);width:100%;min-width:0}#trends .trend .item-main{width:100%;min-width:0}#trends .trend .toolbar{display:flex;width:100%;min-width:0;flex-wrap:wrap}}
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
