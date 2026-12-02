@@ -55,3 +55,43 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert len(result["market_timeseries"]) == 2
     assert {point["region"] for point in result["market_timeseries"]} == {"KR", "US"}
     assert len(result["market_comparison"]) == len(REGIONS)
+
+
+def test_preserves_historical_observations_when_current_scan_has_no_signals():
+    client = Mock()
+    client.select.side_effect = [
+        [],
+        [{
+            "status": "success",
+            "completed_at": "2026-12-02T10:00:00+00:00",
+            "item_count": 0,
+            "source_summary": {"Google Trends KR": {"region": "KR", "status": "success", "item_count": 0}},
+        }],
+        [{
+            "region": "KR",
+            "topic": "AI agents",
+            "source_name": "Google Trends KR",
+            "source_score": 120,
+            "source_score_label": "traffic",
+            "source_rank": 1,
+            "observed_at": "2026-12-01T10:00:00+00:00",
+        }],
+    ]
+
+    result = read_shared_trends(client, limit=30)
+
+    assert result["items"] == []
+    assert result["global_timeseries"] == [{
+        "date": "2026-12-01",
+        "observation_count": 1,
+        "market_count": 1,
+        "source_count": 1,
+    }]
+    assert result["market_timeseries"] == [{
+        "date": "2026-12-01",
+        "region": "KR",
+        "observation_count": 1,
+        "unique_topic_count": 1,
+        "source_count": 1,
+    }]
+    assert client.select.call_count == 3
