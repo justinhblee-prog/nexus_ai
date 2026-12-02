@@ -16,6 +16,8 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
             "completed_at": "2026-12-02T10:00:00+00:00",
             "source_summary": {
                 "Google News DE": {"region": "DE", "status": "success", "item_count": 0},
+                "Google Trends KR": {"region": "KR", "status": "success", "item_count": 1},
+                "Google Trends US": {"region": "US", "status": "success", "item_count": 1},
                 "Google Trends DE": {"region": "DE", "status": "success", "item_count": 0},
             },
         }],
@@ -33,6 +35,8 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert len(result["country_coverage"]) == len(REGIONS)
     by_region = {item["region"]: item for item in result["country_coverage"]}
     assert by_region["KR"]["coverage_status"] == "observed"
+    assert by_region["KR"]["fresh_signal_count"] == 1
+    assert by_region["US"]["fresh_signal_count"] == 1
     assert by_region["US"]["coverage_status"] == "observed"
     assert by_region["JP"]["coverage_status"] == "not_observed"
     assert by_region["JP"]["signal_count"] == 0
