@@ -2127,11 +2127,16 @@ def hosted_generate_production_batch(
         )
         master_count = plan["original_content_count"]
         chunk_count = (master_count + 99) // 100
-        if chunk_count > 1 and master_count // chunk_count < max(5, (30 + len(req.platform_ids) - 1) // len(req.platform_ids)):
-            raise HTTPException(status_code=422, detail="Requested volume cannot be divided into valid atomic chunks")
         chunk_sizes = [master_count // chunk_count + (1 if index < master_count % chunk_count else 0) for index in range(chunk_count)]
+        minimum_chunk_jobs = max(req.minimum_per_platform, (30 + len(req.platform_ids) - 1) // len(req.platform_ids))
+        minimum_chunk_target = max(30, len(req.platform_ids) * req.minimum_per_platform)
+        if chunk_count > 1 and master_count // chunk_count < minimum_chunk_jobs:
+            raise HTTPException(status_code=422, detail="Requested volume cannot be divided into 100-master-job transactions while preserving each chunk's platform minimum")
+        if minimum_chunk_target * chunk_count > plan["daily_target"]:
+            raise HTTPException(status_code=422, detail="Requested output target is too small to preserve the per-platform minimum in every atomic chunk")
+        remaining_target = plan["daily_target"] - minimum_chunk_target * chunk_count
         chunk_targets = [
-            (plan["daily_target"] * size) // master_count
+            minimum_chunk_target + (remaining_target * size) // master_count
             for size in chunk_sizes
         ]
         for index in range(plan["daily_target"] - sum(chunk_targets)):
