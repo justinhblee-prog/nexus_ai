@@ -185,7 +185,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertNotIn("Fallback KR trend", topics)
         self.assertIn("Fallback US trend", topics)
         self.assertIn("Fallback JP trend", topics)
-        self.assertEqual(result["fallback_regions"], ["GB", "JP"])
+        self.assertEqual(result["fallback_regions"], ["JP", "US"])
         self.assertEqual(result["scope"], "mixed_shared_and_on_demand_public_feeds")
         self.assertEqual(result["market_summary"]["KR"]["signal_count"], 1)
         radar.fetch_public_trend_snapshot.assert_called_once_with(period_type="daily")
@@ -219,8 +219,9 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
              }):
             radar.fetch_public_trend_snapshot.return_value = snapshot
             result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), period="daily")
-        self.assertEqual(result["fallback_regions"], ["JP", "US"])
+        self.assertEqual(result["fallback_regions"], ["GB", "JP"])
         self.assertEqual(result["market_summary"]["US"]["signal_count"], 2)
+        self.assertNotIn("US", [item.get("region") for item in result["items"] if item.get("scope") == "on_demand_public_feeds"])
         self.assertEqual(len(result["items"]), 100)
         self.assertEqual(sum(item.get("scope") == "on_demand_public_feeds" for item in result["items"]), 31)
         self.assertEqual(sum(item.get("scope") == "shared_public_signals" for item in result["items"]), 69)
