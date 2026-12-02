@@ -13,6 +13,7 @@ on:
   push:
     branches:
       - feat/nexus-global-command-center-20261203
+      - feat/nexus-global-intelligence-e2e-20261203
 
 permissions:
   contents: read
@@ -68,4 +69,4 @@ jobs:
 
       - name: Explain skipped collection
         if: steps.config.outputs.configured != 'true'
-        run: echo "No Supabase writes were made because the required repository secrets are not configured."
+        run: echo "No Supabase writes were made; collection was skipped by the opt-in, confirmation, or credentials gate."
