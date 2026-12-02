@@ -257,11 +257,8 @@ try {
     node.value = "#123abc";
     node.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await page.locator("#density").selectOption("compact");
-  await page.locator("#card-style").selectOption("glass");
-  await page.locator("#font-family").selectOption("system");
-  await page.locator("#chart-style").selectOption("compact");
-  await page.locator('[data-visual-theme="pinterest"]').click();
+  const fixedThemeVisibility = await page.locator(".visual-theme-setting").isVisible();
+  if (fixedThemeVisibility) throw new Error("Visual theme customization must remain hidden; NEXUS uses one fixed brand theme");
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
@@ -398,7 +395,7 @@ try {
       }
     }
   }
-  // Capture and verify all four real hosted workspace layout treatments on desktop.
+  // All four presets retain the same NEXUS theme and content grid; only the navigation dock moves.
   const desktopThemeSnapshots = new Map();
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
     await page.locator("#header-layout").selectOption(layout);
@@ -406,46 +403,37 @@ try {
     await page.locator('[data-view="dashboard"]').click();
     const visualProfile = await page.evaluate(() => ({
       background: getComputedStyle(document.body).backgroundColor,
+      panel: getComputedStyle(document.querySelector(".card")).backgroundColor,
       shellColumns: getComputedStyle(document.querySelector(".app")).gridTemplateColumns,
-      sidebarPosition: getComputedStyle(document.querySelector(".sidebar")).position,
-      navDirection: getComputedStyle(document.querySelector(".nav")).flexDirection
+      contentColumns: getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns,
+      metricsColumns: getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns,
+      sidebarRect: (() => { const r=document.querySelector(".sidebar").getBoundingClientRect(); return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]; })()
     }));
-    if (!visualProfile.background || !visualProfile.shellColumns ||
-        visualProfile.shellColumns === "none") {
-      throw new Error("Workspace layout did not apply a complete visual profile: " + layout);
+    if (!visualProfile.background || !visualProfile.shellColumns || visualProfile.shellColumns === "none") {
+      throw new Error("Navigation position did not apply: " + layout);
     }
     desktopThemeSnapshots.set(layout, visualProfile);
-    await page.screenshot({ path: "artifacts/nexus-theme-" + layout + "-desktop.png", fullPage: true });
+    await page.screenshot({ path: "artifacts/nexus-menu-" + layout + "-desktop.png", fullPage: true });
   }
-  if (new Set([...desktopThemeSnapshots.values()].map(value => value.background)).size !== 1 ||
-      new Set([...desktopThemeSnapshots.values()].map(value => value.shellColumns)).size !== 4) {
-    throw new Error("The four NEXUS layouts must preserve the selected visual theme while keeping distinct shell geometry: " +
+  const snapshots = [...desktopThemeSnapshots.values()];
+  if (new Set(snapshots.map(value => value.background)).size !== 1 ||
+      new Set(snapshots.map(value => value.panel)).size !== 1 ||
+      new Set(snapshots.map(value => value.contentColumns)).size !== 1 ||
+      new Set(snapshots.map(value => value.metricsColumns)).size !== 1 ||
+      new Set(snapshots.map(value => value.shellColumns)).size !== 4) {
+    throw new Error("NEXUS layouts must keep the same theme/content grid and only change navigation position: " +
       JSON.stringify(Object.fromEntries(desktopThemeSnapshots)));
   }
 
-  // Visual themes are independent of the four structural layouts and each has its own palette.
   await page.locator('[data-view="settings"]').click();
-  const visualThemeSnapshots = new Map();
-  for (const theme of ["spotify", "pinterest", "runwayml", "apple"]) {
-    await page.locator('[data-visual-theme="' + theme + '"]').click();
-    await page.waitForFunction(value => document.documentElement.dataset.theme === value, theme);
-    const profile = await page.evaluate(() => {
-      const style = getComputedStyle(document.documentElement);
-      return {
-        background: style.getPropertyValue("--bg").trim(),
-        panel: style.getPropertyValue("--panel").trim(),
-        accent: style.getPropertyValue("--accent").trim(),
-        radius: style.getPropertyValue("--radius").trim()
-      };
-    });
-    visualThemeSnapshots.set(theme, profile);
-    await page.screenshot({ path: "artifacts/nexus-visual-" + theme + "-desktop.png", fullPage: true });
+  const fixedThemeState = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    visualThemeHidden: getComputedStyle(document.querySelector(".visual-theme-setting")).display === "none",
+    customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none"
+  }));
+  if (fixedThemeState.theme !== "nexus" || !fixedThemeState.visualThemeHidden || !fixedThemeState.customizationHidden) {
+    throw new Error("NEXUS brand theme must remain fixed across menu positions: " + JSON.stringify(fixedThemeState));
   }
-  if (new Set([...visualThemeSnapshots.values()].map(value => JSON.stringify(value))).size !== 4) {
-    throw new Error("All four reference-based visual themes must have distinct palettes and surface geometry: " +
-      JSON.stringify(Object.fromEntries(visualThemeSnapshots)));
-  }
-  await page.locator('[data-visual-theme="spotify"]').click();
 
   await page.evaluate(() => {
     window.scrollTo(0, 500);
@@ -461,7 +449,7 @@ try {
     throw new Error("Left navigation did not return the workspace content to the top");
   }
 
-  // Check the four selectable layout themes at a narrow mobile viewport.
+  // Check all four navigation positions at a narrow mobile viewport.
   await page.setViewportSize({ width: 390, height: 844 });
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
     await page.locator("#header-layout").selectOption(layout);
@@ -602,7 +590,7 @@ try {
     mobileOperationsWorkerStatus: "passed",
     mobileAllViewsNoOverflow: "passed",
     navigationScrollToTop: "passed",
-    fourLayoutThemesAndMobileWidth: "passed",
+    fourMenuPositionsAndMobileWidth: "passed",
     explicitAnalyticsRefresh: "passed",
     analyticsRefreshFailureRecovery: "passed",
     crossTabSessionRestored: true,
