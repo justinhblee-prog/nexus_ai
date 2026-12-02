@@ -1699,7 +1699,11 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 "caption_language": caption_language,
                 "scene_plan": [scene.strip() for scene in scene_plan if scene.strip()],
             }
-        job = client.rpc("create_hosted_shorts_job", {
+        rpc_name = (
+            "create_hosted_shorts_job_with_studio_settings"
+            if studio_settings is not None else "create_hosted_shorts_job"
+        )
+        rpc_params = {
             "p_workspace_id": workspace_id,
             "p_idempotency_key": req.idempotency_key,
             "p_channel_id": str(req.channel_id),
@@ -1708,19 +1712,16 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             "p_script": req.script.strip(),
             "p_platform_ids": req.platform_ids,
             "p_platform_locales": req.platform_locales or {},
-        })
+        }
+        if studio_settings is not None:
+            rpc_params["p_studio_settings"] = studio_settings
+        job = client.rpc(rpc_name, rpc_params)
         if isinstance(job, dict) and job.get("error") == "idempotency_conflict":
-            raise HTTPException(status_code=409, detail="This request key was already used for different job content")
+            raise HTTPException(status_code= 409, detail="This request key was already used for different job content or Studio settings")
         if not isinstance(job, dict) or not job.get("job_id"):
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
-        if studio_settings is not None:
-            saved = client.rpc("save_hosted_shorts_job_studio_settings", {
-                "p_workspace_id": workspace_id,
-                "p_job_id": str(job["job_id"]),
-                "p_settings": studio_settings,
-            })
-            if saved is not True and not (isinstance(saved, dict) and saved.get("saved") is True):
-                raise HTTPException(status_code=503, detail="Studio voice and scene settings could not be confirmed")
+        if studio_settings is not None and job.get("studio_settings_saved") is not True:
+            raise HTTPException(status_code=503, detail="Studio voice and scene settings could not be confirmed")
         return {"job": job, "idempotent_replay": bool(job.get("idempotent_replay"))}
     except HTTPException:
         raise
