@@ -5208,8 +5208,8 @@ def delete_job(job_id: int):
 def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100):
     """Return source-attributed shared trend signals to authenticated workspace members."""
     _validate_workspace_id(workspace_id)
-    if limit < 1 or limit > 500:
-        raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
