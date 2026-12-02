@@ -93,7 +93,6 @@ try {
   if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
   if (await radar.locator('a[href^="javascript:"]').count()) throw new Error("Unsafe source URL was rendered as a clickable link");
 
-  await page.locator('.nav button').filter({ hasText: "Discovery" }).click();
   await radar.locator('[data-select="0"]').click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (approvalRequests.length !== 1) throw new Error("Selecting a trend did not create exactly one first-stage approval request");
@@ -106,7 +105,7 @@ try {
     throw new Error("Approved trend provenance was not preserved in the Studio brief");
   }
 
-  await page.locator('.nav button').filter({ hasText: "Discovery" }).click();
+  await page.locator('.nav button').filter({ hasText: "Dashboard" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   if (overflow) throw new Error("Global Intelligence workspace overflows the mobile viewport");
