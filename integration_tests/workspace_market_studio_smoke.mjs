@@ -103,9 +103,11 @@ try {
   await page.locator("#studio-voice").selectOption("ko-KR-InJoonNeural");
   await page.locator("#studio-voice-rate").fill("8");
   await page.locator("#studio-voice-pitch").fill("-2");
+  await page.locator("#external-tts-consent").check();
   await page.locator("#voice-preview-generate").click();
   await page.waitForFunction(() => document.querySelector("#voice-preview-status")?.textContent.includes("음성 샘플 생성 완료"));
-  if (!voicePreviewBody || voicePreviewBody.voice_profile !== "ko-KR-InJoonNeural" ||
+  if (!voicePreviewBody || voicePreviewBody.external_tts_consent !== true ||
+      voicePreviewBody.voice_profile !== "ko-KR-InJoonNeural" ||
       voicePreviewBody.voice_rate !== 8 || voicePreviewBody.voice_pitch !== -2 ||
       !voicePreviewBody.text.includes("첫 문장 미리보기")) throw new Error("Voice preview did not submit the selected settings and current script");
   if (!(await page.locator("#voice-preview-audio").getAttribute("src")).startsWith("data:audio/mpeg;base64,")) {
