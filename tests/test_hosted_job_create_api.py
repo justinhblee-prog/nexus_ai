@@ -140,6 +140,56 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertFalse(result["global_ranking_available"])
         self.assertEqual(client.select.call_args_list[1].args[1]["period_type"], "eq.weekly")
 
+    def test_trend_endpoint_fills_only_missing_markets_from_on_demand_public_feeds(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [{
+                "region": "KR", "topic": "Stored KR trend", "source_name": "Google News KR",
+                "rank_no": 1, "stale": False,
+            }],
+            [{"status": "success", "source_summary": {}}],
+            [],
+        ]
+        snapshot = {
+            "items": [
+                {"region": "KR", "topic": "Fallback KR trend", "source_name": "Google Trends KR"},
+                {"region": "US", "topic": "Fallback US trend", "source_name": "Google Trends US", "stale": False},
+                {"region": "JP", "topic": "Fallback JP trend", "source_name": "Google Trends JP", "stale": False},
+            ],
+            "market_summary": {
+                "KR": {"signal_count": 1, "source_count": 1},
+                "US": {"signal_count": 1, "source_count": 1},
+                "JP": {"signal_count": 1, "source_count": 1},
+                "GB": {"signal_count": 0, "source_count": 0},
+            },
+            "scan": {"status": "partial"},
+        }
+        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}), \\
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "trend_radar", create=True) as radar, \\
+             patch.object(self.api, "read_shared_trends", return_value={
+                 "items": [{"region": "KR", "topic": "Stored KR trend", "stale": False}],
+                 "market_summary": {
+                     "KR": {"signal_count": 1, "stale_signal_count": 0},
+                     "US": {"signal_count": 0, "stale_signal_count": 0},
+                     "JP": {"signal_count": 0, "stale_signal_count": 0},
+                     "GB": {"signal_count": 0, "stale_signal_count": 0},
+                 },
+                 "scan": {"status": "success"},
+             }):
+            radar.fetch_public_trend_snapshot.return_value = snapshot
+            result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), period="daily")
+        topics = [item["topic"] for item in result["items"]]
+        self.assertIn("Stored KR trend", topics)
+        self.assertNotIn("Fallback KR trend", topics)
+        self.assertIn("Fallback US trend", topics)
+        self.assertIn("Fallback JP trend", topics)
+        self.assertEqual(result["fallback_regions"], ["JP", "US"])
+        self.assertEqual(result["scope"], "mixed_shared_and_on_demand_public_feeds")
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 1)
+        radar.fetch_public_trend_snapshot.assert_called_once_with(period_type="daily")
+
     def test_trend_endpoint_rejects_unsupported_period(self):
         client = Mock()
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
