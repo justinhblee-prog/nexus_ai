@@ -2247,9 +2247,19 @@ def hosted_generate_production_batch(
             }) or []
             if saved_chunks:
                 saved = saved_chunks[0]
+                saved_job_ids = [str(value) for value in (saved.get("job_ids") or [])]
+                if saved_job_ids:
+                    saved_jobs = client.select("shorts_jobs", {
+                        "select": "topic,script",
+                        "workspace_id": f"eq.{workspace_id}",
+                        "job_id": "in.(" + ",".join(saved_job_ids) + ")",
+                        "limit": "100",
+                    }) or []
+                    generated_topics.extend(str(item.get("topic") or "") for item in saved_jobs)
+                    generated_scripts.extend(str(item.get("script") or "") for item in saved_jobs)
                 batch_results.append({
                     "batch_id": saved["batch_id"],
-                    "job_ids": saved.get("job_ids") or [],
+                    "job_ids": saved_job_ids,
                     "job_count": saved.get("job_count") or 0,
                     "variant_count": saved.get("variant_count") or 0,
                     "status": saved.get("status") or "queued_for_render",
