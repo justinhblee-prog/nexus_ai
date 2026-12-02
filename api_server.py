@@ -291,6 +291,7 @@ class HostedApprovalPolicyReq(BaseModel):
     trend_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
     production_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
     publishing_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
+    prevent_self_approval: bool = True
     allow_auto_publish: bool = False
     youtube_privacy_status: str = Field(default="private", pattern="^private$")
 
