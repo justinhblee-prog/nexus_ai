@@ -439,7 +439,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_auto_batch_partitions_five_thousand_outputs_without_product_ceiling(self):
         client = Mock()
-        plan = self.api.build_daily_production_plan(["youtube", "tiktok"], total_target=5000)
+        plan = build_daily_production_plan(["youtube", "tiktok"], total_target=5000)
         chunk_count = (plan["original_content_count"] + 99) // 100
         client.select.side_effect = [
             [{"role": "owner"}], [], self.channel_rows(), [], [],
