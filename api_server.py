@@ -348,7 +348,7 @@ class HostedJobRevisionReq(BaseModel):
 
 class HostedProductionPlanReq(BaseModel):
     platform_ids: list[str] = Field(min_length=1, max_length=20)
-    total_target: int = Field(default=30, ge=30, le=1000)
+    total_target: int = Field(default=30, ge=30)
     minimum_per_platform: int = Field(default=5, ge=5, le=100)
     original_share: float | None = Field(default=None, gt=0, lt=1)
 
@@ -383,7 +383,7 @@ class HostedProductionBatchReq(BaseModel):
 class HostedProductionAutoBatchReq(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
     platform_ids: list[str] = Field(min_length=2, max_length=5)
-    total_target: int = Field(default=30, ge=30, le=200)
+    total_target: int = Field(default=30, ge=30)
     minimum_per_platform: int = Field(default=5, ge=5, le=100)
     original_share: float | None = Field(default=None, gt=0, lt=1)
     source_channel_id: UUID | None = None
@@ -2093,15 +2093,16 @@ def hosted_generate_production_batch(
         if unready:
             raise HTTPException(status_code=422, detail="Platform adapters are not ready: " + ", ".join(unready))
 
-        existing = client.select("shorts_production_batches", {
+        # Preserve compatibility with batches created by the previous single-transaction endpoint.
+        legacy = client.select("shorts_production_batches", {
             "select": "batch_id,job_ids,job_count,variant_count,status,plan",
             "workspace_id": f"eq.{workspace_id}",
             "created_by": f"eq.{user['user_id']}",
             "idempotency_key": f"eq.{req.idempotency_key}",
             "limit": "1",
         }) or []
-        if existing:
-            saved = existing[0]
+        if legacy:
+            saved = legacy[0]
             return {
                 "batch": {
                     "batch_id": saved["batch_id"],
@@ -2124,8 +2125,17 @@ def hosted_generate_production_batch(
             minimum_per_site=req.minimum_per_platform,
             original_share=req.original_share,
         )
-        if plan["original_content_count"] > 100:
-            raise HTTPException(status_code=422, detail="This batch size exceeds the current 100-master-job transaction limit")
+        master_count = plan["original_content_count"]
+        chunk_count = (master_count + 99) // 100
+        if chunk_count > 1 and master_count // chunk_count < max(5, (30 + len(req.platform_ids) - 1) // len(req.platform_ids)):
+            raise HTTPException(status_code=422, detail="Requested volume cannot be divided into valid atomic chunks")
+        chunk_sizes = [master_count // chunk_count + (1 if index < master_count % chunk_count else 0) for index in range(chunk_count)]
+        chunk_targets = [
+            (plan["daily_target"] * size) // master_count
+            for size in chunk_sizes
+        ]
+        for index in range(plan["daily_target"] - sum(chunk_targets)):
+            chunk_targets[index] += 1
 
         channels = client.select("shorts_channels", {
             "select": "channel_id,platform,is_active,created_at",
@@ -2198,41 +2208,106 @@ def hosted_generate_production_batch(
         exclude_scripts = [str(item.get("script") or "") for item in recent_jobs if item.get("script")]
 
         from local_ollama import generate_short_content_batch
-        generated = generate_short_content_batch(
-            trend_seeds=trend_seeds,
-            exclude_topics=exclude_topics,
-            exclude_scripts=exclude_scripts,
-            count=plan["original_content_count"],
-            language=req.source_locale,
-        )
-        allocations = allocate_platform_targets(
-            plan["site_targets"], plan["original_content_count"]
-        )
-        batch_req = HostedProductionBatchReq(
-            idempotency_key=req.idempotency_key,
-            platform_ids=req.platform_ids,
-            total_target=req.total_target,
-            minimum_per_platform=req.minimum_per_platform,
-            original_share=req.original_share,
-            jobs=[
-                HostedProductionBatchJobReq(
-                    channel_id=source_channel["channel_id"],
-                    topic=item["topic"],
-                    title=item["title"],
-                    script=item["script"],
-                    platform_ids=allocations[index],
-                )
-                for index, item in enumerate(generated)
-            ],
-        )
-        result = hosted_create_production_batch(workspace_id, batch_req, request)
-        result["generation"] = {
-            "provider": "local_ollama",
-            "source": generation_source,
-            "language": req.source_locale,
-            "master_items": len(generated),
+        request_fingerprint = __import__("hashlib").sha256(req.idempotency_key.encode("utf-8")).hexdigest()[:24]
+        batch_results = []
+        generation_items = 0
+        generated_topics = list(exclude_topics)
+        generated_scripts = list(exclude_scripts)
+        for chunk_index, (chunk_size, chunk_target) in enumerate(zip(chunk_sizes, chunk_targets), start=1):
+            chunk_key = f"nexus:{request_fingerprint}:chunk:{chunk_index:06d}"
+            saved_chunks = client.select("shorts_production_batches", {
+                "select": "batch_id,job_ids,job_count,variant_count,status,plan",
+                "workspace_id": f"eq.{workspace_id}",
+                "created_by": f"eq.{user['user_id']}",
+                "idempotency_key": f"eq.{chunk_key}",
+                "limit": "1",
+            }) or []
+            if saved_chunks:
+                saved = saved_chunks[0]
+                batch_results.append({
+                    "batch_id": saved["batch_id"],
+                    "job_ids": saved.get("job_ids") or [],
+                    "job_count": saved.get("job_count") or 0,
+                    "variant_count": saved.get("variant_count") or 0,
+                    "status": saved.get("status") or "queued_for_render",
+                    "idempotent_replay": True,
+                })
+                continue
+
+            chunk_plan = build_daily_production_plan(
+                req.platform_ids,
+                total_target=chunk_target,
+                minimum_per_site=req.minimum_per_platform,
+                original_share=chunk_size / chunk_target,
+            )
+            if chunk_plan["original_content_count"] != chunk_size:
+                raise HTTPException(status_code=422, detail="Chunk allocation could not preserve the requested master-job count")
+            generated = generate_short_content_batch(
+                trend_seeds=trend_seeds,
+                exclude_topics=generated_topics,
+                exclude_scripts=generated_scripts,
+                count=chunk_size,
+                language=req.source_locale,
+            )
+            if len(generated) != chunk_size:
+                raise RuntimeError("local_ollama_returned_incomplete_chunk")
+            allocations = allocate_platform_targets(chunk_plan["site_targets"], chunk_size)
+            batch_req = HostedProductionBatchReq(
+                idempotency_key=chunk_key,
+                platform_ids=req.platform_ids,
+                total_target=chunk_plan["daily_target"],
+                minimum_per_platform=req.minimum_per_platform,
+                original_share=chunk_plan["original_share"],
+                jobs=[
+                    HostedProductionBatchJobReq(
+                        channel_id=source_channel["channel_id"],
+                        topic=item["topic"],
+                        title=item["title"],
+                        script=item["script"],
+                        platform_ids=allocations[index],
+                    )
+                    for index, item in enumerate(generated)
+                ],
+            )
+            result = hosted_create_production_batch(workspace_id, batch_req, request)
+            batch_results.append(result["batch"])
+            generated_topics.extend(str(item.get("topic") or "") for item in generated)
+            generated_scripts.extend(str(item.get("script") or "") for item in generated)
+            generation_items += len(generated)
+
+        total_jobs = sum(int(item.get("job_count") or 0) for item in batch_results)
+        total_variants = sum(int(item.get("variant_count") or 0) for item in batch_results)
+        statuses = {str(item.get("status") or "queued_for_render") for item in batch_results}
+        execution_status = next(iter(statuses)) if len(statuses) == 1 else "partially_queued"
+        return {
+            "batch": {
+                "parent_request_id": request_fingerprint,
+                "chunks": batch_results,
+                "chunk_count": len(batch_results),
+                "job_count": total_jobs,
+                "variant_count": total_variants,
+                "status": execution_status,
+                "idempotent_replay": generation_items == 0,
+            },
+            "plan": {
+                **plan,
+                "chunk_count": len(batch_results),
+                "chunk_master_counts": chunk_sizes,
+                "chunk_variant_targets": chunk_targets,
+                "daily_target": total_variants,
+                "original_content_count": total_jobs,
+                "adapted_variant_count": total_variants - total_jobs,
+            },
+            "execution_status": execution_status,
+            "publishing_status": "requires_human_approval",
+            "generation": {
+                "provider": "local_ollama",
+                "source": generation_source,
+                "language": req.source_locale,
+                "master_items": generation_items,
+                "reused_chunks": len(batch_results) - sum(1 for item in batch_results if not item.get("idempotent_replay")),
+            },
         }
-        return result
     except HTTPException:
         raise
     except ValueError as exc:
