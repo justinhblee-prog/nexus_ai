@@ -172,6 +172,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
             self.assertIn(':root[data-layout][data-theme="' + theme + '"]', self.html)
         self.assertIn(':root[data-layout][data-theme="pinterest"] #trends{display:block;columns:2', self.html)
+        self.assertIn(':root[data-layout="creator"] .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-content:stretch}', self.html)
         self.assertIn(':root[data-layout][data-theme="runwayml"] .global-analysis-grid{grid-template-columns:repeat(3', self.html)
         self.assertIn(':root[data-layout][data-theme="apple"] .global-analysis-grid{grid-template-columns:repeat(2', self.html)
         self.assertIn("NEXUS의 데이터와 제작 기능은 동일하게 유지됩니다.", self.html)
