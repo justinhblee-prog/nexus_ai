@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -6,7 +7,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from hosted_trend_store import read_shared_trends
-from hosted_trend_worker import persist_period
+from hosted_trend_worker import OBSERVATION_REGIONS, persist_period
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 
 
@@ -191,6 +192,14 @@ class SharedTrendStoreTests(unittest.TestCase):
 
 
 class SharedTrendPersistenceTests(unittest.TestCase):
+    def test_observation_migration_region_constraint_matches_all_collector_markets(self):
+        migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
+        match = re.search(r"region text NOT NULL CHECK \\(region IN \\(([^)]*)\\)\\)", migration)
+        self.assertIsNotNone(match)
+        allowed_regions = set(re.findall(r"'([A-Z]{2})'", match.group(1)))
+        self.assertEqual(allowed_regions, set(OBSERVATION_REGIONS))
+        self.assertEqual(len(allowed_regions), 46)
+
     def test_persist_period_skips_observations_outside_supported_markets(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "radar.db"
@@ -211,7 +220,9 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             """)
             rows = [
                 ("daily", "KR", 1, "Korea topic", "Feed KR", None, 10, "points", None, None, None, "2026-11-28T00:00:00"),
-                ("daily", "GLOBAL", 2, "Global topic", "Feed Global", None, 20, "points", None, None, None, "2026-11-28T00:00:00"),
+                ("daily", "CA", 2, "Canada topic", "Feed CA", None, 15, "points", None, None, None, "2026-11-28T00:00:00"),
+                ("daily", "KE", 3, "Kenya topic", "Feed KE", None, 18, "points", None, None, None, "2026-11-28T00:00:00"),
+                ("daily", "GLOBAL", 4, "Global topic", "Feed Global", None, 20, "points", None, None, None, "2026-11-28T00:00:00"),
             ]
             conn.executemany("INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
             conn.execute(
@@ -226,11 +237,11 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             conn.close()
 
             admin = Mock()
-            self.assertEqual(persist_period(admin, "daily", str(path)), 2)
+            self.assertEqual(persist_period(admin, "daily", str(path)), 4)
             signal_rows = admin.upsert_public_trend_signals.call_args.args[0]
-            self.assertEqual({item["region"] for item in signal_rows}, {"KR", "GLOBAL"})
+            self.assertEqual({item["region"] for item in signal_rows}, {"KR", "CA", "KE", "GLOBAL"})
             observation_rows = admin.insert_public_trend_observations.call_args.args[0]
-            self.assertEqual([item["region"] for item in observation_rows], ["KR"])
+            self.assertEqual([item["region"] for item in observation_rows], ["KR", "CA", "KE"])
 
     def test_persist_period_upserts_source_rows_and_scan_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
