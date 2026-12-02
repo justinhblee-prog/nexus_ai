@@ -2385,7 +2385,7 @@ def hosted_generate_production_batch(
                 idempotency_key=chunk_key,
                 platform_ids=req.platform_ids,
                 total_target=chunk_plan["daily_target"],
-                minimum_per_platform=req.minimum_per_platform,
+                minimum_per_platform=1,
                 original_share=chunk_plan["original_share"],
                 parent_request_id=request_fingerprint,
                 parent_chunk_index=chunk_index,
