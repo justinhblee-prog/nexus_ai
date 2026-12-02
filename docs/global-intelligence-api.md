@@ -54,3 +54,6 @@ The endpoint is read-only. It does not create content jobs, change approval stat
 
 
 Workspace appearance preferences expose the four visual theme IDs (`spotify`, `pinterest`, `runwayml`, `apple`). The API maps them onto the legacy database enum values while preserving the selected palette accent, so existing hosted databases do not require a destructive table rebuild.
+
+
+When `NEXUS_TREND_ON_DEMAND_ENABLED=true`, the endpoint reuses the existing bounded public-feed fallback for markets without fresh shared signals. The response `scope` distinguishes `shared_public_signals`, `on_demand_public_feeds`, and `mixed_shared_and_on_demand_public_feeds`; individual trends retain their own `scope` value. With the flag unset, the endpoint remains a shared-store-only read.
