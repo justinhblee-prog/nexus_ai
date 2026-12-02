@@ -160,7 +160,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
 
     def test_trend_endpoint_supports_weekly_market_read_model(self):
         client = Mock()
-        client.select.side_effect = [[{"role": "owner"}], [], []]
+        client.select.side_effect = [[{"role": "owner"}], [], [], []]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="owner"):
             result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), period="weekly")
