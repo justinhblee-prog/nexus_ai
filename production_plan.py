@@ -30,8 +30,8 @@ def build_daily_production_plan(
         raise ValueError("at least one non-empty site_id is required")
     if len(set(sites)) != len(sites):
         raise ValueError("site_ids must be unique")
-    if isinstance(total_target, bool) or not isinstance(total_target, int) or total_target < 2:
-        raise ValueError("total_target must be an integer >= 2")
+    if isinstance(total_target, bool) or not isinstance(total_target, int) or total_target < 1:
+        raise ValueError("total_target must be an integer >= 1")
     if isinstance(minimum_per_site, bool) or not isinstance(minimum_per_site, int) or minimum_per_site < 1:
         raise ValueError("minimum_per_site must be an integer >= 1")
     if original_share is not None:
