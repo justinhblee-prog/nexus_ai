@@ -63,9 +63,6 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('id="studio-scene-timeline"', self.html)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_global_coverage_and_cross_market_analytics_are_present(self):
         self.assertIn('id="global-market-kpis"', self.html)
         self.assertIn('id="country-coverage-list"', self.html)
@@ -75,3 +72,7 @@ if __name__ == "__main__":
         self.assertIn('cross_market_topics', self.html)
         self.assertIn('coverage_status', self.html)
         self.assertIn('미관측 시장은 트렌드가 없다는 뜻이 아닙니다', self.html)
+
+if __name__ == "__main__":
+    unittest.main()
+
