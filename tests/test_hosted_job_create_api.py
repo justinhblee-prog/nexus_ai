@@ -205,10 +205,10 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             for i in range(100)
         ]
         shared_summary = {
-            "KR": {"signal_count": 100, "stale_signal_count": 0},
-            "US": {"signal_count": 2, "stale_signal_count": 0},
-            "JP": {"signal_count": 0, "stale_signal_count": 0},
-            "GB": {"signal_count": 0, "stale_signal_count": 0},
+            "KR": {"signal_count": 100, "stale_signal_count": 0, "fresh_signal_count": 100},
+            "US": {"signal_count": 2, "stale_signal_count": 0, "fresh_signal_count": 2},
+            "JP": {"signal_count": 0, "stale_signal_count": 0, "fresh_signal_count": 0},
+            "GB": {"signal_count": 0, "stale_signal_count": 0, "fresh_signal_count": 0},
         }
         with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}), \
              patch.object(self.api, "_hosted_rest_client", return_value=client), \
