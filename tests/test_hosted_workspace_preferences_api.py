@@ -163,6 +163,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             {"unknown": {"market": "wide"}},
             {"spotify": {"not-a-widget": "wide"}},
             {"spotify": {"market": "giant"}},
+            {"spotify": {"market": ["wide"]}},
             {"spotify": ["wide"]},
         ):
             with self.subTest(sizes=sizes):
