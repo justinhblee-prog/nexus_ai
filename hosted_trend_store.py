@@ -104,7 +104,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         source_status = source_summary.get(source_name, {})
         status = source_status.get("status") if isinstance(source_status, dict) else None
         item["source_status"] = status or "unknown"
-        item["stale"] = status == "failed"
+        # Unknown/running/failed source health must never be presented as a
+        # fresh observation or used to calculate current growth.
+        item["stale"] = status != "success"
         key = (item["region"], source_name, " ".join(str(item.get("topic") or "").casefold().split()))
         history = sorted(history_by_key.get(key, []), key=lambda pair: pair[0])[-7:]
         item["history"] = [{
@@ -114,7 +116,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "source_rank": observation.get("source_rank"),
         } for _, observation in history]
         item["growth_pct"] = None
-        if not item["stale"] and current_scan_at and len(history) >= 2:
+        if status == "success" and current_scan_at and len(history) >= 2:
             previous = next((obs for stamp, obs in reversed(history) if stamp < current_scan_at), None)
             current_score = item.get("source_score")
             previous_score = previous.get("source_score") if previous else None
