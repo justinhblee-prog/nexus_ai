@@ -152,6 +152,35 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             self.assertEqual(raised.exception.status_code, 422)
             client.rpc.assert_not_called()
 
+    def test_approve_and_reject_use_atomic_human_review_rpc(self):
+        job_id = UUID("44444444-4444-4444-8444-444444444444")
+        for decision, handler in (
+            ("approve", self.api.hosted_approve_job),
+            ("reject", self.api.hosted_reject_job),
+        ):
+            client = Mock()
+            client.rpc.return_value = {
+                "job": {"job_id": str(job_id), "approval_status": "approved" if decision == "approve" else "rejected"},
+                "variant_count": 2,
+                "variant_status_sync": "complete",
+            }
+            with patch.object(self.api, "_hosted_rest_client", return_value=client):
+                result = handler(job_id, self.request())
+            client.rpc.assert_called_once_with("review_hosted_shorts_job", {
+                "p_job_id": str(job_id), "p_decision": decision,
+            })
+            self.assertEqual(result["variant_count"], 2)
+            self.assertEqual(result["variant_status_sync"], "complete")
+
+    def test_human_review_rejects_jobs_not_waiting_for_final_review(self):
+        job_id = UUID("55555555-5555-4555-8555-555555555555")
+        client = Mock()
+        client.rpc.return_value = {"error": "not_reviewable"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_approve_job(job_id, self.request())
+        self.assertEqual(raised.exception.status_code, 409)
+
     def test_exact_retry_returns_existing_job_without_duplicate_creation(self):
         result, client = self.call_with_rpc_result({"job_id": "job-existing", "idempotent_replay": True})
         self.assertEqual(result["job"]["job_id"], "job-existing")
