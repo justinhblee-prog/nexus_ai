@@ -23,7 +23,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         raise ValueError("period_type must be daily or weekly")
     safe_limit = max(1, min(100, int(limit)))
     rows = client.select("public_trend_signals", {
-        "select": "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
+        "select": "region,rank_no,topic,matched_channel,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
         "period_type": f"eq.{period_type}",
         "order": "rank_no.asc,created_at.desc",
         "limit": str(max(1, min(500, safe_limit * 20))),
