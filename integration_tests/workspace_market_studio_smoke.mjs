@@ -171,6 +171,54 @@ try {
     }
   }
 
+  // Re-run the top-alignment contract under every visual theme, not only the
+  // default theme. Theme changes alter card geometry and content hierarchy.
+  for (const theme of ["spotify", "pinterest", "runwayml", "apple"]) {
+    await page.locator('[data-view="settings"]').click();
+    await page.locator('[data-layout-choice="' + ({spotify:"intelligence",pinterest:"creator",runwayml:"global",apple:"operations"})[theme] + '"]').click();
+    await page.waitForFunction(expected => document.documentElement.dataset.theme === expected, theme);
+    let themeShell = null;
+    for (const view of menuViews) {
+      await page.evaluate(() => {
+        window.scrollTo(0, 480);
+        const main = document.querySelector(".main");
+        if (main) main.scrollTop = 480;
+        document.querySelectorAll(".view, [data-scroll-container]").forEach(node => { node.scrollTop = 480; node.scrollLeft = 24; });
+      });
+      await page.locator('[data-view="' + view + '"]').click();
+      await page.evaluate(() => new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      ));
+      await page.waitForFunction(name => {
+        const main = document.querySelector(".main");
+        return document.querySelector("#view-" + name)?.classList.contains("active") &&
+          window.scrollY <= 2 && (document.scrollingElement?.scrollTop || 0) <= 2 &&
+          (main?.scrollTop || 0) <= 2 &&
+          [...document.querySelectorAll(".view, [data-scroll-container]")].every(node => node.scrollTop <= 2 && node.scrollLeft <= 2);
+      }, view);
+      const geometry = await page.evaluate(() => {
+        const main = document.querySelector(".main");
+        const top = document.querySelector(".top");
+        const active = document.querySelector(".view.active");
+        const first = active?.firstElementChild;
+        return {
+          mainTop: main?.getBoundingClientRect().top ?? null,
+          topHeaderTop: top?.getBoundingClientRect().top ?? null,
+          activeViewTop: active?.getBoundingClientRect().top ?? null,
+          firstContentTop: first?.getBoundingClientRect().top ?? null
+        };
+      });
+      if (themeShell === null) themeShell = geometry;
+      for (const key of ["mainTop", "topHeaderTop", "activeViewTop", "firstContentTop"]) {
+        if (geometry[key] === null || Math.abs(geometry[key] - themeShell[key]) > (key === "firstContentTop" ? 8 : 2)) {
+          throw new Error("Workspace menu alignment changed under " + theme + " (" + view + "): " + JSON.stringify({ baseline: themeShell, current: geometry }));
+        }
+      }
+      const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
+      if (activeTheme !== theme) throw new Error("Workspace navigation changed the selected visual theme (" + theme + " -> " + activeTheme + ")");
+    }
+  }
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('[data-view="dashboard"]').click();
   const mobile = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, cards: [...document.querySelectorAll("#market-countries .market-country")].map(node => {
@@ -182,7 +230,7 @@ try {
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
   }
-  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
+  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", workspaceNavigationThemes: ["spotify", "pinterest", "runwayml", "apple"], mobileMarketLayout: "passed" }, null, 2));
 } finally {
   await browser.close();
 }
