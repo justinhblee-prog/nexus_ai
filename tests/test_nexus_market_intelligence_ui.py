@@ -93,6 +93,21 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#trends .trend .item-main{width:100%;min-width:0}", self.html)
         self.assertIn("#trends .trend .toolbar{display:flex;width:100%;min-width:0;flex-wrap:wrap", self.html)
 
+    def test_core_workspaces_share_theme_identity_but_change_context_and_surface(self):
+        for view, phrases in {
+            "discovery": ("YOUR DAILY MIX · MARKET SIGNALS", "IDEA BOARD · DISCOVER & SAVE", "SIGNAL EXPLORER · SOURCE TRACE", "MARKET DISCOVERY"),
+            "studio": ("CREATE YOUR NEXT HIT", "STORYBOARD YOUR IDEA", "PRODUCTION CANVAS", "CONTENT WORKSPACE"),
+            "review": ("RELEASE CHECK · HUMAN APPROVAL", "CURATE BEFORE PUBLISH", "QUALITY CONTROL · REVIEW GATE", "REVIEW & APPROVAL"),
+            "publishing": ("DELIVERY QUEUE · PRIVATE BY DEFAULT", "DESTINATION COLLECTIONS", "DISTRIBUTION PIPELINE", "PUBLISHING OVERVIEW"),
+        }.items():
+            self.assertIn('data-workspace-intro="' + view + '"', self.html)
+            for phrase in phrases:
+                self.assertIn(phrase, self.html)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn(':root[data-theme="' + theme + '"] .theme-workspace-intro', self.html)
+        self.assertIn(':root[data-theme="runwayml"] #view-studio .studio-editor', self.html)
+        self.assertIn(':root[data-theme="pinterest"] #view-discovery #trends .trend', self.html)
+
     def test_each_layout_has_its_own_dashboard_content_focus_and_panel_composition(self):
         for theme, copy in (
             ("spotify", "NOW PLAYING · TREND SIGNALS"),
