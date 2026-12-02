@@ -185,7 +185,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertNotIn("Fallback KR trend", topics)
         self.assertIn("Fallback US trend", topics)
         self.assertIn("Fallback JP trend", topics)
-        self.assertEqual(result["fallback_regions"], ["JP", "US"])
+        self.assertEqual(result["fallback_regions"], ["GB", "JP"])
         self.assertEqual(result["scope"], "mixed_shared_and_on_demand_public_feeds")
         self.assertEqual(result["market_summary"]["KR"]["signal_count"], 1)
         radar.fetch_public_trend_snapshot.assert_called_once_with(period_type="daily")
@@ -194,10 +194,10 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         client = Mock()
         snapshot = {
             "items": [
-                {"region": "US", "topic": f"US fallback {i}", "rank_no": i + 1}
+                {"region": "JP", "topic": f"JP fallback {i}", "rank_no": i + 1}
                 for i in range(30)
-            ] + [{"region": "JP", "topic": "JP fallback", "rank_no": 1}],
-            "market_summary": {"JP": {"signal_count": 0, "source_count": 0}},
+            ] + [{"region": "GB", "topic": "GB fallback", "rank_no": 1}],
+            "market_summary": {"JP": {"signal_count": 30, "source_count": 1}, "GB": {"signal_count": 1, "source_count": 1}},
             "scan": {"status": "partial"},
         }
         shared_items = [
