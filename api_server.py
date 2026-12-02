@@ -268,6 +268,27 @@ class HostedTopicQueueCreateReq(BaseModel):
         extra = "forbid"
 
 
+class HostedApprovalPolicyReq(BaseModel):
+    trend_approval_mode: str = Field(default="required", pattern="^(required|delegated|conditional_auto)$")
+    production_approval_mode: str = Field(default="required", pattern="^(required|delegated|preapproved_auto)$")
+    publishing_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
+    allow_auto_publish: bool = False
+    youtube_privacy_status: str = Field(default="private", pattern="^private$")
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedApprovalDelegationReq(BaseModel):
+    delegate_user_id: UUID
+    scope: dict = Field(default_factory=dict)
+    expires_at: datetime
+    note: str = Field(default="", max_length=500)
+
+    class Config:
+        extra = "forbid"
+
+
 class HostedWorkspacePreferencesReq(BaseModel):
     layout: str = Field(default="intelligence", pattern="^(intelligence|creator|global|operations)$")
     theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")
@@ -1130,6 +1151,161 @@ def hosted_workspace_preferences_put(
 def _hosted_worker_enabled(variable: str) -> bool:
     """Expose only safe worker activation flags; never expose credentials or claim process health."""
     return os.getenv(variable, "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/approval-policy")
+def hosted_approval_policy_get(workspace_id: str, request: Request):
+    """Return workspace approval policy and active delegation records."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    defaults = {
+        "trend_approval_mode": "required",
+        "production_approval_mode": "required",
+        "publishing_approval_mode": "required",
+        "allow_auto_publish": False,
+        "youtube_privacy_status": "private",
+    }
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        rows = client.select("workspace_approval_policies", {
+            "select": "trend_approval_mode,production_approval_mode,publishing_approval_mode,allow_auto_publish,youtube_privacy_status,updated_at,updated_by",
+            "workspace_id": f"eq.{workspace_id}", "limit": "1",
+        }) or []
+        delegations = client.select("workspace_approval_delegations", {
+            "select": "delegation_id,delegate_user_id,scope,expires_at,revoked_at,note,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "revoked_at": "is.null",
+            "order": "created_at.desc", "limit": "100",
+        }) or []
+        return {
+            "policy": ({**defaults, **rows[0]} if rows else defaults),
+            "configured": bool(rows),
+            "delegations": delegations,
+            "can_manage": role in ("owner", "admin"),
+            "storage": "supabase",
+        }
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="승인 정책 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.put("/api/hosted/workspaces/{workspace_id}/approval-policy")
+def hosted_approval_policy_put(workspace_id: str, req: HostedApprovalPolicyReq, request: Request):
+    """Persist approval policy; auto-publication is intentionally hard-disabled."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="워크스페이스 소유자 또는 관리자만 승인 정책을 변경할 수 있습니다.")
+        if req.allow_auto_publish:
+            raise HTTPException(status_code=422, detail="자동 공개 게시 기능은 안전 정책상 현재 활성화할 수 없습니다.")
+        settings = req.dict()
+        settings["youtube_privacy_status"] = "private"
+        payload = {
+            "workspace_id": workspace_id, **settings,
+            "updated_by": user_id, "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        existing = client.select("workspace_approval_policies", {
+            "select": "workspace_id", "workspace_id": f"eq.{workspace_id}", "limit": "1",
+        }) or []
+        if existing:
+            rows = client.update("workspace_approval_policies", {
+                "workspace_id": f"eq.{workspace_id}",
+            }, payload) or []
+        else:
+            try:
+                rows = client.insert("workspace_approval_policies", payload) or []
+            except SupabaseRestError as insert_error:
+                if insert_error.status_code != 409:
+                    raise
+                rows = client.update("workspace_approval_policies", {
+                    "workspace_id": f"eq.{workspace_id}",
+                }, payload) or []
+        if not rows:
+            raise HTTPException(status_code=403, detail="승인 정책을 저장하지 못했습니다.")
+        return {"saved": True, "policy": settings, "updated_at": payload["updated_at"]}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="승인 정책 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/approval-delegations")
+def hosted_approval_delegation_create(
+    workspace_id: str, req: HostedApprovalDelegationReq, request: Request
+):
+    """Grant time-limited, scoped approval authority to an existing workspace member."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    now = datetime.now(timezone.utc)
+    expires = req.expires_at
+    if expires.tzinfo is None:
+        raise HTTPException(status_code=422, detail="위임 만료 시각에는 시간대가 포함되어야 합니다.")
+    if expires <= now or expires > now + timedelta(days=365):
+        raise HTTPException(status_code=422, detail="위임 만료는 현재 이후 365일 이내여야 합니다.")
+    allowed_scope = {"countries", "platforms", "channels", "categories"}
+    if set(req.scope) - allowed_scope:
+        raise HTTPException(status_code=422, detail="위임 범위에는 countries, platforms, channels, categories만 사용할 수 있습니다.")
+    for key, values in req.scope.items():
+        if not isinstance(values, list) or len(values) > 100 or any(not isinstance(v, str) or not v.strip() or len(v) > 128 for v in values):
+            raise HTTPException(status_code=422, detail=f"{key} 위임 범위 값이 올바르지 않습니다.")
+    if str(req.delegate_user_id) == str(user_id):
+        raise HTTPException(status_code=422, detail="본인에게 승인 권한을 위임할 수 없습니다.")
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="워크스페이스 소유자 또는 관리자만 승인 권한을 위임할 수 있습니다.")
+        _require_workspace_member(client, workspace_id, str(req.delegate_user_id))
+        rows = client.insert("workspace_approval_delegations", {
+            "workspace_id": workspace_id,
+            "delegator_user_id": user_id,
+            "delegate_user_id": str(req.delegate_user_id),
+            "scope": req.scope,
+            "expires_at": expires.astimezone(timezone.utc).isoformat(),
+            "note": req.note.strip(),
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=502, detail="위임 권한 저장 결과를 확인할 수 없습니다.")
+        return {"created": True, "delegation": rows[0]}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="승인 위임 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/approval-delegations/{delegation_id}/revoke")
+def hosted_approval_delegation_revoke(workspace_id: str, delegation_id: UUID, request: Request):
+    """Revoke a delegation without deleting its audit history."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="워크스페이스 소유자 또는 관리자만 위임을 해제할 수 있습니다.")
+        rows = client.update("workspace_approval_delegations", {
+            "workspace_id": f"eq.{workspace_id}",
+            "delegation_id": f"eq.{delegation_id}",
+            "revoked_at": "is.null",
+        }, {"revoked_at": datetime.now(timezone.utc).isoformat()}) or []
+        if not rows:
+            raise HTTPException(status_code=404, detail="활성 위임을 찾을 수 없습니다.")
+        return {"revoked": True, "delegation": rows[0]}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="승인 위임 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/overview")
