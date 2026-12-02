@@ -40,6 +40,25 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(cached["items"], result["items"])
         self.assertEqual(len(calls), len(trend_radar.RSS_FEEDS))
 
+    def test_on_demand_snapshot_keeps_same_topic_from_distinct_sources(self):
+        trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        def fake_parse(geo, label, url):
+            if label in {"Google News KR", "Google Trends KR"}:
+                return ([(geo, "Shared AI topic", label, f"https://example.test/{label}", None)], None)
+            return ([], "no fixture data")
+        try:
+            with patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse), \\
+                 patch.object(trend_radar, "_fetch_hn", return_value=([], "no fixture data")), \\
+                 patch.object(trend_radar, "init_radar_db", side_effect=AssertionError("snapshot must not write SQLite")):
+                result = trend_radar.fetch_public_trend_snapshot("daily")
+        finally:
+            trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        kr_items = [item for item in result["items"] if item["region"] == "KR"]
+        self.assertEqual(len(kr_items), 2)
+        self.assertEqual({item["source_name"] for item in kr_items}, {"Google News KR", "Google Trends KR"})
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 2)
+        self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
+
     def test_failed_on_demand_snapshot_is_not_cached(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
         try:
