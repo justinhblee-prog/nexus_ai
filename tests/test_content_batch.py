@@ -164,6 +164,15 @@ class ContentBatchTests(unittest.TestCase):
             with batch._batch_execution_lock(destination):
                 self.assertTrue((destination / ".content-batch.lock").is_file())
 
+    def test_cli_rejects_unsupported_workload_before_preflight(self):
+        with patch.object(sys, "argv", [
+            "run-content-batch.py", "--execute", "--allow-cloud-tts", "--originals", "12",
+        ]), patch.object(batch, "preflight_local_runtime") as preflight:
+            with self.assertRaises(SystemExit) as raised:
+                batch.main()
+        self.assertEqual(raised.exception.code, 2)
+        preflight.assert_not_called()
+
     def test_default_command_is_dry_run(self):
         with patch.object(sys, "argv", ["run-content-batch.py"]):
             with patch.object(batch, "run_batch") as run:
