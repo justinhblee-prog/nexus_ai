@@ -91,10 +91,11 @@ def create_cinematic_bg(openai_key, image_prompt):
     return create_procedural_background(image_prompt)
 
 def render_pro_short(channel_name, persona, topic, openai_key="", script_override=None,
-                     title_override=None, voice_settings=None, scene_plan=None, caption_style="nexus"):
-    os.makedirs("output", exist_ok=True)
+                     title_override=None, voice_settings=None, scene_plan=None, caption_style="nexus",
+                     output_dir="output"):
+    os.makedirs(output_dir, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:18]
-    mp4_path = f"output/studio_{ts}.mp4"
+    mp4_path = os.path.join(output_dir, f"studio_{ts}.mp4")
     if script_override is not None:
         sentences = split_manual_script(script_override)
         title = (str(title_override or "").strip() or str(topic or "NEXUS Shorts").strip())[:100]
@@ -118,8 +119,8 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     try:
         total_s = len(sentences)
         for idx, sent in enumerate(sentences):
-            seg_mp3 = f"output/seg_{ts}_{idx}.mp3"
-            seg_png = f"output/seg_{ts}_{idx}.png"
+            seg_mp3 = os.path.join(output_dir, f"seg_{ts}_{idx}.mp3")
+            seg_png = os.path.join(output_dir, f"seg_{ts}_{idx}.png")
             temp_files.extend([seg_mp3, seg_png])
             generate_announcer_audio(sent, channel_name, seg_mp3, voice_settings=voice_settings)
             ac = AudioFileClip(seg_mp3)
