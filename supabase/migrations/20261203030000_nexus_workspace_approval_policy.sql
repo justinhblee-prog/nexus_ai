@@ -94,8 +94,8 @@ CREATE TABLE IF NOT EXISTS public.workspace_trend_approvals (
   trend_key text NOT NULL CHECK (trend_key ~ '^[0-9a-f]{64} (
   event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
-  job_id uuid REFERENCES public.shorts_jobs(job_id) ON DELETE SET NULL,
-  trend_approval_id uuid REFERENCES public.workspace_trend_approvals(approval_id) ON DELETE SET NULL,
+  job_id uuid,
+  trend_approval_id uuid,
   actor_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   decision text NOT NULL CHECK (decision IN ('approved','rejected')),
   stage text NOT NULL DEFAULT 'final_review' CHECK (stage IN ('trend_selection','production_start','final_review')),
