@@ -273,7 +273,7 @@ class HostedTrendApprovalReq(BaseModel):
     topic: str = Field(min_length=1, max_length=300)
     region: str = Field(default="GLOBAL", max_length=32)
     category: str = Field(default="", max_length=128)
-    source_name: str = Field(default="", max_length=200)
+    source_name: str = Field(default="", max_length=120)
     source_url: str = Field(default="", max_length=2048)
 
     class Config:
