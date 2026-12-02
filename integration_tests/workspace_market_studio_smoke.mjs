@@ -1,4 +1,7 @@
 import { chromium } from "playwright";
+import { mkdir } from "node:fs/promises";
+
+await mkdir("artifacts", { recursive: true });
 
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
@@ -200,6 +203,9 @@ try {
     await page.locator('[data-view="settings"]').click();
     await page.locator('[data-layout-choice="' + ({spotify:"intelligence",pinterest:"creator",runwayml:"global",apple:"operations"})[theme] + '"]').click();
     await page.waitForFunction(expected => document.documentElement.dataset.theme === expected, theme);
+    await page.locator('[data-view="dashboard"]').click();
+    await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
+    await page.screenshot({ path: "artifacts/nexus-theme-" + theme + ".png", fullPage: true });
     let themeShell = null;
     for (const view of menuViews) {
       await page.evaluate(() => {
