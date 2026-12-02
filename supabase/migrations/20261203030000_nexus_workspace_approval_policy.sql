@@ -91,7 +91,43 @@ CREATE POLICY workspace_approval_delegation_admin_update
 CREATE TABLE IF NOT EXISTS public.workspace_trend_approvals (
   approval_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
-  trend_key text NOT NULL CHECK (trend_key ~ '^[0-9a-f]{64} (
+  trend_key text NOT NULL CHECK (trend_key ~ '^[0-9a-f]{64}$'),
+  topic text NOT NULL CHECK (char_length(topic) BETWEEN 1 AND 300),
+  region text NOT NULL DEFAULT 'GLOBAL' CHECK (char_length(region) <= 32),
+  source_name text NOT NULL DEFAULT '' CHECK (char_length(source_name) <= 200),
+  source_url text NOT NULL DEFAULT '' CHECK (char_length(source_url) <= 2048),
+  requested_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  reviewed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  reviewed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_workspace_trend_approvals_active_unique
+  ON public.workspace_trend_approvals(workspace_id, trend_key)
+  WHERE status IN ('pending','approved');
+CREATE INDEX IF NOT EXISTS idx_workspace_trend_approvals_pending
+  ON public.workspace_trend_approvals(workspace_id, created_at DESC)
+  WHERE status = 'pending';
+ALTER TABLE public.workspace_trend_approvals ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.workspace_trend_approvals FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON public.workspace_trend_approvals TO authenticated;
+DROP POLICY IF EXISTS workspace_trend_approvals_member_read ON public.workspace_trend_approvals;
+CREATE POLICY workspace_trend_approvals_member_read
+  ON public.workspace_trend_approvals FOR SELECT TO authenticated
+  USING (private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor','viewer']));
+DROP POLICY IF EXISTS workspace_trend_approvals_member_insert ON public.workspace_trend_approvals;
+CREATE POLICY workspace_trend_approvals_member_insert
+  ON public.workspace_trend_approvals FOR INSERT TO authenticated
+  WITH CHECK (
+    requested_by = auth.uid()
+    AND status = 'pending'
+    AND reviewed_by IS NULL
+    AND reviewed_at IS NULL
+    AND private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor','viewer'])
+  );
+
+CREATE TABLE IF NOT EXISTS public.workspace_approval_events (
   event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
   job_id uuid,
