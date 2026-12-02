@@ -75,6 +75,14 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('b.dataset.startTrend', self.html)
         self.assertIn("go('studio')", self.html)
 
+    def test_dashboard_hot_signal_has_direct_studio_creation_action(self):
+        self.assertIn('data-start-hot-trend=', self.html)
+        self.assertIn('이 트렌드로 제작', self.html)
+        self.assertIn('document.querySelectorAll(\'[data-start-hot-trend]\')', self.html)
+        self.assertIn('openStudioForTrend(trend)', self.html)
+        self.assertIn('function openStudioForTrend(trend)', self.html)
+        self.assertIn('selectedTrendContext={', self.html)
+
     def test_voice_caption_and_scene_settings_are_submitted_to_backend(self):
         self.assertIn('id="studio-voice"', self.html)
         self.assertIn('id="studio-voice-rate"', self.html)
