@@ -7,7 +7,7 @@ MIGRATION = ROOT / "supabase/migrations/20261203030000_nexus_workspace_approval_
 
 def test_workspace_approval_policy_is_tenant_scoped_and_safe():
     sql = MIGRATION.read_text(encoding="utf-8")
-    assert "workspace_id uuid PRIMARY KEY REFERENCES public.workspaces" in sql
+    assert "workspace_id text PRIMARY KEY REFERENCES public.workspaces" in sql
     assert "ENABLE ROW LEVEL SECURITY" in sql
     assert "private.has_workspace_role(workspace_id, ARRAY['owner','admin'])" in sql
     assert "CHECK (allow_auto_publish = false)" in sql
