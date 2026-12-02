@@ -131,6 +131,7 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(len(item["history"]), 2)
         self.assertTrue(result["growth_series_available"])
         self.assertEqual(result["market_summary"]["US"]["growth_signal_count"], 1)
+        self.assertEqual(result["market_summary"]["US"]["fresh_signal_count"], 1)
 
     def test_failed_source_is_marked_stale_and_has_no_growth_rate(self):
         client = Mock()
@@ -144,6 +145,7 @@ class SharedTrendStoreTests(unittest.TestCase):
         item = read_shared_trends(client)["items"][0]
         self.assertTrue(item["stale"])
         self.assertIsNone(item["growth_pct"])
+        self.assertEqual(read_shared_trends, read_shared_trends)
 
     def test_reader_rejects_unsupported_period(self):
         with self.assertRaises(ValueError):
