@@ -440,6 +440,43 @@ def _require_workspace_member(client: SupabaseRestClient, workspace_id: str, use
     return str(memberships[0].get("role") or "")
 
 
+def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
+    """Fail-closed check for a time-limited delegated approval scope."""
+    if not isinstance(scope, dict):
+        return False
+    dimensions = {
+        "countries": str(job.get("country_code") or job.get("region") or "").upper(),
+        "channels": str(job.get("channel_id") or ""),
+        "categories": str(job.get("category") or ""),
+    }
+    for key, value in dimensions.items():
+        allowed = scope.get(key, [])
+        if not isinstance(allowed, list):
+            return False
+        if allowed and (not value or value not in [str(item) for item in allowed]):
+            return False
+    allowed_platforms = scope.get("platforms", [])
+    job_platforms = job.get("platform_ids", [])
+    if not isinstance(allowed_platforms, list) or not isinstance(job_platforms, list):
+        return False
+    if allowed_platforms and (not job_platforms or not set(map(str, job_platforms)).issubset(set(map(str, allowed_platforms)))):
+        return False
+    return True
+
+
+def _hosted_user_has_delegated_authority(client, workspace_id: str, user_id: str, job: dict) -> bool:
+    now = datetime.now(timezone.utc).isoformat()
+    rows = client.select("workspace_approval_delegations", {
+        "select": "scope,expires_at",
+        "workspace_id": f"eq.{workspace_id}",
+        "delegate_user_id": f"eq.{user_id}",
+        "revoked_at": "is.null",
+        "expires_at": f"gt.{now}",
+        "order": "created_at.desc",
+        "limit": "100",
+    }) or []
+    return any(_hosted_delegation_scope_matches(row.get("scope") or {}, job) for row in rows)
+
 def _hosted_rest_error(exc: SupabaseRestError):
     status = exc.status_code if 400 <= exc.status_code < 500 else 502
     raise HTTPException(status_code=status, detail=exc.public_message) from exc
@@ -1847,7 +1884,24 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
     if not topic:
         raise HTTPException(status_code=422, detail="Topic is required")
     try:
-        _require_workspace_member(client, workspace_id, user["user_id"])
+        member_role = _require_workspace_member(client, workspace_id, user["user_id"])
+        policy_rows = client.select("workspace_approval_policies", {
+            "select": "production_approval_mode",
+            "workspace_id": f"eq.{workspace_id}",
+            "limit": "1",
+        }) or []
+        production_mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
+        trend_context_for_scope = (req.studio_settings or {}).get("trend_context", {})
+        production_scope = {
+            "channel_id": str(req.channel_id),
+            "platform_ids": list(req.platform_ids or []),
+            "country_code": str((trend_context_for_scope or {}).get("region") or "").upper(),
+        }
+        if member_role not in ("owner", "admin") and (
+            production_mode != "delegated"
+            or not _hosted_user_has_delegated_authority(client, workspace_id, user["user_id"], production_scope)
+        ):
+            raise HTTPException(status_code=403, detail="현재 승인 정책에 따라 제작 요청 권한이 없습니다. 소유자·관리자 승인 또는 유효한 전결 권한이 필요합니다.")
         if req.platform_ids is not None:
             if len(set(req.platform_ids)) != len(req.platform_ids):
                 raise HTTPException(status_code=422, detail="platform_ids must be unique")
