@@ -56,6 +56,8 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "source_score": _number(row.get("source_score")),
         "source_score_label": _text(row.get("source_score_label"), 48),
         "source_rank": _number(row.get("source_rank") or row.get("rank_no")),
+        "rank_scope": _text(row.get("rank_scope"), 48),
+        "source_status": _text(row.get("source_status"), 32),
         "stale": bool(row.get("stale", False)),
         "velocity_pct": velocity,
         "observed_at": _text(row.get("observed_at") or row.get("created_at"), 40),
