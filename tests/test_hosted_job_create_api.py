@@ -134,10 +134,14 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 422)
         client.rpc.assert_not_called()
 
-    def test_invalid_trend_context_region_or_non_https_source_is_rejected(self):
+    def test_invalid_trend_context_region_or_unsafe_source_is_rejected(self):
         for context in (
             {"region": "XX", "source_name": "Unknown"},
             {"region": "CA", "source_url": "javascript:alert(1)"},
+            {"region": "CA", "source_url": "https://user:secret@example.test/story"},
+            {"region": "CA", "source_url": "https://example.test:bad/story"},
+            {"region": "CA", "source_url": "https://example.test\\\\@attacker.test/story"},
+            {"region": "CA", "source_url": "https://example.test/story with spaces"},
         ):
             body = self.api.HostedJobCreateReq(
                 channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY,
