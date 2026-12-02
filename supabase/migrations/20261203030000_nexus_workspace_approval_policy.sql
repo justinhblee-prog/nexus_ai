@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS public.workspace_approval_policies (
     CHECK (production_approval_mode IN ('required','delegated')),
   publishing_approval_mode text NOT NULL DEFAULT 'required'
     CHECK (publishing_approval_mode IN ('required','delegated')),
+  prevent_self_approval boolean NOT NULL DEFAULT true,
   allow_auto_publish boolean NOT NULL DEFAULT false CHECK (allow_auto_publish = false),
   youtube_privacy_status text NOT NULL DEFAULT 'private' CHECK (youtube_privacy_status = 'private'),
   updated_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -254,6 +255,10 @@ BEGIN
   IF NOT FOUND THEN RETURN jsonb_build_object('error','not_found'); END IF;
   SELECT COALESCE((SELECT trend_approval_mode FROM public.workspace_approval_policies
     WHERE workspace_id = v_approval.workspace_id),'required') INTO v_mode;
+  IF COALESCE((SELECT prevent_self_approval FROM public.workspace_approval_policies WHERE workspace_id = v_approval.workspace_id), true)
+     AND v_approval.requested_by = auth.uid() THEN
+    RAISE EXCEPTION 'requester cannot approve their own trend request' USING ERRCODE = '42501';
+  END IF;
   IF NOT private.has_workspace_role(v_approval.workspace_id, ARRAY['owner','admin'])
      AND (v_mode <> 'delegated'
        OR NOT private.has_workspace_approval_authority(
@@ -314,6 +319,10 @@ BEGIN
   SELECT COALESCE((SELECT publishing_approval_mode
     FROM public.workspace_approval_policies
     WHERE workspace_id = v_job.workspace_id), 'required') INTO v_mode;
+  IF COALESCE((SELECT prevent_self_approval FROM public.workspace_approval_policies WHERE workspace_id = v_job.workspace_id), true)
+     AND v_job.created_by = auth.uid() THEN
+    RAISE EXCEPTION 'creator cannot approve their own job' USING ERRCODE = '42501';
+  END IF;
   IF NOT private.has_workspace_role(v_job.workspace_id, ARRAY['owner','admin'])
      AND (v_mode <> 'delegated'
        OR NOT private.has_workspace_approval_authority(v_job.workspace_id, to_jsonb(v_job))) THEN
