@@ -1210,3 +1210,10 @@ This entry supersedes older workflow-status statements above. The current PR hea
 
 - Added `fresh_signal_count` to on-demand snapshot market summaries as well; all included signals originate from sources that completed successfully. Added assertions in `tests/test_trend_radar.py`.
 - Latest code/test commit: `121b4b7384d900eb4d8557394e5c29252f7698b6`; subsequent documentation commit: `5fe3815790bb4ebad1d8daf75143498dec762a6e`. Exact-head CI remains pending; the previously queued run IDs refer to an earlier head and do not validate this change.
+
+### CI feedback correction — fallback page-cap fixture
+
+- Exact-head run set for `8a5c0fac3ea17d2af83107574ef2339eb9eaa886` exposed one assertion mismatch in `test_trend_fallback_uses_full_market_summary_not_visible_page`: the implementation intentionally caps each missing market at 25 fallback rows, so 30 JP rows plus 1 GB row produce 26 fallback rows (not 31), leaving 74 shared rows in the 100-row page. This was a test expectation defect, not an API failure.
+- Corrected the fixture assertions to 26 on-demand + 74 shared. Code behavior and the per-market cap remain unchanged.
+- Test correction commit: `fc12aa969df67de30d56678f4de978b25cc83d10`. The next Actions run must validate this new exact head; earlier run #46786124667 / #46786124675 do not validate it.
+- Current item remains **IMPLEMENTED_UNVERIFIED** until latest-head NEXUS UI and Shorts runtime workflows complete successfully. Supabase isolated migration validation succeeded on prior code-equivalent head; this test-only correction does not change migrations.
