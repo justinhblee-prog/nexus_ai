@@ -510,7 +510,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 422)
-        self.assertIn("per-platform minimum", raised.exception.detail)
+        self.assertIn("platform minimum", raised.exception.detail)
         generator.assert_not_called()
 
     def test_production_plan_request_has_no_arbitrary_1000_output_ceiling(self):
