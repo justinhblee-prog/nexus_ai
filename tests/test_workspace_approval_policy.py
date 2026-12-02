@@ -100,6 +100,9 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
             self.sql.index("IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN", trend_gate - 5000),
             self.sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval", trend_gate),
         )
+        self.assertGreaterEqual(
+            self.sql.count("IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN"), 2
+        )
         self.assertIn("country/category only", self.sql)
 
     def test_saved_topic_queue_preserves_trend_category(self):
