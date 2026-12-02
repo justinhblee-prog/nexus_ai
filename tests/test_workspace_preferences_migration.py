@@ -9,6 +9,7 @@ class WorkspacePreferencesMigrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.sql = (ROOT / "supabase/migrations/20261129050137_nexus_workspace_preferences.sql").read_text(encoding="utf-8")
+        cls.widgets_sql = (ROOT / "supabase/migrations/20261202093000_nexus_dashboard_widget_preferences.sql").read_text(encoding="utf-8")
 
     def test_preferences_are_scoped_to_user_and_workspace(self):
         self.assertIn("workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE", self.sql)
@@ -21,7 +22,11 @@ class WorkspacePreferencesMigrationTests(unittest.TestCase):
             self.assertIn(allowed, self.sql)
         self.assertIn("accent ~ '^#[0-9A-Fa-f]{6}$'", self.sql)
 
-    def test_authenticated_access_is_self_and_membership_scoped(self):
+
+    def test_dashboard_widget_preferences_are_json_object_and_default_empty(self):
+        self.assertIn("ADD COLUMN IF NOT EXISTS dashboard_widgets jsonb NOT NULL DEFAULT '{}'::jsonb", self.widgets_sql)
+        self.assertIn("CHECK (jsonb_typeof(dashboard_widgets) = 'object')", self.widgets_sql)
+\n    def test_authenticated_access_is_self_and_membership_scoped(self):
         self.assertIn("REVOKE ALL ON TABLE public.workspace_preferences FROM PUBLIC, anon, authenticated", self.sql)
         self.assertIn("GRANT SELECT, INSERT, UPDATE ON TABLE public.workspace_preferences TO authenticated", self.sql)
         self.assertEqual(self.sql.count("user_id = (SELECT auth.uid())"), 4)
