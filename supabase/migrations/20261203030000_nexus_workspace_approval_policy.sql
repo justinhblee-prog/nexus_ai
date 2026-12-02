@@ -38,6 +38,24 @@ REVOKE ALL ON public.workspace_approval_policies, public.workspace_approval_dele
 GRANT SELECT, INSERT, UPDATE ON public.workspace_approval_policies TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.workspace_approval_delegations TO authenticated;
 
+CREATE OR REPLACE FUNCTION private.is_workspace_member(
+  p_workspace_id text,
+  p_user_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1 FROM public.workspace_members AS wm
+    WHERE wm.workspace_id = p_workspace_id AND wm.user_id = p_user_id
+  );
+$function$;
+REVOKE ALL ON FUNCTION private.is_workspace_member(text,uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.is_workspace_member(text,uuid) TO authenticated;
+
 DROP POLICY IF EXISTS workspace_approval_policy_member_read ON public.workspace_approval_policies;
 CREATE POLICY workspace_approval_policy_member_read
   ON public.workspace_approval_policies FOR SELECT TO authenticated
@@ -62,7 +80,7 @@ CREATE POLICY workspace_approval_delegation_admin_insert
   WITH CHECK (
     delegator_user_id = auth.uid()
     AND private.has_workspace_role(workspace_id, ARRAY['owner','admin'])
-    AND EXISTS (SELECT 1 FROM public.workspace_members AS wm WHERE wm.workspace_id = workspace_approval_delegations.workspace_id AND wm.user_id = delegate_user_id AND wm.role IN ('owner','admin','editor','viewer'))
+    AND private.is_workspace_member(workspace_id, delegate_user_id)
   );
 DROP POLICY IF EXISTS workspace_approval_delegation_admin_update ON public.workspace_approval_delegations;
 CREATE POLICY workspace_approval_delegation_admin_update
