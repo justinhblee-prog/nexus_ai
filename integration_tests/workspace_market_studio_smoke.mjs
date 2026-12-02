@@ -129,6 +129,29 @@ try {
     throw new Error("Studio job creation did not persist selected trend provenance: " + JSON.stringify(createJobBody));
   }
 
+  // The header theme switcher must apply each distinct theme immediately,
+  // including its own accent and dashboard information hierarchy.
+  const themeOptions = [
+    { layout: "intelligence", theme: "spotify", accent: "rgb(30, 215, 96)" },
+    { layout: "creator", theme: "pinterest", accent: "rgb(230, 0, 35)" },
+    { layout: "global", theme: "runwayml", accent: "rgb(201, 204, 209)" },
+    { layout: "operations", theme: "apple", accent: "rgb(0, 102, 204)" }
+  ];
+  for (const option of themeOptions) {
+    await page.locator("#header-layout").selectOption(option.layout);
+    await page.waitForFunction(expected => document.documentElement.dataset.theme === expected, option.theme);
+    const themeCheck = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+      visibleCopy: [...document.querySelectorAll(".theme-dashboard-context [data-theme-copy]")]
+        .filter(node => getComputedStyle(node).display !== "none")
+        .map(node => node.textContent.trim()).join(" ")
+    }));
+    if (themeCheck.theme !== option.theme || themeCheck.accent !== option.accent || !themeCheck.visibleCopy) {
+      throw new Error("Header theme selector did not apply its complete visual identity: " + JSON.stringify({ option, themeCheck }));
+    }
+  }
+
   // Exercise every workspace destination, not just the trend-to-Studio path.
   // Each navigation must clear document, main, active-view and declared nested scroll offsets.
   const menuViews = ["dashboard", "discovery", "studio", "review", "publishing", "analytics", "operations", "settings"];
