@@ -51,7 +51,7 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         compose = pathlib.Path("docker-compose.yml").read_text(encoding="utf-8")
         api_service = compose.split("  hosted-render-worker:", 1)[0]
         self.assertIn("NEXUS_OLLAMA_BASE_URL: ${NEXUS_OLLAMA_BASE_URL:-}", api_service)
-        self.assertIn("NEXUS_OLLAMA_MODEL: ${NEXUS_OLLAMA_MODEL:-qwen2.5:7b}", api_service)
+        self.assertIn("NEXUS_OLLAMA_MODEL: ${NEXUS_OLLAMA_MODEL:-qwen2.5-coder:7b}", api_service)
         self.assertIn("NEXUS_OLLAMA_TIMEOUT_SECONDS: ${NEXUS_OLLAMA_TIMEOUT_SECONDS:-180}", api_service)
 
 
