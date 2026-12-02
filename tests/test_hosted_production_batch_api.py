@@ -93,7 +93,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_batch_request_schemas_accept_small_targets_with_one_per_platform(self):
         plan = build_daily_production_plan(
-            ["youtube", "tiktok"], total_target=2, minimum_per_site=1,
+            ["youtube", "tiktok"], total_target=1, minimum_per_site=1,
         )
         allocations = allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
         jobs = [
@@ -107,19 +107,19 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         batch = self.api.HostedProductionBatchReq(
             idempotency_key="small-target-batch",
             platform_ids=["youtube", "tiktok"],
-            total_target=2,
+            total_target=1,
             minimum_per_platform=1,
             jobs=jobs,
         )
         automatic = self.api.HostedProductionAutoBatchReq(
             idempotency_key="small-target-auto",
             platform_ids=["youtube", "tiktok"],
-            total_target=2,
+            total_target=1,
             minimum_per_platform=1,
         )
-        self.assertEqual(batch.total_target, 2)
+        self.assertEqual(batch.total_target, 1)
         self.assertEqual(batch.minimum_per_platform, 1)
-        self.assertEqual(automatic.total_target, 2)
+        self.assertEqual(automatic.total_target, 1)
         self.assertEqual(automatic.minimum_per_platform, 1)
 
     def test_creates_exact_hybrid_batch_through_one_atomic_rpc(self):
@@ -155,7 +155,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         client.insert.assert_not_called()
         client.update.assert_not_called()
 
-    def test_batch_schema_rejects_targets_below_two_and_invalid_platform_minimums(self):
+    def test_batch_schema_rejects_zero_targets_and_invalid_platform_minimums(self):
         with self.assertRaises(ValidationError):
             self.build_request(total_target=0)
         with self.assertRaises(ValidationError):
