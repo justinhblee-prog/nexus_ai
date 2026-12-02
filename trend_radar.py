@@ -408,7 +408,7 @@ def scan_global_trends(period_type="daily"):
     hn_items, hn_error = _fetch_hn()
     source_results = [("US", "Hacker News", hn_url, hn_items, hn_error)]
     try:
-        with ThreadPoolExecutor(max_workers=len(feeds)) as executor:
+        with ThreadPoolExecutor(max_workers=min(12, len(feeds))) as executor:
             futures = [executor.submit(_parse_rss_safe, geo, label, url) for geo, label, url in feeds]
             for future, (geo, label, url) in zip(futures, feeds):
                 items, error = future.result()
