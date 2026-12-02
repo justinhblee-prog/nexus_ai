@@ -93,6 +93,22 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#trends .trend .item-main{width:100%;min-width:0}", self.html)
         self.assertIn("#trends .trend .toolbar{display:flex;width:100%;min-width:0;flex-wrap:wrap", self.html)
 
+    def test_each_layout_has_its_own_dashboard_content_focus_and_panel_composition(self):
+        for theme, copy in (
+            ("spotify", "NOW PLAYING · TREND SIGNALS"),
+            ("pinterest", "DISCOVER · GLOBAL INTEREST BOARD"),
+            ("runwayml", "INTELLIGENCE CANVAS · SOURCE DATA"),
+            ("apple", "GLOBAL MARKET OVERVIEW"),
+        ):
+            self.assertIn('data-theme-copy="' + theme + '"', self.html)
+            self.assertIn(copy, self.html)
+            self.assertIn(':root[data-theme="' + theme + '"] .theme-dashboard-context', self.html)
+            self.assertIn(':root[data-theme="' + theme + '"] #view-dashboard>.theme-dashboard-context{grid-row:2}', self.html)
+        self.assertIn(':root[data-theme="pinterest"] #market-hot-signals{display:grid;grid-template-columns:repeat(2', self.html)
+        self.assertIn(':root[data-theme="runwayml"] .global-analysis-grid .card', self.html)
+        self.assertIn(':root[data-theme="apple"] .theme-dashboard-context span{font-size:16px', self.html)
+        self.assertIn('Shared grid defaults; each product theme below overrides dashboard hierarchy and content emphasis.', self.html)
+
     def test_four_layouts_apply_distinct_product_themes_and_dashboard_content(self):
         self.assertIn("layoutThemeMap={intelligence:'spotify',creator:'pinterest',global:'runwayml',operations:'apple'}", self.html)
         self.assertIn("document.documentElement.dataset.theme=settings.theme", self.html)
