@@ -1109,7 +1109,7 @@ function renderDashboardWidgetControls(){
  host.querySelectorAll('[data-dashboard-widget-toggle]').forEach(input=>input.onchange=()=>{
   const selected=new Set(settings.dashboard_widgets[settings.theme]||[]);
   if(input.checked)selected.add(input.dataset.dashboardWidgetToggle);else selected.delete(input.dataset.dashboardWidgetToggle);
-  settings.dashboard_widgets[settings.theme]=dashboardWidgetCatalog.map(x=>x[0]).filter(id=>selected.has(id));
+  settings.dashboard_widgets={...settings.dashboard_widgets,[settings.theme]:dashboardWidgetCatalog.map(x=>x[0]).filter(id=>selected.has(id))};
   applyDashboardWidgets();cacheWorkspaceSettings();
   $('dashboard-widget-summary').textContent=settings.dashboard_widgets[settings.theme].length+'개 위젯 표시 · 설정 저장을 누르면 계정에 동기화됩니다.';
  });
