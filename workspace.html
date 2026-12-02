@@ -1058,10 +1058,11 @@ $('production-auto-submit').onclick=async()=>{
  const button=$('production-auto-submit'),result=$('production-plan-result');
  button.disabled=true;button.textContent='로컬 AI 생성 중…';
  try{
+  const requestKey='nexus-auto-'+active.workspace_id+'-'+Date.now();
   const payload=await localAgentApi('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/production-batches/auto',{
    method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({
-    idempotency_key:'nexus-auto-'+active.workspace_id+'-'+Date.now(),
+    idempotency_key:requestKey,
     platform_ids:platformIds,total_target:Math.max(30,Math.floor(Number($('production-total-target').value)||30)),minimum_per_platform:5,original_share:share
    })
   });
@@ -1070,7 +1071,6 @@ $('production-auto-submit').onclick=async()=>{
   const outputCount=Number(batch.variant_count||0);
   const adaptationCount=Math.max(0,outputCount-masterCount);
   const sourceLabel={public_trend_signals:'공개 트렌드',saved_topic_queue:'저장 주제 큐',curated_evergreen_fallback:'상시 주제 기반',existing_batch:'기존 배치 재사용'}[generation.source]||'로컬 생성';
-  const requestKey='nexus-auto-'+active.workspace_id+'-'+Date.now();
   result.innerHTML='<div class="grid">'+
    '<div class="item"><div class="item-main"><div class="meta">원본 마스터</div><b>'+esc(masterCount)+'개</b></div></div>'+
    '<div class="item"><div class="item-main"><div class="meta">재편집 변형</div><b>'+esc(adaptationCount)+'개</b></div></div>'+
