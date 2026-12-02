@@ -7,10 +7,10 @@
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[c]);
-  const number = (value) => Number.isFinite(Number(value))
+  const number = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value))
     ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
     : "—";
-  const pct = (value) => Number.isFinite(Number(value)) ? `${Number(value) > 0 ? "+" : ""}${Number(value).toFixed(1)}%` : "—";
+  const pct = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value)) ? `${Number(value) > 0 ? "+" : ""}${Number(value).toFixed(1)}%` : "—";
   const safeUrl = (value) => {
     try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.href : ""; }
     catch { return ""; }
