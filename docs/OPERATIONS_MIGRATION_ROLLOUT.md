@@ -9,7 +9,7 @@
 
 - Project status: `ACTIVE_HEALTHY`.
 - Remote migration ledger contains 27 applied migrations through `20261129050137_nexus_workspace_preferences`.
-- Repository candidate contains 47 migrations; 20 are pending in the current remote ledger.
+- Repository candidate contains 48 migrations; 21 are pending in the current remote ledger.
 - Shared trend tables `public_trend_signals` and `public_trend_scans` exist but each currently has zero rows.
 - Trend observation history table, Studio per-job settings table, and atomic Studio settings RPC are not present in the live schema.
 - Existing live inventory: one YouTube connection, one active destination channel, one Shorts job, four analytics snapshots.
@@ -41,7 +41,7 @@ Apply only in repository timestamp order after reviewing the complete SQL diff a
 20. `20261202020000_nexus_public_trend_observations.sql`
 21. `20261202031100_nexus_atomic_studio_job_create.sql`
 
-> The list above currently enumerates 21 filenames in the repository audit snapshot while the remote-ledger comparison reported 20 pending. Before applying anything, regenerate the exact pending set from the current remote migration ledger and repository directory; do not infer missing/applied status from this static list. Resolve the discrepancy first.
+> Read-only reconciliation on 2026-12-02 matched all 48 repository migration files against the 27 remote ledger entries: exactly 21 pending migrations and zero remote-only versions. Recompute this comparison immediately before the approved rollout window.
 
 ## 3. Safe rollout sequence
 
