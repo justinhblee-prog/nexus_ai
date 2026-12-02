@@ -1,7 +1,7 @@
 -- Workspace-scoped approval policy and delegated approval authority.
 -- Apply only after explicit production migration approval.
 CREATE TABLE IF NOT EXISTS public.workspace_approval_policies (
-  workspace_id uuid PRIMARY KEY REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
+  workspace_id text PRIMARY KEY REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
   trend_approval_mode text NOT NULL DEFAULT 'required'
     CHECK (trend_approval_mode IN ('required','delegated','conditional_auto')),
   production_approval_mode text NOT NULL DEFAULT 'required'
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS public.workspace_approval_policies (
 
 CREATE TABLE IF NOT EXISTS public.workspace_approval_delegations (
   delegation_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  workspace_id uuid NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
+  workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
   delegator_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   delegate_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   scope jsonb NOT NULL DEFAULT '{"countries":[],"platforms":[],"channels":[],"categories":[]}'::jsonb
@@ -71,7 +71,7 @@ CREATE POLICY workspace_approval_delegation_admin_update
   WITH CHECK (private.has_workspace_role(workspace_id, ARRAY['owner','admin']));
 
 CREATE OR REPLACE FUNCTION private.has_workspace_approval_authority(
-  p_workspace_id uuid,
+  p_workspace_id text,
   p_job jsonb
 )
 RETURNS boolean
@@ -119,7 +119,7 @@ BEGIN
   RETURN true;
 END;
 $function$;
-REVOKE ALL ON FUNCTION private.has_workspace_approval_authority(uuid,jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.has_workspace_approval_authority(text,jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.has_workspace_approval_authority(uuid,jsonb) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.review_hosted_shorts_job(
