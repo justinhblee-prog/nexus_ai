@@ -185,6 +185,7 @@ BEGIN
       SELECT COALESCE(s.settings->'trend_context'->>'region','') INTO v_value
       FROM public.shorts_job_studio_settings AS s
       WHERE s.workspace_id = p_workspace_id AND s.job_id = v_job_id;
+      v_value := COALESCE(v_value, '');
     END IF;
     IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
@@ -198,6 +199,7 @@ BEGIN
       SELECT COALESCE(s.settings->'trend_context'->>'category','') INTO v_value
       FROM public.shorts_job_studio_settings AS s
       WHERE s.workspace_id = p_workspace_id AND s.job_id = v_job_id;
+      v_value := COALESCE(v_value, '');
     END IF;
     IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
