@@ -43,7 +43,7 @@ CREATE OR REPLACE FUNCTION private.is_workspace_member(
   p_user_id uuid
 )
 RETURNS boolean
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
