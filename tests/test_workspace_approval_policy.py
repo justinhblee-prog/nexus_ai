@@ -77,6 +77,13 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("AND reviewed_at IS NULL", self.sql)
         self.assertIn("REVOKE ALL ON public.workspace_trend_approvals FROM PUBLIC, anon, authenticated", self.sql)
 
+    def test_approved_trend_is_required_before_creator_can_start_production(self):
+        self.assertIn("if member_role not in (\"owner\", \"admin\") and production_mode == \"required\" and not trend_context_for_scope:", self.api)
+        self.assertIn("approval_id = str(trend_context_for_scope.get(\"trend_approval_id\") or \"\")", self.api)
+        self.assertIn("status\": \"eq.approved\"", self.api)
+        self.assertIn("승인된 트렌드와 제작 주제가 일치하지 않습니다.", self.api)
+        self.assertIn("수동 주제는 관리자 승인 또는 전결 권한이 필요합니다.", self.api)
+
 
 if __name__ == "__main__":
     unittest.main()
