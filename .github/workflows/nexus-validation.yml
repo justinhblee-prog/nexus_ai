@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - feat/nexus-global-command-center-20261203
+      - feat/nexus-global-intelligence-integration-20261203
 
 permissions:
   contents: read
