@@ -1216,6 +1216,17 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             return result
 
         snapshot = trend_radar.fetch_public_trend_snapshot(period_type=period)
+        snapshot_market_summary = snapshot.get("market_summary") or {}
+        for region in fallback_regions:
+            if region in snapshot_market_summary:
+                market_summary[region] = snapshot_market_summary[region]
+        result["market_summary"] = market_summary
+        result["fallback_scan"] = snapshot.get("scan")
+        result["fallback_scanned_regions"] = sorted(
+            region for region in fallback_regions
+            if (snapshot_market_summary.get(region) or {}).get("coverage_status") != "not_observed"
+        )
+
         fallback_by_region = {}
         for item in (snapshot.get("items") or []):
             region = str(item.get("region") or "").upper()
@@ -1244,11 +1255,6 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         result["items"] = stored_items[:stored_budget] + fallback_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
-        for region in fallback_regions:
-            if region in (snapshot.get("market_summary") or {}):
-                market_summary[region] = snapshot["market_summary"][region]
-        result["market_summary"] = market_summary
-        result["fallback_scan"] = snapshot.get("scan")
         return result
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
