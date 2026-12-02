@@ -50,3 +50,17 @@ NexusGlobalIntelligence.mount({
 ```
 
 The FastAPI app serves the module under `/frontend` in both local and hosted runtimes. The API route is workspace-member scoped and the first-stage approval route enforces editor-level request permission; only owner/admin or a valid scoped delegate can review according to workspace policy. The workspace shell passes the hosted access token and active workspace ID to the module.
+
+
+## Free scheduled collection
+
+`.github/workflows/nexus-public-trend-collector.yml` collects the public Google News RSS, Google Trends RSS, and Hacker News feeds every six hours after the workflow is present on the repository's default branch. It uses a GitHub-hosted runner and the repository's Actions secret store; no paid trend API is called.
+
+Configure these repository Actions secrets before enabling collection:
+
+- `NEXUS_SUPABASE_URL`
+- `NEXUS_SUPABASE_SECRET_KEY` (preferred) or `NEXUS_SUPABASE_SERVICE_ROLE_KEY`
+
+The worker publishes current source-attributed snapshots and scan health. If the append-only observations table is not deployed yet, it still publishes current signals without inventing historical growth. Historical growth remains unavailable until the observation migration is applied and subsequent scans accumulate.
+
+The scheduled workflow does not execute from a feature branch; it starts after the workflow is merged to the repository's default branch. It also supports manual dispatch once available there.
