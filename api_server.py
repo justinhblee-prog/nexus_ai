@@ -3868,6 +3868,13 @@ if not is_hosted_auth_enabled():
     os.makedirs("output", exist_ok=True)
     app.mount("/output", StaticFiles(directory="output"), name="output")
 
+# Serve the shared frontend modules in both local and hosted runtimes.
+# Keep this conditional so backend-only staged deployments without the assets
+# directory can still start safely.
+_FRONTEND_ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend")
+if os.path.isdir(_FRONTEND_ASSETS_DIR):
+    app.mount("/frontend", StaticFiles(directory=_FRONTEND_ASSETS_DIR), name="frontend")
+
 RADAR_INTERVAL_SEC = 300
 AUTO_PRODUCE_ENABLED = True
 
