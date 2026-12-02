@@ -78,6 +78,11 @@ class OAuthCallbackLogFilter(logging.Filter):
 logging.getLogger("uvicorn.access").addFilter(OAuthCallbackLogFilter())
 
 app = FastAPI(title="NEXUS STUDIO PRO API")
+# Serve first-party frontend modules (including the Global Intelligence Radar)
+# from the same authenticated workspace origin.
+FRONTEND_ASSET_DIR = Path(__file__).resolve().parent / "frontend"
+if FRONTEND_ASSET_DIR.is_dir():
+    app.mount("/frontend", StaticFiles(directory=str(FRONTEND_ASSET_DIR)), name="frontend")
 # Browser sessions are signed server-side and stored in HttpOnly cookies.
 API_PASSWORD = os.getenv('NEXUS_API_PASSWORD', '')
 SESSION_SECRET = os.getenv('NEXUS_SESSION_SECRET', '')
