@@ -138,6 +138,13 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn(':root[data-theme="apple"] .sidebar{background:#fff', self.html)
         self.assertIn(':root[data-theme="runwayml"] .sidebar{background:#0a0b0c', self.html)
 
+    def test_custom_accent_is_preserved_when_settings_are_applied_and_saved(self):
+        self.assertIn("accent:$('accent-color').value", self.html)
+        self.assertIn("accent:settings.accent||themeAccentMap[selectedTheme]", self.html)
+        self.assertIn("$('accent-color').oninput", self.html)
+        self.assertIn("const selectLayout=next=>", self.html)
+        self.assertIn("settings.accent=themeAccentMap[settings.theme]", self.html)
+
     def test_four_layouts_apply_distinct_product_themes_and_dashboard_content(self):
         self.assertIn("layoutThemeMap={intelligence:'spotify',creator:'pinterest',global:'runwayml',operations:'apple'}", self.html)
         self.assertIn("document.documentElement.dataset.theme=settings.theme", self.html)
