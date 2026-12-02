@@ -199,6 +199,8 @@ try {
         channels: []
       });
     }
+    if (path.endsWith("/intelligence")) return json({ as_of: "2026-12-03T00:00:00Z", total: 0, regions: [], trends: [] });
+    if (path.endsWith("/trend-approvals")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({
       items: [],
       scan: { status: "not_scanned", item_count: 0 }
