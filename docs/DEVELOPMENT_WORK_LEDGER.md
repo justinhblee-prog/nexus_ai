@@ -1362,3 +1362,12 @@ This section supersedes older status entries above when they identify a differen
 - Live Supabase remains read-only: 27 applied / 48 repository migrations / 21 pending; no live migration or data mutation. Live trend tables remain unpopulated; hosted trend worker remains disabled. The 46-market migration was validated in isolated CI only.
 - Remaining owner-controlled acceptance: approved maintenance window + backup/rollback for 21 migrations; live trend ingestion and persistence; hosted two-user RLS E2E; user's Windows/Ollama and local MP4 verification; explicitly authorized private YouTube E2E; TikTok app/creator approval and provider E2E; fresh Preview after quota permits. Human approval remains mandatory before uploads.
 
+
+
+## 2026-12-02 — Configurable local production volume
+
+- Removed the local runner's fixed 13-original / 17-variant execution guard. Defaults remain 13 + 17 for the existing acceptance workload, while `--originals` and `--variants` now accept other positive/non-negative counts.
+- Topic seeds are cycled with a unique ordinal so the number of originals is no longer bounded by the 13 curated seed strings.
+- Checkpoint validation now accepts zero-padded item IDs beyond the former 13-original / 17-variant regex ceiling and still checks each ID against the requested batch dimensions.
+- Added regression coverage for a 251-original / 749-variant dry-run, invalid counts, and checkpoint identity with 101 originals.
+- This change applies to the local runner only. Hosted production-batch creation remains constrained by the current atomic database RPC (maximum 100 master jobs per transaction); cumulative hosted queueing requires a separate parent-request/chunk orchestration design and migration. No live database changes, worker activation, upload, or publishing were performed.
