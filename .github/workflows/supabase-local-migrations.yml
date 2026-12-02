@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      SUPABASE_DB_PORT: 55432
+      SUPABASE_DB_PORT: 55433
     steps:
       - name: Check out PR source
         uses: actions/checkout@v4
@@ -74,6 +74,11 @@ jobs:
           PGPASSWORD: postgres
         run: bash supabase/operations/test_job_platform_variants.sh
 
+      - name: Verify tenant-scoped Studio settings and append-only trend history
+        env:
+          PGPASSWORD: postgres
+        run: bash supabase/operations/test_studio_settings_isolation.sh
+
       - name: Verify scheduled upload due-time claims, cancellation, and recovery
         env:
           PGPASSWORD: postgres
@@ -82,10 +87,10 @@ jobs:
       - name: Validate privileged admin ACL operation in the isolated database
         run: |
           PGPASSWORD=postgres psql \
-            --host 127.0.0.1 --port 55432 --username supabase_admin --dbname postgres \
+            --host 127.0.0.1 --port "$SUPABASE_DB_PORT" --username supabase_admin --dbname postgres \
             --set ON_ERROR_STOP=1 --file supabase/operations/nexus_admin_anon_acl_hardening.sql
-          storage_anon_acl_count="$(PGPASSWORD=postgres psql --host 127.0.0.1 --port 55432 --username supabase_admin --dbname postgres --tuples-only --no-align --command "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a JOIN pg_roles g ON g.oid=a.grantee WHERE n.nspname='storage' AND c.relname='objects' AND g.rolname='anon'")"
-          public_default_anon_count="$(PGPASSWORD=postgres psql --host 127.0.0.1 --port 55432 --username supabase_admin --dbname postgres --tuples-only --no-align --command "SELECT count(*) FROM pg_default_acl d JOIN pg_roles r ON r.oid=d.defaclrole JOIN pg_namespace n ON n.oid=d.defaclnamespace CROSS JOIN LATERAL aclexplode(d.defaclacl) a LEFT JOIN pg_roles g ON g.oid=a.grantee WHERE r.rolname IN ('postgres','supabase_admin') AND n.nspname='public' AND g.rolname='anon' AND d.defaclobjtype IN ('r','S','f')")"
+          storage_anon_acl_count="$(PGPASSWORD=postgres psql --host 127.0.0.1 --port "$SUPABASE_DB_PORT" --username supabase_admin --dbname postgres --tuples-only --no-align --command "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a JOIN pg_roles g ON g.oid=a.grantee WHERE n.nspname='storage' AND c.relname='objects' AND g.rolname='anon'")"
+          public_default_anon_count="$(PGPASSWORD=postgres psql --host 127.0.0.1 --port "$SUPABASE_DB_PORT" --username supabase_admin --dbname postgres --tuples-only --no-align --command "SELECT count(*) FROM pg_default_acl d JOIN pg_roles r ON r.oid=d.defaclrole JOIN pg_namespace n ON n.oid=d.defaclnamespace CROSS JOIN LATERAL aclexplode(d.defaclacl) a LEFT JOIN pg_roles g ON g.oid=a.grantee WHERE r.rolname IN ('postgres','supabase_admin') AND n.nspname='public' AND g.rolname='anon' AND d.defaclobjtype IN ('r','S','f')")"
           echo "storage.objects direct anon ACL entries after privileged cleanup: ${storage_anon_acl_count}"
           echo "postgres/supabase_admin anon table/sequence/function defaults after cleanup: ${public_default_anon_count}"
           test "${storage_anon_acl_count}" = "0"

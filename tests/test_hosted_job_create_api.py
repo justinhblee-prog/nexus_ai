@@ -1,4 +1,6 @@
 import importlib
+import asyncio
+import base64
 import os
 import sys
 import types
@@ -81,11 +83,71 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(client.rpc.call_args.args[1]["p_idempotency_key"], IDEMPOTENCY_KEY)
         self.assertEqual(client.rpc.call_args.args[1]["p_workspace_id"], WORKSPACE_ID)
 
+    def test_studio_settings_are_saved_with_the_created_job(self):
+        body = self.api.HostedJobCreateReq(
+            channel_id=CHANNEL_ID,
+            idempotency_key=IDEMPOTENCY_KEY,
+            topic="NEXUS studio settings test",
+            title="Edited title",
+            script="첫 문장입니다. 둘째 문장입니다. 셋째 문장입니다. 넷째 문장입니다.",
+            studio_settings={
+                "voice_profile": "ko-KR-InJoonNeural", "voice_rate": 8,
+                "voice_pitch": -2, "caption_style": "high_contrast",
+                "caption_language": "ko-KR", "scene_plan": ["opening shot"],
+            },
+        )
+        client = Mock()
+        client.rpc.side_effect = [
+            {"job_id": "job-studio-1", "idempotent_replay": False},
+            {"saved": True, "job_id": "job-studio-1"},
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="owner"):
+            result = self.api.hosted_create_job(WORKSPACE_ID, body, self.request())
+        self.assertEqual(result["job"]["job_id"], "job-studio-1")
+        self.assertEqual(client.rpc.call_args_list[1].args[0], "save_hosted_shorts_job_studio_settings")
+        settings = client.rpc.call_args_list[1].args[1]["p_settings"]
+        self.assertEqual(settings["voice_profile"], "ko-KR-InJoonNeural")
+        self.assertEqual(settings["scene_plan"], ["opening shot"])
+
+    def test_invalid_voice_settings_are_rejected_before_job_creation(self):
+        body = self.api.HostedJobCreateReq(
+            channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY,
+            topic="Invalid voice", studio_settings={"voice_profile": "unsupported-voice"},
+        )
+        client = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="owner"):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_job(WORKSPACE_ID, body, self.request())
+        self.assertEqual(raised.exception.status_code, 422)
+        client.rpc.assert_not_called()
+
     def test_exact_retry_returns_existing_job_without_duplicate_creation(self):
         result, client = self.call_with_rpc_result({"job_id": "job-existing", "idempotent_replay": True})
         self.assertEqual(result["job"]["job_id"], "job-existing")
         self.assertTrue(result["idempotent_replay"])
         client.rpc.assert_called_once()
+
+    def test_trend_endpoint_supports_weekly_market_read_model(self):
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], [], []]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="owner"):
+            result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), period="weekly")
+        self.assertEqual(result["period_type"], "weekly")
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 0)
+        self.assertFalse(result["global_ranking_available"])
+        self.assertEqual(client.select.call_args_list[1].args[1]["period_type"], "eq.weekly")
+
+    def test_trend_endpoint_rejects_unsupported_period(self):
+        client = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="owner"):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), period="monthly")
+        self.assertEqual(raised.exception.status_code, 422)
+        client.select.assert_not_called()
 
     def test_reusing_key_for_different_payload_returns_conflict(self):
         client = Mock()
@@ -95,6 +157,53 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_job(WORKSPACE_ID, self.request_body(), self.request())
         self.assertEqual(raised.exception.status_code, 409)
+
+    def test_voice_preview_generates_ephemeral_audio_for_workspace_member(self):
+        class FakeCommunicate:
+            def __init__(self, text, voice, rate, pitch):
+                self.args = (text, voice, rate, pitch)
+
+            async def save(self, path):
+                from pathlib import Path
+                Path(path).write_bytes(b"nexus-voice-preview" * 80)
+
+        fake_edge_tts = types.SimpleNamespace(Communicate=FakeCommunicate)
+        client = Mock()
+        body = self.api.HostedVoicePreviewReq(
+            text="NEXUS 음성 미리듣기 테스트",
+            voice_profile="ko-KR-InJoonNeural",
+            voice_rate=8,
+            voice_pitch=-2,
+        )
+        with patch.dict(sys.modules, {"edge_tts": fake_edge_tts}), \
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"):
+            result = asyncio.run(self.api.hosted_voice_preview(WORKSPACE_ID, body, self.request()))
+        self.assertEqual(result["content_type"], "audio/mpeg")
+        self.assertEqual(result["voice_profile"], "ko-KR-InJoonNeural")
+        self.assertEqual(len(base64.b64decode(result["audio_base64"])), len(b"nexus-voice-preview" * 80))
+        self.assertEqual(client.select.call_count, 0)
+
+    def test_voice_preview_rejects_non_member_before_generating_audio(self):
+        body = self.api.HostedVoicePreviewReq(text="NEXUS")
+        client = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", side_effect=HTTPException(status_code=404)):
+            with self.assertRaises(HTTPException) as raised:
+                asyncio.run(self.api.hosted_voice_preview(WORKSPACE_ID, body, self.request()))
+        self.assertEqual(raised.exception.status_code, 404)
+
+    def test_voice_preview_schema_bounds_text_voice_rate_and_pitch(self):
+        invalid = [
+            {"text": ""},
+            {"text": "x" * 501},
+            {"text": "NEXUS", "voice_profile": "unsupported-voice"},
+            {"text": "NEXUS", "voice_rate": 31},
+            {"text": "NEXUS", "voice_pitch": -11},
+        ]
+        for payload in invalid:
+            with self.subTest(payload=payload), self.assertRaises(ValidationError):
+                self.api.HostedVoicePreviewReq(**payload)
 
     def test_short_or_malformed_idempotency_keys_are_rejected_by_request_schema(self):
         for value in ("short", "bad key with spaces", "bad/key/value"):

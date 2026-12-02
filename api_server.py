@@ -1,4 +1,5 @@
 import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
+import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
 from uuid import UUID
@@ -17,9 +18,10 @@ from hosted_auth import (
 # analytics/radar workers. Avoid importing MoviePy, Google client libraries,
 # and local schedulers on every serverless cold start.
 if is_hosted_auth_enabled():
-    trend_radar = SimpleNamespace(
-        DB_PATH=os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")
-    )
+    # Trend ingestion is read-only and lightweight; hosted requests may use it for a
+    # cached public-feed fallback without loading the local video/analytics stack.
+    import trend_radar
+    trend_radar.DB_PATH = os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")
 else:
     import video_maker, trend_radar, youtube_analytics, yt_uploader
 from audit_log import safe_record_event as record_event, list_events, get_ops_metrics
@@ -311,9 +313,23 @@ class HostedJobCreateReq(BaseModel):
     script: str = Field(default="", max_length=12000)
     platform_ids: list[str] | None = Field(default=None, max_length=5)
     platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
+    studio_settings: dict | None = None
 
     class Config:
         extra = "forbid"
+
+class HostedVoicePreviewReq(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    voice_profile: str = Field(
+        default="ko-KR-SunHiNeural",
+        pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural)$",
+    )
+    voice_rate: int = Field(default=12, ge=-20, le=30)
+    voice_pitch: int = Field(default=2, ge=-10, le=10)
+
+    class Config:
+        extra = "forbid"
+
 
 class HostedJobRevisionReq(BaseModel):
     idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
@@ -1158,8 +1174,10 @@ def hosted_workspace_overview(workspace_id: str, request: Request):
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
-def hosted_workspace_trends(workspace_id: str, request: Request):
-    """Read shared public trend signals from Supabase after tenant membership verification."""
+def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
+    """Read shared public trend signals and market aggregates after membership verification."""
+    if period not in ("daily", "weekly"):
+        raise HTTPException(status_code=422, detail="period must be daily or weekly")
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
@@ -1171,7 +1189,11 @@ def hosted_workspace_trends(workspace_id: str, request: Request):
         }) or []
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        return read_shared_trends(client, limit=30)
+        result = read_shared_trends(client, limit=100, period_type=period)
+        stored_items = result.get("items") or []
+        if (not stored_items or all(item.get("stale") for item in stored_items)) and os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}:
+            return trend_radar.fetch_public_trend_snapshot(period_type=period)
+        return result
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
@@ -1593,6 +1615,39 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                     raise HTTPException(status_code=422, detail="A platform locale must match a selected platform")
                 if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale or ""):
                     raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
+        studio_settings = req.studio_settings
+        if studio_settings is not None:
+            allowed_settings = {"voice_profile", "voice_rate", "voice_pitch", "caption_style", "caption_language", "scene_plan"}
+            if set(studio_settings) - allowed_settings:
+                raise HTTPException(status_code=422, detail="Unsupported Studio setting")
+            voice_profile = studio_settings.get("voice_profile", "ko-KR-SunHiNeural")
+            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
+                raise HTTPException(status_code=422, detail="Unsupported voice profile")
+            voice_rate = studio_settings.get("voice_rate", 12)
+            voice_pitch = studio_settings.get("voice_pitch", 2)
+            if isinstance(voice_rate, bool) or not isinstance(voice_rate, int) or not -20 <= voice_rate <= 30:
+                raise HTTPException(status_code=422, detail="Voice rate must be an integer from -20 to 30")
+            if isinstance(voice_pitch, bool) or not isinstance(voice_pitch, int) or not -10 <= voice_pitch <= 10:
+                raise HTTPException(status_code=422, detail="Voice pitch must be an integer from -10 to 10")
+            caption_style = studio_settings.get("caption_style", "nexus")
+            if caption_style not in {"nexus", "minimal", "high_contrast"}:
+                raise HTTPException(status_code=422, detail="Unsupported caption style")
+            caption_language = studio_settings.get("caption_language", "ko-KR")
+            if caption_language != "ko-KR":
+                raise HTTPException(status_code=422, detail="Only Korean captions are currently supported")
+            scene_plan = studio_settings.get("scene_plan", [])
+            if not isinstance(scene_plan, list) or len(scene_plan) > 8 or any(
+                not isinstance(scene, str) or len(scene) > 500 for scene in scene_plan
+            ):
+                raise HTTPException(status_code=422, detail="Scene plan must contain at most 8 text prompts of 500 characters")
+            studio_settings = {
+                "voice_profile": voice_profile,
+                "voice_rate": voice_rate,
+                "voice_pitch": voice_pitch,
+                "caption_style": caption_style,
+                "caption_language": caption_language,
+                "scene_plan": [scene.strip() for scene in scene_plan if scene.strip()],
+            }
         job = client.rpc("create_hosted_shorts_job", {
             "p_workspace_id": workspace_id,
             "p_idempotency_key": req.idempotency_key,
@@ -1607,11 +1662,60 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             raise HTTPException(status_code=409, detail="This request key was already used for different job content")
         if not isinstance(job, dict) or not job.get("job_id"):
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
+        if studio_settings is not None:
+            saved = client.rpc("save_hosted_shorts_job_studio_settings", {
+                "p_workspace_id": workspace_id,
+                "p_job_id": str(job["job_id"]),
+                "p_settings": studio_settings,
+            })
+            if saved is not True and not (isinstance(saved, dict) and saved.get("saved") is True):
+                raise HTTPException(status_code=503, detail="Studio voice and scene settings could not be confirmed")
         return {"job": job, "idempotent_replay": bool(job.get("idempotent_replay"))}
     except HTTPException:
         raise
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/voice-preview")
+async def hosted_voice_preview(workspace_id: str, req: HostedVoicePreviewReq, request: Request):
+    """Generate a short, tenant-authorized Edge TTS sample without persisting audio."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    temp_path = None
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        import edge_tts
+
+        with tempfile.NamedTemporaryFile(prefix="nexus-voice-preview-", suffix=".mp3", delete=False) as handle:
+            temp_path = handle.name
+        await edge_tts.Communicate(
+            req.text.strip(),
+            req.voice_profile,
+            rate=f"{req.voice_rate:+d}%",
+            pitch=f"{req.voice_pitch:+d}Hz",
+        ).save(temp_path)
+        audio = Path(temp_path).read_bytes()
+        if len(audio) < 500 or len(audio) > 1_000_000:
+            raise HTTPException(status_code=502, detail="음성 미리듣기 파일 크기가 허용 범위를 벗어났습니다.")
+        return {
+            "content_type": "audio/mpeg",
+            "audio_base64": base64.b64encode(audio).decode("ascii"),
+            "voice_profile": req.voice_profile,
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except Exception as exc:
+        logger.warning("Hosted voice preview failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="음성 미리듣기를 생성할 수 없습니다.") from exc
+    finally:
+        if temp_path:
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{parent_job_id}/revision")

@@ -10,6 +10,47 @@ from hosted_trend_worker import persist_period
 
 
 class SharedTrendStoreTests(unittest.TestCase):
+    def test_reader_preserves_same_topic_from_distinct_sources_in_one_market(self):
+        client = Mock()
+        client.select.side_effect = [
+            [
+                {"region": "KR", "topic": "AI agents", "source_name": "Google News KR", "rank_no": 1},
+                {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1},
+                {"region": "KR", "topic": " AI   AGENTS ", "source_name": "Google News KR", "rank_no": 2},
+            ],
+            [{"status": "success", "source_summary": {}}],
+            [],
+        ]
+        result = read_shared_trends(client)
+        self.assertEqual(len(result["items"]), 2)
+        self.assertEqual(
+            {item["source_name"] for item in result["items"]},
+            {"Google News KR", "Google Trends KR"},
+        )
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 2)
+        self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
+
+    def test_unknown_source_health_is_stale_and_never_reports_growth(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1,
+              "source_score": 100, "source_score_label": "Google Trends approximate search traffic"}],
+            [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}],
+            [
+                {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 100,
+                 "source_score_label": "Google Trends approximate search traffic", "observed_at": "2026-12-02T10:00:00+00:00"},
+                {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 50,
+                 "source_score_label": "Google Trends approximate search traffic", "observed_at": "2026-12-01T10:00:00+00:00"},
+            ],
+        ]
+        result = read_shared_trends(client)
+        item = result["items"][0]
+        self.assertEqual(item["source_status"], "unknown")
+        self.assertTrue(item["stale"])
+        self.assertIsNone(item["growth_pct"])
+        self.assertEqual(result["market_summary"]["KR"]["fresh_signal_count"], 0)
+        self.assertEqual(result["market_summary"]["KR"]["stale_signal_count"], 1)
+
     def test_reader_returns_deduplicated_safe_shared_feed_and_scan_status(self):
         client = Mock()
         client.select.side_effect = [
@@ -20,6 +61,7 @@ class SharedTrendStoreTests(unittest.TestCase):
                 {"region": "JP", "topic": "Robotics", "source_url": "http://example.test/b", "rank_no": 3},
             ],
             [{"status": "partial", "item_count": 3, "source_summary": {"Feed": {"status": "failed"}}}],
+            [],
         ]
         result = read_shared_trends(client)
         self.assertEqual([item["topic"] for item in result["items"]], ["AI News", "AI News", "Robotics"])
@@ -29,6 +71,104 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertIsNone(result["items"][2]["source_url"])
         self.assertEqual(result["scan"]["status"], "partial")
         self.assertTrue(result["available"])
+
+    def test_reader_returns_real_market_aggregates_and_declares_missing_growth(self):
+        client = Mock()
+        client.select.side_effect = [
+            [
+                {"region": "KR", "topic": "AI one", "source_name": "Feed A", "rank_no": 1, "source_rank": 1, "growth_pct": None},
+                {"region": "KR", "topic": "AI two", "source_name": "Feed B", "rank_no": 2, "source_rank": 2, "growth_pct": None},
+                {"region": "US", "topic": "AI one", "source_name": "Feed C", "rank_no": 1, "source_rank": 1},
+            ],
+            [{"status": "partial", "item_count": 3, "source_summary": {}}],
+            [],
+        ]
+        result = read_shared_trends(client, period_type="weekly")
+        self.assertEqual(result["period_type"], "weekly")
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 2)
+        self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
+        self.assertEqual(result["market_summary"]["KR"]["top_signal"], "AI one")
+        self.assertFalse(result["global_ranking_available"])
+        self.assertFalse(result["growth_series_available"])
+        self.assertEqual(result["ranking_basis"], "source_local_rank")
+        self.assertEqual(result["items"][0]["rank_scope"], "same_region_and_source")
+        self.assertIsNone(result["items"][0]["source_rank_percentile"])
+        self.assertEqual(client.select.call_args_list[0].args[0], "public_trend_signals")
+        self.assertEqual(client.select.call_args_list[0].args[1]["period_type"], "eq.weekly")
+
+    def test_market_aggregates_count_all_signals_even_when_items_are_paginated(self):
+        client = Mock()
+        rows = [
+            {"region": "KR", "topic": f"Trend {index}", "source_name": "Google Trends KR", "rank_no": index + 1}
+            for index in range(101)
+        ]
+        rows.append({"region": "US", "topic": "US Trend", "source_name": "Google Trends US", "rank_no": 1})
+        client.select.side_effect = [rows, [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}], []]
+        result = read_shared_trends(client, limit=100)
+        self.assertEqual(len(result["items"]), 100)
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 101)
+        self.assertTrue(result["available"])
+        self.assertEqual(result["market_summary"]["US"]["signal_count"], 1)
+        self.assertEqual(result["market_summary"]["KR"]["source_count"], 1)
+
+    def test_source_rank_percentile_is_scoped_to_region_and_source(self):
+        client = Mock()
+        client.select.side_effect = [
+            [
+                {"region": "KR", "topic": "A", "source_name": "Feed A", "rank_no": 1, "source_rank": 1},
+                {"region": "KR", "topic": "B", "source_name": "Feed A", "rank_no": 2, "source_rank": 2},
+                {"region": "KR", "topic": "C", "source_name": "Feed A", "rank_no": 3, "source_rank": 3},
+                {"region": "US", "topic": "D", "source_name": "Feed A", "rank_no": 1, "source_rank": 1},
+                {"region": "KR", "topic": "E", "source_name": "Feed B", "rank_no": 1, "source_rank": 1},
+            ],
+            [{"status": "success", "source_summary": {}}],
+            [],
+        ]
+        items = read_shared_trends(client)["items"]
+        by_topic = {item["topic"]: item for item in items}
+        self.assertEqual(by_topic["A"]["source_rank_percentile"], 100.0)
+        self.assertEqual(by_topic["B"]["source_rank_percentile"], 50.0)
+        self.assertEqual(by_topic["C"]["source_rank_percentile"], 0.0)
+        self.assertIsNone(by_topic["D"]["source_rank_percentile"])
+        self.assertIsNone(by_topic["E"]["source_rank_percentile"])
+        self.assertTrue(all(item["rank_scope"] == "same_region_and_source" for item in items))
+
+    def test_reader_computes_growth_only_from_comparable_historical_observations(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1,
+              "source_score": 100, "source_score_label": "Google Trends approximate search traffic", "created_at": "2026-12-02T10:00:00+00:00"}],
+            [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {"Google Trends US": {"status": "success"}}}],
+            [
+                {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 100,
+                 "source_score_label": "Google Trends approximate search traffic", "source_rank": 1, "observed_at": "2026-12-02T10:00:00+00:00"},
+                {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 50,
+                 "source_score_label": "Google Trends approximate search traffic", "source_rank": 3, "observed_at": "2026-12-01T10:00:00+00:00"},
+            ],
+        ]
+        result = read_shared_trends(client)
+        item = result["items"][0]
+        self.assertEqual(item["growth_pct"], 100.0)
+        self.assertEqual(len(item["history"]), 2)
+        self.assertTrue(result["growth_series_available"])
+        self.assertEqual(result["market_summary"]["US"]["growth_signal_count"], 1)
+
+    def test_failed_source_is_marked_stale_and_has_no_growth_rate(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"region": "KR", "topic": "Old signal", "source_name": "Google Trends KR", "rank_no": 1,
+              "source_score": 90, "source_score_label": "Google Trends approximate search traffic"}],
+            [{"status": "partial", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {"Google Trends KR": {"status": "failed"}}}],
+            [{"region": "KR", "topic": "Old signal", "source_name": "Google Trends KR", "source_score": 45,
+              "source_score_label": "Google Trends approximate search traffic", "observed_at": "2026-12-01T10:00:00+00:00"}],
+        ]
+        item = read_shared_trends(client)["items"][0]
+        self.assertTrue(item["stale"])
+        self.assertIsNone(item["growth_pct"])
+
+    def test_reader_rejects_unsupported_period(self):
+        with self.assertRaises(ValueError):
+            read_shared_trends(Mock(), period_type="monthly")
 
     def test_reader_reports_unavailable_when_store_has_no_scan_or_items(self):
         client = Mock()
@@ -40,6 +180,47 @@ class SharedTrendStoreTests(unittest.TestCase):
 
 
 class SharedTrendPersistenceTests(unittest.TestCase):
+    def test_persist_period_skips_observations_outside_supported_markets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            rows = [
+                ("daily", "KR", 1, "Korea topic", "Feed KR", None, 10, "points", None, None, None, "2026-11-28T00:00:00"),
+                ("daily", "GLOBAL", 2, "Global topic", "Feed Global", None, 20, "points", None, None, None, "2026-11-28T00:00:00"),
+            ]
+            conn.executemany("INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-11-28T00:00:00", "2026-11-28T00:01:00",
+                 2, 2, 0, json.dumps({"Feed KR": {"status": "success"}, "Feed Global": {"status": "success"}})),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin, "daily", str(path)), 2)
+            signal_rows = admin.upsert_public_trend_signals.call_args.args[0]
+            self.assertEqual({item["region"] for item in signal_rows}, {"KR", "GLOBAL"})
+            observation_rows = admin.insert_public_trend_observations.call_args.args[0]
+            self.assertEqual([item["region"] for item in observation_rows], ["KR"])
+
     def test_persist_period_upserts_source_rows_and_scan_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "radar.db"
@@ -82,6 +263,10 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             scan = admin.upsert_public_trend_scan.call_args.args[0]
             self.assertEqual(scan["status"], "partial")
             self.assertEqual(scan["source_summary"]["Feed"]["status"], "success")
+            observations = admin.insert_public_trend_observations.call_args.args[0]
+            self.assertEqual(observations[0]["source_name"], "Feed")
+            self.assertEqual(observations[0]["source_rank"], 1)
+            self.assertEqual(observations[0]["observed_at"], "2026-11-28T00:01:00")
             admin.delete_stale_public_trend_signals.assert_called_once_with(
                 "daily", "Feed", "2026-11-28T00:00:00"
             )

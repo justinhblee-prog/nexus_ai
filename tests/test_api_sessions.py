@@ -398,7 +398,7 @@ class SignedSessionTests(unittest.TestCase):
         scan = [{"status": "partial", "completed_at": "2026-11-28T00:00:00Z", "item_count": 2}]
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.side_effect = [
-                [{"role": "viewer"}], signals, scan
+                [{"role": "viewer"}], signals, scan, []
             ]
             result = self.api.hosted_workspace_trends(
                 "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", request
@@ -811,6 +811,7 @@ class SignedSessionTests(unittest.TestCase):
                 [{"role": "owner"}],
                 [{"topic": "AI topic", "source_url": "https://example.test/story", "rank_no": 1}],
                 [{"status": "success", "completed_at": "2026-11-28T00:01:00Z", "item_count": 1}],
+                [],
             ]
             result = self.api.hosted_workspace_trends(
                 "wsp_11111111-1111-4111-8111-111111111111", request
@@ -836,6 +837,23 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(result["scan"]["status"], "not_scanned")
 
 
+
+    def test_hosted_trends_uses_read_only_on_demand_snapshot_when_store_is_empty(self):
+        request = types.SimpleNamespace(state=types.SimpleNamespace(
+            hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
+            hosted_access_token="verified.user.jwt",
+        ))
+        snapshot = {"items": [{"region": "KR", "topic": "Live Google Trends", "source_name": "Google Trends KR"}], "scope": "on_demand_public_feeds"}
+        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}), \
+             patch.object(self.api, "SupabaseRestClient") as client_type, \
+             patch.object(self.api.trend_radar, "fetch_public_trend_snapshot", return_value=snapshot, create=True) as fetch_snapshot:
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], [], []]
+            result = self.api.hosted_workspace_trends(
+                "wsp_11111111-1111-4111-8111-111111111111", request, period="daily"
+            )
+        self.assertEqual(result["scope"], "on_demand_public_feeds")
+        self.assertEqual(result["items"][0]["topic"], "Live Google Trends")
+        fetch_snapshot.assert_called_once_with(period_type="daily")
 
     def test_hosted_jobs_uses_workspace_scoped_lookahead_pagination(self):
         request = types.SimpleNamespace(state=types.SimpleNamespace(
