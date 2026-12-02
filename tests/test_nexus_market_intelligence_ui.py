@@ -70,5 +70,12 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('id="studio-scene-timeline"', self.html)
 
 
+    def test_mobile_trend_cards_keep_text_column_full_width(self):
+        self.assertIn("@media(max-width:680px)", self.html)
+        self.assertIn("#trends .trend{grid-template-columns:minmax(0,1fr);width:100%;min-width:0}", self.html)
+        self.assertIn("#trends .trend .item-main{width:100%;min-width:0}", self.html)
+        self.assertIn("#trends .trend .toolbar{display:flex;width:100%;min-width:0;flex-wrap:wrap", self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
