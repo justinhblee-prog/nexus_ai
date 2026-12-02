@@ -224,6 +224,19 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("dashboard_widgets jsonb", (ROOT / "supabase/migrations/20261202093000_nexus_dashboard_widget_preferences.sql").read_text(encoding="utf-8"))
 
 
+    def test_dashboard_widget_sizes_are_theme_scoped_and_persisted(self):
+        self.assertIn("normalizeDashboardWidgetSizes", self.html)
+        self.assertIn("dashboard_widget_sizes:normalizeDashboardWidgetSizes(result.settings.dashboard_widget_sizes)", self.html)
+        self.assertIn("data-widget-size=", self.html)
+        self.assertIn("node.dataset.widgetSize=", self.html)
+        self.assertIn("data-widget-size", self.html)
+        self.assertIn("dashboard_widget_sizes={...settings.dashboard_widget_sizes,[settings.theme]:sizes}", self.html)
+        self.assertIn('value="wide"', self.html)
+        self.assertIn('value="compact"', self.html)
+        self.assertIn('id="reset-theme-widgets"', self.html)
+        self.assertIn("dashboard_widget_sizes", self.api)
+        self.assertIn("dashboard_widget_sizes jsonb", (ROOT / "supabase/migrations/20261202110000_nexus_dashboard_widget_sizes.sql").read_text(encoding="utf-8"))
+
     def test_dashboard_widget_order_is_preserved_when_preferences_reload(self):
         self.assertIn("const normalizeDashboardWidgets=value=>", self.html)
         self.assertIn("value[theme].filter(id=>allowed.has(id)&&!seen.has(id)&&seen.add(id))", self.html)
