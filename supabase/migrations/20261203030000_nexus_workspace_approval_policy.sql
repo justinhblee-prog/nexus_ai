@@ -311,19 +311,29 @@ GRANT EXECUTE ON FUNCTION public.review_hosted_shorts_job(uuid, text) TO authent
   reviewed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   reviewed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (workspace_id, trend_key)
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_workspace_trend_approvals_active_unique
+  ON public.workspace_trend_approvals(workspace_id, trend_key)
+  WHERE status IN ('pending','approved');
 CREATE INDEX IF NOT EXISTS idx_workspace_trend_approvals_pending
   ON public.workspace_trend_approvals(workspace_id, created_at DESC)
   WHERE status = 'pending';
 ALTER TABLE public.workspace_trend_approvals ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.workspace_trend_approvals FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON public.workspace_trend_approvals TO authenticated;
+GRANT SELECT, INSERT ON public.workspace_trend_approvals TO authenticated;
 DROP POLICY IF EXISTS workspace_trend_approvals_member_read ON public.workspace_trend_approvals;
 CREATE POLICY workspace_trend_approvals_member_read
   ON public.workspace_trend_approvals FOR SELECT TO authenticated
   USING (private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor','viewer']));
+
+DROP POLICY IF EXISTS workspace_trend_approvals_member_insert ON public.workspace_trend_approvals;
+CREATE POLICY workspace_trend_approvals_member_insert
+  ON public.workspace_trend_approvals FOR INSERT TO authenticated
+  WITH CHECK (
+    requested_by = auth.uid()
+    AND private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor','viewer'])
+  );
 
 CREATE TABLE IF NOT EXISTS public.workspace_approval_events (
   event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
