@@ -64,7 +64,7 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("CREATE TABLE IF NOT EXISTS public.workspace_trend_approvals", self.sql)
         self.assertIn("CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval", self.sql)
         self.assertIn("status = 'pending'", self.sql)
-        self.assertIn("status = 'approved'", self.api)
+        self.assertIn('"status": "eq.approved"', self.api)
         self.assertIn('@app.post("/api/hosted/workspaces/{workspace_id}/trend-approvals")', self.api)
         self.assertIn('@app.post("/api/hosted/workspaces/{workspace_id}/trend-approvals/{approval_id}/review")', self.api)
         self.assertIn("trend_approval_id", self.api)
