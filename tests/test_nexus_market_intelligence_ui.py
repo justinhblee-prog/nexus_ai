@@ -93,6 +93,11 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#trends .trend .item-main{width:100%;min-width:0}", self.html)
         self.assertIn("#trends .trend .toolbar{display:flex;width:100%;min-width:0;flex-wrap:wrap", self.html)
 
+    def test_layout_presets_preserve_editorial_dark_intelligence_theme(self):
+        self.assertIn(':root[data-layout]{color-scheme:dark!important;--bg:#050811!important;--panel:#0b101d!important;--inset:#060a14!important', self.html)
+        self.assertIn(':root[data-layout] .card{background:linear-gradient(145deg,var(--panel),#090f1b)!important', self.html)
+        self.assertIn('Layout presets', self.html)
+
 if __name__ == "__main__":
     unittest.main()
 
