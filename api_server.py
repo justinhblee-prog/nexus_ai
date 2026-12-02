@@ -5204,6 +5204,24 @@ def delete_job(job_id: int):
     finally:
         db.close()
 
+@app.get("/frontend/global-intelligence.js")
+def hosted_global_intelligence_javascript():
+    """Serve the radar module explicitly in hosted mode without mounting the repository root."""
+    asset = Path(__file__).resolve().parent / "frontend" / "global-intelligence.js"
+    if not asset.is_file():
+        raise HTTPException(status_code=404, detail="Global Intelligence frontend asset is unavailable")
+    return FileResponse(str(asset), media_type="application/javascript; charset=utf-8")
+
+
+@app.get("/frontend/global-intelligence.css")
+def hosted_global_intelligence_stylesheet():
+    """Serve the radar stylesheet explicitly in hosted mode."""
+    asset = Path(__file__).resolve().parent / "frontend" / "global-intelligence.css"
+    if not asset.is_file():
+        raise HTTPException(status_code=404, detail="Global Intelligence stylesheet is unavailable")
+    return FileResponse(str(asset), media_type="text/css; charset=utf-8")
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
 def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100):
     """Return source-attributed shared trend signals to authenticated workspace members."""
