@@ -161,7 +161,7 @@ test "$adaptation_role_count" = "1"
 if psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
-  SET LOCAL request.jwt.claims = '{"sub":"$user_a","role":"authenticated"}';
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.review_hosted_shorts_job('$job_id', 'approve');
   COMMIT;
 " >/dev/null 2>&1; then
@@ -171,7 +171,7 @@ fi
 reviewed_variant_count="$(psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
-  SET LOCAL request.jwt.claims = '{"sub":"$user_c","role":"authenticated"}';
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_c\",\"role\":\"authenticated\"}';
   SELECT public.review_hosted_shorts_job('$job_id', 'approve')->>'variant_count';
   COMMIT;
 ")"
