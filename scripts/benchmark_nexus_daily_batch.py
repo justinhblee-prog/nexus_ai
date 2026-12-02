@@ -110,7 +110,10 @@ def _completion_status(completed, planned):
 
 
 def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
-                  keep_artifacts=False, artifact_dir=None, report_path=None):
+                  keep_artifacts=False, artifact_dir=None, report_path=None,
+                  cloud_tts_acknowledged=False):
+    if not cloud_tts_acknowledged:
+        raise ValueError("cloud_tts_acknowledgement_required: render_pro_short uses external Edge TTS/gTTS services")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     from local_ollama import adapt_short_content_for_platform, generate_short_content_batch
     from platform_adaptation import render_platform_variant, validate_platform_variant
@@ -210,7 +213,9 @@ def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
     result = {
         "status": _completion_status(len(rows), plan_bundle["output_count"]),
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "execution_mode": "local_ollama_ffmpeg_no_publish",
+        "execution_mode": "local_ollama_external_tts_ffmpeg_no_publish",
+        "tts_provider": "external_edge_tts_with_gtts_fallback",
+        "cloud_tts_acknowledged_by_operator": True,
         "plan": plan,
         "planned_outputs": plan_bundle["output_count"],
         "completed_outputs": len(rows),
@@ -239,7 +244,9 @@ def main(argv=None):
     parser.add_argument("--platforms", default=",".join(DEFAULT_PLATFORMS))
     parser.add_argument("--count", type=int, default=30)
     parser.add_argument("--minimum-per-platform", type=int, default=5)
-    parser.add_argument("--execute", action="store_true", help="run real local Ollama + FFmpeg workload")
+    parser.add_argument("--execute", action="store_true", help="run local Ollama generation, external TTS, FFmpeg rendering and QA")
+    parser.add_argument("--allow-cloud-tts", action="store_true",
+                        help="acknowledge that narration text is sent to external Edge TTS/gTTS services")
     parser.add_argument("--keep-artifacts", action="store_true")
     parser.add_argument("--artifact-dir")
     parser.add_argument("--report", default="nexus-daily-benchmark-report.json")
@@ -257,6 +264,8 @@ def main(argv=None):
             "publishing_performed": False,
         }, ensure_ascii=False, indent=2))
         return 0
+    if not args.allow_cloud_tts:
+        parser.error("execution requires --allow-cloud-tts: narration text is sent to external Edge TTS/gTTS services")
     if args.keep_artifacts and args.artifact_dir:
         parser.error("use either --keep-artifacts or --artifact-dir, not both")
     result = run_benchmark(
@@ -264,6 +273,7 @@ def main(argv=None):
         keep_artifacts=args.keep_artifacts,
         artifact_dir=args.artifact_dir,
         report_path=args.report,
+        cloud_tts_acknowledged=True,
     )
     print(json.dumps({
         key: result[key] for key in (
