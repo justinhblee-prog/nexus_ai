@@ -959,7 +959,7 @@ function renderMarketIntelligence(){
 }
 function renderStudioTrendContext(){const node=$('studio-source-context');if(!node)return;if(!selectedTrendContext){node.hidden=true;node.innerHTML='';return}const ctx=selectedTrendContext;node.hidden=false;node.innerHTML='<div><b>DISCOVERY SOURCE CONTEXT</b><div class="meta">'+esc(ctx.region||'GLOBAL')+' · '+esc(ctx.source_name||'출처 미상')+(ctx.source_score_label?' · '+esc(ctx.source_score_label):'')+(ctx.source_score!=null?' · '+esc(ctx.source_score):'')+(ctx.source_rank!=null?' · 출처 순위 '+esc(ctx.source_rank):'')+(ctx.observed_at?' · '+esc(ctx.observed_at):'')+'</div>'+(safeExternalUrl(ctx.source_url)?'<a href="'+esc(safeExternalUrl(ctx.source_url))+'" target="_blank" rel="noopener noreferrer">원본 출처 열기</a>':'')+'</div><button class="btn" id="clear-studio-source" type="button">출처 연결 해제</button>';const clear=$('clear-studio-source');if(clear)clear.onclick=()=>{selectedTrendContext=null;renderStudioTrendContext();say('Studio 브리프에서 Discovery 출처 연결을 해제했습니다.')}}
 function safeExternalUrl(value){
- try{const url=new URL(String(value||''),location.origin);if(url.protocol!=='https:'||url.username||url.password)return null;return url.href}catch{return null}
+ try{const raw=String(value||'').trim();if(!/^https:\/\//i.test(raw))return null;const url=new URL(raw);if(url.protocol!=='https:'||url.username||url.password)return null;return url.href}catch{return null}
 }
 function openStudioForTrend(trend){
  const topic=String(trend.topic||trend.title||trend.name||'').trim();
