@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS public.workspace_approval_delegations (
   delegator_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   delegate_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   scope jsonb NOT NULL DEFAULT '{"countries":[],"platforms":[],"channels":[],"categories":[]}'::jsonb
-    CHECK (jsonb_typeof(scope) = 'object'),
+    CHECK (jsonb_typeof(scope) = 'object' AND scope ?& ARRAY['countries','platforms','channels','categories'] AND jsonb_typeof(scope->'countries') = 'array' AND jsonb_typeof(scope->'platforms') = 'array' AND jsonb_typeof(scope->'channels') = 'array' AND jsonb_typeof(scope->'categories') = 'array'),
   expires_at timestamptz NOT NULL,
   revoked_at timestamptz,
   note text NOT NULL DEFAULT '' CHECK (char_length(note) <= 500),
@@ -62,7 +62,7 @@ CREATE POLICY workspace_approval_delegation_admin_insert
   WITH CHECK (
     delegator_user_id = auth.uid()
     AND private.has_workspace_role(workspace_id, ARRAY['owner','admin'])
-    AND private.has_workspace_role(workspace_id, ARRAY['owner','admin','editor','viewer'], delegate_user_id)
+    AND EXISTS (SELECT 1 FROM public.workspace_members AS wm WHERE wm.workspace_id = workspace_id AND wm.user_id = delegate_user_id AND wm.role IN ('owner','admin','editor','viewer'))
   );
 DROP POLICY IF EXISTS workspace_approval_delegation_admin_update ON public.workspace_approval_delegations;
 CREATE POLICY workspace_approval_delegation_admin_update
@@ -150,9 +150,9 @@ BEGIN
   FOR UPDATE;
   IF NOT FOUND THEN RETURN jsonb_build_object('error', 'not_found'); END IF;
 
-  SELECT publishing_approval_mode INTO v_mode
-  FROM public.workspace_approval_policies
-  WHERE workspace_id = v_job.workspace_id;
+  SELECT COALESCE((SELECT publishing_approval_mode
+    FROM public.workspace_approval_policies
+    WHERE workspace_id = v_job.workspace_id), 'required') INTO v_mode;
   IF NOT private.has_workspace_role(v_job.workspace_id, ARRAY['owner','admin'])
      AND (v_mode <> 'delegated'
        OR NOT private.has_workspace_approval_authority(v_job.workspace_id, to_jsonb(v_job))) THEN
