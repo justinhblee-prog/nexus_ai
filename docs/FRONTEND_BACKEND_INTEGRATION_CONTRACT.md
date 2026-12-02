@@ -117,3 +117,10 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 - Each item identifies provenance: `shared_public_signals` or `on_demand_public_feeds`. The response exposes `fallback_regions`, mixed scope when applicable, fallback scan metadata, and updated market summaries for markets actually filled.
 - If the flag is false or no fallback records are available, the existing shared result is returned unchanged. The flag remains off by default; this behavior does not activate workers or write trend rows to Supabase.
 - Regression coverage: `test_trend_endpoint_fills_only_missing_markets_from_on_demand_public_feeds` preserves a stored KR signal, avoids a duplicate KR fallback, and fills missing US/JP from the snapshot.
+
+## Follow-up correction — source-local deduplication and visible fallback capacity (2026-12-02)
+
+- Shared trend deduplication is scoped to `(region, source_name, normalized_topic)`. The same topic observed by Google News and Google Trends in one market remains two distinct source-local signals; only repeats from the same source/market are collapsed.
+- Fallback eligibility uses the full per-market `market_summary` counts (`signal_count > stale_signal_count` means that market has fresh shared inventory), not only the first 100 display rows. A healthy market whose rows fall outside the visible page is not incorrectly treated as missing.
+- The 100-row response budget reserves space for up to 25 on-demand signals per missing market, ranked by source-local rank, so healthy-market rows cannot crowd all fallback rows out of the visible response. Provenance remains explicit.
+- Regression coverage: same-topic cross-source retention; full-market summary freshness despite page truncation; and fallback visibility with a full stored page.
