@@ -41,7 +41,7 @@ assert.doesNotMatch(approvedButton[0], /disabled/);
 
 window.NexusGlobalIntelligence.render(root, { as_of: "2026-12-03", regions: [], trends: [trend] }, () => {}, []);
 assert.match(root.innerHTML, /1차 승인 요청/);
-const requestButton = root.innerHTML.match(/<button type="button" data-select="0"[^>]*>1차 승인 요청<\\/button>/);
+const requestButton = root.innerHTML.match(/<button type="button" data-select="0"[^>]*>1차 승인 요청<\/button>/);
 assert.ok(requestButton);
 assert.doesNotMatch(requestButton[0], /disabled/);
 
