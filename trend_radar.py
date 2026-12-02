@@ -503,8 +503,10 @@ def scan_global_trends(period_type="daily"):
             source_summary = {}
             now = datetime.now().isoformat(timespec="seconds")
             for region, source_name, source_url, items, error in source_results:
-                success = error is None and bool(items)
-                health_error = None if success else (error or "no_items")
+                # A valid empty RSS response is a successful observation, not a source failure.
+                # Keep "no signals" distinct from transport, HTTP, or parse errors.
+                success = error is None
+                health_error = error
                 record_source_health(conn, region, source_name, source_url,
                                      success=success, item_count=len(items),
                                      error=health_error, now=now)
