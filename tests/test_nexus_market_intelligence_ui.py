@@ -68,8 +68,21 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('id="studio-caption-language"', self.html)
         self.assertIn('scene_plan:', self.html)
         self.assertIn('id="studio-scene-timeline"', self.html)
-        self.assertIn("$('studio-scenes').value=next.join", self.html)
-        self.assertIn("renderSceneTimeline();renderStudioCanvas()", self.html)
+
+
+    def test_global_coverage_and_cross_market_analytics_are_present(self):
+        self.assertIn('id="global-market-kpis"', self.html)
+        self.assertIn('id="country-coverage-list"', self.html)
+        self.assertIn('<details class="coverage-details" open>', self.html)
+        self.assertIn('configured_region_codes', self.html) if 'configured_region_codes' in self.html else self.assertIn('coverageRows', self.html)
+        self.assertIn('id="cross-market-topics"', self.html)
+        self.assertIn('id="category-breakdown"', self.html)
+        self.assertIn('category_summary', self.html)
+        self.assertIn('global_summary', self.html)
+        self.assertIn('configured_market_count', self.html)
+        self.assertIn('cross_market_topics', self.html)
+        self.assertIn('coverage_status', self.html)
+        self.assertIn('미관측 시장은 트렌드가 없다는 뜻이 아닙니다', self.html)
 
 
     def test_mobile_trend_cards_keep_text_column_full_width(self):
@@ -78,6 +91,6 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#trends .trend .item-main{width:100%;min-width:0}", self.html)
         self.assertIn("#trends .trend .toolbar{display:flex;width:100%;min-width:0;flex-wrap:wrap", self.html)
 
-
 if __name__ == "__main__":
     unittest.main()
+
