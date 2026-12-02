@@ -30,7 +30,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("D · Apple", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
         self.assertIn(':root[data-layout="global"] .app{grid-template-columns:76px', self.html)
-        self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:218px minmax(0,1fr)}', self.html)
+        self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.html)
         self.assertIn("Spotify · 짙은 스트리밍 다크 UI", self.html)
         self.assertIn("Pinterest · 밝은 탐색 캔버스", self.html)
         self.assertIn("RunwayML · 블랙 크리에이티브 스튜디오", self.html)
