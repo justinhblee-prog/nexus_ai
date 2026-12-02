@@ -2359,13 +2359,22 @@ def hosted_get_production_batch_request(workspace_id: str, request_key: str, req
     try:
         _require_workspace_member(client, workspace_id, user["user_id"])
         fingerprint = __import__("hashlib").sha256(request_key.encode("utf-8")).hexdigest()[:24]
-        chunks = client.select("shorts_production_batches", {
-            "select": "batch_id,job_ids,job_count,variant_count,status,created_at,plan",
-            "workspace_id": f"eq.{workspace_id}",
-            "created_by": f"eq.{user['user_id']}",
-            "idempotency_key": f"like.nexus:{fingerprint}:chunk:*",
-            "order": "created_at.asc",
-        }) or []
+        chunks = []
+        offset = 0
+        while True:
+            page = client.select("shorts_production_batches", {
+                "select": "batch_id,job_ids,job_count,variant_count,status,created_at,plan",
+                "workspace_id": f"eq.{workspace_id}",
+                "created_by": f"eq.{user['user_id']}",
+                "idempotency_key": f"like.nexus:{fingerprint}:chunk:*",
+                "order": "created_at.asc,batch_id.asc",
+                "limit": "1000",
+                "offset": str(offset),
+            }) or []
+            chunks.extend(page)
+            if len(page) < 1000:
+                break
+            offset += len(page)
         if not chunks:
             raise HTTPException(status_code=404, detail="Production request has no queued chunks")
         statuses = [str(item.get("status") or "queued_for_render") for item in chunks]
