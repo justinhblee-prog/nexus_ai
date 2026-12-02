@@ -124,3 +124,8 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 - Fallback eligibility uses the full per-market `market_summary` counts (`signal_count > stale_signal_count` means that market has fresh shared inventory), not only the first 100 display rows. A healthy market whose rows fall outside the visible page is not incorrectly treated as missing.
 - The 100-row response budget reserves space for up to 25 on-demand signals per missing market, ranked by source-local rank, so healthy-market rows cannot crowd all fallback rows out of the visible response. Provenance remains explicit.
 - Regression coverage: same-topic cross-source retention; full-market summary freshness despite page truncation; and fallback visibility with a full stored page.
+
+## Freshness contract refinement — confirmed successful source observations
+
+- Market summaries expose `fresh_signal_count`, counting only signals whose source is explicitly marked successful in the latest scan. Unknown source health is not silently treated as fresh.
+- The authenticated fallback decision uses this field (with legacy `signal_count - stale_signal_count` compatibility for older response fixtures). A market with records outside the visible page is still recognized as fresh when its market summary reports successful observations.
