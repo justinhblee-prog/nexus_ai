@@ -614,6 +614,21 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertIn("like.nexus:", query["idempotency_key"])
 
 
+
+    def test_production_request_progress_reports_completed_chunks(self):
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], [{
+            "batch_id": "completed-chunk", "job_ids": ["1"], "job_count": 1,
+            "variant_count": 30, "status": "completed",
+            "plan": {"parent_request": {"request_id": "c" * 24, "chunk_count": 1, "total_target": 30}},
+        }]]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_get_production_batch_request(
+                WORKSPACE_ID, "completed-progress-key", self.request()
+            )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["progress"]["chunks_completed"], 1)
+
     def test_production_request_progress_paginates_past_default_rest_row_limit(self):
         parent = {"parent_request": {"request_id": "b" * 24, "chunk_count": 1001, "total_target": 30000}}
         first_page = [
