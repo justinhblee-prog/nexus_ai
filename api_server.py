@@ -1173,6 +1173,19 @@ def hosted_workspace_overview(workspace_id: str, request: Request):
         _hosted_rest_error(exc)
 
 
+def _trend_fallback_region_limits(regions, total_limit=100, per_market_limit=25):
+    """Allocate a bounded response budget fairly across missing configured markets."""
+    ordered = sorted({str(region).upper() for region in regions if region})
+    if not ordered or total_limit <= 0 or per_market_limit <= 0:
+        return {}
+    base = min(per_market_limit, total_limit // len(ordered))
+    extra = 0 if base >= per_market_limit else total_limit - base * len(ordered)
+    return {
+        region: base + (1 if index < extra else 0)
+        for index, region in enumerate(ordered)
+    }
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
 def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
     """Read shared public trend signals and market aggregates after membership verification."""
@@ -1221,11 +1234,10 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             if region not in fallback_regions:
                 continue
             fallback_by_region.setdefault(region, []).append(item)
-        # Reserve visible capacity for every missing market. Without this cap,
-        # 100 stored rows from a healthy market could silently crowd out all
-        # fallback rows even though the market summaries claim those markets
-        # were filled.
+        # Reserve a bounded share for each missing market. The complete
+        # fallback payload must stay within the 100-row API response budget.
         fallback_items = []
+        fallback_limits = _trend_fallback_region_limits(fallback_by_region)
         for region in sorted(fallback_by_region):
             ranked = sorted(
                 fallback_by_region[region],
@@ -1233,7 +1245,7 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             )
             fallback_items.extend(
                 {**item, "scope": "on_demand_public_feeds"}
-                for item in ranked[:25]
+                for item in ranked[:fallback_limits.get(region, 0)]
             )
         if not fallback_items:
             return result
