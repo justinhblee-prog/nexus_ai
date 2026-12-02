@@ -271,6 +271,7 @@ class HostedTopicQueueCreateReq(BaseModel):
 class HostedTrendApprovalReq(BaseModel):
     topic: str = Field(min_length=1, max_length=300)
     region: str = Field(default="GLOBAL", max_length=32)
+    category: str = Field(default="", max_length=128)
     source_name: str = Field(default="", max_length=200)
     source_url: str = Field(default="", max_length=2048)
 
@@ -1219,7 +1220,7 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
         if status != "all":
             filters["status"] = f"eq.{status}"
         rows = client.select("workspace_trend_approvals", {
-            "select": "approval_id,trend_key,topic,region,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+            "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
             **filters,
         }) or []
         return {"items": rows, "count": len(rows)}
@@ -1236,6 +1237,7 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
     user_id = request.state.hosted_user["user_id"]
     topic = req.topic.strip()
     region = (req.region or "GLOBAL").strip().upper()
+    category = req.category.strip()
     source_name = req.source_name.strip()
     source_url = req.source_url.strip()
     if not topic:
@@ -1245,7 +1247,7 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
         if parsed.scheme != "https" or not parsed.netloc:
             raise HTTPException(status_code=422, detail="source_url must be an HTTPS URL")
     trend_key = hashlib.sha256("\x1f".join((
-        topic.casefold(), region, source_name.casefold(), source_url
+        topic.casefold(), region, category.casefold(), source_name.casefold(), source_url
     )).encode("utf-8")).hexdigest()
     try:
         _require_workspace_member(client, workspace_id, user_id)
@@ -1265,6 +1267,7 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
                 "trend_key": trend_key,
                 "topic": topic,
                 "region": region,
+                "category": category,
                 "source_name": source_name,
                 "source_url": source_url,
                 "requested_by": user_id,
@@ -2073,6 +2076,8 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 raise HTTPException(status_code=403, detail="승인된 트렌드와 제작 주제가 일치하지 않습니다.")
             if str(approved_trend.get("region") or "GLOBAL").upper() != str(trend_context_for_scope.get("region") or "GLOBAL").upper():
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 국가 정보가 일치하지 않습니다.")
+            if str(approved_trend.get("category") or "").casefold() != str(trend_context_for_scope.get("category") or "").casefold():
+                raise HTTPException(status_code=403, detail="승인된 트렌드의 카테고리 정보가 일치하지 않습니다.")
             if str(approved_trend.get("source_name") or "").casefold() != str(trend_context_for_scope.get("source_name") or "").casefold():
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 출처 정보가 일치하지 않습니다.")
         if req.platform_ids is not None:
