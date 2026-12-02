@@ -544,8 +544,8 @@ def scan_global_trends(period_type="daily"):
                          item["growth_pct"], item["viral_score"], reason, now),
                     )
 
-            status = "success" if failed_sources == 0 and all_items else (
-                "partial" if all_items else "failed"
+            status = "success" if failed_sources == 0 else (
+                "partial" if successful_sources else "failed"
             )
             conn.execute(
                 """UPDATE radar_scans SET completed_at=?, status=?, item_count=?,
