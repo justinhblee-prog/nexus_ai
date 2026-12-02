@@ -494,6 +494,33 @@ body{ text-rendering:optimizeLegibility; }
   :root[data-layout="operations"] .main{grid-column:1;grid-row:2}
   :root[data-layout="operations"] .sidebar{grid-column:1;grid-row:1;position:sticky;top:0;height:auto;border-left:0;border-bottom:1px solid var(--line)}
 }
+
+/* Final typography lock: navigation position may vary, content typography may not. */
+:root[data-layout] body,
+:root[data-layout] button,
+:root[data-layout] select,
+:root[data-layout] input,
+:root[data-layout] textarea,
+:root[data-layout] .top h1,
+:root[data-layout] .eyebrow,
+:root[data-layout] .card h3,
+:root[data-layout] .view-head h2,
+:root[data-layout] .metric .label,
+:root[data-layout] .metric strong,
+:root[data-layout] .item .meta,
+:root[data-layout] .statline,
+:root[data-layout] .statline b,
+:root[data-layout] .nav button {
+  font-family:Pretendard,"Malgun Gothic",system-ui,sans-serif;
+}
+:root[data-layout] .top h1{font-size:clamp(25px,3vw,34px);letter-spacing:-.04em}
+:root[data-layout] .eyebrow{font-size:10px;letter-spacing:.18em}
+:root[data-layout] .card h3{font-size:14px;letter-spacing:0}
+:root[data-layout] .view-head h2{font-size:17px;letter-spacing:0}
+:root[data-layout] .metric strong{font-size:31px;letter-spacing:-.04em}
+:root[data-layout] .item .meta{font-size:11px}
+:root[data-layout] .nav button{font-size:12px;font-weight:600}
+:root[data-layout="global"] .nav button{font-size:0}
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
