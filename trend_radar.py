@@ -14,17 +14,64 @@ HTTP_HEADERS = {"User-Agent": "NEXUS-STUDIO-PRO/1.0 (trend research)"}
 REQUEST_TIMEOUT = 8
 HN_API_BASE = "https://hacker-news.firebaseio.com/v0"
 HN_TOP_STORIES_URL = f"{HN_API_BASE}/topstories.json"
-RSS_FEEDS = (
-    ("KR", "Google News KR", "https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko"),
-    ("US", "Google News US", "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en"),
-    ("JP", "Google News JP", "https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja"),
-    ("GB", "Google News UK", "https://news.google.com/rss?hl=en-GB&gl=GB&ceid=GB:en"),
-    ("GB", "BBC News", "https://feeds.bbci.co.uk/news/rss.xml"),
-    ("KR", "Google Trends KR", "https://trends.google.com/trending/rss?geo=KR"),
-    ("US", "Google Trends US", "https://trends.google.com/trending/rss?geo=US"),
-    ("JP", "Google Trends JP", "https://trends.google.com/trending/rss?geo=JP"),
-    ("GB", "Google Trends GB", "https://trends.google.com/trending/rss?geo=GB"),
+MARKET_REGIONS = (
+    ("KR", "대한민국", "ko-KR", "KR", "ko"),
+    ("US", "미국", "en-US", "US", "en"),
+    ("JP", "일본", "ja", "JP", "ja"),
+    ("GB", "영국", "en-GB", "GB", "en"),
+    ("CA", "캐나다", "en-CA", "CA", "en"),
+    ("AU", "호주", "en-AU", "AU", "en"),
+    ("DE", "독일", "de-DE", "DE", "de"),
+    ("FR", "프랑스", "fr-FR", "FR", "fr"),
+    ("ES", "스페인", "es-ES", "ES", "es"),
+    ("IT", "이탈리아", "it-IT", "IT", "it"),
+    ("BR", "브라질", "pt-BR", "BR", "pt"),
+    ("MX", "멕시코", "es-MX", "MX", "es-419"),
+    ("IN", "인도", "en-IN", "IN", "en"),
+    ("ID", "인도네시아", "id-ID", "ID", "id"),
+    ("SG", "싱가포르", "en-SG", "SG", "en"),
+    ("MY", "말레이시아", "ms-MY", "MY", "ms"),
+    ("TH", "태국", "th-TH", "TH", "th"),
+    ("PH", "필리핀", "en-PH", "PH", "en"),
+    ("VN", "베트남", "vi-VN", "VN", "vi"),
+    ("TR", "튀르키예", "tr-TR", "TR", "tr"),
+    ("NL", "네덜란드", "nl-NL", "NL", "nl"),
+    ("SE", "스웨덴", "sv-SE", "SE", "sv"),
+    ("NO", "노르웨이", "nb-NO", "NO", "no"),
+    ("DK", "덴마크", "da-DK", "DK", "da"),
+    ("FI", "핀란드", "fi-FI", "FI", "fi"),
+    ("PL", "폴란드", "pl-PL", "PL", "pl"),
+    ("CH", "스위스", "de-CH", "CH", "de"),
+    ("AT", "오스트리아", "de-AT", "AT", "de"),
+    ("BE", "벨기에", "nl-BE", "BE", "nl"),
+    ("AR", "아르헨티나", "es-AR", "AR", "es-419"),
+    ("CL", "칠레", "es-CL", "CL", "es-419"),
+    ("CO", "콜롬비아", "es-CO", "CO", "es-419"),
+    ("ZA", "남아프리카공화국", "en-ZA", "ZA", "en"),
+    ("NG", "나이지리아", "en-NG", "NG", "en"),
+    ("EG", "이집트", "ar", "EG", "ar"),
+    ("AE", "아랍에미리트", "ar-AE", "AE", "ar"),
+    ("SA", "사우디아라비아", "ar-SA", "SA", "ar"),
+    ("NZ", "뉴질랜드", "en-NZ", "NZ", "en"),
+    ("IE", "아일랜드", "en-IE", "IE", "en"),
+    ("PT", "포르투갈", "pt-PT", "PT", "pt"),
+    ("IL", "이스라엘", "he", "IL", "iw"),
+    ("HK", "홍콩", "zh-HK", "HK", "zh-HK"),
+    ("TW", "대만", "zh-TW", "TW", "zh-TW"),
+    ("PK", "파키스탄", "en-PK", "PK", "en"),
+    ("BD", "방글라데시", "bn", "BD", "bn"),
+    ("KE", "케냐", "en-KE", "KE", "en"),
 )
+
+# Independent Google News and Google Trends feeds per configured market.
+RSS_FEEDS = tuple(
+    feed
+    for code, name, language, geo, trends_language in MARKET_REGIONS
+    for feed in (
+        (code, f"Google News {code}", f"https://news.google.com/rss?hl={language}&gl={geo}&ceid={geo}:{trends_language}"),
+        (code, f"Google Trends {code}", f"https://trends.google.com/trending/rss?geo={geo}"),
+    )
+) + (("GB", "BBC News", "https://feeds.bbci.co.uk/news/rss.xml"),)
 
 
 def init_radar_db():
@@ -304,19 +351,77 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
     failed = len(source_summary) - successful
     status = "success" if successful and not failed else ("partial" if successful else "failed")
     market_summary = {}
-    for region in ("KR", "US", "JP", "GB"):
+    for region, *_ in MARKET_REGIONS:
         market_items = [item for item in items if item["region"] == region]
         sources = sorted({item["source_name"] for item in market_items})
+        region_health = [details for details in source_summary.values()
+                         if details.get("region") == region]
+        successful_source_count = sum(details.get("status") == "success" for details in region_health)
+        failed_source_count = sum(details.get("status") == "failed" for details in region_health)
+        coverage_status = (
+            "observed" if market_items else
+            "scanned_no_signals" if successful_source_count else
+            "source_failed" if failed_source_count else
+            "not_observed"
+        )
         market_summary[region] = {
             "signal_count": len(market_items),
-            "fresh_signal_count": len(market_items),
             "source_count": len(sources),
+            "configured_source_count": len(region_health),
+            "successful_source_count": successful_source_count,
+            "failed_source_count": failed_source_count,
+            "coverage_status": coverage_status,
             "sources": sources,
             "growth_signal_count": 0,
             "stale_signal_count": 0,
             "top_signal": market_items[0]["topic"] if market_items else None,
             "best_source_rank": min((item["rank_no"] for item in market_items), default=None),
         }
+    observed_regions = sorted(region for region, market in market_summary.items() if market.get("signal_count", 0) > 0)
+    topic_regions = {}
+    for item in items:
+        if item["region"] == "GLOBAL":
+            continue
+        key = " ".join(str(item.get("topic") or "").casefold().split())
+        bucket = topic_regions.setdefault(key, {"topic": item.get("topic", ""), "regions": set(), "sources": set()})
+        bucket["regions"].add(item["region"])
+        bucket["sources"].add(item["source_name"])
+    cross_market_topics = [
+        {"topic": bucket["topic"], "regions": sorted(bucket["regions"]),
+         "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"])}
+        for bucket in topic_regions.values() if len(bucket["regions"]) >= 2
+    ]
+    cross_market_topics.sort(key=lambda row: (-row["market_count"], -row["source_count"], row["topic"].casefold()))
+    category_buckets = {}
+    for item in items:
+        category = str(item.get("matched_channel") or "Unclassified")
+        bucket = category_buckets.setdefault(category, {"regions": set(), "sources": set(), "signal_count": 0})
+        bucket["signal_count"] += 1
+        bucket["regions"].add(item["region"])
+        bucket["sources"].add(item["source_name"])
+    category_summary = [
+        {"category": category, "signal_count": bucket["signal_count"],
+         "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]),
+         "regions": sorted(bucket["regions"])}
+        for category, bucket in category_buckets.items()
+    ]
+    category_summary.sort(key=lambda row: (-row["signal_count"], -row["market_count"], row["category"].casefold()))
+    global_summary = {
+        "configured_market_count": len(MARKET_REGIONS),
+        "configured_region_codes": [region for region, *_ in MARKET_REGIONS],
+        "observed_market_count": len(observed_regions),
+        "observed_region_codes": observed_regions,
+        "coverage_pct": round(len(observed_regions) / len(MARKET_REGIONS) * 100, 1),
+        "observed_signal_count": len(items),
+        "observed_source_count": len({item["source_name"] for item in items}),
+        "cross_market_topic_count": len(cross_market_topics),
+        "coverage_status": "partial" if len(observed_regions) < len(MARKET_REGIONS) else "configured_markets_observed",
+        "coverage_note": f"설정된 {len(MARKET_REGIONS)}개 시장 중 실제 데이터가 관측된 {len(observed_regions)}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
+    }
+    country_coverage = [
+        {"region": region, "name": name, "coverage_status": market_summary[region]["coverage_status"], **market_summary[region]}
+        for region, name, *_ in MARKET_REGIONS
+    ]
     result = {
         "items": items,
         "scan": {
@@ -329,6 +434,10 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "source_summary": source_summary,
         },
         "market_summary": market_summary,
+        "global_summary": global_summary,
+        "country_coverage": country_coverage,
+        "cross_market_topics": cross_market_topics[:20],
+        "category_summary": category_summary,
         "scope": "on_demand_public_feeds",
         "period_type": period_type,
         "available": bool(items),
@@ -362,21 +471,21 @@ def scan_global_trends(period_type="daily"):
     hn_items, hn_error = _fetch_hn()
     source_results = [("US", "Hacker News", hn_url, hn_items, hn_error)]
     try:
-        with ThreadPoolExecutor(max_workers=len(feeds)) as executor:
+        with ThreadPoolExecutor(max_workers=min(12, len(feeds))) as executor:
             futures = [executor.submit(_parse_rss_safe, geo, label, url) for geo, label, url in feeds]
             for future, (geo, label, url) in zip(futures, feeds):
                 items, error = future.result()
                 source_results.append((geo, label, url, items, error))
 
         all_items = []
-        region_ranks = {"KR": 0, "US": 0, "JP": 0, "GB": 0}
+        region_ranks = {region: 0 for region, *_ in MARKET_REGIONS}
         seen = set()
         for geo, source_name, source_url, items, source_error in source_results:
             if source_error is not None or not items:
                 continue
             for source_rank, item in enumerate(items, start=1):
                 _, topic, _source, url, source_score = item
-                dedupe_key = (geo, source_name.casefold(), topic.casefold())
+                dedupe_key = (geo, topic.casefold())
                 if dedupe_key in seen:
                     continue
                 seen.add(dedupe_key)
@@ -409,8 +518,10 @@ def scan_global_trends(period_type="daily"):
             source_summary = {}
             now = datetime.now().isoformat(timespec="seconds")
             for region, source_name, source_url, items, error in source_results:
-                success = error is None and bool(items)
-                health_error = None if success else (error or "no_items")
+                # A valid empty RSS response is a successful observation, not a source failure.
+                # Keep "no signals" distinct from transport, HTTP, or parse errors.
+                success = error is None
+                health_error = error
                 record_source_health(conn, region, source_name, source_url,
                                      success=success, item_count=len(items),
                                      error=health_error, now=now)
@@ -424,32 +535,31 @@ def scan_global_trends(period_type="daily"):
                 successful_sources += int(success)
                 failed_sources += int(not success)
 
-            if all_items:
-                # Replace only sources that completed successfully; retain prior rows for
-                # failed feeds and expose their stale status through source health metadata.
-                for source_name, details in source_summary.items():
-                    if details["status"] == "success":
-                        conn.execute(
-                            "DELETE FROM trend_recommendations WHERE period_type=? AND source_name=?",
-                            (period_type, source_name),
-                        )
-                for item in all_items:
-                    reason = f"[{item['region']}] {item['source_name']} source order #{item['source_rank']}"
+            # Replace rows for every successfully checked source, including valid empty
+            # feeds. Failed feeds retain their last good rows and are marked stale.
+            for source_name, details in source_summary.items():
+                if details["status"] == "success":
                     conn.execute(
-                        """INSERT INTO trend_recommendations
-                        (period_type, region, rank_no, source_rank, is_global_top10, topic,
-                         matched_channel, source_name, source_url, source_score, source_score_label,
-                         est_views, avg_cat_views, growth_pct, viral_score, ai_reason, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                        (period_type, item["region"], item["rank_no"], item["source_rank"],
-                         item["is_global_top10"], item["topic"], item["matched_channel"],
-                         item["source_name"], item["source_url"], item["source_score"],
-                         item["source_score_label"], item["est_views"], item["avg_cat_views"],
-                         item["growth_pct"], item["viral_score"], reason, now),
+                        "DELETE FROM trend_recommendations WHERE period_type=? AND source_name=?",
+                        (period_type, source_name),
                     )
+            for item in all_items:
+                reason = f"[{item['region']}] {item['source_name']} source order #{item['source_rank']}"
+                conn.execute(
+                    """INSERT INTO trend_recommendations
+                    (period_type, region, rank_no, source_rank, is_global_top10, topic,
+                     matched_channel, source_name, source_url, source_score, source_score_label,
+                     est_views, avg_cat_views, growth_pct, viral_score, ai_reason, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (period_type, item["region"], item["rank_no"], item["source_rank"],
+                     item["is_global_top10"], item["topic"], item["matched_channel"],
+                     item["source_name"], item["source_url"], item["source_score"],
+                     item["source_score_label"], item["est_views"], item["avg_cat_views"],
+                     item["growth_pct"], item["viral_score"], reason, now),
+                )
 
-            status = "success" if failed_sources == 0 and all_items else (
-                "partial" if all_items else "failed"
+            status = "success" if failed_sources == 0 else (
+                "partial" if successful_sources else "failed"
             )
             conn.execute(
                 """UPDATE radar_scans SET completed_at=?, status=?, item_count=?,
