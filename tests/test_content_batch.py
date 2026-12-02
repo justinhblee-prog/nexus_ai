@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 import sys
 import tempfile
@@ -14,6 +15,20 @@ SPEC.loader.exec_module(batch)
 
 
 class ContentBatchTests(unittest.TestCase):
+    def test_preflight_defaults_to_the_same_model_as_script_generation(self):
+        response = __import__("unittest.mock", fromlist=["Mock"]).Mock()
+        response.__enter__ = __import__("unittest.mock", fromlist=["Mock"]).Mock(return_value=response)
+        response.__exit__ = __import__("unittest.mock", fromlist=["Mock"]).Mock(return_value=False)
+        response.read.return_value = json.dumps({
+            "models": [{"name": "qwen2.5-coder:7b"}]
+        }).encode("utf-8")
+        with patch.dict(os.environ, {}, clear=True), \
+             patch.object(batch, "urlopen", return_value=response) as open_tags, \
+             patch.object(batch.shutil, "which", return_value="ffprobe"):
+            result = batch.preflight_local_runtime()
+        self.assertEqual(result["ollama_model"], "qwen2.5-coder:7b")
+        open_tags.assert_called_once_with("http://127.0.0.1:11434/api/tags", timeout=5)
+
     def test_cli_accepts_a_separate_output_directory_for_new_batches(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(sys, "argv", [
