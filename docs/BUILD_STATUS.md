@@ -1,3 +1,21 @@
+## Authoritative status — 2026-12-02 15:13 KST — exact application/test HEAD verified
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, latest application/test HEAD `5b3fffae629fee7e5633dac985a4909c89a8c9db`. PR #33 is **Draft / Open / Unmerged / mergeable**; source PRs remain open/draft and unmerged.
+- All four exact-HEAD workflows **SUCCESS**, every job completed:
+  - NEXUS UI/runtime [46826883683](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883683): Playwright desktop/mobile, four navigation positions, all eight mobile destinations, mobile Operations, Discovery→Studio provenance and job-create handoff, storyboard, voice preview, encrypted Windows backup/isolated restore, production render integration.
+  - Shorts runtime [46826883651](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883651): **894 Python tests, 2 skipped**, plus production image and real MP4 render integration.
+  - Isolated Supabase [46826883624](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883624): full repository migration replay, privileged ACL checks and DB lint; **No schema errors found**.
+  - Graphify Windows [46826883622](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46826883622): code-only graph integrity/privacy validation.
+- Corrected trend observation migration to accept the exact 46 configured collector market codes; regression test asserts exact equality between SQL constraint and `OBSERVATION_REGIONS`. CA/KE persist; synthetic GLOBAL signal is excluded from country observation history.
+- Discovery→Studio now carries and displays region/source/HTTPS URL/native score/source rank/observation time, then persists validated provenance in job `studio_settings.trend_context`. API rejects unknown markets and non-HTTPS links. Browser smoke verifies the actual POST body.
+- A/B/C/D use the same Editorial Dark Intelligence theme and content hierarchy; only navigation position changes. Mobile shows all eight destinations and the Operations status panels without overflow.
+- Live Supabase remains read-only: **27 applied / 48 repository migrations / 21 pending**. No live migration, data/ACL/Auth change, worker activation, credential change, upload, or publication.
+- Vercel Preview for this exact head remains blocked by Free daily deployment quota; older Preview URLs are not evidence for this head. No paid upgrade or Production deployment.
+- Remaining owner/device/provider gates: approved live DB rollout window with backup/rollback; real KR/US/JP/GB trend ingestion; authenticated hosted two-user RLS E2E; user-device Windows/Ollama acceptance; explicitly authorized private YouTube E2E; TikTok app/creator approval/provider E2E; fresh Preview after quota reset. Human approval remains mandatory before upload.
+- Safety: no merge, main write, force-push/history rewrite, Production deployment, live DB mutation, worker activation, public upload/publication.
+
+---
+
 ## Authoritative status — 2026-12-02: exact PR #33 HEAD revalidated
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`; latest documentation-only PR HEAD before this correction was `1f58db05b161181d46e7658b47def40ac02eb65b`, based on application/test HEAD `216210da61fe0a79238d36e0dcdc02e0bfa8bdab`. The four successful workflows below ran against the exact application/test HEAD; this documentation reconciliation does not alter runtime code. PR #33 is **Draft / Open / Unmerged / mergeable**; source PRs #29–#32 remain Draft/Open/Unmerged.
