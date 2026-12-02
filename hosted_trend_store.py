@@ -35,7 +35,8 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         topic = str(item.get("topic") or "").strip()
         normalized = " ".join(topic.casefold().split())
         region = str(item.get("region") or "").strip().upper()
-        dedupe_key = (region, normalized)
+        source_name = str(item.get("source_name") or "").strip()
+        dedupe_key = (region, source_name, normalized)
         if not topic or dedupe_key in seen:
             continue
         seen.add(dedupe_key)
@@ -150,7 +151,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         source_status = source_summary.get(source_name, {})
         status = source_status.get("status") if isinstance(source_status, dict) else None
         item["source_status"] = status or "unknown"
-        item["stale"] = status == "failed"
+        item["stale"] = status != "success"
         key = (item["region"], source_name, " ".join(str(item.get("topic") or "").casefold().split()))
         history = sorted(history_by_key.get(key, []), key=lambda pair: pair[0])[-7:]
         item["history"] = [{
