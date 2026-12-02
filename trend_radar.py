@@ -376,7 +376,7 @@ def scan_global_trends(period_type="daily"):
                 continue
             for source_rank, item in enumerate(items, start=1):
                 _, topic, _source, url, source_score = item
-                dedupe_key = (geo, topic.casefold())
+                dedupe_key = (geo, source_name.casefold(), topic.casefold())
                 if dedupe_key in seen:
                     continue
                 seen.add(dedupe_key)
