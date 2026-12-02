@@ -93,10 +93,20 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#trends .trend .item-main{width:100%;min-width:0}", self.html)
         self.assertIn("#trends .trend .toolbar{display:flex;width:100%;min-width:0;flex-wrap:wrap", self.html)
 
-    def test_layout_presets_preserve_editorial_dark_intelligence_theme(self):
-        self.assertIn(':root[data-layout]{color-scheme:dark!important;--bg:#050811!important;--panel:#0b101d!important;--inset:#060a14!important', self.html)
-        self.assertIn(':root[data-layout] .card{background:linear-gradient(145deg,var(--panel),#090f1b)!important', self.html)
-        self.assertIn('Layout presets', self.html)
+    def test_four_layouts_apply_distinct_product_themes_and_dashboard_content(self):
+        self.assertIn("layoutThemeMap={intelligence:'spotify',creator:'pinterest',global:'runwayml',operations:'apple'}", self.html)
+        self.assertIn("document.documentElement.dataset.theme=settings.theme", self.html)
+        self.assertIn("A · Spotify", self.html)
+        self.assertIn("B · Pinterest", self.html)
+        self.assertIn("C · RunwayML", self.html)
+        self.assertIn("D · Apple", self.html)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn(':root[data-layout][data-theme="' + theme + '"]', self.html)
+        self.assertIn(':root[data-layout][data-theme="pinterest"] #trends{display:block;columns:2', self.html)
+        self.assertIn(':root[data-layout][data-theme="runwayml"] .global-analysis-grid{grid-template-columns:repeat(3', self.html)
+        self.assertIn(':root[data-layout][data-theme="apple"] .global-analysis-grid{grid-template-columns:repeat(2', self.html)
+        self.assertIn("NEXUS의 데이터와 제작 기능은 동일하게 유지됩니다.", self.html)
+        self.assertNotIn("settings={...settings,theme:'nexus',accent:'#4d8dff'", self.html)
 
 if __name__ == "__main__":
     unittest.main()
