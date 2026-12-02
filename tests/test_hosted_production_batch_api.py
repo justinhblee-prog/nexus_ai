@@ -486,6 +486,11 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertIn("Already queued chunk topic", generation_exclusions[0][0])
         self.assertIn("Previously queued script " * 8, generation_exclusions[0][1])
 
+    def test_atomic_chunk_schema_has_no_arbitrary_total_output_ceiling(self):
+        req = self.build_request(total_target=5000)
+        self.assertEqual(req.total_target, 5000)
+        self.assertLessEqual(len(req.jobs), 100)
+
     def test_auto_batch_total_target_has_no_arbitrary_200_output_ceiling(self):
         req = self.api.HostedProductionAutoBatchReq(
             idempotency_key="auto-batch-unbounded",
