@@ -1,10 +1,12 @@
-# Global Intelligence API contract
+# Global Intelligence API and collection
 
 ## Read endpoint
 
 `GET /api/hosted/workspaces/{workspace_id}/intelligence?limit=100`
 
-The endpoint must authenticate the hosted session and verify workspace membership before reading any trend data. It returns the source-backed snapshot shape:
+The endpoint requires an authenticated hosted session and verifies workspace membership before reading the shared public trend store. The maximum response size is 100 signals.
+
+Example response:
 
 ```json
 {
@@ -16,20 +18,35 @@ The endpoint must authenticate the hosted session and verify workspace membershi
     "country_code": "KR",
     "category": "",
     "language": "",
-    "source": "Provider name",
-    "source_url": "https://example.com/trend",
-    "reach_estimate": 1200,
-    "velocity_pct": 14.2,
+    "source": "Google Trends KR",
+    "source_url": "https://trends.google.com/trending?geo=KR",
+    "reach_estimate": null,
+    "source_score": 82,
+    "source_score_label": "Provider index",
+    "source_rank": 1,
+    "velocity_pct": null,
     "observed_at": "2026-12-03T00:00:00Z"
   }]
 }
 ```
 
-Missing measurements are `null`; the frontend renders them as an em dash. The backend must not synthesize reach, velocity, country coverage, or source attribution. Only http/https source links are accepted.
+Unknown measurements stay `null` and render as an em dash. Do not infer reach, velocity, category, or coverage from missing fields. Source-local score and rank are kept distinct from estimated views. Only HTTP/HTTPS source links are accepted.
 
-## Trend selection event
+## Collection and persistence
 
-The frontend dispatches `nexus:trend-selected` with `detail.trend`. The host workspace must translate this into the existing trend-approval request flow; it must not start production directly. Existing approval policy and human review remain authoritative.
+`.github/workflows/nexus-public-trend-collector.yml` is the opt-in free GitHub Actions collector. It schedules a public-feed scan every six hours and also supports manual dispatch. It uses public Google News/Google Trends RSS feeds and Hacker News; it does not require a paid trend API.
+
+The collector requires repository Actions secrets:
+- `NEXUS_SUPABASE_URL`
+- either `NEXUS_SUPABASE_SECRET_KEY` or `NEXUS_SUPABASE_SERVICE_ROLE_KEY`
+
+If credentials are absent, the workflow exits safely without writing to Supabase. Keep privileged keys in GitHub Actions secrets only; never expose them in browser code.
+
+Current trend signals and scan status are persisted independently from append-only observations. If the observation-history table is not deployed yet, the worker keeps current signals and scan status but skips history; it does not invent historical data.
+
+## Approval and Studio handoff
+
+The workspace shell mounts this module in Discovery and sends a selected signal to the existing `/trend-approvals` request endpoint. A selection never creates a production job directly. Only an approved trend is handed to AI Content Studio, and the existing workspace policy and human review remain authoritative. Final YouTube publication remains private by default.
 
 ## Frontend assets
 
@@ -39,8 +56,13 @@ Load `frontend/global-intelligence.css` and `frontend/global-intelligence.js`, t
 NexusGlobalIntelligence.mount({
   root: document.querySelector("#global-intelligence-root"),
   workspaceId: activeWorkspaceId,
-  accessToken: session.access_token
+  accessToken: session.access_token,
+  onSelect: requestFirstStageTrendApproval
 });
 ```
 
-The API route integration and workspace shell mounting are intentionally separate from this UI module so that the existing hosted authentication and workspace authorization middleware remain the enforcement boundary.
+The module emits `nexus:trend-selected` with `detail.trend` and optionally invokes `onSelect`. The host workspace owns the approval request and Studio navigation so that existing authentication, authorization, and approval controls remain the enforcement boundary.
+
+## Production migration gate
+
+The current live Supabase project must have the approval-policy migration applied before the first-stage approval API can operate. That migration is explicitly marked for production only after explicit approval. Do not apply it automatically from CI or from a preview deployment.
