@@ -210,7 +210,7 @@ BEGIN
 
     v_values := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(v_scope->'channels') AS channel_scope(value));
     IF v_job_id IS NOT NULL THEN
-      SELECT COALESCE(array_agg(DISTINCT lower(v.target_channel_id::text)), ARRAY[]::text[]) INTO v_job_channels
+      SELECT COALESCE(array_agg(DISTINCT lower(COALESCE(v.target_channel_id::text,''))), ARRAY[]::text[]) INTO v_job_channels
       FROM public.shorts_job_platform_variants AS v
       WHERE v.workspace_id = p_workspace_id AND v.job_id = v_job_id;
       IF cardinality(COALESCE(v_job_channels, ARRAY[]::text[])) = 0 THEN
