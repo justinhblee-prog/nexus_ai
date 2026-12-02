@@ -88,6 +88,11 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         fetch.assert_called_once_with(period_type="daily")
         self.assertEqual(result["scope"], "on_demand_public_feeds")
         self.assertEqual(result["items"][0]["topic"], "Live public signal")
+        self.assertEqual(result["global_summary"]["observed_signal_count"], 1)
+        self.assertEqual(result["global_summary"]["observed_market_count"], 1)
+        self.assertEqual(result["global_summary"]["observed_region_codes"], ["KR"])
+        self.assertEqual(result["category_summary"][0]["category"], "Unclassified")
+        self.assertEqual(result["category_summary"][0]["signal_count"], 1)
 
     def test_live_public_trend_fallback_can_be_disabled_explicitly(self):
         client = Mock()
