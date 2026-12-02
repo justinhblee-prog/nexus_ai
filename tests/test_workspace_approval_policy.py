@@ -119,5 +119,15 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("수동 주제는 관리자 승인 또는 전결 권한이 필요합니다.", self.api)
 
 
+
+    def test_trend_review_controls_follow_each_delegation_scope(self):
+        self.assertIn('item["can_review"] = can_review', self.api)
+        self.assertIn("trend_approval_mode", self.api)
+        self.assertIn("countries = scope.get(\"countries\", [])", self.api)
+        self.assertIn("categories = scope.get(\"categories\", [])", self.api)
+        self.assertIn("t.can_review===true", self.ui)
+        self.assertIn("검토 대기 · 범위 외", self.ui)
+
+
 if __name__ == "__main__":
     unittest.main()
