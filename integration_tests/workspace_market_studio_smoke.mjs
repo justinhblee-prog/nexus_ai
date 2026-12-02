@@ -141,6 +141,9 @@ try {
       document.querySelectorAll(".view, [data-scroll-container]").forEach(node => { node.scrollTop = 480; node.scrollLeft = 24; });
     });
     await page.locator('[data-view="' + view + '"]').click();
+    await page.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))
+    ));
     await page.waitForFunction(name => {
       const main = document.querySelector(".main");
       return document.querySelector("#view-" + name)?.classList.contains("active") &&
@@ -161,8 +164,8 @@ try {
       };
     });
     if (commonShell === null) commonShell = geometry;
-    for (const key of ["mainTop", "topHeaderTop", "activeViewTop"]) {
-      if (geometry[key] === null || Math.abs(geometry[key] - commonShell[key]) > 2) {
+    for (const key of ["mainTop", "topHeaderTop", "activeViewTop", "firstContentTop"]) {
+      if (geometry[key] === null || Math.abs(geometry[key] - commonShell[key]) > (key === "firstContentTop" ? 8 : 2)) {
         throw new Error("Workspace menu destination does not share a consistent top alignment (" + view + "): " + JSON.stringify({ baseline: commonShell, current: geometry }));
       }
     }
