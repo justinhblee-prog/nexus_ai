@@ -155,11 +155,11 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         client.insert.assert_not_called()
         client.update.assert_not_called()
 
-    def test_batch_schema_enforces_thirty_daily_outputs_and_five_per_platform(self):
+    def test_batch_schema_rejects_targets_below_two_and_invalid_platform_minimums(self):
         with self.assertRaises(ValidationError):
-            self.build_request(total_target=29)
+            self.build_request(total_target=1)
         with self.assertRaises(ValidationError):
-            self.build_request(minimum_per_platform=4)
+            self.build_request(minimum_per_platform=0)
 
     def test_rejects_non_editor_before_channel_lookup_or_rpc(self):
         client = Mock()
