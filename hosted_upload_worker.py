@@ -26,7 +26,7 @@ MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 
 def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_seconds):
     # Renew within one third of the lease, even when the configured lease is short.
-    interval = max(1, lease_seconds // 3)
+    interval = max(0.1, float(lease_seconds) / 3)
     while not stop_event.wait(interval):
         try:
             if not admin.heartbeat_shorts_upload_job(job_id, lease_token, lease_seconds):
