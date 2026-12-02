@@ -466,20 +466,20 @@ def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
         return False
     dimensions = {
         "countries": str(job.get("country_code") or job.get("region") or "").upper(),
-        "channels": str(job.get("channel_id") or ""),
-        "categories": str(job.get("category") or ""),
+        "channels": str(job.get("channel_id") or "").lower(),
+        "categories": str(job.get("category") or "").casefold(),
     }
     for key, value in dimensions.items():
         allowed = scope.get(key, [])
         if not isinstance(allowed, list):
             return False
-        if allowed and (not value or value not in [str(item) for item in allowed]):
+        if allowed and (not value or value not in [str(item).casefold() if key == "categories" else str(item).lower() if key == "channels" else str(item).upper() if key == "countries" else str(item) for item in allowed]):
             return False
     allowed_platforms = scope.get("platforms", [])
     job_platforms = job.get("platform_ids", [])
     if not isinstance(allowed_platforms, list) or not isinstance(job_platforms, list):
         return False
-    if allowed_platforms and (not job_platforms or not set(map(str, job_platforms)).issubset(set(map(str, allowed_platforms)))):
+    if allowed_platforms and (not job_platforms or not set(map(lambda x: str(x).lower(), job_platforms)).issubset(set(map(lambda x: str(x).lower(), allowed_platforms)))):
         return False
     return True
 
@@ -1463,6 +1463,15 @@ def hosted_approval_delegation_create(
     for key, values in normalized_scope.items():
         if not isinstance(values, list) or len(values) > 100 or any(not isinstance(v, str) or not v.strip() or len(v) > 128 for v in values):
             raise HTTPException(status_code=422, detail=f"{key} 위임 범위 값이 올바르지 않습니다.")
+    try:
+        normalized_scope["countries"] = list(dict.fromkeys(v.strip().upper() for v in normalized_scope["countries"]))
+        if any(not re.fullmatch(r"[A-Z]{2}", value) for value in normalized_scope["countries"]):
+            raise ValueError("country code must be ISO alpha-2")
+        normalized_scope["platforms"] = list(dict.fromkeys(v.strip().lower() for v in normalized_scope["platforms"]))
+        normalized_scope["channels"] = list(dict.fromkeys(str(UUID(v.strip())) for v in normalized_scope["channels"]))
+        normalized_scope["categories"] = list(dict.fromkeys(v.strip().casefold() for v in normalized_scope["categories"]))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="위임 범위의 국가 코드 또는 채널 UUID가 올바르지 않습니다.") from exc
     if str(req.delegate_user_id) == str(user_id):
         raise HTTPException(status_code=422, detail="본인에게 승인 권한을 위임할 수 없습니다.")
     try:
