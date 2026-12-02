@@ -124,6 +124,20 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn(':root[data-theme="apple"] .theme-dashboard-context span{font-size:16px', self.html)
         self.assertIn('Shared grid defaults; each product theme below overrides dashboard hierarchy and content emphasis.', self.html)
 
+    def test_named_theme_palettes_override_legacy_layout_colors(self):
+        expected = {
+            "spotify": ("--accent:#1ed760", "--bg:#080d0b", "--panel:#121a16"),
+            "pinterest": ("--accent:#e60023", "--bg:#fffaf7", "--panel:#fff"),
+            "runwayml": ("--accent:#c9ccd1", "--bg:#08090a", "--panel:#111315"),
+            "apple": ("--accent:#0066cc", "--bg:#f5f6f8", "--panel:#fff"),
+        }
+        for theme, tokens in expected.items():
+            self.assertIn(':root[data-theme="' + theme + '"]{color-scheme:', self.html)
+            for token in tokens:
+                self.assertIn(token, self.html)
+        self.assertIn(':root[data-theme="apple"] .sidebar{background:#fff', self.html)
+        self.assertIn(':root[data-theme="runwayml"] .sidebar{background:#0a0b0c', self.html)
+
     def test_four_layouts_apply_distinct_product_themes_and_dashboard_content(self):
         self.assertIn("layoutThemeMap={intelligence:'spotify',creator:'pinterest',global:'runwayml',operations:'apple'}", self.html)
         self.assertIn("document.documentElement.dataset.theme=settings.theme", self.html)
