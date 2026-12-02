@@ -11,6 +11,8 @@ on:
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
+      - "feat/nexus-frontend-intelligence-studio-20261202"
+      - "feat/nexus-two-track-reconciled-20261202"
 
 jobs:
   validate:
