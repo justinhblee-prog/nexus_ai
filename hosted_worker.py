@@ -345,6 +345,7 @@ def process_one_job(
             openai_key="",
             script_override=job.get("script") or None,
             title_override=job.get("title") or None,
+            allow_external_tts=True,
             **render_kwargs,
         )
         if lost_event.is_set():
