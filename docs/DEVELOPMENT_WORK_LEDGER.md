@@ -1,3 +1,15 @@
+## NEXUS-FINAL-APP-ACCEPTANCE-20261202 — latest verified CI reconciliation
+
+- **Status: APPLICATION + DOCS-HEAD CI VERIFIED; owner/device/provider acceptance remains gated.**
+- Canonical PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`; PR remains Draft/Open/Unmerged.
+- Application/test HEAD: `0019b993df1d603967a63ce9adfc132670bef1b7`; its four exact-head workflows passed: NEXUS UI/runtime [46858417433](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417433), Shorts runtime [46858417529](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417529), Graphify [46858417434](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417434), isolated Supabase [46858417493](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46858417493).
+- Documentation PR HEAD `1420fb654957de9867f950dcc4dc19583d32b365` also completed all four PR-triggered workflows successfully: Supabase [46859024073](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859024073), NEXUS UI/runtime [46859023991](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859023991), Graphify [46859023875](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859023875), Shorts runtime [46859024115](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46859024115). All jobs completed successfully.
+- Keep application/test SHA and documentation PR HEAD distinct. The documentation reconciliation does not represent a new runtime-code change.
+- Live Supabase remains 27/48 repository migrations applied, 21 pending; no live changes or worker activation. Local Windows/Ollama 30-output run, local MP4 inspection, authorized YouTube private E2E, TikTok app/provider E2E, and fresh Vercel Preview after quota reset remain outstanding.
+- No merge, main write, force-push/history rewrite, Production deployment, live DB mutation, worker activation, credential/ACL/Auth change, provider upload/publication, or paid upgrade.
+
+---
+
 ## NEXUS-FINAL-APP-ACCEPTANCE-20261202 — latest integrated app/test head
 
 - **Status: APPLICATION + ISOLATED CI VERIFIED; operational acceptance remains owner/device/provider gated.**
