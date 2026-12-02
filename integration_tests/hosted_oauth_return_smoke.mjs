@@ -211,8 +211,34 @@ try {
     });
     if (path.endsWith("/trend-approvals")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({
-      items: [],
-      scan: { status: "not_scanned", item_count: 0 }
+      items: [
+        { region: "KR", topic: "Korea AI Creator Trend", source_name: "QA fixture · Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] },
+        { region: "US", topic: "US Robotics Trend", source_name: "QA fixture · Google Trends US", source_url: "https://trends.google.com/trending?geo=US", rank_no: 1, source_rank: 1, source_score: 79, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] },
+        { region: "JP", topic: "Japan Anime Trend", source_name: "QA fixture · Google Trends JP", source_url: "https://trends.google.com/trending?geo=JP", rank_no: 1, source_rank: 1, source_score: 74, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] },
+        { region: "GB", topic: "UK Climate Trend", source_name: "QA fixture · Google Trends GB", source_url: "https://trends.google.com/trending?geo=GB", rank_no: 1, source_rank: 1, source_score: 70, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] }
+      ],
+      market_summary: {
+        KR: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
+        US: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
+        JP: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
+        GB: { signal_count: 1, source_count: 1, growth_signal_count: 0 }
+      },
+      global_summary: {
+        configured_market_count: 46, observed_market_count: 4, observed_signal_count: 4,
+        observed_source_count: 4, cross_market_topic_count: 1,
+        coverage_note: "QA fixture: 4 of 46 configured markets are represented."
+      },
+      country_coverage: [
+        { region: "KR", name: "대한민국", coverage_status: "observed", signal_count: 1, source_count: 1 },
+        { region: "US", name: "미국", coverage_status: "observed", signal_count: 1, source_count: 1 },
+        { region: "JP", name: "일본", coverage_status: "observed", signal_count: 1, source_count: 1 },
+        { region: "GB", name: "영국", coverage_status: "observed", signal_count: 1, source_count: 1 },
+        { region: "DE", name: "독일", coverage_status: "not_observed", signal_count: 0, source_count: 0 }
+      ],
+      cross_market_topics: [{ topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }],
+      category_summary: [{ category: "Technology", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
+      scan: { status: "success", item_count: 4, completed_at: "2026-12-03T00:00:00Z" },
+      observation_store_available: false
     });
     return json({});
   });
