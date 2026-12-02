@@ -268,6 +268,23 @@ class HostedTopicQueueCreateReq(BaseModel):
         extra = "forbid"
 
 
+class HostedTrendApprovalReq(BaseModel):
+    topic: str = Field(min_length=1, max_length=300)
+    region: str = Field(default="GLOBAL", max_length=32)
+    source_name: str = Field(default="", max_length=200)
+    source_url: str = Field(default="", max_length=2048)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedTrendApprovalReviewReq(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+
+    class Config:
+        extra = "forbid"
+
+
 class HostedApprovalPolicyReq(BaseModel):
     trend_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
     production_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
@@ -1188,6 +1205,118 @@ def hosted_workspace_preferences_put(
 def _hosted_worker_enabled(variable: str) -> bool:
     """Expose only safe worker activation flags; never expose credentials or claim process health."""
     return os.getenv(variable, "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/trend-approvals")
+def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str = "all"):
+    _validate_workspace_id(workspace_id)
+    if status not in ("all", "pending", "approved", "rejected"):
+        raise HTTPException(status_code=422, detail="invalid trend approval status")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        filters = {"workspace_id": f"eq.{workspace_id}", "order": "created_at.desc", "limit": "100"}
+        if status != "all":
+            filters["status"] = f"eq.{status}"
+        rows = client.select("workspace_trend_approvals", {
+            "select": "approval_id,trend_key,topic,region,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+            **filters,
+        }) or []
+        return {"items": rows, "count": len(rows)}
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="트렌드 승인 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/trend-approvals")
+def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq, request: Request):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    topic = req.topic.strip()
+    region = (req.region or "GLOBAL").strip().upper()
+    source_name = req.source_name.strip()
+    source_url = req.source_url.strip()
+    if not topic:
+        raise HTTPException(status_code=422, detail="topic is required")
+    if source_url:
+        parsed = urlparse(source_url)
+        if parsed.scheme != "https" or not parsed.netloc:
+            raise HTTPException(status_code=422, detail="source_url must be an HTTPS URL")
+    trend_key = hashlib.sha256("\x1f".join((
+        topic.casefold(), region, source_name.casefold(), source_url
+    )).encode("utf-8")).hexdigest()
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        existing = client.select("workspace_trend_approvals", {
+            "select": "approval_id,trend_key,topic,region,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "trend_key": f"eq.{trend_key}",
+            "status": "in.(pending,approved)",
+            "limit": "1",
+        }) or []
+        if existing:
+            return {"created": False, "idempotent_replay": True, "approval": existing[0]}
+        now = datetime.now(timezone.utc).isoformat()
+        try:
+            rows = client.insert("workspace_trend_approvals", {
+                "workspace_id": workspace_id,
+                "trend_key": trend_key,
+                "topic": topic,
+                "region": region,
+                "source_name": source_name,
+                "source_url": source_url,
+                "requested_by": user_id,
+                "status": "pending",
+                "created_at": now,
+                "updated_at": now,
+            }) or []
+        except SupabaseRestError as insert_error:
+            if insert_error.status_code != 409:
+                raise
+            rows = client.select("workspace_trend_approvals", {
+                "select": "approval_id,trend_key,topic,region,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "trend_key": f"eq.{trend_key}",
+                "status": "in.(pending,approved)",
+                "limit": "1",
+            }) or []
+            return {"created": False, "idempotent_replay": True, "approval": rows[0] if rows else None}
+        if not rows:
+            raise HTTPException(status_code=502, detail="트렌드 승인 요청 저장 결과를 확인할 수 없습니다.")
+        return {"created": True, "approval": rows[0]}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="트렌드 승인 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/trend-approvals/{approval_id}/review")
+def hosted_trend_approval_review(
+    workspace_id: str, approval_id: UUID, req: HostedTrendApprovalReviewReq, request: Request
+):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        result = client.rpc("review_workspace_trend_approval", {
+            "p_approval_id": str(approval_id),
+            "p_decision": req.decision,
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="트렌드 승인 결과를 확인할 수 없습니다.")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="트렌드 승인 요청을 찾을 수 없습니다.")
+        if result.get("error") == "not_reviewable":
+            raise HTTPException(status_code=409, detail="이미 처리된 트렌드 승인 요청입니다.")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/approval-events")
