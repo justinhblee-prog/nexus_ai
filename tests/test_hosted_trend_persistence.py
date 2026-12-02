@@ -7,9 +7,20 @@ from unittest.mock import Mock, patch
 
 from hosted_trend_store import read_shared_trends
 from hosted_trend_worker import persist_period
+from api_server import _trend_fallback_region_limits
 
 
 class SharedTrendStoreTests(unittest.TestCase):
+    def test_fallback_response_budget_is_bounded_and_fair_across_46_markets(self):
+        four_market_limits = _trend_fallback_region_limits(["KR", "US", "JP", "GB"])
+        self.assertEqual(sum(four_market_limits.values()), 100)
+        self.assertEqual(set(four_market_limits.values()), {25})
+
+        all_market_limits = _trend_fallback_region_limits([f"M{i:02d}" for i in range(46)])
+        self.assertEqual(sum(all_market_limits.values()), 100)
+        self.assertLessEqual(max(all_market_limits.values()), 3)
+        self.assertGreaterEqual(min(all_market_limits.values()), 2)
+
     def test_reader_returns_deduplicated_safe_shared_feed_and_scan_status(self):
         client = Mock()
         client.select.side_effect = [
