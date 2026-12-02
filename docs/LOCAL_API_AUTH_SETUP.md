@@ -28,6 +28,10 @@ When authentication is enabled, FastAPI requires a signed 12-hour HttpOnly/SameS
 
 Keep NEXUS_COOKIE_SECURE=false for localhost HTTP. Set it to true only when serving the app behind HTTPS. Do not expose operator passwords, session secrets, OAuth tokens, Supabase admin keys or encryption keys in chat, logs, screenshots or committed files.
 
+## External TTS consent gate
+
+External narration sends script text to Microsoft Edge TTS and may fall back to Google TTS. Keep `NEXUS_EXTERNAL_TTS_ENABLED=false` by default. The hosted render worker claims no jobs and the renderer refuses to start unless the operator explicitly enables this setting. The hosted voice-preview API additionally requires a per-request `external_tts_consent=true` acknowledgement from the UI; the checkbox explains the text transfer. Local batch scripts require `--allow-cloud-tts` and enable the setting only within that process.
+
 ## Verification and recovery
 
     pwsh -File ./scripts/verify-local-nexus.ps1
