@@ -12,7 +12,6 @@ on:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
       - "feat/nexus-frontend-intelligence-studio-20261202"
-      - "feat/nexus-two-track-reconciled-20261202"
 
 jobs:
   validate:
@@ -69,6 +68,7 @@ jobs:
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           node integration_tests/ui_smoke.mjs
           node integration_tests/hosted_oauth_return_smoke.mjs
+          node integration_tests/workspace_market_studio_smoke.mjs
       - name: Upload workspace desktop and mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4
