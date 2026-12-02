@@ -83,6 +83,13 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('function openStudioForTrend(trend)', self.html)
         self.assertIn('selectedTrendContext={', self.html)
 
+    def test_trend_source_links_require_absolute_credential_free_https(self):
+        self.assertIn('function safeExternalUrl(value)', self.html)
+        self.assertIn("if(!/^https:\\/\\//i.test(raw))return null", self.html)
+        self.assertIn("url.username||url.password", self.html)
+        self.assertIn("safeExternalUrl(t.source_url)", self.html)
+        self.assertIn("safeExternalUrl(ctx.source_url)", self.html)
+
     def test_voice_caption_and_scene_settings_are_submitted_to_backend(self):
         self.assertIn('id="studio-voice"', self.html)
         self.assertIn('id="studio-voice-rate"', self.html)
