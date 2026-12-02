@@ -1221,6 +1221,15 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             if region in snapshot_market_summary:
                 market_summary[region] = snapshot_market_summary[region]
         result["market_summary"] = market_summary
+        snapshot_coverage = {
+            str(item.get("region") or "").upper(): item
+            for item in (snapshot.get("country_coverage") or [])
+            if item.get("region")
+        }
+        for coverage in (result.get("country_coverage") or []):
+            region = str(coverage.get("region") or "").upper()
+            if region in fallback_regions and region in snapshot_market_summary:
+                coverage.update(snapshot_coverage.get(region) or snapshot_market_summary[region])
         result["fallback_scan"] = snapshot.get("scan")
         result["fallback_scanned_regions"] = sorted(
             region for region in fallback_regions
