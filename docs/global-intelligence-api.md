@@ -4,7 +4,7 @@
 
 `GET /api/hosted/workspaces/{workspace_id}/intelligence?limit=100`
 
-The endpoint requires an authenticated hosted session and verifies workspace membership before reading the shared public trend store. The maximum response size is 100 signals.
+The endpoint requires an authenticated hosted session and verifies workspace membership before reading the shared public trend store. The default response size is 100 signals; callers may request 1–500 signals.
 
 Example response:
 
@@ -34,7 +34,7 @@ Unknown measurements stay `null` and render as an em dash. Do not infer reach, v
 
 ## Collection and persistence
 
-`.github/workflows/nexus-public-trend-collector.yml` is the opt-in free GitHub Actions collector. It schedules a public-feed scan every six hours and also supports manual dispatch. It uses public Google News/Google Trends RSS feeds and Hacker News; it does not require a paid trend API.
+`.github/workflows/nexus-public-trend-collector.yml` is the opt-in free GitHub Actions collector. It has a six-hour scheduled trigger and supports manual dispatch. Scheduled and push-triggered runs are deliberately read-only skips; live collection is permitted only for a manual dispatch after the repository variable `NEXUS_TREND_COLLECTOR_ENABLED=true`, the `confirm_live_write=true` input, and the required secrets are all present. It uses public Google News/Google Trends RSS feeds and Hacker News; it does not require a paid trend API.
 
 The collector requires repository Actions secrets:
 - `NEXUS_SUPABASE_URL`
