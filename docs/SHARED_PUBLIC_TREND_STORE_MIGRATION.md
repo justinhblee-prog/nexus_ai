@@ -85,3 +85,34 @@ CREATE POLICY public_trend_scans_authenticated_read
 - Signals are source-local ranks only. No cross-source popularity score or fabricated view/growth estimate is introduced.
 - After a successful source scan, the worker prunes older rows for that source only after upserting the new rows. Sources that failed are not pruned, so their last known signals remain available while their failure is visible in scan metadata.
 - No live database changes, worker activation, or deployment are included.
+
+## Live-project drift snapshot — 2026-12-02 (read-only)
+
+The production project `ai_studio` was inspected using read-only metadata and count queries. No migration or data write was issued.
+
+- The repository contains 47 timestamped migrations; the live migration ledger contains 27 entries. The 20 later repository migrations are therefore pending on that project.
+- `public.public_trend_signals` and `public.public_trend_scans` exist, but both contain zero rows.
+- `public.public_trend_signal_observations` and `public.shorts_job_studio_settings` are absent.
+- The database reported healthy status during this inspection. A healthy database does not mean its schema is current or that the trend collector is running.
+
+### Do not treat the 20 pending migrations as one routine batch
+
+A source review shows materially different risk classes:
+
+1. **Security / identity / credentials:** OAuth PKCE verifier cleanup, provider-bound OAuth credential RPCs, TikTok inbox consent and private delivery-budget functions. Review grants, function owners, token encryption boundaries, consent checks, and rollback behavior before any rollout.
+2. **Upload execution / scheduling:** approved private schedules, due-job claim functions, upload recovery, daily caps, configurable capacity, retry functions, and idempotency. These replace or alter state-transition and worker-claim behavior; deploy only with matching worker versions and a tested pause/recovery plan.
+3. **Job schema / user workflow:** platform-variant inventory, atomic review, production batches, canonical variant backfill, and review revisions. These include table/index creation, RPC replacement, and in-place data updates. Validate existing rows and uniqueness assumptions before rollout.
+4. **Studio and trend persistence:** Studio settings and trend observations. These are required by newer UI/API capabilities but do not themselves populate trend signals or prove a collector is healthy.
+
+The groups above are a review classification, not an execution order. The complete migration chain must be assessed for dependencies and exact SQL effects before a production change window is proposed.
+
+### Required gates before production rollout
+
+- Reconcile the live migration ledger against the exact PR head and inspect every pending SQL file, including all `UPDATE`, function replacement, privilege, and policy statements.
+- Run the full empty-database replay, schema lint, and migration-specific isolation tests on the exact candidate SHA.
+- Validate upgrade behavior against a sanitized schema/data snapshot representative of the live project; empty-database replay alone does not prove upgrade safety.
+- Deploy compatible API/worker code in a controlled order, with scheduled upload and TikTok delivery workers paused until their schema and RPC contracts are verified.
+- Apply migrations in approved, dependency-aware batches with preflight counts, postflight assertions, and a tested recovery plan.
+- Keep the trend worker disabled until credentials, source health, schedule, rate limits, and alerting are explicitly configured. Verify a successful scan and nonzero KR/US/JP/GB inventory before declaring live trend intelligence operational.
+
+**Current disposition:** production migration, worker activation, external feed polling, and deployment remain unapproved and were not performed. This document records observed drift and required gates; it is not authorization to execute them.
