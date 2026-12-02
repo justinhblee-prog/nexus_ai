@@ -946,7 +946,7 @@ async function loadApprovalGovernance(){
   $('approval-trend-mode').value=p.trend_approval_mode||'required';$('approval-production-mode').value=p.production_approval_mode||'required';$('approval-publishing-mode').value=p.publishing_approval_mode||'required';$('approval-prevent-self').checked=p.prevent_self_approval!==false;approvalPreventSelf=p.prevent_self_approval!==false;
   approvalCanReview=['owner','admin'].includes(active.member_role)||!!result.can_review_delegated;state.textContent=result.configured?'서버 저장 정책':'기본 정책 · 미저장';state.className='pill '+(result.configured?'green':'amber');
   const canManage=!!result.can_manage;
-  ['approval-trend-mode','approval-production-mode','approval-publishing-mode','approval-prevent-self','approval-policy-save','delegation-user-id','delegation-countries','delegation-platforms','delegation-channels','delegation-categories','delegation-expires','delegation-note','delegation-create'].forEach(k=>$(k).disabled=!canManage);
+  ['approval-trend-mode','approval-production-mode','approval-publishing-mode','approval-prevent-self','approval-policy-save','delegation-user-id','delegation-countries','delegation-platforms','delegation-channels','delegation-categories','delegation-expires','delegation-note','delegation-create'].forEach(k=>$(k).disabled=!canManage);render();
   $('approval-policy-help').textContent=canManage?'관리자 권한으로 정책을 변경할 수 있습니다. 자동 공개 게시와 YouTube 공개 업로드는 안전 정책상 비활성 상태입니다.':'현재 역할은 조회 전용입니다. 소유자 또는 관리자에게 정책 변경을 요청하세요.';
   trendApprovalCanReview=['owner','admin'].includes(active.member_role)||!!result.can_review_trend_delegated;
   const trendQueue=$('trend-approval-queue');
