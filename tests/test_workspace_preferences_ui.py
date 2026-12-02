@@ -235,6 +235,14 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(".widget-order-controls", self.html)
 
 
+
+    def test_dashboard_widget_order_moves_sections_across_the_full_dashboard(self):
+        for section in ("market", "analysis", "metrics", "queue", "analytics", "ops"):
+            self.assertIn('data-dashboard-section="'+section+'"', self.html)
+        self.assertIn("#view-dashboard.active{display:flex}", self.html)
+        self.assertIn("section.style.order=", self.html)
+        self.assertIn("section.hidden=visible.length===0", self.html)
+
     def test_studio_exposes_requested_volume_and_chunk_progress(self):
         self.assertIn('id="production-total-target"', self.html)
         self.assertIn('min="30" step="1" value="30"', self.html)
