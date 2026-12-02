@@ -188,9 +188,9 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         fake_edge_tts = types.SimpleNamespace(Communicate=Mock())
         body = self.api.HostedVoicePreviewReq(text=" \n\t ")
         client = Mock()
-        with patch.dict(sys.modules, {"edge_tts": fake_edge_tts}), \\
-             patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "_require_workspace_member", return_value="editor"), \\
+        with patch.dict(sys.modules, {"edge_tts": fake_edge_tts}), \
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"), \
              patch.object(self.api.tempfile, "NamedTemporaryFile") as temp_file:
             with self.assertRaises(HTTPException) as raised:
                 asyncio.run(self.api.hosted_voice_preview(WORKSPACE_ID, body, self.request()))
@@ -215,8 +215,8 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         fake_edge_tts = types.SimpleNamespace(Communicate=FailingCommunicate)
         body = self.api.HostedVoicePreviewReq(text="NEXUS")
         client = Mock()
-        with patch.dict(sys.modules, {"edge_tts": fake_edge_tts}), \\
-             patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+        with patch.dict(sys.modules, {"edge_tts": fake_edge_tts}), \
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="editor"):
             with self.assertRaises(HTTPException) as raised:
                 asyncio.run(self.api.hosted_voice_preview(WORKSPACE_ID, body, self.request()))
