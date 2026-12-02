@@ -93,6 +93,8 @@ def create_cinematic_bg(openai_key, image_prompt):
 def render_pro_short(channel_name, persona, topic, openai_key="", script_override=None,
                      title_override=None, voice_settings=None, scene_plan=None, caption_style="nexus",
                      output_dir="output"):
+    if os.getenv("NEXUS_EXTERNAL_TTS_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise RuntimeError("external_tts_disabled: set NEXUS_EXTERNAL_TTS_ENABLED=true only after explicit operator consent")
     os.makedirs(output_dir, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:18]
     mp4_path = os.path.join(output_dir, f"studio_{ts}.mp4")
