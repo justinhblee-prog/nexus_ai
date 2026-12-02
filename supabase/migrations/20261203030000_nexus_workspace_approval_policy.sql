@@ -62,7 +62,7 @@ CREATE POLICY workspace_approval_delegation_admin_insert
   WITH CHECK (
     delegator_user_id = auth.uid()
     AND private.has_workspace_role(workspace_id, ARRAY['owner','admin'])
-    AND EXISTS (SELECT 1 FROM public.workspace_members AS wm WHERE wm.workspace_id = workspace_id AND wm.user_id = delegate_user_id AND wm.role IN ('owner','admin','editor','viewer'))
+    AND EXISTS (SELECT 1 FROM public.workspace_members AS wm WHERE wm.workspace_id = workspace_approval_delegations.workspace_id AND wm.user_id = delegate_user_id AND wm.role IN ('owner','admin','editor','viewer'))
   );
 DROP POLICY IF EXISTS workspace_approval_delegation_admin_update ON public.workspace_approval_delegations;
 CREATE POLICY workspace_approval_delegation_admin_update
