@@ -18,18 +18,22 @@ The endpoint must authenticate the hosted session and verify workspace membershi
     "language": "ko",
     "source": "Provider name",
     "source_url": "https://example.com/trend",
-    "reach_estimate": 1200,
-    "velocity_pct": 14.2,
-    "observed_at": "2026-12-03T00:00:00Z"
+    "reach_estimate": null,
+    "source_score": null,
+    "source_score_label": null,
+    "source_rank": null,
+    "velocity_pct": null,
+    "observed_at": "2026-12-03T00:00:00Z",
+    "stale": false
   }]
 }
 ```
 
-Missing measurements are `null`; the frontend renders them as an em dash. The backend must not synthesize reach, velocity, country coverage, or source attribution. Only http/https source links are accepted.
+Missing measurements are `null`; the frontend renders them as an em dash. Source scores and ranks retain their provider-local meaning and must not be compared as a universal cross-provider popularity score. The backend must not synthesize reach, velocity, country coverage, category, or source attribution. Only safe http/https source links are rendered.
 
 ## Trend selection event
 
-The frontend dispatches `nexus:trend-selected` with `detail.trend`. The host workspace must translate this into the existing trend-approval request flow; it must not start production directly. Existing approval policy and human review remain authoritative.
+The frontend dispatches `nexus:trend-selected` with `detail.trend`. The Discovery host creates a first-stage approval request using the existing `/trend-approvals` endpoint; it never starts production directly. A separate authorized reviewer must approve the request. Selecting the same trend again after approval transfers its `approval_id`, country, category, source, provider score/rank, and observation timestamp into the AI Content Studio brief. Production still checks that the approval is current and that the selected topic and provenance match.
 
 ## Frontend assets
 
@@ -43,4 +47,4 @@ NexusGlobalIntelligence.mount({
 });
 ```
 
-The API route integration and workspace shell mounting are intentionally separate from this UI module so that the existing hosted authentication and workspace authorization middleware remain the enforcement boundary.
+The FastAPI app serves the module under `/frontend` in both local and hosted runtimes. The API route is workspace-member scoped and the first-stage approval route enforces editor-level request permission; only owner/admin or a valid scoped delegate can review according to workspace policy. The workspace shell passes the hosted access token and active workspace ID to the module.
