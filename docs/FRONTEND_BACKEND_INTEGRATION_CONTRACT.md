@@ -109,3 +109,11 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 - Response JSON: `content_type: audio/mpeg`, `audio_base64`, and the selected `voice_profile`.
 - Audio is generated with Edge TTS in a temporary serverless file, returned to the authorized browser, and deleted in a `finally` block. It is not persisted to Supabase Storage or the job record.
 - This is a preview only; the final render still uses the voice and scene settings saved with the job. No paid API, public upload, or publication is triggered.
+
+## Verified per-market trend fallback — 2026-12-02
+
+- The authenticated trends endpoint evaluates freshness independently for KR, US, JP, and GB. A healthy shared inventory in one market must not suppress fallback for another market with no fresh shared signals.
+- When `NEXUS_TREND_ON_DEMAND_ENABLED=true`, the endpoint may fill only missing/stale markets from the read-only public-feed snapshot. Fresh shared records remain authoritative and are not replaced or duplicated by fallback records.
+- Each item identifies provenance: `shared_public_signals` or `on_demand_public_feeds`. The response exposes `fallback_regions`, mixed scope when applicable, fallback scan metadata, and updated market summaries for markets actually filled.
+- If the flag is false or no fallback records are available, the existing shared result is returned unchanged. The flag remains off by default; this behavior does not activate workers or write trend rows to Supabase.
+- Regression coverage: `test_trend_endpoint_fills_only_missing_markets_from_on_demand_public_feeds` preserves a stored KR signal, avoids a duplicate KR fallback, and fills missing US/JP from the snapshot.
