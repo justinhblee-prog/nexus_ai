@@ -39,12 +39,15 @@ class HostedIntelligenceTests(unittest.TestCase):
         item = normalize_trend({
             "topic": "A", "reach_estimate": 0, "source_score": 0,
             "source_score_label": "Google Trends index", "source_rank": 3,
+            "rank_scope": "same_region_and_source", "source_status": "success",
             "stale": True,
         })
         self.assertEqual(item["reach_estimate"], 0)
         self.assertEqual(item["source_score"], 0)
         self.assertEqual(item["source_score_label"], "Google Trends index")
         self.assertEqual(item["source_rank"], 3)
+        self.assertEqual(item["rank_scope"], "same_region_and_source")
+        self.assertEqual(item["source_status"], "success")
         self.assertTrue(item["stale"])
 
 
