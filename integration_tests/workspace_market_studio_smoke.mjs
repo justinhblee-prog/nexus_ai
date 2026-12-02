@@ -216,6 +216,9 @@ try {
     await page.waitForFunction(expected => document.documentElement.dataset.theme === expected, theme);
     await page.locator('[data-view="dashboard"]').evaluate(node => node.click());
     await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
+    if (!(await page.locator("#market-hot-signals [data-start-hot-trend]").first().isVisible())) {
+      throw new Error("Dashboard trend-to-Studio action is hidden in the " + theme + " theme");
+    }
     await page.screenshot({ path: "artifacts/nexus-theme-" + theme + ".png", fullPage: true });
     let themeShell = null;
     for (const view of menuViews) {
