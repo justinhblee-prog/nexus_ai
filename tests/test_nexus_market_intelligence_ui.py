@@ -27,6 +27,11 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("b.closest('.item')?.querySelector", self.html)
         self.assertIn("동일 출처 성장", self.html)
 
+    def test_dashboard_distinguishes_live_public_feed_fallback_from_persisted_signals(self):
+        self.assertIn("실시간 공개 피드에서 확인한 신호를 표시 중입니다.", self.html)
+        self.assertIn("저장된 신호와 실시간 공개 피드 보충 데이터를 함께 표시 중입니다.", self.html)
+        self.assertIn("저장 수집 워커 상태:", self.html)
+
     def test_dashboard_creation_copy_is_platform_neutral(self):
         self.assertIn("새 콘텐츠 제작", self.html)
         self.assertIn("첫 콘텐츠를 제작할 수 있습니다.", self.html)
