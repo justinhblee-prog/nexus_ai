@@ -116,7 +116,6 @@ def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
                   cloud_tts_acknowledged=False):
     if not cloud_tts_acknowledged:
         raise ValueError("cloud_tts_acknowledgement_required: render_pro_short uses external Edge TTS/gTTS services")
-    os.environ["NEXUS_EXTERNAL_TTS_ENABLED"] = "true"
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     from local_ollama import adapt_short_content_for_platform, generate_short_content_batch
     from platform_adaptation import render_platform_variant, validate_platform_variant
@@ -184,6 +183,7 @@ def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤",
                 source_path, _, _ = render_pro_short(
                     channel_name, persona, master["topic"], openai_key="",
                     script_override=script, title_override=title,
+                    allow_external_tts=True,
                 )
                 render_platform_variant(source_path, str(final_path), platform_id)
                 qa = validate_platform_variant(str(final_path), platform_id, validate_video)
