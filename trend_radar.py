@@ -351,7 +351,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
     failed = len(source_summary) - successful
     status = "success" if successful and not failed else ("partial" if successful else "failed")
     market_summary = {}
-    for region in ("KR", "US", "JP", "GB"):
+    for region, *_ in MARKET_REGIONS:
         market_items = [item for item in items if item["region"] == region]
         sources = sorted({item["source_name"] for item in market_items})
         market_summary[region] = {
@@ -363,6 +363,37 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "top_signal": market_items[0]["topic"] if market_items else None,
             "best_source_rank": min((item["rank_no"] for item in market_items), default=None),
         }
+    observed_regions = sorted(region for region, market in market_summary.items() if market.get("signal_count", 0) > 0)
+    topic_regions = {}
+    for item in items:
+        if item["region"] == "GLOBAL":
+            continue
+        key = " ".join(str(item.get("topic") or "").casefold().split())
+        bucket = topic_regions.setdefault(key, {"topic": item.get("topic", ""), "regions": set(), "sources": set()})
+        bucket["regions"].add(item["region"])
+        bucket["sources"].add(item["source_name"])
+    cross_market_topics = [
+        {"topic": bucket["topic"], "regions": sorted(bucket["regions"]),
+         "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"])}
+        for bucket in topic_regions.values() if len(bucket["regions"]) >= 2
+    ]
+    cross_market_topics.sort(key=lambda row: (-row["market_count"], -row["source_count"], row["topic"].casefold()))
+    global_summary = {
+        "configured_market_count": len(MARKET_REGIONS),
+        "configured_region_codes": [region for region, *_ in MARKET_REGIONS],
+        "observed_market_count": len(observed_regions),
+        "observed_region_codes": observed_regions,
+        "coverage_pct": round(len(observed_regions) / len(MARKET_REGIONS) * 100, 1),
+        "observed_signal_count": len(items),
+        "observed_source_count": len({item["source_name"] for item in items}),
+        "cross_market_topic_count": len(cross_market_topics),
+        "coverage_status": "partial" if len(observed_regions) < len(MARKET_REGIONS) else "configured_markets_observed",
+        "coverage_note": f"설정된 {len(MARKET_REGIONS)}개 시장 중 실제 데이터가 관측된 {len(observed_regions)}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
+    }
+    country_coverage = [
+        {"region": region, "name": name, "coverage_status": "observed" if market_summary[region]["signal_count"] else "not_observed", **market_summary[region]}
+        for region, name, *_ in MARKET_REGIONS
+    ]
     result = {
         "items": items,
         "scan": {
@@ -375,6 +406,9 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "source_summary": source_summary,
         },
         "market_summary": market_summary,
+        "global_summary": global_summary,
+        "country_coverage": country_coverage,
+        "cross_market_topics": cross_market_topics[:20],
         "scope": "on_demand_public_feeds",
         "period_type": period_type,
         "available": bool(items),
