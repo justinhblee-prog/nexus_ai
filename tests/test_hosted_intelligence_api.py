@@ -64,23 +64,25 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
                 "source_rank": 2, "created_at": "2026-12-03T00:00:00Z",
             }],
             "scan": {"status": "success", "item_count": 1},
+            "scope": "on_demand_public_feeds",
         }
+        request = self.request()
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
             self.api, "_require_workspace_member", return_value="editor"
         ) as member_check, patch.object(
-            self.api, "read_shared_trends", return_value=trend_data
+            self.api, "hosted_workspace_trends", return_value=trend_data
         ) as read_trends:
             result = self.api.hosted_workspace_global_intelligence(
-                WORKSPACE_ID, self.request(), limit=20
+                WORKSPACE_ID, request, limit=20
             )
         member_check.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
-        read_trends.assert_called_once_with(client, limit=20, period_type="daily")
+        read_trends.assert_called_once_with(WORKSPACE_ID, request, period="daily")
         self.assertEqual(result["total"], 1)
         self.assertEqual(result["trends"][0]["country_code"], "KR")
         self.assertEqual(result["trends"][0]["source_score"], 0)
         self.assertEqual(result["trends"][0]["source_rank"], 2)
         self.assertIsNone(result["trends"][0]["velocity_pct"])
-        self.assertEqual(result["scope"], "shared_public_signals")
+        self.assertEqual(result["scope"], "on_demand_public_feeds")
 
     def test_endpoint_rejects_out_of_range_limit_before_database_access(self):
         for limit in (0, 501):
