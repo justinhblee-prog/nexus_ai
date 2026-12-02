@@ -1,27 +1,27 @@
 # NEXUS STUDIO PRO — Design System
 
-> A single fixed visual theme with four navigation-placement options for the authenticated NEXUS workspace. The approved screen hierarchy is defined in `docs/NEXUS_SCREEN_BLUEPRINT.md`.
+> Four selectable NEXUS product themes with materially distinct visual identities and dashboard compositions. All themes share the same underlying data, provenance, workflows, permissions and screen destinations. The approved screen hierarchy is defined in `docs/NEXUS_SCREEN_BLUEPRINT.md`.
 
 ## 1. Product intent
 
 NEXUS is a professional, multi-workspace creator intelligence product. Its interface must make account state, content workflows, review gates, publishing permissions, analytics provenance, and operational health understandable at a glance. The visual system must never make sample data look real or imply that a worker, connection, or upload succeeded when it has not been verified.
 
-## 2. Fixed visual theme and navigation placement
+## 2. Four selectable product themes
 
-All four options use the same Editorial Dark Intelligence theme, typography, card treatment, content hierarchy and data. They change **navigation placement only**:
+The four choices are complete visual systems, not menu-position presets. Each changes palette, accent, card treatment, typography/density, dashboard composition and content emphasis while retaining the same underlying data, provenance, navigation destinations, permissions and workflow behavior.
 
-| Option | Navigation placement |
-|---|---|
-| A — Intelligence | Left sidebar |
-| B — Creator | Top horizontal navigation |
-| C — Global | Compact icon rail |
-| D — Operations | Right sidebar |
+| Option | Product reference | Visual identity and information emphasis |
+|---|---|---|
+| A — Spotify | Streaming intelligence | Deep green/black surfaces, vivid green accent, signal-led dashboard and production-queue hierarchy |
+| B — Pinterest | Discovery boards | Warm light canvas, red accent, visual trend cards and exploratory pin-board hierarchy |
+| C — RunwayML | Creative intelligence console | Near-black technical canvas, silver/neutral accent, dense source provenance and coverage analysis |
+| D — Apple | Market overview | Light neutral surfaces, restrained blue accent, spacious summaries and decision-oriented hierarchy |
 
-Do not change the theme, palette, card geometry, typography, content density or screen hierarchy when switching options. Keep all workspace destinations reachable in every option.
+These are original NEXUS implementations inspired by broad visual principles only; do not copy logos, proprietary assets, fonts or exact page compositions. All eight workspace destinations remain reachable in every theme. Navigation may adapt responsively without collapsing the themes into one visual system.
 
 ## 3. Semantic color roles
 
-Use one fixed Editorial Dark Intelligence palette in every navigation option. Do not switch palettes when the navigation placement changes.
+Each theme defines its own palette for canvas, panels, inset surfaces, borders, text, accent and semantic statuses. Theme-specific accents must remain legible and must not be used as a substitute for explicit status labels.
 
 | Token | Role |
 |---|---|
@@ -61,11 +61,11 @@ Never use color alone to communicate a status; pair it with a label or icon. Nev
 
 Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep the main content aligned to a predictable reading column, use CSS grid with `minmax(0, 1fr)`, and prevent long Korean labels, emails, and provider identifiers from forcing horizontal overflow.
 
-- All four options retain identical content order, card hierarchy, metrics and chart layouts. Only the menu dock changes position.
+- Each theme may change dashboard content emphasis, panel order, card geometry, density and chart composition to support its information model. Do not remove required market intelligence, source health, review gates or workflow destinations.
 
 ## 7. Responsive behavior
 
-- Desktop: preserve each profile's distinct shell and information hierarchy.
+- Desktop: preserve each theme's distinct shell, palette, dashboard composition and information hierarchy.
 - Tablet: collapse multi-column content before text or controls become cramped; keep navigation usable.
 - Mobile: use a full-width content column, a compact top navigation area, four-column menu grid where appropriate, touch targets around 40–44px, and single-column forms/cards when needed.
 - On every navigation change, the destination content starts at the top of the workspace view.
@@ -81,7 +81,7 @@ Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep t
 - Keep authentication, OAuth, tenant authorization, review approval, and publishing behavior unchanged during visual work.
 
 **Don't**
-- Don't introduce alternate color themes or change the visual theme when navigation placement changes.
+- Don't reduce the four product themes to navigation-position variants or a single palette.
 - Don't copy reference brand logos, proprietary fonts, illustrations, or exact page compositions.
 - Don't invent analytics, connection state, queue activity, worker health, or publish success.
 - Don't weaken human approval, private-upload defaults, tenant isolation, or permission checks for visual convenience.
@@ -89,8 +89,8 @@ Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep t
 
 ## 9. Acceptance checklist
 
-- [ ] A/B/C/D navigation placements are independently selectable and remain selected after workspace reload.
-- [ ] The Editorial Dark Intelligence palette and typography remain identical across A/B/C/D.
+- [ ] A/B/C/D themes are independently selectable and persist after workspace reload.
+- [ ] Spotify, Pinterest, RunwayML and Apple have materially distinct palettes, accent colors, card treatments, typography/density and dashboard/content emphasis.
 - [ ] All eight workspace menu destinations work in each layout.
 - [ ] Desktop, tablet, and 320px mobile layouts have no clipped content or horizontal page overflow.
 - [ ] Keyboard focus and disabled/loading/error states are visible.
