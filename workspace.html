@@ -583,13 +583,14 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-layout="operations"] .main{grid-column:1;grid-row:1}
 @media(max-width:980px){
   :root[data-layout] .app{grid-template-columns:1fr}
-  :root[data-layout] .sidebar{grid-column:1;grid-row:1;position:sticky;top:0;height:auto;min-height:0;flex-direction:row;align-items:center;justify-content:space-between;overflow-x:auto;padding:10px 12px;gap:8px;border:0;border-bottom:1px solid var(--line)}
-  :root[data-layout] .nav{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;overflow-x:auto;gap:4px;width:auto}
-  :root[data-layout] .nav button{width:auto;flex:0 0 auto;white-space:nowrap}
+  :root[data-layout] .sidebar{grid-column:1;grid-row:1;position:sticky;top:0;height:auto;min-height:0;flex-direction:column;align-items:stretch;justify-content:flex-start;overflow:visible;padding:10px 12px;gap:8px;border:0;border-bottom:1px solid var(--line)}
+  :root[data-layout] .nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-content:initial;overflow:visible;gap:4px;width:100%}
+  :root[data-layout] .nav button{width:100%;min-width:0;flex:initial;white-space:normal;text-align:center;padding:8px 4px;font-size:11px}
+  :root[data-layout] .sidefoot{display:none}
   :root[data-layout] .main{grid-column:1;grid-row:2;padding:20px 15px 40px}
   :root[data-layout] .two,:root[data-layout] #dashboard-main,:root[data-layout] #view-dashboard>.two:not(#dashboard-main){grid-template-columns:1fr}
   :root[data-layout] .three{grid-template-columns:repeat(2,minmax(0,1fr))}
-  :root[data-layout="global"] .nav button{width:44px;flex:0 0 44px;font-size:0}
+  :root[data-layout="global"] .nav button{width:100%;font-size:0}
 }
 @media(max-width:620px){
   :root[data-layout] .grid,:root[data-layout] .three,:root[data-layout] .split,:root[data-layout] .settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
