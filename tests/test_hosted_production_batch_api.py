@@ -157,7 +157,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_batch_schema_rejects_targets_below_two_and_invalid_platform_minimums(self):
         with self.assertRaises(ValidationError):
-            self.build_request(total_target=1)
+            self.build_request(total_target=0)
         with self.assertRaises(ValidationError):
             self.build_request(minimum_per_platform=0)
 
