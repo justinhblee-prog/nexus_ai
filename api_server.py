@@ -5203,3 +5203,57 @@ def delete_job(job_id: int):
         return {"ok": True, "msg": "삭제 완료"}
     finally:
         db.close()
+
+@app.get("/frontend/global-intelligence.js")
+def hosted_global_intelligence_javascript():
+    """Serve the radar module explicitly in hosted mode without mounting the repository root."""
+    asset = Path(__file__).resolve().parent / "frontend" / "global-intelligence.js"
+    if not asset.is_file():
+        raise HTTPException(status_code=404, detail="Global Intelligence frontend asset is unavailable")
+    return FileResponse(str(asset), media_type="application/javascript; charset=utf-8")
+
+
+@app.get("/frontend/global-intelligence.css")
+def hosted_global_intelligence_stylesheet():
+    """Serve the radar stylesheet explicitly in hosted mode."""
+    asset = Path(__file__).resolve().parent / "frontend" / "global-intelligence.css"
+    if not asset.is_file():
+        raise HTTPException(status_code=404, detail="Global Intelligence stylesheet is unavailable")
+    return FileResponse(str(asset), media_type="text/css; charset=utf-8")
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
+def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100):
+    """Return source-attributed shared trend signals to authenticated workspace members."""
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    try:
+        # Reuse the established member-gated trend endpoint so the optional
+        # free public-feed fallback is represented consistently in both views.
+        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
+        from hosted_intelligence import build_intelligence_snapshot
+        items = trend_data.get("items") or []
+        rows = [{
+            **item,
+            "country_code": item.get("region"),
+            "velocity_pct": item.get("growth_pct"),
+            "observed_at": item.get("created_at") or (trend_data.get("scan") or {}).get("completed_at"),
+        } for item in items]
+        snapshot = build_intelligence_snapshot(rows, limit=limit)
+        snapshot["scan"] = trend_data.get("scan") or trend_data.get("fallback_scan") or {}
+        snapshot["fallback_scan"] = trend_data.get("fallback_scan") or {}
+        snapshot["fallback_regions"] = trend_data.get("fallback_regions") or []
+        snapshot["global_summary"] = trend_data.get("global_summary") or {}
+        snapshot["market_summary"] = trend_data.get("market_summary") or {}
+        snapshot["cross_market_topics"] = trend_data.get("cross_market_topics") or []
+        snapshot["category_summary"] = trend_data.get("category_summary") or []
+        snapshot["market_timeseries"] = trend_data.get("market_timeseries") or []
+        snapshot["global_timeseries"] = trend_data.get("global_timeseries") or []
+        snapshot["country_coverage"] = trend_data.get("country_coverage") or []
+        snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
+        return snapshot
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
