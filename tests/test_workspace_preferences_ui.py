@@ -38,6 +38,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_four_design_systems_change_visual_tokens_and_content_hierarchy(self):
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn(':root[data-layout][data-theme="' + theme + '"] #view-dashboard.active{display:grid;', self.html)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
             self.assertIn(':root[data-layout][data-theme="' + theme + '"]', self.html)
         self.assertIn(':root[data-layout][data-theme="spotify"] .card{background:linear-gradient', self.html)
         self.assertIn(':root[data-layout][data-theme="pinterest"] #trends{display:block;columns:2', self.html)
