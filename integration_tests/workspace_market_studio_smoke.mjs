@@ -132,10 +132,10 @@ try {
   // The header theme switcher must apply each distinct theme immediately,
   // including its own accent and dashboard information hierarchy.
   const themeOptions = [
-    { layout: "intelligence", theme: "spotify", accent: "rgb(30, 215, 96)" },
-    { layout: "creator", theme: "pinterest", accent: "rgb(230, 0, 35)" },
-    { layout: "global", theme: "runwayml", accent: "rgb(201, 204, 209)" },
-    { layout: "operations", theme: "apple", accent: "rgb(0, 102, 204)" }
+    { layout: "intelligence", theme: "spotify", accent: "#1ed760" },
+    { layout: "creator", theme: "pinterest", accent: "#e60023" },
+    { layout: "global", theme: "runwayml", accent: "#c9ccd1" },
+    { layout: "operations", theme: "apple", accent: "#0066cc" }
   ];
   for (const option of themeOptions) {
     await page.locator("#header-layout").selectOption(option.layout);
