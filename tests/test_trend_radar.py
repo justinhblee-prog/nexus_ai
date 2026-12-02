@@ -261,6 +261,41 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(de_health["item_count"], 0)
         self.assertEqual(de_health["consecutive_failures"], 0)
 
+    def test_successful_empty_scan_removes_prior_rows_for_checked_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous_path = trend_radar.DB_PATH
+            trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
+            try:
+                def first_parse(geo, label, url):
+                    if label == "Google News DE":
+                        return [(geo, "Old DE topic", label, "https://example.test/old-de", None)], None
+                    return [], None
+
+                with patch.object(trend_radar, "_fetch_hn", return_value=(
+                    [("US", "Old HN topic", "Hacker News", "https://news.ycombinator.com/item?id=9", 9)], None
+                )), patch.object(trend_radar, "_parse_rss_safe", side_effect=first_parse):
+                    trend_radar.scan_global_trends("daily")
+
+                with patch.object(trend_radar, "_fetch_hn", return_value=([], None)), \
+                     patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)):
+                    result = trend_radar.scan_global_trends("daily")
+
+                conn = trend_radar.init_radar_db()
+                try:
+                    remaining = conn.execute(
+                        "SELECT topic FROM trend_recommendations WHERE period_type='daily'"
+                    ).fetchall()
+                finally:
+                    conn.close()
+                scan = trend_radar.get_scan_status("daily")
+            finally:
+                trend_radar.DB_PATH = previous_path
+
+        self.assertEqual(result, [])
+        self.assertEqual(remaining, [])
+        self.assertEqual(scan["status"], "success")
+        self.assertEqual(scan["item_count"], 0)
+
     def test_empty_failed_scan_keeps_last_good_data_and_marks_it_stale(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH
