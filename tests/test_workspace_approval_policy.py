@@ -19,6 +19,9 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("private.has_workspace_role(workspace_id, ARRAY['owner','admin'])", self.sql)
         self.assertIn("CHECK (allow_auto_publish = false)", self.sql)
         self.assertIn("CHECK (youtube_privacy_status = 'private')", self.sql)
+        self.assertIn("prevent_self_approval boolean NOT NULL DEFAULT true", self.sql)
+        self.assertIn("prevent_self_approval: bool = True", self.api)
+        self.assertIn("approval-prevent-self", self.ui)
 
     def test_delegation_is_expiring_revocable_and_scoped(self):
         self.assertIn("delegate_user_id uuid NOT NULL,", self.sql)
@@ -46,6 +49,8 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("actor_user_id uuid NOT NULL,", self.sql)
         self.assertIn("decision text NOT NULL CHECK (decision IN ('approved','rejected'))", self.sql)
         self.assertIn("INSERT INTO public.workspace_approval_events", self.sql)
+        self.assertIn("v_job.created_by = auth.uid()", self.sql)
+        self.assertIn("v_approval.requested_by = auth.uid()", self.sql)
         self.assertIn("v_job.workspace_id, p_job_id, auth.uid(), v_status, 'final_review'", self.sql)
         self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/approval-events")', self.api)
         self.assertIn("workspace_approval_events", self.api)
