@@ -53,7 +53,7 @@ The hosted workspace shell mounts this module in Discovery and sends selected tr
 The endpoint is read-only. It does not create content jobs, change approval state, or publish to any platform. Trend selection must use the workspace first-stage approval workflow; Studio receives only a trend that the approval service reports as approved.
 
 
-Workspace appearance preferences expose the four visual theme IDs (`spotify`, `pinterest`, `runwayml`, `apple`). The API maps them onto the legacy database enum values while preserving the selected palette accent, so existing hosted databases do not require a destructive table rebuild.
+Workspace appearance preferences expose the four visual theme IDs (`spotify`, `pinterest`, `runwayml`, `apple`). The workspace UI maps these IDs to the existing `workspace_preferences.theme` enum values before saving and preserves the selected palette accent, so existing hosted databases do not require a schema migration.
 
 
 When `NEXUS_TREND_ON_DEMAND_ENABLED=true`, the endpoint reuses the existing bounded public-feed fallback for markets without fresh shared signals. The response `scope` distinguishes `shared_public_signals`, `on_demand_public_feeds`, and `mixed_shared_and_on_demand_public_feeds`; individual trends retain their own `scope` value. With the flag unset, the endpoint remains a shared-store-only read.
