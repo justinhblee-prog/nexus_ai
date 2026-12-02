@@ -41,6 +41,27 @@ class DailyBenchmarkPlanTests(unittest.TestCase):
             self.assertEqual(main([]), 0)
         execute.assert_not_called()
 
+    def test_execute_requires_explicit_external_tts_acknowledgement(self):
+        from unittest.mock import patch
+        from scripts.benchmark_nexus_daily_batch import main
+        with patch("scripts.benchmark_nexus_daily_batch.run_benchmark") as execute:
+            with self.assertRaises(SystemExit):
+                main(["--execute"])
+        execute.assert_not_called()
+
+    def test_execute_passes_external_tts_acknowledgement(self):
+        from unittest.mock import patch
+        from scripts.benchmark_nexus_daily_batch import main
+        result = {
+            "planned_outputs": 30, "completed_outputs": 30, "failed_outputs": 0,
+            "per_platform_completed": {}, "elapsed_seconds": 1,
+            "outputs_per_hour_observed": 108000, "render_seconds_median": 1,
+            "render_seconds_p95": 1, "publishing_performed": False,
+        }
+        with patch("scripts.benchmark_nexus_daily_batch.run_benchmark", return_value=result) as execute:
+            self.assertEqual(main(["--execute", "--allow-cloud-tts"]), 0)
+        self.assertTrue(execute.call_args.kwargs["cloud_tts_acknowledged"])
+
     def test_artifact_directory_must_be_new_and_never_reuses_existing_run(self):
         with tempfile.TemporaryDirectory() as tmp:
             existing = Path(tmp) / "previous-run"
