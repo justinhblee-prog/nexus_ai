@@ -143,6 +143,39 @@ class ContentBatchTests(unittest.TestCase):
                 self.assertEqual(validate.call_count, 1)
             self.assertEqual(len(reused), 1)
 
+    def test_checkpoint_reuse_rejects_artifacts_outside_output_directory(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            destination = Path(tmp)
+            artifact = Path(outside) / "outside.mp4"
+            artifact.write_bytes(b"verified video artifact")
+            digest = __import__("hashlib").sha256(artifact.read_bytes()).hexdigest()
+            item = {
+                "ok": True, "video_path": str(artifact),
+                "qa": {"metadata": {"sha256": digest}},
+            }
+            with patch.object(batch, "validate_video") as validate:
+                self.assertIsNone(batch._reuse_checkpoint_record(item, set(), destination=destination))
+                validate.assert_not_called()
+
+    def test_checkpoint_reuse_rejects_symlink_escape_from_output_directory(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            destination = Path(tmp)
+            artifact = Path(outside) / "outside.mp4"
+            artifact.write_bytes(b"verified video artifact")
+            link = destination / "linked.mp4"
+            try:
+                link.symlink_to(artifact)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is unavailable on this platform")
+            digest = __import__("hashlib").sha256(artifact.read_bytes()).hexdigest()
+            item = {
+                "ok": True, "video_path": str(link),
+                "qa": {"metadata": {"sha256": digest}},
+            }
+            with patch.object(batch, "validate_video") as validate:
+                self.assertIsNone(batch._reuse_checkpoint_record(item, set(), destination=destination))
+                validate.assert_not_called()
+
     def test_checkpoint_reuse_rejects_missing_or_malformed_fingerprints(self):
         with tempfile.TemporaryDirectory() as tmp:
             artifact = Path(tmp) / "one.mp4"
@@ -193,7 +226,7 @@ class ContentBatchTests(unittest.TestCase):
 
         def render(*args, **kwargs):
             calls["rendered"] += 1
-            path = Path(tempfile.gettempdir()) / f"nexus-resume-test-{calls['rendered']}.mp4"
+            path = Path(kwargs["output_dir"]) / f"nexus-resume-test-{calls['rendered']}.mp4"
             path.write_bytes(b"generated artifact")
             return str(path), kwargs.get("title_override", "test"), kwargs.get("script_override", "")
 
