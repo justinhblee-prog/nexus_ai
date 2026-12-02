@@ -2058,6 +2058,10 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
         }) or []
         production_mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
         trend_context_for_scope = (req.studio_settings or {}).get("trend_context", {})
+        if trend_context_for_scope is None:
+            trend_context_for_scope = {}
+        if not isinstance(trend_context_for_scope, dict):
+            raise HTTPException(status_code=422, detail="Trend context must be an object")
         production_scope = {
             "channel_id": str(req.channel_id),
             "platform_ids": list(req.platform_ids or []),
