@@ -2063,7 +2063,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if not re.fullmatch(r"[0-9a-fA-F-]{36}", approval_id):
                 raise HTTPException(status_code=403, detail="선택한 트렌드는 먼저 1차 승인을 받아야 제작할 수 있습니다.")
             approved_trends = client.select("workspace_trend_approvals", {
-                "select": "approval_id,topic,region,source_name,status",
+                "select": "approval_id,topic,region,category,source_name,status",
                 "workspace_id": f"eq.{workspace_id}",
                 "approval_id": f"eq.{approval_id}",
                 "status": "eq.approved",
