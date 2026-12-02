@@ -40,6 +40,19 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("const studio_settings={voice_profile:", self.html)
         self.assertIn("payload={channel_id,topic,title,script,platform_ids,platform_locales,studio_settings}", self.html)
 
+    def test_voice_preview_control_calls_tenant_scoped_api_and_plays_ephemeral_audio(self):
+        self.assertIn('voice-preview-generate', self.html)
+        self.assertIn('/voice-preview', self.html)
+        self.assertIn('audio_base64', self.html)
+        self.assertIn('player.src=', self.html)
+        self.assertIn('voice_rate:', self.html)
+        self.assertIn('voice_pitch:', self.html)
+
+    def test_country_signal_can_open_creator_studio_with_selected_topic(self):
+        self.assertIn('data-start-trend=', self.html)
+        self.assertIn('b.dataset.startTrend', self.html)
+        self.assertIn("go('studio')", self.html)
+
     def test_voice_caption_and_scene_settings_are_submitted_to_backend(self):
         self.assertIn('id="studio-voice"', self.html)
         self.assertIn('id="studio-voice-rate"', self.html)
