@@ -43,6 +43,24 @@ class ContentBatchTests(unittest.TestCase):
         self.assertEqual(result, 0)
         run.assert_called_once_with(13, 17, output_dir=tmp, resume=False)
 
+    def test_checkpoint_schema_supports_work_item_ids_above_legacy_limits(self):
+        destination = Path("/tmp/nexus-checkpoint-large")
+        checkpoint = {
+            "schema_version": 1,
+            "output_dir": str(destination),
+            "target": {"originals": 101, "platform_variants": 205},
+            "records": [],
+            "masters": [{
+                "id": f"original-{index:06d}",
+                "title": f"Title {index}",
+                "sentences": ["one", "two", "three", "four"],
+            } for index in range(1, 102)],
+            "seen_fingerprints": [],
+        }
+        self.assertTrue(batch._validate_checkpoint_payload(
+            checkpoint, destination, 101, 205
+        ))
+
     def test_checkpoint_schema_rejects_wrong_container_and_malformed_master(self):
         destination = Path("/tmp/nexus-checkpoint-test")
         valid = {
