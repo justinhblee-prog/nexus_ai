@@ -140,3 +140,13 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 - `fresh_signal_count` counts only shared signals whose source status is confirmed successful in the latest scan. On-demand snapshot summaries set it to the count of items fetched successfully for that market. Unknown or failed source health is not considered fresh.
 - The country coverage list is expanded by default. Markets with no successful observation are explicitly shown as not observed; a successful empty scan is distinct from a source failure. Neither state means that a country has no trends.
 - Global time series count persisted observations and observed markets/sources. They are volume measures, not a cross-platform popularity score. Global ranking remains unavailable until comparable native metrics exist.
+
+
+## Discovery provenance handoff into Creator Studio — 2026-12-02
+
+- The Discovery `Studio에서 제작` action transfers the selected topic together with region, source name, HTTPS source URL, native source score/label, source-local rank, and observation timestamp.
+- Studio displays this as a distinct `DISCOVERY SOURCE CONTEXT` brief. The user can explicitly detach the source context without changing the topic or script.
+- On job creation, the optional context is included in `studio_settings.trend_context` and persisted with the job's existing `shorts_job_studio_settings` JSON record. No additional table or migration is required.
+- The API accepts only configured market region codes (plus the explicit `GLOBAL` legacy scope), HTTPS source URLs, numeric source scores, positive integer ranks, and bounded metadata. Unknown fields and invalid URLs/regions fail with 422 before the atomic create RPC.
+- Context is provenance metadata, not a script prompt or popularity score. It is retained with the job for auditability; the renderer continues to consume only voice, scene, and caption settings.
+- Saved topic-queue items restore their stored region/source metadata when opened in Studio. Manual topics without provenance remain untagged.
