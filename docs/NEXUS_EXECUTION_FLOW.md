@@ -168,3 +168,24 @@ PRs #25–#27 did not have an isolated Supabase workflow run in the commit-assoc
 - PREVIEW-001: authenticated live Preview visual acceptance; static Playwright screenshots are not a substitute.
 
 No main write, PR merge/close, force-push, history rewrite, Production deployment, live database mutation, worker activation, provider upload/publication, paid upgrade, or OAuth re-consent was performed during this reconciliation.
+
+
+## 2026-12-02 — Market-to-Studio two-track candidate reconciliation
+
+### Current canonical branch and integrated candidate
+
+- Canonical repository is `justinhblee-prog/nexus_ai`; PR #11 remains the active canonical Draft/Open/Unmerged PR. Its feature branch currently resolves to `4642c34c721e478d47def5f8d03dfeb56183a219`, a docs-only commit. Exact-head UI/runtime 46691477432, Shorts runtime 46691477398, isolated Supabase 46691477445, and Graphify Windows 46691477412 all succeeded; Vercel status succeeded.
+- Frontend PR #29 and backend PR #30 remain Draft/Open/Unmerged. Their latest source heads and exact CI evidence are recorded in the work ledger and build status.
+- Integrated candidate PR #31 remains Draft/Open/Unmerged on `integration/nexus-two-track-product-20261202`: code/test head `0d436814f5c6a1cc2bd2310b3466962219293fae`; docs-only head `55429be0fa0b3ce2a7315a16a6133f98c9bd912a`. All three required integrated workflows succeeded on both heads.
+- PR #31 compares to the current PR #11 feature branch as diverged, 205 ahead / 1 behind, merge base `4ab846f4e46b20a53f873d33359f765c5f8d449e`. It is a tested candidate, not an integrated/merged branch. Preserve both branches; do not merge, rebase, force-push or rewrite.
+- PR #31's Vercel check failed due to HTTP 402 Free-plan daily API deployment quota. The existing integrated Preview is on older HEAD `ff899743ca1aed61db0077b777673d57ac50bf62`; do not claim it previews the latest candidate. No upgrade or quota bypass.
+
+### DAG state and next safe node
+
+1. PR/HEAD/CI collection: completed for PR #11, #29, #30 and #31. The separate legacy `shorts` repository remains ToS-blocked and is not used as the NEXUS source.
+2. Dependency graph: frontend market UI, backend trend observations and Studio settings/voice-preview contracts are independently verified in exact-head CI; PR #31 composes them.
+3. Implementation/verification: country-first market UI, source-scoped trend observation semantics and storyboard pre-render are VERIFIED at code/CI scope. Voice preview is IMPLEMENTED_UNVERIFIED for real Edge TTS provider execution.
+4. Evidence: ledger, build status and handover now distinguish code/CI completion from live-feed, authenticated-user, provider, Windows and deployment acceptance.
+5. Next integration-safe action: review the PR #31 205-ahead/1-behind ancestry and selectively reconcile only non-duplicate changes from the latest approved PR #11 base on a separate Draft candidate. Do not rewrite the existing branches or merge any PR. The integrated Preview remains blocked by the Free quota.
+
+External gates remain HOST-001, WIN-001, YT-001, TT-001, DB-001, SCOPE-001 and PREVIEW-INT-001. Mocked provider tests, isolated RLS tests and CI render fixtures do not satisfy live provider, owner-device or production acceptance.
