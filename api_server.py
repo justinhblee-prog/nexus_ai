@@ -1234,7 +1234,7 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             raise HTTPException(status_code=404, detail="Workspace not found")
         result = read_shared_trends(client, limit=100, period_type=period)
         stored_items = result.get("items") or []
-        fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+        fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         if not fallback_enabled:
             return result
 
