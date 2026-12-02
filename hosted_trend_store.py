@@ -80,12 +80,21 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     # History is independent of the current ranking inventory. A successful
     # scan may legitimately return zero current signals while prior observations
     # remain useful for timelines and must not disappear from the dashboard.
-    observations = client.select("public_trend_signal_observations", {
-        "select": "region,topic,source_name,source_score,source_score_label,source_rank,observed_at",
-        "period_type": f"eq.{period_type}",
-        "order": "observed_at.desc",
-        "limit": "2000",
-    }) or []
+    try:
+        observations = client.select("public_trend_signal_observations", {
+            "select": "region,topic,source_name,source_score,source_score_label,source_rank,observed_at",
+            "period_type": f"eq.{period_type}",
+            "order": "observed_at.desc",
+            "limit": "2000",
+        }) or []
+        observation_store_available = True
+    except Exception as exc:
+        # Keep the dashboard readable during a staged rollout where the
+        # history migration has not yet reached the hosted database.
+        if getattr(exc, "status_code", None) != 404:
+            raise
+        observations = []
+        observation_store_available = False
 
     # Aggregate only persisted observations into a real cross-market time series.
     # This is an observation-volume series, not a synthetic popularity score.
@@ -291,6 +300,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "period_type": period_type,
         "available": bool(scans or all_items),
         "observations_available": bool(observations),
+        "observation_store_available": observation_store_available,
         "global_ranking_available": False,
         "growth_series_available": growth_available,
         "ranking_basis": "source_local_rank",
