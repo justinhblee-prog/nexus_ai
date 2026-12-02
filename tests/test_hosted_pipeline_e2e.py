@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from hosted_upload_worker import process_one_upload
 from hosted_worker import process_one_job
@@ -131,6 +131,13 @@ class PipelineAdmin:
 
 
 class HostedPipelineEndToEndTests(unittest.TestCase):
+    def setUp(self):
+        self.tts_env_patch = patch.dict(os.environ, {"NEXUS_EXTERNAL_TTS_ENABLED": "true"})
+        self.tts_env_patch.start()
+
+    def tearDown(self):
+        self.tts_env_patch.stop()
+
     def test_job_moves_through_render_qa_human_approval_and_private_upload(self):
         admin = PipelineAdmin()
         with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
