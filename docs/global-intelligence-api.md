@@ -63,4 +63,4 @@ Configure these repository Actions secrets before enabling collection:
 
 The worker publishes current source-attributed snapshots and scan health. If the append-only observations table is not deployed yet, it still publishes current signals without inventing historical growth. Historical growth remains unavailable until the observation migration is applied and subsequent scans accumulate.
 
-The scheduled workflow does not execute from a feature branch; it starts after the workflow is merged to the repository's default branch. It also supports manual dispatch once available there.
+The workflow also runs once when the integrated command-center branch receives the merge commit. Its recurring six-hour schedule starts only after the workflow is present on the repository's default branch. Manual dispatch is available once GitHub exposes the workflow from the default branch.
