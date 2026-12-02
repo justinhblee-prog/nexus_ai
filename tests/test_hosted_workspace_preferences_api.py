@@ -63,6 +63,44 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             dashboard_widget_sizes={},
         )
 
+    def test_live_public_trend_fallback_is_enabled_by_default_for_empty_shared_markets(self):
+        client = Mock()
+        client.select.return_value = [{"role": "owner"}]
+        shared = {
+            "items": [],
+            "market_summary": {"KR": {"fresh_signal_count": 0, "signal_count": 0}},
+            "country_coverage": [{"region": "KR"}],
+        }
+        snapshot = {
+            "items": [{"region": "KR", "topic": "Live public signal", "rank_no": 1,
+                       "source_name": "Google Trends KR", "source_url": "https://trends.google.com/"}],
+            "market_summary": {"KR": {"signal_count": 1, "fresh_signal_count": 1,
+                                       "coverage_status": "observed"}},
+            "country_coverage": [{"region": "KR", "signal_count": 1, "coverage_status": "observed"}],
+            "scan": {"status": "success"},
+        }
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("NEXUS_TREND_ON_DEMAND_ENABLED", None)
+            with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+                 patch.object(self.api, "read_shared_trends", return_value=shared), \
+                 patch.object(self.api.trend_radar, "fetch_public_trend_snapshot", return_value=snapshot, create=True) as fetch:
+                result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), "daily")
+        fetch.assert_called_once_with(period_type="daily")
+        self.assertEqual(result["scope"], "on_demand_public_feeds")
+        self.assertEqual(result["items"][0]["topic"], "Live public signal")
+
+    def test_live_public_trend_fallback_can_be_disabled_explicitly(self):
+        client = Mock()
+        client.select.return_value = [{"role": "owner"}]
+        shared = {"items": [], "market_summary": {}, "country_coverage": []}
+        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "false"}), \
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "read_shared_trends", return_value=shared), \
+             patch.object(self.api.trend_radar, "fetch_public_trend_snapshot", create=True) as fetch:
+            result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), "daily")
+        fetch.assert_not_called()
+        self.assertEqual(result, shared)
+
     def test_get_returns_safe_defaults_when_no_saved_row_exists(self):
         client = Mock()
         client.select.side_effect = [[{"role": "owner"}], []]
