@@ -1,3 +1,22 @@
+## Authoritative update — 2026-12-02 — PR #33 exact application/test head verified
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202` → `integration/nexus-parallel-stack-reconcile-20261202`.
+- Exact application/test HEAD: `29299c33652e5f8657c1f735e4ed3dc3b3330a56`. PR remains **Draft / Open / Unmerged**. No main write, merge, force-push or history rewrite.
+- All four exact-head CI workflows completed **SUCCESS**:
+  - NEXUS UI/runtime [46864627166](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46864627166): **914 tests passed, 2 optional skips**; Docker Compose config, compile and browser JS syntax; safe 30-output dry run; Playwright desktop/mobile workspace interactions; real market-country → Discovery → Studio handoff; source provenance, live storyboard, consent-gated voice-preview API and mobile market layout; 40 desktop/mobile screenshot files uploaded as artifact [nexus-workspace-ui-screenshots](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46864627166/artifacts/15594308650); production runtime image and real MP4 render/inspection; Windows encrypted backup and isolated restore.
+  - Shorts runtime [46864627148](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46864627148): **914 tests passed, 2 optional skips**; runtime checks and real MP4 render integration passed.
+  - Graphify Windows [46864627164](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46864627164): code-only graph build/validation passed.
+  - Isolated Supabase [46864627158](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46864627158): full migration replay from an empty local database; PKCE concurrency, two-user workspace RLS, platform-variant RLS, tenant Studio settings and trend history, scheduled-upload claim/cancel/recovery, privileged ACL checks and schema lint passed. The isolated stack was stopped; no live Supabase project was changed.
+- Design requirements are reconciled across `AGENTS.md`, `DESIGN.md` and `docs/NEXUS_SCREEN_BLUEPRINT.md`: Spotify, Pinterest, RunwayML and Apple are materially distinct themes (palette, accents, cards, density, dashboard composition and content emphasis), not menu-position variants. The underlying data, provenance, permissions and review gates remain common.
+- External TTS is now fail-closed: `NEXUS_EXTERNAL_TTS_ENABLED=false` in `.env.example` and Compose defaults; the local renderer requires explicit per-invocation `allow_external_tts=True`; local batch execution requires `--allow-cloud-tts`; hosted render workers and local render queue refuse to claim/start work unless the operator enables the server flag. Studio voice preview additionally requires the user checkbox/request field `external_tts_consent=true` and the server flag. The UI discloses that narration text is sent to Microsoft Edge TTS and may fall back to Google TTS. CI uses stubbed/offline audio; **no external TTS provider was called**.
+- No real 30-output workload was run. The 30-output CI step is planning-only dry run; Windows/Ollama throughput and local MP4 acceptance remain unverified on the owner's device.
+- Live Supabase remains read-only: **27/48 repository migrations applied, 21 pending**. No live migration, data, Auth, ACL or credential changes; workers remain disabled.
+- Vercel Preview remains blocked by the Free daily deployment quota ([Vercel status](https://vercel.com/justinhblee-9540?upgradeToPro=build-rate-limit)); no retry, paid upgrade or Production deployment.
+- Remaining owner-controlled gates: approved live migration window with backup/rollback; live trend ingestion and authenticated two-user RLS E2E; local Windows/Ollama 30-output batch and MP4 inspection; explicitly authorized private YouTube E2E; TikTok app/creator approval and provider E2E; fresh Preview after quota reset.
+- Safety: no live database mutation, worker activation, credential/ACL/Auth change, provider upload/publication, paid upgrade, Production deployment, merge, main write, force-push or history rewrite. Human approval remains mandatory before upload.
+
+---
+
 ## Latest authoritative handover — 2026-12-02 — PR #33 documentation-head CI reconciled
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR #33 remains **Draft / Open / Unmerged**. Current documentation PR HEAD before this note: `1420fb654957de9867f950dcc4dc19583d32b365`; application/test HEAD: `0019b993df1d603967a63ce9adfc132670bef1b7`. These are distinct SHAs; this note is documentation-only.
