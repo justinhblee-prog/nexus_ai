@@ -46,11 +46,13 @@ class TrendRadarSmokeTests(unittest.TestCase):
             ("KR", "Google News KR", "https://example.test/kr"),
             ("US", "Google News US", "https://example.test/us"),
         )
+        parse_calls = []
         try:
             with patch.object(trend_radar, "RSS_FEEDS", feeds), \
-                 patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)), \
-                 patch.object(trend_radar, "_fetch_hn", return_value=([], None)):
+                 patch.object(trend_radar, "_parse_rss_safe", side_effect=lambda *args: (parse_calls.append(args[1]) or ([], None))), \
+                 patch.object(trend_radar, "_fetch_hn", return_value=([], None)) as hn_fetch:
                 result = trend_radar.fetch_public_trend_snapshot("weekly")
+                cached = trend_radar.fetch_public_trend_snapshot("weekly")
         finally:
             trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
 
@@ -58,6 +60,9 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(result["scan"]["successful_sources"], 3)
         self.assertEqual(result["scan"]["failed_sources"], 0)
         self.assertFalse(result["available"])
+        self.assertEqual(cached["scan"], result["scan"])
+        self.assertEqual(parse_calls, ["Google News KR", "Google News US"])
+        hn_fetch.assert_called_once_with()
         self.assertEqual(result["market_summary"]["KR"]["coverage_status"], "scanned_no_signals")
         self.assertEqual(result["market_summary"]["US"]["coverage_status"], "scanned_no_signals")
         self.assertEqual(result["market_summary"]["KR"]["failed_source_count"], 0)
