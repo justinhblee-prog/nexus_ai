@@ -435,6 +435,22 @@ def _validate_workspace_id(workspace_id: str):
     if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}", workspace_id or ""):
         raise HTTPException(status_code=404, detail="Workspace not found")
 
+def _is_safe_https_source_url(value: str) -> bool:
+    candidate = str(value or "").strip()
+    if not candidate or "\\" in candidate or any(char.isspace() for char in candidate):
+        return False
+    try:
+        parsed = urlparse(candidate)
+        parsed.port  # Force invalid-port validation before persisting or rendering.
+    except ValueError:
+        return False
+    return (
+        parsed.scheme.lower() == "https"
+        and bool(parsed.hostname)
+        and parsed.username is None
+        and parsed.password is None
+    )
+
 
 @app.get("/api/hosted/workspaces")
 def hosted_workspaces(request: Request):
@@ -989,8 +1005,8 @@ def hosted_topic_queue_add(
     if not topic:
         raise HTTPException(status_code=422, detail="Topic is required")
     source_url = req.source_url.strip() if req.source_url else None
-    if source_url and not source_url.startswith("https://"):
-        raise HTTPException(status_code=422, detail="Only HTTPS source URLs are accepted")
+    if source_url and not _is_safe_https_source_url(source_url):
+        raise HTTPException(status_code=422, detail="Only absolute HTTPS source URLs without credentials are accepted")
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     try:
@@ -1842,8 +1858,8 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 if len(source_name) > 120:
                     raise HTTPException(status_code=422, detail="Trend source name is too long")
                 source_url = str(trend_context.get("source_url") or "").strip()
-                if source_url and (len(source_url) > 2048 or urlparse(source_url).scheme != "https" or not urlparse(source_url).netloc):
-                    raise HTTPException(status_code=422, detail="Trend source URL must be HTTPS")
+                if source_url and (len(source_url) > 2048 or not _is_safe_https_source_url(source_url)):
+                    raise HTTPException(status_code=422, detail="Trend source URL must be absolute HTTPS without credentials")
                 source_score = trend_context.get("source_score")
                 if source_score is not None and (isinstance(source_score, bool) or not isinstance(source_score, (int, float))):
                     raise HTTPException(status_code=422, detail="Trend source score must be numeric")
