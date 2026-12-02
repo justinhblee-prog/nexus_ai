@@ -244,6 +244,14 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("p.chunks_pending", self.html)
         self.assertIn("p.variants_expected", self.html)
 
+
+    def test_partial_production_request_can_resume_with_same_idempotency_key(self):
+        self.assertIn("let pendingProductionRequest=null", self.html)
+        self.assertIn("const request=pendingProductionRequest||", self.html)
+        self.assertIn("idempotency_key:request.key", self.html)
+        self.assertIn("pendingProductionRequest?'부분 실패 요청 재개'", self.html)
+        self.assertIn("pendingProductionRequest.workspaceId!==active.workspace_id", self.html)
+
     def test_legacy_manual_appearance_overrides_are_hidden(self):
         self.assertIn(".appearance-customization{display:none!important}", self.html)
         self.assertIn("디자인 레이아웃 · 4가지 테마", self.html)
