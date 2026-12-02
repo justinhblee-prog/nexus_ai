@@ -129,3 +129,5 @@ All backend tasks must coordinate changes to `api_server.py` through this contra
 
 - Market summaries expose `fresh_signal_count`, counting only signals whose source is explicitly marked successful in the latest scan. Unknown source health is not silently treated as fresh.
 - The authenticated fallback decision uses this field (with legacy `signal_count - stale_signal_count` compatibility for older response fixtures). A market with records outside the visible page is still recognized as fresh when its market summary reports successful observations.
+
+- On-demand snapshots also expose `fresh_signal_count`; because each included item comes from a successfully fetched public source, the count equals that market's snapshot `signal_count`. The field is therefore consistent between shared and fallback market summaries.
