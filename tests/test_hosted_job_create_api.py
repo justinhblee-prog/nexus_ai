@@ -219,6 +219,45 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(result["market_summary"]["KR"]["signal_count"], 1)
         radar.fetch_public_trend_snapshot.assert_called_once_with(period_type="daily")
 
+    def test_trend_fallback_preserves_successful_empty_market_coverage(self):
+        client = Mock()
+        snapshot = {
+            "items": [],
+            "market_summary": {
+                "KR": {
+                    "signal_count": 0, "source_count": 0,
+                    "successful_source_count": 2, "failed_source_count": 0,
+                    "coverage_status": "scanned_no_signals",
+                },
+                "US": {
+                    "signal_count": 0, "source_count": 0,
+                    "successful_source_count": 0, "failed_source_count": 2,
+                    "coverage_status": "source_failed",
+                },
+            },
+            "scan": {"status": "partial", "successful_sources": 2, "failed_sources": 2},
+        }
+        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}), \
+             patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "trend_radar", create=True) as radar, \
+             patch.object(self.api, "read_shared_trends", return_value={
+                 "items": [],
+                 "market_summary": {
+                     "KR": {"signal_count": 0, "stale_signal_count": 0, "fresh_signal_count": 0},
+                     "US": {"signal_count": 0, "stale_signal_count": 0, "fresh_signal_count": 0},
+                 },
+                 "scan": {"status": "success"},
+                 "scope": "shared_public_signals",
+             }):
+            radar.fetch_public_trend_snapshot.return_value = snapshot
+            result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), period="daily")
+
+        self.assertEqual(result["items"], [])
+        self.assertEqual(result["market_summary"]["KR"]["coverage_status"], "scanned_no_signals")
+        self.assertEqual(result["market_summary"]["US"]["coverage_status"], "source_failed")
+        self.assertEqual(result["fallback_scanned_regions"], ["KR", "US"])
+        self.assertEqual(result["fallback_scan"]["status"], "partial")
+
     def test_trend_fallback_uses_full_market_summary_not_visible_page(self):
         client = Mock()
         snapshot = {
