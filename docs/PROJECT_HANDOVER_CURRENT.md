@@ -12,6 +12,9 @@
 - Security findings: leaked-password protection disabled; two SECURITY DEFINER functions are executable by authenticated users but not anon. Read-only ACL query confirmed `anon=false`, `authenticated=true`; source review confirmed empty search_path and caller-specific `auth.uid()` checks. No ACL/Auth setting change was made.
 - Trend worker remains disabled by default. Code/CI success does not establish live ingestion or persistence.
 
+### Prepared operational runbook
+- [Production migration rollout runbook](OPERATIONS_MIGRATION_ROLLOUT.md): exact 21-migration inventory, phased rollout, preflight, acceptance checks, stop conditions, and rollback gates. Prepared only; no production migration is approved or executed.
+
 ### Remaining acceptance gates
 - Owner-approved live migration window plus backup/rollback plan; no automatic migration application.
 - Live trend ingestion configuration/activation after schema approval.
