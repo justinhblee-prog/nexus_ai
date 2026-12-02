@@ -24,8 +24,8 @@ const trend = {
 window.NexusGlobalIntelligence.render(root, { as_of: "2026-12-03", regions: [], trends: [trend] }, () => {}, [
   { topic: trend.topic, region: "KR", category: "", source_name: "Google Trends", source_url: "", status: "pending" },
 ]);
-assert.match(root.innerHTML, /1차 승인 대기/);
-assert.match(root.innerHTML, /disabled/);
+assert.match(root.innerHTML, /<button type="button" data-select="0"[^>]*disabled[^>]*>1차 승인 대기<\/button>/);
+assert.match(root.innerHTML, /<select data-filter="category" disabled>/);
 assert.match(root.innerHTML, /카테고리 데이터 미수집/);
 assert.match(root.innerHTML, /출처 정상/);
 assert.match(root.innerHTML, /출처 내 순위 2/);
@@ -35,7 +35,9 @@ window.NexusGlobalIntelligence.render(root, { as_of: "2026-12-03", regions: [], 
   { topic: trend.topic, region: "KR", category: "", source_name: "Google Trends", source_url: "", status: "approved" },
 ]);
 assert.match(root.innerHTML, /Studio에서 제작/);
-assert.doesNotMatch(root.innerHTML, /Studio에서 제작[^<]*<\/button>/);
+const approvedButton = root.innerHTML.match(/<button type="button" data-select="0"[^>]*>Studio에서 제작<\/button>/);
+assert.ok(approvedButton);
+assert.doesNotMatch(approvedButton[0], /disabled/);
 
 window.NexusGlobalIntelligence.render(root, { as_of: "2026-12-03", regions: [], trends: [trend] }, () => {}, []);
 assert.match(root.innerHTML, /1차 승인 요청/);
