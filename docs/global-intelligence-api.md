@@ -2,9 +2,9 @@
 
 ## Read endpoint
 
-`GET /api/hosted/workspaces/{workspace_id}/intelligence?limit=100`
+`GET /api/hosted/workspaces/{workspace_id}/intelligence?limit=100` (maximum 100 rows)
 
-The endpoint must authenticate the hosted session and verify workspace membership before reading any trend data. It returns the source-backed snapshot shape:
+The endpoint authenticates the hosted session and verifies workspace membership before reading the shared public trend store. It returns provider-local source ranks and measured fields; a missing measurement stays null:
 
 ```json
 {
@@ -18,8 +18,11 @@ The endpoint must authenticate the hosted session and verify workspace membershi
     "language": "",
     "source": "Provider name",
     "source_url": "https://example.com/trend",
-    "reach_estimate": 1200,
-    "velocity_pct": 14.2,
+    "reach_estimate": null,
+    "source_score": 78,
+    "source_score_label": "Provider index",
+    "source_rank": 2,
+    "velocity_pct": null,
     "observed_at": "2026-12-03T00:00:00Z"
   }]
 }
@@ -39,8 +42,9 @@ Load `frontend/global-intelligence.css` and `frontend/global-intelligence.js`, t
 NexusGlobalIntelligence.mount({
   root: document.querySelector("#global-intelligence-root"),
   workspaceId: activeWorkspaceId,
-  accessToken: session.access_token
+  accessToken: session.access_token,
+  onSelect: requestFirstStageTrendApproval
 });
 ```
 
-The API route integration and workspace shell mounting are intentionally separate from this UI module so that the existing hosted authentication and workspace authorization middleware remain the enforcement boundary.
+The hosted workspace shell mounts this module in Discovery and sends selected trends to the existing first-stage trend-approval request endpoint. A selection never starts production directly; the workspace approval policy and human review remain authoritative.
