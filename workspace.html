@@ -424,7 +424,7 @@ body{ text-rendering:optimizeLegibility; }
  :root[data-layout] .global-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* Keep all workspace content hierarchy identical; only the navigation dock changes. */
+/* Shared grid defaults; each product theme below overrides dashboard hierarchy and content emphasis. */
 :root[data-layout] .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 :root[data-layout] .two{grid-template-columns:repeat(2,minmax(0,1fr))}
 :root[data-layout] .three{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -533,6 +533,54 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-layout][data-theme="apple"] .global-analysis-grid{grid-row:4;grid-template-columns:repeat(2,minmax(0,1fr))}
 :root[data-layout][data-theme="apple"] #dashboard-main{grid-row:5;grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr)}
 
+
+/* Theme-specific dashboard content and information architecture. */
+.theme-dashboard-context{grid-column:1/-1;min-width:0;padding:17px 20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.theme-dashboard-context>div{display:none;min-width:0}
+.theme-dashboard-context strong,.theme-dashboard-context span,.theme-dashboard-context small{display:block}
+.theme-dashboard-context strong{font-size:11px;letter-spacing:.12em;font-weight:800;color:var(--accent)}
+.theme-dashboard-context span{margin-top:7px;font-size:14px;color:var(--text);font-weight:650}
+.theme-dashboard-context small{margin-top:5px;color:var(--muted);font-size:9px;letter-spacing:.1em}
+:root[data-theme="spotify"] .theme-dashboard-context [data-theme-copy="spotify"],:root[data-theme="pinterest"] .theme-dashboard-context [data-theme-copy="pinterest"],:root[data-theme="runwayml"] .theme-dashboard-context [data-theme-copy="runwayml"],:root[data-theme="apple"] .theme-dashboard-context [data-theme-copy="apple"]{display:block}
+:root[data-theme="spotify"] .theme-dashboard-context{border-left:4px solid #1ed760;background:linear-gradient(100deg,#1d3526,#181818 72%)}
+:root[data-theme="pinterest"] .theme-dashboard-context{border-radius:22px;background:linear-gradient(110deg,#fff0f2,#faf9f6);border-color:#f5d9dd}
+:root[data-theme="pinterest"] #market-hot-signals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+:root[data-theme="pinterest"] #market-hot-signals .item{display:block;min-width:0;border-radius:16px;background:#fff;border:1px solid #f0e9e7;padding:14px}
+:root[data-theme="pinterest"] .market-countries{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+:root[data-theme="runwayml"] .theme-dashboard-context{background:linear-gradient(100deg,#151515,#080808);border-left:3px solid #c9ccd1}
+:root[data-theme="runwayml"] #market-hot-signals .item{border-radius:5px;background:#090909;border-color:#292929}
+:root[data-theme="runwayml"] .global-analysis-grid .card{border-top:1px solid #555}
+:root[data-theme="apple"] .theme-dashboard-context{background:linear-gradient(100deg,#fff,#f5f5f7);border-color:#e5e5ea;box-shadow:0 2px 12px #00000006}
+:root[data-theme="apple"] .theme-dashboard-context span{font-size:16px;font-weight:600;letter-spacing:-.02em}
+:root[data-theme="spotify"] #view-dashboard>.theme-dashboard-context{grid-row:2}
+:root[data-theme="spotify"] #view-dashboard>.market-hero{grid-row:3}
+:root[data-theme="spotify"] #view-dashboard>#metrics{grid-row:4}
+:root[data-theme="spotify"] #view-dashboard>#dashboard-main{grid-row:5}
+:root[data-theme="spotify"] #view-dashboard>.global-analysis-grid{grid-row:6}
+:root[data-theme="spotify"] #view-dashboard>.two.section:not(#dashboard-main){grid-row:7}
+:root[data-theme="spotify"] #view-dashboard>.three.section{grid-row:8}
+:root[data-theme="pinterest"] #view-dashboard>.theme-dashboard-context{grid-row:2}
+:root[data-theme="pinterest"] #view-dashboard>#metrics{grid-row:3;grid-template-columns:repeat(2,minmax(0,1fr))}
+:root[data-theme="pinterest"] #view-dashboard>.market-hero{grid-row:4}
+:root[data-theme="pinterest"] #view-dashboard>.global-analysis-grid{grid-row:5}
+:root[data-theme="pinterest"] #view-dashboard>#dashboard-main{grid-row:6}
+:root[data-theme="pinterest"] #view-dashboard>.two.section:not(#dashboard-main){grid-row:7}
+:root[data-theme="pinterest"] #view-dashboard>.three.section{grid-row:8}
+:root[data-theme="runwayml"] #view-dashboard>.theme-dashboard-context{grid-row:2}
+:root[data-theme="runwayml"] #view-dashboard>#metrics{grid-row:3}
+:root[data-theme="runwayml"] #view-dashboard>.global-analysis-grid{grid-row:4}
+:root[data-theme="runwayml"] #view-dashboard>.market-hero{grid-row:5}
+:root[data-theme="runwayml"] #view-dashboard>#dashboard-main{grid-row:6}
+:root[data-theme="runwayml"] #view-dashboard>.two.section:not(#dashboard-main){grid-row:7}
+:root[data-theme="runwayml"] #view-dashboard>.three.section{grid-row:8}
+:root[data-theme="apple"] #view-dashboard>.theme-dashboard-context{grid-row:2}
+:root[data-theme="apple"] #view-dashboard>#metrics{grid-row:3;grid-template-columns:repeat(2,minmax(0,1fr))}
+:root[data-theme="apple"] #view-dashboard>.market-hero{grid-row:4}
+:root[data-theme="apple"] #view-dashboard>.global-analysis-grid{grid-row:5}
+:root[data-theme="apple"] #view-dashboard>#dashboard-main{grid-row:6}
+:root[data-theme="apple"] #view-dashboard>.two.section:not(#dashboard-main){grid-row:7}
+:root[data-theme="apple"] #view-dashboard>.three.section{grid-row:8}
+@media(max-width:680px){.theme-dashboard-context{padding:14px;align-items:flex-start}.theme-dashboard-context span{font-size:13px}:root[data-theme="pinterest"] #market-hot-signals{grid-template-columns:1fr}}
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
@@ -577,7 +625,13 @@ try{
  const cacheWorkspaceSettings=()=>{try{localStorage.setItem(workspaceSettingsCacheKey(),JSON.stringify(settings))}catch(_){}};
  const menus=[['dashboard','▦','Global Intelligence'],['discovery','⌁','Country & Trend Discovery'],['studio','✦','AI Content Studio'],['review','✓','Review & Approval Center'],['publishing','⇧','Publishing & Accounts'],['analytics','◫','Performance & Revenue'],['operations','⚙','Operations & Automation'],['settings','☷','Workspace Settings']];
  root.innerHTML=`<div class="app"><aside class="sidebar"><div class="brand">NEXUS STUDIO PRO<small>CREATOR INTELLIGENCE</small></div><nav class="nav" aria-label="주 메뉴">${menus.map((m,i)=>'<button data-view="'+m[0]+'" class="'+(i===0?'active':'')+'"><span class="nav-icon">'+m[1]+'</span>'+m[2]+'</button>').join('')}</nav><div class="sidefoot">HUMAN-IN-THE-LOOP<br>최종 승인 후 게시 · 비공개 기본값<br><span id="layout-label"></span></div></aside><main class="main"><header class="top"><div><div class="eyebrow">NEXUS / CREATOR INTELLIGENCE</div><h1 id="heading">Dashboard</h1><div class="subline" id="workspace-name"></div></div><div class="user-actions"><span class="user">${esc(session.user.email||'인증 사용자')}</span><select id="header-layout" aria-label="빠른 레이아웃 전환" title="빠른 레이아웃 전환"><option value="intelligence">A · Spotify</option><option value="creator">B · Pinterest</option><option value="global">C · RunwayML</option><option value="operations">D · Apple</option></select><button class="btn" id="settings-shortcut">화면 설정</button><button class="btn" id="logout">로그아웃</button></div></header><div class="notice" id="notice" role="status"></div>
-<section class="view active" id="view-dashboard"><div class="view-head"><div><h2>Global Intelligence</h2><p>전 세계 시장의 트렌드 흐름과 국가별 차이를 분석하고, 검증된 기회를 선택해 AI Content Studio로 연결합니다.</p></div><div class="toolbar"><select id="workspace-choice" aria-label="워크스페이스 선택"></select><button class="btn" id="sample-toggle">샘플 데이터 미리보기</button><button class="btn" id="refresh">새로고침</button></div></div><div class="market-hero"><article class="card"><div class="view-head"><div><h2>Global Trend Intelligence</h2><p>국가별 Google Trends·News·Hacker News 신호 · 관측 이력이 없으면 성장률을 만들지 않습니다.</p></div><span class="pill" id="market-freshness">데이터 확인 중</span></div><div class="market-countries" id="market-countries"></div><div class="notice" id="market-operational-status" role="status"></div></article><article class="card"><h3>Hot Signals · 출처별 순위 신호 (국가 간 종합 순위 아님)</h3><div class="market-feed" id="market-hot-signals"><div class="empty">실제 트렌드 데이터를 불러오는 중입니다.</div></div></article></div><div class="global-analysis-grid"><article class="card"><h3>Global Market Coverage · 글로벌 빅데이터 관측 범위</h3><div class="global-kpis" id="global-market-kpis"><div class="global-kpi"><b>—</b><small>관측 시장</small></div></div><p class="muted" id="global-coverage-note">실제 수집 결과를 확인 중입니다.</p><details class="coverage-details" open><summary>국가·시장별 수집 상태 전체 보기</summary><div class="coverage-list" id="country-coverage-list"></div></details></article><article class="card"><h3>Cross-market Signals · 국가 간 공통 트렌드</h3><p class="muted">동일 주제가 여러 시장에서 함께 관측된 경우만 표시합니다. 국가별 원천 순위를 임의로 합산하지 않습니다.</p><div class="list" id="cross-market-topics"><div class="empty">분석 데이터를 불러오는 중입니다.</div></div></article><article class="card"><h3>Category Intelligence · 콘텐츠 카테고리 관심도</h3><p class="muted">실제 수집된 트렌드를 NEXUS 콘텐츠 카테고리로 묶어 시장 수·출처 수와 함께 보여줍니다.</p><div class="list" id="category-breakdown"><div class="empty">카테고리 분석을 불러오는 중입니다.</div></div></article><article class="card"><h3>Global Trend Timeline · 글로벌 관측 추이</h3><p class="muted">저장된 관측 이력의 일별 신호량과 시장 수입니다. 인기도 점수로 환산하지 않습니다.</p><div class="bar-list" id="global-trend-timeline"></div></article><article class="card"><h3>Country Comparison · 국가별 비교</h3><p class="muted">각 시장의 실제 관측 신호·출처·성장 비교 가능 건수를 나란히 비교합니다.</p><div class="list" id="country-market-comparison"></div></article></div><div class="grid" id="metrics"></div>
+<section class="view active" id="view-dashboard"><div class="view-head"><div><h2>Global Intelligence</h2><p>전 세계 시장의 트렌드 흐름과 국가별 차이를 분석하고, 검증된 기회를 선택해 AI Content Studio로 연결합니다.</p></div><div class="toolbar"><select id="workspace-choice" aria-label="워크스페이스 선택"></select><button class="btn" id="sample-toggle">샘플 데이터 미리보기</button><button class="btn" id="refresh">새로고침</button></div></div><div class="theme-dashboard-context" aria-live="polite">
+ <div data-theme-copy="spotify"><strong>NOW PLAYING · TREND SIGNALS</strong><span>지금 반응이 커지는 국가별 신호를 확인하고, 제작 큐에 바로 연결합니다.</span><small>FOCUS · HOT SIGNALS / PRODUCTION QUEUE</small></div>
+ <div data-theme-copy="pinterest"><strong>DISCOVER · GLOBAL INTEREST BOARD</strong><span>국가별 관심사를 핀 보드처럼 탐색하고, 여러 시장에서 겹치는 주제를 발견합니다.</span><small>FOCUS · COUNTRY DISCOVERY / CROSS-MARKET TOPICS</small></div>
+ <div data-theme-copy="runwayml"><strong>INTELLIGENCE CANVAS · SOURCE DATA</strong><span>원천 출처 순위와 관측 이력, 시장 커버리지를 한 화면에서 정밀하게 비교합니다.</span><small>FOCUS · MARKET COVERAGE / SIGNAL HISTORY</small></div>
+ <div data-theme-copy="apple"><strong>GLOBAL MARKET OVERVIEW</strong><span>검증된 시장 현황과 제작 상태를 간결하게 확인하고 다음 결정을 내립니다.</span><small>FOCUS · MARKET SUMMARY / DECISION SUPPORT</small></div>
+</div>
+<div class="market-hero"><article class="card"><div class="view-head"><div><h2>Global Trend Intelligence</h2><p>국가별 Google Trends·News·Hacker News 신호 · 관측 이력이 없으면 성장률을 만들지 않습니다.</p></div><span class="pill" id="market-freshness">데이터 확인 중</span></div><div class="market-countries" id="market-countries"></div><div class="notice" id="market-operational-status" role="status"></div></article><article class="card"><h3>Hot Signals · 출처별 순위 신호 (국가 간 종합 순위 아님)</h3><div class="market-feed" id="market-hot-signals"><div class="empty">실제 트렌드 데이터를 불러오는 중입니다.</div></div></article></div><div class="global-analysis-grid"><article class="card"><h3>Global Market Coverage · 글로벌 빅데이터 관측 범위</h3><div class="global-kpis" id="global-market-kpis"><div class="global-kpi"><b>—</b><small>관측 시장</small></div></div><p class="muted" id="global-coverage-note">실제 수집 결과를 확인 중입니다.</p><details class="coverage-details" open><summary>국가·시장별 수집 상태 전체 보기</summary><div class="coverage-list" id="country-coverage-list"></div></details></article><article class="card"><h3>Cross-market Signals · 국가 간 공통 트렌드</h3><p class="muted">동일 주제가 여러 시장에서 함께 관측된 경우만 표시합니다. 국가별 원천 순위를 임의로 합산하지 않습니다.</p><div class="list" id="cross-market-topics"><div class="empty">분석 데이터를 불러오는 중입니다.</div></div></article><article class="card"><h3>Category Intelligence · 콘텐츠 카테고리 관심도</h3><p class="muted">실제 수집된 트렌드를 NEXUS 콘텐츠 카테고리로 묶어 시장 수·출처 수와 함께 보여줍니다.</p><div class="list" id="category-breakdown"><div class="empty">카테고리 분석을 불러오는 중입니다.</div></div></article><article class="card"><h3>Global Trend Timeline · 글로벌 관측 추이</h3><p class="muted">저장된 관측 이력의 일별 신호량과 시장 수입니다. 인기도 점수로 환산하지 않습니다.</p><div class="bar-list" id="global-trend-timeline"></div></article><article class="card"><h3>Country Comparison · 국가별 비교</h3><p class="muted">각 시장의 실제 관측 신호·출처·성장 비교 가능 건수를 나란히 비교합니다.</p><div class="list" id="country-market-comparison"></div></article></div><div class="grid" id="metrics"></div>
 <div class="two section" id="dashboard-main"><article class="card"><h3>Production Queue · 최근 제작 작업</h3><div class="list" id="recent-jobs"></div></article><article class="card"><h3>채널 현황</h3><div id="channel-summary"></div><div class="section"><h3>워크스페이스</h3><div id="workspace-info"></div></div></article></div><div class="two section"><article class="card"><h3>Channel Performance · 최근 28일</h3><div id="dashboard-analytics" class="list"></div></article><article class="card"><h3>Content Mix · 채널별 제작량</h3><div id="content-mix" class="bar-list"></div></article></div><div class="three section"><article class="card"><h3>실시간 제작 상태</h3><div id="ops-summary"></div></article><article class="card"><h3>빠른 작업</h3><div class="list"><button class="btn" data-goto="discovery">트렌드 탐색</button><button class="btn" data-goto="studio">새 Shorts 제작</button><button class="btn" data-goto="review">승인 대기 확인</button></div></article></div></section>
 <section class="view" id="view-discovery"><div class="view-head"><div><h2>Country & Trend Discovery</h2><p>설정된 전체 국가·시장의 Google Trends·News 신호를 탐색하고, 국가별 차이와 공통 트렌드를 비교한 뒤 선택한 주제를 Studio로 전달합니다.</p></div><button class="btn" id="refresh-trends">트렌드 새로고침</button></div><div class="market-filter"><select id="trend-region-filter" aria-label="국가 필터"><option value="ALL">전체 국가</option><option value="KR">대한민국</option><option value="US">미국</option><option value="JP">일본</option><option value="GB">영국</option></select><input id="trend-search" placeholder="트렌드 키워드 검색" aria-label="트렌드 검색"><select id="trend-source-filter" aria-label="데이터 소스"><option value="ALL">전체 데이터 소스</option></select><select id="trend-period-filter" aria-label="기간"><option value="daily">일간 수집</option><option value="weekly">주간 수집</option></select></div><p class="muted">기간은 저장된 수집 주기입니다. 실시간 공개 피드 대체 경로는 현재 시점 스냅샷만 제공하며, 비교 가능한 과거 관측이 쌓이기 전에는 성장률을 표시하지 않습니다.</p><div class="two"><article class="card"><h3>Trend Radar · 공개 트렌드</h3><div class="muted" id="trend-scan-status">공개 트렌드 소스 상태 확인 대기</div><div class="list" id="trends"></div></article><article class="card"><h3>내 제작 주제 큐</h3><form class="form" id="topic-form"><input id="saved-topic" placeholder="보관할 콘텐츠 주제" maxlength="300"><button class="btn primary">주제 저장</button></form><div class="list" id="topic-list"></div></article></div></section>
 <section class="view" id="view-studio"><div class="view-head"><div><h2>AI Content Studio</h2><p>선택한 트렌드를 대본으로 발전시키고 제작 파이프라인에 전달합니다.</p></div></div><div class="card section" id="production-planner">
