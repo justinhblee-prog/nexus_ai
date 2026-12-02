@@ -223,6 +223,17 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("dashboard_widgets", self.api)
         self.assertIn("dashboard_widgets jsonb", (ROOT / "supabase/migrations/20261202093000_nexus_dashboard_widget_preferences.sql").read_text(encoding="utf-8"))
 
+
+    def test_dashboard_widget_order_is_user_editable_and_theme_scoped(self):
+        self.assertIn("function moveDashboardWidget(widgetId,direction)", self.html)
+        self.assertIn("data-widget-move=", self.html)
+        self.assertIn("data-direction=", self.html)
+        self.assertIn("parent.appendChild(node)", self.html)
+        self.assertIn("settings.dashboard_widgets={...settings.dashboard_widgets,[settings.theme]:current}", self.html)
+        self.assertIn("위로", self.html)
+        self.assertIn("아래로", self.html)
+        self.assertIn(".widget-order-controls", self.html)
+
     def test_legacy_manual_appearance_overrides_are_hidden(self):
         self.assertIn(".appearance-customization{display:none!important}", self.html)
         self.assertIn("디자인 레이아웃 · 4가지 테마", self.html)
