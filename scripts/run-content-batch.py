@@ -604,7 +604,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
         "resumed_from_checkpoint": bool(resume),
         "checkpoint_path": str(checkpoint_path),
         "quality_summary": quality_summary,
-        "target": {"originals": original_count, "platform_variants": variant_count, "total": 30},
+        "target": {"originals": original_count, "platform_variants": variant_count, "total": original_count + variant_count},
         "completed_records": len(records),
         "successful_outputs": successful,
         "failed_outputs": failed,
@@ -633,7 +633,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
     report["report_path"] = str(report_path)
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=True, indent=2))
-    return 0 if successful == 30 and failed == 0 else 1
+    return 0 if successful == original_count + variant_count and failed == 0 else 1
 
 
 def main():
@@ -649,6 +649,8 @@ def main():
     parser.add_argument("--resume", action="store_true",
                         help="resume an interrupted batch from its validated checkpoint")
     args = parser.parse_args()
+    if args.originals != 13 or args.variants != 17:
+        parser.error("the production acceptance workload is fixed at --originals 13 --variants 17")
     if not args.execute:
         print(json.dumps({
             "mode": "dry-run", "originals": args.originals,
