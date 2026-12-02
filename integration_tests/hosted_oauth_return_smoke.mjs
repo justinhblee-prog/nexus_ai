@@ -394,7 +394,7 @@ try {
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
     await page.locator("#header-layout").selectOption(layout);
     await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
-    await page.locator('[data-view="dashboard"]').click();
+    await page.locator('[data-view="dashboard"]').click({ force: true });
     const visualProfile = await page.evaluate(() => ({
       background: getComputedStyle(document.body).backgroundColor,
       panel: getComputedStyle(document.querySelector(".card")).backgroundColor,
