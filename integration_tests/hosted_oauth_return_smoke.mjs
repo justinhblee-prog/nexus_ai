@@ -377,6 +377,10 @@ try {
     if (!(await page.locator("#view-" + view).evaluate(node => node.classList.contains("active")))) {
       throw new Error("NEXUS workspace navigation failed: " + view);
     }
+    const dashboardVisible = await page.locator("#view-dashboard").isVisible();
+    if (dashboardVisible !== (view === "dashboard")) {
+      throw new Error("Theme-specific dashboard composition leaked into an inactive view: " + view);
+    }
     await page.evaluate(() => window.getSelection()?.removeAllRanges());
     await page.screenshot({ path: "artifacts/nexus-" + view + "-desktop.png", fullPage: true });
     if (view === "operations") {
