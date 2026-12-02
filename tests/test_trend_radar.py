@@ -26,7 +26,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
             trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
         self.assertEqual(result["scope"], "on_demand_public_feeds")
         self.assertEqual(result["scan"]["status"], "success")
-        self.assertEqual(result["scan"]["successful_sources"], 10)
+        self.assertEqual(result["scan"]["successful_sources"], len(trend_radar.RSS_FEEDS) + 1)
         self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
         self.assertEqual(result["market_summary"]["US"]["source_count"], 2)
         hn_item = next(item for item in result["items"] if item["source_name"] == "Hacker News")
