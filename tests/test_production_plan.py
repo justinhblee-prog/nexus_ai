@@ -15,6 +15,14 @@ class DailyProductionPlanTests(unittest.TestCase):
         self.assertEqual(plan["execution_status"], "plan_only")
         self.assertEqual(plan["publishing_status"], "requires_human_approval")
 
+    def test_small_targets_are_supported_when_platform_minimum_is_configured(self):
+        plan = build_daily_production_plan(["youtube", "tiktok"], total_target=2, minimum_per_site=1)
+        self.assertEqual(plan["configured_target"], 2)
+        self.assertEqual(plan["daily_target"], 2)
+        self.assertEqual(plan["original_content_count"], 1)
+        self.assertEqual(plan["adapted_variant_count"], 1)
+        self.assertEqual(plan["site_targets"], {"youtube": 1, "tiktok": 1})
+
     def test_target_expands_when_site_minimum_requires_more_than_thirty(self):
         plan = build_daily_production_plan([f"site-{n}" for n in range(1, 8)])
         self.assertEqual(plan["daily_target"], 35)
