@@ -40,6 +40,32 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(cached["items"], result["items"])
         self.assertEqual(len(calls), len(trend_radar.RSS_FEEDS))
 
+    def test_successful_empty_on_demand_feeds_are_not_reported_as_source_failures(self):
+        trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        feeds = (
+            ("KR", "Google News KR", "https://example.test/kr"),
+            ("US", "Google News US", "https://example.test/us"),
+        )
+        try:
+            with patch.object(trend_radar, "RSS_FEEDS", feeds), \
+                 patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)), \
+                 patch.object(trend_radar, "_fetch_hn", return_value=([], None)):
+                result = trend_radar.fetch_public_trend_snapshot("weekly")
+        finally:
+            trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+
+        self.assertEqual(result["scan"]["status"], "success")
+        self.assertEqual(result["scan"]["successful_sources"], 3)
+        self.assertEqual(result["scan"]["failed_sources"], 0)
+        self.assertFalse(result["available"])
+        self.assertEqual(result["market_summary"]["KR"]["coverage_status"], "scanned_no_signals")
+        self.assertEqual(result["market_summary"]["US"]["coverage_status"], "scanned_no_signals")
+        self.assertEqual(result["market_summary"]["KR"]["failed_source_count"], 0)
+        self.assertTrue(all(
+            source["status"] == "success"
+            for source in result["scan"]["source_summary"].values()
+        ))
+
     def test_failed_on_demand_snapshot_is_not_cached(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
         try:
