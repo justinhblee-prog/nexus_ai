@@ -19,7 +19,10 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
                 "Google Trends DE": {"region": "DE", "status": "success", "item_count": 0},
             },
         }],
-        [],
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 120, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00"},
+            {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 90, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00"},
+        ],
     ]
 
     result = read_shared_trends(client, limit=30)
@@ -42,3 +45,8 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert result["category_summary"][0]["category"] == "Future Leak"
     assert result["category_summary"][0]["signal_count"] == 2
     assert result["category_summary"][0]["market_count"] == 2
+    assert result["global_timeseries"][0]["observation_count"] == 2
+    assert result["global_timeseries"][0]["market_count"] == 2
+    assert len(result["market_timeseries"]) == 2
+    assert {point["region"] for point in result["market_timeseries"]} == {"KR", "US"}
+    assert len(result["market_comparison"]) == len(REGIONS)
