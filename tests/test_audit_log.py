@@ -54,7 +54,8 @@ class AuditLogTests(unittest.TestCase):
             INSERT INTO source_health VALUES ('Google News KR', 'KR', '2026-11-26T12:00:00',
                 '2026-11-26T12:00:00', 'success', 8, 0, NULL);
             INSERT INTO source_health VALUES ('BBC News', 'GB', '2026-11-26T12:00:00',
-                NULL, 'failed', 0, 2, 'timeout');
+                NULL, 'failed', 0, 2,
+                'request failed Authorization: Bearer source-health-secret and access_token=url-secret');
             CREATE TABLE radar_scans (
                 id INTEGER PRIMARY KEY, period_type TEXT, started_at TEXT, completed_at TEXT,
                 status TEXT, item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER
@@ -74,13 +75,100 @@ class AuditLogTests(unittest.TestCase):
         self.assertEqual(metrics["latest_event"]["event_type"], "scheduler.completed")
         self.assertEqual(metrics["source_health_summary"], {"success": 1, "failed": 1})
         self.assertEqual(len(metrics["sources"]), 2)
+        failed_source = next(item for item in metrics["sources"] if item["source_name"] == "BBC News")
+        self.assertNotIn("source-health-secret", failed_source["last_error"])
+        self.assertNotIn("url-secret", failed_source["last_error"])
+        self.assertTrue(any(marker in failed_source["last_error"] for marker in ("[REDACTED]", "***")))
         self.assertEqual(metrics["radar_scans"]["daily"]["status"], "partial")
         self.assertEqual(metrics["radar_scans"]["weekly"]["item_count"], 30)
         self.assertEqual(metrics["oldest_pending_queue_created_at"], "2026-11-26T10:00:00")
 
+    def test_inline_credentials_in_free_form_strings_are_redacted(self):
+        record_event(
+            "worker.failed",
+            payload={
+                "error": "Authorization: Bearer inline-bearer-secret-value",
+                "request": "GET /callback?access_token=query-secret-value&state=public-state",
+                "details": [
+                    "refresh_token=refresh-secret-value",
+                    "api-key: api-secret-value",
+                    "Authorization: Bearer tiny",
+                    "Authorization: Basic dXNlcjpwYXNz",
+                    "ordinary status=completed",
+                ],
+            },
+            db_path=self.db_path,
+        )
+        payload = list_events(self.db_path)[0]["payload"]
+        self.assertNotIn("inline-bearer-secret-value", json.dumps(payload))
+        self.assertNotIn("query-secret-value", json.dumps(payload))
+        self.assertNotIn("refresh-secret-value", json.dumps(payload))
+        self.assertNotIn("api-secret-value", json.dumps(payload))
+        self.assertIn("public-state", payload["request"])
+        self.assertEqual(payload["details"][4], "ordinary status=completed")
+        with open(self.db_path, "rb") as handle:
+            raw_db = handle.read()
+        for secret in (
+            b"inline-bearer-secret-value", b"query-secret-value",
+            b"refresh-secret-value", b"api-secret-value",
+            b"tiny", b"dXNlcjpwYXNz",
+        ):
+            self.assertNotIn(secret, raw_db)
+
     def test_invalid_event_type_is_rejected(self):
         with self.assertRaises(ValueError):
             record_event("", db_path=self.db_path)
+
+
+    def test_nested_credentials_are_redacted_before_persistence(self):
+        record_event(
+            "worker.completed",
+            payload={
+                "job_id": "job-1",
+                "access_token": "access-secret",
+                "nested": {
+                    "refreshToken": "refresh-secret",
+                    "authorization": "Bearer secret",
+                    "safe_status": "ok",
+                },
+                "items": [
+                    {"api_key": "api-secret", "count": 2},
+                    {"x-api-key": "header-api-secret", "bearer_token": "bearer-secret"},
+                    {"session_cookie": "session-secret", "private_key_pem": "private-secret"},
+                    {"session_id": "session-id-secret", "oauth_refresh_token": "oauth-secret"},
+                    {"supabase_service_role_key": "role-secret", "aws_access_key_id": "aws-secret"},
+                    {"safe_token_count": 3, "safe_status": "ok", "secretary_name": "Mina"},
+                ],
+            },
+            db_path=self.db_path,
+        )
+        payload = list_events(self.db_path)[0]["payload"]
+        self.assertEqual(payload["job_id"], "job-1")
+        self.assertEqual(payload["access_token"], "[REDACTED]")
+        self.assertEqual(payload["nested"]["refreshToken"], "[REDACTED]")
+        self.assertEqual(payload["nested"]["authorization"], "[REDACTED]")
+        self.assertEqual(payload["nested"]["safe_status"], "ok")
+        self.assertEqual(payload["items"][0]["api_key"], "[REDACTED]")
+        self.assertEqual(payload["items"][1]["x-api-key"], "[REDACTED]")
+        self.assertEqual(payload["items"][1]["bearer_token"], "[REDACTED]")
+        self.assertEqual(payload["items"][2]["session_cookie"], "[REDACTED]")
+        self.assertEqual(payload["items"][2]["private_key_pem"], "[REDACTED]")
+        self.assertEqual(payload["items"][3]["session_id"], "[REDACTED]")
+        self.assertEqual(payload["items"][3]["oauth_refresh_token"], "[REDACTED]")
+        self.assertEqual(payload["items"][4]["supabase_service_role_key"], "[REDACTED]")
+        self.assertEqual(payload["items"][4]["aws_access_key_id"], "[REDACTED]")
+        self.assertEqual(payload["items"][5]["safe_token_count"], 3)
+        self.assertEqual(payload["items"][5]["secretary_name"], "Mina")
+        with open(self.db_path, "rb") as handle:
+            raw_db = handle.read()
+        self.assertNotIn(b"access-secret", raw_db)
+        self.assertNotIn(b"refresh-secret", raw_db)
+        for secret in (
+            b"header-api-secret", b"bearer-secret", b"session-secret",
+            b"private-secret", b"session-id-secret", b"oauth-secret",
+            b"role-secret", b"aws-secret",
+        ):
+            self.assertNotIn(secret, raw_db)
 
 
 if __name__ == "__main__":

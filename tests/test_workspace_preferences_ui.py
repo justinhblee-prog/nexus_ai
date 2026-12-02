@@ -1,0 +1,95 @@
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class WorkspacePreferencesUiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+        cls.rest = (ROOT / "supabase_rest.py").read_text(encoding="utf-8")
+
+    def test_header_has_immediate_four_layout_switcher(self):
+        self.assertIn('id="header-layout"', self.html)
+        for layout in ("intelligence", "creator", "global", "operations"):
+            self.assertIn('value="' + layout + '"', self.html)
+        self.assertIn("$('header-layout').onchange=async()=>", self.html)
+        self.assertIn("await persistWorkspaceSettings()", self.html)
+
+    def test_switching_navigation_views_resets_the_page_to_top(self):
+        self.assertIn("window.scrollTo({top:0,behavior:'smooth'})", self.html)
+        self.assertIn("function go(name)", self.html)
+
+    def test_four_layouts_have_distinct_shell_structure_and_color_palettes(self):
+        self.assertIn(':root[data-layout="intelligence"]{color-scheme:dark;--bg:#070d1a', self.html)
+        self.assertIn(':root[data-layout="creator"]{color-scheme:light;--bg:#f4efe7', self.html)
+        self.assertIn(':root[data-layout="global"]{color-scheme:dark;--bg:#061b20', self.html)
+        self.assertIn(':root[data-layout="operations"]{color-scheme:dark;--bg:#101214', self.html)
+        self.assertIn(':root[data-layout="creator"] .app{grid-template-columns:minmax(0,1fr)}', self.html)
+        self.assertIn(':root[data-layout="global"] .app{grid-template-columns:88px minmax(0,1fr)}', self.html)
+        self.assertIn(':root[data-layout="operations"] .top{position:sticky', self.html)
+        self.assertIn(':root[data-layout="intelligence"] #dashboard-main{grid-template-columns:minmax(0,1.6fr)', self.html)
+        self.assertIn('메인 레이아웃', self.html)
+        self.assertIn('시각 테마', self.html)
+
+    def test_preferences_load_and_save_through_authenticated_workspace_api(self):
+        self.assertIn("async function loadWorkspaceSettings()", self.html)
+        self.assertIn("async function persistWorkspaceSettings()", self.html)
+        self.assertIn("/preferences", self.html)
+        self.assertIn("method:'PUT'", self.html)
+        self.assertIn("workspaceSettingsCacheKey", self.html)
+        self.assertIn("verify.user.user_id+':'+active.workspace_id", self.html)
+        self.assertIn("다른 기기에서도 복원됩니다.", self.html)
+        self.assertIn("서버 저장은 실패했습니다:", self.html)
+
+    def test_switching_workspace_reloads_its_own_preferences(self):
+        self.assertIn("active=workspaces.find(w=>w.workspace_id===e.target.value)||active;await loadWorkspaceSettings();await load()", self.html)
+
+    def test_api_has_allowlisted_read_and_write_routes(self):
+        self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/preferences")', self.api)
+        self.assertIn('@app.put("/api/hosted/workspaces/{workspace_id}/preferences")', self.api)
+        self.assertIn("class HostedWorkspacePreferencesReq(BaseModel)", self.api)
+        self.assertIn('user_id = request.state.hosted_user["user_id"]', self.api)
+        self.assertIn('client.update("workspace_preferences"', self.api)
+        self.assertIn('client.insert("workspace_preferences"', self.api)
+
+    def test_user_jwt_rest_allowlist_includes_only_public_preferences_table(self):
+        self.assertIn('"workspace_preferences"', self.rest)
+        self.assertNotIn('"private.workspace_preferences"', self.rest)
+
+
+    def test_four_awesome_design_md_visual_themes_are_selectable_and_distinct(self):
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('data-visual-theme="' + theme + '"', self.html)
+            self.assertIn(':root[data-theme="' + theme + '"]{', self.html)
+        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", self.html)
+        self.assertIn("document.querySelectorAll('[data-visual-theme]')", self.html)
+        self.assertIn("await persistWorkspaceSettings()", self.html)
+
+    def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
+        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
+        self.assertIn("themeNameFromStored", self.html)
+        self.assertIn("body:JSON.stringify({...settings,theme:themeStorageMap[settings.theme]||'navy'})", self.html)
+        self.assertIn('theme:themeNameFromStored(result.settings.theme)', self.html)
+        self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
+
+    def test_visual_theme_accent_defaults_follow_the_selected_reference(self):
+        for value in ("#1ed760", "#e60023", "#c9ccd1", "#0066cc"):
+            self.assertIn(value, self.html)
+        self.assertIn("settings.accent=themeAccentMap[next]", self.html)
+        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent)", self.html)
+        self.assertIn("--on-accent:#121212", self.html)
+        self.assertIn("--on-accent:#ffffff", self.html)
+        self.assertIn("#trends{display:block;columns:2", self.html)
+
+    def test_theme_picker_is_responsive_and_accessible(self):
+        self.assertIn('aria-pressed="false"', self.html)
+        self.assertIn("@media(max-width:680px){.visual-theme-options{grid-template-columns:1fr}", self.html)
+        self.assertIn(".visual-theme-choice:hover,.visual-theme-choice[aria-pressed=\"true\"]", self.html)
+
+
+if __name__ == "__main__":
+    unittest.main()

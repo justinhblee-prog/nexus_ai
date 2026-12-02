@@ -1,8 +1,15 @@
 """Read-only connectivity diagnostic for configured Discovery feeds."""
 import json
+import sys
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import requests
+
+# Running this file by path sets sys.path[0] to scripts/, not the repository root.
+_REPO_ROOT = str(Path(__file__).resolve().parents[1])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 from trend_radar import (
     HN_TOP_STORIES_URL,

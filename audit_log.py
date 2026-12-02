@@ -29,13 +29,70 @@ def _connect(db_path):
     return conn
 
 
+_SENSITIVE_PAYLOAD_KEYS = {
+    "token", "accesstoken", "refreshtoken", "idtoken", "authorization",
+    "authorizationheader", "authheader", "password", "clientsecret", "secret",
+    "apikey", "encryptionkey", "cookie", "setcookie", "sessioncookie",
+    "sessionid", "codeverifier", "privatekey", "jwt", "signingkey",
+    "oauthstate", "oauthcode", "csrfsecret",
+}
+
+
+def _is_sensitive_payload_key(key):
+    normalized = "".join(char.lower() for char in str(key) if char.isalnum())
+    if normalized in _SENSITIVE_PAYLOAD_KEYS:
+        return True
+    return normalized.endswith((
+        "token", "secret", "secretkey", "apikey", "accesskey", "accesskeyid",
+        "rolekey", "cookie", "password", "credential", "privatekey"
+    )) or normalized.startswith((
+        "password", "credential", "privatekey", "secretkey", "secretvalue",
+        "secretcredential", "secretaccesskey"
+    ))
+
+
+def _redact_string_value(value):
+    """Remove common inline credential forms from free-form audit text."""
+    import re
+
+    # Redact complete auth credentials before generic key/value matching.
+    value = re.sub(
+        r"(?i)(\b(?:Bearer|Basic)\s+)\S+",
+        r"\1[REDACTED]",
+        value,
+    )
+    value = re.sub(
+        r"""(?i)(\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|password|code[_-]?verifier|authorization)\b\s*[:=]\s*)(["']?)([^\s,;&"'<>]+)""",
+        lambda match: match.group(1) + match.group(2) + "[REDACTED]",
+        value,
+    )
+    return value
+
+
+def _redact_payload(value):
+    """Recursively redact credential-bearing payload keys before persistence."""
+    if isinstance(value, dict):
+        safe = {}
+        for key, item in value.items():
+            if _is_sensitive_payload_key(key):
+                safe[str(key)] = "[REDACTED]"
+            else:
+                safe[str(key)] = _redact_payload(item)
+        return safe
+    if isinstance(value, (list, tuple)):
+        return [_redact_payload(item) for item in value]
+    if isinstance(value, str):
+        return _redact_string_value(value)
+    return value
+
+
 def record_event(event_type, entity_type="system", entity_id=None, payload=None,
                  correlation_id=None, db_path="data/studio_data.db", occurred_at=None):
     """Persist one event. Callers must never pass passwords, tokens, or API keys."""
     if not isinstance(event_type, str) or not event_type.strip():
         raise ValueError("event_type is required")
     safe_payload = payload if isinstance(payload, dict) else {}
-    encoded = json.dumps(safe_payload, ensure_ascii=False, sort_keys=True, default=str)
+    encoded = json.dumps(_redact_payload(safe_payload), ensure_ascii=False, sort_keys=True, default=str)
     conn = _connect(db_path)
     try:
         cursor = conn.execute(
@@ -100,6 +157,12 @@ def get_ops_metrics(db_path="data/studio_data.db", now=None):
                           item_count, consecutive_failures, last_error
                    FROM source_health ORDER BY region, source_name"""
             ).fetchall()]
+            # Source adapters may return provider exceptions containing inline
+            # credentials or signed URLs. Metrics are exposed by the local ops API,
+            # so sanitize diagnostic text at the read boundary as well as at audit write.
+            for source in sources:
+                if source.get("last_error") is not None:
+                    source["last_error"] = _redact_string_value(str(source["last_error"]))
         source_summary = {}
         for source in sources:
             source_summary[source["last_status"]] = source_summary.get(source["last_status"], 0) + 1

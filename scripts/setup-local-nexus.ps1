@@ -27,7 +27,26 @@ foreach ($Line in $Lines) {
     }
 }
 
-if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or [string]::IsNullOrWhiteSpace($Values["NEXUS_API_PASSWORD"])) {
+function Test-PlaceholderSecret([string]$Value) {
+    return [string]::IsNullOrWhiteSpace($Value) -or $Value -match '(?i)^(replace[-_ ]with|change[-_ ]me|example|your[-_ ]|placeholder)'
+}
+
+function Set-EnvSetting([string]$Key, [string]$Value) {
+    $LineFound = $false
+    for ($Index = 0; $Index -lt $Lines.Count; $Index++) {
+        if ($Lines[$Index] -match ('^\s*' + [regex]::Escape($Key) + '=')) {
+            $Lines[$Index] = "$Key=$Value"
+            $LineFound = $true
+            break
+        }
+    }
+    if (-not $LineFound) {
+        $Lines.Add("$Key=$Value")
+    }
+    $Values[$Key] = $Value
+}
+
+if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or (Test-PlaceholderSecret ([string]$Values["NEXUS_API_PASSWORD"]))) {
     Write-Host "FastAPI/Streamlit 공통 운영자 비밀번호를 설정합니다. 값은 화면에 표시되지 않습니다."
     $SecurePassword = Read-Host "운영자 비밀번호 (12자 이상, 영문/숫자/._~- 권장)" -AsSecureString
     $PasswordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($SecurePassword)
@@ -37,35 +56,23 @@ if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or [string]::IsNullOrWhiteSp
     finally {
         [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($PasswordPointer)
     }
-    if ($Password.Length -lt 12 -or $Password -notmatch '^[A-Za-z0-9._~-]+$') {
-        throw "비밀번호는 12자 이상이어야 하며 영문, 숫자, ., _, ~, -만 사용할 수 있습니다. .env는 변경하지 않았습니다."
+    if ($Password.Length -lt 12 -or $Password -notmatch '^[A-Za-z0-9._~-]+$' -or (Test-PlaceholderSecret $Password)) {
+        throw "비밀번호는 12자 이상이어야 하며 예시/자리표시자 값이 아닌 영문, 숫자, ., _, ~, - 조합이어야 합니다. .env는 변경하지 않았습니다."
     }
-    $Lines.Add("NEXUS_API_PASSWORD=$Password")
-    $Values["NEXUS_API_PASSWORD"] = $Password
+    Set-EnvSetting "NEXUS_API_PASSWORD" $Password
     $Password = $null
 }
 
-if ($Values.ContainsKey("NEXUS_API_PASSWORD") -and $Values["NEXUS_API_PASSWORD"].Length -lt 12) {
-    throw "기존 NEXUS_API_PASSWORD가 12자보다 짧습니다. .env에서 안전한 비밀번호로 변경해 주세요."
+if ($Values["NEXUS_API_PASSWORD"].Length -lt 12 -or $Values["NEXUS_API_PASSWORD"] -notmatch '^[A-Za-z0-9._~-]+$' -or (Test-PlaceholderSecret ([string]$Values["NEXUS_API_PASSWORD"]))) {
+    throw "기존 NEXUS_API_PASSWORD가 안전하지 않습니다. 예시값을 제거하고 12자 이상의 영문/숫자/._~- 조합으로 변경해 주세요."
 }
 
-if (-not $Values.ContainsKey("NEXUS_SESSION_SECRET") -or $Values["NEXUS_SESSION_SECRET"].Length -lt 32) {
+if (-not $Values.ContainsKey("NEXUS_SESSION_SECRET") -or $Values["NEXUS_SESSION_SECRET"].Length -lt 32 -or (Test-PlaceholderSecret ([string]$Values["NEXUS_SESSION_SECRET"]))) {
     $Secret = & python -c "import secrets; print(secrets.token_urlsafe(48))"
-    if ($LASTEXITCODE -ne 0 -or $Secret.Length -lt 32) {
-        throw "Python secrets 모듈로 세션 키를 생성하지 못했습니다."
+    if ($LASTEXITCODE -ne 0 -or $Secret.Length -lt 32 -or (Test-PlaceholderSecret ([string]$Secret))) {
+        throw "Python secrets 모듈로 안전한 세션 키를 생성하지 못했습니다."
     }
-    $SecretLineFound = $false
-    for ($Index = 0; $Index -lt $Lines.Count; $Index++) {
-        if ($Lines[$Index] -match '^\s*NEXUS_SESSION_SECRET=') {
-            $Lines[$Index] = "NEXUS_SESSION_SECRET=$Secret"
-            $SecretLineFound = $true
-            break
-        }
-    }
-    if (-not $SecretLineFound) {
-        $Lines.Add("NEXUS_SESSION_SECRET=$Secret")
-    }
-    $Values["NEXUS_SESSION_SECRET"] = $Secret
+    Set-EnvSetting "NEXUS_SESSION_SECRET" $Secret
     $Secret = $null
 }
 
@@ -73,29 +80,16 @@ if ($Values.ContainsKey("NEXUS_AUTH_ENABLED") -and $Values["NEXUS_AUTH_ENABLED"]
     throw "NEXUS_AUTH_ENABLED=false 설정이 발견됐습니다. 안전한 기본값은 true입니다. .env를 확인한 뒤 명시적으로 수정해 주세요."
 }
 if (-not $Values.ContainsKey("NEXUS_AUTH_ENABLED") -or [string]::IsNullOrWhiteSpace($Values["NEXUS_AUTH_ENABLED"])) {
-    $AuthLineFound = $false
-    for ($Index = 0; $Index -lt $Lines.Count; $Index++) {
-        if ($Lines[$Index] -match '^\s*NEXUS_AUTH_ENABLED=') {
-            $Lines[$Index] = "NEXUS_AUTH_ENABLED=true"
-            $AuthLineFound = $true
-            break
-        }
-    }
-    if (-not $AuthLineFound) {
-        $Lines.Add("NEXUS_AUTH_ENABLED=true")
-    }
-    $Values["NEXUS_AUTH_ENABLED"] = "true"
+    Set-EnvSetting "NEXUS_AUTH_ENABLED" "true"
 }
 if (-not $Values.ContainsKey("NEXUS_COOKIE_SECURE")) {
-    $Lines.Add("NEXUS_COOKIE_SECURE=false")
+    Set-EnvSetting "NEXUS_COOKIE_SECURE" "false"
 }
 if (-not $Values.ContainsKey("NEXUS_STREAMLIT_HOST_PORT")) {
-    $Lines.Add("NEXUS_STREAMLIT_HOST_PORT=28502")
-    $Values["NEXUS_STREAMLIT_HOST_PORT"] = "28502"
+    Set-EnvSetting "NEXUS_STREAMLIT_HOST_PORT" "28502"
 }
 if (-not $Values.ContainsKey("NEXUS_API_HOST_PORT")) {
-    $Lines.Add("NEXUS_API_HOST_PORT=28503")
-    $Values["NEXUS_API_HOST_PORT"] = "28503"
+    Set-EnvSetting "NEXUS_API_HOST_PORT" "28503"
 }
 
 Set-Content -Path $EnvPath -Value $Lines -Encoding utf8NoBOM

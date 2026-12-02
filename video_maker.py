@@ -1,12 +1,15 @@
-import os, glob, json, asyncio, requests, textwrap
+import os, glob, json, asyncio, requests, textwrap, logging
 from io import BytesIO
 from datetime import datetime
 from openai import OpenAI
 import edge_tts
 from script_templates import fallback_script, normalize_script_payload, split_manual_script
 from gtts import gTTS
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
+from procedural_visuals import create_procedural_background
+from video_encoding import write_video_with_fallback
+from subtitle_layout import contrast_ratio, subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
 
 VOICE_PROFILES = {
     "Future Leak": ("ko-KR-InJoonNeural", "+12%", "+2Hz"),
@@ -47,7 +50,7 @@ def get_korean_font(size):
     return ImageFont.load_default()
 
 def generate_script(channel_name, persona, topic, openai_key):
-    if openai_key:
+    if openai_key and os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true":
         try:
             client = OpenAI(api_key=openai_key)
             sys_p = f"Channel: {channel_name}, Persona: {persona}. Write 30s Korean Shorts script in 6 short sentences. Return JSON with title, image_prompt, sentences."
@@ -63,7 +66,8 @@ def generate_script(channel_name, persona, topic, openai_key):
     return fallback_script(channel_name, topic)
 
 def create_cinematic_bg(openai_key, image_prompt):
-    if openai_key and image_prompt:
+    # Paid image generation is disabled unless explicitly enabled by an operator.
+    if openai_key and image_prompt and os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true":
         try:
             client = OpenAI(api_key=openai_key)
             img_res = client.images.generate(model="dall-e-3", prompt=image_prompt, size="1024x1792", n=1)
@@ -74,16 +78,7 @@ def create_cinematic_bg(openai_key, image_prompt):
             return Image.alpha_composite(raw_img.convert("RGBA"), overlay).convert("RGB")
         except Exception:
             pass
-    base = Image.new("RGB", (1200, 2133), (8, 12, 26))
-    draw = ImageDraw.Draw(base)
-    for y in range(2133):
-        r = int(8 + (y / 2133) * 20)
-        g = int(14 + (y / 2133) * 32)
-        b = int(38 + (y / 2133) * 75)
-        draw.line([(0, y), (1200, y)], fill=(r, g, b))
-    draw.ellipse([(-180, 200), (760, 1140)], fill=(28, 78, 216))
-    draw.ellipse([(440, 980), (1380, 1920)], fill=(109, 40, 217))
-    return base.filter(ImageFilter.GaussianBlur(radius=85))
+    return create_procedural_background(image_prompt)
 
 def render_pro_short(channel_name, persona, topic, openai_key="", script_override=None,
                      title_override=None):
@@ -98,7 +93,9 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     else:
         title, sentences, img_prompt = generate_script(channel_name, persona, topic, openai_key)
         full_script = " ".join(sentences)
-    master_bg = create_cinematic_bg(openai_key, img_prompt)
+    paid_images_allowed = bool(openai_key and os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true")
+    base_visual_prompt = img_prompt or f"{topic} {title}"
+    master_bg = create_cinematic_bg(openai_key, base_visual_prompt) if paid_images_allowed else None
     font_sub = get_korean_font(62)
     font_badge = get_korean_font(34)
     font_head = get_korean_font(42)
@@ -121,23 +118,36 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
             crop_w, crop_h = int(1080 / zoom), int(1920 / zoom)
             left = (1200 - crop_w) // 2
             top = (2133 - crop_h) // 2
-            frame = master_bg.crop((left, top, left + crop_w, top + crop_h)).resize((1080, 1920), Image.Resampling.LANCZOS)
+            scene_bg = master_bg if paid_images_allowed else create_cinematic_bg("", f"{base_visual_prompt} {sent} scene {idx}")
+            frame = scene_bg.crop((left, top, left + crop_w, top + crop_h)).resize((1080, 1920), Image.Resampling.LANCZOS)
             draw = ImageDraw.Draw(frame, "RGBA")
             draw.rounded_rectangle([(56, 120), (1024, 295)], radius=28, fill=(10, 15, 30, 210), outline=(56, 189, 248, 160), width=3)
             draw.rounded_rectangle([(84, 145), (380, 192)], radius=12, fill=(37, 99, 235, 230))
             draw.text((102, 152), f"* {channel_name[:16]}", fill=(255, 255, 255), font=font_badge)
             clean_title = title.replace("#Shorts", "").strip()
-            draw.text((88, 212), clean_title[:24], fill=(248, 250, 252), font=font_head)
-            wrapped = textwrap.fill(sent, width=16)
-            lines = wrapped.split("\\n")
-            block_h = len(lines) * 90 + 50
-            box_top = 940 - (block_h // 2)
+            title_lines, _ = wrap_subtitle_lines(clean_title, font_head, draw, max_width=880, max_lines=1)
+            title_text = title_lines[0] if title_lines else ""
+            validate_text_bounds(
+                draw, title_text, font_head, (88, 212), (88, 200, 968, 295),
+                "title_outside_safe_area",
+            )
+            draw.text((88, 212), title_text, fill=(248, 250, 252), font=font_head)
+            lines, _subtitle_truncated = wrap_subtitle_lines(sent, font_sub, draw, max_width=840, max_lines=6)
+            geometry = subtitle_box_geometry(len(lines), frame_height=1920)
+            block_h = geometry["height"]
+            box_top = geometry["top"]
             draw.rounded_rectangle([(64, box_top), (1016, box_top + block_h)], radius=24, fill=(5, 8, 18, 165))
             for li, line_txt in enumerate(lines):
                 y_pos = box_top + 28 + (li * 90)
                 x1, y1, x2, y2 = draw.textbbox((0, 0), line_txt, font=font_sub)
                 x_pos = max(80, (1080 - (x2 - x1)) // 2)
                 t_color = (250, 204, 21) if idx == 0 else ((56, 189, 248) if idx == total_s - 1 else (255, 255, 255))
+                if contrast_ratio(t_color, (0, 0, 0)) < 4.5:
+                    raise ValueError("subtitle_contrast_below_wcag_aa")
+                validate_text_bounds(
+                    draw, line_txt, font_sub, (x_pos, y_pos), (64, 340, 1016, 1540),
+                    "subtitle_outside_safe_area", stroke_width=6,
+                )
                 draw.text((x_pos, y_pos), line_txt, font=font_sub, fill=t_color, stroke_width=6, stroke_fill=(0, 0, 0))
             prog_w = int(960 * ((idx + 1) / total_s))
             draw.rounded_rectangle([(60, 1680), (1020, 1698)], radius=9, fill=(30, 41, 59, 200))
@@ -146,10 +156,8 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
             clip = ImageClip(seg_png).with_duration(dur).with_audio(ac)
             clips.append(clip)
         final_vid = concatenate_videoclips(clips, method="chain")
-        final_vid.write_videofile(
-            mp4_path, fps=24, codec="libx264", audio_codec="aac",
-            ffmpeg_params=["-pix_fmt", "yuv420p"], logger=None,
-        )
+        selected_encoder = write_video_with_fallback(final_vid, mp4_path, fps=24, logger=None)
+        logging.getLogger("nexus.video").info("render_encoder=%s", selected_encoder)
         completed = True
         return mp4_path, title, full_script
     finally:

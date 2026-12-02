@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 import tempfile
@@ -61,6 +62,45 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(row[1], "2026-11-26T10:00:00")
         self.assertEqual(row[2], 2)
         self.assertEqual(row[3], "timeout")
+
+    def test_source_health_and_scan_status_redact_inline_credentials(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous_path = trend_radar.DB_PATH
+            trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
+            try:
+                connection = trend_radar.init_radar_db()
+                try:
+                    secret_error = (
+                        "provider failed Authorization: Bearer source-health-secret "
+                        "access_token=scan-token-secret"
+                    )
+                    trend_radar.record_source_health(
+                        connection, "KR", "Google News KR", "https://example.test/rss",
+                        success=False, item_count=0, error=secret_error,
+                        now="2026-11-26T10:00:00",
+                    )
+                    connection.execute(
+                        """INSERT INTO radar_scans
+                           (period_type, started_at, status, source_summary_json)
+                           VALUES (?, ?, ?, ?)""",
+                        (
+                            "daily", "2026-11-26T10:00:00", "partial",
+                            json.dumps({"Google News KR": {"status": "failed", "error": secret_error}}),
+                        ),
+                    )
+                    connection.commit()
+                finally:
+                    connection.close()
+                health = trend_radar.get_source_health()
+                scan = trend_radar.get_scan_status("daily")
+            finally:
+                trend_radar.DB_PATH = previous_path
+
+        self.assertEqual(len(health), 1)
+        for exposed in (health[0]["last_error"], scan["source_summary"]["Google News KR"]["error"]):
+            self.assertNotIn("source-health-secret", exposed)
+            self.assertNotIn("scan-token-secret", exposed)
+            self.assertTrue("[REDACTED]" in exposed)
 
     def test_channel_matching_is_deterministic(self):
         self.assertEqual(trend_radar.match_ch("an ordinary story"), "Brain Glitch")

@@ -1,0 +1,276 @@
+import os
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+from hosted_worker import process_one_job
+
+
+JOB = {
+    "job_id": "22222222-2222-4222-8222-222222222222",
+    "workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+    "lease_token": "lease-token",
+    "topic": "AI creator workflow",
+    "title": "",
+    "script": "",
+    "channel_name": "NEXUS Channel",
+    "persona": "전문가 톤",
+}
+
+
+class HostedWorkerTests(unittest.TestCase):
+    def test_successful_render_uses_free_fallback_and_stops_for_human_review(self):
+        admin = Mock()
+        admin.list_job_platform_variants.return_value = []
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.return_value = [{"asset_id": "asset-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Generated title", "Generated script"))
+        validator = Mock(return_value={"ok": True, "errors": []})
+        try:
+            processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+        self.assertTrue(processed)
+        self.assertEqual(renderer.call_args.kwargs["openai_key"], "")
+        admin.upload_storage_object.assert_called_once()
+        admin.create_asset.assert_called_once()
+        admin.finish_shorts_job.assert_called_once()
+        finish_args, finish_kwargs = admin.finish_shorts_job.call_args
+        self.assertTrue(finish_args[2])
+        self.assertTrue(finish_kwargs["output_storage_key"].startswith(JOB["workspace_id"] + "/"))
+        self.assertEqual(finish_kwargs["title"], "Generated title")
+
+    def test_ambiguous_finish_response_preserves_media_and_asset(self):
+        admin = Mock()
+        admin.list_job_platform_variants.return_value = []
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.return_value = [{"asset_id": "asset-1"}]
+
+        def commit_then_lose_response(*args, **kwargs):
+            # Simulate the database committing review_pending before the HTTP
+            # response is lost in transit.
+            admin.committed_output_key = kwargs["output_storage_key"]
+            raise TimeoutError("response lost after commit")
+
+        admin.finish_shorts_job.side_effect = commit_then_lose_response
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Generated title", "Generated script"))
+        validator = Mock(return_value={"ok": True, "errors": []})
+        try:
+            processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+
+        self.assertTrue(processed)
+        self.assertTrue(admin.committed_output_key.startswith(JOB["workspace_id"] + "/"))
+        admin.delete_asset.assert_not_called()
+        admin.delete_storage_object.assert_not_called()
+        self.assertEqual(admin.finish_shorts_job.call_count, 1)
+
+    def test_no_available_jobs_does_not_start_renderer(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = None
+        renderer = Mock()
+        self.assertFalse(process_one_job(admin, "worker-test", renderer=renderer))
+        renderer.assert_not_called()
+
+    def test_quality_failure_is_reported_and_never_uploaded(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Title", "Script"))
+        validator = Mock(return_value={"ok": False, "errors": ["h264_video"]})
+        try:
+            processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+        self.assertTrue(processed)
+        admin.upload_storage_object.assert_not_called()
+        admin.finish_shorts_job.assert_called_once()
+        self.assertFalse(admin.finish_shorts_job.call_args.args[2])
+        self.assertEqual(admin.finish_shorts_job.call_args.kwargs["error"], "RenderQualityError")
+
+    def test_worker_lease_loss_prevents_media_upload(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.heartbeat_shorts_job.return_value = False
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Title", "Script"))
+        validator = Mock(return_value={"ok": True, "errors": []})
+        try:
+            processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator, lease_seconds=60)
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+        self.assertTrue(processed)
+        admin.upload_storage_object.assert_not_called()
+
+
+    def test_platform_variant_is_rendered_qa_checked_and_saved_for_review(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.list_job_platform_variants.return_value = [{
+            "variant_id": "55555555-5555-4555-8555-555555555555",
+            "platform_id": "youtube",
+            "locale": "en-US",
+            "metadata": {"output_role": "original"},
+        }]
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.side_effect = [
+            [{"asset_id": "master-asset"}],
+            [{"asset_id": "variant-asset"}],
+        ]
+        admin.update_job_platform_variant.return_value = [{"variant_id": "variant-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"m" * 2048)
+            master_path = handle.name
+        renderer = Mock(return_value=(master_path, "Generated title", "Generated script"))
+        validator = Mock(return_value={
+            "ok": True, "errors": [], "checks": {"platform_dimensions": True},
+            "metadata": {"width": 1080, "height": 1920},
+        })
+
+        def render_variant(_source, output, platform_id):
+            with open(output, "wb") as handle:
+                handle.write(b"v" * 2048)
+            return {
+                "platform_id": platform_id, "width": 1080, "height": 1920,
+                "video_codec": "h264", "audio_codec": "aac",
+            }
+
+        try:
+            with patch.dict(os.environ, {"NEXUS_OLLAMA_BASE_URL": ""}), patch("platform_adaptation.render_platform_variant", side_effect=render_variant):
+                processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
+        finally:
+            if os.path.exists(master_path):
+                os.remove(master_path)
+        self.assertTrue(processed)
+        self.assertEqual(admin.upload_storage_object.call_count, 2)
+        self.assertEqual(admin.create_asset.call_count, 2)
+        update_payload = admin.update_job_platform_variant.call_args.args[3]
+        self.assertEqual(update_payload["status"], "review_pending")
+        self.assertEqual(update_payload["asset_id"], "variant-asset")
+        self.assertEqual(update_payload["metadata"]["width"], 1080)
+        self.assertEqual(update_payload["metadata"]["content"]["title"], "Generated title")
+        self.assertEqual(update_payload["metadata"]["content"]["description"], "Generated script")
+        self.assertEqual(update_payload["metadata"]["content"]["requested_locale"], "en-US")
+        self.assertEqual(update_payload["metadata"]["content"]["localization_status"], "translation_unavailable_source_preserved")
+        self.assertTrue(update_payload["metadata"]["requires_human_review"])
+        self.assertEqual(admin.finish_shorts_job.call_args.args[2], True)
+
+    def test_cross_platform_variant_requires_local_creative_rewrite_and_renders_new_script(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.list_job_platform_variants.return_value = [{
+            "variant_id": "55555555-5555-4555-8555-555555555555",
+            "platform_id": "tiktok",
+            "locale": "ko-KR",
+            "metadata": {"output_role": "adaptation"},
+        }]
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.side_effect = [
+            [{"asset_id": "master-asset"}],
+            [{"asset_id": "variant-asset"}],
+        ]
+        admin.update_job_platform_variant.return_value = [{"variant_id": "variant-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"m" * 2048)
+            master_path = handle.name
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"a" * 2048)
+            adapted_path = handle.name
+        renderer = Mock(side_effect=[
+            (master_path, "Master title", "M" * 220),
+            (adapted_path, "Adapted title", "A" * 220),
+        ])
+        validator = Mock(return_value={
+            "ok": True, "errors": [], "checks": {"platform_dimensions": True},
+            "metadata": {"width": 1080, "height": 1920},
+        })
+        adaptation = {
+            "title": "Adapted title",
+            "hook": "A new hook for TikTok",
+            "script": "A" * 220,
+            "cta": "Save this for later",
+            "transformation_summary": "New hook, faster pacing, and a distinct ending.",
+            "platform_id": "tiktok",
+            "target_locale": "ko-KR",
+            "source_script_sha256": "a" * 64,
+            "transformation_type": "creative_rewrite_hook_pacing_structure",
+            "requires_human_review": True,
+        }
+
+        def render_variant(source, output, platform_id):
+            self.assertEqual(source, adapted_path)
+            with open(output, "wb") as handle:
+                handle.write(b"v" * 2048)
+            return {
+                "platform_id": platform_id, "width": 1080, "height": 1920,
+                "video_codec": "h264", "audio_codec": "aac",
+            }
+
+        try:
+            with patch("local_ollama.adapt_short_content_for_platform", return_value=adaptation) as adapt:
+                with patch("platform_adaptation.render_platform_variant", side_effect=render_variant):
+                    processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
+        finally:
+            for path in (master_path, adapted_path):
+                if os.path.exists(path):
+                    os.remove(path)
+        self.assertTrue(processed)
+        adapt.assert_called_once()
+        self.assertEqual(renderer.call_count, 2)
+        self.assertEqual(renderer.call_args.kwargs["script_override"], "A" * 220)
+        metadata = admin.update_job_platform_variant.call_args.args[3]["metadata"]
+        self.assertEqual(metadata["creative_adaptation"]["transformation_type"], "creative_rewrite_hook_pacing_structure")
+        self.assertTrue(metadata["lineage"]["is_creatively_distinct"])
+        self.assertEqual(metadata["content"]["title"], "Adapted title")
+
+    def test_failed_platform_variant_is_isolated_from_master_review(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.list_job_platform_variants.return_value = [{
+            "variant_id": "55555555-5555-4555-8555-555555555555",
+            "platform_id": "tiktok",
+            "metadata": {"output_role": "original"},
+        }]
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.return_value = [{"asset_id": "master-asset"}]
+        admin.update_job_platform_variant.return_value = [{"variant_id": "variant-1"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"m" * 2048)
+            master_path = handle.name
+        renderer = Mock(return_value=(master_path, "Generated title", "Generated script"))
+        validator = Mock(return_value={"ok": True, "errors": []})
+        try:
+            with patch("platform_adaptation.render_platform_variant", side_effect=RuntimeError("ffmpeg failed")):
+                processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
+        finally:
+            if os.path.exists(master_path):
+                os.remove(master_path)
+        self.assertTrue(processed)
+        self.assertEqual(admin.update_job_platform_variant.call_args.args[3]["status"], "failed")
+        self.assertEqual(admin.finish_shorts_job.call_args.args[2], True)
+        admin.upload_storage_object.assert_called_once()
+        admin.create_asset.assert_called_once()
+
+if __name__ == "__main__":
+    unittest.main()

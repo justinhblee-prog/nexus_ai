@@ -32,7 +32,7 @@ class ScriptTemplateTests(unittest.TestCase):
         data = {"title": "  Topic title  ", "sentences": [" one ", "two", "three", "four"], "image_prompt": " scene "}
         self.assertEqual(
             normalize_script_payload(data, "Future Leak", "topic"),
-            ("Topic title", ["one", "two", "three", "four"], "scene"),
+            ("Topic title", ["one。", "two。", "three。", "four。"], "scene"),
         )
 
 

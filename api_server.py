@@ -1,18 +1,78 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets
-from datetime import datetime
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
+from pathlib import Path
+from datetime import date, datetime, timezone, timedelta
+from uuid import UUID
+from urllib.parse import urlparse
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
-import video_maker, trend_radar, youtube_analytics, yt_uploader
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from pydantic import BaseModel, Field
+from types import SimpleNamespace
+from hosted_auth import (
+    HostedAuthConfigurationError, HostedAuthError, extract_bearer_token,
+    is_hosted_auth_enabled, public_auth_config, verify_access_token,
+)
+# Vercel's hosted ASGI runtime does not render local media or run the local
+# analytics/radar workers. Avoid importing MoviePy, Google client libraries,
+# and local schedulers on every serverless cold start.
+if is_hosted_auth_enabled():
+    trend_radar = SimpleNamespace(
+        DB_PATH=os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")
+    )
+else:
+    import video_maker, trend_radar, youtube_analytics, yt_uploader
 from audit_log import safe_record_event as record_event, list_events, get_ops_metrics
 from video_qa import validate_video
 from script_templates import split_manual_script
 from review_workflow import claim_upload, upload_result_stage
+from platform_delivery_store import (
+    DeliverySessionConflict,
+    create_delivery_session,
+    count_delivery_sessions_by_state,
+    get_delivery_session,
+    initialize_delivery_session_schema,
+    list_delivery_sessions,
+    update_delivery_session,
+)
+from platform_delivery_state import advance_delivery_session, new_delivery_session
+from supabase_rest import SupabaseRestClient, SupabaseRestError
+from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
+from hosted_trend_store import read_shared_trends
+from social_platforms import get_social_platform_catalog
+from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
+from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
+from tiktok_hosted_credentials import (
+    TikTokHostedCredentialError, resolve_tiktok_inbox_access_token,
+)
+from tiktok_inbox_consent import (
+    TIKTOK_INBOX_CONSENT_VERSION, TikTokInboxConsentError,
+    build_tiktok_inbox_consent_snapshot,
+)
+from tiktok_inbox_delivery import (
+    TikTokInboxDeliveryError, deliver_approved_variant_to_tiktok_inbox,
+    reconcile_tiktok_inbox_delivery,
+)
+from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVaultError
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("nexus.api")
+
+
+class OAuthCallbackLogFilter(logging.Filter):
+    """Redact authorization code and state query strings from access logs."""
+    def filter(self, record):
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3:
+            target = args[2]
+            if isinstance(target, str) and target.startswith(("/api/hosted/youtube/callback", "/api/hosted/tiktok/callback")):
+                redacted = list(args)
+                redacted[2] = record.args[2].split("?", 1)[0] + "?[REDACTED]"
+                record.args = tuple(redacted)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(OAuthCallbackLogFilter())
 
 app = FastAPI(title="NEXUS STUDIO PRO API")
 # Browser sessions are signed server-side and stored in HttpOnly cookies.
@@ -61,9 +121,18 @@ LOCAL_UI_ORIGINS = {
     "http://127.0.0.1:28502", "http://localhost:28502",
     "http://127.0.0.1:28503", "http://localhost:28503",
 }
+HOSTED_UI_ORIGINS = {
+    item.strip().rstrip("/")
+    for item in os.getenv("NEXUS_CORS_ALLOWED_ORIGINS", "").split(",")
+    if item.strip()
+}
+configured_hosted_app_origin = os.getenv("NEXUS_HOSTED_APP_URL", "").strip().rstrip("/")
+if configured_hosted_app_origin.startswith("https://"):
+    HOSTED_UI_ORIGINS.add(configured_hosted_app_origin)
+ALLOWED_UI_ORIGINS = LOCAL_UI_ORIGINS | HOSTED_UI_ORIGINS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=sorted(LOCAL_UI_ORIGINS),
+    allow_origins=sorted(ALLOWED_UI_ORIGINS),
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )
@@ -71,10 +140,66 @@ app.add_middleware(
 @app.middleware("http")
 async def enforce_local_origin_and_session(request, call_next):
     origin = request.headers.get("origin")
-    if request.method not in ("GET", "HEAD", "OPTIONS") and origin and origin not in LOCAL_UI_ORIGINS:
+    request_origin = f"{request.url.scheme}://{request.url.netloc}"
+    if request.method not in ("GET", "HEAD", "OPTIONS") and origin and origin not in ALLOWED_UI_ORIGINS and origin != request_origin:
         return JSONResponse(status_code=403, content={"detail": "Cross-origin mutation rejected"})
     path = request.url.path
-    public_paths = {"/api/session/status", "/api/session/login", "/api/session/logout"}
+    # Supabase browser sessions use origin-scoped localStorage. Always move
+    # hosted UI traffic to the configured canonical origin before loading the
+    # page, so a Google OAuth callback returns to the same origin that owns the
+    # initiating login session.
+    if is_hosted_auth_enabled() and request.method in ("GET", "HEAD") and not path.startswith("/api/"):
+        canonical_app_url = os.getenv("NEXUS_HOSTED_APP_URL", "").strip().rstrip("/")
+        canonical = urlparse(canonical_app_url)
+        canonical_host = (canonical.hostname or "").lower()
+        request_host = (request.url.hostname or "").lower()
+        if (
+            canonical.scheme == "https"
+            and canonical_host
+            and not canonical.path
+            and not canonical.query
+            and not canonical.fragment
+            and request_host != canonical_host
+        ):
+            target = f"{canonical_app_url}{path}"
+            if request.url.query:
+                target += f"?{request.url.query}"
+            return RedirectResponse(url=target, status_code=307)
+    if is_hosted_auth_enabled():
+        if path in {"/api/hosted/auth-config", "/api/session/status"} and request.method == "GET":
+            return await call_next(request)
+        if path in {"/api/hosted/youtube/callback", "/api/hosted/tiktok/callback"} and request.method == "GET":
+            return await call_next(request)
+        if path.startswith("/api/hosted/"):
+            try:
+                token = extract_bearer_token(request.headers.get("authorization"))
+                request.state.hosted_user = verify_access_token(token)
+                request.state.hosted_access_token = token
+                tombstone_client = SupabaseRestClient(token)
+                request.state.account_deletion_tombstoned = bool(
+                    tombstone_client.rpc("is_account_deletion_tombstoned", {})
+                )
+                if request.state.account_deletion_tombstoned:
+                    # Only the existing deletion request may be retried, and only
+                    # to finish session revocation; no other API remains available.
+                    if not (path == "/api/hosted/account/deletion/request" and request.method == "POST"):
+                        return JSONResponse(status_code=401, content={"detail": "This account is no longer active"})
+            except SupabaseRestError:
+                return JSONResponse(status_code=503, content={"detail": "Account status could not be verified safely"})
+            except HostedAuthConfigurationError as exc:
+                return JSONResponse(status_code=503, content={"detail": str(exc)})
+            except HostedAuthError:
+                return JSONResponse(status_code=401, content={"detail": "Valid Supabase bearer token required"})
+            return await call_next(request)
+        if path.startswith("/api/") or path.startswith("/output/"):
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "Hosted tenant-scoped API is not enabled for this route yet"},
+            )
+    public_paths = {
+        "/api/session/status", "/api/session/login", "/api/session/logout",
+        "/api/hosted/auth-config",
+    }
     protected = (path.startswith("/api/") and path not in public_paths) or path.startswith("/output/")
     if protected and auth_is_required():
         if not auth_is_configured():
@@ -83,9 +208,2784 @@ async def enforce_local_origin_and_session(request, call_next):
             return JSONResponse(status_code=401, content={"detail": "Authentication required"})
     return await call_next(request)
 
-os.makedirs("export", exist_ok=True)
-os.makedirs("output", exist_ok=True)
-app.mount("/output", StaticFiles(directory="output"), name="output")
+@app.get("/signup")
+def signup_page():
+    """Serve the hosted account registration and login experience."""
+    page_path = Path(__file__).resolve().parent / "signup.html"
+    return FileResponse(str(page_path), media_type="text/html; charset=utf-8")
+
+
+@app.get("/api/hosted/auth-config")
+def hosted_auth_configuration():
+    """Expose only the Supabase URL and publishable key required by browser auth."""
+    try:
+        return public_auth_config()
+    except HostedAuthConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/hosted/session")
+def hosted_session(request: Request):
+    """Return the identity verified by the hosted-auth middleware."""
+    user = getattr(request.state, "hosted_user", None)
+    if not user:
+        raise HTTPException(status_code=401, detail="Valid Supabase bearer token required")
+    return {"authenticated": True, "user": user}
+
+
+class HostedAccountDeletionReq(BaseModel):
+    confirmation: str = Field(pattern="^DELETE MY ACCOUNT$")
+
+    class Config:
+        extra = "forbid"
+
+
+class WorkspaceMemberRoleUpdateReq(BaseModel):
+    role: str = Field(pattern="^(admin|editor|viewer)$")
+
+    class Config:
+        extra = "forbid"
+
+
+class WorkspaceOwnershipTransferReq(BaseModel):
+    new_owner_id: UUID
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedTopicQueueCreateReq(BaseModel):
+    topic: str = Field(min_length=1, max_length=300)
+    source: str = Field(default="manual", pattern="^(manual|trend_radar)$", max_length=40)
+    region: str = Field(default="", max_length=12)
+    source_name: str = Field(default="", max_length=120)
+    source_url: str | None = Field(default=None, max_length=2048)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedWorkspacePreferencesReq(BaseModel):
+    layout: str = Field(default="intelligence", pattern="^(intelligence|creator|global|operations)$")
+    theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")
+    accent: str = Field(default="#4d8dff", pattern="^#[0-9A-Fa-f]{6}$")
+    card: str = Field(default="rounded", pattern="^(flat|rounded|glass)$")
+    density: str = Field(default="comfortable", pattern="^(comfortable|compact)$")
+    font: str = Field(default="pretendard", pattern="^(pretendard|malgun|system)$")
+    chart: str = Field(default="expanded", pattern="^(expanded|compact)$")
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedScheduleCreateReq(BaseModel):
+    scheduled_at: datetime
+
+    class Config:
+        extra = "forbid"
+
+class HostedTikTokInboxDeliveryReq(BaseModel):
+    consent_confirmed: bool
+    preview_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    title: str = Field(min_length=1, max_length=150)
+    description: str = Field(default="", max_length=2200)
+    hashtags: list[str] = Field(default_factory=list, max_length=10)
+    idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedScheduleUpdateReq(BaseModel):
+    scheduled_at: datetime
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedJobCreateReq(BaseModel):
+    channel_id: UUID
+    topic: str = Field(min_length=1, max_length=300)
+    title: str = Field(default="", max_length=200)
+    script: str = Field(default="", max_length=12000)
+    platform_ids: list[str] | None = Field(default=None, max_length=5)
+    platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
+
+    class Config:
+        extra = "forbid"
+
+class HostedProductionPlanReq(BaseModel):
+    platform_ids: list[str] = Field(min_length=1, max_length=20)
+    total_target: int = Field(default=30, ge=30, le=1000)
+    minimum_per_platform: int = Field(default=5, ge=5, le=100)
+    original_share: float | None = Field(default=None, gt=0, lt=1)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedProductionBatchJobReq(BaseModel):
+    channel_id: UUID
+    topic: str = Field(min_length=1, max_length=300)
+    title: str = Field(default="", max_length=200)
+    script: str = Field(default="", max_length=12000)
+    platform_ids: list[str] = Field(min_length=1, max_length=5)
+    platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedProductionBatchReq(BaseModel):
+    idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
+    platform_ids: list[str] = Field(min_length=1, max_length=5)
+    total_target: int = Field(default=30, ge=30, le=1000)
+    minimum_per_platform: int = Field(default=5, ge=5, le=100)
+    original_share: float | None = Field(default=None, gt=0, lt=1)
+    jobs: list[HostedProductionBatchJobReq] = Field(min_length=1, max_length=100)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedProductionAutoBatchReq(BaseModel):
+    idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
+    platform_ids: list[str] = Field(min_length=2, max_length=5)
+    total_target: int = Field(default=30, ge=30, le=200)
+    minimum_per_platform: int = Field(default=5, ge=5, le=100)
+    original_share: float | None = Field(default=None, gt=0, lt=1)
+    source_channel_id: UUID | None = None
+    source_locale: str = Field(default="ko-KR", pattern="^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
+
+    class Config:
+        extra = "forbid"
+
+
+
+def _hosted_rest_client(request: Request) -> SupabaseRestClient:
+    token = getattr(request.state, "hosted_access_token", None)
+    user = getattr(request.state, "hosted_user", None)
+    if not token or not user:
+        raise HTTPException(status_code=401, detail="Valid Supabase bearer token required")
+    try:
+        return SupabaseRestClient(token)
+    except HostedAuthConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+def _require_workspace_member(client: SupabaseRestClient, workspace_id: str, user_id: str) -> str:
+    """Verify membership before reading or mutating workspace-scoped resources."""
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    if not memberships:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    return str(memberships[0].get("role") or "")
+
+
+def _hosted_rest_error(exc: SupabaseRestError):
+    status = exc.status_code if 400 <= exc.status_code < 500 else 502
+    raise HTTPException(status_code=status, detail=exc.public_message) from exc
+
+
+def _validate_workspace_id(workspace_id: str):
+    if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}", workspace_id or ""):
+        raise HTTPException(status_code=404, detail="Workspace not found")
+
+
+@app.get("/api/hosted/workspaces")
+def hosted_workspaces(request: Request):
+    client = _hosted_rest_client(request)
+    try:
+        items = client.select("workspaces", {
+            "select": "workspace_id,workspace_name,owner_id,created_at",
+            "order": "created_at.asc",
+        }) or []
+        memberships = client.select("workspace_members", {
+            "select": "workspace_id,role",
+            "user_id": f"eq.{request.state.hosted_user['user_id']}",
+        }) or []
+        roles = {item["workspace_id"]: item["role"] for item in memberships}
+        for item in items:
+            item["member_role"] = roles.get(item["workspace_id"])
+        return {"items": items}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.patch("/api/hosted/workspaces/{workspace_id}/members/{member_id}/role")
+def hosted_update_workspace_member_role(
+    workspace_id: str,
+    member_id: UUID,
+    req: WorkspaceMemberRoleUpdateReq,
+    request: Request,
+):
+    """Allow only the current owner to promote or change a non-owner member role."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    if str(member_id) == str(user_id):
+        raise HTTPException(status_code=400, detail="The current owner role cannot be changed here")
+    try:
+        own_membership = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not own_membership or own_membership[0].get("role") != "owner":
+            raise HTTPException(status_code=403, detail="Workspace owner permission required")
+        target = client.select("workspace_members", {
+            "select": "user_id",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{member_id}",
+            "limit": "1",
+        }) or []
+        if not target:
+            raise HTTPException(status_code=404, detail="Workspace member not found")
+        updated = client.update("workspace_members", {
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{member_id}",
+        }, {"role": req.role}) or []
+        return {"updated": bool(updated), "user_id": str(member_id), "role": req.role}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/transfer-ownership")
+def hosted_transfer_workspace_ownership(
+    workspace_id: str,
+    req: WorkspaceOwnershipTransferReq,
+    request: Request,
+):
+    """Transfer ownership to an existing admin before the current owner deletes their account."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        client.rpc("transfer_workspace_ownership", {
+            "p_workspace_id": workspace_id,
+            "p_new_owner_id": str(req.new_owner_id),
+        })
+        return {"transferred": True, "workspace_id": workspace_id}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/members")
+def hosted_workspace_members(workspace_id: str, request: Request):
+    """List workspace members only for the verified workspace owner."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        own_membership = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not own_membership or own_membership[0].get("role") != "owner":
+            raise HTTPException(status_code=403, detail="Workspace owner permission required")
+        items = client.select("workspace_members", {
+            "select": "user_id,role,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.asc",
+        }) or []
+        return {"items": items}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+def has_recent_password_reauthentication(user, now=None, max_age_seconds=600):
+    current = time.time() if now is None else now
+    entries = user.get("amr") if isinstance(user, dict) else None
+    if not isinstance(entries, list):
+        return False
+    for entry in entries:
+        if not isinstance(entry, dict) or entry.get("method") != "password":
+            continue
+        timestamp = entry.get("timestamp")
+        if (
+            isinstance(timestamp, (int, float))
+            and not isinstance(timestamp, bool)
+            and current - max_age_seconds <= timestamp <= current + 30
+        ):
+            return True
+    return False
+
+
+def account_deletion_is_enabled():
+    return (
+        os.getenv("NEXUS_ACCOUNT_DELETION_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        and os.getenv("NEXUS_ACCOUNT_DELETION_WORKER_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        and is_hosted_auth_enabled()
+    )
+
+
+@app.get("/api/hosted/account/deletion/preflight")
+def hosted_account_deletion_preflight(request: Request):
+    """Report workspace and Storage blockers without starting destructive cleanup."""
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "workspace_id,role",
+            "user_id": f"eq.{user_id}",
+            "order": "created_at.asc",
+        }) or []
+        owned_workspaces = client.select("workspaces", {
+            "select": "workspace_id,workspace_name,owner_id",
+            "owner_id": f"eq.{user_id}",
+            "order": "created_at.asc",
+        }) or []
+        membership_by_workspace = {row["workspace_id"]: row for row in memberships}
+        workspace_ids = list(dict.fromkeys(
+            [row["workspace_id"] for row in memberships]
+            + [row["workspace_id"] for row in owned_workspaces]
+        ))
+        blockers = []
+        summaries = []
+        shared_workspace_ids = set()
+        if len(workspace_ids) > 100:
+            return {
+                "ownership_clear": False,
+                "storage_clear": False,
+                "preflight_clear": False,
+                "workspaces": [],
+                "owned_workspaces": [],
+                "active_worker_lease_count": 0,
+                "youtube_oauth": {},
+                "storage": {},
+                "blockers": [{"reason": "This account has more than 100 workspace memberships; support-assisted cleanup is required."}],
+                "account_deletion_enabled": False,
+                "account_deletion_worker_online": False,
+                "account_deletion_reason": "Workspace inventory exceeds the safe automated deletion limit.",
+            }
+        for wid in workspace_ids:
+            membership = membership_by_workspace.get(wid, {"role": "owner"})
+            workspace_rows = client.select("workspaces", {
+                "select": "workspace_id,workspace_name,owner_id",
+                "workspace_id": f"eq.{wid}",
+                "limit": "1",
+            }) or []
+            if not workspace_rows:
+                continue
+            workspace = workspace_rows[0]
+            members = client.select("workspace_members", {
+                "select": "user_id,role",
+                "workspace_id": f"eq.{wid}",
+            }) or []
+            others = [member for member in members if member.get("user_id") != user_id]
+            is_owner = workspace.get("owner_id") == user_id
+            if is_owner and (
+                wid not in membership_by_workspace
+                or membership_by_workspace[wid].get("role") != "owner"
+            ):
+                blockers.append({
+                    "workspace_id": wid,
+                    "reason": "Workspace ownership and membership records do not match; resolve this before deletion.",
+                })
+            if not is_owner and membership.get("role") == "owner":
+                blockers.append({
+                    "workspace_id": wid,
+                    "reason": "Workspace owner and membership records do not match; resolve this before deletion.",
+                })
+            if others or not is_owner:
+                # Non-owners can only see their own membership row under RLS;
+                # treat those workspaces as shared rather than guessing member count.
+                shared_workspace_ids.add(wid)
+            summary = {
+                "workspace_id": wid,
+                "workspace_name": workspace.get("workspace_name") or "My Workspace",
+                "member_count": len(members) if is_owner else None,
+                "role": membership.get("role"),
+                "owned_by_current_user": is_owner,
+                "transfer_ready": is_owner and any(member.get("role") == "admin" for member in others),
+            }
+            summaries.append(summary)
+            if is_owner and others:
+                if not summary["transfer_ready"]:
+                    blockers.append({
+                        "workspace_id": wid,
+                        "reason": "Promote another workspace member to admin before transferring ownership.",
+                    })
+                else:
+                    blockers.append({
+                        "workspace_id": wid,
+                        "reason": "Transfer workspace ownership to an existing admin before account deletion.",
+                    })
+
+        deletion_workspace_ids = [
+            item["workspace_id"] for item in summaries
+            if item["owned_by_current_user"] and item["member_count"] <= 1
+        ]
+        admin = SupabaseAdminRestClient()
+        worker_online = account_deletion_is_enabled() and admin.is_account_deletion_worker_online()
+        active_leases = admin.list_account_deletion_active_leases(deletion_workspace_ids)
+        if active_leases:
+            blockers.append({
+                "reason": "Wait for active render or upload workers to finish before deleting a workspace.",
+                "active_lease_count": len(active_leases),
+                "latest_lease_expiry": max(item["lease_until"] for item in active_leases),
+            })
+        storage_objects = []
+        offset = 0
+        while True:
+            page = admin.list_account_deletion_storage_objects(user_id, limit=1000, offset=offset, workspace_ids=deletion_workspace_ids)
+            storage_objects.extend(page)
+            if len(page) < 1000:
+                break
+            offset += len(page)
+        personal_gallery_images = admin.list_account_personal_gallery_images(user_id)
+        personal_gallery_keys = {
+            key for item in personal_gallery_images
+            for key in (item.get("storage_key"), item.get("thumbnail_key"))
+            if key
+        }
+        connections = admin.list_social_connections_for_workspaces(deletion_workspace_ids)
+        credential_cleanup_count = len(connections)
+        provider_grants_to_revoke = 0
+        shared_provider_grants_preserved = 0
+        seen_provider_accounts = set()
+        for connection in connections:
+            if connection.get("status") != "connected":
+                continue
+            provider = connection.get("provider") or "youtube"
+            provider_account_id = connection.get("provider_account_id")
+            provider_key = (provider, provider_account_id)
+            if not provider_account_id or provider_key in seen_provider_accounts:
+                continue
+            seen_provider_accounts.add(provider_key)
+            if admin.has_active_connection_outside_workspaces(
+                provider_account_id,
+                deletion_workspace_ids,
+                provider=provider,
+            ):
+                shared_provider_grants_preserved += 1
+            else:
+                provider_grants_to_revoke += 1
+                if not admin.get_credential(str(connection.get("connection_id"))):
+                    blockers.append({
+                        "reason": f"A connected {provider} account has no stored refresh credential to revoke safely.",
+                        "connection_id": connection.get("connection_id"),
+                    })
+        bucket_counts = {}
+        shared_storage_count = 0
+        unclassified_storage_count = 0
+        user_owned_storage_count = 0
+        buckets_by_name = {}
+        allowed_storage_buckets = {"acs-assets", "acs-gallery", "acs-outputs", "nexus-shorts"}
+        for obj in storage_objects:
+            object_name = obj.get("name") or ""
+            buckets_by_name.setdefault(object_name, set()).add(obj.get("bucket_id"))
+            if obj.get("bucket_id") not in allowed_storage_buckets:
+                blockers.append({
+                    "reason": "An account Storage object uses an unsupported bucket and requires safe mapping.",
+                    "bucket_id": obj.get("bucket_id") or "unknown",
+                })
+        if any(len(values) > 1 for values in buckets_by_name.values()):
+            blockers.append({"reason": "Storage contains duplicate object paths across buckets; resolve the ambiguity before deletion."})
+        for obj in storage_objects:
+            bucket = obj.get("bucket_id") or "unknown"
+            bucket_counts[bucket] = bucket_counts.get(bucket, 0) + 1
+            if obj.get("owner") == user_id or obj.get("owner_id") == user_id:
+                user_owned_storage_count += 1
+            workspace_prefix = (obj.get("name") or "").split("/", 1)[0]
+            if workspace_prefix in shared_workspace_ids:
+                shared_storage_count += 1
+            elif workspace_prefix not in deletion_workspace_ids and obj.get("name") not in personal_gallery_keys:
+                unclassified_storage_count += 1
+        if shared_storage_count:
+            blockers.append({
+                "reason": "Some Storage objects owned by this account belong to shared workspaces. Re-upload or safely transfer those files before deleting the account.",
+                "storage_object_count": shared_storage_count,
+            })
+        if unclassified_storage_count:
+            blockers.append({
+                "reason": "Some account-owned Storage objects cannot be mapped safely to a workspace. Map or remove them before account deletion.",
+                "storage_object_count": unclassified_storage_count,
+            })
+        return {
+            "ownership_clear": not any(item.get("workspace_id") for item in blockers),
+            "storage_clear": shared_storage_count == 0 and unclassified_storage_count == 0,
+            "preflight_clear": not blockers,
+            "workspaces": summaries,
+            "owned_workspaces": [item for item in summaries if item["owned_by_current_user"]],
+            "active_worker_lease_count": len(active_leases),
+            "youtube_oauth": {
+                "workspace_connections_to_clean": credential_cleanup_count,
+                "provider_grants_to_revoke": provider_grants_to_revoke,
+                "provider_grants_preserved_for_other_workspaces": shared_provider_grants_preserved,
+            },
+            "storage": {
+                "cleanup_candidate_object_count": len(storage_objects),
+                "account_owned_object_count": user_owned_storage_count,
+                "personal_gallery_image_count": len(personal_gallery_images),
+                "unclassified_object_blockers": unclassified_storage_count,
+                "objects_by_bucket": bucket_counts,
+                "shared_workspace_object_blockers": shared_storage_count,
+            },
+            "blockers": blockers,
+            "account_deletion_enabled": worker_online,
+            "account_deletion_worker_online": worker_online,
+            "account_deletion_reason": None if worker_online else "The hosted account deletion API and a live cleanup worker must both be enabled after the reviewed migration is applied and free-tier service configuration is verified.",
+        }
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=503, detail="Account deletion preflight could not verify Storage ownership safely") from exc
+
+@app.post("/api/hosted/account/deletion/request")
+def hosted_account_deletion_request(req: HostedAccountDeletionReq, request: Request):
+    """Queue an explicitly confirmed deletion only after fresh authentication."""
+    if not account_deletion_is_enabled():
+        raise HTTPException(status_code=503, detail="Account deletion is not enabled for this deployment")
+    user = request.state.hosted_user
+    if not has_recent_password_reauthentication(user):
+        raise HTTPException(status_code=403, detail="Fresh password sign-in is required before account deletion")
+
+    user_id = user["user_id"]
+    try:
+        admin = SupabaseAdminRestClient()
+        if getattr(request.state, "account_deletion_tombstoned", False):
+            # A prior request already passed preflight and atomically created both
+            # tombstone and queue row. Do not rerun preflight: active leases or
+            # changed membership visibility must not strand session revocation.
+            queued = admin.get_account_deletion_request(user_id)
+            if not queued:
+                raise SupabaseAdminError("Existing tombstone has no verifiable deletion request")
+        else:
+            preflight = hosted_account_deletion_preflight(request)
+            if not preflight.get("account_deletion_enabled"):
+                raise HTTPException(status_code=503, detail="The account deletion worker is not online; no deletion request was queued")
+            if not preflight.get("preflight_clear"):
+                raise HTTPException(status_code=409, detail={
+                    "message": "Resolve account deletion blockers before confirming deletion",
+                    "blockers": preflight.get("blockers", []),
+                })
+            queued = admin.enqueue_account_deletion(user_id, {
+                "preflight_clear": True,
+                "workspace_ids": [item["workspace_id"] for item in preflight.get("workspaces", [])],
+                "requested_at": datetime.now(timezone.utc).isoformat(),
+            })
+            if not queued:
+                raise SupabaseAdminError("Account deletion queue did not return a durable request")
+        if not queued.get("sessions_revoked"):
+            admin.revoke_user_sessions(request.state.hosted_access_token)
+            if not admin.mark_account_deletion_sessions_revoked(user_id):
+                raise SupabaseAdminError("Account deletion session revocation state could not be persisted")
+        return {
+            "status": queued.get("status", "pending"),
+            "phase": queued.get("phase", "queued"),
+            "message": "Deletion request is durably queued. Cleanup will run asynchronously and can be retried safely.",
+        }
+    except SupabaseAdminError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="The deletion request is safely retained, but session revocation or queue verification needs retry. Submit the same confirmation again.",
+        ) from exc
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/channels")
+def hosted_workspace_channels(workspace_id: str, request: Request):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        items = client.select("shorts_channels", {
+            "select": "channel_id,platform,provider_channel_id,display_name,persona,is_active,created_at,updated_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.desc",
+        })
+        return {"items": items or []}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs")
+def hosted_workspace_jobs(
+    workspace_id: str,
+    request: Request,
+    limit: int = 50,
+    offset: int = 0,
+):
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 100 or offset < 0:
+        raise HTTPException(status_code=422, detail="Invalid jobs pagination")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        # Fetch one extra row to determine whether another page exists without
+        # requiring a separate count query or exposing rows outside this tenant.
+        rows = client.select("shorts_jobs", {
+            "select": "job_id,channel_id,topic,title,script,stage,approval_status,privacy_status,output_storage_key,created_at,updated_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.desc,job_id.desc",
+            "limit": str(limit + 1),
+            "offset": str(offset),
+        }) or []
+        has_more = len(rows) > limit
+        items = rows[:limit]
+        for item in items:
+            item["has_preview"] = bool(item.pop("output_storage_key", None))
+        return {
+            "items": items,
+            "has_more": has_more,
+            "next_offset": offset + len(items) if has_more else None,
+        }
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/topic-queue")
+def hosted_topic_queue_list(workspace_id: str, request: Request):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        items = client.select("shorts_topic_queue", {
+            "select": "topic_id,topic,source,region,source_name,source_url,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "order": "created_at.desc,topic_id.desc",
+            "limit": "50",
+        }) or []
+        return {"items": items, "storage": "server"}
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="서버 저장형 주제 큐의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/topic-queue")
+def hosted_topic_queue_add(
+    workspace_id: str, req: HostedTopicQueueCreateReq, request: Request
+):
+    _validate_workspace_id(workspace_id)
+    topic = " ".join(req.topic.split())
+    if not topic:
+        raise HTTPException(status_code=422, detail="Topic is required")
+    source_url = req.source_url.strip() if req.source_url else None
+    if source_url and not source_url.startswith("https://"):
+        raise HTTPException(status_code=422, detail="Only HTTPS source URLs are accepted")
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        rows = client.insert("shorts_topic_queue", {
+            "workspace_id": workspace_id,
+            "user_id": user_id,
+            "topic": topic,
+            "source": req.source.strip() or "manual",
+            "region": req.region.strip(),
+            "source_name": req.source_name.strip(),
+            "source_url": source_url,
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=403, detail="Workspace topic queue write was denied")
+        return {"item": rows[0], "storage": "server"}
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="서버 저장형 주제 큐의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        if exc.status_code == 409:
+            raise HTTPException(status_code=409, detail="이미 저장된 주제입니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.delete("/api/hosted/workspaces/{workspace_id}/topic-queue/{topic_id}")
+def hosted_topic_queue_delete(workspace_id: str, topic_id: UUID, request: Request):
+    _validate_workspace_id(workspace_id)
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        client.delete("shorts_topic_queue", {
+            "topic_id": f"eq.{topic_id}",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+        })
+        return {"deleted": True}
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="서버 저장형 주제 큐의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/preferences")
+def hosted_workspace_preferences_get(workspace_id: str, request: Request):
+    """Read this verified user's appearance preferences for a member workspace."""
+    _validate_workspace_id(workspace_id)
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    defaults = {
+        "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
+        "card": "rounded", "density": "comfortable", "font": "pretendard",
+        "chart": "expanded",
+    }
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        rows = client.select("workspace_preferences", {
+            "select": "layout,theme,accent,card,density,font,chart,updated_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not rows:
+            return {"settings": defaults, "configured": False, "storage": "server"}
+        settings = {key: rows[0][key] for key in defaults}
+        return {
+            "settings": settings,
+            "configured": True,
+            "updated_at": rows[0].get("updated_at"),
+            "storage": "server",
+        }
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="워크스페이스 설정 저장소의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+@app.put("/api/hosted/workspaces/{workspace_id}/preferences")
+def hosted_workspace_preferences_put(
+    workspace_id: str, req: HostedWorkspacePreferencesReq, request: Request
+):
+    """Persist allowlisted appearance settings under the verified user/workspace pair."""
+    _validate_workspace_id(workspace_id)
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    settings = req.dict()
+    payload = {
+        "workspace_id": workspace_id,
+        "user_id": user_id,
+        **settings,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    filters = {
+        "workspace_id": f"eq.{workspace_id}",
+        "user_id": f"eq.{user_id}",
+    }
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        existing = client.select("workspace_preferences", {
+            "select": "preference_id",
+            **filters,
+            "limit": "1",
+        }) or []
+        if existing:
+            rows = client.update("workspace_preferences", filters, {
+                **settings, "updated_at": payload["updated_at"],
+            }) or []
+        else:
+            try:
+                rows = client.insert("workspace_preferences", payload) or []
+            except SupabaseRestError as insert_error:
+                # Resolve a concurrent first-save race without widening the RLS scope.
+                if insert_error.status_code != 409:
+                    raise
+                rows = client.update("workspace_preferences", filters, {
+                    **settings, "updated_at": payload["updated_at"],
+                }) or []
+        if not rows:
+            raise HTTPException(status_code=403, detail="워크스페이스 설정 저장 권한이 없습니다.")
+        return {
+            "saved": True,
+            "settings": settings,
+            "updated_at": payload["updated_at"],
+            "storage": "server",
+        }
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="워크스페이스 설정 저장소의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+def _hosted_worker_enabled(variable: str) -> bool:
+    """Expose only safe worker activation flags; never expose credentials or claim process health."""
+    return os.getenv(variable, "false").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/overview")
+def hosted_workspace_overview(workspace_id: str, request: Request):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        workspace_filter = {"workspace_id": f"eq.{workspace_id}"}
+        return {
+            "workspace_id": workspace_id,
+            # Exact counts are evaluated under the caller's JWT/RLS.
+            # HEAD avoids downloading job rows and removes the previous 1,000-row cap.
+            "channel_count": client.count("shorts_channels", workspace_filter),
+            "active_channel_count": client.count(
+                "shorts_channels", {**workspace_filter, "is_active": "eq.true"}
+            ),
+            "job_count": client.count("shorts_jobs", workspace_filter),
+            "queued_count": client.count(
+                "shorts_jobs", {**workspace_filter, "stage": "eq.queued"}
+            ),
+            "review_pending_count": client.count(
+                "shorts_jobs", {
+                    **workspace_filter,
+                    "stage": "eq.review_pending",
+                    "approval_status": "eq.pending",
+                }
+            ),
+            "published_count": client.count(
+                "shorts_jobs", {**workspace_filter, "stage": "eq.published"}
+            ),
+            "worker_activation": {
+                "render": _hosted_worker_enabled("NEXUS_HOSTED_WORKER_ENABLED"),
+                "upload": _hosted_worker_enabled("NEXUS_HOSTED_UPLOAD_ENABLED"),
+                "trends": _hosted_worker_enabled("NEXUS_TREND_WORKER_ENABLED"),
+                "account_deletion": _hosted_worker_enabled("NEXUS_ACCOUNT_DELETION_WORKER_ENABLED"),
+            },
+            # No heartbeat table or process probe exists yet. Keep this explicitly unknown.
+            "worker_health": "not_observed",
+        }
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/trends")
+def hosted_workspace_trends(workspace_id: str, request: Request):
+    """Read shared public trend signals from Supabase after tenant membership verification."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{request.state.hosted_user['user_id']}",
+            "limit": "1",
+        }) or []
+        if not memberships:
+            raise HTTPException(status_code=404, detail="Workspace not found")
+        return read_shared_trends(client, limit=30)
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/analytics")
+def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: bool = False):
+    """Return real YouTube Analytics metrics for connections owned by this workspace."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user['user_id']}",
+            "limit": "1",
+        }) or []
+        if not memberships:
+            raise HTTPException(status_code=404, detail="Workspace not found")
+
+        connections = client.select("youtube_connections", {
+            "select": "connection_id,display_name,status,scopes",
+            "workspace_id": f"eq.{workspace_id}",
+            "provider": "eq.youtube",
+            "status": "in.(connected,reauth_required)",
+            "order": "created_at.asc",
+        }) or []
+        today = date.today()
+        end_date = today - timedelta(days=2)
+        start_date = end_date - timedelta(days=27)
+        start_text, end_text = start_date.isoformat(), end_date.isoformat()
+        connection_ids = [str(item["connection_id"]) for item in connections]
+        channel_rows = client.select("shorts_channels", {
+            "select": "channel_id,connection_id,provider_channel_id,display_name",
+            "workspace_id": f"eq.{workspace_id}",
+            "connection_id": "in.(" + ",".join(connection_ids) + ")",
+            "platform": "eq.youtube",
+            "is_active": "eq.true",
+        }) or [] if connection_ids else []
+        if connections and all(item.get("status") == "connected" for item in connections) and channel_rows and not refresh:
+            cutoff = (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat(timespec="seconds")
+            channel_ids = [str(item["channel_id"]) for item in channel_rows]
+            snapshots = client.select("shorts_analytics_snapshots", {
+                "select": "channel_id,metrics,fetched_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "channel_id": "in.(" + ",".join(channel_ids) + ")",
+                "period": "eq.month",
+                "fetched_at": f"gte.{cutoff}",
+                "order": "fetched_at.desc",
+            }) or []
+            latest = {}
+            for snapshot in snapshots:
+                latest.setdefault(str(snapshot["channel_id"]), snapshot)
+            if all(channel_id in latest for channel_id in channel_ids):
+                cached_channels = []
+                cached_totals = {key: 0.0 for key in (
+                    "views", "watch_minutes", "likes", "comments", "shares",
+                    "subscribers_gained", "subscribers_lost",
+                )}
+                cached_weighted_duration = 0.0
+                cached_views = 0.0
+                cached_subscribers = []
+                for channel in channel_rows:
+                    snapshot = latest[str(channel["channel_id"])]
+                    metric = snapshot.get("metrics") or {}
+                    if metric.get("provider_channel_id") != channel.get("provider_channel_id"):
+                        cached_channels = []
+                        break
+                    for key in cached_totals:
+                        cached_totals[key] += float(metric.get(key) or 0)
+                    views = float(metric.get("views") or 0)
+                    cached_views += views
+                    cached_weighted_duration += float(metric.get("average_view_duration_seconds") or 0) * views
+                    if metric.get("subscriber_count") is not None:
+                        cached_subscribers.append(int(metric["subscriber_count"]))
+                    cached_channels.append({
+                        "channel_id": str(channel["channel_id"]),
+                        "display_name": channel.get("display_name") or "YouTube",
+                        "status": "connected",
+                        **{key: metric.get(key) for key in (
+                            "views", "watch_minutes", "average_view_duration_seconds",
+                            "likes", "comments", "shares", "subscribers_gained",
+                            "subscribers_lost", "subscriber_count",
+                        )},
+                    })
+                cached_periods = {
+                    (
+                        str((latest[channel_id].get("metrics") or {}).get("period_start") or ""),
+                        str((latest[channel_id].get("metrics") or {}).get("period_end") or ""),
+                    )
+                    for channel_id in channel_ids
+                }
+                if len(cached_channels) == len(channel_rows) and len(cached_periods) == 1:
+                    cached_period_start, cached_period_end = next(iter(cached_periods))
+                    cached_period_start = cached_period_start or start_text
+                    cached_period_end = cached_period_end or end_text
+                    engagement = (
+                        (cached_totals["likes"] + cached_totals["comments"] + cached_totals["shares"])
+                        / cached_views * 100 if cached_views else 0.0
+                    )
+                    return {
+                        "status": "connected",
+                        "period_days": 28,
+                        "period_start": cached_period_start,
+                        "period_end": cached_period_end,
+                        **cached_totals,
+                        "average_view_duration_seconds": cached_weighted_duration / cached_views if cached_views else 0.0,
+                        "subscriber_count": sum(cached_subscribers) if cached_subscribers else None,
+                        "engagement_rate": engagement,
+                        "source": "YouTube Analytics API · saved snapshot",
+                        "updated_at": max(item["fetched_at"] for item in latest.values()),
+                        "channels": cached_channels,
+                        "note": "최근 12시간 이내 저장된 실제 YouTube Analytics API 스냅샷입니다. 새로고침을 누르면 최신 데이터를 다시 조회합니다.",
+                    }
+        if not connections:
+            return {
+                "status": "not_connected", "period_days": 28,
+                "period_start": start_text, "period_end": end_text,
+                "views": None, "watch_minutes": None, "average_view_duration_seconds": None,
+                "likes": None, "comments": None, "shares": None,
+                "subscribers_gained": None, "subscribers_lost": None,
+                "engagement_rate": None, "source": None, "updated_at": None,
+                "channels": [], "note": "YouTube 계정을 연결하면 실제 Analytics 지표가 표시됩니다.",
+            }
+
+        admin = SupabaseAdminRestClient()
+        config = GoogleOAuthConfig.from_env()
+        from google.auth.exceptions import RefreshError
+        from google.auth.transport.requests import Request as GoogleRequest
+        from google.oauth2.credentials import Credentials
+        from googleapiclient.discovery import build
+
+        channel_results = []
+        totals = {key: 0.0 for key in (
+            "views", "watch_minutes", "likes", "comments", "shares",
+            "subscribers_gained", "subscribers_lost",
+        )}
+        weighted_duration = 0.0
+        total_views = 0.0
+        subscribers = []
+        for connection in connections:
+            connection_id = str(connection["connection_id"])
+            if connection.get("status") == "reauth_required":
+                channel_results.append({
+                    "connection_id": connection_id,
+                    "display_name": connection.get("display_name") or "YouTube",
+                    "status": "reauth_required",
+                })
+                continue
+            scopes = set(connection.get("scopes") or [])
+            required_scopes = {
+                "https://www.googleapis.com/auth/yt-analytics.readonly",
+                "https://www.googleapis.com/auth/youtube.readonly",
+            }
+            if not required_scopes.issubset(scopes):
+                channel_results.append({
+                    "connection_id": connection_id,
+                    "display_name": connection.get("display_name") or "YouTube",
+                    "status": "scope_required",
+                })
+                continue
+            try:
+                credential = admin.get_credential(connection_id)
+                if not credential:
+                    channel_results.append({
+                        "connection_id": connection_id,
+                        "display_name": connection.get("display_name") or "YouTube",
+                        "status": "reauth_required",
+                    })
+                    continue
+                refresh_token = decrypt_refresh_token(
+                    credential["encrypted_refresh_token_hex"],
+                    credential["encryption_key_version"],
+                    provider=credential.get("encryption_provider") or "youtube",
+                )
+                credentials = Credentials(
+                    token=None,
+                    refresh_token=refresh_token,
+                    token_uri="https://oauth2.googleapis.com/token",
+                    client_id=config.client_id,
+                    client_secret=config.client_secret,
+                    scopes=sorted(required_scopes),
+                )
+                credentials.refresh(GoogleRequest())
+                # Google may rotate a refresh token during refresh. Persist a
+                # replacement encrypted before issuing further provider calls;
+                # otherwise the next request could be left with a revoked token.
+                rotated_refresh_token = credentials.refresh_token
+                if rotated_refresh_token and rotated_refresh_token != refresh_token:
+                    encrypted_refresh = encrypt_refresh_token(rotated_refresh_token)
+                    admin.upsert_credential(
+                        connection_id,
+                        workspace_id,
+                        encrypted_refresh["ciphertext_hex"],
+                        encrypted_refresh["key_version"],
+                        sorted(required_scopes),
+                        credentials.expiry.isoformat() if credentials.expiry else None,
+                    )
+                analytics = build("youtubeAnalytics", "v2", credentials=credentials, cache_discovery=False)
+                youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
+                report = analytics.reports().query(
+                    ids="channel==MINE",
+                    startDate=start_text,
+                    endDate=end_text,
+                    metrics="views,estimatedMinutesWatched,averageViewDuration,likes,comments,shares,subscribersGained,subscribersLost",
+                ).execute()
+                headers = [item.get("name") for item in report.get("columnHeaders", [])]
+                row = (report.get("rows") or [[]])[0]
+                values = dict(zip(headers, row))
+                stats_response = youtube.channels().list(part="id,statistics", mine=True).execute()
+                stats_items = stats_response.get("items") or []
+                stats_item = stats_items[0] if stats_items else {}
+                stats = stats_item.get("statistics") or {}
+                provider_channel_id = str(stats_item.get("id") or "")
+                metric = {
+                    "views": int(float(values.get("views") or 0)),
+                    "watch_minutes": float(values.get("estimatedMinutesWatched") or 0),
+                    "average_view_duration_seconds": float(values.get("averageViewDuration") or 0),
+                    "likes": int(float(values.get("likes") or 0)),
+                    "comments": int(float(values.get("comments") or 0)),
+                    "shares": int(float(values.get("shares") or 0)),
+                    "subscribers_gained": int(float(values.get("subscribersGained") or 0)),
+                    "subscribers_lost": int(float(values.get("subscribersLost") or 0)),
+                    "subscriber_count": None if stats.get("hiddenSubscriberCount", False) else int(stats.get("subscriberCount") or 0),
+                    "period_start": start_text,
+                    "period_end": end_text,
+                    "provider_channel_id": provider_channel_id,
+                }
+                matched_channels = [
+                    item for item in channel_rows
+                    if item.get("provider_channel_id") == provider_channel_id
+                    and str(item.get("connection_id") or "") == connection_id
+                ]
+                if not matched_channels:
+                    # Never report a provider account's metrics as workspace
+                    # analytics unless its verified provider channel is linked
+                    # to an active channel row in this exact workspace.
+                    channel_results.append({
+                        "connection_id": connection_id,
+                        "display_name": connection.get("display_name") or "YouTube",
+                        "status": "channel_mismatch",
+                    })
+                    continue
+                snapshot_persisted = True
+                for channel in matched_channels:
+                    try:
+                        admin.save_analytics_snapshot(
+                            workspace_id,
+                            str(channel["channel_id"]),
+                            metric,
+                            period="month",
+                        )
+                    except Exception as snapshot_exc:
+                        snapshot_persisted = False
+                        logger.warning(
+                            "Hosted Analytics snapshot persistence failed (%s)",
+                            type(snapshot_exc).__name__,
+                        )
+                for key in totals:
+                    totals[key] += metric[key]
+                weighted_duration += metric["average_view_duration_seconds"] * metric["views"]
+                total_views += metric["views"]
+                if metric["subscriber_count"] is not None:
+                    subscribers.append(metric["subscriber_count"])
+                channel_results.append({
+                    "connection_id": connection_id,
+                    "display_name": connection.get("display_name") or "YouTube",
+                    "status": "connected",
+                    "channel_id": matched_channels[0]["channel_id"] if matched_channels else None,
+                    "snapshot_persisted": snapshot_persisted,
+                    **{key: value for key, value in metric.items() if key not in {"period_start", "period_end"}},
+                })
+            except RefreshError as exc:
+                # Google auth wraps refresh-token invalid_grant responses in
+                # RefreshError. Distinguish revoked/expired credentials from
+                # transient provider failures without logging token material.
+                error_text = str(exc).lower()
+                reauth_required = (
+                    "invalid_grant" in error_text
+                    or ("refresh token" in error_text and ("expired" in error_text or "revoked" in error_text))
+                )
+                logger.warning(
+                    "Hosted YouTube Analytics token refresh failed (%s)",
+                    "reauthorization_required" if reauth_required else type(exc).__name__,
+                )
+                if reauth_required:
+                    try:
+                        admin.update_connection(
+                            connection_id,
+                            workspace_id,
+                            {"status": "reauth_required"},
+                        )
+                    except Exception as status_exc:
+                        logger.warning(
+                            "Hosted YouTube connection status update failed (%s)",
+                            type(status_exc).__name__,
+                        )
+                channel_results.append({
+                    "connection_id": connection_id,
+                    "display_name": connection.get("display_name") or "YouTube",
+                    "status": "reauth_required" if reauth_required else "error",
+                    "error_type": type(exc).__name__,
+                })
+            except Exception as exc:
+                logger.warning("Hosted YouTube Analytics query failed (%s)", type(exc).__name__)
+                channel_results.append({
+                    "connection_id": connection_id,
+                    "display_name": connection.get("display_name") or "YouTube",
+                    "status": "error",
+                    "error_type": type(exc).__name__,
+                })
+
+        connected_count = sum(1 for item in channel_results if item["status"] == "connected")
+        failed_count = len(channel_results) - connected_count
+        snapshot_persistence_failed = any(
+            item.get("status") == "connected" and item.get("snapshot_persisted") is False
+            for item in channel_results
+        )
+        if not connected_count:
+            status = ("scope_required" if any(x["status"] == "scope_required" for x in channel_results) else "reauth_required" if any(x["status"] == "reauth_required" for x in channel_results) else "error")
+            return {
+                "status": status, "period_days": 28,
+                "period_start": start_text, "period_end": end_text,
+                "views": None, "watch_minutes": None, "average_view_duration_seconds": None,
+                "likes": None, "comments": None, "shares": None,
+                "subscribers_gained": None, "subscribers_lost": None,
+                "engagement_rate": None, "subscriber_count": None,
+                "source": None, "updated_at": None, "channels": channel_results,
+                "note": "Analytics 권한을 확인하거나 YouTube 계정을 다시 연결해 주세요. 실제 수치는 추정하지 않습니다.",
+            }
+        engagement = (totals["likes"] + totals["comments"] + totals["shares"]) / total_views * 100 if total_views else 0.0
+        return {
+            "status": "partial" if failed_count or snapshot_persistence_failed else "connected",
+            "snapshot_persistence": "partial" if snapshot_persistence_failed else "saved",
+            "period_days": 28,
+            "period_start": start_text,
+            "period_end": end_text,
+            **totals,
+            "average_view_duration_seconds": weighted_duration / total_views if total_views else 0.0,
+            "subscriber_count": sum(subscribers) if subscribers else None,
+            "engagement_rate": engagement,
+            "source": "YouTube Analytics API",
+            "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "channels": channel_results,
+            "note": (
+                "실제 YouTube Analytics API의 최근 완료된 28일 데이터입니다. 예상치나 샘플 수치는 포함하지 않습니다."
+                + (" 일부 Analytics 스냅샷 저장에 실패해 최신 수치는 이번 응답에만 표시됩니다." if snapshot_persistence_failed else "")
+            ),
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (GoogleOAuthError, SupabaseAdminError, TokenVaultError) as exc:
+        logger.warning("Hosted Analytics setup failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="YouTube Analytics를 안전하게 조회할 수 없습니다.") from exc
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs")
+def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Request):
+    """Create a job and its target-platform inventory atomically under user RLS."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    topic = req.topic.strip()
+    if not topic:
+        raise HTTPException(status_code=422, detail="Topic is required")
+    try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
+        if req.platform_ids is not None:
+            if len(set(req.platform_ids)) != len(req.platform_ids):
+                raise HTTPException(status_code=422, detail="platform_ids must be unique")
+            catalog = {item["id"]: item for item in get_social_platform_catalog()}
+            unknown = sorted(set(req.platform_ids) - set(catalog))
+            if unknown:
+                raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
+            unavailable = sorted(
+                platform_id for platform_id in req.platform_ids
+                if not catalog[platform_id]["adapter_ready"]
+            )
+            if unavailable:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Platform adapters are not ready: " + ", ".join(unavailable),
+                )
+        if req.platform_locales:
+            for platform_id, locale in req.platform_locales.items():
+                if req.platform_ids is not None and platform_id not in req.platform_ids:
+                    raise HTTPException(status_code=422, detail="A platform locale must match a selected platform")
+                if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale or ""):
+                    raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
+        job = client.rpc("create_hosted_shorts_job", {
+            "p_workspace_id": workspace_id,
+            "p_channel_id": str(req.channel_id),
+            "p_topic": topic,
+            "p_title": req.title.strip(),
+            "p_script": req.script.strip(),
+            "p_platform_ids": req.platform_ids,
+            "p_platform_locales": req.platform_locales or {},
+        })
+        if not isinstance(job, dict) or not job.get("job_id"):
+            raise HTTPException(status_code=403, detail="Workspace job creation was denied")
+        return {"job": job}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/production-plan")
+def hosted_production_plan(workspace_id: str, req: HostedProductionPlanReq, request: Request):
+    """Calculate a tenant-scoped hybrid production target without creating jobs."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
+        catalog = get_social_platform_catalog()
+        allowed = {item["id"]: item for item in catalog}
+        if len(set(req.platform_ids)) != len(req.platform_ids):
+            raise HTTPException(status_code=422, detail="platform_ids must be unique")
+        unknown = sorted(set(req.platform_ids) - set(allowed))
+        if unknown:
+            raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
+        from production_plan import build_daily_production_plan
+        plan = build_daily_production_plan(
+            req.platform_ids,
+            total_target=req.total_target,
+            minimum_per_site=req.minimum_per_platform,
+            original_share=req.original_share,
+        )
+        plan["platforms"] = [
+            {
+                "id": platform_id,
+                "label": allowed[platform_id]["label"],
+                "adapter_ready": allowed[platform_id]["adapter_ready"],
+                "connectable": allowed[platform_id]["connectable"],
+                "status": allowed[platform_id]["status"],
+                "planned_outputs": plan["site_targets"][platform_id],
+            }
+            for platform_id in req.platform_ids
+        ]
+        return plan
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/production-batches")
+def hosted_create_production_batch(
+    workspace_id: str, req: HostedProductionBatchReq, request: Request
+):
+    """Atomically enqueue a validated hybrid batch; rendering and publishing remain separate."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        role = _require_workspace_member(client, workspace_id, user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor permission required")
+        if len(set(req.platform_ids)) != len(req.platform_ids):
+            raise HTTPException(status_code=422, detail="platform_ids must be unique")
+        if len(req.platform_ids) < 2:
+            raise HTTPException(status_code=422, detail="At least two ready platforms are required for hybrid adaptation")
+        catalog = {item["id"]: item for item in get_social_platform_catalog()}
+        unknown = sorted(set(req.platform_ids) - set(catalog))
+        if unknown:
+            raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
+        unready = sorted(pid for pid in req.platform_ids if not catalog[pid]["adapter_ready"])
+        if unready:
+            raise HTTPException(status_code=422, detail="Platform adapters are not ready: " + ", ".join(unready))
+
+        from production_plan import build_daily_production_plan
+        plan = build_daily_production_plan(
+            req.platform_ids,
+            total_target=req.total_target,
+            minimum_per_site=req.minimum_per_platform,
+            original_share=req.original_share,
+        )
+        if len(req.jobs) != plan["original_content_count"]:
+            raise HTTPException(status_code=422, detail="Batch must contain one master job per planned original item")
+
+        channels = client.select("shorts_channels", {
+            "select": "channel_id,platform,is_active",
+            "workspace_id": f"eq.{workspace_id}",
+            "is_active": "eq.true",
+        }) or []
+        active_channels = {
+            str(item["channel_id"]): item
+            for item in channels if item.get("channel_id") and item.get("platform")
+        }
+        channels_by_platform = {}
+        for channel_item in active_channels.values():
+            channels_by_platform.setdefault(channel_item["platform"], []).append(channel_item)
+        actual_site_targets = {pid: 0 for pid in req.platform_ids}
+        seen_topics = set()
+        rpc_jobs = []
+        variant_count = 0
+        for item in req.jobs:
+            topic = " ".join(item.topic.split())
+            normalized_topic = " ".join(topic.casefold().split())
+            if not topic or normalized_topic in seen_topics:
+                raise HTTPException(status_code=422, detail="Batch topics must be non-empty and unique")
+            seen_topics.add(normalized_topic)
+            selected = item.platform_ids
+            if len(set(selected)) != len(selected):
+                raise HTTPException(status_code=422, detail="A job cannot target a platform more than once")
+            if not set(selected).issubset(set(req.platform_ids)):
+                raise HTTPException(status_code=422, detail="Job targets must be included in the batch platform selection")
+            channel_id = str(item.channel_id)
+            channel = active_channels.get(channel_id)
+            if not channel:
+                raise HTTPException(status_code=422, detail="Every job must use an active channel in this workspace")
+            for target_platform in selected:
+                if target_platform != channel["platform"] and len(channels_by_platform.get(target_platform, [])) != 1:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Exactly one active target channel is required for {target_platform}",
+                    )
+            locales = item.platform_locales or {}
+            for platform_id, locale in locales.items():
+                if platform_id not in selected:
+                    raise HTTPException(status_code=422, detail="A locale must match a job target")
+                if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale or ""):
+                    raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
+            for platform_id in selected:
+                actual_site_targets[platform_id] += 1
+            variant_count += len(selected)
+            rpc_jobs.append({
+                "channel_id": channel_id,
+                "topic": topic,
+                "title": item.title.strip(),
+                "script": item.script.strip(),
+                "platform_ids": selected,
+                "platform_locales": locales,
+            })
+
+        if variant_count != plan["daily_target"]:
+            raise HTTPException(status_code=422, detail="Platform-variant count must equal the daily production target")
+        if actual_site_targets != plan["site_targets"]:
+            raise HTTPException(status_code=422, detail="Platform allocations must exactly match the plan")
+        if variant_count - len(rpc_jobs) != plan["adapted_variant_count"]:
+            raise HTTPException(status_code=422, detail="Platform-specific adapted variant count does not match the plan")
+
+        result = client.rpc("create_hosted_shorts_job_batch", {
+            "p_workspace_id": workspace_id,
+            "p_idempotency_key": req.idempotency_key,
+            "p_plan": plan,
+            "p_jobs": rpc_jobs,
+        })
+        if not isinstance(result, dict) or not result.get("batch_id"):
+            if isinstance(result, dict) and result.get("error") == "idempotency_conflict":
+                raise HTTPException(status_code=409, detail="Idempotency key was already used for a different batch")
+            raise HTTPException(status_code=403, detail="Workspace production batch creation was denied")
+        return {
+            "batch": result,
+            "plan": plan,
+            "execution_status": "queued_for_render",
+            "publishing_status": "requires_human_approval",
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/production-batches/auto")
+def hosted_generate_production_batch(
+    workspace_id: str, req: HostedProductionAutoBatchReq, request: Request
+):
+    """Generate original scripts locally from trend seeds and atomically enqueue platform variants."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        role = _require_workspace_member(client, workspace_id, user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor permission required")
+        if len(set(req.platform_ids)) != len(req.platform_ids):
+            raise HTTPException(status_code=422, detail="platform_ids must be unique")
+        catalog = {item["id"]: item for item in get_social_platform_catalog()}
+        unknown = sorted(set(req.platform_ids) - set(catalog))
+        if unknown:
+            raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
+        unready = sorted(pid for pid in req.platform_ids if not catalog[pid]["adapter_ready"])
+        if unready:
+            raise HTTPException(status_code=422, detail="Platform adapters are not ready: " + ", ".join(unready))
+
+        existing = client.select("shorts_production_batches", {
+            "select": "batch_id,job_ids,job_count,variant_count,status,plan",
+            "workspace_id": f"eq.{workspace_id}",
+            "created_by": f"eq.{user['user_id']}",
+            "idempotency_key": f"eq.{req.idempotency_key}",
+            "limit": "1",
+        }) or []
+        if existing:
+            saved = existing[0]
+            return {
+                "batch": {
+                    "batch_id": saved["batch_id"],
+                    "job_ids": saved.get("job_ids") or [],
+                    "job_count": saved.get("job_count") or 0,
+                    "variant_count": saved.get("variant_count") or 0,
+                    "status": saved.get("status") or "queued_for_render",
+                    "idempotent_replay": True,
+                },
+                "plan": saved.get("plan") or {},
+                "execution_status": saved.get("status") or "queued_for_render",
+                "publishing_status": "requires_human_approval",
+                "generation": {"provider": "existing_batch", "reused": True},
+            }
+
+        from production_plan import allocate_platform_targets, build_daily_production_plan
+        plan = build_daily_production_plan(
+            req.platform_ids,
+            total_target=req.total_target,
+            minimum_per_site=req.minimum_per_platform,
+            original_share=req.original_share,
+        )
+        if plan["original_content_count"] > 100:
+            raise HTTPException(status_code=422, detail="This batch size exceeds the current 100-master-job transaction limit")
+
+        channels = client.select("shorts_channels", {
+            "select": "channel_id,platform,is_active,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "is_active": "eq.true",
+            "order": "created_at.asc",
+        }) or []
+        channels_by_platform = {}
+        active_channels = []
+        for channel in channels:
+            if channel.get("channel_id") and channel.get("platform"):
+                active_channels.append(channel)
+                channels_by_platform.setdefault(channel["platform"], []).append(channel)
+        if req.source_channel_id:
+            source_channel = next(
+                (item for item in active_channels if str(item["channel_id"]) == str(req.source_channel_id)),
+                None,
+            )
+        else:
+            preferred = [
+                item for platform_id in ("youtube", "tiktok")
+                for item in channels_by_platform.get(platform_id, [])
+            ]
+            source_channel = preferred[0] if preferred else (active_channels[0] if active_channels else None)
+        if not source_channel:
+            raise HTTPException(status_code=422, detail="An active source channel is required to generate this batch")
+        for platform_id in req.platform_ids:
+            if platform_id != source_channel["platform"] and len(channels_by_platform.get(platform_id, [])) != 1:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Exactly one active target channel is required for {platform_id}",
+                )
+
+        from hosted_trend_store import read_shared_trends
+        trend_data = read_shared_trends(client, limit=60)
+        trend_seeds = trend_data.get("items") or []
+        generation_source = "public_trend_signals"
+        if not trend_seeds:
+            saved_topics = client.select("shorts_topic_queue", {
+                "select": "topic,region,source_name",
+                "workspace_id": f"eq.{workspace_id}",
+                "order": "created_at.desc",
+                "limit": "100",
+            }) or []
+            if saved_topics:
+                trend_seeds = saved_topics
+                generation_source = "saved_topic_queue"
+            else:
+                trend_seeds = [
+                    {"topic": "생성형 AI와 일상 업무 생산성", "region": "KR", "ai_reason": "evergreen seed"},
+                    {"topic": "디지털 보안과 개인정보 보호 습관", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "온라인 쇼핑에서 합리적으로 비교하는 방법", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "원격 협업과 새로운 업무 방식", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "학습 습관과 기억을 돕는 기술", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "기후와 에너지 전환을 이해하는 기초", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "디지털 창작 도구의 새로운 활용", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "개인 재무를 관리하는 기본 원칙", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "여행 계획을 더 효율적으로 세우는 법", "region": "Global", "ai_reason": "evergreen seed"},
+                    {"topic": "일상 속 과학 원리를 쉽게 이해하기", "region": "Global", "ai_reason": "evergreen seed"},
+                ]
+                generation_source = "curated_evergreen_fallback"
+
+        recent_jobs = client.select("shorts_jobs", {
+            "select": "topic,script",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.desc",
+            "limit": "200",
+        }) or []
+        exclude_topics = [str(item.get("topic") or "") for item in recent_jobs if item.get("topic")]
+        exclude_scripts = [str(item.get("script") or "") for item in recent_jobs if item.get("script")]
+
+        from local_ollama import generate_short_content_batch
+        generated = generate_short_content_batch(
+            trend_seeds=trend_seeds,
+            exclude_topics=exclude_topics,
+            exclude_scripts=exclude_scripts,
+            count=plan["original_content_count"],
+            language=req.source_locale,
+        )
+        allocations = allocate_platform_targets(
+            plan["site_targets"], plan["original_content_count"]
+        )
+        batch_req = HostedProductionBatchReq(
+            idempotency_key=req.idempotency_key,
+            platform_ids=req.platform_ids,
+            total_target=req.total_target,
+            minimum_per_platform=req.minimum_per_platform,
+            original_share=req.original_share,
+            jobs=[
+                HostedProductionBatchJobReq(
+                    channel_id=source_channel["channel_id"],
+                    topic=item["topic"],
+                    title=item["title"],
+                    script=item["script"],
+                    platform_ids=allocations[index],
+                )
+                for index, item in enumerate(generated)
+            ],
+        )
+        result = hosted_create_production_batch(workspace_id, batch_req, request)
+        result["generation"] = {
+            "provider": "local_ollama",
+            "source": generation_source,
+            "language": req.source_locale,
+            "master_items": len(generated),
+        }
+        return result
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Local Ollama generation is unavailable or the generated batch failed quality validation",
+        ) from exc
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/social/platforms")
+def hosted_social_platforms(workspace_id: str, request: Request):
+    """Return the provider catalogue and per-workspace connection counts."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not memberships:
+            raise HTTPException(status_code=404, detail="Workspace not found")
+        connections = client.select("youtube_connections", {
+            "select": "provider,status",
+            "workspace_id": f"eq.{workspace_id}",
+        }) or []
+        counts = {}
+        for connection in connections:
+            if connection.get("status") == "connected":
+                provider = connection.get("provider")
+                counts[provider] = counts.get(provider, 0) + 1
+        items = get_social_platform_catalog()
+        for item in items:
+            item["connected_account_count"] = counts.get(item["id"], 0)
+        return {"items": items}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/social/connections")
+def hosted_social_connections(workspace_id: str, request: Request):
+    """List all provider connections in the active workspace, not just YouTube."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not memberships:
+            raise HTTPException(status_code=404, detail="Workspace not found")
+        items = client.select("youtube_connections", {
+            "select": "connection_id,provider,provider_account_id,display_name,status,scopes,created_at,updated_at,disconnected_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.desc",
+        })
+        return {"items": items or []}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/youtube/connections")
+def hosted_youtube_connections(workspace_id: str, request: Request):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        items = client.select("youtube_connections", {
+            "select": "connection_id,provider,provider_account_id,display_name,status,scopes,created_at,updated_at,disconnected_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.desc",
+        })
+        return {"items": items or []}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/youtube/connect")
+def hosted_youtube_connect(workspace_id: str, request: Request):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user['user_id']}",
+        }) or []
+        if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        config = GoogleOAuthConfig.from_env()
+        state, state_hash = create_oauth_state()
+        verifier, challenge = create_pkce_pair()
+        return_uri = f"{config.app_url}/signup"
+        expires_at = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        admin = SupabaseAdminRestClient()
+        admin.store_oauth_state(
+            state_hash, user["user_id"], workspace_id, config.redirect_uri,
+            return_uri, verifier, expires_at,
+        )
+        return {"authorization_url": config.authorization_url(state, challenge)}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (GoogleOAuthError, SupabaseAdminError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/tiktok/connect")
+def hosted_tiktok_connect(workspace_id: str, request: Request):
+    """Start a server-side TikTok Login Kit flow for an owner/admin."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user['user_id']}",
+            "limit": "1",
+        }) or []
+        if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        config = TikTokOAuthConfig.from_env()
+        state, state_hash = create_oauth_state()
+        verifier, _challenge = create_pkce_pair()
+        return_uri = f"{config.app_url}/signup"
+        expires_at = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        SupabaseAdminRestClient().store_oauth_state(
+            state_hash, user["user_id"], workspace_id, config.redirect_uri,
+            return_uri, verifier, expires_at, provider="tiktok",
+        )
+        return {"authorization_url": config.authorization_url(state)}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (TikTokOAuthError, SupabaseAdminError) as exc:
+        raise HTTPException(status_code=503, detail="TikTok OAuth is not configured") from exc
+
+
+@app.get("/api/hosted/tiktok/callback")
+def hosted_tiktok_callback(
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    error_description: str | None = None,
+):
+    if not state:
+        raise HTTPException(status_code=400, detail="OAuth state is required")
+    state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+    try:
+        admin = SupabaseAdminRestClient()
+        state_data = admin.consume_oauth_state(state_hash)
+        if not state_data or state_data.get("provider") != "tiktok":
+            raise HTTPException(status_code=400, detail="TikTok OAuth state is invalid, expired, or already consumed")
+        config = TikTokOAuthConfig.from_env()
+        expected_return_uri = f"{config.app_url}/signup"
+        if state_data.get("redirect_uri") != config.redirect_uri or state_data.get("return_uri") != expected_return_uri:
+            raise HTTPException(status_code=400, detail="TikTok OAuth redirect configuration mismatch")
+        if error:
+            logger.info("TikTok OAuth was not completed (%s)", str(error)[:64])
+            return RedirectResponse(f"{expected_return_uri}?tiktok=denied", status_code=303)
+        if not code:
+            raise HTTPException(status_code=400, detail="TikTok authorization code is missing")
+
+        memberships = admin.list_account_user_memberships(state_data["user_id"])
+        if not any(
+            row.get("workspace_id") == state_data["workspace_id"]
+            and row.get("role") in {"owner", "admin"}
+            for row in memberships
+        ):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
+
+        token_data = config.exchange_code(code)
+        account = config.fetch_account(token_data["access_token"])
+        if account["account_id"] != token_data.get("open_id"):
+            raise TikTokOAuthError("TikTok account identity did not match the token subject")
+        refresh_token = token_data.get("refresh_token")
+        if not refresh_token:
+            raise TikTokOAuthError("TikTok did not return a refresh token")
+        encrypted = encrypt_refresh_token(refresh_token, provider="tiktok")
+        scopes = [scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()]
+        refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
+        token_expires_at = (
+            datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)
+        ).isoformat()
+
+        memberships = admin.list_account_user_memberships(state_data["user_id"])
+        if not any(
+            row.get("workspace_id") == state_data["workspace_id"]
+            and row.get("role") in {"owner", "admin"}
+            for row in memberships
+        ):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
+
+        connections = admin.upsert_connection({
+            "workspace_id": state_data["workspace_id"],
+            "provider": "tiktok",
+            "provider_account_id": account["account_id"],
+            "display_name": account.get("display_name") or "TikTok account",
+            "status": "connected",
+            "scopes": scopes,
+            "connected_by": state_data["user_id"],
+            "disconnected_at": None,
+        })
+        if not connections:
+            raise SupabaseAdminError("TikTok connection metadata could not be saved")
+        connection_id = connections[0]["connection_id"]
+        try:
+            admin.upsert_credential(
+                connection_id, state_data["workspace_id"], encrypted["ciphertext_hex"],
+                encrypted["key_version"], scopes, token_expires_at, provider="tiktok",
+            )
+            admin.upsert_channel({
+                "workspace_id": state_data["workspace_id"],
+                "connection_id": connection_id,
+                "platform": "tiktok",
+                "provider_channel_id": account["account_id"],
+                "display_name": account.get("display_name") or "TikTok account",
+                "created_by": state_data["user_id"],
+            })
+        except SupabaseAdminError:
+            admin.update_connection(connection_id, state_data["workspace_id"], {
+                "status": "reauth_required",
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            })
+            raise
+        return RedirectResponse(f"{expected_return_uri}?tiktok=connected", status_code=303)
+    except HTTPException:
+        raise
+    except (TikTokOAuthError, SupabaseAdminError, TokenVaultError, ValueError) as exc:
+        logger.warning("TikTok OAuth callback failed (%s)", type(exc).__name__)
+        try:
+            config = TikTokOAuthConfig.from_env()
+            return RedirectResponse(f"{config.app_url}/signup?tiktok=error", status_code=303)
+        except TikTokOAuthError:
+            raise HTTPException(status_code=503, detail="TikTok OAuth is not configured") from exc
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/tiktok/{connection_id}/disconnect")
+def hosted_tiktok_disconnect(workspace_id: str, connection_id: UUID, request: Request):
+    """Revoke a TikTok grant safely, preserving rotated refresh tokens for retries."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user['user_id']}",
+            "limit": "1",
+        }) or []
+        if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        connections = client.select("youtube_connections", {
+            "select": "connection_id,status,provider,provider_account_id",
+            "workspace_id": f"eq.{workspace_id}",
+            "connection_id": f"eq.{connection_id}",
+            "provider": "eq.tiktok",
+        }) or []
+        if not connections:
+            raise HTTPException(status_code=404, detail="TikTok connection not found")
+        admin = SupabaseAdminRestClient()
+        connection_key = str(connection_id)
+        credential = admin.get_credential(connection_key)
+        revocation_state = admin.get_youtube_disconnect_state(connection_key)
+        if credential:
+            shared_grant = admin.has_other_active_connections(
+                connections[0]["provider_account_id"], connection_key, provider="tiktok"
+            )
+            if shared_grant:
+                saved = admin.set_youtube_disconnect_state(connection_key, "preserved")
+                if saved != "preserved":
+                    raise SupabaseAdminError("Shared TikTok grant preservation state was not persisted")
+            elif revocation_state not in {"revoked", "preserved", "not_required"}:
+                started = admin.set_youtube_disconnect_state(connection_key, "revocation_started")
+                if started != "revocation_started":
+                    raise SupabaseAdminError("TikTok token revocation intent was not durably recorded")
+                refresh_token = decrypt_refresh_token(
+                    credential["encrypted_refresh_token_hex"],
+                    credential["encryption_key_version"],
+                    provider=credential.get("encryption_provider") or "youtube",
+                )
+                config = TikTokOAuthConfig.from_env()
+                token_data = config.refresh_access_token(refresh_token)
+                rotated_refresh = token_data.get("refresh_token") or refresh_token
+                encrypted = encrypt_refresh_token(rotated_refresh, provider="tiktok")
+                refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
+                admin.upsert_credential(
+                    connection_key, workspace_id, encrypted["ciphertext_hex"],
+                    encrypted["key_version"], token_data.get("scope", "").split(","),
+                    (datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)).isoformat(),
+                    provider="tiktok",
+                )
+                config.revoke_access_token(token_data["access_token"])
+                completed = admin.set_youtube_disconnect_state(connection_key, "revoked")
+                if completed != "revoked":
+                    raise SupabaseAdminError("TikTok token revocation result was not durably recorded")
+        elif revocation_state == "revocation_started":
+            raise SupabaseAdminError("TikTok token revocation outcome is uncertain; credential retained for safe retry")
+        elif revocation_state is None:
+            saved = admin.set_youtube_disconnect_state(connection_key, "not_required")
+            if saved != "not_required":
+                raise SupabaseAdminError("No-token disconnect state was not durably recorded")
+        updated = admin.update_connection(connection_key, workspace_id, {
+            "status": "disconnected",
+            "disconnected_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        })
+        if not updated:
+            raise SupabaseAdminError("TikTok connection could not be updated")
+        admin.update_channels(workspace_id, connection_key, {
+            "is_active": False,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        })
+        admin.delete_credential(connection_key)
+        return {"status": "disconnected", "connection_id": connection_key}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (TikTokOAuthError, SupabaseAdminError, TokenVaultError) as exc:
+        raise HTTPException(status_code=502, detail="TikTok disconnection could not be completed safely") from exc
+
+
+@app.get("/api/hosted/youtube/callback")
+def hosted_youtube_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    # Correlate OAuth failures without logging authorization codes, state,
+    # PKCE verifiers, provider identities, or access/refresh tokens.
+    request_id = request.headers.get("x-vercel-id", "")
+    if not re.fullmatch(r"[A-Za-z0-9:._-]{1,128}", request_id):
+        request_id = "unavailable"
+    stage = "validate_callback"
+    if not state:
+        logger.warning("YouTube OAuth callback stopped stage=%s status=400 request_id=%s", stage, request_id)
+        raise HTTPException(status_code=400, detail="OAuth state is required")
+    state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+    try:
+        stage = "consume_state"
+        admin = SupabaseAdminRestClient()
+        state_data = admin.consume_oauth_state(state_hash)
+        if not state_data:
+            raise HTTPException(status_code=400, detail="OAuth state is invalid, expired, or already consumed")
+        stage = "validate_oauth_configuration"
+        config = GoogleOAuthConfig.from_env()
+        expected_return_uri = f"{config.app_url}/signup"
+        if state_data.get("redirect_uri") != config.redirect_uri or state_data.get("return_uri") != expected_return_uri:
+            raise HTTPException(status_code=400, detail="OAuth redirect configuration mismatch")
+        if error:
+            logger.info("YouTube OAuth callback ended stage=provider_denied request_id=%s", request_id)
+            return RedirectResponse(f"{expected_return_uri}?youtube=denied", status_code=303)
+        if not code:
+            raise HTTPException(status_code=400, detail="OAuth authorization code is missing")
+
+        stage = "verify_membership_before_exchange"
+        # OAuth may take several minutes. Re-check the initiating user's current
+        # workspace role after the public callback returns; a previously valid
+        # one-time state must not preserve admin rights after membership removal
+        # or role downgrade.
+        memberships = admin.list_account_user_memberships(state_data["user_id"])
+        if not any(
+            row.get("workspace_id") == state_data["workspace_id"]
+            and row.get("role") in {"owner", "admin"}
+            for row in memberships
+        ):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
+
+        stage = "exchange_google_code"
+        token_data = config.exchange_code(code, state_data["code_verifier"])
+        refresh_token = token_data.get("refresh_token")
+        if not refresh_token:
+            logger.warning("YouTube OAuth callback stopped stage=refresh_token_missing request_id=%s", request_id)
+            return RedirectResponse(f"{expected_return_uri}?youtube=reauth_required", status_code=303)
+        stage = "verify_google_account"
+        account = config.fetch_account(token_data["access_token"])
+        stage = "fetch_youtube_channels"
+        channels = config.fetch_channels(token_data["access_token"])
+        stage = "encrypt_refresh_token"
+        encrypted = encrypt_refresh_token(refresh_token)
+        scopes = (token_data.get("scope") or "").split()
+        expires_in = max(60, int(token_data.get("expires_in") or 3600))
+        token_expires_at = (datetime.now(timezone.utc) + timedelta(seconds=expires_in)).isoformat()
+        # Re-check immediately before privileged persistence as the Google round
+        # trip may have outlived the initiator's workspace-admin membership.
+        stage = "verify_membership_before_persist"
+        memberships = admin.list_account_user_memberships(state_data["user_id"])
+        if not any(
+            row.get("workspace_id") == state_data["workspace_id"]
+            and row.get("role") in {"owner", "admin"}
+            for row in memberships
+        ):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
+
+        stage = "persist_connection"
+        connections = admin.upsert_connection({
+            "workspace_id": state_data["workspace_id"],
+            "provider": "youtube",
+            "provider_account_id": account["account_id"],
+            "display_name": account.get("email") or account.get("name") or "Google account",
+            "status": "connected",
+            "scopes": scopes,
+            "connected_by": state_data["user_id"],
+            "disconnected_at": None,
+        })
+        if not connections:
+            raise SupabaseAdminError("YouTube connection metadata could not be saved")
+        connection_id = connections[0]["connection_id"]
+        try:
+            stage = "persist_refresh_credential"
+            admin.upsert_credential(
+                connection_id, state_data["workspace_id"], encrypted["ciphertext_hex"],
+                encrypted["key_version"], scopes, token_expires_at,
+            )
+            stage = "persist_youtube_channels"
+            for channel in channels:
+                admin.upsert_channel({
+                    "workspace_id": state_data["workspace_id"],
+                    "connection_id": connection_id,
+                    "platform": "youtube",
+                    "provider_channel_id": channel["channel_id"],
+                    "display_name": channel["title"],
+                    "created_by": state_data["user_id"],
+                })
+        except SupabaseAdminError:
+            admin.update_connection(connection_id, state_data["workspace_id"], {
+                "status": "reauth_required",
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            })
+            raise
+        logger.info(
+            "YouTube OAuth callback completed stage=complete channel_count=%s request_id=%s",
+            len(channels),
+            request_id,
+        )
+        return RedirectResponse(f"{expected_return_uri}?youtube=connected", status_code=303)
+    except HTTPException as exc:
+        logger.warning(
+            "YouTube OAuth callback stopped stage=%s status=%s request_id=%s",
+            stage,
+            exc.status_code,
+            request_id,
+        )
+        raise
+    except (GoogleOAuthError, SupabaseAdminError, TokenVaultError, ValueError) as exc:
+        logger.warning(
+            "YouTube OAuth callback failed stage=%s exception_type=%s request_id=%s",
+            stage,
+            type(exc).__name__,
+            request_id,
+        )
+        try:
+            config = GoogleOAuthConfig.from_env()
+            return RedirectResponse(f"{config.app_url}/signup?youtube=error", status_code=303)
+        except GoogleOAuthError:
+            raise HTTPException(status_code=503, detail="YouTube OAuth is not configured") from exc
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/youtube/{connection_id}/disconnect")
+def hosted_youtube_disconnect(workspace_id: str, connection_id: UUID, request: Request):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user['user_id']}",
+        }) or []
+        if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        connections = client.select("youtube_connections", {
+            "select": "connection_id,status,provider_account_id",
+            "workspace_id": f"eq.{workspace_id}",
+            "connection_id": f"eq.{connection_id}",
+        }) or []
+        if not connections:
+            raise HTTPException(status_code=404, detail="YouTube connection not found")
+        admin = SupabaseAdminRestClient()
+        connection_key = str(connection_id)
+        credential = admin.get_credential(connection_key)
+        revocation_state = admin.get_youtube_disconnect_state(connection_key)
+        if credential:
+            shared_grant = admin.has_other_active_connections(
+                connections[0]["provider_account_id"], connection_key
+            )
+            target_state = "preserved" if shared_grant else revocation_state
+            if shared_grant:
+                saved = admin.set_youtube_disconnect_state(connection_key, "preserved")
+                if saved != "preserved":
+                    raise SupabaseAdminError("Shared Google grant preservation state was not persisted")
+            elif target_state not in {"revoked", "preserved", "not_required"}:
+                started = admin.set_youtube_disconnect_state(connection_key, "revocation_started")
+                if started != "revocation_started":
+                    raise SupabaseAdminError("Google token revocation intent was not durably recorded")
+                refresh_token = decrypt_refresh_token(
+                    credential["encrypted_refresh_token_hex"],
+                    credential["encryption_key_version"],
+                )
+                GoogleOAuthConfig.from_env().revoke_refresh_token(refresh_token)
+                completed = admin.set_youtube_disconnect_state(connection_key, "revoked")
+                if completed != "revoked":
+                    raise SupabaseAdminError("Google token revocation result was not durably recorded")
+        elif revocation_state == "revocation_started":
+            raise SupabaseAdminError("Google token revocation outcome is uncertain; credential retained for safe retry")
+        elif revocation_state is None:
+            saved = admin.set_youtube_disconnect_state(connection_key, "not_required")
+            if saved != "not_required":
+                raise SupabaseAdminError("No-token disconnect state was not durably recorded")
+        updated = admin.update_connection(str(connection_id), workspace_id, {
+            "status": "disconnected",
+            "disconnected_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        })
+        if not updated:
+            raise SupabaseAdminError("YouTube connection could not be updated")
+        admin.update_channels(workspace_id, str(connection_id), {
+            "is_active": False,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        })
+        admin.delete_credential(str(connection_id))
+        return {"status": "disconnected", "connection_id": str(connection_id)}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (GoogleOAuthError, SupabaseAdminError, TokenVaultError) as exc:
+        raise HTTPException(status_code=502, detail="YouTube disconnection could not be completed safely") from exc
+
+
+@app.get("/api/hosted/jobs/{job_id}/preview")
+def hosted_job_preview(job_id: UUID, request: Request):
+    client = _hosted_rest_client(request)
+    try:
+        rows = client.select("shorts_jobs", {
+            "select": "job_id,workspace_id,output_storage_key",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not rows or not rows[0].get("output_storage_key"):
+            raise HTTPException(status_code=404, detail="Rendered preview is not available")
+        _require_workspace_member(client, rows[0]["workspace_id"], request.state.hosted_user["user_id"])
+        signed_url = SupabaseAdminRestClient().create_signed_url(rows[0]["output_storage_key"], 300)
+        return {"signed_url": signed_url, "expires_in": 300}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/hosted/jobs/{job_id}/platform-variants")
+def hosted_job_platform_variants(job_id: UUID, request: Request):
+    """Return tenant-authorized derivative metadata and short-lived private preview URLs."""
+    client = _hosted_rest_client(request)
+    try:
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,workspace_id",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Job not found")
+        workspace_id = jobs[0]["workspace_id"]
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        rows = client.select("shorts_job_platform_variants", {
+            "select": "variant_id,platform_id,locale,status,metadata,failure_code,storage_key,created_at,updated_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "order": "created_at.asc",
+        }) or []
+        admin = SupabaseAdminRestClient()
+        items = []
+        for row in rows:
+            item = {
+                "variant_id": row["variant_id"],
+                "platform_id": row["platform_id"],
+                "locale": row.get("locale"),
+                "status": row["status"],
+                "metadata": row.get("metadata") or {},
+                "failure_code": row.get("failure_code"),
+                "updated_at": row.get("updated_at"),
+            }
+            if row.get("status") == "review_pending" and row.get("storage_key"):
+                item["signed_url"] = admin.create_signed_url(row["storage_key"], 300)
+                item["expires_in"] = 300
+            items.append(item)
+        return {"items": items}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=502, detail="Platform variant previews are temporarily unavailable") from exc
+
+
+
+def _hosted_tiktok_inbox_variant_context(client, workspace_id, variant_id, user_id):
+    memberships = client.select("workspace_members", {
+        "select": "role",
+        "workspace_id": f"eq.{workspace_id}",
+        "user_id": f"eq.{user_id}",
+        "limit": "1",
+    }) or []
+    if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+        raise HTTPException(status_code=403, detail="Workspace owner or admin permission required for TikTok transfer")
+
+    variants = client.select("shorts_job_platform_variants", {
+        "select": "variant_id,workspace_id,job_id,platform_id,target_channel_id,status,metadata,storage_key,locale",
+        "workspace_id": f"eq.{workspace_id}",
+        "variant_id": f"eq.{variant_id}",
+        "limit": "1",
+    }) or []
+    if not variants:
+        raise HTTPException(status_code=404, detail="TikTok platform variant not found")
+    variant = variants[0]
+    if variant.get("platform_id") != "tiktok" or variant.get("status") != "approved":
+        raise HTTPException(status_code=409, detail="Only finally approved TikTok variants can be transferred")
+
+    jobs = client.select("shorts_jobs", {
+        "select": "job_id,approval_status",
+        "workspace_id": f"eq.{workspace_id}",
+        "job_id": f"eq.{variant['job_id']}",
+        "limit": "1",
+    }) or []
+    if not jobs or jobs[0].get("approval_status") != "approved":
+        raise HTTPException(status_code=409, detail="Parent content must have final human approval")
+
+    channels = client.select("shorts_channels", {
+        "select": "channel_id,connection_id",
+        "workspace_id": f"eq.{workspace_id}",
+        "channel_id": f"eq.{variant['target_channel_id']}",
+        "limit": "1",
+    }) or []
+    if not channels or not channels[0].get("connection_id"):
+        raise HTTPException(status_code=409, detail="TikTok destination account is unavailable")
+
+    connections = client.select("youtube_connections", {
+        "select": "connection_id,provider,display_name,status,scopes",
+        "workspace_id": f"eq.{workspace_id}",
+        "connection_id": f"eq.{channels[0]['connection_id']}",
+        "provider": "eq.tiktok",
+        "limit": "1",
+    }) or []
+    if not connections:
+        raise HTTPException(status_code=409, detail="TikTok destination account is unavailable")
+    connection = connections[0]
+    scopes = connection.get("scopes") or []
+    if connection.get("status") != "connected" or "video.upload" not in scopes:
+        raise HTTPException(status_code=409, detail="TikTok video.upload authorization is required")
+    return variant, connection
+
+
+def _tiktok_verified_media_url_prefix():
+    supabase_url = os.getenv("NEXUS_SUPABASE_URL", "").strip().rstrip("/")
+    configured = os.getenv("NEXUS_TIKTOK_VERIFIED_MEDIA_URL_PREFIX", "").strip()
+    expected = supabase_url + "/storage/v1/object/sign/nexus-shorts/"
+    if not supabase_url.startswith("https://") or not configured or configured != expected:
+        raise HTTPException(
+            status_code=503,
+            detail="TikTok verified private-media URL prefix is not configured",
+        )
+    return expected
+
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/tiktok/approved-variants")
+def hosted_tiktok_approved_inbox_variants(workspace_id: str, request: Request):
+    """List approved TikTok variants eligible for explicit creator-inbox review."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        rows = client.select("shorts_job_platform_variants", {
+            "select": "variant_id,job_id,platform_id,locale,status,metadata,storage_key",
+            "workspace_id": f"eq.{workspace_id}",
+            "platform_id": "eq.tiktok",
+            "status": "eq.approved",
+            "order": "updated_at.desc",
+            "limit": "100",
+        }) or []
+        items = []
+        for row in rows:
+            try:
+                snapshot = build_tiktok_inbox_consent_snapshot(row)
+            except TikTokInboxConsentError:
+                continue
+            items.append({
+                "variant_id": row["variant_id"],
+                "job_id": row["job_id"],
+                "locale": snapshot["locale"],
+                "title": snapshot["title"],
+                "description": snapshot["description"],
+                "hashtags": snapshot["hashtags"],
+                "content_sha256": snapshot["content_sha256"],
+            })
+        enabled = os.getenv("NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        return {"items": items, "inbox_upload_enabled": enabled}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/tiktok/variants/{variant_id}/inbox-preview")
+def hosted_tiktok_inbox_preview(workspace_id: str, variant_id: UUID, request: Request):
+    """Return the exact private media and editable copy for an owner/admin to review."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        variant, connection = _hosted_tiktok_inbox_variant_context(
+            client, workspace_id, str(variant_id), user_id
+        )
+        snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
+        admin = SupabaseAdminRestClient()
+        signed_url = admin.create_signed_url(variant["storage_key"], 900)
+        config = TikTokOAuthConfig.from_env()
+        if not config.inbox_upload_enabled:
+            raise HTTPException(status_code=409, detail="TikTok inbox transfer is disabled by the operator")
+        _tiktok_verified_media_url_prefix()
+        return {
+            "variant_id": str(variant_id),
+            "connection_id": connection["connection_id"],
+            "destination_account": connection.get("display_name") or "TikTok account",
+            "signed_url": signed_url,
+            "expires_in": 900,
+            "consent_required": True,
+            "publicly_published": False,
+            **snapshot,
+        }
+    except HTTPException:
+        raise
+    except TikTokInboxConsentError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (TikTokOAuthError, SupabaseAdminError) as exc:
+        raise HTTPException(status_code=503, detail="TikTok inbox transfer is not configured") from exc
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/tiktok/variants/{variant_id}/inbox-deliveries")
+def hosted_tiktok_inbox_delivery(
+    workspace_id: str, variant_id: UUID, req: HostedTikTokInboxDeliveryReq, request: Request
+):
+    """Transfer one reviewed variant to TikTok's creator inbox after express consent."""
+    _validate_workspace_id(workspace_id)
+    if req.consent_confirmed is not True:
+        raise HTTPException(status_code=400, detail="Explicit per-transfer creator consent is required")
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        variant, connection = _hosted_tiktok_inbox_variant_context(
+            client, workspace_id, str(variant_id), user_id
+        )
+        preview_snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
+        if req.preview_sha256 != preview_snapshot["content_sha256"]:
+            raise HTTPException(
+                status_code=409,
+                detail="TikTok video or destination changed; reopen the preview and confirm again",
+            )
+        if any(not isinstance(tag, str) or len(tag.strip().lstrip("#")) > 64 for tag in req.hashtags):
+            raise HTTPException(status_code=422, detail="TikTok hashtags must be 64 characters or fewer")
+        snapshot = build_tiktok_inbox_consent_snapshot(
+            variant,
+            connection["connection_id"],
+            reviewed_copy={
+                "title": req.title,
+                "description": req.description,
+                "hashtags": req.hashtags,
+            },
+        )
+        config = TikTokOAuthConfig.from_env()
+        if not config.inbox_upload_enabled:
+            raise HTTPException(status_code=409, detail="TikTok inbox transfer is disabled by the operator")
+        verified_prefix = _tiktok_verified_media_url_prefix()
+        admin = SupabaseAdminRestClient()
+        signed_url = admin.create_signed_url(variant["storage_key"], 900)
+        credentials = resolve_tiktok_inbox_access_token(
+            admin,
+            connection["connection_id"],
+            workspace_id,
+            config,
+            decrypt_token=decrypt_refresh_token,
+            encrypt_token=encrypt_refresh_token,
+        )
+        result = deliver_approved_variant_to_tiktok_inbox(
+            admin,
+            variant_id=str(variant_id),
+            idempotency_key=req.idempotency_key,
+            access_token=credentials["access_token"],
+            granted_scopes=credentials["granted_scopes"],
+            video_url=signed_url,
+            verified_url_prefix=verified_prefix,
+            consent_user_id=user_id,
+            consent_version=TIKTOK_INBOX_CONSENT_VERSION,
+            content_sha256=snapshot["content_sha256"],
+        )
+        return {
+            **result,
+            "destination_account": connection.get("display_name") or "TikTok account",
+            "requires_creator_action": True,
+            "publicly_published": False,
+            "reviewed_copy": {
+                "title": snapshot["title"],
+                "description": snapshot["description"],
+                "hashtags": snapshot["hashtags"],
+            },
+        }
+    except HTTPException:
+        raise
+    except TikTokInboxConsentError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (
+        TikTokOAuthError, TikTokHostedCredentialError, TikTokInboxDeliveryError,
+        SupabaseAdminError, ValueError,
+    ) as exc:
+        logger.warning("TikTok inbox delivery stopped (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="TikTok inbox delivery could not be completed safely") from exc
+
+
+
+
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/tiktok/inbox-deliveries")
+def hosted_tiktok_inbox_delivery_history(workspace_id: str, request: Request):
+    """List recent TikTok creator-inbox transfer states for a workspace owner/admin."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        rows = SupabaseAdminRestClient().list_tiktok_inbox_deliveries(workspace_id)
+        return {
+            "items": [
+                {
+                    "delivery_id": row["delivery_id"],
+                    "variant_id": row["variant_id"],
+                    "status": row["state"],
+                    "provider_status": row.get("provider_status"),
+                    "failure_code": row.get("failure_code"),
+                    "created_at": row.get("created_at"),
+                    "updated_at": row.get("updated_at"),
+                    "reconciliation_required": row["state"] in {"initializing", "outcome_unknown"},
+                    "can_reconcile": row["state"] in {"upload_initiated", "pending"},
+                }
+                for row in rows
+            ],
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (SupabaseAdminError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="TikTok delivery history is temporarily unavailable") from exc
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/tiktok/inbox-deliveries/{delivery_id}/reconcile")
+def hosted_tiktok_inbox_delivery_reconcile(
+    workspace_id: str, delivery_id: UUID, request: Request
+):
+    """Refresh and persist one authorized creator-inbox transfer status."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user_id}",
+            "limit": "1",
+        }) or []
+        if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+
+        admin = SupabaseAdminRestClient()
+        delivery = admin.get_tiktok_inbox_delivery(str(delivery_id))
+        if not delivery or delivery.get("workspace_id") != workspace_id:
+            raise HTTPException(status_code=404, detail="TikTok inbox delivery not found")
+        if delivery.get("state") not in {"upload_initiated", "pending"} or not delivery.get("publish_id"):
+            return {
+                "delivery_id": str(delivery_id),
+                "status": delivery.get("state"),
+                "reconciliation_required": delivery.get("state") in {"initializing", "outcome_unknown"},
+                "status_persisted": False,
+            }
+
+        connections = client.select("youtube_connections", {
+            "select": "connection_id,provider,status,scopes",
+            "workspace_id": f"eq.{workspace_id}",
+            "connection_id": f"eq.{delivery['connection_id']}",
+            "provider": "eq.tiktok",
+            "limit": "1",
+        }) or []
+        if not connections:
+            raise HTTPException(status_code=409, detail="TikTok destination account is unavailable")
+        connection = connections[0]
+        if connection.get("status") != "connected" or "video.upload" not in (connection.get("scopes") or []):
+            raise HTTPException(status_code=409, detail="TikTok video.upload authorization is required")
+
+        config = TikTokOAuthConfig.from_env()
+        credentials = resolve_tiktok_inbox_access_token(
+            admin,
+            delivery["connection_id"],
+            workspace_id,
+            config,
+            decrypt_token=decrypt_refresh_token,
+            encrypt_token=encrypt_refresh_token,
+        )
+        result = reconcile_tiktok_inbox_delivery(
+            admin,
+            delivery_id=str(delivery_id),
+            publish_id=delivery["publish_id"],
+            access_token=credentials["access_token"],
+            granted_scopes=credentials["granted_scopes"],
+        )
+        return {
+            **result,
+            "publicly_published": bool(result.get("publicly_published", False)),
+            "requires_creator_action": result.get("creator_action_required", False),
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (
+        TikTokOAuthError, TikTokHostedCredentialError, TikTokInboxDeliveryError,
+        SupabaseAdminError, ValueError,
+    ) as exc:
+        logger.warning("TikTok inbox reconciliation stopped (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="TikTok inbox status could not be reconciled safely") from exc
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/variants/{variant_id}/retry")
+def hosted_retry_job_platform_variant(
+    workspace_id: str, job_id: UUID, variant_id: UUID, request: Request
+):
+    """Requeue one failed derivative while preserving successful sibling variants."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        role = _require_workspace_member(client, workspace_id, user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor permission required")
+        result = client.rpc("retry_failed_shorts_job_platform_variant", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_variant_id": str(variant_id),
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="Variant retry result could not be confirmed")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="Platform variant not found")
+        if result.get("error") == "not_retryable":
+            raise HTTPException(status_code=409, detail="Only a failed variant on a pending review job can be retried")
+        if result.get("status") != "queued":
+            raise HTTPException(status_code=502, detail="Platform variant was not requeued")
+        return {"variant": result, "execution_status": "queued_for_render"}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/jobs/{job_id}/approve")
+def hosted_approve_job(job_id: UUID, request: Request):
+    """Atomically approve a review-pending job and all its pending platform variants."""
+    client = _hosted_rest_client(request)
+    try:
+        result = client.rpc("review_hosted_shorts_job", {
+            "p_job_id": str(job_id),
+            "p_decision": "approve",
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="Review result could not be confirmed")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="Job not found")
+        if result.get("error") == "not_reviewable":
+            raise HTTPException(status_code=409, detail="Only jobs awaiting final review can be approved")
+        return {
+            "job": result.get("job"),
+            "variant_status_sync": result.get("variant_status_sync", "complete"),
+            "variant_count": result.get("variant_count", 0),
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/jobs/{job_id}/reject")
+def hosted_reject_job(job_id: UUID, request: Request):
+    """Atomically reject a review-pending job and all its pending platform variants."""
+    client = _hosted_rest_client(request)
+    try:
+        result = client.rpc("review_hosted_shorts_job", {
+            "p_job_id": str(job_id),
+            "p_decision": "reject",
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="Review result could not be confirmed")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="Job not found")
+        if result.get("error") == "not_reviewable":
+            raise HTTPException(status_code=409, detail="Only jobs awaiting final review can be rejected")
+        return {
+            "job": result.get("job"),
+            "variant_status_sync": result.get("variant_status_sync", "complete"),
+            "variant_count": result.get("variant_count", 0),
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/schedules")
+def hosted_workspace_schedules(workspace_id: str, request: Request):
+    """List this workspace's durable private-publication schedule records."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        items = client.select("shorts_job_schedules", {
+            "select": "schedule_id,workspace_id,job_id,scheduled_at,status,execution_status,execution_started_at,execution_completed_at,execution_error,created_at,updated_at,cancelled_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "scheduled_at.asc,schedule_id.asc",
+            "limit": "100",
+        }) or []
+        return {"items": items}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/schedule")
+def hosted_schedule_approved_job(
+    workspace_id: str, job_id: UUID, req: HostedScheduleCreateReq, request: Request
+):
+    """Schedule an already-approved job; scheduling never approves or uploads it."""
+    _validate_workspace_id(workspace_id)
+    scheduled_at = req.scheduled_at
+    if scheduled_at.tzinfo is None or scheduled_at.utcoffset() is None:
+        raise HTTPException(status_code=422, detail="scheduled_at must include a timezone offset")
+    scheduled_at = scheduled_at.astimezone(timezone.utc)
+    now = datetime.now(timezone.utc)
+    if scheduled_at <= now or scheduled_at > now + timedelta(days=365):
+        raise HTTPException(status_code=422, detail="scheduled_at must be within the next 365 days")
+    user = request.state.hosted_user
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,workspace_id,stage,approval_status,privacy_status",
+            "job_id": f"eq.{job_id}",
+            "workspace_id": f"eq.{workspace_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Job not found")
+        job = jobs[0]
+        if job.get("stage") != "approved" or job.get("approval_status") != "approved":
+            raise HTTPException(status_code=409, detail="Only explicitly approved jobs can be scheduled")
+        if job.get("privacy_status") != "private":
+            raise HTTPException(status_code=409, detail="Only private-visibility jobs can be scheduled")
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user['user_id']}",
+            "limit": "1",
+        }) or []
+        if not memberships or memberships[0].get("role") not in {"owner", "admin"}:
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        rows = client.insert("shorts_job_schedules", {
+            "workspace_id": workspace_id,
+            "job_id": str(job_id),
+            "scheduled_at": scheduled_at.isoformat(),
+            "created_by": user["user_id"],
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=409, detail="Schedule could not be created")
+        return {"schedule": rows[0], "execution_enabled": False}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.patch("/api/hosted/workspaces/{workspace_id}/schedules/{schedule_id}")
+def hosted_reschedule_job(
+    workspace_id: str, schedule_id: UUID, req: HostedScheduleUpdateReq, request: Request
+):
+    """Move a pending schedule; no provider execution is performed by this endpoint."""
+    _validate_workspace_id(workspace_id)
+    scheduled_at = req.scheduled_at
+    if scheduled_at.tzinfo is None or scheduled_at.utcoffset() is None:
+        raise HTTPException(status_code=422, detail="scheduled_at must include a timezone offset")
+    scheduled_at = scheduled_at.astimezone(timezone.utc)
+    now = datetime.now(timezone.utc)
+    if scheduled_at <= now or scheduled_at > now + timedelta(days=365):
+        raise HTTPException(status_code=422, detail="scheduled_at must be within the next 365 days")
+    user = request.state.hosted_user
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
+        memberships = client.select("workspace_members", {
+            "select": "role", "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user['user_id']}", "limit": "1",
+        }) or []
+        if not memberships or memberships[0].get("role") not in {"owner", "admin"}:
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        rows = client.update("shorts_job_schedules", {
+            "schedule_id": f"eq.{schedule_id}",
+            "workspace_id": f"eq.{workspace_id}",
+            "status": "eq.scheduled",
+        }, {"scheduled_at": scheduled_at.isoformat()}) or []
+        if not rows:
+            raise HTTPException(status_code=409, detail="Schedule is missing, cancelled, or already changed")
+        return {"schedule": rows[0], "execution_enabled": False}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.delete("/api/hosted/workspaces/{workspace_id}/schedules/{schedule_id}")
+def hosted_cancel_job_schedule(workspace_id: str, schedule_id: UUID, request: Request):
+    """Cancel a pending schedule without changing the approved job or uploading it."""
+    _validate_workspace_id(workspace_id)
+    user = request.state.hosted_user
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user["user_id"])
+        memberships = client.select("workspace_members", {
+            "select": "role", "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{user['user_id']}", "limit": "1",
+        }) or []
+        if not memberships or memberships[0].get("role") not in {"owner", "admin"}:
+            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        rows = client.update("shorts_job_schedules", {
+            "schedule_id": f"eq.{schedule_id}",
+            "workspace_id": f"eq.{workspace_id}",
+            "status": "eq.scheduled",
+        }, {
+            "status": "cancelled",
+            "cancelled_at": datetime.now(timezone.utc).isoformat(),
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=409, detail="Schedule is missing, cancelled, or already changed")
+        return {"schedule": rows[0], "execution_enabled": False}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+# Local filesystem output is used only by the desktop/loopback studio.
+# Hosted Vercel requests use Supabase Storage and must not write to the read-only bundle.
+if not is_hosted_auth_enabled():
+    os.makedirs("export", exist_ok=True)
+    os.makedirs("output", exist_ok=True)
+    app.mount("/output", StaticFiles(directory="output"), name="output")
 
 RADAR_INTERVAL_SEC = 300
 AUTO_PRODUCE_ENABLED = True
@@ -182,6 +3082,7 @@ def init_app_db():
     if "privacy_status" not in pipeline_columns:
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN privacy_status TEXT")
     db.executescript("INSERT OR IGNORE INTO channels (name, platform, yt_id, persona) VALUES\n        ('Brain Glitch', 'YouTube', '', '심리 전문가 톤'),\n        ('Silent Signals', 'YouTube', '', '인간관계 전문가 톤'),\n        ('Unseen Truth', 'YouTube', '', '팩트체크 전문가 톤'),\n        ('Dark Files Global', 'YouTube', '', '미스터리 다큐 톤'),\n        ('99% Missed', 'YouTube', '', '생활 정보 전문가 톤'),\n        ('Money Glitch', 'YouTube', '', '경제 분석가 톤'),\n        ('Secret Vault 24', 'YouTube', '', '자산·습관 전문가 톤'),\n        ('Future Leak', 'YouTube', '', 'AI·기술 분석가 톤'),\n        ('30Sec Shift', 'YouTube', '', '건강 정보 전문가 톤'),\n        ('Why Nobody Tells', 'YouTube', '', '지식 큐레이터 톤');")
+    initialize_delivery_session_schema(db)
     db.commit()
     db.close()
 
@@ -753,7 +3654,15 @@ def auto_radar_and_scheduler_loop():
 
 @app.on_event("startup")
 def startup_event():
+    if is_hosted_auth_enabled():
+        logger.warning("Hosted auth is enabled; local SQLite initialization, queue workers, and radar scheduler are disabled.")
+        return
     init_app_db()
+    recovery = reconcile_pending_delivery_sessions()
+    logger.info(
+        "Delivery-session startup reconciliation checked=%s invalidated=%s",
+        recovery["checked"], recovery["invalidated"],
+    )
     radar_db = trend_radar.init_radar_db()
     radar_db.close()
     threading.Thread(
@@ -790,10 +3699,27 @@ class UpdateJobReq(BaseModel):
 class RejectReq(BaseModel):
     note: str = ""
 
+class DeliverySessionCreateReq(BaseModel):
+    job_id: int = Field(gt=0)
+    platform: str = Field(min_length=1, max_length=64)
+    destination_id: str = Field(min_length=1, max_length=256)
+
 @app.get("/")
 def serve_home():
-    if os.path.exists("index.html"):
-        return FileResponse("index.html")
+    # Resolve UI files relative to this module, not the process working directory.
+    # Vercel's serverless runtime and local test runners may start from different
+    # directories; a relative FileResponse path can otherwise fail after routing.
+    app_dir = Path(__file__).resolve().parent
+    # Hosted SaaS users enter through the Supabase-authenticated workspace UI.
+    # The legacy single-operator dashboard remains available only in local mode.
+    if is_hosted_auth_enabled():
+        workspace_page = app_dir / "workspace.html"
+        if workspace_page.is_file():
+            return FileResponse(str(workspace_page), media_type="text/html; charset=utf-8")
+        return RedirectResponse(url="/signup", status_code=307)
+    legacy_page = app_dir / "index.html"
+    if legacy_page.is_file():
+        return FileResponse(str(legacy_page))
     return {"status": "OK"}
 
 @app.get("/api/session/status")
@@ -1042,6 +3968,183 @@ def _upload_result_metadata(ok: bool, message: str):
     if message.startswith("UPLOAD_RESULT_UNCERTAIN:"):
         return None, "unknown"
     return None, None
+
+
+
+def _sha256_file(path: str) -> str | None:
+    digest = hashlib.sha256()
+    try:
+        with open(path, "rb") as media:
+            for chunk in iter(lambda: media.read(1024 * 1024), b""):
+                digest.update(chunk)
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
+def reconcile_pending_delivery_sessions():
+    """Invalidate local plans when their job or immutable media no longer exists."""
+    db = get_db()
+    checked = 0
+    invalidated = 0
+    try:
+        output_root = os.path.realpath("output")
+        cursor = None
+        while True:
+            page = list_delivery_sessions(db, state="planned", limit=100, cursor=cursor)
+            for session in page["items"]:
+                checked += 1
+                try:
+                    job_id = int(session["job_id"])
+                except (TypeError, ValueError):
+                    job_id = -1
+                job = db.execute(
+                    "SELECT video_path FROM pipeline_jobs WHERE id=?", (job_id,)
+                ).fetchone() if job_id > 0 else None
+                media_path = os.path.realpath(job["video_path"]) if job else ""
+                try:
+                    inside_output = bool(media_path) and os.path.commonpath(
+                        [output_root, media_path]
+                    ) == output_root
+                except ValueError:
+                    inside_output = False
+                actual_sha256 = (
+                    _sha256_file(media_path)
+                    if inside_output and os.path.isfile(media_path) else None
+                )
+                if actual_sha256 and hmac.compare_digest(session["media_sha256"], actual_sha256):
+                    continue
+                failed = advance_delivery_session(
+                    session, "failed",
+                    evidence="startup_reconciliation_job_or_media_missing_or_changed",
+                    error_code="media_missing_or_changed",
+                )
+                update_delivery_session(db, failed, expected_state="planned")
+                invalidated += 1
+                record_event(
+                    "delivery.plan_invalidated", entity_type="pipeline_job",
+                    entity_id=job_id if job_id > 0 else None,
+                    payload={"reason": "media_missing_or_changed"},
+                )
+            cursor = page["next_cursor"]
+            if not cursor:
+                break
+        return {"checked": checked, "invalidated": invalidated}
+    finally:
+        db.close()
+
+
+@app.post("/api/delivery-sessions")
+def create_platform_delivery_session(req: DeliverySessionCreateReq):
+    """Create an immutable local delivery plan; never contact a provider."""
+    allowed_platforms = {
+        "YouTube Shorts", "TikTok", "Instagram Reels", "Facebook Reels", "LinkedIn"
+    }
+    platform = (req.platform or "").strip()
+    destination_id = (req.destination_id or "").strip()
+    if platform not in allowed_platforms or not destination_id:
+        raise HTTPException(status_code=400, detail="지원하지 않는 플랫폼 또는 목적지 식별자입니다.")
+    db = get_db()
+    try:
+        job = db.execute(
+            "SELECT id, stage, video_path FROM pipeline_jobs WHERE id=?", (req.job_id,)
+        ).fetchone()
+        if not job:
+            raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+        if job["stage"] != "최종컨펌 대기":
+            raise HTTPException(status_code=409, detail="최종 검수 대기 상태의 작업만 전달 계획을 만들 수 있습니다.")
+        output_root = os.path.realpath("output")
+        media_path = os.path.realpath(job["video_path"] or "")
+        try:
+            inside_output = os.path.commonpath([output_root, media_path]) == output_root
+        except ValueError:
+            inside_output = False
+        if not inside_output or not os.path.isfile(media_path):
+            raise HTTPException(status_code=400, detail="output 폴더 안의 실제 영상 파일만 계획할 수 있습니다.")
+        media_sha256 = _sha256_file(media_path)
+        if not media_sha256:
+            raise HTTPException(status_code=409, detail="영상 파일 지문을 계산할 수 없어 전달 계획을 차단했습니다.")
+        session = new_delivery_session(
+            job_id=str(req.job_id), platform=platform,
+            destination_id=destination_id, media_sha256=media_sha256,
+        )
+        try:
+            stored = create_delivery_session(db, session)
+        except DeliverySessionConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        record_event(
+            "delivery.plan_created", entity_type="pipeline_job", entity_id=req.job_id,
+            payload={"platform": platform, "state": stored["state"]},
+        )
+        return {
+            "ok": True, "session": stored,
+            "network_request_performed": False,
+            "upload_authorized": False, "publish_authorized": False,
+        }
+    finally:
+        db.close()
+
+
+@app.get("/api/delivery-sessions")
+def list_platform_delivery_sessions(
+    state: str | None = None, limit: int = 50, cursor: str | None = None
+):
+    """Return one bounded, authenticated keyset-paginated page of local plans."""
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=400, detail="limit은 1~100 범위여야 합니다.")
+    db = get_db()
+    try:
+        try:
+            page = list_delivery_sessions(db, state=state, limit=limit, cursor=cursor)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400, detail="유효하지 않은 전달 세션 필터 또는 커서입니다."
+            ) from exc
+        return {
+            "items": page["items"], "count": len(page["items"]),
+            "state_filter": state, "limit": limit,
+            "next_cursor": page["next_cursor"],
+            "network_request_performed": False,
+            "upload_authorized": False, "publish_authorized": False,
+        }
+    finally:
+        db.close()
+
+
+@app.get("/api/delivery-sessions/summary")
+def summarize_platform_delivery_sessions():
+    """Return read-only aggregate counts for every local delivery state."""
+    db = get_db()
+    try:
+        counts = count_delivery_sessions_by_state(db)
+        return {
+            "counts_by_state": counts, "total": sum(counts.values()),
+            "network_request_performed": False,
+            "upload_authorized": False, "publish_authorized": False,
+        }
+    finally:
+        db.close()
+
+
+@app.get("/api/delivery-sessions/{idempotency_key}")
+def read_platform_delivery_session(idempotency_key: str):
+    if len(idempotency_key) != 64 or any(
+        char not in "0123456789abcdef" for char in idempotency_key.lower()
+    ):
+        raise HTTPException(status_code=400, detail="유효하지 않은 전달 세션 키입니다.")
+    db = get_db()
+    try:
+        session = get_delivery_session(db, idempotency_key)
+        if session is None:
+            raise HTTPException(status_code=404, detail="전달 세션을 찾을 수 없습니다.")
+        return {
+            "session": session,
+            "network_request_performed": False,
+            "upload_authorized": False,
+            "publish_authorized": False,
+        }
+    finally:
+        db.close()
 
 
 @app.post("/api/approve/{job_id}")

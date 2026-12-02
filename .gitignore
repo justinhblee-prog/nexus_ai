@@ -55,3 +55,9 @@ google-services.json
 *.key
 *.p12
 *.pfx
+
+# Encrypted local NEXUS backup archives
+backups/
+
+# Local Graphify knowledge graph and visual report
+graphify-out/

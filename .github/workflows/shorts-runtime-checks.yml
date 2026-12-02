@@ -2,7 +2,7 @@ name: Shorts runtime checks
 
 on:
   pull_request:
-    branches: [main, fix/shorts-runtime-security-bootstrap, feat/backend-followup-orchestration]
+    branches: [main, fix/shorts-runtime-security-bootstrap, feat/backend-followup-orchestration, feat/nexus-user-onboarding-web-oauth-20261127, integration/nexus-full-stack-20261127]
   push:
     branches:
       - "fix/shorts-runtime-security-bootstrap"
@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install lightweight test dependency
-        run: python -m pip install requests fastapi
+        run: python -m pip install requests fastapi pillow 'PyJWT[crypto]>=2.10.1,<3.0.0'
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
       - name: Compile application modules
