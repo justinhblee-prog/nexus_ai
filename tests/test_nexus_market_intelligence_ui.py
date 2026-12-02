@@ -66,6 +66,8 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
     def test_global_coverage_and_cross_market_analytics_are_present(self):
         self.assertIn('id="global-market-kpis"', self.html)
         self.assertIn('id="country-coverage-list"', self.html)
+        self.assertIn('<details class="coverage-details" open>', self.html)
+        self.assertIn('configured_region_codes', self.html) if 'configured_region_codes' in self.html else self.assertIn('coverageRows', self.html)
         self.assertIn('id="cross-market-topics"', self.html)
         self.assertIn('id="category-breakdown"', self.html)
         self.assertIn('category_summary', self.html)
