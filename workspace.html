@@ -1079,13 +1079,14 @@ $('production-auto-submit').onclick=async()=>{
   const outputCount=Number(batch.variant_count||0);
   const adaptationCount=Math.max(0,outputCount-masterCount);
   const sourceLabel={public_trend_signals:'공개 트렌드',saved_topic_queue:'저장 주제 큐',curated_evergreen_fallback:'상시 주제 기반',existing_batch:'기존 배치 재사용'}[generation.source]||'로컬 생성';
+  const requestKey=request.key;
   result.innerHTML='<div class="grid">'+
    '<div class="item"><div class="item-main"><div class="meta">원본 마스터</div><b>'+esc(masterCount)+'개</b></div></div>'+
    '<div class="item"><div class="item-main"><div class="meta">재편집 변형</div><b>'+esc(adaptationCount)+'개</b></div></div>'+
    '<div class="item"><div class="item-main"><div class="meta">총 플랫폼 산출물</div><b>'+esc(outputCount)+'개</b></div></div>'+
    '<div class="item"><div class="item-main"><div class="meta">분할 배치</div><b>'+esc(batch.chunk_count||1)+'개</b></div></div></div>'+
    '<div class="notice">상태: '+esc(payload.execution_status||batch.status||'queued_for_render')+' · 주제 출처: '+esc(sourceLabel)+' · 게시: 최종 사용자 승인 필요</div>'+
-   '<div class="production-progress" id="production-progress" data-request-key="'+esc(requestKey)+'"><button class="btn" type="button" data-production-progress-refresh>분할 배치 진행 상황 새로고침</button><span class="muted">작업 상태를 서버에서 조회합니다.</span></div>';
+   '<div class="production-progress" id="production-progress" data-request-key="'+esc(requestKey)+'" data-workspace-id="'+esc(request.workspaceId)+'"><button class="btn" type="button" data-production-progress-refresh>분할 배치 진행 상황 새로고침</button><span class="muted">작업 상태를 서버에서 조회합니다.</span></div>';
   say('로컬 Ollama가 원본 대본을 생성하고 하이브리드 제작 배치를 큐에 등록했습니다. 게시하지 않았습니다.');
   await load();
  }catch(error){say('자동 배치 생성 실패: '+error.message,true)}
@@ -1094,10 +1095,10 @@ $('production-auto-submit').onclick=async()=>{
 
 $('production-plan-result').addEventListener('click',async event=>{
  const button=event.target.closest('[data-production-progress-refresh]');if(!button)return;
- const host=$('production-progress'),requestKey=host?.dataset.requestKey;if(!requestKey)return;
+ const host=$('production-progress'),requestKey=host?.dataset.requestKey,workspaceId=host?.dataset.workspaceId;if(!requestKey||!workspaceId)return;
  button.disabled=true;button.textContent='진행 상황 조회 중…';
  try{
-  const state=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/production-batches/requests/'+encodeURIComponent(requestKey));
+  const state=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/production-batches/requests/'+encodeURIComponent(requestKey));
   const p=state.progress||{};
   host.querySelector('.muted').textContent='상태: '+(state.status||'unknown')+' · 청크 '+p.chunks_total+'/'+p.chunks_expected+'개 · 미등록 '+p.chunks_pending+'개 · 대기 '+p.chunks_queued+'개 · 렌더 중 '+p.chunks_rendering+'개 · 검수 대기 '+p.chunks_review_pending+'개 · 실패 '+p.chunks_failed+'개 · 원본 '+p.jobs_total+'개 · 산출물 '+p.variants_total+'개';
  }catch(error){host.querySelector('.muted').textContent='진행 상황 조회 실패: '+(error.message||'요청 오류')}
