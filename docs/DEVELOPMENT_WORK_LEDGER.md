@@ -1182,3 +1182,12 @@ This entry supersedes older workflow-status statements above. The current PR hea
 - Documentation reconciliation commits: contract `08a9727`, build status `79204fe`, handover `0cef5d9`. Latest PR #33 HEAD is `0cef5d9a2b523dc0f6243b6896db5659dab960bd`. These commits are documentation-only. The workflow-run lookup returned no PR-triggered runs for the docs-only head; the Vercel status is failure due to the Free build-rate limit. Do not claim exact-doc-head CI or a current Preview deployment.
 - PR #33 and source PRs #29–#32 rechecked Draft/Open/Unmerged; PR #33 mergeable. No main write, merge, force-push, production deploy, worker activation, or public upload.
 - Remaining independent operational gates: real live Supabase ingestion/persistence; local Windows/Ollama generation and artifact render; provider-authorized private upload E2E; current Preview blocked by Free build-rate quota. Do not repeat already completed OAuth consent absent provider evidence of invalidation. No routine user action is requested.
+
+## NEXUS-TREND-INVENTORY-20261202 — source-local dedupe and fallback page visibility
+
+- **Status: IMPLEMENTED_UNVERIFIED pending exact-head CI.**
+- Review found two edge cases after the prior per-market fallback patch: (1) dedupe by only region/topic collapsed same-topic signals from distinct sources, corrupting source counts and source-local history; (2) fallback eligibility based only on returned page rows could misclassify a healthy market when its records were beyond the first 100, and appending fallback after 100 stored rows could hide every fallback item.
+- Fix: dedupe by region + case-folded source name + normalized topic; determine fresh-market presence from full market summary counts; reserve up to 25 ranked fallback rows per missing market within the 100-row response budget.
+- Regression tests added: `test_reader_preserves_same_topic_from_distinct_sources_in_one_market` and `test_trend_fallback_uses_full_market_summary_not_visible_page`.
+- Code commits: `08a9c23` (API fallback), `74c03b3` (source-local dedupe). Test commits: `7fc24e1`, `6fc384f`, `9e83dd3`. Current candidate head at ledger update: `9e83dd39f9fec05a2da92871a6755200c155b39c`.
+- Required next evidence: exact-head NEXUS UI/runtime and Shorts runtime CI; do not mark verified before both complete.
