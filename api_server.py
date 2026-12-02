@@ -1200,26 +1200,40 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         market_summary = result.get("market_summary") or {}
         fallback_regions = {
             region for region in ("KR", "US", "JP", "GB")
-            if not any(
-                item.get("region") == region and not item.get("stale")
-                for item in stored_items
-            )
+            if int((market_summary.get(region) or {}).get("signal_count") or 0)
+               <= int((market_summary.get(region) or {}).get("stale_signal_count") or 0)
         }
         if not fallback_regions:
             return result
 
         snapshot = trend_radar.fetch_public_trend_snapshot(period_type=period)
-        fallback_items = [
-            {**item, "scope": "on_demand_public_feeds"}
-            for item in (snapshot.get("items") or [])
-            if item.get("region") in fallback_regions
-        ]
+        fallback_by_region = {}
+        for item in (snapshot.get("items") or []):
+            region = str(item.get("region") or "").upper()
+            if region not in fallback_regions:
+                continue
+            fallback_by_region.setdefault(region, []).append(item)
+        # Reserve visible capacity for every missing market. Without this cap,
+        # 100 stored rows from a healthy market could silently crowd out all
+        # fallback rows even though the market summaries claim those markets
+        # were filled.
+        fallback_items = []
+        for region in sorted(fallback_by_region):
+            ranked = sorted(
+                fallback_by_region[region],
+                key=lambda item: (int(item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()),
+            )
+            fallback_items.extend(
+                {**item, "scope": "on_demand_public_feeds"}
+                for item in ranked[:25]
+            )
         if not fallback_items:
             return result
 
         for item in stored_items:
             item.setdefault("scope", "shared_public_signals")
-        result["items"] = (stored_items + fallback_items)[:100]
+        stored_budget = max(0, 100 - len(fallback_items))
+        result["items"] = stored_items[:stored_budget] + fallback_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
         for region in fallback_regions:
