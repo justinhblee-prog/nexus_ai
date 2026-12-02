@@ -14,14 +14,16 @@ The endpoint must authenticate the hosted session and verify workspace membershi
   "trends": [{
     "topic": "Example topic",
     "country_code": "KR",
-    "category": "Technology",
-    "language": "ko",
+    "category": "",
+    "language": "",
     "source": "Provider name",
     "source_url": "https://example.com/trend",
     "reach_estimate": null,
     "source_score": null,
     "source_score_label": null,
-    "source_rank": null,
+    "source_rank": 4,
+    "rank_scope": "same_region_and_source",
+    "source_status": "success",
     "velocity_pct": null,
     "observed_at": "2026-12-03T00:00:00Z",
     "stale": false
@@ -29,7 +31,7 @@ The endpoint must authenticate the hosted session and verify workspace membershi
 }
 ```
 
-Missing measurements are `null`; the frontend renders them as an em dash. Source scores and ranks retain their provider-local meaning and must not be compared as a universal cross-provider popularity score. The backend must not synthesize reach, velocity, country coverage, category, or source attribution. Only safe http/https source links are rendered.
+Missing measurements are `null`; the frontend renders them as an em dash. Source scores and ranks retain their provider-local meaning and must not be compared as a universal cross-provider popularity score. The current shared-signal table does not persist a category field, so category remains empty and its filter is disabled until source-backed category data is available. The backend must not synthesize reach, velocity, country coverage, category, or source attribution. Only safe http/https source links are rendered.
 
 ## Trend selection event
 
