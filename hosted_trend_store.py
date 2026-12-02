@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-REGIONS = ("KR", "US", "JP", "GB")
+REGIONS = ("KR", "US", "JP", "GB", "CA", "AU", "DE", "FR", "ES", "IT", "BR", "MX", "IN", "ID", "SG", "MY", "TH", "PH", "VN", "TR", "NL", "SE", "NO", "DK", "FI", "PL", "CH", "AT", "BE", "AR", "CL", "CO", "ZA", "NG", "EG", "AE", "SA", "NZ", "IE", "PT", "IL", "HK", "TW", "PK", "BD", "KE")
+REGION_NAMES = {"KR": "대한민국", "US": "미국", "JP": "일본", "GB": "영국", "CA": "캐나다", "AU": "호주", "DE": "독일", "FR": "프랑스", "ES": "스페인", "IT": "이탈리아", "BR": "브라질", "MX": "멕시코", "IN": "인도", "ID": "인도네시아", "SG": "싱가포르", "MY": "말레이시아", "TH": "태국", "PH": "필리핀", "VN": "베트남", "TR": "튀르키예", "NL": "네덜란드", "SE": "스웨덴", "NO": "노르웨이", "DK": "덴마크", "FI": "핀란드", "PL": "폴란드", "CH": "스위스", "AT": "오스트리아", "BE": "벨기에", "AR": "아르헨티나", "CL": "칠레", "CO": "콜롬비아", "ZA": "남아프리카공화국", "NG": "나이지리아", "EG": "이집트", "AE": "아랍에미리트", "SA": "사우디아라비아", "NZ": "뉴질랜드", "IE": "아일랜드", "PT": "포르투갈", "IL": "이스라엘", "HK": "홍콩", "TW": "대만", "PK": "파키스탄", "BD": "방글라데시", "KE": "케냐"}
 
 
 def _parse_timestamp(value):
@@ -165,14 +166,19 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     observed_regions = sorted(set(market_summary) | {item["region"] for item in all_items})
     observed_signal_count = len(all_items)
     observed_source_count = len({str(item.get("source_name")) for item in all_items if item.get("source_name")})
+    observed_market_count = sum(1 for region in REGIONS if market_summary.get(region, {}).get("signal_count", 0) > 0)
+    coverage_pct = round(observed_market_count / len(REGIONS) * 100, 1) if REGIONS else 0.0
     global_summary = {
-        "observed_market_count": sum(1 for region in observed_regions if market_summary.get(region, {}).get("signal_count", 0) > 0),
+        "configured_market_count": len(REGIONS),
+        "configured_region_codes": list(REGIONS),
+        "observed_market_count": observed_market_count,
         "observed_region_codes": observed_regions,
+        "coverage_pct": coverage_pct,
         "observed_signal_count": observed_signal_count,
         "observed_source_count": observed_source_count,
         "cross_market_topic_count": len(cross_market_topics),
-        "coverage_status": "partial",
-        "coverage_note": "현재 데이터가 관측된 시장만 집계합니다. 전 세계 전체 국가 커버리지 또는 국가 간 통합 인기 순위를 의미하지 않습니다.",
+        "coverage_status": "partial" if observed_market_count < len(REGIONS) else "configured_markets_observed",
+        "coverage_note": f"설정된 {len(REGIONS)}개 시장 중 실제 데이터가 관측된 {observed_market_count}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
     }
     return {
         "items": all_items[:safe_limit],
@@ -181,8 +187,13 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "global_summary": global_summary,
         "cross_market_topics": cross_market_topics[:20],
         "country_coverage": [
-            {"region": region, **market_summary.get(region, {})}
-            for region in observed_regions
+            {
+                "region": region,
+                "name": REGION_NAMES.get(region, region),
+                "coverage_status": "observed" if market_summary.get(region, {}).get("signal_count", 0) > 0 else "not_observed",
+                **market_summary.get(region, {}),
+            }
+            for region in REGIONS
         ],
         "scope": "shared_public_signals",
         "period_type": period_type,
