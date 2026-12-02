@@ -366,6 +366,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         )
         market_summary[region] = {
             "signal_count": len(market_items),
+            "fresh_signal_count": len(market_items),
             "source_count": len(sources),
             "configured_source_count": len(region_health),
             "successful_source_count": successful_source_count,
