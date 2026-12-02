@@ -635,6 +635,10 @@ body{ text-rendering:optimizeLegibility; }
   #view-dashboard [data-dashboard-widget][hidden]{display:none!important}
   .widget-toggle{display:flex;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
   .widget-toggle input{accent-color:var(--accent);margin-right:8px}
+  .widget-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .widget-order-controls{display:flex;gap:4px}
+  .widget-order-controls button{min-width:30px;height:28px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);cursor:pointer}
+  .widget-order-controls button:disabled{opacity:.3;cursor:not-allowed}
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script>
@@ -1099,21 +1103,44 @@ function applySettings(){
  $('layout-label').textContent=({intelligence:'SPOTIFY',creator:'PINTEREST',global:'RUNWAYML',operations:'APPLE'})[layout]||'SPOTIFY';
 }
 function applyDashboardWidgets(){
- const activeWidgets=new Set((settings.dashboard_widgets||defaultSettings.dashboard_widgets)[settings.theme]||defaultDashboardWidgetsByTheme[settings.theme]||defaultDashboardWidgetsByTheme.spotify);
- document.querySelectorAll('#view-dashboard [data-dashboard-widget]').forEach(node=>{node.hidden=!activeWidgets.has(node.dataset.dashboardWidget)});
+ const ordered=(settings.dashboard_widgets||defaultSettings.dashboard_widgets)[settings.theme]||defaultDashboardWidgetsByTheme[settings.theme]||defaultDashboardWidgetsByTheme.spotify;
+ const activeWidgets=new Set(ordered);
+ const groups=new Map();
+ document.querySelectorAll('#view-dashboard [data-dashboard-widget]').forEach(node=>{
+  node.hidden=!activeWidgets.has(node.dataset.dashboardWidget);
+  if(!groups.has(node.parentElement))groups.set(node.parentElement,[]);
+  groups.get(node.parentElement).push(node);
+ });
+ groups.forEach((nodes,parent)=>{
+  nodes.sort((a,b)=>ordered.indexOf(a.dataset.dashboardWidget)-ordered.indexOf(b.dataset.dashboardWidget));
+  nodes.forEach(node=>parent.appendChild(node));
+ });
+}
+function moveDashboardWidget(widgetId,direction){
+ const current=(settings.dashboard_widgets[settings.theme]||[]).slice(),index=current.indexOf(widgetId),next=index+direction;
+ if(index<0||next<0||next>=current.length)return;
+ [current[index],current[next]]=[current[next],current[index]];
+ settings.dashboard_widgets={...settings.dashboard_widgets,[settings.theme]:current};
+ applyDashboardWidgets();renderDashboardWidgetControls();cacheWorkspaceSettings();
 }
 function renderDashboardWidgetControls(){
  const host=$('dashboard-widget-options');if(!host)return;
- const activeWidgets=new Set((settings.dashboard_widgets||defaultSettings.dashboard_widgets)[settings.theme]||defaultDashboardWidgetsByTheme[settings.theme]);
- host.innerHTML=dashboardWidgetCatalog.map(([id,label])=>'<label class="setting widget-toggle"><span><input type="checkbox" data-dashboard-widget-toggle="'+id+'" '+(activeWidgets.has(id)?'checked':'')+'> '+esc(label)+'</span></label>').join('');
+ const ordered=(settings.dashboard_widgets||defaultSettings.dashboard_widgets)[settings.theme]||defaultDashboardWidgetsByTheme[settings.theme];
+ const activeWidgets=new Set(ordered);
+ host.innerHTML=dashboardWidgetCatalog.map(([id,label])=>{
+  const index=ordered.indexOf(id),enabled=activeWidgets.has(id);
+  return '<div class="setting widget-toggle"><label><input type="checkbox" data-dashboard-widget-toggle="'+id+'" '+(enabled?'checked':'')+'> '+esc(label)+'</label><span class="widget-order-controls">'+(enabled?'<button type="button" data-widget-move="'+id+'" data-direction="-1" '+(index===0?'disabled':'')+' aria-label="'+esc(label)+' 위로">↑</button><button type="button" data-widget-move="'+id+'" data-direction="1" '+(index===ordered.length-1?'disabled':'')+' aria-label="'+esc(label)+' 아래로">↓</button>':'')+'</span></div>';
+ }).join('');
  host.querySelectorAll('[data-dashboard-widget-toggle]').forEach(input=>input.onchange=()=>{
   const selected=new Set(settings.dashboard_widgets[settings.theme]||[]);
   if(input.checked)selected.add(input.dataset.dashboardWidgetToggle);else selected.delete(input.dataset.dashboardWidgetToggle);
-  settings.dashboard_widgets={...settings.dashboard_widgets,[settings.theme]:dashboardWidgetCatalog.map(x=>x[0]).filter(id=>selected.has(id))};
-  applyDashboardWidgets();cacheWorkspaceSettings();
-  $('dashboard-widget-summary').textContent=settings.dashboard_widgets[settings.theme].length+'개 위젯 표시 · 설정 저장을 누르면 계정에 동기화됩니다.';
+  const next=dashboardWidgetCatalog.map(x=>x[0]).filter(id=>selected.has(id));
+  settings.dashboard_widgets={...settings.dashboard_widgets,[settings.theme]:next};
+  applyDashboardWidgets();renderDashboardWidgetControls();cacheWorkspaceSettings();
+  $('dashboard-widget-summary').textContent=next.length+'개 위젯 표시 · 순서 변경은 ↑ ↓ 버튼으로 조정할 수 있습니다.';
  });
- $('dashboard-widget-summary').textContent=settings.theme.toUpperCase()+' 테마 · '+activeWidgets.size+'개 위젯 표시';
+ host.querySelectorAll('[data-widget-move]').forEach(button=>button.onclick=()=>moveDashboardWidget(button.dataset.widgetMove,Number(button.dataset.direction)));
+ $('dashboard-widget-summary').textContent=settings.theme.toUpperCase()+' 테마 · '+activeWidgets.size+'개 위젯 표시 · 순서 조정 가능';
 }
 function syncSettings(){$('layout').value=layout;$('header-layout').value=layout;$('card-style').value=settings.card;$('accent-color').value=settings.accent;$('accent-preset').value=Object.keys(accentMap).find(key=>accentMap[key].toLowerCase()===settings.accent.toLowerCase())||'custom';$('density').value=settings.density;$('font-family').value=settings.font;$('chart-style').value=settings.chart;document.querySelectorAll('[data-visual-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.visualTheme===settings.theme)));renderDashboardWidgetControls();}
 function readSettingsControls(){settings={...settings,layout:$('layout').value,card:$('card-style').value,accent:$('accent-color').value,density:$('density').value,font:$('font-family').value,chart:$('chart-style').value};layout=settings.layout;settings.theme=layoutThemeMap[layout]||'spotify';}
