@@ -1,0 +1,54 @@
+name: NEXUS public trend collector
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-public-trend-collector
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXUS_SUPABASE_URL: ${{ secrets.NEXUS_SUPABASE_URL }}
+      NEXUS_SUPABASE_SECRET_KEY: ${{ secrets.NEXUS_SUPABASE_SECRET_KEY }}
+      NEXUS_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.NEXUS_SUPABASE_SERVICE_ROLE_KEY }}
+      NEXUS_TREND_RADAR_DB_PATH: data/studio_data.db
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lightweight collector dependency
+        run: python -m pip install --disable-pip-version-check requests
+
+      - name: Check server credentials
+        id: config
+        shell: bash
+        run: |
+          if [[ -z "$NEXUS_SUPABASE_URL" || ( -z "$NEXUS_SUPABASE_SECRET_KEY" && -z "$NEXUS_SUPABASE_SERVICE_ROLE_KEY" ) ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Trend collection skipped. Configure NEXUS_SUPABASE_URL and NEXUS_SUPABASE_SECRET_KEY (or NEXUS_SUPABASE_SERVICE_ROLE_KEY) as repository Actions secrets."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Collect and publish daily and weekly public trends
+        if: steps.config.outputs.configured == 'true'
+        run: python -c "from hosted_trend_worker import run_once; print(run_once())"
+
+      - name: Explain skipped collection
+        if: steps.config.outputs.configured != 'true'
+        run: echo "No Supabase writes were made because the required repository secrets are not configured."
