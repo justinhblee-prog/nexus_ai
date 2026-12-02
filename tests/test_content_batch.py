@@ -6,7 +6,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "run-content-batch.py"
 SPEC = importlib.util.spec_from_file_location("nexus_content_batch", SCRIPT)
@@ -16,9 +16,9 @@ SPEC.loader.exec_module(batch)
 
 class ContentBatchTests(unittest.TestCase):
     def test_preflight_defaults_to_the_same_model_as_script_generation(self):
-        response = __import__("unittest.mock", fromlist=["Mock"]).Mock()
-        response.__enter__ = __import__("unittest.mock", fromlist=["Mock"]).Mock(return_value=response)
-        response.__exit__ = __import__("unittest.mock", fromlist=["Mock"]).Mock(return_value=False)
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
         response.read.return_value = json.dumps({
             "models": [{"name": "qwen2.5-coder:7b"}]
         }).encode("utf-8")
