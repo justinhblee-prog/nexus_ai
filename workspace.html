@@ -690,9 +690,14 @@ try{
   ['comparison','국가별 비교 분석'],['metrics','핵심 제작 지표'],['queue','제작 큐 및 채널 현황'],
   ['analytics','실제 채널 성과'],['ops','운영 상태 및 빠른 작업']
  ];
- const normalizeDashboardWidgets=value=>Object.fromEntries(Object.keys(defaultDashboardWidgetsByTheme).map(theme=>[theme,
-  Array.isArray(value?.[theme])?dashboardWidgetCatalog.map(item=>item[0]).filter(id=>value[theme].includes(id)):defaultDashboardWidgetsByTheme[theme].slice()
- ]));
+ const normalizeDashboardWidgets=value=>{
+  const allowed=new Set(dashboardWidgetCatalog.map(item=>item[0]));
+  return Object.fromEntries(Object.keys(defaultDashboardWidgetsByTheme).map(theme=>{
+   if(!Array.isArray(value?.[theme]))return [theme,defaultDashboardWidgetsByTheme[theme].slice()];
+   const seen=new Set(),ordered=value[theme].filter(id=>allowed.has(id)&&!seen.has(id)&&seen.add(id));
+   return [theme,ordered];
+  }));
+ };
  const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded',dashboard_widgets:normalizeDashboardWidgets(null)};
  const readLegacySettings=()=>({layout:localStorage.getItem('nexus-layout')||defaultSettings.layout,theme:themeNameFromStored(localStorage.getItem('nexus-theme')||'navy'),accent:localStorage.getItem('nexus-accent')||defaultSettings.accent,card:localStorage.getItem('nexus-card')||defaultSettings.card,density:localStorage.getItem('nexus-density')||defaultSettings.density,font:localStorage.getItem('nexus-font')||defaultSettings.font,chart:localStorage.getItem('nexus-chart')||defaultSettings.chart});
  let settings={...defaultSettings,...readLegacySettings()},settingsStorageMode='local';
@@ -1193,9 +1198,8 @@ function renderDashboardWidgetControls(){
   return '<div class="setting widget-toggle"><label><input type="checkbox" data-dashboard-widget-toggle="'+id+'" '+(enabled?'checked':'')+'> '+esc(label)+'</label><span class="widget-order-controls">'+(enabled?'<button type="button" data-widget-move="'+id+'" data-direction="-1" '+(index===0?'disabled':'')+' aria-label="'+esc(label)+' 위로">↑</button><button type="button" data-widget-move="'+id+'" data-direction="1" '+(index===ordered.length-1?'disabled':'')+' aria-label="'+esc(label)+' 아래로">↓</button>':'')+'</span></div>';
  }).join('');
  host.querySelectorAll('[data-dashboard-widget-toggle]').forEach(input=>input.onchange=()=>{
-  const selected=new Set(settings.dashboard_widgets[settings.theme]||[]);
-  if(input.checked)selected.add(input.dataset.dashboardWidgetToggle);else selected.delete(input.dataset.dashboardWidgetToggle);
-  const next=dashboardWidgetCatalog.map(x=>x[0]).filter(id=>selected.has(id));
+  const current=(settings.dashboard_widgets[settings.theme]||[]).slice(),widgetId=input.dataset.dashboardWidgetToggle;
+  const next=input.checked?(current.includes(widgetId)?current:[...current,widgetId]):current.filter(id=>id!==widgetId);
   settings.dashboard_widgets={...settings.dashboard_widgets,[settings.theme]:next};
   applyDashboardWidgets();renderDashboardWidgetControls();cacheWorkspaceSettings();
   $('dashboard-widget-summary').textContent=next.length+'개 위젯 표시 · 순서 변경은 ↑ ↓ 버튼으로 조정할 수 있습니다.';
