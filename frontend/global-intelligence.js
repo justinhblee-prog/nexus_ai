@@ -54,12 +54,12 @@
     root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => onSelect?.(trends[Number(el.dataset.select)])));
   }
 
-  async function mount({ root, workspaceId, apiBase = "" }) {
-    if (!root || !workspaceId) throw new Error("root and workspaceId are required");
+  async function mount({ root, workspaceId, accessToken, apiBase = "" }) {
+    if (!root || !workspaceId || !accessToken) throw new Error("root, workspaceId and accessToken are required");
     root.innerHTML = '<div class="ngi-loading" role="status">글로벌 트렌드 데이터를 불러오는 중…</div>';
     try {
       const response = await fetch(`${apiBase}/api/hosted/workspaces/${encodeURIComponent(workspaceId)}/intelligence`, {
-        credentials: "include", headers: { Accept: "application/json" }
+        credentials: "include", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` }
       });
       if (!response.ok) throw new Error(`Intelligence API returned ${response.status}`);
       const data = await response.json();
@@ -70,7 +70,7 @@
       return data;
     } catch (error) {
       root.innerHTML = `<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>${esc(error.message)}</p><button type="button" data-retry>다시 시도</button></div>`;
-      root.querySelector("[data-retry]")?.addEventListener("click", () => mount({ root, workspaceId, apiBase }));
+      root.querySelector("[data-retry]")?.addEventListener("click", () => mount({ root, workspaceId, accessToken, apiBase }));
       throw error;
     }
   }
