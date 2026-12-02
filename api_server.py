@@ -1114,7 +1114,7 @@ def hosted_workspace_preferences_put(
             or len(widget_sizes) > len(allowed_widgets)
             or any(
                 not isinstance(widget_id, str) or widget_id not in allowed_widgets
-                or size not in {"compact", "medium", "wide"}
+                or not isinstance(size, str) or size not in {"compact", "medium", "wide"}
                 for widget_id, size in widget_sizes.items()
             )
         ):
