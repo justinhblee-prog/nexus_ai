@@ -40,7 +40,7 @@ No live DB writes/migrations, worker activation, credential/ACL/Auth changes, pr
 
 ### Live Supabase — read only
 - Active project: `ai_studio` (`lmdhgqfqvfyymfrovaty`), PostgreSQL 17.11, ACTIVE_HEALTHY.
-- 27 migrations are applied in the live project; repository contains 47 SQL migrations (20 pending). The new Studio settings and trend-history migrations are not live-applied.
+- 27 migrations are applied in the live project; repository contains 48 SQL migrations (21 pending). The new Studio settings and trend-history migrations are not live-applied.
 - Live `public_trend_signals` rows: 0; live `public_trend_scans` rows: 0. The live observation-history table and Studio settings table/RPC are absent. Consequently, isolated CI does not prove live trend ingestion, persistence, or settings persistence.
 - No live migrations, schema/data/ACL/Auth settings, credentials, or workers were changed. Trend worker defaults to disabled.
 
