@@ -284,7 +284,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         except Exception as exc:
             hn_items, hn_error = [], f"{type(exc).__name__}: {exc}"
     for (geo, label, url), (rows, error) in zip(RSS_FEEDS, feed_results):
-        succeeded = bool(rows) and error is None
+        succeeded = error is None
         source_summary[label] = {
             "status": "success" if succeeded else "failed",
             "region": geo,
@@ -319,7 +319,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
                 "created_at": now.isoformat(),
             })
 
-    hn_succeeded = bool(hn_items) and hn_error is None
+    hn_succeeded = hn_error is None
     source_summary["Hacker News"] = {
         "status": "success" if hn_succeeded else "failed",
         "region": "GLOBAL",
