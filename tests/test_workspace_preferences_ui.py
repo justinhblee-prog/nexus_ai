@@ -26,9 +26,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_layout_presets_share_the_nexus_theme_and_only_move_navigation(self):
         self.assertIn("레이아웃은 정보의 우선순위와 배치를 바꿉니다.", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
-        self.assertIn(':root[data-layout="global"] .app{grid-template-columns:76px', self.html)
-        self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.html)
-        self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
+        self.assertIn(':root[data-layout="global"] .app{grid-template-columns:88px minmax(0,1fr)}', self.html)
+        self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:218px minmax(0,1fr)}', self.html)
+        self.assertIn(':root[data-layout="operations"] .main{max-width:none;padding:18px 24px 48px}', self.html)
         self.assertIn(':root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr)', self.html)
         self.assertIn(':root[data-layout] .card{background:var(--panel)', self.html)
         self.assertIn("A · 왼쪽 메뉴", self.html)
@@ -39,9 +39,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_all_navigation_layouts_preserve_identical_content_hierarchy_and_brand_tokens(self):
         self.assertIn("/* Keep all workspace content hierarchy identical; only the navigation dock changes. */", self.html)
         self.assertIn(":root[data-layout] .grid{grid-template-columns:repeat(4,minmax(0,1fr))}", self.html)
-        self.assertIn(":root[data-layout] .two{grid-template-columns:1.25fr .75fr}", self.html)
+        self.assertIn(":root[data-layout] .two{grid-template-columns:repeat(2,minmax(0,1fr))}", self.html)
         self.assertIn(":root[data-layout] #view-dashboard>.two:not(#dashboard-main){grid-template-columns:repeat(2,minmax(0,1fr))}", self.html)
-        self.assertIn(":root[data-layout] #view-studio .form{display:flex;grid-template-columns:none}", self.html)
+        self.assertIn(":root[data-layout] #view-studio .form{grid-template-columns:minmax(180px,.65fr) minmax(240px,1.6fr) auto}", self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
         self.assertIn("const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
 
