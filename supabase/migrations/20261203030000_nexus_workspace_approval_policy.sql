@@ -187,7 +187,7 @@ BEGIN
     ORDER BY d.created_at DESC
   LOOP
     v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'countries'));
-    v_value := COALESCE(p_job->>'country_code', p_job->>'region', '');
+    v_value := upper(COALESCE(p_job->>'country_code', p_job->>'region', ''));
     IF v_value = '' AND v_job_id IS NOT NULL THEN
       SELECT COALESCE(s.settings->'trend_context'->>'region','') INTO v_value
       FROM public.shorts_job_studio_settings AS s
@@ -196,13 +196,13 @@ BEGIN
     END IF;
     IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
-    v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'channels'));
+    v_values := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(v_scope->'channels') AS channel_scope(value));
     IF v_job_id IS NOT NULL THEN
-      SELECT COALESCE(array_agg(DISTINCT v.target_channel_id::text), ARRAY[]::text[]) INTO v_job_channels
+      SELECT COALESCE(array_agg(DISTINCT lower(v.target_channel_id::text)), ARRAY[]::text[]) INTO v_job_channels
       FROM public.shorts_job_platform_variants AS v
       WHERE v.workspace_id = p_workspace_id AND v.job_id = v_job_id;
       IF cardinality(COALESCE(v_job_channels, ARRAY[]::text[])) = 0 THEN
-        v_job_channels := ARRAY[COALESCE(p_job->>'channel_id','')];
+        v_job_channels := ARRAY[lower(COALESCE(p_job->>'channel_id',''))];
       END IF;
     ELSE
       v_job_channels := ARRAY[COALESCE(p_job->>'channel_id','')];
@@ -212,23 +212,23 @@ BEGIN
       OR EXISTS (SELECT 1 FROM unnest(v_job_channels) AS channel(value) WHERE channel.value = '' OR NOT (channel.value = ANY(v_values)))
     ) THEN CONTINUE; END IF;
 
-    v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'categories'));
-    v_value := COALESCE(p_job->>'category','');
+    v_values := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(v_scope->'categories') AS category_scope(value));
+    v_value := lower(COALESCE(p_job->>'category',''));
     IF v_value = '' AND v_job_id IS NOT NULL THEN
-      SELECT COALESCE(s.settings->'trend_context'->>'category','') INTO v_value
+      SELECT lower(COALESCE(s.settings->'trend_context'->>'category','')) INTO v_value
       FROM public.shorts_job_studio_settings AS s
       WHERE s.workspace_id = p_workspace_id AND s.job_id = v_job_id;
       v_value := COALESCE(v_value, '');
     END IF;
     IF cardinality(v_values) > 0 AND (v_value = '' OR NOT (v_value = ANY(v_values))) THEN CONTINUE; END IF;
 
-    v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'platforms'));
+    v_values := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(v_scope->'platforms') AS platform_scope(value));
     IF v_job_id IS NOT NULL THEN
-      SELECT COALESCE(array_agg(DISTINCT v.platform_id), ARRAY[]::text[]) INTO v_job_platforms
+      SELECT COALESCE(array_agg(DISTINCT lower(v.platform_id)), ARRAY[]::text[]) INTO v_job_platforms
       FROM public.shorts_job_platform_variants AS v
       WHERE v.workspace_id = p_workspace_id AND v.job_id = v_job_id;
     ELSE
-      v_job_platforms := ARRAY(SELECT jsonb_array_elements_text(COALESCE(p_job->'platform_ids','[]'::jsonb)));
+      v_job_platforms := ARRAY(SELECT lower(value) FROM jsonb_array_elements_text(COALESCE(p_job->'platform_ids','[]'::jsonb)) AS platform_scope(value));
     END IF;
     IF cardinality(v_values) > 0 AND (
       cardinality(COALESCE(v_job_platforms, ARRAY[]::text[])) = 0
