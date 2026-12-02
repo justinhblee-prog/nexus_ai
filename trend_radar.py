@@ -354,9 +354,23 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
     for region, *_ in MARKET_REGIONS:
         market_items = [item for item in items if item["region"] == region]
         sources = sorted({item["source_name"] for item in market_items})
+        region_health = [details for details in source_summary.values()
+                         if details.get("region") == region]
+        successful_source_count = sum(details.get("status") == "success" for details in region_health)
+        failed_source_count = sum(details.get("status") == "failed" for details in region_health)
+        coverage_status = (
+            "observed" if market_items else
+            "scanned_no_signals" if successful_source_count else
+            "source_failed" if failed_source_count else
+            "not_observed"
+        )
         market_summary[region] = {
             "signal_count": len(market_items),
             "source_count": len(sources),
+            "configured_source_count": len(region_health),
+            "successful_source_count": successful_source_count,
+            "failed_source_count": failed_source_count,
+            "coverage_status": coverage_status,
             "sources": sources,
             "growth_signal_count": 0,
             "stale_signal_count": 0,
@@ -391,7 +405,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         "coverage_note": f"설정된 {len(MARKET_REGIONS)}개 시장 중 실제 데이터가 관측된 {len(observed_regions)}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
     }
     country_coverage = [
-        {"region": region, "name": name, "coverage_status": "observed" if market_summary[region]["signal_count"] else "not_observed", **market_summary[region]}
+        {"region": region, "name": name, "coverage_status": market_summary[region]["coverage_status"], **market_summary[region]}
         for region, name, *_ in MARKET_REGIONS
     ]
     result = {
