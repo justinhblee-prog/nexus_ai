@@ -90,7 +90,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
 
     def test_legacy_manual_topic_is_blocked_until_first_stage_approval(self):
         client = Mock()
-        client.select.side_effect = [[{"role": "editor"}], [{"production_approval_mode": "required"}]]
+        client.select.side_effect = [[{"role": "editor"}], [{"production_approval_mode": "required"}], []]
         req = self.api.HostedJobCreateReq(channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic")
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
