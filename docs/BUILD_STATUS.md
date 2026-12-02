@@ -1,3 +1,14 @@
+## Authoritative status — 2026-12-02: exact PR #33 HEAD revalidated
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, exact HEAD `216210da61fe0a79238d36e0dcdc02e0bfa8bdab`. PR #33 is **Draft / Open / Unmerged / mergeable**; source PRs #29–#32 remain Draft/Open/Unmerged.
+- Exact-HEAD workflows all **SUCCESS**, all jobs completed: NEXUS UI/runtime [#46819354750](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354750) (validate, production render integration, Windows encrypted backup/isolated restore); Shorts runtime [#46819354658](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354658) (Python checks and render integration); isolated Supabase [#46819354733](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354733) (migration replay/lint); Graphify Windows [#46819354775](https://github.com/justinhblee-prog/nexus_ai/actions/runs/46819354775) (code-only graph integrity/privacy validation).
+- Live Supabase remains read-only: **27 applied / 48 repository migrations / 21 pending**. No live migration, data/ACL/Auth change, worker activation, credential change, upload, or publication was performed.
+- Vercel Preview remains blocked by the Free daily deployment cap; older Preview URLs are not evidence for this HEAD. No paid upgrade or Production deployment.
+- Remaining acceptance gates: owner-approved live migration window with backup/rollback; real configured KR/US/JP/GB trend ingestion; authenticated hosted two-user RLS E2E; user-device Windows/Ollama and local artifact acceptance; explicitly authorized private YouTube E2E and TikTok app/creator approval/provider E2E; fresh Preview after quota reset. Human approval remains mandatory before any upload.
+- Safety: no merge, main write, force-push/history rewrite, Production deployment, live DB mutation, worker activation, public upload/publication.
+
+---
+
 ## Authoritative status — 2026-12-02: two-track integration verified
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR [#33](https://github.com/justinhblee-prog/nexus_ai/pull/33), branch `feat/nexus-two-track-reconciled-20261202`, latest documentation HEAD `4f7b6c48dc4fc926ce91faf21d45fdcf7cc330cc`; application/test head `c5f915200378d7d8d84d83932707b746b0361a34`. PR #33 remains **Draft / Open / Unmerged / mergeable**. PRs #29–#32 remain Draft/Open/Unmerged. No main write, merge, force-push, production deploy, worker activation, or public upload.
