@@ -199,9 +199,46 @@ try {
         channels: []
       });
     }
+    if (path.endsWith("/intelligence")) return json({
+      as_of: "2026-12-03T00:00:00Z",
+      total: 3,
+      regions: [{ country_code: "KR", trend_count: 1 }, { country_code: "US", trend_count: 1 }, { country_code: "JP", trend_count: 1 }],
+      trends: [
+        { topic: "Korea AI Creator Trend", country_code: "KR", category: "technology", source: "QA fixture · Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", source_score: 82, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" },
+        { topic: "US Robotics Trend", country_code: "US", category: "technology", source: "QA fixture · Google Trends US", source_url: "https://trends.google.com/trending?geo=US", source_score: 79, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" },
+        { topic: "Japan Anime Trend", country_code: "JP", category: "entertainment", source: "QA fixture · Google Trends JP", source_url: "https://trends.google.com/trending?geo=JP", source_score: 74, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" }
+      ]
+    });
+    if (path.endsWith("/trend-approvals")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({
-      items: [],
-      scan: { status: "not_scanned", item_count: 0 }
+      items: [
+        { region: "KR", topic: "Korea AI Creator Trend", source_name: "QA fixture · Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] },
+        { region: "US", topic: "US Robotics Trend", source_name: "QA fixture · Google Trends US", source_url: "https://trends.google.com/trending?geo=US", rank_no: 1, source_rank: 1, source_score: 79, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] },
+        { region: "JP", topic: "Japan Anime Trend", source_name: "QA fixture · Google Trends JP", source_url: "https://trends.google.com/trending?geo=JP", rank_no: 1, source_rank: 1, source_score: 74, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] },
+        { region: "GB", topic: "UK Climate Trend", source_name: "QA fixture · Google Trends GB", source_url: "https://trends.google.com/trending?geo=GB", rank_no: 1, source_rank: 1, source_score: 70, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] }
+      ],
+      market_summary: {
+        KR: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
+        US: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
+        JP: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
+        GB: { signal_count: 1, source_count: 1, growth_signal_count: 0 }
+      },
+      global_summary: {
+        configured_market_count: 46, observed_market_count: 4, observed_signal_count: 4,
+        observed_source_count: 4, cross_market_topic_count: 1,
+        coverage_note: "QA fixture: 4 of 46 configured markets are represented."
+      },
+      country_coverage: [
+        { region: "KR", name: "대한민국", coverage_status: "observed", signal_count: 1, source_count: 1 },
+        { region: "US", name: "미국", coverage_status: "observed", signal_count: 1, source_count: 1 },
+        { region: "JP", name: "일본", coverage_status: "observed", signal_count: 1, source_count: 1 },
+        { region: "GB", name: "영국", coverage_status: "observed", signal_count: 1, source_count: 1 },
+        { region: "DE", name: "독일", coverage_status: "not_observed", signal_count: 0, source_count: 0 }
+      ],
+      cross_market_topics: [{ topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }],
+      category_summary: [{ category: "Technology", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
+      scan: { status: "success", item_count: 4, completed_at: "2026-12-03T00:00:00Z" },
+      observation_store_available: false
     });
     return json({});
   });
@@ -253,17 +290,13 @@ try {
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   // Workspace preferences must persist through the authenticated server API.
-  const themePickerVisible = await page.locator("#header-theme").isVisible();
-  const themeOptionCount = await page.locator("#header-theme option").count();
-  if (!themePickerVisible || themeOptionCount !== 4) {
-    throw new Error("The global header must expose the four approved brand themes");
+  const themePickerVisible = await page.locator(".visual-theme-setting").isVisible();
+  const visibleThemes = await page.locator(".visual-theme-choice:visible").count();
+  const themeNames = await page.locator("[data-visual-theme]").evaluateAll(nodes => nodes.map(node => node.dataset.visualTheme));
+  if (!themePickerVisible || visibleThemes !== 4 ||
+      !["spotify", "pinterest", "runwayml", "apple"].every(theme => themeNames.includes(theme))) {
+    throw new Error("Workspace Settings must expose all four selectable brand themes");
   }
-  const preferenceResponsePromise = page.waitForResponse(response =>
-    response.url().includes("/preferences") && response.request().method() === "PUT"
-  );
-  await page.locator("#header-theme").selectOption("pinterest");
-  const preferenceResponse = await preferenceResponsePromise;
-  if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
@@ -274,14 +307,19 @@ try {
   if (!settingsSaveState.active || !settingsSaveState.hasHandler || !(await page.locator("#save-settings").isVisible())) {
     throw new Error("Workspace settings save control is not active: " + JSON.stringify(settingsSaveState));
   }
-  if (!(await page.locator("#save-settings").isVisible())) throw new Error("Workspace settings save control is not visible");
+  const preferenceResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/preferences") && response.request().method() === "PUT"
+  );
+  await page.locator("#save-settings").click();
+  const preferenceResponse = await preferenceResponsePromise;
+  if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = {
-    theme: "pinterest", accent: "#e60023", density: "comfortable",
+    theme: "spotify", accent: "#1ed760", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
   if (preferencesWriteCalls !== 1 || activeTheme !== expectedPreferences.theme ||
-      savedPreferences?.theme !== "light" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent ||
+      savedPreferences?.theme !== "navy" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent ||
       savedPreferences?.density !== expectedPreferences.density || savedPreferences?.card !== expectedPreferences.card ||
       savedPreferences?.font !== expectedPreferences.font || savedPreferences?.chart !== expectedPreferences.chart) {
     throw new Error("Workspace preferences did not persist as selected: " + JSON.stringify({ preferencesWriteCalls, savedPreferences, expectedPreferences, apiRequests: apiRequests.slice(-12), pageErrors, notice: await page.locator("#notice").textContent() }));
@@ -433,11 +471,13 @@ try {
   await page.locator('[data-view="settings"]').click();
   const fixedThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeHidden: getComputedStyle(document.querySelector(".visual-theme-setting")).display === "none",
+    visualThemeVisible: getComputedStyle(document.querySelector(".visual-theme-setting")).display !== "none",
+    themeCount: document.querySelectorAll(".visual-theme-choice").length,
     customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none"
   }));
-  if (fixedThemeState.theme !== "nexus" || !fixedThemeState.visualThemeHidden || !fixedThemeState.customizationHidden) {
-    throw new Error("NEXUS brand theme must remain fixed across menu positions: " + JSON.stringify(fixedThemeState));
+  if (fixedThemeState.theme !== "spotify" || !fixedThemeState.visualThemeVisible ||
+      fixedThemeState.themeCount !== 4 || !fixedThemeState.customizationHidden) {
+    throw new Error("NEXUS must keep four selectable brand themes across menu positions: " + JSON.stringify(fixedThemeState));
   }
 
   await page.evaluate(() => {
@@ -489,14 +529,16 @@ try {
   await page.locator('[data-view="settings"]').click();
   const mobileFixedTheme = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeHidden: getComputedStyle(document.querySelector(".visual-theme-setting")).display === "none",
+    visualThemeVisible: getComputedStyle(document.querySelector(".visual-theme-setting")).display !== "none",
+    themeCount: document.querySelectorAll(".visual-theme-choice").length,
     customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "nexus" || !mobileFixedTheme.visualThemeHidden ||
-      !mobileFixedTheme.customizationHidden || mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS fixed theme must remain consistent and compact on mobile: " + JSON.stringify(mobileFixedTheme));
+  if (mobileFixedTheme.theme !== "spotify" || !mobileFixedTheme.visualThemeVisible ||
+      mobileFixedTheme.themeCount !== 4 || !mobileFixedTheme.customizationHidden ||
+      mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
+    throw new Error("NEXUS four-theme selector must remain visible and compact on mobile: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
