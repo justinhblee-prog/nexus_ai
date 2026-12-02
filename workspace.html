@@ -511,22 +511,22 @@ body{ text-rendering:optimizeLegibility; }
 @media(max-width:680px){#trends .trend{grid-template-columns:minmax(0,1fr);width:100%;min-width:0}#trends .trend .item-main{width:100%;min-width:0}#trends .trend .toolbar{display:flex;width:100%;min-width:0;flex-wrap:wrap}}
 
 /* Theme-specific dashboard composition: reorder the same trusted data into four distinct working surfaces. */
-:root[data-layout][data-theme="spotify"] #view-dashboard{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+:root[data-layout][data-theme="spotify"] #view-dashboard.active{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 :root[data-layout][data-theme="spotify"] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
 :root[data-layout][data-theme="spotify"] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}
 :root[data-layout][data-theme="spotify"] .global-analysis-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-:root[data-layout][data-theme="pinterest"] #view-dashboard{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+:root[data-layout][data-theme="pinterest"] #view-dashboard.active{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 :root[data-layout][data-theme="pinterest"] #view-dashboard>.view-head{grid-row:1}
 :root[data-layout][data-theme="pinterest"] #metrics{grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr))}
 :root[data-layout][data-theme="pinterest"] .market-hero{grid-row:3}
 :root[data-layout][data-theme="pinterest"] .global-analysis-grid{grid-row:4;grid-template-columns:repeat(2,minmax(0,1fr))}
 :root[data-layout][data-theme="pinterest"] #dashboard-main{grid-row:5;grid-template-columns:minmax(0,1fr)}
 :root[data-layout][data-theme="pinterest"] #dashboard-main>article:first-child{order:1}
-:root[data-layout][data-theme="runwayml"] #view-dashboard{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+:root[data-layout][data-theme="runwayml"] #view-dashboard.active{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 :root[data-layout][data-theme="runwayml"] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
 :root[data-layout][data-theme="runwayml"] #dashboard-main{grid-template-columns:repeat(2,minmax(0,1fr))}
 :root[data-layout][data-theme="runwayml"] .global-analysis-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-:root[data-layout][data-theme="apple"] #view-dashboard{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+:root[data-layout][data-theme="apple"] #view-dashboard.active{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 :root[data-layout][data-theme="apple"] #view-dashboard>.view-head{grid-row:1}
 :root[data-layout][data-theme="apple"] #metrics{grid-row:2;grid-template-columns:repeat(2,minmax(0,1fr))}
 :root[data-layout][data-theme="apple"] .market-hero{grid-row:3}
