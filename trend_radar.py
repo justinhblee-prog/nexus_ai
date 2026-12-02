@@ -520,29 +520,28 @@ def scan_global_trends(period_type="daily"):
                 successful_sources += int(success)
                 failed_sources += int(not success)
 
-            if all_items:
-                # Replace only sources that completed successfully; retain prior rows for
-                # failed feeds and expose their stale status through source health metadata.
-                for source_name, details in source_summary.items():
-                    if details["status"] == "success":
-                        conn.execute(
-                            "DELETE FROM trend_recommendations WHERE period_type=? AND source_name=?",
-                            (period_type, source_name),
-                        )
-                for item in all_items:
-                    reason = f"[{item['region']}] {item['source_name']} source order #{item['source_rank']}"
+            # Replace rows for every successfully checked source, including valid empty
+            # feeds. Failed feeds retain their last good rows and are marked stale.
+            for source_name, details in source_summary.items():
+                if details["status"] == "success":
                     conn.execute(
-                        """INSERT INTO trend_recommendations
-                        (period_type, region, rank_no, source_rank, is_global_top10, topic,
-                         matched_channel, source_name, source_url, source_score, source_score_label,
-                         est_views, avg_cat_views, growth_pct, viral_score, ai_reason, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                        (period_type, item["region"], item["rank_no"], item["source_rank"],
-                         item["is_global_top10"], item["topic"], item["matched_channel"],
-                         item["source_name"], item["source_url"], item["source_score"],
-                         item["source_score_label"], item["est_views"], item["avg_cat_views"],
-                         item["growth_pct"], item["viral_score"], reason, now),
+                        "DELETE FROM trend_recommendations WHERE period_type=? AND source_name=?",
+                        (period_type, source_name),
                     )
+            for item in all_items:
+                reason = f"[{item['region']}] {item['source_name']} source order #{item['source_rank']}"
+                conn.execute(
+                    """INSERT INTO trend_recommendations
+                    (period_type, region, rank_no, source_rank, is_global_top10, topic,
+                     matched_channel, source_name, source_url, source_score, source_score_label,
+                     est_views, avg_cat_views, growth_pct, viral_score, ai_reason, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (period_type, item["region"], item["rank_no"], item["source_rank"],
+                     item["is_global_top10"], item["topic"], item["matched_channel"],
+                     item["source_name"], item["source_url"], item["source_score"],
+                     item["source_score_label"], item["est_views"], item["avg_cat_views"],
+                     item["growth_pct"], item["viral_score"], reason, now),
+                )
 
             status = "success" if failed_sources == 0 else (
                 "partial" if successful_sources else "failed"
