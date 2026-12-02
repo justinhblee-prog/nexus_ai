@@ -147,6 +147,8 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("accent:settings.accent||themeAccentMap[selectedTheme]", self.html)
         self.assertIn("$('accent-color').oninput", self.html)
         self.assertIn("const selectLayout=next=>", self.html)
+        self.assertIn("followsThemeDefault=currentAccent===String(themeAccentMap[previousTheme]", self.html)
+        self.assertIn("if(followsThemeDefault||!settings.accent)settings.accent=themeAccentMap[nextTheme]", self.html)
         self.assertIn("settings.accent=themeAccentMap[settings.theme]", self.html)
 
     def test_four_layouts_apply_distinct_product_themes_and_dashboard_content(self):
