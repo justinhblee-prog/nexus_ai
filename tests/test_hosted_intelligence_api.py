@@ -96,6 +96,12 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 403)
         read_trends.assert_not_called()
 
+
+    def test_hosted_static_routes_expose_only_the_two_radar_assets(self):
+        paths = {getattr(route, "path", None) for route in self.api.app.routes}
+        self.assertIn("/frontend/global-intelligence.js", paths)
+        self.assertIn("/frontend/global-intelligence.css", paths)
+
     def test_limit_is_bounded(self):
         with patch.object(self.api, "_hosted_rest_client") as rest_client:
             for limit in (0, 101):
