@@ -36,6 +36,15 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("C · 아이콘 메뉴", self.html)
         self.assertIn("D · 오른쪽 메뉴", self.html)
 
+    def test_all_navigation_layouts_preserve_identical_content_hierarchy_and_brand_tokens(self):
+        self.assertIn("/* Layout-only enforcement: keep the approved Editorial Dark Intelligence content system identical in A/B/C/D. */", self.html)
+        self.assertIn(":root[data-layout] .grid{grid-template-columns:repeat(4,minmax(0,1fr))}", self.html)
+        self.assertIn(":root[data-layout] .two{grid-template-columns:1.25fr .75fr}", self.html)
+        self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
+        self.assertIn(":root[data-layout] #view-studio .form{display:flex;grid-template-columns:none}", self.html)
+        self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
+        self.assertIn("const defaultSettings={layout:'intelligence',theme:'nexus',accent:'#4d8dff'", self.html)
+
     def test_preferences_load_and_save_through_authenticated_workspace_api(self):
         self.assertIn("async function loadWorkspaceSettings()", self.html)
         self.assertIn("async function persistWorkspaceSettings()", self.html)
