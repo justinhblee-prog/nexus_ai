@@ -379,10 +379,10 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         def record_enqueue(workspace_id, batch_req, request):
             enqueued.append(batch_req)
             return enqueue(workspace_id, batch_req, request)
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \\
-             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}), \\
-             patch("local_ollama.generate_short_content_batch", side_effect=generate), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
+             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}), \
+             patch("local_ollama.generate_short_content_batch", side_effect=generate), \
              patch.object(self.api, "hosted_create_production_batch", side_effect=record_enqueue):
             req = self.api.HostedProductionAutoBatchReq(
                 idempotency_key="auto-large-volume-request",
