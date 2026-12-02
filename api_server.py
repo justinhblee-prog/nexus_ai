@@ -269,8 +269,8 @@ class HostedTopicQueueCreateReq(BaseModel):
 
 
 class HostedApprovalPolicyReq(BaseModel):
-    trend_approval_mode: str = Field(default="required", pattern="^(required|delegated|conditional_auto)$")
-    production_approval_mode: str = Field(default="required", pattern="^(required|delegated|preapproved_auto)$")
+    trend_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
+    production_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
     publishing_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
     allow_auto_publish: bool = False
     youtube_privacy_status: str = Field(default="private", pattern="^private$")
@@ -1886,10 +1886,11 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
     try:
         member_role = _require_workspace_member(client, workspace_id, user["user_id"])
         policy_rows = client.select("workspace_approval_policies", {
-            "select": "production_approval_mode",
+            "select": "trend_approval_mode,production_approval_mode",
             "workspace_id": f"eq.{workspace_id}",
             "limit": "1",
         }) or []
+        trend_mode = policy_rows[0].get("trend_approval_mode", "required") if policy_rows else "required"
         production_mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
         trend_context_for_scope = (req.studio_settings or {}).get("trend_context", {})
         production_scope = {
@@ -1897,11 +1898,14 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             "platform_ids": list(req.platform_ids or []),
             "country_code": str((trend_context_for_scope or {}).get("region") or "").upper(),
         }
-        if member_role not in ("owner", "admin") and (
-            production_mode != "delegated"
-            or not _hosted_user_has_delegated_authority(client, workspace_id, user["user_id"], production_scope)
-        ):
-            raise HTTPException(status_code=403, detail="현재 승인 정책에 따라 제작 요청 권한이 없습니다. 소유자·관리자 승인 또는 유효한 전결 권한이 필요합니다.")
+        delegated = _hosted_user_has_delegated_authority(client, workspace_id, user["user_id"], production_scope)
+        if member_role not in ("owner", "admin") and production_mode != "delegated":
+            raise HTTPException(status_code=403, detail="현재 제작 승인 정책에 따라 소유자 또는 관리자 권한이 필요합니다.")
+        if member_role not in ("owner", "admin") and production_mode == "delegated" and not delegated:
+            raise HTTPException(status_code=403, detail="유효한 범위의 제작 전결 권한이 필요합니다.")
+        if trend_context_for_scope and member_role not in ("owner", "admin"):
+            if trend_mode != "delegated" or not delegated:
+                raise HTTPException(status_code=403, detail="선택한 트렌드의 1차 승인 권한이 없습니다. 관리자 승인 또는 범위 내 전결 권한이 필요합니다.")
         if req.platform_ids is not None:
             if len(set(req.platform_ids)) != len(req.platform_ids):
                 raise HTTPException(status_code=422, detail="platform_ids must be unique")
