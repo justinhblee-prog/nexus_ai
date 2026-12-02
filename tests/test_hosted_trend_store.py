@@ -2,6 +2,7 @@
 from unittest.mock import Mock
 
 from hosted_trend_store import REGIONS, read_shared_trends
+from supabase_rest import SupabaseRestError
 
 
 def test_reports_configured_and_observed_markets_without_fabricating_zero_trends():
@@ -95,3 +96,20 @@ def test_preserves_historical_observations_when_current_scan_has_no_signals():
         "source_count": 1,
     }]
     assert client.select.call_count == 3
+
+
+def test_missing_observation_table_keeps_trend_read_model_available_during_rollout():
+    client = Mock()
+    client.select.side_effect = [
+        [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1}],
+        [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}],
+        SupabaseRestError(404, "public_trend_signal_observations relation does not exist"),
+    ]
+
+    result = read_shared_trends(client)
+
+    assert result["available"] is True
+    assert result["items"][0]["topic"] == "AI agents"
+    assert result["observations_available"] is False
+    assert result["observation_store_available"] is False
+    assert result["global_timeseries"] == []
