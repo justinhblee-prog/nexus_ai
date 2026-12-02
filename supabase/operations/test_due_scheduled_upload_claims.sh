@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PGHOST="${PGHOST:-127.0.0.1}"
-PGPORT="${PGPORT:-${SUPABASE_DB_PORT:-55432}}"
+PGPORT="${SUPABASE_DB_PORT:-${PGPORT:-55432}}"
 PGUSER="${PGUSER:-supabase_admin}"
 PGDATABASE="${PGDATABASE:-postgres}"
 PGPASSWORD="${PGPASSWORD:-postgres}"
