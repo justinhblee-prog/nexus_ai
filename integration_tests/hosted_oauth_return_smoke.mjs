@@ -253,8 +253,13 @@ try {
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   // Workspace preferences must persist through the authenticated server API.
-  const fixedThemeVisibility = await page.locator(".visual-theme-setting").isVisible();
-  if (fixedThemeVisibility) throw new Error("Visual theme customization must remain hidden; NEXUS uses one fixed brand theme");
+  const themePickerVisible = await page.locator(".visual-theme-setting").isVisible();
+  const visibleThemes = await page.locator(".visual-theme-choice:visible").count();
+  const themeNames = await page.locator("[data-visual-theme]").evaluateAll(nodes => nodes.map(node => node.dataset.visualTheme));
+  if (!themePickerVisible || visibleThemes !== 4 ||
+      !["spotify", "pinterest", "runwayml", "apple"].every(theme => themeNames.includes(theme))) {
+    throw new Error("Workspace Settings must expose all four selectable brand themes");
+  }
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
