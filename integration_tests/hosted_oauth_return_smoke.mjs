@@ -416,7 +416,7 @@ try {
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
     await page.locator("#header-layout").selectOption(layout);
     await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
-    await page.locator('.nav button[data-view="dashboard"]').click({ force: true });
+    await page.locator('.nav button[data-view="dashboard"]').evaluate(button => button.click());
     await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
     const visualProfile = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
