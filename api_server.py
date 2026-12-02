@@ -1252,7 +1252,7 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
     try:
         _require_workspace_member(client, workspace_id, user_id)
         existing = client.select("workspace_trend_approvals", {
-            "select": "approval_id,trend_key,topic,region,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+            "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
             "workspace_id": f"eq.{workspace_id}",
             "trend_key": f"eq.{trend_key}",
             "status": "in.(pending,approved)",
@@ -1279,7 +1279,7 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
             if insert_error.status_code != 409:
                 raise
             rows = client.select("workspace_trend_approvals", {
-                "select": "approval_id,trend_key,topic,region,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+                "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
                 "workspace_id": f"eq.{workspace_id}",
                 "trend_key": f"eq.{trend_key}",
                 "status": "in.(pending,approved)",
