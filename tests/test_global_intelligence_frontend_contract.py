@@ -36,7 +36,8 @@ class GlobalIntelligenceFrontendContractTests(unittest.TestCase):
         self.assertIn('data-select=', self.javascript)
         self.assertIn('/trend-approvals', self.workspace)
         self.assertIn('trend_approval_id:approval.approval_id', self.workspace)
-        self.assertNotIn('/api/hosted/workspaces/', self.javascript.split('async function mount', 1)[0])
+        self.assertNotIn("/jobs", self.javascript)
+        self.assertNotIn("/publish", self.javascript)
 
     def test_missing_metrics_and_unsafe_urls_are_not_fabricated_or_linked(self):
         self.assertIn('value === null || value === undefined || value === "" ? "—"', self.javascript)
