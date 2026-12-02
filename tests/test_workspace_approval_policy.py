@@ -59,6 +59,24 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("NOT private.has_workspace_approval_authority(v_job.workspace_id, to_jsonb(v_job))", self.sql)
         self.assertLess(self.sql.index(gate), self.sql.index("INSERT INTO public.workspace_approval_events"))
 
+    def test_trend_selection_requires_a_first_stage_approval(self):
+        self.assertIn("CREATE TABLE IF NOT EXISTS public.workspace_trend_approvals", self.sql)
+        self.assertIn("CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval", self.sql)
+        self.assertIn("status = 'pending'", self.sql)
+        self.assertIn("status = 'approved'", self.api)
+        self.assertIn('@app.post("/api/hosted/workspaces/{workspace_id}/trend-approvals")', self.api)
+        self.assertIn('@app.post("/api/hosted/workspaces/{workspace_id}/trend-approvals/{approval_id}/review")', self.api)
+        self.assertIn("trend_approval_id", self.api)
+        self.assertIn("data-request-trend", self.ui)
+        self.assertIn("trend-approval-queue", self.ui)
+        self.assertIn("trend_approval_id:b.dataset.trendApprovalId", self.ui)
+
+    def test_direct_trend_approval_insert_is_forced_pending(self):
+        self.assertIn("AND status = 'pending'", self.sql)
+        self.assertIn("AND reviewed_by IS NULL", self.sql)
+        self.assertIn("AND reviewed_at IS NULL", self.sql)
+        self.assertIn("REVOKE ALL ON public.workspace_trend_approvals FROM PUBLIC, anon, authenticated", self.sql)
+
 
 if __name__ == "__main__":
     unittest.main()
