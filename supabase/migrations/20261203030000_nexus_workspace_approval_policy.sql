@@ -18,8 +18,8 @@ CREATE TABLE IF NOT EXISTS public.workspace_approval_policies (
 CREATE TABLE IF NOT EXISTS public.workspace_approval_delegations (
   delegation_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
-  delegator_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
-  delegate_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+  delegator_user_id uuid NOT NULL,
+  delegate_user_id uuid NOT NULL,
   scope jsonb NOT NULL DEFAULT '{"countries":[],"platforms":[],"channels":[],"categories":[]}'::jsonb
     CHECK (jsonb_typeof(scope) = 'object' AND scope ?& ARRAY['countries','platforms','channels','categories'] AND jsonb_typeof(scope->'countries') = 'array' AND jsonb_typeof(scope->'platforms') = 'array' AND jsonb_typeof(scope->'channels') = 'array' AND jsonb_typeof(scope->'categories') = 'array'),
   expires_at timestamptz NOT NULL,
@@ -96,9 +96,9 @@ CREATE TABLE IF NOT EXISTS public.workspace_trend_approvals (
   region text NOT NULL DEFAULT 'GLOBAL' CHECK (char_length(region) <= 32),
   source_name text NOT NULL DEFAULT '' CHECK (char_length(source_name) <= 200),
   source_url text NOT NULL DEFAULT '' CHECK (char_length(source_url) <= 2048),
-  requested_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+  requested_by uuid NOT NULL,
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
-  reviewed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  reviewed_by uuid,
   reviewed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS public.workspace_approval_events (
   workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE,
   job_id uuid,
   trend_approval_id uuid,
-  actor_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+  actor_user_id uuid NOT NULL,
   decision text NOT NULL CHECK (decision IN ('approved','rejected')),
   stage text NOT NULL DEFAULT 'final_review' CHECK (stage IN ('trend_selection','production_start','final_review')),
   details jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(details) = 'object'),
