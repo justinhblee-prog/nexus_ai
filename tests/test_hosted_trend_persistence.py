@@ -233,6 +233,47 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                 "daily", "Feed", "2026-11-28T00:00:00"
             )
 
+    def test_persist_period_skips_observations_outside_supported_markets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            rows = [
+                ("daily", "KR", 1, "Korea topic", "Feed KR", None, 10, "points", None, None, None, "2026-11-28T00:00:00"),
+                ("daily", "GLOBAL", 2, "Global topic", "Feed Global", None, 20, "points", None, None, None, "2026-11-28T00:00:00"),
+            ]
+            conn.executemany("INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-11-28T00:00:00", "2026-11-28T00:01:00",
+                 2, 2, 0, json.dumps({"Feed KR": {"status": "success"}, "Feed Global": {"status": "success"}})),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin, "daily", str(path)), 2)
+            signal_rows = admin.upsert_public_trend_signals.call_args.args[0]
+            self.assertEqual({item["region"] for item in signal_rows}, {"KR", "GLOBAL"})
+            observation_rows = admin.insert_public_trend_observations.call_args.args[0]
+            self.assertEqual([item["region"] for item in observation_rows], ["KR"])
+
     def test_run_once_honors_configured_persistent_database_path(self):
         import os
         from unittest.mock import patch
