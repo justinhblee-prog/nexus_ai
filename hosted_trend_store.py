@@ -121,13 +121,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         })
         bucket["observation_count"] += point["observation_count"]
         bucket["regions"].add(point["region"])
-        bucket["sources"].update(
-            item["source_name"] for item in observations
-            if str(item.get("region") or "").upper() == point["region"]
-            and _parse_timestamp(item.get("observed_at"))
-            and _parse_timestamp(item.get("observed_at")).date().isoformat() == point["date"]
-            and item.get("source_name")
-        )
+        # Reuse the per-market/day source set built in the single observation pass.
+        # This avoids rescanning every observation for every market/day bucket.
+        market_bucket = timeseries_buckets[(point["date"], point["region"])]
+        bucket["sources"].update(market_bucket["sources"])
     global_timeseries = [
         {
             "date": bucket["date"], "observation_count": bucket["observation_count"],
