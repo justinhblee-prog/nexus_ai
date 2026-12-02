@@ -509,16 +509,16 @@ try {
     throw new Error("NEXUS mobile navigation or layout picker is not compact and readable: " + JSON.stringify(mobileWidth));
   }
   await page.locator('[data-view="settings"]').click();
-  const mobileFixedTheme = await page.evaluate(() => ({
+  const mobileThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeHidden: getComputedStyle(document.querySelector(".visual-theme-setting")).display === "none",
+    visualThemeVisible: getComputedStyle(document.querySelector(".visual-theme-setting")).display !== "none",
     customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "nexus" || !mobileFixedTheme.visualThemeHidden ||
-      !mobileFixedTheme.customizationHidden || mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS fixed theme must remain consistent and compact on mobile: " + JSON.stringify(mobileFixedTheme));
+  if (mobileThemeState.theme !== "apple" || !mobileThemeState.visualThemeVisible ||
+      !mobileThemeState.customizationHidden || mobileThemeState.width > mobileThemeState.viewport + 2) {
+    throw new Error("The Apple theme selector and mobile layout must remain visible and compact: " + JSON.stringify(mobileThemeState));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
