@@ -476,9 +476,10 @@ try {
       const intro = await page.locator('#view-' + view + ' .theme-workspace-intro').evaluate(node => ({
         visible: getComputedStyle(node).display !== "none",
         visibleCopies: [...node.querySelectorAll("[data-theme-copy]")].filter(item => getComputedStyle(item).display !== "none").length,
+        activeTheme: document.documentElement.dataset.theme,
         themeCopy: getComputedStyle(node.querySelector('[data-theme-copy="' + document.documentElement.dataset.theme + '"]')).display !== "none"
       }));
-      if (!intro.visible || intro.visibleCopies !== 1 || !intro.themeCopy || document.documentElement.dataset.theme !== theme) {
+      if (!intro.visible || intro.visibleCopies !== 1 || !intro.themeCopy || intro.activeTheme !== theme) {
         throw new Error("Theme-specific workspace context did not follow " + theme + " in " + view + ": " + JSON.stringify(intro));
       }
       await page.screenshot({path: "artifacts/nexus-" + theme + "-" + view + "-desktop.png", fullPage: true});
