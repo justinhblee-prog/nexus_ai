@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from hosted_worker import RenderQualityError, _safe_render_failure_code, process_one_job
+from hosted_worker import RenderQualityError, _safe_render_failure_code, process_one_job, run_worker
 
 
 JOB = {
@@ -19,6 +19,14 @@ JOB = {
 
 
 class HostedWorkerTests(unittest.TestCase):
+    def test_worker_does_not_claim_jobs_when_external_tts_is_disabled(self):
+        with patch.dict(os.environ, {
+            "NEXUS_HOSTED_WORKER_ENABLED": "true",
+            "NEXUS_EXTERNAL_TTS_ENABLED": "false",
+        }), patch("hosted_worker.SupabaseAdminRestClient") as admin_factory:
+            run_worker()
+        admin_factory.assert_not_called()
+
     def test_successful_render_uses_free_fallback_and_stops_for_human_review(self):
         admin = Mock()
         admin.list_job_platform_variants.return_value = []
