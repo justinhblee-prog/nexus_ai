@@ -5,8 +5,9 @@ const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
 const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
 const requests = [];
 let voicePreviewBody = null;
+let createJobBody = null;
 const trends = [
-  { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, history: [] },
+  { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", observed_at: "2026-12-02T00:00:00Z", history: [] },
   { region: "US", topic: "US Robotics Trend", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", rank_no: 1, source_rank: 1, source_score: 79, history: [] },
   { region: "JP", topic: "Japan Anime Trend", source_name: "Google Trends JP", source_url: "https://trends.google.com/trending?geo=JP", rank_no: 1, source_rank: 1, source_score: 74, history: [] },
   { region: "GB", topic: "UK Climate Trend", source_name: "Google Trends GB", source_url: "https://trends.google.com/trending?geo=GB", rank_no: 1, source_rank: 1, source_score: 70, history: [] }
@@ -34,6 +35,10 @@ try {
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS QA", member_role: "owner" }] });
     if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
     if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS QA Channel", is_active: true }] });
+    if (path.endsWith("/jobs") && request.method() === "POST") {
+      createJobBody = request.postDataJSON();
+      return json({ job: { job_id: "job-trend-context-1" }, idempotent_replay: false });
+    }
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({ items: trends, market_summary: {
@@ -83,6 +88,11 @@ try {
   if (!(await page.locator("#view-studio").evaluate(node => node.classList.contains("active")))) throw new Error("Selected trend did not navigate to Studio");
   if (await page.locator("#topic").inputValue() !== "Korea AI Creator Trend" ||
       await page.locator("#studio-title").inputValue() !== "Korea AI Creator Trend") throw new Error("Selected trend was not transferred into the Studio brief");
+  const sourceContext = await page.locator("#studio-source-context").innerText();
+  if (!sourceContext.includes("KR") || !sourceContext.includes("Google Trends KR") ||
+      !sourceContext.includes("Approximate traffic") || !sourceContext.includes("82")) {
+    throw new Error("Selected trend provenance was not shown in the Studio brief: " + sourceContext);
+  }
 
   await page.locator("#studio-script").fill("Hook\n첫 문장 미리보기\nBody\n핵심 근거와 설명");
   await page.locator("#studio-scenes").fill("장면 1 · 오프닝\n장면 2 · 근거");
@@ -99,6 +109,16 @@ try {
       !voicePreviewBody.text.includes("첫 문장 미리보기")) throw new Error("Voice preview did not submit the selected settings and current script");
   if (!(await page.locator("#voice-preview-audio").getAttribute("src")).startsWith("data:audio/mpeg;base64,")) {
     throw new Error("Voice preview audio was not attached to the audio player");
+  }
+
+  await page.locator('#create-form button[type="submit"]').click();
+  await page.waitForFunction(() => window.__nexusCreateCaptured === true, { timeout: 1000 }).catch(() => {});
+  if (!createJobBody?.studio_settings?.trend_context ||
+      createJobBody.studio_settings.trend_context.region !== "KR" ||
+      createJobBody.studio_settings.trend_context.source_name !== "Google Trends KR" ||
+      createJobBody.studio_settings.trend_context.source_score !== 82 ||
+      createJobBody.studio_settings.trend_context.source_rank !== 1) {
+    throw new Error("Studio job creation did not persist selected trend provenance: " + JSON.stringify(createJobBody));
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
