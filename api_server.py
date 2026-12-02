@@ -261,6 +261,7 @@ class HostedTopicQueueCreateReq(BaseModel):
     topic: str = Field(min_length=1, max_length=300)
     source: str = Field(default="manual", pattern="^(manual|trend_radar)$", max_length=40)
     region: str = Field(default="", max_length=12)
+    category: str = Field(default="", max_length=128)
     source_name: str = Field(default="", max_length=120)
     source_url: str | None = Field(default=None, max_length=2048)
 
@@ -1033,7 +1034,7 @@ def hosted_topic_queue_list(workspace_id: str, request: Request):
     try:
         _require_workspace_member(client, workspace_id, user_id)
         items = client.select("shorts_topic_queue", {
-            "select": "topic_id,topic,source,region,source_name,source_url,created_at",
+            "select": "topic_id,topic,source,region,category,source_name,source_url,created_at",
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{user_id}",
             "order": "created_at.desc,topic_id.desc",
@@ -1070,6 +1071,7 @@ def hosted_topic_queue_add(
             "topic": topic,
             "source": req.source.strip() or "manual",
             "region": req.region.strip(),
+            "category": req.category.strip(),
             "source_name": req.source_name.strip(),
             "source_url": source_url,
         }) or []
