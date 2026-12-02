@@ -468,12 +468,16 @@ try {
     if (main) main.scrollTop = 500;
   });
   await page.locator('[data-view="discovery"]').click();
+  await page.waitForFunction(() => window.scrollY <= 2 &&
+    (document.scrollingElement?.scrollTop || 0) <= 2 &&
+    (document.querySelector(".main")?.scrollTop || 0) <= 2);
   const scrollState = await page.evaluate(() => ({
     windowY: window.scrollY,
+    documentY: document.scrollingElement?.scrollTop || 0,
     mainY: document.querySelector(".main")?.scrollTop || 0
   }));
-  if (scrollState.windowY > 2 || scrollState.mainY > 2) {
-    throw new Error("Left navigation did not return the workspace content to the top");
+  if (scrollState.windowY > 2 || scrollState.documentY > 2 || scrollState.mainY > 2) {
+    throw new Error("Left navigation did not return the workspace content to the top: " + JSON.stringify(scrollState));
   }
 
   // Check all four navigation positions at a narrow mobile viewport.
