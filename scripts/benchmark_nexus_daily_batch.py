@@ -72,7 +72,9 @@ def _reserve_report_file(path):
     """Reserve a report path exclusively before expensive model/render work starts."""
     if not path:
         return None
-    handle = Path(path).open("x", encoding="utf-8")
+    report_path = Path(path)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    handle = report_path.open("x", encoding="utf-8")
     handle.write(json.dumps({"status": "in_progress"}, ensure_ascii=False))
     handle.flush()
     return handle
