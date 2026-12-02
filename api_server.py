@@ -1378,6 +1378,7 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             "observed_source_count": len({item.get("source_name") for item in combined_items if item.get("source_name")}),
             "cross_market_topic_count": len(cross_market_topics),
             "coverage_status": "partial" if len(observed_regions) < configured_count else "configured_markets_observed",
+            "coverage_note": f"설정된 {configured_count}개 시장 중 실제 데이터가 관측된 {len(observed_regions)}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 국가 간 통합 인기 순위를 의미하지 않습니다.",
         }
         return result
     except SupabaseRestError as exc:
