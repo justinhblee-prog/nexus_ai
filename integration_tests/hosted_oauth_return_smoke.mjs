@@ -407,16 +407,19 @@ try {
       }
     }
   }
-  // All four presets retain the same NEXUS theme and content grid; only the navigation dock moves.
+  // All four presets must apply distinct visual palettes and dashboard information architecture.
   const desktopThemeSnapshots = new Map();
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
     await page.locator("#header-layout").selectOption(layout);
     await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
     await page.locator('[data-view="dashboard"]').click({ force: true });
     const visualProfile = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
       background: getComputedStyle(document.body).backgroundColor,
       panel: getComputedStyle(document.querySelector(".card")).backgroundColor,
       shellColumns: getComputedStyle(document.querySelector(".app")).gridTemplateColumns,
+      analysisColumns: getComputedStyle(document.querySelector(".global-analysis-grid")).gridTemplateColumns,
       contentColumns: (() => { const values=getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns.split(" ").map(parseFloat); const total=values.reduce((sum,value)=>sum+value,0)||1; return values.map(value=>Math.round(value/total*1000)); })(),
       metricsColumns: (() => { const values=getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns.split(" ").map(parseFloat); const total=values.reduce((sum,value)=>sum+value,0)||1; return values.map(value=>Math.round(value/total*1000)); })(),
       headingFont: getComputedStyle(document.querySelector(".card h3")).fontFamily,
@@ -431,27 +434,26 @@ try {
     await page.screenshot({ path: "artifacts/nexus-menu-" + layout + "-desktop.png", fullPage: true });
   }
   const snapshots = [...desktopThemeSnapshots.values()];
-  if (new Set(snapshots.map(value => value.background)).size !== 1 ||
-      new Set(snapshots.map(value => value.panel)).size !== 1 ||
-      new Set(snapshots.map(value => JSON.stringify(value.contentColumns))).size !== 1 ||
-      new Set(snapshots.map(value => JSON.stringify(value.metricsColumns))).size !== 1 ||
-      new Set(snapshots.map(value => value.headingFont)).size !== 1 ||
-      new Set(snapshots.map(value => value.headingSize)).size !== 1 ||
-      new Set(snapshots.map(value => value.bodyFont)).size !== 1 ||
-      new Set(snapshots.map(value => JSON.stringify(value.sidebarRect))).size !== 4 ||
-      new Set(snapshots.map(value => value.shellColumns)).size !== 4) {
-    throw new Error("NEXUS layouts must keep the same theme/content grid and only change navigation position: " +
+  if (new Set(snapshots.map(value => value.theme)).size !== 4 ||
+      new Set(snapshots.map(value => value.accent)).size !== 4 ||
+      new Set(snapshots.map(value => value.background)).size !== 4 ||
+      new Set(snapshots.map(value => value.shellColumns)).size !== 4 ||
+      new Set(snapshots.map(value => JSON.stringify(value.contentColumns))).size < 2 ||
+      new Set(snapshots.map(value => JSON.stringify(value.metricsColumns))).size < 2 ||
+      new Set(snapshots.map(value => JSON.stringify(value.analysisColumns))).size < 2 ||
+      new Set(snapshots.map(value => JSON.stringify(value.sidebarRect))).size !== 4) {
+    throw new Error("The four NEXUS design systems must change palettes, dashboard composition and navigation shell: " +
       JSON.stringify(Object.fromEntries(desktopThemeSnapshots)));
   }
 
   await page.locator('[data-view="settings"]').click();
   const fixedThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeHidden: getComputedStyle(document.querySelector(".visual-theme-setting")).display === "none",
+    visualThemeVisible: getComputedStyle(document.querySelector(".visual-theme-setting")).display !== "none",
     customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none"
   }));
-  if (fixedThemeState.theme !== "nexus" || !fixedThemeState.visualThemeHidden || !fixedThemeState.customizationHidden) {
-    throw new Error("NEXUS brand theme must remain fixed across menu positions: " + JSON.stringify(fixedThemeState));
+  if (fixedThemeState.theme !== "apple" || !fixedThemeState.visualThemeVisible || !fixedThemeState.customizationHidden) {
+    throw new Error("The four product design systems must be selectable and their legacy manual palette overrides hidden: " + JSON.stringify(fixedThemeState));
   }
 
   await page.evaluate(() => {
