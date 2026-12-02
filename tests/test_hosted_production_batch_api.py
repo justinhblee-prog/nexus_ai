@@ -436,6 +436,56 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(sum(item.total_target for item in enqueued), 300)
         self.assertEqual(result["publishing_status"], "requires_human_approval")
 
+
+    def test_auto_batch_resume_reuses_existing_chunks_and_excludes_saved_topics(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}], [], self.channel_rows(), [],
+            [{
+                "batch_id": "existing-chunk",
+                "job_ids": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"],
+                "job_count": 71, "variant_count": 100, "status": "queued_for_render",
+            }],
+            [{"topic": "Already queued chunk topic", "script": "Previously queued script " * 8}],
+            [], [],
+        ]
+        generation_exclusions = []
+        def generate(*, trend_seeds, exclude_topics, exclude_scripts, count, language):
+            generation_exclusions.append((list(exclude_topics), list(exclude_scripts), count))
+            offset = sum(item[2] for item in generation_exclusions[:-1])
+            return [
+                {"topic": f"Resumed chunk topic {offset + index}", "title": f"Resume {offset + index}", "script": "R" * 220}
+                for index in range(count)
+            ]
+        enqueued = []
+        def enqueue(workspace_id, batch_req, request):
+            enqueued.append(batch_req)
+            return {"batch": {
+                "batch_id": f"new-{len(enqueued)}", "job_count": len(batch_req.jobs),
+                "variant_count": batch_req.total_target, "status": "queued_for_render",
+                "idempotent_replay": False,
+            }, "plan": {}, "execution_status": "queued_for_render", "publishing_status": "requires_human_approval"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
+             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}), \
+             patch("local_ollama.generate_short_content_batch", side_effect=generate), \
+             patch.object(self.api, "hosted_create_production_batch", side_effect=enqueue):
+            req = self.api.HostedProductionAutoBatchReq(
+                idempotency_key="auto-resume-existing-chunk",
+                platform_ids=["youtube", "tiktok"],
+                total_target=300,
+            )
+            result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
+
+        self.assertEqual(result["batch"]["chunk_count"], 3)
+        self.assertEqual(result["batch"]["job_count"], 212)
+        self.assertEqual(result["batch"]["variant_count"], 300)
+        self.assertEqual(result["generation"]["reused_chunks"], 1)
+        self.assertEqual(result["generation"]["master_items"], 141)
+        self.assertEqual(len(enqueued), 2)
+        self.assertIn("Already queued chunk topic", generation_exclusions[0][0])
+        self.assertIn("Previously queued script " * 8, generation_exclusions[0][1])
+
     def test_auto_batch_total_target_has_no_arbitrary_200_output_ceiling(self):
         req = self.api.HostedProductionAutoBatchReq(
             idempotency_key="auto-batch-unbounded",
