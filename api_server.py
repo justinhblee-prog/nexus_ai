@@ -1175,14 +1175,22 @@ def hosted_approval_policy_get(workspace_id: str, request: Request):
         delegations = client.select("workspace_approval_delegations", {
             "select": "delegation_id,delegate_user_id,scope,expires_at,revoked_at,note,created_at",
             "workspace_id": f"eq.{workspace_id}",
-            "revoked_at": "is.null",
             "order": "created_at.desc", "limit": "100",
+        }) or []
+        my_delegations = client.select("workspace_approval_delegations", {
+            "select": "delegation_id",
+            "workspace_id": f"eq.{workspace_id}",
+            "delegate_user_id": f"eq.{user_id}",
+            "revoked_at": "is.null",
+            "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
+            "limit": "1",
         }) or []
         return {
             "policy": ({**defaults, **rows[0]} if rows else defaults),
             "configured": bool(rows),
             "delegations": delegations,
             "can_manage": role in ("owner", "admin"),
+            "can_review_delegated": bool(my_delegations) and ((rows[0].get("publishing_approval_mode") if rows else defaults["publishing_approval_mode"]) == "delegated"),
             "storage": "supabase",
         }
     except SupabaseRestError as exc:
