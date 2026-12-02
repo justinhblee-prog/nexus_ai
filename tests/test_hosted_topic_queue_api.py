@@ -87,6 +87,7 @@ class HostedTopicQueueApiTests(unittest.TestCase):
             topic="  AI   workflow  ",
             source="trend_radar",
             region=" KR ",
+            category=" Technology ",
             source_name=" Google News ",
             source_url=" https://example.test/story ",
         )
@@ -99,7 +100,7 @@ class HostedTopicQueueApiTests(unittest.TestCase):
             "topic": "AI workflow",
             "source": "trend_radar",
             "region": "KR",
-            "category": "",
+            "category": "Technology",
             "source_name": "Google News",
             "source_url": "https://example.test/story",
         })
