@@ -250,13 +250,12 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("/social/platforms", workspace)
         self.assertIn("/social/connections", workspace)
         self.assertIn('data-open-account-management]', workspace)
-        self.assertIn("Editorial Dark Intelligence", workspace)
-        self.assertIn("#050811", workspace)
-        self.assertIn("#0B101D", workspace)
-        self.assertIn("모든 화면과 메뉴 배치에서 동일하게 유지", workspace)
-        self.assertNotIn('id="visual-theme-options"', workspace)
-        self.assertNotIn('data-visual-theme="spotify"', workspace)
-        self.assertIn(".appearance-customization{display:none!important;}", workspace)
+        self.assertIn("4가지 테마", workspace)
+        self.assertIn("A · Spotify", workspace)
+        self.assertIn("B · Pinterest", workspace)
+        self.assertIn("C · RunwayML", workspace)
+        self.assertIn("D · Apple", workspace)
+        self.assertIn("NEXUS의 데이터와 제작 기능은 동일하게 유지됩니다.", workspace)
 
     def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
@@ -326,16 +325,15 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('showMessage(', self.html)
 
 
-    def test_workspace_settings_exposes_fixed_editorial_theme_and_navigation_layouts(self):
+    def test_workspace_settings_exposes_four_product_design_systems(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
-        self.assertIn("Editorial Dark Intelligence", workspace)
-        self.assertNotIn('id="visual-theme-options"', workspace)
-        self.assertNotIn('data-visual-theme="spotify"', workspace)
+        self.assertIn("디자인 레이아웃 · 4가지 테마", workspace)
+        for theme in ("Spotify", "Pinterest", "RunwayML", "Apple"):
+            self.assertIn(theme, workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn('data-layout-choice="' + layout + '"', workspace)
-        self.assertIn("메뉴 위치만 변경합니다", workspace)
-
+        self.assertIn("대시보드의 색상·카드·타이포그래피·정보 배치", workspace)
 
 if __name__ == "__main__":
     unittest.main()
