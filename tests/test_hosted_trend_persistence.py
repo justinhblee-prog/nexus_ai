@@ -195,6 +195,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
         migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
         constraint = migration.split("region text NOT NULL CHECK (region IN (", 1)[1].split("))", 1)[0]
         allowed_regions = {part.strip().strip("'") for part in constraint.split(",")}
+        self.assertEqual(allowed_regions, set(OBSERVATION_REGIONS))
         self.assertEqual(len(allowed_regions), 46)
 
     def test_persist_period_skips_observations_outside_supported_markets(self):
