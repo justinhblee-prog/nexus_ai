@@ -112,7 +112,10 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_theme_palette_and_typography_are_applied_from_selected_layout(self):
         self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent)", self.html)
         self.assertIn("Pretendard,Malgun Gothic,system-ui,sans-serif", self.html)
-        self.assertIn("settings={...settings,layout,theme:layoutThemeMap[layout]||'spotify'", self.html)
+        self.assertIn("const selectedTheme=layoutThemeMap[layout]||'spotify'", self.html)
+        self.assertIn("accent:settings.accent||themeAccentMap[selectedTheme]", self.html)
+        self.assertIn("accent:$('accent-color').value", self.html)
+        self.assertIn("const selectLayout=next=>", self.html)
 
     def test_workspace_refresh_ignores_out_of_order_responses(self):
         self.assertIn("loadRequestId=0", self.html)
