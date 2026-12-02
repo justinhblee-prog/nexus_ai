@@ -639,6 +639,10 @@ body{ text-rendering:optimizeLegibility; }
   .widget-order-controls{display:flex;gap:4px}
   .widget-order-controls button{min-width:30px;height:28px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);cursor:pointer}
   .widget-order-controls button:disabled{opacity:.3;cursor:not-allowed}
+  .widget-order-controls select{height:28px;max-width:78px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:11px}
+  #view-dashboard [data-dashboard-widget][data-widget-size="wide"]{grid-column:1/-1}
+  #view-dashboard [data-dashboard-widget][data-widget-size="compact"]{font-size:.92em}
+  #view-dashboard [data-dashboard-widget][data-widget-size="compact"].card{padding:12px}
   .production-volume-field{display:flex;flex-direction:column;gap:6px;min-width:150px;color:var(--muted);font-size:12px}
   .production-volume-field input{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text);padding:9px 12px}
   .production-progress{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px}
@@ -698,7 +702,11 @@ try{
    return [theme,ordered];
   }));
  };
- const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded',dashboard_widgets:normalizeDashboardWidgets(null)};
+ const normalizeDashboardWidgetSizes=value=>Object.fromEntries(Object.keys(defaultDashboardWidgetsByTheme).map(theme=>{
+  const source=value?.[theme]&&typeof value[theme]==='object'&&!Array.isArray(value[theme])?value[theme]:{};
+  return [theme,Object.fromEntries(Object.entries(source).filter(([id,size])=>dashboardWidgetCatalog.some(item=>item[0]===id)&&['compact','medium','wide'].includes(size)))];
+ }));
+ const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded',dashboard_widgets:normalizeDashboardWidgets(null),dashboard_widget_sizes:normalizeDashboardWidgetSizes(null)};
  const readLegacySettings=()=>({layout:localStorage.getItem('nexus-layout')||defaultSettings.layout,theme:themeNameFromStored(localStorage.getItem('nexus-theme')||'navy'),accent:localStorage.getItem('nexus-accent')||defaultSettings.accent,card:localStorage.getItem('nexus-card')||defaultSettings.card,density:localStorage.getItem('nexus-density')||defaultSettings.density,font:localStorage.getItem('nexus-font')||defaultSettings.font,chart:localStorage.getItem('nexus-chart')||defaultSettings.chart});
  let settings={...defaultSettings,...readLegacySettings()},settingsStorageMode='local';
  let active=workspaces[0],data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null},layout=settings.layout,samplePreview=false,pendingCreateRequestKey=null,pendingCreateFingerprint=null,loadRequestId=0,workspaceSettingsRequestId=0,socialAccountsRequestId=0,analyticsRefreshRequestId=0,tiktokInboxRequestId=0,settingsSaveRequestId=0,lastSuccessfulLoadAt=null,selectedTrendContext=null;
@@ -1170,6 +1178,7 @@ function applyDashboardWidgets(){
  const groups=new Map();
  document.querySelectorAll('#view-dashboard [data-dashboard-widget]').forEach(node=>{
   node.hidden=!activeWidgets.has(node.dataset.dashboardWidget);
+  node.dataset.widgetSize=(settings.dashboard_widget_sizes?.[settings.theme]||{})[node.dataset.dashboardWidget]||'medium';
   if(!groups.has(node.parentElement))groups.set(node.parentElement,[]);
   groups.get(node.parentElement).push(node);
  });
@@ -1197,6 +1206,7 @@ function renderDashboardWidgetControls(){
  const resetButton=$('reset-theme-widgets');
  if(resetButton)resetButton.onclick=()=>{
   settings.dashboard_widgets={...settings.dashboard_widgets,[settings.theme]:defaultDashboardWidgetsByTheme[settings.theme].slice()};
+  settings.dashboard_widget_sizes={...settings.dashboard_widget_sizes,[settings.theme]:{}};
   applyDashboardWidgets();renderDashboardWidgetControls();cacheWorkspaceSettings();
   $('dashboard-widget-summary').textContent=settings.theme.toUpperCase()+' 테마의 기본 위젯 구성을 복원했습니다. 저장을 누르면 계정에 반영됩니다.';
  };
@@ -1204,7 +1214,8 @@ function renderDashboardWidgetControls(){
  const activeWidgets=new Set(ordered);
  host.innerHTML=dashboardWidgetCatalog.map(([id,label])=>{
   const index=ordered.indexOf(id),enabled=activeWidgets.has(id);
-  return '<div class="setting widget-toggle"><label><input type="checkbox" data-dashboard-widget-toggle="'+id+'" '+(enabled?'checked':'')+'> '+esc(label)+'</label><span class="widget-order-controls">'+(enabled?'<button type="button" data-widget-move="'+id+'" data-direction="-1" '+(index===0?'disabled':'')+' aria-label="'+esc(label)+' 위로">↑</button><button type="button" data-widget-move="'+id+'" data-direction="1" '+(index===ordered.length-1?'disabled':'')+' aria-label="'+esc(label)+' 아래로">↓</button>':'')+'</span></div>';
+  const size=(settings.dashboard_widget_sizes?.[settings.theme]||{})[id]||'medium';
+  return '<div class="setting widget-toggle"><label><input type="checkbox" data-dashboard-widget-toggle="'+id+'" '+(enabled?'checked':'')+'> '+esc(label)+'</label><span class="widget-order-controls">'+(enabled?'<button type="button" data-widget-move="'+id+'" data-direction="-1" '+(index===0?'disabled':'')+' aria-label="'+esc(label)+' 위로">↑</button><button type="button" data-widget-move="'+id+'" data-direction="1" '+(index===ordered.length-1?'disabled':'')+' aria-label="'+esc(label)+' 아래로">↓</button><select data-widget-size="'+id+'" aria-label="'+esc(label)+' 크기"><option value="compact" '+(size==='compact'?'selected':'')+'>좁게</option><option value="medium" '+(size==='medium'?'selected':'')+'>보통</option><option value="wide" '+(size==='wide'?'selected':'')+'>넓게</option></select>':'')+'</span></div>';
  }).join('');
  host.querySelectorAll('[data-dashboard-widget-toggle]').forEach(input=>input.onchange=()=>{
   const current=(settings.dashboard_widgets[settings.theme]||[]).slice(),widgetId=input.dataset.dashboardWidgetToggle;
@@ -1214,11 +1225,17 @@ function renderDashboardWidgetControls(){
   $('dashboard-widget-summary').textContent=next.length+'개 위젯 표시 · 순서 변경은 ↑ ↓ 버튼으로 조정할 수 있습니다.';
  });
  host.querySelectorAll('[data-widget-move]').forEach(button=>button.onclick=()=>moveDashboardWidget(button.dataset.widgetMove,Number(button.dataset.direction)));
+ host.querySelectorAll('[data-widget-size]').forEach(select=>select.onchange=()=>{
+  const sizes={...(settings.dashboard_widget_sizes[settings.theme]||{}),[select.dataset.widgetSize]:select.value};
+  settings.dashboard_widget_sizes={...settings.dashboard_widget_sizes,[settings.theme]:sizes};
+  applyDashboardWidgets();cacheWorkspaceSettings();
+  $('dashboard-widget-summary').textContent='위젯 크기 변경됨 · 저장을 누르면 계정에 동기화됩니다.';
+ });
  $('dashboard-widget-summary').textContent=settings.theme.toUpperCase()+' 테마 · '+activeWidgets.size+'개 위젯 표시 · 순서 조정 가능';
 }
 function syncSettings(){$('layout').value=layout;$('header-layout').value=layout;$('card-style').value=settings.card;$('accent-color').value=settings.accent;$('accent-preset').value=Object.keys(accentMap).find(key=>accentMap[key].toLowerCase()===settings.accent.toLowerCase())||'custom';$('density').value=settings.density;$('font-family').value=settings.font;$('chart-style').value=settings.chart;document.querySelectorAll('[data-visual-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.visualTheme===settings.theme)));renderDashboardWidgetControls();}
 function readSettingsControls(){settings={...settings,layout:$('layout').value,card:$('card-style').value,accent:$('accent-color').value,density:$('density').value,font:$('font-family').value,chart:$('chart-style').value};layout=settings.layout;settings.theme=layoutThemeMap[layout]||'spotify';}
-async function loadWorkspaceSettings(){const requestId=++workspaceSettingsRequestId,workspaceId=active.workspace_id;let cached=null;try{cached=JSON.parse(localStorage.getItem('nexus-workspace-settings:'+verify.user.user_id+':'+workspaceId)||'null')}catch(_){}try{const result=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/preferences');if(requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id)return;if(result.configured&&result.settings){settings={...defaultSettings,...result.settings,theme:themeNameFromStored(result.settings.theme),dashboard_widgets:normalizeDashboardWidgets(result.settings.dashboard_widgets)};settingsStorageMode='server';cacheWorkspaceSettings()}else{settings={...defaultSettings,...(cached||readLegacySettings()),theme:themeNameFromStored((cached||readLegacySettings()).theme),dashboard_widgets:normalizeDashboardWidgets(cached?.dashboard_widgets)};if(!cached)settings.accent=themeAccentMap[settings.theme]||defaultSettings.accent;settingsStorageMode='server-unconfigured'}}catch(_){if(requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id)return;settings={...defaultSettings,...(cached||readLegacySettings()),theme:themeNameFromStored((cached||readLegacySettings()).theme),dashboard_widgets:normalizeDashboardWidgets(cached?.dashboard_widgets)};if(!cached)settings.accent=themeAccentMap[settings.theme]||defaultSettings.accent;settingsStorageMode='local'}if(requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id)return;layout=settings.layout;applySettings();syncSettings()}
+async function loadWorkspaceSettings(){const requestId=++workspaceSettingsRequestId,workspaceId=active.workspace_id;let cached=null;try{cached=JSON.parse(localStorage.getItem('nexus-workspace-settings:'+verify.user.user_id+':'+workspaceId)||'null')}catch(_){}try{const result=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/preferences');if(requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id)return;if(result.configured&&result.settings){settings={...defaultSettings,...result.settings,theme:themeNameFromStored(result.settings.theme),dashboard_widgets:normalizeDashboardWidgets(result.settings.dashboard_widgets),dashboard_widget_sizes:normalizeDashboardWidgetSizes(result.settings.dashboard_widget_sizes)};settingsStorageMode='server';cacheWorkspaceSettings()}else{settings={...defaultSettings,...(cached||readLegacySettings()),theme:themeNameFromStored((cached||readLegacySettings()).theme),dashboard_widgets:normalizeDashboardWidgets(cached?.dashboard_widgets),dashboard_widget_sizes:normalizeDashboardWidgetSizes(cached?.dashboard_widget_sizes)};if(!cached)settings.accent=themeAccentMap[settings.theme]||defaultSettings.accent;settingsStorageMode='server-unconfigured'}}catch(_){if(requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id)return;settings={...defaultSettings,...(cached||readLegacySettings()),theme:themeNameFromStored((cached||readLegacySettings()).theme),dashboard_widgets:normalizeDashboardWidgets(cached?.dashboard_widgets)};if(!cached)settings.accent=themeAccentMap[settings.theme]||defaultSettings.accent;settingsStorageMode='local'}if(requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id)return;layout=settings.layout;applySettings();syncSettings()}
 async function persistWorkspaceSettings(){const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings};cacheWorkspaceSettings();try{await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/preferences',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})});if(requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id)return false;settingsStorageMode='server';cacheWorkspaceSettings();say('설정이 계정과 워크스페이스에 저장되었습니다. 다른 기기에서도 복원됩니다.');return true}catch(error){if(requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id)return false;settingsStorageMode='local';say('브라우저 임시 저장은 유지했습니다. 서버 저장은 실패했습니다: '+error.message,true);return false}}
 document.querySelectorAll('[data-visual-theme]').forEach(b=>b.onclick=()=>{const next=b.dataset.visualTheme;if(!themeAccentMap[next])return;const nextLayout=Object.keys(layoutThemeMap).find(key=>layoutThemeMap[key]===next);if(!nextLayout)return;layout=nextLayout;settings.layout=layout;settings.theme=next;settings.accent=themeAccentMap[next];$('layout').value=layout;applySettings();syncSettings();cacheWorkspaceSettings();say(next+' 테마를 미리 적용했습니다. 다른 설정과 함께 저장을 눌러 서버에 반영하세요.')});
 const selectLayout=next=>{if(!layoutThemeMap[next])return;const previousTheme=layoutThemeMap[layout]||'spotify',nextTheme=layoutThemeMap[next],currentAccent=String(settings.accent||'').toLowerCase(),followsThemeDefault=currentAccent===String(themeAccentMap[previousTheme]||'').toLowerCase();layout=next;settings.layout=next;settings.theme=nextTheme;if(followsThemeDefault||!settings.accent)settings.accent=themeAccentMap[nextTheme];$('layout').value=next;applySettings()};
