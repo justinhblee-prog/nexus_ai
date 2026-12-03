@@ -77,7 +77,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             result = self.api.hosted_create_job(WORKSPACE_ID, req, self.request())
         self.assertEqual(result, {"job": expected, "idempotent_replay": False})
-        client.rpc.assert_called_once_with("create_hosted_shorts_job", {
+        client.rpc.assert_called_once_with("create_hosted_shorts_job_with_studio_settings", {
             "p_workspace_id": WORKSPACE_ID,
             "p_idempotency_key": IDEMPOTENCY_KEY,
             "p_channel_id": CHANNEL_ID,
@@ -86,6 +86,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             "p_script": "",
             "p_platform_ids": ["youtube", "tiktok"],
             "p_platform_locales": {"youtube": "en-US", "tiktok": "ja-JP"},
+            "p_studio_settings": {},
         })
         client.insert.assert_not_called()
 
