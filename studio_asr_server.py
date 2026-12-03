@@ -42,7 +42,10 @@ async def loopback_origin_guard(request, call_next):
     origin = request.headers.get("origin")
     if request.method not in {"GET", "HEAD", "OPTIONS"} and origin and origin not in ALLOWED_ORIGINS:
         return JSONResponse(status_code=403, content={"detail": "Origin not allowed"})
-    return await call_next(request)
+    response = await call_next(request)
+    if origin in ALLOWED_ORIGINS and request.headers.get("access-control-request-private-network") == "true":
+        response.headers["Access-Control-Allow-Private-Network"] = "true"
+    return response
 
 
 @app.get("/health")
