@@ -139,7 +139,7 @@
     const pipelineMarkup = `<section class="ngi-section ngi-pipeline" aria-label="Production pipeline status">
       <div class="ngi-section-head"><div><span class="ngi-kicker">WORKFLOW CONTROL</span><h3>전체 작업 진행 현황</h3><p class="ngi-disclaimer">워크스페이스 작업 API와 승인 목록 기준</p></div><span>${number(overview.job_count ?? jobs.length)}개 작업</span></div>
       <div class="ngi-pipeline-flow">${pipelineStages.map(([key,label,count,slug],index)=>`<div class="ngi-pipeline-stage stage-${slug}"><small>${key}</small><strong>${number(count)}</strong><span>${label}</span></div>${index<3?'<i class="ngi-pipeline-arrow" aria-hidden="true">›</i>':''}`).join("")}</div>
-      <div class="ngi-pipeline-footer"><span>수집·제작 실패 <b>${number(failedJobs)}</b></span><span>검수 대기 <b>${number(pendingReview)}</b></span><span>승인 요청 <b>${number(pendingDiscovery)}</b></span></div>
+      <div class="ngi-pipeline-footer"><span>수집·제작 실패 <b>${number(failedJobs)}</b></span><span>검수 대기 <b>${number(pendingReview)}</b></span><span>승인 요청 <b>${number(pendingDiscovery)}</b></span><button type="button" class="ngi-approval-link" data-open-operations>승인·전결 관리 ↗</button></div>
       <div class="ngi-pipeline-recent">${recentJobs || '<p class="ngi-empty">연결된 제작 작업이 없습니다. 트렌드를 선택해 제작 흐름을 시작하세요.</p>'}</div>
     </section>`;
     const countryCards = coverage.map((country) => {
@@ -212,7 +212,7 @@
     root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => onSelect?.(trends[Number(el.dataset.select)])));
   }
 
-  async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, pipeline = {} }) {
+  async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, onNavigate, pipeline = {} }) {
     if (!root || !workspaceId || !accessToken) throw new Error("root, workspaceId and accessToken are required");
     root.innerHTML = '<div class="ngi-loading" role="status">글로벌 트렌드 데이터를 불러오는 중…</div>';
     try {
@@ -226,6 +226,7 @@
         root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
         if (typeof onSelect === "function") onSelect(trend);
       }, pipeline);
+      root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
       const countryFilter = root.querySelector('[data-filter="country"]');
       const detail = root.querySelector("[data-map-detail]");
       root.querySelectorAll("[data-map-country]").forEach((point) => {
@@ -245,7 +246,7 @@
       return data;
     } catch (error) {
       root.innerHTML = `<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>${esc(error.message)}</p><button type="button" data-retry>다시 시도</button></div>`;
-      root.querySelector("[data-retry]")?.addEventListener("click", () => mount({ root, workspaceId, accessToken, apiBase, onSelect, pipeline }));
+      root.querySelector("[data-retry]")?.addEventListener("click", () => mount({ root, workspaceId, accessToken, apiBase, onSelect, onNavigate, pipeline }));
       throw error;
     }
   }
