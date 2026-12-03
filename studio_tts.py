@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import math
 import os
 import struct
 import wave
@@ -113,6 +114,8 @@ def _wav_bytes(samples: Any, sample_rate: int) -> bytes:
         raise StudioTTSError("qwen_tts_audio_exceeds_60_seconds")
     pcm = bytearray()
     for sample in flattened:
+        if not math.isfinite(sample):
+            raise StudioTTSError("qwen_tts_invalid_audio_samples")
         bounded = max(-1.0, min(1.0, sample))
         pcm.extend(struct.pack("<h", int(round(bounded * 32767))))
     output = io.BytesIO()
