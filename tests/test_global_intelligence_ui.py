@@ -74,6 +74,28 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(r'/[\s\\]/.test(value)', self.js)
         self.assertIn('["https:", "http:"]', self.js)
 
+    def test_each_reference_theme_has_a_distinct_dashboard_composition(self):
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn(f':root[data-theme="{theme}"] .ngi-shell', self.css)
+            self.assertIn(f':root[data-theme="{theme}"] .ngi-grid', self.css)
+        self.assertIn(':root[data-theme="spotify"] .ngi-pipeline', self.css)
+        self.assertIn(':root[data-theme="pinterest"] .ngi-market-grid', self.css)
+        self.assertIn(':root[data-theme="runwayml"] .ngi-kpis', self.css)
+        self.assertIn(':root[data-theme="apple"] .ngi-header', self.css)
+
+    def test_studio_exposes_script_storyboard_voice_and_caption_editing_workspace(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        for control in ('id="studio-title"', 'id="studio-script"',
+                        'id="studio-scenes"', 'id="studio-voice"',
+                        'id="studio-caption"', 'id="studio-scene-timeline"'):
+            self.assertIn(control, workspace)
+        self.assertIn(".studio-editor>aside", self.css)
+        self.assertIn(".studio-stage-phone", self.css)
+
+    def test_operations_layout_places_navigation_on_the_right(self):
+        self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.css)
+        self.assertIn(':root[data-layout="operations"] .sidebar{grid-column:2;grid-row:1', self.css)
+
 
 if __name__ == "__main__":
     unittest.main()
