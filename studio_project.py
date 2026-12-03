@@ -12,6 +12,10 @@ from typing import Any
 SCHEMA_VERSION = 1
 TRACK_KINDS = frozenset({"video", "image", "audio", "caption"})
 SUPPORTED_LANGUAGES = frozenset({"ko", "en", "ja"})
+MAX_TRACKS = 12
+MAX_MEDIA_CLIPS = 128
+MAX_CAPTION_CUES = 3000
+MAX_PROJECT_DURATION_MS = 600_000
 
 
 class ProjectValidationError(ValueError):
@@ -61,8 +65,14 @@ def validate_project_document(document: Any) -> dict[str, Any]:
     tracks = document.get("tracks")
     if not isinstance(tracks, list):
         raise ProjectValidationError("tracks_must_be_array")
+    if len(tracks) > MAX_TRACKS:
+        raise ProjectValidationError("too_many_project_tracks")
+    if duration > MAX_PROJECT_DURATION_MS:
+        raise ProjectValidationError("project_duration_exceeds_limit")
 
     seen: set[str] = set()
+    media_clip_count = 0
+    caption_cue_count = 0
     for track_index, track in enumerate(tracks):
         prefix = f"tracks_{track_index}"
         if not isinstance(track, dict):
@@ -79,6 +89,9 @@ def validate_project_document(document: Any) -> dict[str, Any]:
             cues = track.get("cues", [])
             if not isinstance(cues, list):
                 raise ProjectValidationError("caption_cues_must_be_array")
+            caption_cue_count += len(cues)
+            if caption_cue_count > MAX_CAPTION_CUES:
+                raise ProjectValidationError("too_many_caption_cues")
             for cue_index, cue in enumerate(cues):
                 if not isinstance(cue, dict):
                     raise ProjectValidationError("caption_cue_must_be_object")
@@ -89,13 +102,16 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                     raise ProjectValidationError("cue_end_must_follow_start")
                 if duration and end > duration:
                     raise ProjectValidationError("cue_exceeds_project_duration")
-                if not isinstance(cue.get("text"), str):
-                    raise ProjectValidationError("cue_text_must_be_string")
+                if not isinstance(cue.get("text"), str) or len(cue.get("text", "")) > 2000:
+                    raise ProjectValidationError("cue_text_must_be_string_within_limit")
             continue
 
         clips = track.get("clips", [])
         if not isinstance(clips, list):
             raise ProjectValidationError("track_clips_must_be_array")
+        media_clip_count += len(clips)
+        if media_clip_count > MAX_MEDIA_CLIPS:
+            raise ProjectValidationError("too_many_media_clips")
         for clip_index, clip in enumerate(clips):
             if not isinstance(clip, dict):
                 raise ProjectValidationError("clip_must_be_object")
@@ -114,7 +130,7 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                 raise ProjectValidationError("clip_exceeds_project_duration")
 
     variants = document.get("language_variants", ["ko"])
-    if not isinstance(variants, list) or any(item not in SUPPORTED_LANGUAGES for item in variants):
+    if not isinstance(variants, list) or len(set(variants)) != len(variants) or any(item not in SUPPORTED_LANGUAGES for item in variants):
         raise ProjectValidationError("unsupported_project_language_variant")
 
     normalized = deepcopy(document)
