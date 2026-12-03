@@ -15,12 +15,19 @@
     try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.href : ""; }
     catch { return ""; }
   };
+  const coverageLabel = (status) => ({
+    observed: "실제 신호 관측", scanned_no_signals: "수집 완료 · 신호 없음",
+    source_failed: "소스 수집 실패", not_observed: "아직 미관측"
+  })[status] || "상태 미확인";
 
   function render(root, data, onSelect) {
-    const regions = Array.isArray(data.regions) ? data.regions : (Array.isArray(data.country_coverage) ? data.country_coverage : []);
     const trends = Array.isArray(data.trends) ? data.trends : [];
+    const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
+    const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
+    const global = data.global_summary || {};
     const total = trends.length;
-    const countries = new Set(trends.map((t) => t.country_code).filter(Boolean)).size;
+    const countries = Number(global.observed_market_count ?? new Set(trends.map((t) => t.country_code).filter(Boolean)).size);
+    const configured = Number(global.configured_market_count ?? coverage.length);
     const sources = new Set(trends.map((t) => t.source).filter(Boolean)).size;
     const cards = trends.map((trend, index) => {
       const url = safeUrl(trend.source_url);
@@ -34,13 +41,32 @@
         <div class="ngi-card-actions"><button type="button" data-select="${index}" aria-label="1차 승인 요청: ${esc(trend.topic || "트렌드")}">1차 승인 요청</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
       </article>`;
     }).join("");
+    const countryCards = coverage.map((country) => {
+      const status = country.coverage_status || "not_observed";
+      const statusClass = status === "observed" ? "is-observed" : status === "source_failed" ? "is-failed" : "is-idle";
+      return `<article class="ngi-market ${statusClass}">
+        <div class="ngi-market-head"><strong>${esc(country.name || country.region)}</strong><span>${esc(country.region)}</span></div>
+        <b class="ngi-market-count">${number(country.signal_count || 0)} <small>signals</small></b>
+        <div class="ngi-market-meta"><span>${number(country.successful_source_count || 0)}/${number(country.configured_source_count || 0)} sources</span><span>${number(country.stale_signal_count || 0)} stale</span></div>
+        <small class="ngi-market-status">${coverageLabel(status)}</small>
+      </article>`;
+    }).join("");
+    const overlapCards = crossMarket.slice(0, 8).map((item) =>
+      `<div class="ngi-overlap"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)} markets · ${number(item.source_count)} sources</span></div>`
+    ).join("");
     root.innerHTML = `
       <section class="ngi-shell" aria-label="Global intelligence dashboard">
-        <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Trend Radar</h2><p>국가별 신호를 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
-        <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>COUNTRIES</small><strong>${number(countries)}</strong></div><div><small>SOURCES</small><strong>${number(sources)}</strong></div><div><small>REGIONS</small><strong>${number(regions.length)}</strong></div></div>
-        <div class="ngi-toolbar"><label>국가 <select data-filter="country"><option value="">전체 국가</option>${[...new Set(trends.map(t=>t.country_code).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><label>카테고리 <select data-filter="category"><option value="">전체 카테고리</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><span>${number(total)} signals · source-backed</span></div>
+        <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Trend Radar</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
+        <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>ACTIVE SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(global.coverage_pct)}</strong></div></div>
+        <section class="ngi-section" aria-label="Country coverage"><div class="ngi-section-head"><div><span class="ngi-kicker">MARKET INTELLIGENCE</span><h3>국가별 수집 현황</h3></div><span>${number(countries)} / ${number(configured)} markets observed</span></div>
+          <div class="ngi-market-grid">${countryCards || '<div class="ngi-empty">국가별 커버리지 데이터가 없습니다.</div>'}</div>
+          <p class="ngi-disclaimer">${esc(data.coverage_note || "미관측 국가는 트렌드가 없다는 뜻이 아닙니다. 실제 수집 결과가 있는 시장만 관측 국가로 집계합니다.")}</p>
+        </section>
+        ${overlapCards ? `<section class="ngi-section" aria-label="Cross market topics"><div class="ngi-section-head"><div><span class="ngi-kicker">CROSS-MARKET SIGNALS</span><h3>여러 국가에서 동시에 포착된 주제</h3></div></div><div class="ngi-overlap-grid">${overlapCards}</div></section>` : ""}
+        <div class="ngi-section-head ngi-trend-heading"><div><span class="ngi-kicker">SOURCE-BACKED DISCOVERY</span><h3>실시간 트렌드 신호</h3></div><span>${number(total)} signals</span></div>
+        <div class="ngi-toolbar"><label>국가 <select data-filter="country"><option value="">전체 국가</option>${[...new Set(trends.map(t=>t.country_code).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><label>카테고리 <select data-filter="category"><option value="">전체 카테고리</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><span>출처 기반 데이터 · 확인되지 않은 지표는 표시하지 않습니다</span></div>
         <div class="ngi-grid">${cards || '<div class="ngi-empty">표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.</div>'}</div>
-        <footer class="ngi-foot">추정치가 아닌 API가 제공한 지표만 표시합니다. 데이터가 없는 항목은 대시(—)로 표시합니다.</footer>
+        <footer class="ngi-foot">국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다.</footer>
       </section>`;
     const applyFilters = () => {
       const country = root.querySelector('[data-filter="country"]').value;
