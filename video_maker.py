@@ -108,11 +108,9 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     )
     if has_timeline_media:
         from studio_timeline_renderer import render_studio_timeline
-        explicit_audio = any(
-            track.get("kind") == "audio" and track.get("clips")
-            for track in project_document.get("tracks", [])
-        )
-        voice_path = f"output/voice_timeline_{ts}.mp3" if full_script and not explicit_audio else None
+        # Keep generated narration independent from the timeline's music/SFX
+        # lanes; the renderer mixes both instead of dropping narration.
+        voice_path = f"output/voice_timeline_{ts}.mp3" if full_script else None
         try:
             narration_ms = 0
             if voice_path:
