@@ -125,6 +125,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("max-width: 100%", self.css)
         self.assertIn("overflow-wrap: anywhere", self.css)
 
+    def test_active_release_uses_one_approved_theme_without_theme_switchers(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertNotIn('id="header-theme"', workspace)
+        self.assertNotIn('data-visual-theme="', workspace)
+        self.assertIn("document.documentElement.dataset.theme='spotify'", workspace)
+        self.assertIn("settings.theme='spotify'", workspace)
+
     def test_dashboard_pipeline_receives_live_workspace_jobs_and_approvals(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn("pipeline:{overview:data.overview,jobs:data.jobs,trendApprovals:data.trendApprovals}", workspace)
