@@ -30,7 +30,7 @@ class StudioTimelineRendererTests(unittest.TestCase):
             project = {
                 "schema_version": 1, "project_id": "render-test", "revision": 1,
                 "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
-                "duration_ms": 1000, "language_variants": ["en"],
+                "duration_ms": 1000, "language_variants": ["en", "ja"],
                 "tracks": [
                     {"id": "image-track", "kind": "image", "order": 0, "clips": [{
                         "id": "image-clip", "asset_id": "image-asset",
@@ -44,6 +44,8 @@ class StudioTimelineRendererTests(unittest.TestCase):
                     }]},
                     {"id": "caption-track", "kind": "caption", "order": 2, "language": "en",
                      "cues": [{"id": "cue-1", "start_ms": 0, "end_ms": 900, "text": "NEXUS timeline"}]},
+                    {"id": "caption-ja", "kind": "caption", "order": 3, "language": "ja",
+                     "cues": [{"id": "cue-ja", "start_ms": 100, "end_ms": 850, "text": "日本語の字幕"}]},
                 ],
             }
             render_studio_timeline(
