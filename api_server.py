@@ -1210,7 +1210,8 @@ def hosted_topic_queue_add(
     topic = " ".join(req.topic.split())
     if not topic:
         raise HTTPException(status_code=422, detail="Topic is required")
-    source_url = req.source_url.strip() if req.source_url else None
+    # Preserve the original value so the strict normalizer can reject padded input.
+    source_url = req.source_url if req.source_url else None
     if source_url and not source_url.startswith("https://"):
         raise HTTPException(status_code=422, detail="Only HTTPS source URLs are accepted")
     user_id = request.state.hosted_user["user_id"]
