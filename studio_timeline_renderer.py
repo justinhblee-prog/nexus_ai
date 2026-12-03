@@ -6,17 +6,11 @@ import math
 import os
 import textwrap
 
-import numpy as np
-from PIL import Image, ImageDraw, ImageFont
-from moviepy import (
-    AudioFileClip, ColorClip, CompositeAudioClip, CompositeVideoClip,
-    ImageClip, VideoFileClip,
-)
-
 from video_encoding import write_video_with_fallback
 
 
 def _font(language: str, size: int):
+    from PIL import ImageFont
     lang = str(language or "ko").split("-")[0].lower()
     patterns = (
         ["/usr/share/fonts/**/NotoSansCJK*.ttc", "/usr/share/fonts/**/NotoSansJP*.otf"]
@@ -44,6 +38,9 @@ def _cover(clip, width: int, height: int):
 
 
 def _caption_overlay(text: str, language: str, width: int, height: int, duration: float, start: float):
+    import numpy as np
+    from PIL import Image, ImageDraw
+    from moviepy import ImageClip
     image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image, "RGBA")
     font = _font(language, 58)
@@ -72,6 +69,7 @@ def _caption_overlay(text: str, language: str, width: int, height: int, duration
 
 def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_path: str, voice_audio_path: str | None = None):
     """Render media clips and timed caption cues from the canonical project document."""
+    from moviepy import AudioFileClip, ColorClip, CompositeAudioClip, CompositeVideoClip, ImageClip, VideoFileClip
     profile = project.get("profile") or {}
     width = int(profile.get("width") or 1080)
     height = int(profile.get("height") or 1920)
