@@ -26,7 +26,7 @@ const intelligence = {
     {
       topic: "Unsafe source must not become a link",
       country_code: "US",
-      category: "technology",
+      category: "finance",
       source: "Untrusted provider",
       source_url: "javascript:alert(1)",
       source_score: null,
