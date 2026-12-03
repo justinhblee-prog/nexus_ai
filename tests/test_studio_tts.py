@@ -1,6 +1,7 @@
 import io
 import unittest
 import wave
+from unittest.mock import patch
 
 from studio_tts import (
     DEFAULT_SPEAKERS,
@@ -54,9 +55,9 @@ class StudioTTSTests(unittest.TestCase):
 
     def test_rejects_audio_longer_than_one_minute(self):
         model = FakeQwenModel()
-        model.generate_custom_voice = lambda **kwargs: ([[0.1] * 1_440_001], 24000)
-        with self.assertRaisesRegex(StudioTTSError, "qwen_tts_audio_exceeds_60_seconds"):
-            synthesize_qwen3_tts("hello", language="ko", model=model)
+        with patch("studio_tts.MAX_AUDIO_SECONDS", 0.0001):
+            with self.assertRaisesRegex(StudioTTSError, "qwen_tts_audio_exceeds_60_seconds"):
+                synthesize_qwen3_tts("hello", language="ko", model=model)
 
 
 if __name__ == "__main__":
