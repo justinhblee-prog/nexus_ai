@@ -40,7 +40,7 @@ After the isolated environment is installed and the worker is running, run this 
 python scripts/smoke_local_tts.py --allow-model-download --device auto
 ```
 
-The flag explicitly acknowledges that the first uncached run may download the 0.6B checkpoint and tokenizer. The script generates one original Korean, English and Japanese sample, validates mono 16-bit WAV output, records per-language wall time (including cold model load on the first uncached sample), and writes `output/local-tts-smoke/benchmark-report.json` with sample rates, durations, file sizes and available CUDA peak-memory measurements. Keep generated audio and reports local; do not commit model weights or sample files.
+The flag explicitly acknowledges that the first uncached run may download the 0.6B checkpoint and tokenizer. The script generates original Korean, English and Japanese samples twice, validates mono 16-bit WAV output, records first-call and warm in-process latency per language (the first uncached call includes model loading), and writes `output/local-tts-smoke/benchmark-report.json` with sample rates, durations, file sizes and available CUDA peak-memory measurements. Keep generated audio and reports local; do not commit model weights or sample files.
 
 Acceptance is not inferred from a successful HTTP health response: all three WAV files must be non-empty and playable, language pronunciation must be reviewed, and GPU/CPU memory and latency must be measured on the target PC. Repeat after the first run to compare warm generation times.
 
