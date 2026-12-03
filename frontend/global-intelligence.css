@@ -625,3 +625,20 @@
 @media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-map-pulse{animation:none}}
 #global-intelligence-root .ngi-cross-market .ngi-overlap{width:100%;text-align:left;font:inherit;cursor:pointer}
 #global-intelligence-root .ngi-cross-market .ngi-overlap:disabled{cursor:not-allowed;opacity:.55}
+
+/* Neutralize legacy per-theme grid placement inside the new nested map composition. */
+#global-intelligence-root .ngi-market-map,
+#global-intelligence-root .ngi-cross-market,
+#global-intelligence-root .ngi-pipeline,
+#global-intelligence-root .ngi-timeline,
+#global-intelligence-root .ngi-section[aria-label="Country coverage"],
+#global-intelligence-root .ngi-section[aria-label="Public feed health"]{
+  grid-column:auto;
+  grid-row:auto;
+}
+#global-intelligence-root .ngi-pipeline,
+#global-intelligence-root .ngi-timeline,
+#global-intelligence-root .ngi-section[aria-label="Country coverage"],
+#global-intelligence-root .ngi-section[aria-label="Public feed health"]{
+  grid-column:1/-1;
+}
