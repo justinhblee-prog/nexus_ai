@@ -193,7 +193,7 @@ try {
   }
   const englishRegionOption = await page.locator("#trend-region-filter option").first().textContent();
   const englishVoiceOption = await page.locator("#studio-voice option").first().textContent();
-  if (!englishRegionOption.includes("All countries") || !englishVoiceOption.includes("Female")) {
+  if (!englishRegionOption.includes("All countries") || !englishVoiceOption.toLowerCase().includes("female")) {
     const localeState = await page.evaluate(() => ({ lang: document.documentElement.lang, locale: window.NEXUS_I18N?.getLocale() }));
     throw new Error("English UI did not translate native select options: " + JSON.stringify({ englishRegionOption, englishVoiceOption, localeState }));
   }
@@ -214,9 +214,11 @@ try {
   if (!(await page.locator('label[for="studio-voice-rate"]').textContent()).includes("音声速度")) {
     throw new Error("Japanese UI did not translate labels with surrounding whitespace");
   }
-  if (!(await page.locator("#trend-region-filter option").first().textContent()).includes("すべての国") ||
-      !(await page.locator("#studio-voice option").first().textContent()).includes("女性")) {
-    throw new Error("Japanese UI did not translate native select options");
+  const japaneseRegionOption = await page.locator("#trend-region-filter option").first().textContent();
+  const japaneseVoiceOption = await page.locator("#studio-voice option").first().textContent();
+  if (!japaneseRegionOption.includes("すべての国") || !japaneseVoiceOption.includes("女性")) {
+    const localeState = await page.evaluate(() => ({ lang: document.documentElement.lang, locale: window.NEXUS_I18N?.getLocale() }));
+    throw new Error("Japanese UI did not translate native select options: " + JSON.stringify({ japaneseRegionOption, japaneseVoiceOption, localeState }));
   }
   if (savedLocale !== "ja" || !preferenceWrites.some(item => item.locale === "ja")) {
     throw new Error("Japanese UI locale was not persisted to workspace preferences");
