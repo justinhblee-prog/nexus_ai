@@ -95,6 +95,30 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(result["global_timeseries"], trend_data["global_timeseries"])
         self.assertEqual(result["market_timeseries"], trend_data["market_timeseries"])
 
+    def test_display_summary_includes_fallback_markets_without_overwriting_persisted_totals(self):
+        result = {
+            "global_summary": {
+                "configured_market_count": 46,
+                "observed_signal_count": 3,
+                "observed_market_count": 1,
+                "observed_source_count": 1,
+                "coverage_pct": 2.2,
+            },
+            "market_summary": {
+                "KR": {"signal_count": 3, "sources": ["Google News KR"]},
+                "US": {"signal_count": 2, "sources": ["Google Trends US", "Reddit US"]},
+                "JP": {"signal_count": 0, "sources": []},
+            },
+        }
+        self.api._hosted_refresh_display_summary(result)
+        summary = result["global_summary"]
+        self.assertEqual(summary["observed_signal_count"], 3)
+        self.assertEqual(summary["observed_market_count"], 1)
+        self.assertEqual(summary["display_signal_count"], 5)
+        self.assertEqual(summary["display_market_count"], 2)
+        self.assertEqual(summary["display_source_count"], 3)
+        self.assertEqual(summary["display_coverage_pct"], 4.3)
+
     def test_endpoint_does_not_use_scan_completion_as_missing_observation_time(self):
         client = Mock()
         trend_data = {
