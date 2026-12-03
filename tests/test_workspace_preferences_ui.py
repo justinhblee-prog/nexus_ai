@@ -239,5 +239,25 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc',aurora:'#8b7cff'}", self.html)
 
 
+    def test_live_workspace_states_and_editor_controls_are_localized_in_english_and_japanese(self):
+        for source in (
+            '"DEMO · 읽기 전용"', '"승인 완료"', '"업로드 대기"', '"비공개 업로드 중"',
+            '"게시 완료"', '"처리 대기"', '"접근 가능한 워크스페이스가 없습니다."',
+            '"국가 필터"', '"트렌드 키워드 검색"', '"장면 순서 타임라인"',
+            '"미리 들을 대사 일부를 입력하거나 비워 두면 현재 대본 앞부분을 사용합니다."',
+            '"시작(ms)"', '"종료(ms)"', '"자막 내용"', '"승인 권한이 없습니다"',
+            '"반려 권한이 없습니다"', '"위임 내역을 불러오는 중입니다."',
+            '"타임라인 편집"', '"영상 미리보기"', '"콘텐츠 렌더 워커"',
+        ):
+            with self.subTest(source=source):
+                self.assertIn(source, self.i18n)
+        self.assertIn('"DEMO · 읽기 전용":"DEMO · read only"', self.i18n)
+        self.assertIn('"DEMO · 읽기 전용":"DEMO · 読み取り専用"', self.i18n)
+        self.assertIn('"장면 순서 타임라인":"Scene order timeline"', self.i18n)
+        self.assertIn('"장면 순서 타임라인":"シーン順序タイムライン"', self.i18n)
+        self.assertIn('"승인 권한이 없습니다":"You do not have approval permission"', self.i18n)
+        self.assertIn('"승인 권한이 없습니다":"承認権限がありません"', self.i18n)
+
+
 if __name__ == "__main__":
     unittest.main()
