@@ -138,6 +138,39 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertIsNone(result["as_of"])
         self.assertEqual(result["trends"][0]["observed_at"], "")
 
+    def test_region_filter_limits_trends_but_preserves_global_market_aggregates(self):
+        client = Mock()
+        trend_data = {
+            "items": [
+                {"topic": "KR topic", "region": "KR", "source_name": "Google News KR"},
+                {"topic": "US topic", "region": "US", "source_name": "Google Trends US"},
+            ],
+            "country_coverage": [{"region": "KR"}, {"region": "US"}],
+            "global_summary": {"configured_market_count": 4},
+            "global_timeseries": [{"date": "2026-12-03", "observation_count": 2}],
+            "scope": "shared_public_signals",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20, region="kr"
+            )
+        self.assertEqual([item["topic"] for item in result["trends"]], ["KR topic"])
+        self.assertEqual(result["selected_region"], "KR")
+        self.assertEqual(result["country_coverage"], trend_data["country_coverage"])
+        self.assertEqual(result["global_timeseries"], trend_data["global_timeseries"])
+        self.assertEqual(result["global_summary"], trend_data["global_summary"])
+
+    def test_region_filter_rejects_unknown_market_before_database_access(self):
+        with patch.object(self.api, "_hosted_rest_client") as make_client:
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_global_intelligence(
+                    WORKSPACE_ID, self.request(), region="ZZ"
+                )
+        self.assertEqual(raised.exception.status_code, 422)
+        make_client.assert_not_called()
+
     def test_endpoint_rejects_out_of_range_limit_before_database_access(self):
         for limit in (0, 501):
             with self.subTest(limit=limit), patch.object(self.api, "_hosted_rest_client") as make_client:
