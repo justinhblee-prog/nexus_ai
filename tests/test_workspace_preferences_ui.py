@@ -94,12 +94,14 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn('"private.workspace_preferences"', self.rest)
 
 
-    def test_current_release_locks_the_approved_theme_without_a_switcher(self):
+    def test_header_theme_switcher_persists_four_reference_theme_choices(self):
+        self.assertIn('id="header-theme"', self.html)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('value="' + theme + '"', self.html)
+        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", self.html)
+        self.assertIn("$('header-theme').onchange=async()=>", self.html)
+        self.assertIn("await persistWorkspaceSettings()", self.html)
         self.assertNotIn('data-visual-theme="', self.html)
-        self.assertNotIn('id="header-theme"', self.html)
-        self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
-        self.assertIn("document.documentElement.dataset.theme='spotify'", self.html)
-        self.assertIn("settings.theme='spotify'", self.html)
 
     def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
         self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
@@ -207,7 +209,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(":root[data-layout] .appearance-customization{display:none!important}", self.html)
         self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
         self.assertNotIn('data-visual-theme="', self.html)
-        self.assertIn("settings.theme='spotify'", self.html)
+        self.assertIn('id="header-theme"', self.html)
+        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
 
 
 if __name__ == "__main__":
