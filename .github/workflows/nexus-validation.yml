@@ -13,6 +13,7 @@ on:
       - feat/nexus-demo-data-aurora-theme-20261203
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
+      - feat/nexus-continuous-autopilot-20261204
   push:
     branches:
       - feat/nexus-continuous-autopilot-20261204
@@ -24,6 +25,8 @@ on:
       - feat/nexus-demo-data-aurora-theme-20261203
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
+      - feat/nexus-frontend-global-intelligence-20261204
+      - feat/nexus-backend-trend-flow-20261204
 
 permissions:
   contents: read
