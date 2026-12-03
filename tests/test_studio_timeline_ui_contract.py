@@ -35,6 +35,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("'/commands'", self.ui)
         self.assertIn("expected_revision:activeStudioProject.revision", self.ui)
         self.assertIn("expected_revision:initial?0:activeStudioProject.revision", self.ui)
+        self.assertIn("activeStudioProjectEditable=stage===", self.ui)
 
     def test_srt_vtt_import_export_and_three_languages_are_available(self):
         self.assertIn('accept=".srt,.vtt"', self.ui)
