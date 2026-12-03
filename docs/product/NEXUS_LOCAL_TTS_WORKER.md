@@ -32,6 +32,18 @@ Keep Qwen, PyTorch, Transformers and model weights out of the NEXUS hosted/serve
 
 The service listens only on `127.0.0.1`; do not expose port 8766 on a LAN or public interface. Browser requests are restricted to configured NEXUS origins. Set `NEXUS_QWEN_TTS_DEVICE=auto|cuda|cpu` to choose the runtime. CPU mode is a compatibility fallback and may be slow.
 
+## Local acceptance benchmark
+
+After the isolated environment is installed and the worker is running, run this explicit benchmark from the repository root in the same local TTS environment:
+
+```powershell
+python scripts/smoke_local_tts.py --allow-model-download --device auto
+```
+
+The flag explicitly acknowledges that the first uncached run may download the 0.6B checkpoint and tokenizer. The script generates one original Korean, English and Japanese sample, validates mono 16-bit WAV output, records per-language wall time (including cold model load on the first uncached sample), and writes `output/local-tts-smoke/benchmark-report.json` with sample rates, durations, file sizes and available CUDA peak-memory measurements. Keep generated audio and reports local; do not commit model weights or sample files.
+
+Acceptance is not inferred from a successful HTTP health response: all three WAV files must be non-empty and playable, language pronunciation must be reviewed, and GPU/CPU memory and latency must be measured on the target PC. Repeat after the first run to compare warm generation times.
+
 ## API contract
 
 - `GET /health`: reports service/model state without loading weights.
