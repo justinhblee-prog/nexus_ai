@@ -1006,6 +1006,7 @@ async function loadGlobalIntelligence(){
    workspaceId:active.workspace_id,
    accessToken:session.access_token,
    pipeline:{overview:data.overview,jobs:data.jobs,trendApprovals:data.trendApprovals},
+   onNavigate:view=>go(view),
    onSelect:async trend=>{
     if(!['owner','admin','editor'].includes(active.member_role)){
      say('트렌드 승인 요청 권한이 없습니다. 워크스페이스 관리자에게 요청하세요.',true);
