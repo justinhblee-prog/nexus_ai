@@ -290,12 +290,12 @@ try {
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   // Workspace preferences must persist through the authenticated server API.
-  const themePickerVisible = await page.locator(".visual-theme-setting").isVisible();
+  const themePickerVisible = await page.locator(".visual-theme-setting").count() > 0;
   const visibleThemes = await page.locator(".visual-theme-choice:visible").count();
   const themeNames = await page.locator("[data-visual-theme]").evaluateAll(nodes => nodes.map(node => node.dataset.visualTheme));
-  if (!themePickerVisible || visibleThemes !== 4 ||
-      !["spotify", "pinterest", "runwayml", "apple"].every(theme => themeNames.includes(theme))) {
-    throw new Error("Workspace Settings must expose all four selectable brand themes");
+  if (themePickerVisible || visibleThemes !== 0 || themeNames.length !== 0 ||
+      await page.locator("#header-theme").count() !== 0) {
+    throw new Error("Current release must expose only the approved fixed theme");
   }
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
@@ -471,13 +471,15 @@ try {
   await page.locator('[data-view="settings"]').click();
   const fixedThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeVisible: getComputedStyle(document.querySelector(".visual-theme-setting")).display !== "none",
+    visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
     themeCount: document.querySelectorAll(".visual-theme-choice").length,
+    headerThemeCount: document.querySelectorAll("#header-theme").length,
     customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none"
   }));
-  if (fixedThemeState.theme !== "spotify" || !fixedThemeState.visualThemeVisible ||
-      fixedThemeState.themeCount !== 4 || !fixedThemeState.customizationHidden) {
-    throw new Error("NEXUS must keep four selectable brand themes across menu positions: " + JSON.stringify(fixedThemeState));
+  if (fixedThemeState.theme !== "spotify" || fixedThemeState.visualThemeCount !== 0 ||
+      fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 0 ||
+      !fixedThemeState.customizationHidden) {
+    throw new Error("NEXUS current release must keep one approved theme across menu positions: " + JSON.stringify(fixedThemeState));
   }
 
   await page.evaluate(() => {
@@ -529,16 +531,18 @@ try {
   await page.locator('[data-view="settings"]').click();
   const mobileFixedTheme = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeVisible: getComputedStyle(document.querySelector(".visual-theme-setting")).display !== "none",
+    visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
     themeCount: document.querySelectorAll(".visual-theme-choice").length,
+    headerThemeCount: document.querySelectorAll("#header-theme").length,
     customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "spotify" || !mobileFixedTheme.visualThemeVisible ||
-      mobileFixedTheme.themeCount !== 4 || !mobileFixedTheme.customizationHidden ||
+  if (mobileFixedTheme.theme !== "spotify" || mobileFixedTheme.visualThemeCount !== 0 ||
+      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 0 ||
+      !mobileFixedTheme.customizationHidden ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS four-theme selector must remain visible and compact on mobile: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must keep one approved theme without theme switchers: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
