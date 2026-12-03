@@ -30,7 +30,7 @@ Example response:
 }
 ```
 
-Unknown measurements stay `null` and render as an em dash. Do not infer reach, velocity, category, or coverage from missing fields. Source-local score and rank are kept distinct from estimated views. Only HTTP/HTTPS source links are accepted.
+Unknown measurements stay `null` and render as an em dash. Do not infer reach, velocity, category, or coverage from missing fields. Source-local score and rank are kept distinct from estimated views. Only HTTP/HTTPS source links are accepted. The dashboard also renders the API's `country_coverage`, `category_summary`, and `cross_market_topics` aggregates. Coverage notes are read from `global_summary.coverage_note`; category bars are relative to the largest returned category count, not a global popularity score.
 
 ## Collection and persistence
 
