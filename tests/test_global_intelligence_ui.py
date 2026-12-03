@@ -213,11 +213,6 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('url.searchParams.set("region", region)', self.js)
         self.assertIn("const market = (data.country_coverage || []).find", self.js)
 
-
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_global_map_can_render_explicit_demo_data_without_api_fetch(self):
         self.assertIn('sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null', (ROOT / "workspace.html").read_text(encoding="utf-8"))
         self.assertIn('sampleData = null', self.js)
@@ -232,3 +227,7 @@ if __name__ == "__main__":
         self.assertIn("aurora:'aurora'", html)
         self.assertIn("aurora:'#8b7cff'", html)
 
+
+
+if __name__ == "__main__":
+    unittest.main()
