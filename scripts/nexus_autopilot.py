@@ -272,6 +272,23 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
     return 1, "local Ollama agent reached the 24-turn tool-call limit\\n" + "\\n".join(transcript)[-12000:]
 
 
+def apply_approvals(backlog: dict[str, Any], state: dict[str, Any],
+                    task_ids: list[str]) -> None:
+    task_by_id = {task["id"]: task for task in backlog["tasks"]}
+    for task_id in task_ids:
+        task = task_by_id.get(task_id)
+        if task is None or task.get("kind") != "approval":
+            raise ValueError(f"approval ID is not an approval task in the backlog: {task_id}")
+        entry = state.setdefault("tasks", {}).setdefault(
+            task_id, {"status": "pending", "attempts": 0, "history": []}
+        )
+        if entry.get("status") != "succeeded":
+            entry.update(status="succeeded", approved_at=now(), approval_source="explicit CLI flag")
+            entry.setdefault("history", []).append({
+                "status": "succeeded", "kind": "explicit-owner-approval", "at": now()
+            })
+
+
 def dependencies_done(task: dict[str, Any], states: dict[str, Any]) -> bool:
     return all(states.get(dep, {}).get("status") == "succeeded"
                for dep in task.get("depends_on", []))
@@ -413,19 +430,10 @@ def main() -> int:
         parser.error("max-jobs and timeout must be positive; workers must be between 1 and 4")
     backlog = load_backlog(args.backlog)
     state = load_state(args.state)
-    task_by_id = {task["id"]: task for task in backlog["tasks"]}
-    for task_id in args.approve_task:
-        task = task_by_id.get(task_id)
-        if task is None or task.get("kind") != "approval":
-            parser.error(f"--approve-task must name an approval task in the backlog: {task_id}")
-        entry = state.setdefault("tasks", {}).setdefault(
-            task_id, {"status": "pending", "attempts": 0, "history": []}
-        )
-        if entry.get("status") != "succeeded":
-            entry.update(status="succeeded", approved_at=now(), approval_source="explicit CLI flag")
-            entry.setdefault("history", []).append({
-                "status": "succeeded", "kind": "explicit-owner-approval", "at": now()
-            })
+    try:
+        apply_approvals(backlog, state, args.approve_task)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.approve_task:
         save_state(state, args.state)
     if args.plan:
