@@ -12,8 +12,13 @@
     : "—";
   const pct = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value)) ? `${Number(value) > 0 ? "+" : ""}${Number(value).toFixed(1)}%` : "—";
   const safeUrl = (value) => {
-    try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.href : ""; }
-    catch { return ""; }
+    if (typeof value !== "string" || !value || value.trim() !== value || /[\s\\]/.test(value)) return "";
+    try {
+      const url = new URL(value);
+      if (!["https:", "http:"].includes(url.protocol) || !url.hostname
+        || url.username || url.password) return "";
+      return url.href;
+    } catch { return ""; }
   };
   const coverageLabel = (status) => ({
     observed: "실제 신호 관측", scanned_no_signals: "수집 완료 · 신호 없음",
