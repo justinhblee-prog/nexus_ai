@@ -56,6 +56,8 @@ DECLARE
   v_replay boolean;
   v_role text;
   v_mode text := 'required';
+  v_approval_status text;
+  v_job_stage text;
 BEGIN
   IF (SELECT auth.uid()) IS NULL
      OR NOT (SELECT private.has_workspace_role(p_workspace_id, ARRAY['owner','admin','editor'])) THEN
@@ -93,12 +95,22 @@ BEGIN
   END IF;
 
   IF v_role NOT IN ('owner','admin') THEN
-    UPDATE public.shorts_jobs SET stage = 'production_approval_pending', updated_at = now()
-    WHERE workspace_id = p_workspace_id AND job_id = v_job_id AND stage = 'queued';
-    INSERT INTO public.workspace_production_approvals(workspace_id,job_id,requested_by)
-    VALUES (p_workspace_id,v_job_id,auth.uid())
-    ON CONFLICT (workspace_id,job_id) DO NOTHING;
-    v_job := v_job || jsonb_build_object('stage','production_approval_pending','production_approval_status','pending');
+    SELECT status INTO v_approval_status
+    FROM public.workspace_production_approvals
+    WHERE workspace_id = p_workspace_id AND job_id = v_job_id;
+    IF NOT FOUND THEN
+      UPDATE public.shorts_jobs SET stage = 'production_approval_pending', updated_at = now()
+      WHERE workspace_id = p_workspace_id AND job_id = v_job_id AND stage = 'queued';
+      INSERT INTO public.workspace_production_approvals(workspace_id,job_id,requested_by)
+      VALUES (p_workspace_id,v_job_id,auth.uid());
+      v_approval_status := 'pending';
+    END IF;
+    SELECT stage INTO v_job_stage FROM public.shorts_jobs
+    WHERE workspace_id = p_workspace_id AND job_id = v_job_id;
+    v_job := v_job || jsonb_build_object(
+      'stage',COALESCE(v_job_stage,'production_approval_pending'),
+      'production_approval_status',COALESCE(v_approval_status,'pending')
+    );
   ELSE
     v_job := v_job || jsonb_build_object('production_approval_status','not_required');
   END IF;
