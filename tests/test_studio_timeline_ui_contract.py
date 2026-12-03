@@ -37,6 +37,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
     def test_srt_vtt_import_export_and_three_languages_are_available(self):
         self.assertIn('accept=".srt,.vtt"', self.ui)
         self.assertIn("nexus-subtitles.srt", self.ui)
+        self.assertIn("nexus-subtitles.vtt", self.ui)
         for locale in ('value="ko-KR"', 'value="en-US"', 'value="ja-JP"'):
             self.assertIn(locale, self.ui)
         self.assertIn("ja-JP-NanamiNeural", self.ui)
