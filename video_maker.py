@@ -32,7 +32,10 @@ def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
     voice, rate, pitch = VOICE_PROFILES.get(channel_name, ("ko-KR-SunHiNeural", "+13%", "+2Hz"))
     if isinstance(voice_settings, dict):
         selected_voice = voice_settings.get("voice_profile")
-        if selected_voice in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
+        if selected_voice in {
+            "ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural",
+            "en-US-JennyNeural", "en-US-GuyNeural", "ja-JP-NanamiNeural", "ja-JP-KeitaNeural",
+        }:
             voice = selected_voice
         selected_rate = voice_settings.get("voice_rate", 12)
         selected_pitch = voice_settings.get("voice_pitch", 2)
@@ -47,6 +50,26 @@ def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
     except Exception:
         pass
     gTTS(text=text, lang="ko").save(out_path)
+
+def get_caption_font(language, size):
+    language = str(language or "ko").split("-")[0].lower()
+    if language == "ja":
+        candidates = glob.glob("/usr/share/fonts/**/NotoSansCJK*.ttc", recursive=True)
+        candidates += glob.glob("/usr/share/fonts/**/NotoSansJP*.otf", recursive=True)
+        for path in candidates:
+            try:
+                return ImageFont.truetype(path, size, index=0)
+            except Exception:
+                continue
+    if language == "en":
+        candidates = glob.glob("/usr/share/fonts/**/DejaVuSans.ttf", recursive=True)
+        if candidates:
+            try:
+                return ImageFont.truetype(candidates[0], size)
+            except Exception:
+                pass
+    return get_korean_font(size)
+
 
 def get_korean_font(size):
     fonts = glob.glob("/usr/share/fonts/**/NanumGothicExtraBold.ttf", recursive=True)
@@ -107,9 +130,10 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     base_visual_prompt = img_prompt or f"{topic} {title}"
     master_bg = create_cinematic_bg(openai_key, base_visual_prompt) if paid_images_allowed else None
     caption_style = caption_style if caption_style in {"nexus", "minimal", "high_contrast"} else "nexus"
-    font_sub = get_korean_font(54 if caption_style == "minimal" else 62)
-    font_badge = get_korean_font(34)
-    font_head = get_korean_font(42)
+    caption_language = (voice_settings or {}).get("caption_language", "ko-KR") if isinstance(voice_settings, dict) else "ko-KR"
+    font_sub = get_caption_font(caption_language, 54 if caption_style == "minimal" else 62)
+    font_badge = get_caption_font(caption_language, 34)
+    font_head = get_caption_font(caption_language, 42)
     clips = []
     audio_clips = []
     temp_files = []
