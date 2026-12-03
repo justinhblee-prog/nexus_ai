@@ -465,14 +465,8 @@ def main() -> int:
     if args.max_jobs < 1 or not 1 <= args.workers <= 4 or args.timeout < 1:
         parser.error("max-jobs and timeout must be positive; workers must be between 1 and 4")
     backlog = load_backlog(args.backlog)
-    state = load_state(args.state)
-    try:
-        apply_approvals(backlog, state, args.approve_task)
-    except ValueError as exc:
-        parser.error(str(exc))
-    if args.approve_task:
-        save_state(state, args.state)
     if args.plan:
+        state = load_state(args.state)
         states = state.get("tasks", {})
         for task in sorted(backlog["tasks"], key=lambda t: int(t.get("priority", 100))):
             status = states.get(task["id"], {}).get("status", "pending")
@@ -481,6 +475,13 @@ def main() -> int:
         return 0
     try:
         with queue_lock(args.state):
+            state = load_state(args.state)
+            try:
+                apply_approvals(backlog, state, args.approve_task)
+            except ValueError as exc:
+                parser.error(str(exc))
+            if args.approve_task:
+                save_state(state, args.state)
             return run(backlog, state, enable_agent=args.enable_agent,
                        max_jobs=args.max_jobs, workers=args.workers,
                        timeout=args.timeout, state_path=args.state)
