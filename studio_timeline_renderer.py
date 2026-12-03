@@ -125,10 +125,9 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                 clip = _cover(clip, width, height).with_start(start)
                 video_layers.append(clip)
 
-        has_explicit_audio_track = any(
-            track.get("kind") == "audio" and track.get("clips") for track in tracks
-        )
-        if not has_explicit_audio_track and voice_audio_path and os.path.isfile(voice_audio_path):
+        # Narration is a separate mix layer: an explicit music/SFX track must
+        # never silently suppress the generated voice track.
+        if voice_audio_path and os.path.isfile(voice_audio_path):
             voice = AudioFileClip(voice_audio_path)
             opened.append(voice)
             end_ms = max(end_ms, round(voice.duration * 1000))
@@ -157,6 +156,10 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                 if overlay is not None:
                     caption_layers.append(overlay)
         duration = max(end_ms / 1000, duration)
+        # Caption cues can extend beyond the last media clip. Rebuild the
+        # background at the final duration so the tail is not transparent/black.
+        background.close()
+        background = ColorClip(size=(width, height), color=(5, 8, 18), duration=duration)
         final = CompositeVideoClip(
             [background, *video_layers, *caption_layers], size=(width, height)
         ).with_duration(duration)
