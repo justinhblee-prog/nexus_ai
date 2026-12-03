@@ -14,6 +14,25 @@ class HostedIntelligenceTests(unittest.TestCase):
         item = normalize_trend({"topic": "Topic", "url": "javascript:alert(1)"})
         self.assertEqual(item["source_url"], "")
 
+    def test_source_urls_reject_credentials_whitespace_backslashes_and_malformed_ports(self):
+        unsafe_urls = (
+            "https://user:pass@example.com/story",
+            "https://example.com\\@attacker.test/story",
+            "https://example.com/story ",
+            "https://example.com:99999/story",
+            "https://[invalid-ipv6/story",
+        )
+        for url in unsafe_urls:
+            with self.subTest(url=url):
+                item = normalize_trend({"topic": "Topic", "source_url": url})
+                self.assertEqual(item["source_url"], "")
+
+    def test_source_urls_accept_http_and_https_without_credentials(self):
+        for url in ("https://example.com/story", "http://example.com/story"):
+            with self.subTest(url=url):
+                item = normalize_trend({"topic": "Topic", "source_url": url})
+                self.assertEqual(item["source_url"], url)
+
     def test_snapshot_groups_countries_and_caps_limit(self):
         rows = [
             {"topic": "A", "country_code": "kr", "reach_estimate": 1200},
