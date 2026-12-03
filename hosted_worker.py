@@ -347,7 +347,11 @@ def process_one_job(
                 if track.get("kind") in {"video", "image", "audio"}
                 for clip in track.get("clips", [])
             ]
-            for asset_id in sorted({str(clip.get("asset_id") or "") for clip in media_clips}):
+            asset_ids = sorted({str(clip.get("asset_id") or "") for clip in media_clips})
+            if len(asset_ids) > 32:
+                raise SupabaseAdminError("Studio timeline references too many unique media assets", 413)
+            total_asset_bytes = 0
+            for asset_id in asset_ids:
                 if not asset_id:
                     raise SupabaseAdminError("Studio timeline asset reference is invalid")
                 asset = admin.get_studio_asset(asset_id, workspace_id)
@@ -357,8 +361,12 @@ def process_one_job(
                 }.get(asset.get("media_type"))
                 if not extension:
                     raise SupabaseAdminError("Studio timeline media type is unsupported")
+                content = asset.get("content") or b""
+                total_asset_bytes += len(content)
+                if len(content) > 100 * 1024 * 1024 or total_asset_bytes > 500 * 1024 * 1024:
+                    raise SupabaseAdminError("Studio timeline source media exceeds the render worker budget", 413)
                 with tempfile.NamedTemporaryFile(prefix="nexus-studio-asset-", suffix=extension, delete=False) as handle:
-                    handle.write(asset["content"])
+                    handle.write(content)
                     project_asset_paths.append(handle.name)
                     project_assets[asset_id] = handle.name
         # Empty key is deliberate: hosted free tier must not trigger paid OpenAI/DALL-E calls.
