@@ -490,10 +490,12 @@ def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
             return False
     allowed_channels = scope.get("channels", [])
     job_channels = job.get("channel_ids")
-    if job_channels is None:
-        job_channels = [job.get("channel_id") or ""]
-    if not isinstance(allowed_channels, list) or not isinstance(job_channels, list):
+    if not isinstance(allowed_channels, list) or (
+        job_channels is not None and not isinstance(job_channels, list)
+    ):
         return False
+    if not job_channels:
+        job_channels = [job.get("channel_id") or ""]
     normalized_channels = [str(item).lower() for item in allowed_channels]
     normalized_job_channels = [str(item or "").lower() for item in job_channels]
     if allowed_channels and (
