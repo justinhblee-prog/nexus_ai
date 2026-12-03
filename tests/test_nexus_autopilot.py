@@ -1,5 +1,6 @@
 import json
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from scripts import nexus_autopilot as autopilot
@@ -52,6 +53,40 @@ class AutopilotContractTests(unittest.TestCase):
         for unsafe in ("../outside.txt", ".env.production", "data/studio_data.db", "tokens/youtube.pickle"):
             with self.subTest(path=unsafe), self.assertRaises(ValueError):
                 autopilot._safe_repo_path(Path.cwd(), unsafe)
+
+
+    def test_completed_job_automatically_unlocks_next_job(self):
+        import tempfile
+        backlog = {"tasks": [
+            {"id": "first", "kind": "command", "command": ["python", "-m", "compileall"]},
+            {"id": "second", "kind": "command", "depends_on": ["first"], "command": ["python", "-m", "compileall"]},
+            {"id": "approval", "kind": "approval", "depends_on": ["second"]},
+        ]}
+        state = {"version": 1, "tasks": {}}
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            autopilot, "run_command", return_value=(0, "checks passed")
+        ):
+            result = autopilot.run(backlog, state, max_jobs=5, workers=2,
+                                   state_path=Path(folder) / "state.json")
+        self.assertEqual(result, 0)
+        self.assertEqual(state["tasks"]["first"]["status"], "succeeded")
+        self.assertEqual(state["tasks"]["second"]["status"], "succeeded")
+        self.assertEqual(state["tasks"]["approval"]["status"], "blocked")
+
+    def test_failed_job_is_retried_before_queue_advances(self):
+        import tempfile
+        backlog = {"tasks": [
+            {"id": "retry", "kind": "command", "command": ["python", "-m", "compileall"], "max_attempts": 2}
+        ]}
+        state = {"version": 1, "tasks": {}}
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            autopilot, "run_command", side_effect=[(1, "first failure"), (0, "recovered")]
+        ):
+            result = autopilot.run(backlog, state, max_jobs=5, workers=1,
+                                   state_path=Path(folder) / "state.json")
+        self.assertEqual(result, 0)
+        self.assertEqual(state["tasks"]["retry"]["attempts"], 2)
+        self.assertEqual(state["tasks"]["retry"]["status"], "succeeded")
 
     def test_ollama_endpoint_must_be_exact_loopback(self):
         self.assertTrue(autopilot._is_local_ollama_endpoint("http://127.0.0.1:11434/api/chat"))
