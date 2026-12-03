@@ -29,8 +29,8 @@ ALTER TABLE public.shorts_job_studio_projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shorts_job_studio_project_revisions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.shorts_job_studio_projects,
   public.shorts_job_studio_project_revisions FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.shorts_job_studio_projects,
-  public.shorts_job_studio_project_revisions TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.shorts_job_studio_projects TO service_role;
+GRANT SELECT, INSERT ON public.shorts_job_studio_project_revisions TO service_role;
 
 CREATE OR REPLACE FUNCTION public.load_hosted_studio_project(
   p_workspace_id text, p_job_id uuid
