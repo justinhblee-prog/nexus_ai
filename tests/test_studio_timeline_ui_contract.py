@@ -10,6 +10,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
     def test_versioned_project_and_multi_track_controls_are_present(self):
         for marker in (
             'id="studio-timeline-visual"',
+            'id="studio-caption-track"',
+            'id="studio-caption-track-add"',
             'id="studio-media-file"',
             'id="studio-media-upload"',
             'id="studio-media-preview"',
