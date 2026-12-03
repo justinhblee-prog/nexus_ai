@@ -112,6 +112,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('"en":', self.i18n)
         self.assertIn('"ja":', self.i18n)
         self.assertIn("MutationObserver", self.i18n)
+        self.assertIn("record.type==='characterData'", self.i18n)
         self.assertIn("window.NEXUS_I18N={setLocale,getLocale:()=>activeLocale,apply,localeNames}", self.i18n)
         self.assertIn('"Global Intelligence"', self.i18n)
         self.assertIn('"AI Content Studio"', self.i18n)
