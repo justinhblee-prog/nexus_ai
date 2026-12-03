@@ -24,6 +24,26 @@ def _text(value: Any, limit: int = 240) -> str:
     return str(value or "").strip()[:limit]
 
 
+def normalize_source_url(value: Any, limit: int = 2048) -> str:
+    """Accept only unambiguous HTTP(S) URLs without credentials or whitespace."""
+    if not isinstance(value, str):
+        return ""
+    candidate = value.strip()
+    if not candidate or candidate != value or any(char.isspace() for char in candidate) or chr(92) in candidate:
+        return ""
+    from urllib.parse import urlsplit
+    try:
+        parsed = urlsplit(candidate)
+        if parsed.scheme.lower() not in {"https", "http"} or not parsed.hostname:
+            return ""
+        if parsed.username is not None or parsed.password is not None:
+            return ""
+        _ = parsed.port
+    except ValueError:
+        return ""
+    return candidate[:limit]
+
+
 def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     """Normalize a provider row while retaining only safe, displayable fields."""
     if not isinstance(row, dict):
@@ -31,12 +51,7 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     topic = _text(row.get("topic") or row.get("title"))
     if not topic:
         return None
-    source_url = _text(row.get("source_url") or row.get("url"), 2048)
-    if source_url:
-        from urllib.parse import urlparse
-        parsed = urlparse(source_url)
-        if parsed.scheme not in {"https", "http"} or not parsed.netloc:
-            source_url = ""
+    source_url = normalize_source_url(_text(row.get("source_url") or row.get("url"), 2048))
     velocity = row.get("velocity_pct")
     try:
         velocity = float(velocity) if velocity is not None else None
