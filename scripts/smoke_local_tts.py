@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 import wave
 from pathlib import Path
 
-from studio_tts import DEFAULT_SPEAKERS, synthesize_qwen3_tts
+from studio_tts import DEFAULT_MODEL_ID, DEFAULT_SPEAKERS, synthesize_qwen3_tts
 
 SAMPLES = {
     "ko": "안녕하세요. 넥서스 스튜디오 로컬 음성 생성 품질을 확인합니다.",
@@ -36,6 +37,15 @@ def main() -> int:
     results = []
     for language in args.languages:
         started = time.perf_counter()
+        synthesize_qwen3_tts(
+            SAMPLES[language],
+            language=language,
+            speaker=DEFAULT_SPEAKERS[language],
+            device=args.device,
+            model_id=args.model,
+        )
+        first_elapsed = time.perf_counter() - started
+        started = time.perf_counter()
         generated = synthesize_qwen3_tts(
             SAMPLES[language],
             language=language,
@@ -43,7 +53,7 @@ def main() -> int:
             device=args.device,
             model_id=args.model,
         )
-        elapsed = time.perf_counter() - started
+        repeat_elapsed = time.perf_counter() - started
         output = args.output_dir / f"qwen3-tts-{language}.wav"
         output.write_bytes(generated["audio"])
         with wave.open(str(output), "rb") as wav:
@@ -59,7 +69,7 @@ def main() -> int:
             "speaker": generated["speaker"],
             "model": generated["model"],
             "device_requested": args.device,
-            "generation_seconds_including_first_model_load": round(elapsed, 3),
+            "first_generation_seconds": round(first_elapsed, 3),\n            "repeat_generation_seconds": round(repeat_elapsed, 3),
             "sample_rate": sample_rate,
             "duration_seconds": round(frames / sample_rate, 3),
             "channels": channels,
@@ -67,7 +77,7 @@ def main() -> int:
             "file": str(output),
             "file_bytes": output.stat().st_size,
         })
-        print(f"{language}: {elapsed:.2f}s, {frames / sample_rate:.2f}s audio -> {output}")
+        print(f"{language}: first {first_elapsed:.2f}s / repeat {repeat_elapsed:.2f}s, {frames / sample_rate:.2f}s audio -> {output}")
 
     try:
         import torch
@@ -85,10 +95,10 @@ def main() -> int:
 
     report = {
         "engine": "Qwen3-TTS",
-        "model": args.model or "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice",
+        "model": args.model or os.getenv("NEXUS_QWEN_TTS_MODEL", DEFAULT_MODEL_ID),
         "results": results,
         "runtime": results_meta,
-        "note": "First language includes model load time when weights were not cached.",
+        "note": "First generation includes model load time when weights were not cached; repeat generation measures a warm in-process call.",
     }
     report_path = args.output_dir / "benchmark-report.json"
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
