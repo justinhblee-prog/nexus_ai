@@ -230,7 +230,7 @@
       try {
         const url = new URL(baseUrl, window.location.origin);
         if (region) url.searchParams.set("region", region);
-        const response = await fetch(url.pathname + url.search, {
+        const response = await fetch(url.toString(), {
           credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken }
         });
         if (!response.ok) throw new Error("Intelligence API returned " + response.status);
