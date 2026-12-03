@@ -1,0 +1,47 @@
+import pathlib
+import unittest
+
+
+class StudioTimelineUiContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ui = pathlib.Path("workspace.html").read_text(encoding="utf-8")
+
+    def test_versioned_project_and_multi_track_controls_are_present(self):
+        for marker in (
+            'id="studio-timeline-visual"',
+            'id="studio-media-file"',
+            'id="studio-media-upload"',
+            'id="studio-media-preview"',
+            'id="studio-cue-rows"',
+            'id="studio-project-save"',
+            "data-timeline-clip",
+            "data-clip-split",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.ui)
+
+    def test_private_media_upload_uses_workspace_path_and_owned_asset_metadata(self):
+        self.assertIn("sb.storage.from('nexus-shorts').upload(key,file", self.ui)
+        self.assertIn("active.workspace_id+'/'+activeStudioProjectJobId+'/'+uploadId", self.ui)
+        self.assertIn("sb.from('shorts_assets').insert({workspace_id:", self.ui)
+        self.assertIn("checksum_sha256:checksum", self.ui)
+        self.assertNotIn("insert({asset_id:assetId,workspace_id:", self.ui)
+
+    def test_project_reads_and_revision_saves_use_hosted_api(self):
+        self.assertIn("'/studio-project'", self.ui)
+        self.assertIn("'/commands'", self.ui)
+        self.assertIn("expected_revision:activeStudioProject.revision", self.ui)
+        self.assertIn("expected_revision:initial?0:activeStudioProject.revision", self.ui)
+
+    def test_srt_vtt_import_export_and_three_languages_are_available(self):
+        self.assertIn('accept=".srt,.vtt"', self.ui)
+        self.assertIn("nexus-subtitles.srt", self.ui)
+        for locale in ('value="ko-KR"', 'value="en-US"', 'value="ja-JP"'):
+            self.assertIn(locale, self.ui)
+        self.assertIn("ja-JP-NanamiNeural", self.ui)
+        self.assertIn("en-US-JennyNeural", self.ui)
+
+
+if __name__ == "__main__":
+    unittest.main()
