@@ -1,0 +1,37 @@
+import pathlib
+import unittest
+
+
+class StudioProjectMigrationContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sql = pathlib.Path(
+            "supabase/migrations/20261203195000_nexus_versioned_studio_projects.sql"
+        ).read_text(encoding="utf-8")
+
+    def test_project_tables_are_workspace_scoped_and_not_browser_granted(self):
+        self.assertIn("ENABLE ROW LEVEL SECURITY", self.sql)
+        self.assertIn("FROM PUBLIC, anon, authenticated", self.sql)
+        self.assertIn("GRANT SELECT, INSERT ON public.shorts_job_studio_project_revisions TO service_role", self.sql)
+        self.assertNotIn("GRANT SELECT, INSERT, UPDATE, DELETE ON public.shorts_job_studio_project_revisions", self.sql)
+
+    def test_save_rpc_enforces_revision_identity_and_job_edit_lock(self):
+        for marker in (
+            "p_expected_revision",
+            "Studio project revision conflict",
+            "Studio project identity cannot change",
+            "IF v_stage <> 'queued' THEN",
+            "shorts_job_studio_project_revisions",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.sql)
+
+    def test_media_assets_must_be_active_and_owned_by_same_workspace(self):
+        self.assertIn("v_asset::uuid", self.sql)
+        self.assertIn("asset_id = v_asset::uuid", self.sql)
+        self.assertIn("workspace_id = p_workspace_id", self.sql)
+        self.assertIn("deleted_at IS NULL", self.sql)
+
+
+if __name__ == "__main__":
+    unittest.main()
