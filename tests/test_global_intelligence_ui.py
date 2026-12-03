@@ -36,7 +36,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_source_links_reject_credentials_whitespace_and_backslashes(self):
         self.assertIn('value.trim() !== value', self.js)
         self.assertIn('url.username || url.password', self.js)
-        self.assertIn(r'/[\\s\\\\]/.test(value)', self.js)
+        self.assertIn(r'/[\s\\]/.test(value)', self.js)
         self.assertIn('["https:", "http:"]', self.js)
 
 
