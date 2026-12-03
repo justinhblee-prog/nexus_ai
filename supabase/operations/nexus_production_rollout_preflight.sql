@@ -46,13 +46,28 @@ WHERE n.nspname = 'public'
   )
 ORDER BY c.relname;
 
--- 4) Current public trend row counts. Zero rows means the UI has no persisted
--- source-backed signals to display; it is not evidence that collection ran.
-SELECT 'public_trend_signals' AS table_name, count(*)::bigint AS row_count
-FROM public.public_trend_signals
-UNION ALL
-SELECT 'public_trend_scans', count(*)::bigint
-FROM public.public_trend_scans;
+-- 4) Current public trend row counts. Dynamic SQL keeps this preflight usable
+-- even when a required table is absent. Zero rows is not evidence that a scan ran.
+DO $preflight$
+DECLARE
+  table_name text;
+  row_count bigint;
+BEGIN
+  FOREACH table_name IN ARRAY ARRAY[
+    'public_trend_signals',
+    'public_trend_scans'
+  ]
+  LOOP
+    IF to_regclass(format('public.%I', table_name)) IS NULL THEN
+      RAISE NOTICE '%: table missing', table_name;
+    ELSE
+      EXECUTE format('SELECT count(*) FROM public.%I', table_name)
+        INTO row_count;
+      RAISE NOTICE '%: % rows', table_name, row_count;
+    END IF;
+  END LOOP;
+END
+$preflight$;
 
 -- 5) Approval RPC signatures and effective EXECUTE grants.
 SELECT p.oid::regprocedure AS function_signature,
