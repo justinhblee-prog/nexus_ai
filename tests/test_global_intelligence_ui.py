@@ -37,6 +37,14 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("OBSERVED SOURCES", self.js)
         self.assertNotIn("ACTIVE SOURCES", self.js)
 
+    def test_dashboard_renders_source_health_and_failed_feed_details(self):
+        self.assertIn('aria-label="Public feed health"', self.js)
+        self.assertIn('scan.source_summary', self.js)
+        self.assertIn('failedSourceEntries', self.js)
+        self.assertIn('COLLECTOR HEALTH', self.js)
+        self.assertIn('.ngi-health-failures', self.css)
+        self.assertIn('.ngi-health-metrics', self.css)
+
     def test_dashboard_labels_signals_as_collected_not_streaming(self):
         self.assertIn("수집된 트렌드 신호", self.js)
         self.assertNotIn("실시간 트렌드 신호", self.js)
