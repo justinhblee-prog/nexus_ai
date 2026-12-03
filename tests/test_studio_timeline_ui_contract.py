@@ -73,5 +73,26 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("labels=Array.from({length:5},(_,i)=>Math.round(duration*i/4))", self.ui)
 
 
+    def test_local_qwen_tts_is_optional_and_reuses_existing_private_asset_timeline_flow(self):
+        self.assertIn('id="studio-dub-engine"', self.ui)
+        self.assertIn('value="qwen-local"', self.ui)
+        self.assertIn('id="studio-dub-qwen-voice"', self.ui)
+        self.assertIn("http://127.0.0.1:8766/synthesize", self.ui)
+        self.assertIn("speaker:voiceProfile", self.ui)
+        self.assertIn("contentType.includes('wav')?'.wav':'.mp3'", self.ui)
+        self.assertIn("sb.storage.from('nexus-shorts').upload(key,blob,{contentType,upsert:false})", self.ui)
+        self.assertIn("sb.from('shorts_assets').insert", self.ui)
+        self.assertIn("voice-preview',{method:'POST'", self.ui)
+        self.assertIn("syncStudioDubEngine()", self.ui)
+        self.assertIn("studio-dub-qwen-voice-wrap[hidden]{display:none!important}", self.ui)
+
+    def test_local_qwen_tts_controls_have_english_and_japanese_labels(self):
+        locale_file = pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8")
+        self.assertIn('"음성 생성 엔진":"Speech engine"', locale_file)
+        self.assertIn('"음성 생성 엔진":"音声生成エンジン"', locale_file)
+        self.assertIn('"로컬 Qwen3-TTS · 내 PC":"Local Qwen3-TTS · this PC"', locale_file)
+        self.assertIn('"로컬 Qwen3-TTS · 내 PC":"ローカルQwen3-TTS · このPC"', locale_file)
+
+
 if __name__ == "__main__":
     unittest.main()
