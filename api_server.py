@@ -477,15 +477,30 @@ def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
         return False
     dimensions = {
         "countries": str(job.get("country_code") or job.get("region") or "").upper(),
-        "channels": str(job.get("channel_id") or "").lower(),
         "categories": str(job.get("category") or "").casefold(),
     }
     for key, value in dimensions.items():
         allowed = scope.get(key, [])
         if not isinstance(allowed, list):
             return False
-        if allowed and (not value or value not in [str(item).casefold() if key == "categories" else str(item).lower() if key == "channels" else str(item).upper() if key == "countries" else str(item) for item in allowed]):
+        if allowed and (not value or value not in [
+            str(item).casefold() if key == "categories" else str(item).upper()
+            for item in allowed
+        ]):
             return False
+    allowed_channels = scope.get("channels", [])
+    job_channels = job.get("channel_ids")
+    if job_channels is None:
+        job_channels = [job.get("channel_id") or ""]
+    if not isinstance(allowed_channels, list) or not isinstance(job_channels, list):
+        return False
+    normalized_channels = [str(item).lower() for item in allowed_channels]
+    normalized_job_channels = [str(item or "").lower() for item in job_channels]
+    if allowed_channels and (
+        not normalized_job_channels
+        or any(not channel or channel not in normalized_channels for channel in normalized_job_channels)
+    ):
+        return False
     allowed_platforms = scope.get("platforms", [])
     job_platforms = job.get("platform_ids", [])
     if not isinstance(allowed_platforms, list) or not isinstance(job_platforms, list):
@@ -1444,6 +1459,10 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             context = settings_by_job.get(str(approval["job_id"]), {}).get("trend_context") or {}
             job_scope = {
                 "channel_id": str(job.get("channel_id") or ""),
+                "channel_ids": [
+                    str(row.get("target_channel_id") or "")
+                    for row in variants_by_job.get(str(approval["job_id"]), [])
+                ],
                 "platform_ids": [str(row.get("platform_id")) for row in variants_by_job.get(str(approval["job_id"]), [])],
                 "country_code": str(context.get("region") or "").upper(),
                 "category": str(context.get("category") or ""),
