@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 
 from hosted_trend_store import read_shared_trends
 from hosted_trend_worker import OBSERVATION_REGIONS, persist_period
+from supabase_admin import SupabaseAdminError
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 
 
@@ -70,17 +71,20 @@ class SharedTrendStoreTests(unittest.TestCase):
                 {"region": "KR", "topic": " ai   news ", "source_url": "javascript:alert(1)", "rank_no": 2},
                 {"region": "US", "topic": "AI News", "source_url": "https://example.test/us", "rank_no": 1},
                 {"region": "JP", "topic": "Robotics", "source_url": "http://example.test/b", "rank_no": 3},
+                {"region": "FR", "topic": "Credential leak", "source_url": "https://user:pass@example.test/story", "rank_no": 1},
             ],
-            [{"status": "partial", "item_count": 3, "source_summary": {"Feed": {"status": "failed"}}}],
+            [{"status": "partial", "item_count": 4, "source_summary": {"Feed": {"status": "failed"}}}],
             [],
         ]
         result = read_shared_trends(client)
-        self.assertEqual([item["topic"] for item in result["items"]], ["AI News", "AI News", "Robotics"])
+        self.assertEqual([item["topic"] for item in result["items"]], ["AI News", "AI News", "Robotics", "Credential leak"])
         self.assertEqual(result["items"][0]["source_url"], "https://example.test/a")
         self.assertEqual(result["items"][1]["region"], "US")
         self.assertEqual(result["items"][1]["source_url"], "https://example.test/us")
-        self.assertIsNone(result["items"][2]["source_url"])
+        self.assertEqual(result["items"][2]["source_url"], "http://example.test/b")
+        self.assertIsNone(result["items"][3]["source_url"])
         self.assertEqual(result["scan"]["status"], "partial")
+        self.assertEqual(client.select.call_args_list[1].args[1]["order"], "updated_at.desc")
         self.assertTrue(result["available"])
 
     def test_reader_returns_real_market_aggregates_and_declares_missing_growth(self):
@@ -188,9 +192,26 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(result["items"], [])
         self.assertFalse(result["available"])
         self.assertEqual(result["scan"]["status"], "not_scanned")
+        self.assertEqual(result["global_summary"]["configured_market_count"], 46)
+        self.assertEqual(len(result["country_coverage"]), 46)
+        self.assertEqual(
+            {item["region"] for item in result["country_coverage"]},
+            set(result["global_summary"]["configured_region_codes"]),
+        )
+        self.assertTrue(all(item["coverage_status"] == "not_observed" for item in result["country_coverage"]))
 
 
 class SharedTrendPersistenceTests(unittest.TestCase):
+    def test_free_collector_workflow_is_scheduled_and_secret_guarded(self):
+        workflow = Path(".github/workflows/nexus-public-trend-collector.yml").read_text(encoding="utf-8")
+        self.assertIn('cron: "17 */6 * * *"', workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("NEXUS_SUPABASE_URL", workflow)
+        self.assertIn("NEXUS_SUPABASE_SECRET_KEY", workflow)
+        self.assertIn("NEXUS_SUPABASE_SERVICE_ROLE_KEY", workflow)
+        self.assertIn("from hosted_trend_worker import run_once", workflow)
+        self.assertIn("No Supabase writes were made", workflow)
+
     def test_observation_migration_region_constraint_matches_all_collector_markets(self):
         migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
         constraint = migration.split("region text NOT NULL CHECK (region IN (", 1)[1].split("))", 1)[0]
@@ -291,6 +312,49 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                 "daily", "Feed", "2026-11-28T00:00:00"
             )
 
+    def test_persist_period_keeps_current_signals_when_history_table_is_not_deployed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            conn.execute(
+                "INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("daily", "KR", 1, "AI agents", "Google Trends KR", "https://example.test",
+                 80, "interest index", None, None, "source rank", "2026-12-03T00:00:00"),
+            )
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-12-03T00:00:00", "2026-12-03T00:01:00",
+                 1, 1, 0, json.dumps({"Google Trends KR": {"status": "success"}})),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            admin.insert_public_trend_observations.side_effect = SupabaseAdminError("not found", 404)
+            self.assertEqual(persist_period(admin, "daily", str(path)), 1)
+            admin.upsert_public_trend_signals.assert_called_once()
+            admin.upsert_public_trend_scan.assert_called_once()
+            admin.delete_stale_public_trend_signals.assert_called_once_with(
+                "daily", "Google Trends KR", "2026-12-03T00:00:00"
+            )
+
     def test_run_once_honors_configured_persistent_database_path(self):
         import os
         from unittest.mock import patch
@@ -374,6 +438,56 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                 ["failed", "success"],
             )
             self.assertEqual(admin.upsert_public_trend_scan.call_args_list[0].args[0]["failed_sources"], 5)
+
+    def test_persist_period_sanitizes_source_urls_before_upsert_and_history(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            rows = [
+                ("daily", "KR", 1, "Safe", "Feed Safe", "https://example.test/safe", 10, "points", None, None, None, "2026-12-03T00:00:00"),
+                ("daily", "KR", 2, "Credentialed", "Feed Credentials", "https://user:pass@example.test/story", 9, "points", None, None, None, "2026-12-03T00:00:00"),
+                ("daily", "KR", 3, "Malformed", "Feed Malformed", "https://example.test/story ", 8, "points", None, None, None, "2026-12-03T00:00:00"),
+            ]
+            conn.executemany("INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            source_summary = {
+                name: {"status": "success"}
+                for name in ("Feed Safe", "Feed Credentials", "Feed Malformed")
+            }
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-12-03T00:00:00", "2026-12-03T00:01:00",
+                 3, 3, 0, json.dumps(source_summary)),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin, "daily", str(path)), 3)
+            signals = admin.upsert_public_trend_signals.call_args.args[0]
+            by_topic = {item["topic"]: item["source_url"] for item in signals}
+            self.assertEqual(by_topic["Safe"], "https://example.test/safe")
+            self.assertIsNone(by_topic["Credentialed"])
+            self.assertIsNone(by_topic["Malformed"])
+            observations = admin.insert_public_trend_observations.call_args.args[0]
+            history_by_topic = {item["topic"]: item["source_url"] for item in observations}
+            self.assertEqual(history_by_topic, by_topic)
 
     def test_persist_period_rejects_unknown_period(self):
         with self.assertRaises(ValueError):

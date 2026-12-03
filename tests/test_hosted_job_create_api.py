@@ -77,11 +77,161 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             result = self.api.hosted_create_job(WORKSPACE_ID, self.request_body(), self.request())
         return result, client
 
+    def test_delegated_authority_requires_delegator_to_remain_workspace_admin(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{
+                "scope": {"countries": [], "platforms": [], "channels": [], "categories": []},
+                "expires_at": "2099-01-01T00:00:00+00:00",
+                "delegator_user_id": "44444444-4444-4444-8444-444444444444",
+            }],
+            [],
+        ]
+        allowed = self.api._hosted_user_has_delegated_authority(
+            client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]}
+        )
+        self.assertFalse(allowed)
+        self.assertEqual(client.select.call_count, 2)
+        self.assertEqual(client.select.call_args_list[1].args[0], "workspace_members")
+
+        client.reset_mock()
+        client.select.side_effect = [
+            [{
+                "scope": {"countries": [], "platforms": [], "channels": [], "categories": []},
+                "expires_at": "2099-01-01T00:00:00+00:00",
+                "delegator_user_id": "44444444-4444-4444-8444-444444444444",
+            }],
+            [{"user_id": "44444444-4444-4444-8444-444444444444", "role": "admin"}],
+        ]
+        allowed = self.api._hosted_user_has_delegated_authority(
+            client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]}
+        )
+        self.assertTrue(allowed)
+
+
+    def test_delegated_authority_is_revoked_when_delegator_loses_admin_role(self):
+        delegator_id = "44444444-4444-4444-8444-444444444444"
+        client = Mock()
+        client.select.side_effect = [
+            [{
+                "scope": {"countries": [], "platforms": [], "channels": [], "categories": []},
+                "expires_at": "2099-01-01T00:00:00+00:00",
+                "delegator_user_id": delegator_id,
+            }],
+            [],
+        ]
+        self.assertFalse(self.api._hosted_user_has_delegated_authority(
+            client, WORKSPACE_ID, USER_ID,
+            {"country_code": "KR", "platform_ids": ["youtube"]},
+        ))
+        membership_query = client.select.call_args_list[1]
+        self.assertEqual(membership_query.args[0], "workspace_members")
+        membership_filters = membership_query.args[1]
+        self.assertEqual(membership_filters["role"], "in.(owner,admin)")
+        self.assertEqual(membership_filters["user_id"], f"in.({delegator_id})")
+
+
+    def test_delegation_scope_requires_every_requested_dimension_to_match(self):
+        job = {
+            "country_code": "KR",
+            "channel_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "category": "Technology",
+            "platform_ids": ["youtube", "tiktok"],
+        }
+        base = {
+            "countries": ["kr"],
+            "channels": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"],
+            "categories": ["technology"],
+            "platforms": ["YouTube", "TikTok", "instagram"],
+        }
+        self.assertTrue(self.api._hosted_delegation_scope_matches(base, job))
+        self.assertTrue(self.api._hosted_delegation_scope_matches(
+            {**base, "channels": [
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            ]},
+            {**job, "channel_ids": [
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            ]},
+        ))
+        self.assertFalse(self.api._hosted_delegation_scope_matches(
+            {**base, "channels": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]},
+            {**job, "channel_ids": [
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            ]},
+        ))
+        self.assertFalse(self.api._hosted_delegation_scope_matches(
+            {**base, "channels": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]},
+            {**job, "channel_ids": [""]},
+        ))
+        self.assertTrue(self.api._hosted_delegation_scope_matches(
+            {**base, "channels": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]},
+            {**job, "channel_ids": []},
+        ))
+        for key, value in (
+            ("countries", ["US"]),
+            ("channels", ["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]),
+            ("categories", ["finance"]),
+            ("platforms", ["youtube"]),
+        ):
+            with self.subTest(scope_dimension=key):
+                self.assertFalse(self.api._hosted_delegation_scope_matches(
+                    {**base, key: value}, job
+                ))
+
+    def test_delegation_scope_fails_closed_for_malformed_or_missing_job_dimensions(self):
+        job = {"country_code": "KR", "platform_ids": ["youtube"]}
+        self.assertFalse(self.api._hosted_delegation_scope_matches(
+            {"countries": "KR"}, job
+        ))
+        self.assertFalse(self.api._hosted_delegation_scope_matches(
+            {"channels": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]}, job
+        ))
+        self.assertFalse(self.api._hosted_delegation_scope_matches(
+            {"platforms": "youtube"}, job
+        ))
+
+    def test_delegated_authority_query_excludes_revoked_and_expired_records(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{
+                "scope": {"countries": [], "platforms": [], "channels": [], "categories": []},
+                "expires_at": "2099-01-01T00:00:00+00:00",
+                "delegator_user_id": "44444444-4444-4444-8444-444444444444",
+            }],
+            [{"user_id": "44444444-4444-4444-8444-444444444444", "role": "admin"}],
+        ]
+        self.assertTrue(self.api._hosted_user_has_delegated_authority(
+            client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]}
+        ))
+        delegation_filters = client.select.call_args_list[0].args[1]
+        self.assertEqual(delegation_filters["revoked_at"], "is.null")
+        self.assertTrue(delegation_filters["expires_at"].startswith("gt."))
+        self.assertEqual(client.select.call_args_list[1].args[0], "workspace_members")
+
+
+    def test_create_without_optional_studio_settings_still_uses_production_gate(self):
+        client = Mock()
+        client.select.return_value = [{"production_approval_mode": "delegated"}]
+        client.rpc.return_value = {
+            "job_id": "job-no-studio", "idempotent_replay": False,
+            "studio_settings_saved": True, "stage": "production_approval_pending",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"):
+            result = self.api.hosted_create_job(WORKSPACE_ID, self.request_body(), self.request())
+        self.assertEqual(result["job"]["stage"], "production_approval_pending")
+        self.assertEqual(client.rpc.call_args.args[0], "create_hosted_shorts_job_with_studio_settings")
+        self.assertEqual(client.rpc.call_args.args[1]["p_studio_settings"], {})
+
     def test_create_passes_stable_idempotency_key_to_atomic_rpc(self):
         result, client = self.call_with_rpc_result({"job_id": "job-1", "idempotent_replay": False})
         self.assertEqual(result["job"]["job_id"], "job-1")
         self.assertFalse(result["idempotent_replay"])
-        self.assertEqual(client.rpc.call_args.args[0], "create_hosted_shorts_job")
+        self.assertEqual(client.rpc.call_args.args[0], "create_hosted_shorts_job_with_studio_settings")
+        self.assertEqual(client.rpc.call_args.args[1]["p_studio_settings"], {})
         self.assertEqual(client.rpc.call_args.args[1]["p_idempotency_key"], IDEMPOTENCY_KEY)
         self.assertEqual(client.rpc.call_args.args[1]["p_workspace_id"], WORKSPACE_ID)
 
@@ -108,7 +258,6 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         client = Mock()
         client.select.side_effect = [
             [{"production_approval_mode": "required"}],
-            [],
             [{"approval_id": "55555555-5555-4555-8555-555555555555", "topic": "NEXUS studio settings test",
               "region": "CA", "category": "Technology", "source_name": "Google Trends CA", "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=CA", "status": "approved"}],
         ]
@@ -159,7 +308,6 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             client = Mock()
             client.select.side_effect = [
                 [{"production_approval_mode": "required"}],
-                [],
                 [{"approval_id": approval_id, "topic": "Invalid trend context", "region": context["region"],
                   "category": context["category"], "source_name": context["source_name"], "source_url": context.get("source_url", ""), "status": "approved"}],
             ]
@@ -389,6 +537,104 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         for value in ("short", "bad key with spaces", "bad/key/value"):
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 self.request_body(value)
+
+
+    def test_production_approval_queue_blocks_requester_and_allows_scoped_delegate(self):
+        approval_id = "55555555-5555-4555-8555-555555555555"
+        other_user = "66666666-6666-4666-8666-666666666666"
+        job_id = "77777777-7777-4777-8777-777777777777"
+        approvals = [{
+            "approval_id": approval_id, "job_id": job_id,
+            "requested_by": other_user, "status": "pending",
+            "created_at": "2026-12-03T00:00:00+00:00",
+        }]
+        client = Mock()
+        client.select.side_effect = [
+            approvals,
+            [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
+              "title": "Queue test", "stage": "production_approval_pending", "created_by": other_user}],
+            [{"job_id": job_id, "settings": {"trend_context": {"region": "KR", "category": "Technology"}}}],
+            [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
+            [{"production_approval_mode": "delegated"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"), \
+             patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True):
+            result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
+        self.assertEqual(result["approval_mode"], "delegated")
+        self.assertTrue(result["items"][0]["can_review"])
+
+        client = Mock()
+        approvals[0]["requested_by"] = USER_ID
+        client.select.side_effect = [
+            approvals,
+            [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
+              "title": "Queue test", "stage": "production_approval_pending", "created_by": USER_ID}],
+            [{"job_id": job_id, "settings": {"trend_context": {"region": "KR", "category": "Technology"}}}],
+            [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
+            [{"production_approval_mode": "delegated"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"), \
+             patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True):
+            result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
+        self.assertFalse(result["items"][0]["can_review"])
+
+
+    def test_production_approval_queue_scopes_all_variant_target_channels(self):
+        approval_id = "55555555-5555-4555-8555-555555555555"
+        other_user = "66666666-6666-4666-8666-666666666666"
+        job_id = "77777777-7777-4777-8777-777777777777"
+        primary_channel = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        target_channels = [
+            "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        ]
+        client = Mock()
+        client.select.side_effect = [
+            [{
+                "approval_id": approval_id, "job_id": job_id,
+                "requested_by": other_user, "status": "pending",
+            }],
+            [{
+                "job_id": job_id, "channel_id": primary_channel,
+                "topic": "Multi-channel scope", "title": "Multi-channel scope",
+                "stage": "production_approval_pending", "created_by": other_user,
+            }],
+            [{
+                "job_id": job_id,
+                "settings": {"trend_context": {"region": "KR", "category": "Technology"}},
+            }],
+            [
+                {"job_id": job_id, "platform_id": "youtube", "target_channel_id": target_channels[0]},
+                {"job_id": job_id, "platform_id": "tiktok", "target_channel_id": target_channels[1]},
+            ],
+            [{"production_approval_mode": "delegated"}],
+        ]
+        with (
+            patch.object(self.api, "_hosted_rest_client", return_value=client),
+            patch.object(self.api, "_require_workspace_member", return_value="editor"),
+            patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True) as delegated,
+        ):
+            result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
+        self.assertTrue(result["items"][0]["can_review"])
+        self.assertEqual(delegated.call_args.args[3]["channel_ids"], target_channels)
+        self.assertEqual(delegated.call_args.args[3]["channel_id"], primary_channel)
+
+    def test_production_approval_review_calls_atomic_scoped_review_rpc(self):
+        approval_id = UUID("55555555-5555-4555-8555-555555555555")
+        client = Mock()
+        client.rpc.return_value = {"approval": {"approval_id": str(approval_id)}, "job": {"stage": "queued"}}
+        request = self.request()
+        body = self.api.HostedProductionApprovalReviewReq(decision="approve")
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"):
+            result = self.api.hosted_production_approval_review(WORKSPACE_ID, approval_id, body, request)
+        self.assertEqual(result["job"]["stage"], "queued")
+        self.assertEqual(client.rpc.call_args.args[0], "review_workspace_production_approval")
+        self.assertEqual(client.rpc.call_args.args[1], {
+            "p_approval_id": str(approval_id), "p_decision": "approve",
+        })
 
 
 if __name__ == "__main__":

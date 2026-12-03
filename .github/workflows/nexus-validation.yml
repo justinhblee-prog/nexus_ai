@@ -5,9 +5,17 @@ on:
     branches:
       - feat/nexus-frontend-theme-layout-20261203
       - feat/nexus-global-command-center-20261203
+      - feat/nexus-global-intelligence-e2e-20261203
+      - integration/nexus-global-intelligence-safe-rebase-20261203
+      - feat/nexus-frontend-source-link-hardening-20261203
+      - fix/nexus-backend-zero-source-rank-20261203
   push:
     branches:
       - feat/nexus-global-command-center-20261203
+      - feat/nexus-global-intelligence-e2e-20261203
+      - integration/nexus-global-intelligence-safe-rebase-20261203
+      - feat/nexus-frontend-source-link-hardening-20261203
+      - fix/nexus-backend-zero-source-rank-20261203
 
 permissions:
   contents: read
@@ -59,5 +67,6 @@ jobs:
           PY
           node --check /tmp/index.html.js
           node --check /tmp/workspace.html.js
+          node --check frontend/global-intelligence.js
           if [ -f frontend/global-intelligence.js ]; then node --check frontend/global-intelligence.js; fi
           if [ -f tests/test_global_intelligence_frontend.js ]; then node tests/test_global_intelligence_frontend.js; fi

@@ -1,0 +1,95 @@
+import unittest
+from hosted_intelligence import build_intelligence_snapshot, normalize_trend
+
+
+class HostedIntelligenceTests(unittest.TestCase):
+    def test_normalizes_provider_rows_without_fabricating_metrics(self):
+        item = normalize_trend({"title": "AI search", "views": None, "velocity_pct": "bad"})
+        self.assertEqual(item["topic"], "AI search")
+        self.assertIsNone(item["reach_estimate"])
+        self.assertIsNone(item["velocity_pct"])
+
+    def test_rejects_rows_without_topic_and_unsafe_urls(self):
+        self.assertIsNone(normalize_trend({"views": 100}))
+        item = normalize_trend({"topic": "Topic", "url": "javascript:alert(1)"})
+        self.assertEqual(item["source_url"], "")
+
+    def test_source_urls_reject_credentials_whitespace_backslashes_and_malformed_ports(self):
+        unsafe_urls = (
+            "https://user:pass@example.com/story",
+            "https://example.com\\@attacker.test/story",
+            "https://example.com/story ",
+            "https://example.com:99999/story",
+            "https://[invalid-ipv6/story",
+        )
+        for url in unsafe_urls:
+            with self.subTest(url=url):
+                item = normalize_trend({"topic": "Topic", "source_url": url})
+                self.assertEqual(item["source_url"], "")
+
+    def test_source_urls_accept_http_and_https_without_credentials(self):
+        for url in ("https://example.com/story", "http://example.com/story"):
+            with self.subTest(url=url):
+                item = normalize_trend({"topic": "Topic", "source_url": url})
+                self.assertEqual(item["source_url"], url)
+
+    def test_snapshot_groups_countries_and_caps_limit(self):
+        rows = [
+            {"topic": "A", "country_code": "kr", "reach_estimate": 1200},
+            {"topic": "B", "country_code": "US", "reach_estimate": 900},
+            {"topic": "C", "country_code": "KR", "reach_estimate": 500},
+        ]
+        result = build_intelligence_snapshot(rows, limit=2)
+        self.assertEqual(result["total"], 2)
+        self.assertEqual(result["regions"], [
+            {"country_code": "KR", "trend_count": 1},
+            {"country_code": "US", "trend_count": 1},
+        ])
+
+    def test_non_finite_and_negative_metrics_are_omitted(self):
+        item = normalize_trend({"topic": "A", "reach_estimate": float("inf"), "views": -10})
+        self.assertIsNone(item["reach_estimate"])
+
+    def test_negative_velocity_is_a_valid_directional_change(self):
+        item = normalize_trend({"topic": "A", "velocity_pct": -12.5})
+        self.assertEqual(item["velocity_pct"], -12.5)
+
+    def test_zero_metrics_and_source_local_metadata_are_preserved(self):
+        item = normalize_trend({
+            "topic": "A", "reach_estimate": 0, "source_score": 0,
+            "source_score_label": "Google Trends index", "source_rank": 3,
+            "rank_scope": "same_region_and_source", "source_status": "success",
+            "stale": True,
+        })
+        self.assertEqual(item["reach_estimate"], 0)
+        self.assertEqual(item["source_score"], 0)
+        self.assertEqual(item["source_score_label"], "Google Trends index")
+        self.assertEqual(item["source_rank"], 3)
+        self.assertEqual(item["rank_scope"], "same_region_and_source")
+        self.assertEqual(item["source_status"], "success")
+        self.assertTrue(item["stale"])
+
+    def test_empty_snapshot_does_not_claim_a_fresh_observation_time(self):
+        result = build_intelligence_snapshot([])
+        self.assertEqual(result["total"], 0)
+        self.assertEqual(result["regions"], [])
+        self.assertIsNone(result["as_of"])
+
+    def test_snapshot_timestamp_comes_only_from_observed_source_data(self):
+        result = build_intelligence_snapshot([
+            {"topic": "A", "observed_at": "2026-12-02T10:00:00Z"},
+            {"topic": "B", "observed_at": "2026-12-03T09:00:00Z"},
+        ])
+        self.assertEqual(result["as_of"], "2026-12-03T09:00:00Z")
+
+    def test_zero_source_rank_is_preserved_instead_of_falling_back(self):
+        item = normalize_trend({"topic": "A", "source_rank": 0, "rank_no": 7})
+        self.assertEqual(item["source_rank"], 0)
+
+    def test_rank_no_is_used_when_source_rank_is_missing(self):
+        item = normalize_trend({"topic": "A", "source_rank": None, "rank_no": 7})
+        self.assertEqual(item["source_rank"], 7)
+
+
+if __name__ == "__main__":
+    unittest.main()

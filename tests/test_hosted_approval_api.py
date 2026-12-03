@@ -117,7 +117,8 @@ class HostedApprovalApiTests(unittest.TestCase):
             [{"trend_approval_mode": "delegated", "production_approval_mode": "required",
               "publishing_approval_mode": "delegated", "prevent_self_approval": False}],
             [{"delegation_id": "delegation-1", "delegate_user_id": USER_ID, "scope": {}}],
-            [{"delegation_id": "delegation-1"}],
+            [{"delegation_id": "delegation-1", "delegator_user_id": DELEGATE_ID}],
+            [{"user_id": DELEGATE_ID, "role": "admin"}],
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
             self.api, "_require_workspace_member", return_value="owner"
@@ -196,10 +197,11 @@ class HostedApprovalApiTests(unittest.TestCase):
 
     def test_workspace_admin_can_load_members_for_delegation(self):
         client = Mock()
-        client.select.return_value = [{"user_id": DELEGATE_ID, "role": "editor"}]
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
-            self.api, "_require_workspace_member", return_value="admin"
-        ):
+        client.select.side_effect = [
+            [{"role": "admin"}],
+            [{"user_id": DELEGATE_ID, "role": "editor"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_workspace_members(WORKSPACE_ID, self.request(method="GET"))
         self.assertEqual(result["items"][0]["user_id"], DELEGATE_ID)
     def test_approval_events_are_workspace_scoped(self):

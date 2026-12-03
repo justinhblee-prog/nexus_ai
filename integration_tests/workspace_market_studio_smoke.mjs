@@ -4,8 +4,11 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
 const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
 const requests = [];
+let trendApprovalItems = [];
+let trendApprovalRequestBody = null;
 let voicePreviewBody = null;
 let createJobBody = null;
+let preferencesSaveBody = null;
 const trends = [
   { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", observed_at: "2026-12-02T00:00:00Z", history: [] },
   { region: "US", topic: "US Robotics Trend", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", rank_no: 1, source_rank: 1, source_score: 79, history: [] },
@@ -41,6 +44,47 @@ try {
     }
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
+    if (path.endsWith("/trend-approvals") && request.method() === "POST") {
+      trendApprovalRequestBody = request.postDataJSON();
+      const approval = {
+        approval_id: "55555555-5555-4555-8555-555555555555",
+        status: "approved",
+        topic: trendApprovalRequestBody.topic,
+        region: trendApprovalRequestBody.region,
+        category: trendApprovalRequestBody.category,
+        source_name: trendApprovalRequestBody.source_name,
+        source_url: trendApprovalRequestBody.source_url
+      };
+      trendApprovalItems = [approval];
+      return json({ approval });
+    }
+    if (path.endsWith("/trend-approvals")) return json({ items: trendApprovalItems });
+    if (path.endsWith("/intelligence")) return json({
+      as_of: "2026-12-02T00:00:00Z",
+      trends: [
+        { country_code: "KR", topic: "Korea AI Creator Trend", category: "technology", source: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", source_status: "success", velocity_pct: 12.5, observed_at: "2026-12-02T00:00:00Z" },
+        { country_code: "US", topic: "US Robotics Trend", category: "technology", source: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", source_rank: 1, source_score: 79, source_score_label: "Approximate traffic", source_status: "success" },
+        { country_code: "JP", topic: "Japan Anime Trend", category: "entertainment", source: "Google Trends JP", source_rank: 1, source_score: 74, source_status: "success" },
+        { country_code: "GB", topic: "UK Climate Trend", category: "news", source: "Google Trends GB", source_rank: 1, source_score: 70, source_status: "success" }
+      ],
+      country_coverage: [
+        "KR","US","JP","GB","CA","AU","DE","FR","ES","IT","BR","MX","IN","ID","SG","MY",
+        "TH","PH","VN","TR","NL","SE","NO","DK","FI","PL","CH","AT","BE","AR","CL","CO",
+        "ZA","NG","EG","AE","SA","NZ","IE","PT","IL","HK","TW","PK","BD","KE"
+      ].map(region => ({
+        region,
+        name: ({KR:"대한민국",US:"미국",JP:"일본",GB:"영국",DE:"독일"})[region] || region,
+        coverage_status: ["KR","US","JP","GB"].includes(region) ? "observed" : "not_observed",
+        signal_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
+        successful_source_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
+        configured_source_count: 1
+      })),
+      global_summary: { configured_market_count: 46, observed_market_count: 4, observed_signal_count: 4, observed_source_count: 4, coverage_pct: 8.7, coverage_note: "설정된 46개 시장 중 실제 데이터가 관측된 4개 시장만 집계합니다." },
+      cross_market_topics: [{ topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }],
+      category_summary: [{ category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
+      global_timeseries: [], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" },
+      fallback_scan: null, fallback_scanned_regions: [], fallback_regions: []
+    });
     if (path.endsWith("/trends")) return json({ items: trends, market_summary: {
       KR: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
       US: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
@@ -61,6 +105,8 @@ try {
     ], category_summary: [
       { category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }
     ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" }, observation_store_available: false });
+    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { layout: "intelligence", theme: "light", accent: "#e60023", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
+    if (path.endsWith("/preferences") && request.method() === "PUT") { preferencesSaveBody = request.postDataJSON(); return json({ ok: true }); }
     if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
     if (path.endsWith("/schedules")) return json({ items: [] });
     if (path.endsWith("/voice-preview") && request.method() === "POST") {
@@ -71,24 +117,44 @@ try {
   });
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
-  await page.locator("#market-countries .market-country").first().waitFor({ state: "visible", timeout: 10000 });
-  if (await page.locator("#market-countries .market-country").count() !== 4) throw new Error("Expected four observed market cards");
-  if (!(await page.locator("#market-hot-signals").innerText()).includes("Korea AI Creator Trend")) throw new Error("Market hot-signal feed did not render the API result");
-  if (!(await page.locator("#global-market-kpis").innerText()).includes("4/46")) throw new Error("Global coverage KPI did not distinguish configured and observed markets");
-  if (!(await page.locator("#cross-market-topics").innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
-  if (!(await page.locator("#global-trend-timeline").innerText()).includes("마이그레이션이 아직 적용되지 않았습니다")) throw new Error("Missing trend-history schema was incorrectly presented as an empty history");
-  if (!(await page.locator("#category-breakdown").innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
-  if (!(await page.locator(".coverage-details").evaluate(node => node.open))) await page.locator(".coverage-details summary").click();
-  if (!(await page.locator("#country-coverage-list").innerText()).includes("미관측")) throw new Error("Unobserved markets must be distinguished from zero-trend markets");
-  if (!(await page.locator("#trend-region-filter").innerText()).includes("독일")) throw new Error("Country filter did not include configured but currently unobserved markets");
+  const radar = page.locator("#global-intelligence-root");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
+  if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
+  const themeSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#header-theme").selectOption("apple");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple");
+  const savedThemeResponse = await themeSaveResponse;
+  if (!savedThemeResponse.ok()) throw new Error("Header theme preference save returned " + savedThemeResponse.status());
+  if (preferencesSaveBody?.theme !== "charcoal" || preferencesSaveBody?.accent !== "#0066cc") throw new Error("Selected Apple theme was not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
+  await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
+  if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
+  if (!(await radar.locator(".ngi-kpis").innerText()).includes("4")) throw new Error("Observed market and signal KPIs did not render");
+  if (await radar.locator(".ngi-map-point").count() !== 46 || await radar.locator(".ngi-country-shape").count() < 170) throw new Error("World map must render country boundaries and all 46 configured markets, including unobserved markets");
+  if (!(await radar.locator('[aria-label="Cross market topics"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
+  if (!(await radar.locator('[aria-label="Category intelligence"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
+  if (!(await radar.locator('[aria-label="Global observation timeline"]').innerText()).includes("실제 관측 이력이 쌓이면")) throw new Error("Empty observation history was not presented honestly");
+  if (!(await radar.locator('[aria-label="Country coverage"]').innerText()).includes("독일")) throw new Error("Unobserved market coverage did not render");
 
-  await page.locator('[data-market-region="KR"]').click();
-  if (!(await page.locator("#view-discovery").evaluate(node => node.classList.contains("active")))) throw new Error("Selecting a country did not open Discovery");
-  if (await page.locator("#trend-region-filter").inputValue() !== "KR") throw new Error("Country selection did not apply the matching region filter");
-  await page.locator('[data-start-trend="Korea AI Creator Trend"]').click();
-  if (!(await page.locator("#view-studio").evaluate(node => node.classList.contains("active")))) throw new Error("Selected trend did not navigate to Studio");
+  await radar.locator("[data-open-operations]").click();
+  await page.waitForFunction(() => document.querySelector("#view-operations")?.classList.contains("active"));
+  if (await page.locator("#approval-policy-state").count() !== 1 ||
+      await page.locator("#approval-delegation-form").count() !== 1) {
+    throw new Error("Dashboard approval shortcut did not open approval and delegation controls");
+  }
+  await page.locator('[data-view="dashboard"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
+
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  if (await radar.locator('[data-filter="country"]').inputValue() !== "KR") throw new Error("Selecting a country on the world map did not filter its trend signals");
+  if (await radar.locator(".ngi-trend:visible").count() !== 1) throw new Error("Country selection did not isolate the matching trend");
+  await radar.locator('[data-select="0"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
+  if (!trendApprovalRequestBody || trendApprovalRequestBody.topic !== "Korea AI Creator Trend" ||
+      trendApprovalRequestBody.region !== "KR" || trendApprovalRequestBody.source_name !== "Google Trends KR") {
+    throw new Error("First-stage trend approval request lost its source provenance");
+  }
   if (await page.locator("#topic").inputValue() !== "Korea AI Creator Trend" ||
-      await page.locator("#studio-title").inputValue() !== "Korea AI Creator Trend") throw new Error("Selected trend was not transferred into the Studio brief");
+      await page.locator("#studio-title").inputValue() !== "Korea AI Creator Trend") throw new Error("Approved trend was not transferred into the Studio brief");
   const sourceContext = await page.locator("#studio-source-context").innerText();
   if (!sourceContext.includes("KR") || !sourceContext.includes("Google Trends KR") ||
       !sourceContext.includes("Approximate traffic") || !sourceContext.includes("82")) {
@@ -127,18 +193,49 @@ try {
     throw new Error("Studio job creation did not persist selected trend provenance: " + JSON.stringify(createJobBody));
   }
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('[data-view="dashboard"]').click();
-  const mobile = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, cards: [...document.querySelectorAll("#market-countries .market-country")].map(node => {
-    const rect = node.getBoundingClientRect(); return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth;
-  }) }));
-  if (mobile.scrollWidth > mobile.width + 2 || mobile.cards.length !== 4 || mobile.cards.some(value => !value)) {
-    throw new Error("Market-first dashboard does not fit the mobile viewport: " + JSON.stringify(mobile));
+  const viewportChecks = [];
+  for (const [width, height] of [[344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.locator('[data-view="dashboard"]').click();
+    const metrics = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, rootWidth: document.querySelector("#global-intelligence-root")?.getBoundingClientRect().width || 0 }));
+    if (metrics.scrollWidth > metrics.width + 2 || metrics.rootWidth > metrics.width + 2) {
+      throw new Error("Global Intelligence overflows at " + width + "px: " + JSON.stringify(metrics));
+    }
+    viewportChecks.push(width);
+
+    await page.locator('[data-view="studio"]').click();
+    const studioMetrics = await page.evaluate(() => {
+      const form = document.querySelector("#create-form .form");
+      const planner = document.querySelector("#production-plan-form");
+      const editor = document.querySelector(".studio-editor");
+      const rects = [form, planner, editor].filter(Boolean).map(node => {
+        const rect = node.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, width: rect.width, scrollWidth: node.scrollWidth, clientWidth: node.clientWidth };
+      });
+      return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth, rects };
+    });
+    if (studioMetrics.scrollWidth > studioMetrics.width + 2 ||
+        studioMetrics.rects.some(rect => rect.left < -1 || rect.right > studioMetrics.width + 2 || rect.scrollWidth > rect.clientWidth + 2)) {
+      throw new Error("Studio form/editor overflows at " + width + "px: " + JSON.stringify(studioMetrics));
+    }
+
+    for (const view of ["review", "publishing", "analytics", "operations", "settings"]) {
+      await page.locator('[data-view="' + view + '"]').click();
+      await page.waitForFunction(name => document.querySelector("#view-" + name)?.classList.contains("active"), view);
+      const metrics = await page.evaluate(() => ({
+        width: innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        activeWidth: document.querySelector(".view.active")?.getBoundingClientRect().width || 0
+      }));
+      if (metrics.scrollWidth > metrics.width + 2 || metrics.activeWidth > metrics.width + 2) {
+        throw new Error(view + " view overflows at " + width + "px: " + JSON.stringify(metrics));
+      }
+    }
   }
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
   }
-  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
+  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
 } finally {
   await browser.close();
 }

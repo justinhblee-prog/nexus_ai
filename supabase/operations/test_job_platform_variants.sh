@@ -534,10 +534,20 @@ test -n "$rejected_parent_job_id"
      SET stage='review_pending'
    WHERE workspace_id='$workspace_a' AND job_id='$rejected_parent_job_id';
 "
-"${psql_base[@]}" --command "
+if "${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
+  SELECT public.review_hosted_shorts_job('$rejected_parent_job_id', 'reject');
+  COMMIT;
+" >/dev/null 2>&1; then
+  echo "A creator must not reject their own job." >&2
+  exit 1
+fi
+"${psql_base[@]}" --command "
+  BEGIN;
+  SET LOCAL ROLE authenticated;
+  SET LOCAL request.jwt.claims = '{\"sub\":\"$user_c\",\"role\":\"authenticated\"}';
   SELECT public.review_hosted_shorts_job('$rejected_parent_job_id', 'reject');
   COMMIT;
 "

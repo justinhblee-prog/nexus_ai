@@ -113,6 +113,20 @@ try {
       body: JSON.stringify(value)
     });
 
+    const configuredRegions = [
+      "KR","US","JP","GB","CA","AU","DE","FR","ES","IT","BR","MX","IN","ID","SG","MY",
+      "TH","PH","VN","TR","NL","SE","NO","DK","FI","PL","CH","AT","BE","AR","CL","CO",
+      "ZA","NG","EG","AE","SA","NZ","IE","PT","IL","HK","TW","PK","BD","KE"
+    ];
+    const configuredCoverage = configuredRegions.map(region => ({
+      region,
+      name: ({KR:"대한민국",US:"미국",JP:"일본",GB:"영국",DE:"독일"})[region] || region,
+      coverage_status: ["KR","US","JP","GB"].includes(region) ? "observed" : "not_observed",
+      signal_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
+      successful_source_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
+      configured_source_count: 1
+    }));
+
     if (path === "/api/hosted/auth-config") {
       return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
     }
@@ -199,9 +213,49 @@ try {
         channels: []
       });
     }
+    if (path.endsWith("/intelligence")) return json({
+      as_of: "2026-12-03T00:00:00Z",
+      total: 3,
+      regions: [{ country_code: "KR", trend_count: 1 }, { country_code: "US", trend_count: 1 }, { country_code: "JP", trend_count: 1 }],
+      trends: [
+        { topic: "Korea AI Creator Trend", country_code: "KR", category: "technology", source: "QA fixture · Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", source_score: 82, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" },
+        { topic: "US Robotics Trend", country_code: "US", category: "technology", source: "QA fixture · Google Trends US", source_url: "https://trends.google.com/trending?geo=US", source_score: 79, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" },
+        { topic: "Japan Anime Trend", country_code: "JP", category: "entertainment", source: "QA fixture · Google Trends JP", source_url: "https://trends.google.com/trending?geo=JP", source_score: 74, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" }
+      ],
+      global_summary: {
+        configured_market_count: 46, observed_market_count: 3, observed_signal_count: 3,
+        observed_source_count: 3, coverage_pct: 6.5,
+        coverage_note: "QA fixture: 3 of 46 configured markets are represented."
+      },
+      country_coverage: configuredCoverage,
+      cross_market_topics: [{ topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }],
+      category_summary: [{ category: "Technology", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
+      scan: { status: "success", item_count: 3, completed_at: "2026-12-03T00:00:00Z" }
+    });
+    if (path.endsWith("/trend-approvals")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({
-      items: [],
-      scan: { status: "not_scanned", item_count: 0 }
+      items: [
+        { region: "KR", topic: "Korea AI Creator Trend", source_name: "QA fixture · Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] },
+        { region: "US", topic: "US Robotics Trend", source_name: "QA fixture · Google Trends US", source_url: "https://trends.google.com/trending?geo=US", rank_no: 1, source_rank: 1, source_score: 79, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] },
+        { region: "JP", topic: "Japan Anime Trend", source_name: "QA fixture · Google Trends JP", source_url: "https://trends.google.com/trending?geo=JP", rank_no: 1, source_rank: 1, source_score: 74, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] },
+        { region: "GB", topic: "UK Climate Trend", source_name: "QA fixture · Google Trends GB", source_url: "https://trends.google.com/trending?geo=GB", rank_no: 1, source_rank: 1, source_score: 70, source_score_label: "Provider index · QA fixture", growth_pct: null, history: [] }
+      ],
+      market_summary: {
+        KR: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
+        US: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
+        JP: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
+        GB: { signal_count: 1, source_count: 1, growth_signal_count: 0 }
+      },
+      global_summary: {
+        configured_market_count: 46, observed_market_count: 4, observed_signal_count: 4,
+        observed_source_count: 4, cross_market_topic_count: 1,
+        coverage_note: "QA fixture: 4 of 46 configured markets are represented."
+      },
+      country_coverage: configuredCoverage,
+      cross_market_topics: [{ topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }],
+      category_summary: [{ category: "Technology", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
+      scan: { status: "success", item_count: 4, completed_at: "2026-12-03T00:00:00Z" },
+      observation_store_available: false
     });
     return json({});
   });
@@ -252,18 +306,17 @@ try {
   failSocialConnections = false;
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
-  // Workspace preferences must persist through the authenticated server API.
-  const themePickerVisible = await page.locator("#header-theme").isVisible();
-  const themeOptionCount = await page.locator("#header-theme option").count();
-  if (!themePickerVisible || themeOptionCount !== 4) {
-    throw new Error("The global header must expose the four approved brand themes");
+  // The four approved reference themes are selectable in the workspace header and persist through preferences.
+  const themePicker = page.locator("#header-theme");
+  const themeNames = await themePicker.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
+  if (!(await themePicker.isVisible()) ||
+      JSON.stringify(themeNames) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"])) {
+    throw new Error("Workspace header must expose exactly the four approved reference themes");
   }
-  const preferenceResponsePromise = page.waitForResponse(response =>
-    response.url().includes("/preferences") && response.request().method() === "PUT"
-  );
-  await page.locator("#header-theme").selectOption("pinterest");
-  const preferenceResponse = await preferenceResponsePromise;
-  if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
+  await themePicker.selectOption("pinterest");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
+  await themePicker.selectOption("spotify");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify");
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
@@ -274,14 +327,19 @@ try {
   if (!settingsSaveState.active || !settingsSaveState.hasHandler || !(await page.locator("#save-settings").isVisible())) {
     throw new Error("Workspace settings save control is not active: " + JSON.stringify(settingsSaveState));
   }
-  if (!(await page.locator("#save-settings").isVisible())) throw new Error("Workspace settings save control is not visible");
+  const preferenceResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/preferences") && response.request().method() === "PUT"
+  );
+  await page.locator("#save-settings").click();
+  const preferenceResponse = await preferenceResponsePromise;
+  if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = {
-    theme: "pinterest", accent: "#e60023", density: "comfortable",
+    theme: "spotify", accent: "#1ed760", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
-  if (preferencesWriteCalls !== 1 || activeTheme !== expectedPreferences.theme ||
-      savedPreferences?.theme !== "light" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent ||
+  if (preferencesWriteCalls !== 3 || activeTheme !== expectedPreferences.theme ||
+      savedPreferences?.theme !== "navy" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent ||
       savedPreferences?.density !== expectedPreferences.density || savedPreferences?.card !== expectedPreferences.card ||
       savedPreferences?.font !== expectedPreferences.font || savedPreferences?.chart !== expectedPreferences.chart) {
     throw new Error("Workspace preferences did not persist as selected: " + JSON.stringify({ preferencesWriteCalls, savedPreferences, expectedPreferences, apiRequests: apiRequests.slice(-12), pageErrors, notice: await page.locator("#notice").textContent() }));
@@ -364,6 +422,21 @@ try {
       throw new Error("NEXUS workspace navigation failed: " + view);
     }
     await page.evaluate(() => window.getSelection()?.removeAllRanges());
+    if (view === "dashboard") {
+      const dashboardCheck = await page.evaluate(() => ({
+        mapMarkets: document.querySelectorAll("#global-intelligence-root .ngi-map-point").length,
+        countryShapes: document.querySelectorAll("#global-intelligence-root .ngi-country-shape").length,
+        landmassFill: getComputedStyle(document.querySelector("#global-intelligence-root .ngi-country-shape")).fill,
+        pipelineStages: document.querySelectorAll("#global-intelligence-root .ngi-pipeline-stage").length,
+        duplicateTitleHidden: getComputedStyle(document.querySelector("#view-dashboard>.dashboard-toolbar>div:first-child").parentElement.firstElementChild).display === "none",
+        sampleControlHidden: getComputedStyle(document.querySelector("#sample-toggle")).display === "none"
+      }));
+      if (dashboardCheck.mapMarkets !== 46 || dashboardCheck.countryShapes < 170 || dashboardCheck.pipelineStages !== 4 ||
+          dashboardCheck.landmassFill === "rgb(0, 0, 0)" || !dashboardCheck.duplicateTitleHidden ||
+          !dashboardCheck.sampleControlHidden) {
+        throw new Error("Global Intelligence dashboard visual contract failed: " + JSON.stringify(dashboardCheck));
+      }
+    }
     await page.screenshot({ path: "artifacts/nexus-" + view + "-desktop.png", fullPage: true });
     if (view === "operations") {
       const workerStatus = await page.locator("#worker-status").innerText();
@@ -433,11 +506,21 @@ try {
   await page.locator('[data-view="settings"]').click();
   const fixedThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeHidden: getComputedStyle(document.querySelector(".visual-theme-setting")).display === "none",
-    customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none"
+    visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
+    themeCount: document.querySelectorAll(".visual-theme-choice").length,
+    headerThemeCount: document.querySelectorAll("#header-theme").length,
+    headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
+    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
+    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
+      const control = document.querySelector(selector);
+      return control && getComputedStyle(control.closest(".setting")).display !== "none";
+    })
   }));
-  if (fixedThemeState.theme !== "nexus" || !fixedThemeState.visualThemeHidden || !fixedThemeState.customizationHidden) {
-    throw new Error("NEXUS brand theme must remain fixed across menu positions: " + JSON.stringify(fixedThemeState));
+  if (fixedThemeState.theme !== "spotify" || fixedThemeState.visualThemeCount !== 0 ||
+      fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 1 ||
+      JSON.stringify(fixedThemeState.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
+      !fixedThemeState.customAccentControlsHidden || !fixedThemeState.remainingAppearanceControlsVisible) {
+    throw new Error("NEXUS must keep four approved reference themes in the header across menu positions: " + JSON.stringify(fixedThemeState));
   }
 
   await page.evaluate(() => {
@@ -489,14 +572,24 @@ try {
   await page.locator('[data-view="settings"]').click();
   const mobileFixedTheme = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeHidden: getComputedStyle(document.querySelector(".visual-theme-setting")).display === "none",
-    customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
+    visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
+    themeCount: document.querySelectorAll(".visual-theme-choice").length,
+    headerThemeCount: document.querySelectorAll("#header-theme").length,
+    headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
+    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
+    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
+      const control = document.querySelector(selector);
+      return control && getComputedStyle(control.closest(".setting")).display !== "none";
+    }),
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "nexus" || !mobileFixedTheme.visualThemeHidden ||
-      !mobileFixedTheme.customizationHidden || mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS fixed theme must remain consistent and compact on mobile: " + JSON.stringify(mobileFixedTheme));
+  if (mobileFixedTheme.theme !== "spotify" || mobileFixedTheme.visualThemeCount !== 0 ||
+      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 1 ||
+      JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
+      !mobileFixedTheme.customAccentControlsHidden || !mobileFixedTheme.remainingAppearanceControlsVisible ||
+      mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
+    throw new Error("NEXUS mobile release must expose the four reference themes without overflow: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
@@ -526,6 +619,31 @@ try {
       throw new Error("NEXUS " + view + " view has horizontal overflow on mobile: " + JSON.stringify(mobileView));
     }
     await page.screenshot({ path: "artifacts/nexus-" + view + "-mobile.png", fullPage: true });
+  }
+  // Verify cover-screen, Fold inner-screen, and tablet widths without horizontal overflow.
+  const responsiveWidths = [360, 673, 820, 1024];
+  const responsiveWidthResults = [];
+  for (const width of responsiveWidths) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-view="dashboard"]').click();
+    const metrics = await page.evaluate(() => {
+      const main = document.querySelector(".main");
+      const map = document.querySelector("#global-intelligence-root .ngi-map-frame");
+      const theme = document.querySelector("#header-theme");
+      return {
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        main: main?.getBoundingClientRect().width || 0,
+        map: map?.getBoundingClientRect().width || 0,
+        themeRight: theme?.getBoundingClientRect().right || 0
+      };
+    });
+    responsiveWidthResults.push({ width, ...metrics });
+    if (metrics.document > metrics.viewport + 2 || metrics.body > metrics.viewport + 2 ||
+        metrics.map > metrics.main + 2 || metrics.themeRight > metrics.viewport + 2) {
+      throw new Error("NEXUS foldable/tablet layout overflow at " + width + "px: " + JSON.stringify(responsiveWidthResults));
+    }
   }
   await page.setViewportSize({ width: 1365, height: 900 });
   await page.locator("#header-layout").selectOption("intelligence");

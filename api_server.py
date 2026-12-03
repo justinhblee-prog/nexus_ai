@@ -78,6 +78,10 @@ class OAuthCallbackLogFilter(logging.Filter):
 logging.getLogger("uvicorn.access").addFilter(OAuthCallbackLogFilter())
 
 app = FastAPI(title="NEXUS STUDIO PRO API")
+# Serve first-party workspace modules from the same origin.
+FRONTEND_ASSET_DIR = Path(__file__).resolve().parent / "frontend"
+if FRONTEND_ASSET_DIR.is_dir():
+    app.mount("/frontend", StaticFiles(directory=str(FRONTEND_ASSET_DIR)), name="frontend")
 # Browser sessions are signed server-side and stored in HttpOnly cookies.
 API_PASSWORD = os.getenv('NEXUS_API_PASSWORD', '')
 SESSION_SECRET = os.getenv('NEXUS_SESSION_SECRET', '')
@@ -287,6 +291,13 @@ class HostedTrendApprovalReviewReq(BaseModel):
         extra = "forbid"
 
 
+class HostedProductionApprovalReviewReq(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+
+    class Config:
+        extra = "forbid"
+
+
 class HostedApprovalPolicyReq(BaseModel):
     trend_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
     production_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
@@ -466,15 +477,32 @@ def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
         return False
     dimensions = {
         "countries": str(job.get("country_code") or job.get("region") or "").upper(),
-        "channels": str(job.get("channel_id") or "").lower(),
         "categories": str(job.get("category") or "").casefold(),
     }
     for key, value in dimensions.items():
         allowed = scope.get(key, [])
         if not isinstance(allowed, list):
             return False
-        if allowed and (not value or value not in [str(item).casefold() if key == "categories" else str(item).lower() if key == "channels" else str(item).upper() if key == "countries" else str(item) for item in allowed]):
+        if allowed and (not value or value not in [
+            str(item).casefold() if key == "categories" else str(item).upper()
+            for item in allowed
+        ]):
             return False
+    allowed_channels = scope.get("channels", [])
+    job_channels = job.get("channel_ids")
+    if not isinstance(allowed_channels, list) or (
+        job_channels is not None and not isinstance(job_channels, list)
+    ):
+        return False
+    if not job_channels:
+        job_channels = [job.get("channel_id") or ""]
+    normalized_channels = [str(item).lower() for item in allowed_channels]
+    normalized_job_channels = [str(item or "").lower() for item in job_channels]
+    if allowed_channels and (
+        not normalized_job_channels
+        or any(not channel or channel not in normalized_channels for channel in normalized_job_channels)
+    ):
+        return False
     allowed_platforms = scope.get("platforms", [])
     job_platforms = job.get("platform_ids", [])
     if not isinstance(allowed_platforms, list) or not isinstance(job_platforms, list):
@@ -485,9 +513,10 @@ def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
 
 
 def _hosted_user_has_delegated_authority(client, workspace_id: str, user_id: str, job: dict) -> bool:
+    """Fail closed if the delegator no longer holds workspace owner/admin authority."""
     now = datetime.now(timezone.utc).isoformat()
     rows = client.select("workspace_approval_delegations", {
-        "select": "scope,expires_at",
+        "select": "scope,expires_at,delegator_user_id",
         "workspace_id": f"eq.{workspace_id}",
         "delegate_user_id": f"eq.{user_id}",
         "revoked_at": "is.null",
@@ -495,7 +524,26 @@ def _hosted_user_has_delegated_authority(client, workspace_id: str, user_id: str
         "order": "created_at.desc",
         "limit": "100",
     }) or []
-    return any(_hosted_delegation_scope_matches(row.get("scope") or {}, job) for row in rows)
+    delegator_ids = sorted({
+        str(row.get("delegator_user_id") or "")
+        for row in rows
+        if row.get("delegator_user_id")
+    })
+    if not delegator_ids:
+        return False
+    active_admins = client.select("workspace_members", {
+        "select": "user_id,role",
+        "workspace_id": f"eq.{workspace_id}",
+        "user_id": "in.(" + ",".join(delegator_ids) + ")",
+        "role": "in.(owner,admin)",
+        "limit": "100",
+    }) or []
+    active_admin_ids = {str(row.get("user_id") or "") for row in active_admins}
+    return any(
+        str(row.get("delegator_user_id") or "") in active_admin_ids
+        and _hosted_delegation_scope_matches(row.get("scope") or {}, job)
+        for row in rows
+    )
 
 def _hosted_rest_error(exc: SupabaseRestError):
     status = exc.status_code if 400 <= exc.status_code < 500 else 502
@@ -1362,6 +1410,102 @@ def hosted_trend_approval_review(
         _hosted_rest_error(exc)
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/production-approvals")
+def hosted_production_approvals_list(workspace_id: str, request: Request, status: str = "pending"):
+    """List production-start requests and calculate current scoped reviewer eligibility."""
+    _validate_workspace_id(workspace_id)
+    if status not in ("all", "pending", "approved", "rejected"):
+        raise HTTPException(status_code=422, detail="invalid production approval status")
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        filters = {"workspace_id": f"eq.{workspace_id}", "order": "created_at.desc", "limit": "100"}
+        if status != "all":
+            filters["status"] = f"eq.{status}"
+        approvals = client.select("workspace_production_approvals", {
+            "select": "approval_id,job_id,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+            **filters,
+        }) or []
+        job_ids = [str(item["job_id"]) for item in approvals]
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,channel_id,topic,title,stage,created_by",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
+            "limit": "100",
+        }) or []
+        settings = client.select("shorts_job_studio_settings", {
+            "select": "job_id,settings", "workspace_id": f"eq.{workspace_id}",
+            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
+            "limit": "100",
+        }) or []
+        variants = client.select("shorts_job_platform_variants", {
+            "select": "job_id,platform_id,target_channel_id", "workspace_id": f"eq.{workspace_id}",
+            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
+            "limit": "500",
+        }) or []
+        settings_by_job = {str(row["job_id"]): row.get("settings") or {} for row in settings}
+        variants_by_job = {}
+        for row in variants:
+            variants_by_job.setdefault(str(row["job_id"]), []).append(row)
+        jobs_by_id = {str(row["job_id"]): row for row in jobs}
+        policy_rows = client.select("workspace_approval_policies", {
+            "select": "production_approval_mode", "workspace_id": f"eq.{workspace_id}", "limit": "1",
+        }) or []
+        mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
+        items = []
+        for approval in approvals:
+            job = jobs_by_id.get(str(approval["job_id"]))
+            if not job:
+                continue
+            context = settings_by_job.get(str(approval["job_id"]), {}).get("trend_context") or {}
+            job_scope = {
+                "channel_id": str(job.get("channel_id") or ""),
+                "channel_ids": [
+                    str(row.get("target_channel_id") or "")
+                    for row in variants_by_job.get(str(approval["job_id"]), [])
+                ],
+                "platform_ids": [str(row.get("platform_id")) for row in variants_by_job.get(str(approval["job_id"]), [])],
+                "country_code": str(context.get("region") or "").upper(),
+                "category": str(context.get("category") or ""),
+            }
+            can_review = role in ("owner", "admin")
+            if not can_review and mode == "delegated":
+                can_review = _hosted_user_has_delegated_authority(client, workspace_id, user_id, job_scope)
+            items.append({**approval, "job": job, "can_review": can_review and approval.get("status") == "pending"
+                          and str(approval.get("requested_by")) != str(user_id)})
+        return {"items": items, "count": len(items), "approval_mode": mode}
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="제작 시작 승인 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/production-approvals/{approval_id}/review")
+def hosted_production_approval_review(
+    workspace_id: str, approval_id: UUID, req: HostedProductionApprovalReviewReq, request: Request
+):
+    """Approve or reject the production-start gate; the worker is released only on approval."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        result = client.rpc("review_workspace_production_approval", {
+            "p_approval_id": str(approval_id), "p_decision": req.decision,
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="제작 시작 승인 결과를 확인할 수 없습니다.")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="제작 시작 승인 요청을 찾을 수 없습니다.")
+        if result.get("error") == "not_reviewable":
+            raise HTTPException(status_code=409, detail="이미 처리된 제작 시작 승인 요청입니다.")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/approval-events")
 def hosted_approval_events(workspace_id: str, request: Request, limit: int = 50):
     """Return immutable approval and rejection history for workspace members."""
@@ -1410,20 +1554,34 @@ def hosted_approval_policy_get(workspace_id: str, request: Request):
             "order": "created_at.desc", "limit": "100",
         }) or []
         my_delegations = client.select("workspace_approval_delegations", {
-            "select": "delegation_id",
+            "select": "delegation_id,delegator_user_id",
             "workspace_id": f"eq.{workspace_id}",
             "delegate_user_id": f"eq.{user_id}",
             "revoked_at": "is.null",
             "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
-            "limit": "1",
+            "limit": "100",
         }) or []
+        delegator_ids = sorted({str(item.get("delegator_user_id") or "") for item in my_delegations if item.get("delegator_user_id")})
+        active_delegator_ids = set()
+        if delegator_ids:
+            active_delegators = client.select("workspace_members", {
+                "select": "user_id,role",
+                "workspace_id": f"eq.{workspace_id}",
+                "user_id": "in.(" + ",".join(delegator_ids) + ")",
+                "role": "in.(owner,admin)",
+                "limit": "100",
+            }) or []
+            active_delegator_ids = {str(item.get("user_id") or "") for item in active_delegators}
+        active_delegation = any(str(item.get("delegator_user_id") or "") in active_delegator_ids for item in my_delegations)
+        policy = ({**defaults, **rows[0]} if rows else defaults)
         return {
-            "policy": ({**defaults, **rows[0]} if rows else defaults),
+            "policy": policy,
             "configured": bool(rows),
             "delegations": delegations,
             "can_manage": role in ("owner", "admin"),
-            "can_review_delegated": bool(my_delegations) and ((rows[0].get("publishing_approval_mode") if rows else defaults["publishing_approval_mode"]) == "delegated"),
-            "can_review_trend_delegated": bool(my_delegations) and ((rows[0].get("trend_approval_mode") if rows else defaults["trend_approval_mode"]) == "delegated"),
+            "can_review_delegated": active_delegation and policy["publishing_approval_mode"] == "delegated",
+            "can_review_trend_delegated": active_delegation and policy["trend_approval_mode"] == "delegated",
+            "can_review_production_delegated": active_delegation and policy["production_approval_mode"] == "delegated",
             "storage": "supabase",
         }
     except SupabaseRestError as exc:
@@ -1601,6 +1759,34 @@ def hosted_workspace_overview(workspace_id: str, request: Request):
         _hosted_rest_error(exc)
 
 
+def _hosted_refresh_display_summary(result: dict) -> None:
+    """Add request-scoped fallback feeds to display totals, preserving persisted-history totals."""
+    markets = result.get("market_summary") if isinstance(result.get("market_summary"), dict) else {}
+    summary = dict(result.get("global_summary") or {})
+    signal_count = 0
+    observed_markets = 0
+    observed_sources = set()
+    for market in markets.values():
+        if not isinstance(market, dict):
+            continue
+        try:
+            count = max(0, int(market.get("signal_count") or 0))
+        except (TypeError, ValueError):
+            count = 0
+        signal_count += count
+        if count:
+            observed_markets += 1
+        sources = market.get("sources") if isinstance(market.get("sources"), list) else []
+        observed_sources.update(str(source).strip() for source in sources if str(source).strip())
+    configured = max(0, int(summary.get("configured_market_count") or len(markets)))
+    summary.update({
+        "display_signal_count": signal_count,
+        "display_market_count": observed_markets,
+        "display_source_count": len(observed_sources),
+        "display_coverage_pct": round(observed_markets / configured * 100, 1) if configured else 0.0,
+    })
+    result["global_summary"] = summary
+
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
 def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
     """Read shared public trend signals and market aggregates after membership verification."""
@@ -1691,6 +1877,7 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         result["items"] = stored_items[:stored_budget] + fallback_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
+        _hosted_refresh_display_summary(result)
         return result
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
@@ -2102,15 +2289,8 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             trend_context_for_scope = {}
         if not isinstance(trend_context_for_scope, dict):
             raise HTTPException(status_code=422, detail="Trend context must be an object")
-        production_scope = {
-            "channel_id": str(req.channel_id),
-            "platform_ids": list(req.platform_ids or []),
-            "country_code": str((trend_context_for_scope or {}).get("region") or "").upper(),
-            "category": str((trend_context_for_scope or {}).get("category") or ""),
-        }
-        delegated = _hosted_user_has_delegated_authority(client, workspace_id, user["user_id"], production_scope)
-        if member_role not in ("owner", "admin") and production_mode == "delegated" and not delegated:
-            raise HTTPException(status_code=403, detail="유효한 범위의 제작 전결 권한이 필요합니다.")
+        # Delegation authorizes review, not request creation. Editors may submit
+        # jobs; the SQL RPC holds them before rendering until a separate reviewer acts.
         if member_role not in ("owner", "admin") and production_mode == "required" and not trend_context_for_scope:
             raise HTTPException(status_code=403, detail="수동 주제는 관리자 승인 또는 전결 권한이 필요합니다. Discovery에서 승인된 트렌드를 선택하세요.")
         if trend_context_for_scope:
@@ -2239,10 +2419,9 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 "scene_plan": [scene.strip() for scene in scene_plan if scene.strip()],
                 **({"trend_context": trend_context} if trend_context is not None else {}),
             }
-        rpc_name = (
-            "create_hosted_shorts_job_with_studio_settings"
-            if studio_settings is not None else "create_hosted_shorts_job"
-        )
+        # Always use the atomic wrapper so the production-start approval gate
+        # cannot be bypassed by omitting optional Studio settings.
+        rpc_name = "create_hosted_shorts_job_with_studio_settings"
         rpc_params = {
             "p_workspace_id": workspace_id,
             "p_idempotency_key": req.idempotency_key,
@@ -2253,8 +2432,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             "p_platform_ids": req.platform_ids,
             "p_platform_locales": req.platform_locales or {},
         }
-        if studio_settings is not None:
-            rpc_params["p_studio_settings"] = studio_settings
+        rpc_params["p_studio_settings"] = studio_settings if studio_settings is not None else {}
         job = client.rpc(rpc_name, rpc_params)
         if isinstance(job, dict) and job.get("error") == "idempotency_conflict":
             raise HTTPException(status_code= 409, detail="This request key was already used for different job content or Studio settings")
@@ -5203,3 +5381,53 @@ def delete_job(job_id: int):
         return {"ok": True, "msg": "삭제 완료"}
     finally:
         db.close()
+
+@app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
+def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
+    """Return source-attributed shared trend signals to authenticated workspace members."""
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 500:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        selected_region = str(region or "").strip().upper()
+        configured_regions = {
+            str(item[0]).strip().upper()
+            for item in getattr(trend_radar, "MARKET_REGIONS", ())
+            if item and str(item[0]).strip()
+        }
+        if selected_region and selected_region not in configured_regions:
+            raise HTTPException(status_code=422, detail="region is not a configured market")
+        from hosted_intelligence import build_intelligence_snapshot
+        # Use the same membership-checked trend reader as the workspace Trends
+        # view so the global dashboard receives the opt-in public-feed fallback
+        # when no fresh shared signals exist for a market.
+        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
+        items = trend_data.get("items") or []
+        rows = [{
+            **item,
+            "category": item.get("category") or item.get("matched_channel") or "",
+            "country_code": item.get("region"),
+            "velocity_pct": item.get("growth_pct"),
+            "observed_at": item.get("created_at"),
+        } for item in items if not selected_region or str(item.get("region") or "").strip().upper() == selected_region]
+        snapshot = build_intelligence_snapshot(rows, limit=limit)
+        snapshot["selected_region"] = selected_region or None
+        snapshot["scan"] = trend_data.get("scan") or {}
+        snapshot["fallback_scan"] = trend_data.get("fallback_scan")
+        snapshot["fallback_scanned_regions"] = trend_data.get("fallback_scanned_regions") or []
+        snapshot["fallback_regions"] = trend_data.get("fallback_regions") or []
+        snapshot["global_summary"] = trend_data.get("global_summary") or {}
+        snapshot["market_summary"] = trend_data.get("market_summary") or {}
+        snapshot["cross_market_topics"] = trend_data.get("cross_market_topics") or []
+        snapshot["category_summary"] = trend_data.get("category_summary") or []
+        snapshot["market_timeseries"] = trend_data.get("market_timeseries") or []
+        snapshot["global_timeseries"] = trend_data.get("global_timeseries") or []
+        snapshot["country_coverage"] = trend_data.get("country_coverage") or []
+        snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
+        return snapshot
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)

@@ -4,6 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "supabase/migrations/20261203030000_nexus_workspace_approval_policy.sql"
+PRODUCTION_MIGRATION = ROOT / "supabase/migrations/20261203050000_nexus_production_start_approval.sql"
 
 
 class WorkspaceApprovalPolicyTests(unittest.TestCase):
@@ -32,6 +33,10 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("private.has_workspace_approval_authority", self.sql)
         self.assertIn("d.expires_at > now()", self.sql)
         self.assertIn("d.revoked_at IS NULL", self.sql)
+        self.assertIn("delegator_membership.user_id = d.delegator_user_id", self.sql)
+        self.assertIn("delegator_membership.role IN ('owner','admin')", self.sql)
+        self.assertIn('"select": "scope,expires_at,delegator_user_id"', self.api)
+        self.assertIn('"role": "in.(owner,admin)"', self.api)
         self.assertIn("CREATE OR REPLACE FUNCTION public.revoke_workspace_approval_delegation", self.sql)
         self.assertIn("REVOKE ALL ON FUNCTION public.revoke_workspace_approval_delegation(uuid)", self.sql)
         self.assertIn("GRANT SELECT, INSERT ON public.workspace_approval_delegations TO authenticated", self.sql)
@@ -98,16 +103,16 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         authority_start = self.sql.index("CREATE OR REPLACE FUNCTION private.has_workspace_approval_authority")
         trend_review_start = self.sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_trend_approval")
         authority_end = self.sql.index("$function$;", authority_start)
-        scoped_trend_gate = self.sql.index(
-            "IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN",
-            authority_start,
-        )
-        self.assertLess(authority_start, scoped_trend_gate)
-        self.assertLess(scoped_trend_gate, authority_end)
+        scoped_trend_gates = [
+            index for index in range(authority_start, authority_end)
+            if self.sql.startswith(
+                "IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN", index
+            )
+        ]
+        self.assertGreaterEqual(len(scoped_trend_gates), 2)
+        self.assertLess(authority_start, scoped_trend_gates[0])
+        self.assertLess(scoped_trend_gates[-1], authority_end)
         self.assertLess(authority_end, trend_review_start)
-        self.assertGreaterEqual(
-            self.sql.count("IF COALESCE(p_job->>'approval_stage','') <> 'trend_selection' THEN"), 2
-        )
         self.assertIn("country/category only", self.sql)
 
     def test_saved_topic_queue_preserves_trend_category(self):
@@ -132,6 +137,54 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("categories = scope.get(\"categories\", [])", self.api)
         self.assertIn("t.can_review===true", self.ui)
         self.assertIn("검토 대기 · 범위 외", self.ui)
+
+    def test_production_start_has_an_independent_worker_blocking_approval_gate(self):
+        sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
+        self.assertIn("production_approval_pending", sql)
+        self.assertIn("CREATE TABLE IF NOT EXISTS public.workspace_production_approvals", sql)
+        self.assertIn("UNIQUE (workspace_id, job_id)", sql)
+        self.assertIn("CREATE OR REPLACE FUNCTION public.review_workspace_production_approval", sql)
+        self.assertIn("v_approval.requested_by = auth.uid()", sql)
+        self.assertIn("v_mode <> 'delegated'", sql)
+        self.assertIn("'production_start'", sql)
+        self.assertIn("THEN 'queued' ELSE 'cancelled' END", sql)
+        self.assertIn("SET stage = 'production_approval_pending'", sql)
+        self.assertIn("GRANT EXECUTE ON FUNCTION public.review_workspace_production_approval(uuid,text) TO authenticated", sql)
+        self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/production-approvals")', self.api)
+        self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/production-approvals")', self.api)
+        self.assertIn('@app.post("/api/hosted/workspaces/{workspace_id}/production-approvals/{approval_id}/review")', self.api)
+        self.assertIn("review_workspace_production_approval", self.api)
+        self.assertIn("production-approval-queue", self.ui)
+        self.assertIn("can_review_production_delegated", self.api)
+
+    def test_idempotent_retry_cannot_bypass_production_start_approval(self):
+        sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
+        create_gate = sql[sql.index("IF v_role NOT IN ('owner','admin') THEN"):sql.index("$function$;", sql.index("IF v_role NOT IN ('owner','admin') THEN"))]
+        self.assertIn("v_approval_found := FOUND", create_gate)
+        self.assertLess(create_gate.index("FOR UPDATE;"), create_gate.index("SELECT status INTO v_approval_status"))
+        self.assertIn("IF NOT v_approval_found AND v_job_stage = 'queued' THEN", create_gate)
+        self.assertIn("SET stage = 'production_approval_pending'", create_gate)
+        self.assertIn("INSERT INTO public.workspace_production_approvals", create_gate)
+        self.assertIn("ELSIF NOT v_approval_found AND v_job_stage = 'production_approval_pending' THEN", create_gate)
+        self.assertIn("production approval record is missing", create_gate)
+        self.assertNotIn("IF NOT FOUND AND NOT v_replay", create_gate)
+
+    def test_production_approval_create_and_review_use_consistent_job_first_lock_order(self):
+        sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
+        create_gate = sql[sql.index("IF v_role NOT IN ('owner','admin') THEN"):sql.index("$function$;", sql.index("IF v_role NOT IN ('owner','admin') THEN"))]
+        review = sql[sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_production_approval"):]
+        self.assertLess(create_gate.index("FOR UPDATE;"), create_gate.index("SELECT status INTO v_approval_status"))
+        self.assertLess(review.index("SELECT * INTO v_job"), review.index("SELECT * INTO v_approval"))
+        self.assertIn("AND workspace_id = v_workspace_id AND job_id = v_job_id FOR UPDATE", review)
+
+    def test_production_approval_releases_worker_only_after_approval(self):
+        sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
+        review = sql[sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_production_approval"):]
+        self.assertLess(review.index("IF v_approval.status <> 'pending'"), review.index("UPDATE public.workspace_production_approvals"))
+        self.assertIn("stage=CASE WHEN p_decision='approve' THEN 'queued' ELSE 'cancelled' END", review)
+        worker = (ROOT / "supabase/migrations/20261127093911_nexus_hosted_render_worker.sql").read_text(encoding="utf-8")
+        self.assertIn("WHERE j.stage IN ('queued', 'drafting', 'rendering', 'quality_review')", worker)
+        self.assertNotIn("'production_approval_pending'", worker)
 
 
 if __name__ == "__main__":

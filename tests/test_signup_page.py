@@ -250,13 +250,16 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("/social/platforms", workspace)
         self.assertIn("/social/connections", workspace)
         self.assertIn('data-open-account-management]', workspace)
-        self.assertIn("Editorial Dark Intelligence", workspace)
-        self.assertIn("#050811", workspace)
-        self.assertIn("#0b101d", workspace)
-        self.assertIn("레이아웃은 정보의 우선순위와 배치를 바꿉니다.", workspace)
+        self.assertIn('id="header-theme"', workspace)
+        self.assertNotIn('data-visual-theme="', workspace)
+        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", workspace)
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('data-visual-theme="' + theme + '"', workspace)
-        self.assertIn("const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", workspace)
+            self.assertIn('value="' + theme + '"', workspace)
+        self.assertIn("#050811", workspace)
+        self.assertIn("--panel:#0b101d", workspace)
+        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", workspace)
+        for control in ("card-style", "density", "font-family", "chart-style"):
+            self.assertIn('id="' + control + '"', workspace)
 
     def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
@@ -326,16 +329,16 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('showMessage(', self.html)
 
 
-    def test_workspace_settings_exposes_fixed_editorial_theme_and_navigation_layouts(self):
+    def test_workspace_settings_keeps_navigation_layouts_independent_from_four_reference_themes(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
-        self.assertIn("Editorial Dark Intelligence", workspace)
-        self.assertIn('class="visual-theme-options"', workspace)
+        self.assertIn('id="header-theme"', workspace)
+        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", workspace)
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('data-visual-theme="' + theme + '"', workspace)
+            self.assertIn('value="' + theme + '"', workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn('data-layout-choice="' + layout + '"', workspace)
-        self.assertIn("레이아웃은 정보의 우선순위와 배치를 바꿉니다.", workspace)
+        self.assertIn("현재 승인된 디자인은 유지하고 메뉴 위치와 정보 배치만 변경합니다.", workspace)
 
 
 if __name__ == "__main__":

@@ -225,6 +225,13 @@ BEGIN
       AND d.delegate_user_id = auth.uid()
       AND d.revoked_at IS NULL
       AND d.expires_at > now()
+      AND EXISTS (
+        SELECT 1
+        FROM public.workspace_members AS delegator_membership
+        WHERE delegator_membership.workspace_id = d.workspace_id
+          AND delegator_membership.user_id = d.delegator_user_id
+          AND delegator_membership.role IN ('owner','admin')
+      )
     ORDER BY d.created_at DESC
   LOOP
     v_values := ARRAY(SELECT jsonb_array_elements_text(v_scope->'countries'));

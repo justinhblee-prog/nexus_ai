@@ -239,6 +239,47 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(items[0][1], "AI Agents")
         self.assertEqual(items[0][4], 100000)
 
+    def test_rss_parser_rejects_credentialed_or_malformed_article_links(self):
+        xml = b"""<rss><channel>
+          <item><title>Safe story</title><link>https://example.test/safe</link></item>
+          <item><title>Credentialed story</title><link>https://user:pass@example.test/story</link></item>
+          <item><title>Malformed story</title><link>https://example.test:99999/story</link></item>
+        </channel></rss>"""
+        class Response:
+            content = xml
+            def raise_for_status(self):
+                return None
+        with patch.object(trend_radar.requests, "get", return_value=Response()):
+            items, error = trend_radar._parse_rss_safe(
+                "KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR"
+            )
+        self.assertIsNone(error)
+        self.assertEqual([item[1] for item in items], ["Safe story", "Credentialed story", "Malformed story"])
+        self.assertEqual(items[0][3], "https://example.test/safe")
+        self.assertIsNone(items[1][3])
+        self.assertIsNone(items[2][3])
+
+    def test_hacker_news_story_url_falls_back_when_provider_url_is_unsafe(self):
+        class Response:
+            def __init__(self, payload):
+                self.payload = payload
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return self.payload
+        def fake_get(url, **kwargs):
+            if url == trend_radar.HN_TOP_STORIES_URL:
+                return Response([123])
+            return Response({
+                "title": "Unsafe HN story",
+                "url": "https://user:pass@attacker.test/story",
+                "score": 17,
+            })
+        with patch.object(trend_radar.requests, "get", side_effect=fake_get):
+            items, error = trend_radar._fetch_hn()
+        self.assertIsNone(error)
+        self.assertEqual(items[0][3], "https://news.ycombinator.com/item?id=123")
+
     def test_source_scores_keep_native_units_and_never_create_global_viral_rank(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH
