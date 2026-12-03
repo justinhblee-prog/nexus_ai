@@ -132,6 +132,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("document.documentElement.dataset.theme='spotify'", workspace)
         self.assertIn("settings.theme='spotify'", workspace)
 
+    def test_dashboard_exposes_direct_navigation_to_approval_and_delegation_controls(self):
+        self.assertIn('data-open-operations', self.js)
+        self.assertIn('onNavigate?.("operations")', self.js)
+        self.assertIn("onNavigate:view=>go(view)", (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn(".ngi-approval-link", self.css)
+
     def test_dashboard_pipeline_receives_live_workspace_jobs_and_approvals(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn("pipeline:{overview:data.overview,jobs:data.jobs,trendApprovals:data.trendApprovals}", workspace)
