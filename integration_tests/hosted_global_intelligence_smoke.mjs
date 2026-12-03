@@ -191,6 +191,10 @@ try {
   if (!(await page.locator('label[for="studio-voice-rate"]').textContent()).includes("Voice speed")) {
     throw new Error("English UI did not translate labels with surrounding whitespace");
   }
+  if (!(await page.locator("#trend-region-filter option").first().textContent()).includes("All countries") ||
+      !(await page.locator("#studio-voice option").first().textContent()).includes("Female")) {
+    throw new Error("English UI did not translate native select options");
+  }
   if (savedLocale !== "en" || !preferenceWrites.some(item => item.locale === "en")) {
     throw new Error("English UI locale was not persisted to workspace preferences");
   }
@@ -207,6 +211,10 @@ try {
   }
   if (!(await page.locator('label[for="studio-voice-rate"]').textContent()).includes("音声速度")) {
     throw new Error("Japanese UI did not translate labels with surrounding whitespace");
+  }
+  if (!(await page.locator("#trend-region-filter option").first().textContent()).includes("すべての国") ||
+      !(await page.locator("#studio-voice option").first().textContent()).includes("女性")) {
+    throw new Error("Japanese UI did not translate native select options");
   }
   if (savedLocale !== "ja" || !preferenceWrites.some(item => item.locale === "ja")) {
     throw new Error("Japanese UI locale was not persisted to workspace preferences");
