@@ -111,6 +111,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
 
     def test_create_without_optional_studio_settings_still_uses_production_gate(self):
         client = Mock()
+        client.select.return_value = [{"production_approval_mode": "delegated"}]
         client.rpc.return_value = {
             "job_id": "job-no-studio", "idempotent_replay": False,
             "studio_settings_saved": True, "stage": "production_approval_pending",
