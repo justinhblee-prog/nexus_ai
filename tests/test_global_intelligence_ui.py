@@ -37,6 +37,11 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("OBSERVED SOURCES", self.js)
         self.assertNotIn("ACTIVE SOURCES", self.js)
 
+    def test_dashboard_displays_on_demand_scanned_market_scope(self):
+        self.assertIn("fallback_scanned_regions", self.js)
+        self.assertIn("fallback_regions", self.js)
+        self.assertIn("이번 요청에서 검사한 시장", self.js)
+
     def test_dashboard_renders_source_health_and_failed_feed_details(self):
         self.assertIn('aria-label="Public feed health"', self.js)
         self.assertIn('scan.source_summary', self.js)
