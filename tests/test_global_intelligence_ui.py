@@ -45,6 +45,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('.ngi-health-failures', self.css)
         self.assertIn('.ngi-health-metrics', self.css)
 
+    def test_dashboard_prefers_on_demand_fallback_scan_health_when_present(self):
+        self.assertIn("const scanCandidate = data.fallback_scan || data.scan;", self.js)
+        self.assertIn("const scan = scanCandidate && typeof scanCandidate === \"object\" ? scanCandidate : {};", self.js)
+
     def test_dashboard_labels_signals_as_collected_not_streaming(self):
         self.assertIn("수집된 트렌드 신호", self.js)
         self.assertNotIn("실시간 트렌드 신호", self.js)
