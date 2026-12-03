@@ -100,6 +100,18 @@ BEGIN
   IF jsonb_array_length(p_document->'tracks') > 12 THEN
     RAISE EXCEPTION 'Studio project has too many tracks' USING ERRCODE = '22023';
   END IF;
+  IF p_document ? 'render_language'
+     AND COALESCE(p_document->>'render_language', '') NOT IN ('ko','en','ja') THEN
+    RAISE EXCEPTION 'Studio project render language is invalid' USING ERRCODE = '22023';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_document->'tracks') AS t(track_doc)
+    WHERE t.track_doc->>'kind' = 'audio'
+      AND t.track_doc ? 'language'
+      AND COALESCE(t.track_doc->>'language', '') NOT IN ('ko','en','ja')
+  ) THEN
+    RAISE EXCEPTION 'Studio audio track language is invalid' USING ERRCODE = '22023';
+  END IF;
   IF COALESCE(p_document->'profile'->>'width', '') !~ '^[0-9]{1,5}$'
      OR COALESCE(p_document->'profile'->>'height', '') !~ '^[0-9]{1,5}$'
      OR COALESCE(p_document->'profile'->>'fps_num', '') !~ '^[0-9]{1,3}$'
