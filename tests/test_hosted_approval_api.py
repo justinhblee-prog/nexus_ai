@@ -63,7 +63,7 @@ class HostedApprovalApiTests(unittest.TestCase):
         client.insert.return_value = [{"approval_id": str(APPROVAL_ID), "status": "pending"}]
         body = self.api.HostedTrendApprovalReq(
             topic="AI agents", region="kr", category="Technology",
-            source_name="Google News KR", source_url="https://example.test/trend",
+            source_name="Google News KR", source_url="HTTPS://Example.test/trend",
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
             self.api, "_require_workspace_member", return_value="editor"
@@ -74,6 +74,7 @@ class HostedApprovalApiTests(unittest.TestCase):
         self.assertEqual(payload["status"], "pending")
         self.assertEqual(payload["region"], "KR")
         self.assertEqual(payload["category"], "Technology")
+        self.assertEqual(payload["source_url"], "HTTPS://Example.test/trend")
         self.assertEqual(len(payload["trend_key"]), 64)
 
     def test_trend_request_rejects_unsafe_https_source_urls_before_database_access(self):
