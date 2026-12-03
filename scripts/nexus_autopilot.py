@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Resumable, dependency-aware NEXUS job runner.
 
-The runner executes only commands declared in the backlog. Code-editing jobs are
-opt-in and require the local Codex CLI; they are never silently simulated.
+Validation commands are manifest-allowlisted. Code-editing jobs are opt-in and
+use the repository-approved local Ollama/Qwen tool loop only.
 """
 from __future__ import annotations
 
