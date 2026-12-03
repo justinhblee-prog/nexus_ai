@@ -24,7 +24,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("function go(name)", self.html)
 
     def test_layout_presets_share_the_nexus_theme_and_only_move_navigation(self):
-        self.assertIn("레이아웃은 메뉴 위치를 바꾸고 선택한 테마는 유지합니다.", self.html)
+        self.assertIn("현재 승인된 디자인은 유지하고 메뉴 위치와 정보 배치만 변경합니다.", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
         self.assertIn(':root[data-layout="global"] .app{grid-template-columns:76px', self.html)
         self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.html)
