@@ -83,7 +83,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Workspace job not found' USING ERRCODE = 'P0002';
   END IF;
-  IF v_stage NOT IN ('queued','drafting') THEN
+  IF v_stage <> 'queued' THEN
     RAISE EXCEPTION 'Studio project is locked after approval or render handoff' USING ERRCODE = '55000';
   END IF;
   SELECT revision INTO v_current FROM public.shorts_job_studio_projects
