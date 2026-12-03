@@ -39,7 +39,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_country_filter_includes_unobserved_markets_and_retry_keeps_pipeline(self):
         self.assertIn('...coverage.map(country => country.region)', self.js)
-        self.assertIn('onSelect, pipeline }));', self.js)
+        self.assertIn('onSelect, onNavigate, pipeline }));', self.js)
         self.assertIn('const market = (data.country_coverage || []).find', self.js)
 
     def test_filter_feedback_reports_zero_matches_and_can_reset(self):
