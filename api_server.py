@@ -1442,9 +1442,13 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
     if not topic:
         raise HTTPException(status_code=422, detail="topic is required")
     if source_url:
-        parsed = urlparse(source_url)
-        if parsed.scheme != "https" or not parsed.netloc:
-            raise HTTPException(status_code=422, detail="source_url must be an HTTPS URL")
+        # Use the same strict URL normalizer as the public-trend read model.
+        # urlparse alone accepts credential-bearing URLs and malformed hosts.
+        from hosted_intelligence import normalize_source_url
+        normalized_source_url = normalize_source_url(source_url, 2048)
+        if not normalized_source_url or not normalized_source_url.startswith("https://"):
+            raise HTTPException(status_code=422, detail="source_url must be a safe HTTPS URL")
+        source_url = normalized_source_url
     trend_key = hashlib.sha256("\x1f".join((
         topic.casefold(), region, category.casefold(), source_name.casefold(), source_url
     )).encode("utf-8")).hexdigest()
