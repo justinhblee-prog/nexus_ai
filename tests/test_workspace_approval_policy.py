@@ -4,6 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "supabase/migrations/20261203030000_nexus_workspace_approval_policy.sql"
+PRODUCTION_MIGRATION = ROOT / "supabase/migrations/20261203050000_nexus_production_start_approval.sql"
 
 
 class WorkspaceApprovalPolicyTests(unittest.TestCase):
@@ -136,6 +137,32 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("categories = scope.get(\"categories\", [])", self.api)
         self.assertIn("t.can_review===true", self.ui)
         self.assertIn("검토 대기 · 범위 외", self.ui)
+
+    def test_production_start_has_an_independent_worker_blocking_approval_gate(self):
+        sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
+        self.assertIn("production_approval_pending", sql)
+        self.assertIn("CREATE TABLE IF NOT EXISTS public.workspace_production_approvals", sql)
+        self.assertIn("UNIQUE (workspace_id, job_id)", sql)
+        self.assertIn("CREATE OR REPLACE FUNCTION public.review_workspace_production_approval", sql)
+        self.assertIn("v_approval.requested_by = auth.uid()", sql)
+        self.assertIn("v_mode <> 'delegated'", sql)
+        self.assertIn("'production_start'", sql)
+        self.assertIn("THEN 'queued' ELSE 'cancelled' END", sql)
+        self.assertIn("SET stage = 'production_approval_pending'", sql)
+        self.assertIn("GRANT EXECUTE ON FUNCTION public.review_workspace_production_approval(uuid,text) TO authenticated", sql)
+        self.assertIn("production_approval_pending", self.api)
+        self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/production-approvals")', self.api)
+        self.assertIn('@app.post("/api/hosted/workspaces/{workspace_id}/production-approvals/{approval_id}/review")', self.api)
+        self.assertIn("review_workspace_production_approval", self.api)
+
+    def test_production_approval_releases_worker_only_after_approval(self):
+        sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
+        review = sql[sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_production_approval"):]
+        self.assertLess(review.index("IF v_approval.status <> 'pending'"), review.index("UPDATE public.workspace_production_approvals"))
+        self.assertIn("stage=CASE WHEN p_decision='approve' THEN 'queued' ELSE 'cancelled' END", review)
+        worker = (ROOT / "supabase/migrations/20261127093911_nexus_hosted_render_worker.sql").read_text(encoding="utf-8")
+        self.assertIn("WHERE j.stage IN ('queued', 'drafting', 'rendering', 'quality_review')", worker)
+        self.assertNotIn("'production_approval_pending'", worker)
 
 
 if __name__ == "__main__":
