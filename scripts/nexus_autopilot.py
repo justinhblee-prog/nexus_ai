@@ -229,6 +229,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
     deadline = time.monotonic() + timeout
     transcript: list[str] = []
     verified_check = False
+    changes_since_check = False
     for _ in range(24):
         if time.monotonic() >= deadline:
             return 124, "local Ollama agent exceeded its time budget"
@@ -249,8 +250,8 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
         if not tool_calls:
             final = message.get("content", "")
             transcript.append(final)
-            if not final or not verified_check:
-                return 1, "Agent did not provide a passing validation result.\\n" + "\\n".join(transcript)[-16000:]
+            if not final or not verified_check or changes_since_check:
+                return 1, "Agent must run a passing check after its last file edit before the job can complete.\\n" + "\\n".join(transcript)[-16000:]
             return 0, "\\n".join(transcript)[-16000:]
         for call in tool_calls:
             fn = call.get("function", {})
@@ -259,8 +260,11 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             if not isinstance(args, dict):
                 args = {}
             output = _ollama_tool_call(name, args, cwd)
+            if name == "write_file" and output.startswith("OK: wrote "):
+                changes_since_check = True
             if name == "run_check" and output.startswith("EXIT 0"):
                 verified_check = True
+                changes_since_check = False
             transcript.append(f"{name}: {output[:2000]}")
             messages.append({"role": "tool", "name": name, "content": output})
     return 1, "local Ollama agent reached the 24-turn tool-call limit\\n" + "\\n".join(transcript)[-12000:]
