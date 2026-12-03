@@ -60,3 +60,9 @@
 .ngi-category-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#3978ed,#51c9bd);box-shadow:0 0 12px #3978ed55}
 .ngi-overlap small{font-size:9px;color:var(--muted,#91a0b8);letter-spacing:.04em}
 @media(max-width:560px){.ngi-category-grid{grid-template-columns:1fr}}
+
+.ngi-filter-summary{font-size:10px;color:var(--muted,#91a0b8);font-variant-numeric:tabular-nums}
+.ngi-filter-reset{border:1px solid var(--line,#263c5d);border-radius:8px;background:transparent;color:var(--accent,#5b91ff);padding:7px 10px;font-size:10px;font-weight:700;cursor:pointer}
+.ngi-filter-reset[hidden],.ngi-filter-empty[hidden]{display:none}
+.ngi-filter-reset:focus-visible{outline:2px solid var(--accent,#5b91ff);outline-offset:3px}
+.ngi-filter-empty{grid-column:1/-1;padding:22px;border:1px dashed var(--line,#263c5d);border-radius:12px;color:var(--muted,#91a0b8);font-size:12px;text-align:center}
