@@ -73,19 +73,35 @@
         ${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence"><div class="ngi-section-head"><div><span class="ngi-kicker">CONTENT LANDSCAPE</span><h3>카테고리별 신호 분포</h3></div><span>상위 ${number(Math.min(8, categories.length))}개 카테고리</span></div><div class="ngi-category-grid">${categoryRows}</div></section>` : ""}
         ${overlapCards ? `<section class="ngi-section" aria-label="Cross market topics"><div class="ngi-section-head"><div><span class="ngi-kicker">CROSS-MARKET SIGNALS</span><h3>여러 국가에서 동시에 포착된 주제</h3></div></div><div class="ngi-overlap-grid">${overlapCards}</div></section>` : ""}
         <div class="ngi-section-head ngi-trend-heading"><div><span class="ngi-kicker">SOURCE-BACKED DISCOVERY</span><h3>실시간 트렌드 신호</h3></div><span>${number(total)} signals</span></div>
-        <div class="ngi-toolbar"><label>국가 <select data-filter="country"><option value="">전체 국가</option>${[...new Set(trends.map(t=>t.country_code).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><label>카테고리 <select data-filter="category"><option value="">전체 카테고리</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><span>${number(visibleTrendCount)}개 표시 / 전체 ${number(total)}개 · 출처 기반 데이터</span></div>
-        <div class="ngi-grid">${cards || '<div class="ngi-empty">표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.</div>'}</div>
+        <div class="ngi-toolbar"><label>국가 <select data-filter="country"><option value="">전체 국가</option>${[...new Set(trends.map(t=>t.country_code).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><label>카테고리 <select data-filter="category"><option value="">전체 카테고리</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>필터 초기화</button></div>
+        <div class="ngi-grid">${cards || '<div class="ngi-empty">표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.</div>'}<div class="ngi-filter-empty" role="status" hidden>조건에 맞는 트렌드가 없습니다. 필터를 변경하거나 초기화하세요.</div></div>
         <footer class="ngi-foot">국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다.</footer>
       </section>`;
+    const countryFilter = root.querySelector('[data-filter="country"]');
+    const categoryFilter = root.querySelector('[data-filter="category"]');
+    const filterSummary = root.querySelector(".ngi-filter-summary");
+    const resetFilters = root.querySelector("[data-reset]");
+    const filterEmpty = root.querySelector(".ngi-filter-empty");
     const applyFilters = () => {
-      const country = root.querySelector('[data-filter="country"]').value;
-      const category = root.querySelector('[data-filter="category"]').value;
+      const country = countryFilter.value;
+      const category = categoryFilter.value;
+      let visible = 0;
       root.querySelectorAll(".ngi-trend").forEach((card) => {
         const item = trends[Number(card.dataset.index)];
         card.hidden = Boolean((country && item.country_code !== country) || (category && item.category !== category));
+        if (!card.hidden) visible += 1;
       });
+      filterSummary.textContent = `${number(visible)}개 표시 / 조회된 ${number(trends.length)}개 · 전체 관측 ${number(total)}개`;
+      resetFilters.hidden = !country && !category;
+      filterEmpty.hidden = trends.length === 0 || visible > 0;
     };
     root.querySelectorAll("[data-filter]").forEach((el) => el.addEventListener("change", applyFilters));
+    resetFilters.addEventListener("click", () => {
+      countryFilter.value = "";
+      categoryFilter.value = "";
+      applyFilters();
+    });
+    applyFilters();
     root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => onSelect?.(trends[Number(el.dataset.select)])));
   }
 
