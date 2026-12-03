@@ -119,7 +119,7 @@ try {
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
   if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
-  await page.locator('[data-visual-theme="apple"]').click();
+  await page.locator("#accent-preset").selectOption("apple");
   await page.locator("#save-settings").click();
   await page.waitForFunction(() => document.querySelector("#save-settings")?.disabled === false);
   if (preferencesSaveBody?.theme !== "charcoal" || preferencesSaveBody?.accent !== "#0066cc") throw new Error("Selected Apple theme was not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
