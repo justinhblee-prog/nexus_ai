@@ -1,2 +1,3 @@
 # Optional local-only ASR extra. Install a PyTorch build matching the machine's CUDA/CPU first.
 whisperx>=3.3,<4
+python-multipart>=0.0.9
