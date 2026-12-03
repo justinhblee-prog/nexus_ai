@@ -286,7 +286,25 @@ def execute_task(task: dict[str, Any], cwd: Path, enable_agent: bool,
         if not enable_agent:
             return 125, "blocked: code-editing agent requires --enable-agent"
         return run_agent(task, cwd, timeout)
-    return run_command(task.get("command", []), cwd, timeout)
+    code, output = run_command(task.get("command", []), cwd, timeout)
+    if code != 0 and enable_agent:
+        repair_task = {
+            "kind": "agent",
+            "prompt": (
+                "A declared NEXUS validation job failed. Diagnose the root cause, "
+                "make the smallest safe correction, and run a passing predefined check "
+                "after the final edit. Do not weaken tests or repository guardrails.\\n"
+                f"Failed job: {task.get('id')} / {task.get('title', '')}\\n"
+                f"Command: {task.get('command', [])}\\n"
+                f"Exit code: {code}\\nOutput:\\n{output[-10000:]}"
+            ),
+        }
+        repair_code, repair_output = run_agent(repair_task, cwd, timeout)
+        if repair_code != 0:
+            return repair_code, output + "\\n[repair attempt]\\n" + repair_output
+        retry_code, retry_output = run_command(task.get("command", []), cwd, timeout)
+        return retry_code, output + "\\n[repair applied]\\n" + repair_output + "\\n[retest]\\n" + retry_output
+    return code, output
 
 
 def run(backlog: dict[str, Any], state: dict[str, Any], *,
