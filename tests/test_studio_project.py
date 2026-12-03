@@ -84,6 +84,34 @@ class StudioProjectContractTests(unittest.TestCase):
                 "source_at_ms": 1000, "new_clip_id": "clip-2",
             })
 
+    def test_rejects_excessive_project_duration(self):
+        project = sample_project()
+        project["duration_ms"] = 600001
+        with self.assertRaisesRegex(ProjectValidationError, "project_duration_exceeds_limit"):
+            validate_project_document(project)
+
+    def test_rejects_too_many_media_clips(self):
+        project = sample_project()
+        project["tracks"][0]["clips"] = [
+            {
+                "id": f"clip-{index}", "asset_id": "workspace-asset-1",
+                "source_in_ms": 0, "source_out_ms": 1000,
+                "timeline_start_ms": 0, "rate": 1.0,
+            }
+            for index in range(129)
+        ]
+        with self.assertRaisesRegex(ProjectValidationError, "too_many_media_clips"):
+            validate_project_document(project)
+
+    def test_rejects_too_many_caption_cues(self):
+        project = sample_project()
+        project["tracks"][1]["cues"] = [
+            {"id": f"cue-{index}", "start_ms": 0, "end_ms": 1, "text": "cue"}
+            for index in range(3001)
+        ]
+        with self.assertRaisesRegex(ProjectValidationError, "too_many_caption_cues"):
+            validate_project_document(project)
+
     def test_delete_command(self):
         updated = apply_timeline_command(sample_project(), {
             "type": "delete", "track_id": "video-1", "clip_id": "clip-1",
