@@ -127,7 +127,10 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                 clip = _cover(clip, width, height).with_start(start)
                 video_layers.append(clip)
 
-        if not audio_layers and voice_audio_path and os.path.isfile(voice_audio_path):
+        has_explicit_audio_track = any(
+            track.get("kind") == "audio" and track.get("clips") for track in tracks
+        )
+        if not has_explicit_audio_track and voice_audio_path and os.path.isfile(voice_audio_path):
             voice = AudioFileClip(voice_audio_path)
             opened.append(voice)
             end_ms = max(end_ms, round(voice.duration * 1000))
