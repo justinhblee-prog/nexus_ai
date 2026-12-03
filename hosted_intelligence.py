@@ -51,7 +51,7 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     topic = _text(row.get("topic") or row.get("title"))
     if not topic:
         return None
-    source_url = normalize_source_url(_text(row.get("source_url") or row.get("url"), 2048))
+    source_url = normalize_source_url(row.get("source_url") or row.get("url"), 2048)
     velocity = row.get("velocity_pct")
     try:
         velocity = float(velocity) if velocity is not None else None
