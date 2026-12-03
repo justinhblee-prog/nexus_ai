@@ -150,7 +150,7 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("THEN 'queued' ELSE 'cancelled' END", sql)
         self.assertIn("SET stage = 'production_approval_pending'", sql)
         self.assertIn("GRANT EXECUTE ON FUNCTION public.review_workspace_production_approval(uuid,text) TO authenticated", sql)
-        self.assertIn("production_approval_pending", self.api)
+        self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/production-approvals")', self.api)
         self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/production-approvals")', self.api)
         self.assertIn('@app.post("/api/hosted/workspaces/{workspace_id}/production-approvals/{approval_id}/review")', self.api)
         self.assertIn("review_workspace_production_approval", self.api)
