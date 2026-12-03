@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import contextlib
+import contextlib
 import datetime as dt
 import json
 import os
@@ -411,6 +412,41 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
     return 1 if failed else 0
 
 
+@contextlib.contextmanager
+def queue_lock(state_path: Path):
+    """A small cross-platform exclusive lock with stale-process recovery."""
+    lock_path = state_path.with_suffix(state_path.suffix + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = None
+    for _ in range(2):
+        try:
+            descriptor = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            os.write(descriptor, str(os.getpid()).encode("ascii"))
+            break
+        except FileExistsError:
+            try:
+                owner_pid = int(lock_path.read_text(encoding="ascii").strip())
+                os.kill(owner_pid, 0)
+                raise RuntimeError("another NEXUS autopilot process holds the queue lock")
+            except ProcessLookupError:
+                lock_path.unlink(missing_ok=True)
+            except PermissionError:
+                raise RuntimeError("queue lock belongs to another process")
+            except (ValueError, OSError):
+                raise RuntimeError("queue lock exists but its owner cannot be verified")
+    if descriptor is None:
+        raise RuntimeError("could not acquire the NEXUS autopilot queue lock")
+    try:
+        yield
+    finally:
+        os.close(descriptor)
+        try:
+            if int(lock_path.read_text(encoding="ascii").strip()) == os.getpid():
+                lock_path.unlink(missing_ok=True)
+        except (OSError, ValueError):
+            pass
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="NEXUS resumable continuous job runner")
     parser.add_argument("--backlog", type=Path, default=BACKLOG)
@@ -443,9 +479,14 @@ def main() -> int:
             ready = dependencies_done(task, states)
             print(f"{'READY' if ready and status == 'pending' else status.upper():8} {task['id']} [{task['kind']}]")
         return 0
-    return run(backlog, state, enable_agent=args.enable_agent,
-               max_jobs=args.max_jobs, workers=args.workers,
-               timeout=args.timeout, state_path=args.state)
+    try:
+        with queue_lock(args.state):
+            return run(backlog, state, enable_agent=args.enable_agent,
+                       max_jobs=args.max_jobs, workers=args.workers,
+                       timeout=args.timeout, state_path=args.state)
+    except RuntimeError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
