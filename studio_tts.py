@@ -69,7 +69,13 @@ def _flatten_samples(value: Any) -> list[float]:
     if isinstance(value, (list, tuple)):
         result: list[float] = []
         for item in value:
-            result.extend(_flatten_samples(item))
+            if isinstance(item, (list, tuple)) or hasattr(item, "tolist"):
+                result.extend(_flatten_samples(item))
+            else:
+                try:
+                    result.append(float(item))
+                except (TypeError, ValueError) as exc:
+                    raise StudioTTSError("qwen_tts_invalid_audio_samples") from exc
         return result
     try:
         return [float(value)]
