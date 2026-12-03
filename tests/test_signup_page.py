@@ -332,7 +332,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("settings.theme='spotify'", workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn('data-layout-choice="' + layout + '"', workspace)
-        self.assertIn("레이아웃은 메뉴 위치를 바꾸고 선택한 테마는 유지합니다.", workspace)
+        self.assertIn("현재 승인된 디자인은 유지하고 메뉴 위치와 정보 배치만 변경합니다.", workspace)
 
 
 if __name__ == "__main__":
