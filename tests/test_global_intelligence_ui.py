@@ -91,6 +91,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(control, workspace)
         self.assertIn(".studio-editor>aside", self.css)
         self.assertIn(".studio-stage-phone", self.css)
+        self.assertIn("콘텐츠 편집 작업 공간", workspace)
+        self.assertIn("EDITING WORKSPACE", workspace)
 
     def test_operations_layout_places_navigation_on_the_right(self):
         self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.css)
