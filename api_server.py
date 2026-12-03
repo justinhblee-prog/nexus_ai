@@ -5349,6 +5349,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         items = trend_data.get("items") or []
         rows = [{
             **item,
+            "category": item.get("category") or item.get("matched_channel") or "",
             "country_code": item.get("region"),
             "velocity_pct": item.get("growth_pct"),
             "observed_at": item.get("created_at") or (trend_data.get("scan") or {}).get("completed_at"),
