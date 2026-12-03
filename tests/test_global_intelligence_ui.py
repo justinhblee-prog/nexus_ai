@@ -98,6 +98,28 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.css)
         self.assertIn(':root[data-layout="operations"] .sidebar{grid-column:2;grid-row:1', self.css)
 
+
+    def test_dashboard_uses_one_intelligence_surface_without_legacy_duplicates(self):
+        for selector in (
+            "#view-dashboard > .nexus-global-banner",
+            "#view-dashboard > .market-hero",
+            "#view-dashboard > .global-analysis-grid",
+            "#view-dashboard > #metrics",
+            "#view-dashboard > #dashboard-main",
+        ):
+            self.assertIn(selector, self.css)
+        self.assertIn("display: none !important", self.css)
+        self.assertIn("#global-intelligence-root .ngi-shell", self.css)
+
+    def test_dashboard_mobile_and_fold_widths_prevent_intrinsic_overflow(self):
+        self.assertIn("@media (max-width: 980px)", self.css)
+        self.assertIn("@media (max-width: 760px)", self.css)
+        self.assertIn("@media (max-width: 420px)", self.css)
+        self.assertIn("grid-template-columns: minmax(0, 1fr) !important", self.css)
+        self.assertIn(".ngi-world-map", self.css)
+        self.assertIn("max-width: 100%", self.css)
+        self.assertIn("overflow-wrap: anywhere", self.css)
+
     def test_dashboard_pipeline_receives_live_workspace_jobs_and_approvals(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn("pipeline:{overview:data.overview,jobs:data.jobs,trendApprovals:data.trendApprovals}", workspace)
