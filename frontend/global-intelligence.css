@@ -642,3 +642,34 @@
 #global-intelligence-root .ngi-section[aria-label="Public feed health"]{
   grid-column:1/-1;
 }
+
+
+/* Full Natural Earth country boundaries for the global market intelligence map. */
+.ngi-map-frame{position:relative;min-width:0;overflow:hidden;border:1px solid var(--line,#263c5d);border-radius:13px;background:radial-gradient(ellipse at 50% 48%,#102b43 0%,#071525 72%);padding:8px}
+.ngi-world-map{display:block;width:100%;height:auto;min-height:0;max-height:620px;aspect-ratio:2/1}
+.ngi-graticule path{fill:none;stroke:#91b8dc;stroke-opacity:.13;stroke-width:1;stroke-dasharray:3 7}
+.ngi-country-shape{fill:#1b3854;stroke:#6d91b2;stroke-opacity:.58;stroke-width:1;stroke-linejoin:round;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .16s ease,stroke .16s ease,filter .16s ease}
+.ngi-country-shape.is-observed{fill:#176056;stroke:#5eead4;stroke-opacity:.8}
+.ngi-country-shape.is-scanned_no_signals{fill:#284965;stroke:#85a9ca;stroke-opacity:.68}
+.ngi-country-shape.is-source_failed{fill:#693746;stroke:#fda4af;stroke-opacity:.85}
+.ngi-country-shape.is-not_observed{fill:#1a3048;stroke:#6684a3;stroke-opacity:.42}
+.ngi-country-shape:hover,.ngi-country-shape:focus-visible{fill:#28618a;stroke:#b9e7ff;stroke-opacity:1;stroke-width:1.8;outline:none}
+.ngi-country-shape.is-selected{fill:#7052ad;stroke:#e0d2ff;stroke-opacity:1;stroke-width:2;filter:drop-shadow(0 0 4px #a78bfa88)}
+.ngi-map-label{fill:#9bb8d6;opacity:.55;font-size:13px;font-weight:800;letter-spacing:3px;pointer-events:none}
+.ngi-map-point{cursor:pointer;outline:none}
+.ngi-map-pulse{fill:#38bdf8;fill-opacity:.12;stroke:#67e8f9;stroke-opacity:.42;stroke-width:1}
+.ngi-map-dot{fill:#67e8f9;stroke:#e0f2fe;stroke-width:1.2;filter:drop-shadow(0 0 7px #38bdf8)}
+.ngi-map-point text{fill:#d9efff;font-size:12px;font-weight:900;paint-order:stroke;stroke:#071326;stroke-width:3px;stroke-linejoin:round}
+.ngi-map-point.is-selected .ngi-map-pulse{fill:#a78bfa;fill-opacity:.35;stroke:#c4b5fd;stroke-width:2}
+.ngi-map-point.is-selected .ngi-map-dot{fill:#c4b5fd;stroke:#fff;filter:drop-shadow(0 0 10px #a78bfa)}
+.ngi-map-point:focus-visible .ngi-map-pulse{stroke:#fff;stroke-width:3}
+.ngi-map-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 4px 3px;color:var(--muted,#91a0b8);font-size:10px}
+.ngi-map-legend span{display:inline-flex;align-items:center;gap:6px}
+.ngi-map-legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#1b3854;border:1px solid #6d91b2}
+.ngi-map-legend .is-observed:before{background:#176056;border-color:#5eead4}
+.ngi-map-legend .is-scanned:before{background:#284965;border-color:#85a9ca}
+.ngi-map-legend .is-failed:before{background:#693746;border-color:#fda4af}
+.ngi-map-legend .is-idle:before{background:#1a3048;border-color:#6684a3}
+.ngi-map-point,.ngi-country-shape{touch-action:manipulation}
+@media(max-width:760px){.ngi-map-frame{padding:3px}.ngi-world-map{min-height:0}.ngi-map-legend{gap:8px 12px;font-size:9px}.ngi-map-label{font-size:10px;letter-spacing:2px}}
+@media(prefers-reduced-motion:reduce){.ngi-country-shape{transition:none}}
