@@ -77,9 +77,9 @@ class AutopilotContractTests(unittest.TestCase):
     def test_failed_validation_invokes_local_repair_then_retests(self):
         task = {"id": "broken-check", "title": "Broken check", "kind": "command",
                 "command": ["python", "-m", "compileall"]}
-        with patch.object(autopilot, "run_command", side_effect=[(1, "syntax error"), (0, "passed")]) as command, \\
-             patch.object(autopilot, "run_agent", return_value=(0, "fixed source")) as agent:
-            code, output = autopilot.execute_task(task, Path.cwd(), True, 60)
+        with patch.object(autopilot, "run_command", side_effect=[(1, "syntax error"), (0, "passed")]) as command:
+            with patch.object(autopilot, "run_agent", return_value=(0, "fixed source")) as agent:
+                code, output = autopilot.execute_task(task, Path.cwd(), True, 60)
         self.assertEqual(code, 0)
         self.assertIn("[retest]", output)
         self.assertEqual(command.call_count, 2)
