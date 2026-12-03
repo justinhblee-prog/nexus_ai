@@ -1,0 +1,95 @@
+import unittest
+
+from studio_project import (
+    ProjectValidationError,
+    apply_timeline_command,
+    validate_project_document,
+)
+
+
+def sample_project():
+    return {
+        "schema_version": 1,
+        "project_id": "project-1",
+        "revision": 1,
+        "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
+        "duration_ms": 12000,
+        "tracks": [
+            {
+                "id": "video-1", "kind": "video", "order": 0,
+                "clips": [{
+                    "id": "clip-1", "asset_id": "workspace-asset-1",
+                    "source_in_ms": 1000, "source_out_ms": 6000,
+                    "timeline_start_ms": 0, "rate": 1.0,
+                }],
+            },
+            {
+                "id": "caption-ko", "kind": "caption", "language": "ko",
+                "order": 1,
+                "cues": [{"id": "cue-1", "start_ms": 100, "end_ms": 900, "text": "안녕하세요"}],
+            },
+        ],
+        "language_variants": ["ko", "en", "ja"],
+    }
+
+
+class StudioProjectContractTests(unittest.TestCase):
+    def test_valid_project_is_returned_as_detached_copy(self):
+        original = sample_project()
+        normalized = validate_project_document(original)
+        normalized["tracks"][0]["clips"][0]["timeline_start_ms"] = 250
+        self.assertEqual(original["tracks"][0]["clips"][0]["timeline_start_ms"], 0)
+
+    def test_rejects_non_integer_time(self):
+        project = sample_project()
+        project["tracks"][0]["clips"][0]["source_in_ms"] = 1.5
+        with self.assertRaisesRegex(ProjectValidationError, "source_in_ms_must_be_integer"):
+            validate_project_document(project)
+
+    def test_rejects_duplicate_element_ids(self):
+        project = sample_project()
+        project["tracks"][1]["cues"][0]["id"] = "clip-1"
+        with self.assertRaisesRegex(ProjectValidationError, "duplicate_project_element_id"):
+            validate_project_document(project)
+
+    def test_rejects_clip_outside_project_duration(self):
+        project = sample_project()
+        project["tracks"][0]["clips"][0]["timeline_start_ms"] = 9000
+        with self.assertRaisesRegex(ProjectValidationError, "clip_exceeds_project_duration"):
+            validate_project_document(project)
+
+    def test_move_command_does_not_mutate_input(self):
+        original = sample_project()
+        updated = apply_timeline_command(original, {
+            "type": "move", "track_id": "video-1", "clip_id": "clip-1",
+            "timeline_start_ms": 500,
+        })
+        self.assertEqual(updated["tracks"][0]["clips"][0]["timeline_start_ms"], 500)
+        self.assertEqual(original["tracks"][0]["clips"][0]["timeline_start_ms"], 0)
+
+    def test_split_preserves_source_and_timeline_continuity(self):
+        updated = apply_timeline_command(sample_project(), {
+            "type": "split", "track_id": "video-1", "clip_id": "clip-1",
+            "source_at_ms": 3000, "new_clip_id": "clip-2",
+        })
+        left, right = updated["tracks"][0]["clips"]
+        self.assertEqual((left["source_in_ms"], left["source_out_ms"]), (1000, 3000))
+        self.assertEqual((right["source_in_ms"], right["source_out_ms"]), (3000, 6000))
+        self.assertEqual(right["timeline_start_ms"], 2000)
+
+    def test_rejects_split_outside_clip(self):
+        with self.assertRaisesRegex(ProjectValidationError, "split_point_outside_clip"):
+            apply_timeline_command(sample_project(), {
+                "type": "split", "track_id": "video-1", "clip_id": "clip-1",
+                "source_at_ms": 1000, "new_clip_id": "clip-2",
+            })
+
+    def test_delete_command(self):
+        updated = apply_timeline_command(sample_project(), {
+            "type": "delete", "track_id": "video-1", "clip_id": "clip-1",
+        })
+        self.assertEqual(updated["tracks"][0]["clips"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
