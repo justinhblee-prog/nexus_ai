@@ -1,7 +1,6 @@
 """Optional local WhisperX transcription adapter; never imported by hosted serverless routes."""
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
