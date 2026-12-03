@@ -141,5 +141,38 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         client.rpc.assert_not_called()
 
 
+    def test_save_maps_render_lock_to_http_409(self):
+        client = Mock()
+        client.rpc.side_effect = SupabaseRestError(
+            400, "Studio project is locked after approval or render handoff"
+        )
+        req = self.api.HostedStudioProjectSaveReq(expected_revision=1, project=self.project())
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_studio_project_save(WORKSPACE_ID, JOB_ID, req, self.request())
+        self.assertEqual(raised.exception.status_code, 409)
+
+    def test_timeline_command_maps_render_lock_to_http_409(self):
+        current = self.project()
+        current["tracks"][0]["clips"] = [{
+            "id": "clip-1", "asset_id": "44444444-4444-4444-8444-444444444444",
+            "source_in_ms": 0, "source_out_ms": 5000,
+            "timeline_start_ms": 0, "rate": 1.0,
+        }]
+        client = Mock()
+        client.rpc.side_effect = [
+            current,
+            SupabaseRestError(400, "Studio project is locked after approval or render handoff"),
+        ]
+        req = self.api.HostedStudioTimelineCommandReq(
+            expected_revision=1,
+            command={"type": "move", "track_id": "video", "clip_id": "clip-1", "timeline_start_ms": 500},
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_studio_project_command(WORKSPACE_ID, JOB_ID, req, self.request())
+        self.assertEqual(raised.exception.status_code, 409)
+
+
 if __name__ == "__main__":
     unittest.main()
