@@ -338,6 +338,7 @@ class HostedApprovalDelegationReq(BaseModel):
 
 
 class HostedWorkspacePreferencesReq(BaseModel):
+    locale: str = Field(default="ko", pattern="^(ko|en|ja)$")
     layout: str = Field(default="intelligence", pattern="^(intelligence|creator|global|operations)$")
     theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light|aurora)$")
     accent: str = Field(default="#4d8dff", pattern="^#[0-9A-Fa-f]{6}$")
@@ -1269,14 +1270,14 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     defaults = {
-        "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
+        "locale": "ko", "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
         "card": "rounded", "density": "comfortable", "font": "pretendard",
         "chart": "expanded",
     }
     try:
         _require_workspace_member(client, workspace_id, user_id)
         rows = client.select("workspace_preferences", {
-            "select": "layout,theme,accent,card,density,font,chart,updated_at",
+            "select": "locale,layout,theme,accent,card,density,font,chart,updated_at",
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{user_id}",
             "limit": "1",
