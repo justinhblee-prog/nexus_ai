@@ -209,7 +209,7 @@ def _extract_text_tool_calls(content: str) -> list[dict[str, Any]]:
             continue
         name = value.get("name")
         arguments = value.get("arguments")
-        if name in allowed and isinstance(arguments, dict):
+        if isinstance(name, str) and name in allowed and isinstance(arguments, dict):
             calls.append({"function": {"name": name, "arguments": arguments}})
     return calls
 
@@ -355,6 +355,23 @@ def execute_task(task: dict[str, Any], cwd: Path, enable_agent: bool,
     return code, output
 
 
+
+def requeue_failed_tasks(state: dict[str, Any]) -> int:
+    """Explicitly requeue failed tasks while retaining every prior attempt record."""
+    count = 0
+    for task_id, entry in state.setdefault("tasks", {}).items():
+        if entry.get("status") != "failed":
+            continue
+        previous_attempts = int(entry.get("attempts", 0))
+        entry.update(status="pending", attempts=0, retry_requested_at=now())
+        entry.setdefault("history", []).append({
+            "status": "pending", "kind": "explicit-retry-request",
+            "previous_attempts": previous_attempts, "at": now(),
+        })
+        count += 1
+    return count
+
+
 def run(backlog: dict[str, Any], state: dict[str, Any], *,
         enable_agent: bool = False, max_jobs: int = 100,
         workers: int = 1, timeout: int = 1800,
@@ -483,6 +500,8 @@ def main() -> int:
     parser.add_argument("--state", type=Path, default=STATE_FILE)
     parser.add_argument("--enable-agent", action="store_true",
                         help="allow manifest-defined local Ollama/Qwen code-edit jobs")
+    parser.add_argument("--retry-failed", action="store_true",
+                        help="requeue failed tasks only; retain their complete history")
     parser.add_argument("--approve-task", action="append", default=[],
                         help="explicitly approve a named approval-gated backlog task; repeat as needed")
     parser.add_argument("--max-jobs", type=int, default=100,
@@ -506,6 +525,10 @@ def main() -> int:
     try:
         with queue_lock(args.state):
             state = load_state(args.state)
+            if args.retry_failed:
+                requeued = requeue_failed_tasks(state)
+                print(f"Requeued {requeued} failed task(s); prior history preserved.")
+                save_state(state, args.state)
             try:
                 apply_approvals(backlog, state, args.approve_task)
             except ValueError as exc:
