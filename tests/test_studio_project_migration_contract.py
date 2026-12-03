@@ -30,6 +30,11 @@ class StudioProjectMigrationContractTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.sql)
 
+    def test_sql_rpc_validates_audio_and_render_language(self):
+        self.assertIn("Studio project render language is invalid", self.sql)
+        self.assertIn("Studio audio track language is invalid", self.sql)
+        self.assertIn("NOT IN ('ko','en','ja')", self.sql)
+
     def test_media_assets_must_be_active_and_owned_by_same_workspace(self):
         self.assertIn("v_asset::uuid", self.sql)
         self.assertIn("asset_id = v_asset::uuid", self.sql)
