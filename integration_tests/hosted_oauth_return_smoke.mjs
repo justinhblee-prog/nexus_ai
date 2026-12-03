@@ -306,12 +306,12 @@ try {
   failSocialConnections = false;
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
-  // The four approved reference themes are selectable in the workspace header and persist through preferences.
+  // The four approved reference themes plus Aurora are selectable in the workspace header and persist through preferences.
   const themePicker = page.locator("#header-theme");
   const themeNames = await themePicker.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
   if (!(await themePicker.isVisible()) ||
-      JSON.stringify(themeNames) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"])) {
-    throw new Error("Workspace header must expose exactly the four approved reference themes");
+      JSON.stringify(themeNames) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple", "aurora"])) {
+    throw new Error("Workspace header must expose four approved reference themes plus Aurora");
   }
   await themePicker.selectOption("pinterest");
   await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
@@ -520,7 +520,7 @@ try {
       fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 1 ||
       JSON.stringify(fixedThemeState.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
       !fixedThemeState.customAccentControlsHidden || !fixedThemeState.remainingAppearanceControlsVisible) {
-    throw new Error("NEXUS must keep four approved reference themes in the header across menu positions: " + JSON.stringify(fixedThemeState));
+    throw new Error("NEXUS must keep four reference themes plus Aurora in the header across menu positions: " + JSON.stringify(fixedThemeState));
   }
 
   await page.evaluate(() => {
@@ -589,7 +589,7 @@ try {
       JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
       !mobileFixedTheme.customAccentControlsHidden || !mobileFixedTheme.remainingAppearanceControlsVisible ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS mobile release must expose the four reference themes without overflow: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must expose four reference themes plus Aurora without overflow: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
