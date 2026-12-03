@@ -77,6 +77,37 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             result = self.api.hosted_create_job(WORKSPACE_ID, self.request_body(), self.request())
         return result, client
 
+    def test_delegated_authority_requires_delegator_to_remain_workspace_admin(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{
+                "scope": {"countries": [], "platforms": [], "channels": [], "categories": []},
+                "expires_at": "2099-01-01T00:00:00+00:00",
+                "delegator_user_id": "44444444-4444-4444-8444-444444444444",
+            }],
+            [],
+        ]
+        allowed = self.api._hosted_user_has_delegated_authority(
+            client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]}
+        )
+        self.assertFalse(allowed)
+        self.assertEqual(client.select.call_count, 2)
+        self.assertEqual(client.select.call_args_list[1].args[0], "workspace_members")
+
+        client.reset_mock()
+        client.select.side_effect = [
+            [{
+                "scope": {"countries": [], "platforms": [], "channels": [], "categories": []},
+                "expires_at": "2099-01-01T00:00:00+00:00",
+                "delegator_user_id": "44444444-4444-4444-8444-444444444444",
+            }],
+            [{"user_id": "44444444-4444-4444-8444-444444444444", "role": "admin"}],
+        ]
+        allowed = self.api._hosted_user_has_delegated_authority(
+            client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]}
+        )
+        self.assertTrue(allowed)
+
     def test_create_passes_stable_idempotency_key_to_atomic_rpc(self):
         result, client = self.call_with_rpc_result({"job_id": "job-1", "idempotent_replay": False})
         self.assertEqual(result["job"]["job_id"], "job-1")
