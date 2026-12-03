@@ -33,6 +33,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('resetFilters.addEventListener("click"', self.js)
         self.assertIn('filterEmpty.hidden = trends.length === 0 || visible > 0', self.js)
 
+    def test_source_kpi_does_not_claim_observed_sources_are_active(self):
+        self.assertIn("OBSERVED SOURCES", self.js)
+        self.assertNotIn("ACTIVE SOURCES", self.js)
+
     def test_dashboard_labels_signals_as_collected_not_streaming(self):
         self.assertIn("수집된 트렌드 신호", self.js)
         self.assertNotIn("실시간 트렌드 신호", self.js)
