@@ -71,16 +71,18 @@ class SharedTrendStoreTests(unittest.TestCase):
                 {"region": "KR", "topic": " ai   news ", "source_url": "javascript:alert(1)", "rank_no": 2},
                 {"region": "US", "topic": "AI News", "source_url": "https://example.test/us", "rank_no": 1},
                 {"region": "JP", "topic": "Robotics", "source_url": "http://example.test/b", "rank_no": 3},
+                {"region": "FR", "topic": "Credential leak", "source_url": "https://user:pass@example.test/story", "rank_no": 1},
             ],
-            [{"status": "partial", "item_count": 3, "source_summary": {"Feed": {"status": "failed"}}}],
+            [{"status": "partial", "item_count": 4, "source_summary": {"Feed": {"status": "failed"}}}],
             [],
         ]
         result = read_shared_trends(client)
-        self.assertEqual([item["topic"] for item in result["items"]], ["AI News", "AI News", "Robotics"])
+        self.assertEqual([item["topic"] for item in result["items"]], ["AI News", "AI News", "Robotics", "Credential leak"])
         self.assertEqual(result["items"][0]["source_url"], "https://example.test/a")
         self.assertEqual(result["items"][1]["region"], "US")
         self.assertEqual(result["items"][1]["source_url"], "https://example.test/us")
-        self.assertIsNone(result["items"][2]["source_url"])
+        self.assertEqual(result["items"][2]["source_url"], "http://example.test/b")
+        self.assertIsNone(result["items"][3]["source_url"])
         self.assertEqual(result["scan"]["status"], "partial")
         self.assertTrue(result["available"])
 
