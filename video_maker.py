@@ -146,7 +146,7 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                 project_document["language_variants"] = sorted(
                     set(project_document.get("language_variants", []) + [caption_code])
                 )
-            if caption_track is not None and not caption_track.get("cues") and full_script:
+            if caption_track is not None and not caption_track.get("cues") and full_script and not has_locale_dub:
                 caption_track["language"] = caption_code
                 sentences_for_captions = split_manual_script(full_script)
                 media_end = max(
@@ -154,6 +154,8 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                         int(clip.get("timeline_start_ms", 0))
                         + int((int(clip.get("source_out_ms", 0)) - int(clip.get("source_in_ms", 0))) / max(float(clip.get("rate") or 1), 0.01))
                         for track in project_document.get("tracks", [])
+                        if track.get("kind") != "audio" or not track.get("language")
+                        or str(track.get("language")).split("-")[0].lower() == caption_code
                         for clip in track.get("clips", [])
                     ] or [0]
                 )
