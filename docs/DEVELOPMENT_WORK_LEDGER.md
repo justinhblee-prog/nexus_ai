@@ -1,14 +1,14 @@
 ## NEXUS-CONTINUOUS-AUTOPILOT-20261204 — resumable development queue
 
-- **Status: IMPLEMENTED; code/test head verified; local Windows/Ollama execution remains unverified.**
-- Draft PR [#57](https://github.com/justinhblee-prog/nexus_ai/pull/57), branch `feat/nexus-continuous-autopilot-20261204`, stacked on PR #56 without changing PR #55 or #56.
+- **Status: runner/code + exact-head CI VERIFIED; local agent execution INTERRUPTED/UNVERIFIED.** Last reconciled: 2026-12-04 KST.
+- Current source: Draft PR [#57](https://github.com/justinhblee-prog/nexus_ai/pull/57), branch `feat/nexus-continuous-autopilot-20261204`, HEAD `13af930516e94360392d30c68488378e861c2529`, base branch `feat/nexus-qwen-tts-gpu-guard-20261204`, base SHA `7459f2c2decd256d909868143cf7e0f273631804`. PR is Open/Draft/Unmerged; #55 and #56 were not modified.
+- Exact-HEAD GitHub Actions located by this commit: NEXUS validation [47152008892](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47152008892) (Python tests and frontend syntax: SUCCESS); Graphify [47152008397](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47152008397) (Windows code-only graph validation: SUCCESS). These checks verify repository code only, not local Ollama execution, browser runtime, device behavior, Preview, or provider flows.
 - Added a 16-item dependency backlog spanning the global map, trend-to-create API, OAuth/account flows, review/publishing safety, local TTS readiness, analytics/localization, Studio waveform/transitions/translation, trend ingestion, daily throughput, regression, and separate local-device, live-database, provider-E2E and Preview approval gates.
 - Added a resumable runner with atomic checkpoints, interrupted-job recovery, bounded retries, prior-failure context for repair, failed-check diagnosis/fix/retest, independent validation concurrency, explicit owner-approval recording, and automatic next-ready-job scheduling. A code-edit job is successful only after a predefined check passes after its final edit.
 - Code-edit jobs use the repository-approved local Ollama/Qwen workflow at loopback only; no Codex/Claude, hosted LLM, paid API, model download, or GPU inference. File tools deny secrets/private data paths and arbitrary shell/deletion operations.
-- Added Windows PowerShell entry point, bounded read-only GitHub Actions validation, contract tests, and [operator guide](NEXUS_CONTINUOUS_AUTOPILOT.md).
-- Local command after this branch is present in the user's checkout: `.\scripts\nexus_autopilot.ps1 -EnableAgent -Workers 2 -MaxJobs 100`. The local PC process must be started by the user; this hosted session cannot execute the user's PowerShell/Ollama process.
+- Local invocation with `-RetryFailed` requeued four failed tasks and preserved prior history. The subsequent process ended with Python `KeyboardInterrupt` while waiting in `concurrent.futures.as_completed`; no final task-state summary was emitted. Therefore the four tasks' outcomes and any edits made during that run are **UNKNOWN** until the local checkpoint is inspected. Do not report those tasks as failed or successful based solely on this interruption.
+- Local command: `.scripts\nexus_autopilot.ps1 -EnableAgent -RetryFailed -Workers 2 -MaxJobs 100`. The local PC process and checkpoint are user-device state; this hosted session cannot inspect or execute them.
 - Owner-controlled device sampling, live Supabase migration/worker activation, provider E2E, publishing and Preview deployment remain approval-gated. No PR merge or deployment performed.
-
 ---
 
 ## NEXUS-DEMO-AURORA-20261203 — sample intelligence preview + sixth theme
