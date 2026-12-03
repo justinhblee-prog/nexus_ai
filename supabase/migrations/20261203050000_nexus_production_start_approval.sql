@@ -57,6 +57,7 @@ DECLARE
   v_role text;
   v_approval_status text;
   v_job_stage text;
+  v_approval_found boolean := false;
 BEGIN
   IF (SELECT auth.uid()) IS NULL
      OR NOT (SELECT private.has_workspace_role(p_workspace_id, ARRAY['owner','admin','editor'])) THEN
@@ -94,20 +95,21 @@ BEGIN
     SELECT status INTO v_approval_status
     FROM public.workspace_production_approvals
     WHERE workspace_id = p_workspace_id AND job_id = v_job_id;
+    v_approval_found := FOUND;
     SELECT stage INTO v_job_stage FROM public.shorts_jobs
     WHERE workspace_id = p_workspace_id AND job_id = v_job_id FOR UPDATE;
     -- Idempotent retries can reference a job created before this gate was installed.
     -- If that job is still queued, move it behind approval rather than letting replay bypass policy.
-    IF NOT FOUND AND v_job_stage = 'queued' THEN
+    IF NOT v_approval_found AND v_job_stage = 'queued' THEN
       UPDATE public.shorts_jobs SET stage = 'production_approval_pending', updated_at = now()
       WHERE workspace_id = p_workspace_id AND job_id = v_job_id AND stage = 'queued';
       INSERT INTO public.workspace_production_approvals(workspace_id,job_id,requested_by)
       VALUES (p_workspace_id,v_job_id,auth.uid());
       v_approval_status := 'pending';
       v_job_stage := 'production_approval_pending';
-    ELSIF NOT FOUND AND v_job_stage = 'production_approval_pending' THEN
+    ELSIF NOT v_approval_found AND v_job_stage = 'production_approval_pending' THEN
       RAISE EXCEPTION 'production approval record is missing' USING ERRCODE = '23514';
-    ELSIF NOT FOUND THEN
+    ELSIF NOT v_approval_found THEN
       v_approval_status := 'not_required_existing';
     END IF;
     v_job := v_job || jsonb_build_object(
