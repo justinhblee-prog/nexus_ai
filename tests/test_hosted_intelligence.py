@@ -63,6 +63,14 @@ class HostedIntelligenceTests(unittest.TestCase):
         ])
         self.assertEqual(result["as_of"], "2026-12-03T09:00:00Z")
 
+    def test_zero_source_rank_is_preserved_instead_of_falling_back(self):
+        item = normalize_trend({"topic": "A", "source_rank": 0, "rank_no": 7})
+        self.assertEqual(item["source_rank"], 0)
+
+    def test_rank_no_is_used_when_source_rank_is_missing(self):
+        item = normalize_trend({"topic": "A", "source_rank": None, "rank_no": 7})
+        self.assertEqual(item["source_rank"], 7)
+
 
 if __name__ == "__main__":
     unittest.main()
