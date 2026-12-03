@@ -26,7 +26,7 @@
     source_failed: "소스 수집 실패", not_observed: "아직 미관측"
   })[status] || "상태 미확인";
 
-  function render(root, data, onSelect, pipeline = {}) {
+  function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect) {
     const trends = Array.isArray(data.trends) ? data.trends : [];
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
@@ -111,7 +111,7 @@
           <path d="M75 103l35-35 62-20 42 17 29 37-12 28-37 8-12 30-29 9-12 35-34 2-22-24-37-7-20-31 11-31zM185 236l35 12 23 35-5 39-24 45-18 57-25-20-9-50-24-45 12-39zM420 92l35-28 53 2 21 21 48-4 36 19 47-7 45 16 38-4 35 21-5 22-45 7-22 27-36 1-23 24-38-4-20-21-33 6-26-19-34 4-26-22-39 7-21-25-29 2-19-21zM486 214l41-13 35 16 18 39-13 37-20 34-13 53-25 38-26-26-8-49-24-40 6-49zM715 310l37-12 52 8 34 31-19 30-54 8-38-22zM830 380l43-7 33 17-14 21-44 2z" />
           <path d="M350 74l21-12 18 9-7 22-23 8zM900 145l24-9 19 16-12 24-26-6z" />
         </g>
-        <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)} 시장 선택 · ${number(point.signals)}개 신호" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)} · ${number(point.signals)} signals · ${esc(coverageLabel(point.status))}</title></g>`).join("")}</g>
+        <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)} 시장 선택 · ${number(point.signals)}개 신호" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)} · ${number(point.signals)} signals · ${esc(coverageLabel(point.status))}</title></g>`).join("")}</g>
       </svg></div>
       <div class="ngi-map-legend"><span class="is-observed">관측 신호 있음</span><span class="is-failed">수집 실패</span><span class="is-idle">미관측 / 대기</span></div>
       <div class="ngi-map-detail" data-map-detail aria-live="polite">지도에서 국가를 선택하면 해당 국가의 수집 결과와 트렌드 목록을 확인할 수 있습니다.</div>
@@ -153,8 +153,12 @@
       </article>`;
     }).join("");
     const overlapCards = crossMarket.slice(0, 8).map((item) =>
-      `<div class="ngi-overlap"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)} markets · ${number(item.source_count)} sources</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small></div>`
+      `<button type="button" class="ngi-overlap" data-cross-topic="${esc(item.topic)}"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small></button>`
     ).join("");
+    const crossMarketMarkup = `<section class="ngi-section ngi-cross-market" aria-label="Cross market topics">
+      <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL RISING SIGNALS</span><h3>국가 간 확산 트렌드</h3><p class="ngi-disclaimer">플랫폼 점수를 합산하지 않고 실제 관측 시장과 출처 수로 표시합니다.</p></div></div>
+      <div class="ngi-overlap-grid">${overlapCards || '<div class="ngi-empty">여러 국가에서 공통으로 관측된 트렌드가 아직 없습니다.</div>'}</div>
+    </section>`;
     const maxCategorySignals = Math.max(1, ...categories.map((item) => Number(item.signal_count) || 0));
     const categoryRows = categories.slice(0, 8).map((item) => {
       const count = Number(item.signal_count) || 0;
@@ -165,7 +169,7 @@
       <section class="ngi-shell" aria-label="Global intelligence dashboard">
         <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Trend Radar</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
         <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(coveragePct)}</strong></div></div>
-        ${mapMarkup}
+        <div class="ngi-map-intelligence">${mapMarkup}${crossMarketMarkup}</div>
         ${pipelineMarkup}
         <section class="ngi-section ngi-timeline" aria-label="Global observation timeline">
           <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL SIGNAL MOMENTUM</span><h3>글로벌 관측 추이</h3><p class="ngi-disclaimer">실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다.</p></div>
@@ -178,9 +182,9 @@
         </section>
         ${sourceHealthPanel}
                 ${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence"><div class="ngi-section-head"><div><span class="ngi-kicker">CONTENT LANDSCAPE</span><h3>카테고리별 신호 분포</h3></div><span>상위 ${number(Math.min(8, categories.length))}개 카테고리</span></div><div class="ngi-category-grid">${categoryRows}</div></section>` : ""}
-        ${overlapCards ? `<section class="ngi-section" aria-label="Cross market topics"><div class="ngi-section-head"><div><span class="ngi-kicker">CROSS-MARKET SIGNALS</span><h3>여러 국가에서 동시에 포착된 주제</h3></div></div><div class="ngi-overlap-grid">${overlapCards}</div></section>` : ""}
+
         <div class="ngi-section-head ngi-trend-heading"><div><span class="ngi-kicker">SOURCE-BACKED DISCOVERY</span><h3>수집된 트렌드 신호</h3></div><span>${number(total)} signals</span></div>
-        <div class="ngi-toolbar"><label>국가 <select data-filter="country"><option value="">전체 국가</option>${[...new Set([...trends.map(t=>t.country_code), ...coverage.map(country => country.region)].filter(Boolean).map(code => String(code).toUpperCase()))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><label>카테고리 <select data-filter="category"><option value="">전체 카테고리</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>필터 초기화</button></div>
+        <div class="ngi-toolbar"><label>국가 <select data-filter="country"><option value="">전체 국가</option>${[...new Set([...trends.map(t=>t.country_code), ...coverage.map(country => country.region)].filter(Boolean).map(code => String(code).toUpperCase()))].sort().map(c=>`<option value="${esc(c)}"${c === selectedRegion ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label><label>카테고리 <select data-filter="category"><option value="">전체 카테고리</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>필터 초기화</button></div>
         <div class="ngi-grid">${cards || '<div class="ngi-empty">표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.</div>'}<div class="ngi-filter-empty" role="status" hidden>조건에 맞는 트렌드가 없습니다. 필터를 변경하거나 초기화하세요.</div></div>
         <footer class="ngi-foot">국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다.</footer>
       </section>`;
@@ -202,11 +206,13 @@
       resetFilters.hidden = !country && !category;
       filterEmpty.hidden = trends.length === 0 || visible > 0;
     };
-    root.querySelectorAll("[data-filter]").forEach((el) => el.addEventListener("change", applyFilters));
+    countryFilter.addEventListener("change", () => { applyFilters(); onRegionSelect?.(countryFilter.value); });
+    categoryFilter.addEventListener("change", applyFilters);
     resetFilters.addEventListener("click", () => {
       countryFilter.value = "";
       categoryFilter.value = "";
       applyFilters();
+      onRegionSelect?.("");
     });
     applyFilters();
     root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => onSelect?.(trends[Number(el.dataset.select)])));
@@ -214,41 +220,44 @@
 
   async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, onNavigate, pipeline = {} }) {
     if (!root || !workspaceId || !accessToken) throw new Error("root, workspaceId and accessToken are required");
-    root.innerHTML = '<div class="ngi-loading" role="status">글로벌 트렌드 데이터를 불러오는 중…</div>';
-    try {
-      const response = await fetch(`${apiBase}/api/hosted/workspaces/${encodeURIComponent(workspaceId)}/intelligence`, {
-        credentials: "include", headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` }
-      });
-      if (!response.ok) throw new Error(`Intelligence API returned ${response.status}`);
-      const data = await response.json();
-      if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
-      render(root, data, (trend) => {
-        root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
-        if (typeof onSelect === "function") onSelect(trend);
-      }, pipeline);
-      root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
-      const countryFilter = root.querySelector('[data-filter="country"]');
-      const detail = root.querySelector("[data-map-detail]");
-      root.querySelectorAll("[data-map-country]").forEach((point) => {
-        const selectCountry = () => {
-          const code = point.dataset.mapCountry;
-          if (countryFilter && [...countryFilter.options].some((option) => option.value === code)) {
-            countryFilter.value = code;
-            countryFilter.dispatchEvent(new Event("change", { bubbles: true }));
-          }
-          root.querySelectorAll("[data-map-country]").forEach((item) => item.classList.toggle("is-selected", item === point));
-          const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === code);
-          if (detail && market) detail.textContent = `${market.name || code} · ${number(market.signal_count || 0)}개 신호 · 소스 ${number(market.successful_source_count || 0)}/${number(market.configured_source_count || 0)} 성공 · ${coverageLabel(market.coverage_status || "not_observed")}`;
-        };
-        point.addEventListener("click", selectCountry);
-        point.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectCountry(); } });
-      });
-      return data;
-    } catch (error) {
-      root.innerHTML = `<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>${esc(error.message)}</p><button type="button" data-retry>다시 시도</button></div>`;
-      root.querySelector("[data-retry]")?.addEventListener("click", () => mount({ root, workspaceId, accessToken, apiBase, onSelect, onNavigate, pipeline }));
-      throw error;
-    }
+    const baseUrl = apiBase + "/api/hosted/workspaces/" + encodeURIComponent(workspaceId) + "/intelligence";
+    const selectTrend = (trend) => {
+      root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
+      if (typeof onSelect === "function") onSelect(trend);
+    };
+    const load = async (region = "") => {
+      root.innerHTML = '<div class="ngi-loading" role="status">글로벌 트렌드 데이터를 불러오는 중…</div>';
+      try {
+        const url = new URL(baseUrl, window.location.origin);
+        if (region) url.searchParams.set("region", region);
+        const response = await fetch(url.pathname + url.search, {
+          credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken }
+        });
+        if (!response.ok) throw new Error("Intelligence API returned " + response.status);
+        const data = await response.json();
+        if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
+        render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion));
+        root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
+        const detail = root.querySelector("[data-map-detail]");
+        const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === region);
+        if (region && market && detail) {
+          detail.textContent = (market.name || region) + " · " + number(market.signal_count || 0) + "개 신호 · 소스 " + number(market.successful_source_count || 0) + "/" + number(market.configured_source_count || 0) + " 성공 · " + coverageLabel(market.coverage_status || "not_observed");
+        }
+        root.querySelectorAll("[data-map-country]").forEach((point) => {
+          const selectCountry = () => load(point.dataset.mapCountry);
+          point.addEventListener("click", selectCountry);
+          point.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectCountry(); }
+          });
+        });
+        return data;
+      } catch (error) {
+        root.innerHTML = '<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>' + esc(error.message) + '</p><button type="button" data-retry>다시 시도</button></div>';
+        root.querySelector("[data-retry]")?.addEventListener("click", () => load(region));
+        throw error;
+      }
+    };
+    return load("");
   }
   window.NexusGlobalIntelligence = { mount, render };
 })();
