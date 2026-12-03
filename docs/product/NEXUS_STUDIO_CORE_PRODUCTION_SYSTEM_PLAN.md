@@ -179,7 +179,7 @@ This workflow is the controlling sequence for delivery. Work inside a stage may 
 
 | Stage | State | Required evidence |
 |---|---|---|
-| 0 Baseline inventory | Not started | Reuse/gap matrix and baseline tests |
+| 0 Baseline inventory | In progress — source/schema inventory partially recorded; runtime baseline and locale inventory pending | [Reuse/gap matrix](./NEXUS_STUDIO_REUSE_GAP_MATRIX.md), baseline test report still required |
 | 1 Shared contracts | Planned | Versioned schema, API contract, UI state map |
 | 2 Foundation | Planned | Project CRUD/save, editor shell, locale framework |
 | 3 Editing/render | Planned | Interactive timeline and inspected MP4 |
