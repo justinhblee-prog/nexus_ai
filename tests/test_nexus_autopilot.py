@@ -101,6 +101,17 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(state["tasks"]["retry"]["status"], "succeeded")
 
 
+
+    def test_only_one_runner_can_hold_the_queue_lock(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            with autopilot.queue_lock(state_path):
+                with self.assertRaisesRegex(RuntimeError, "holds the queue lock"):
+                    with autopilot.queue_lock(state_path):
+                        pass
+            self.assertFalse(state_path.with_suffix(".json.lock").exists())
+
     def test_only_named_approval_tasks_can_be_approved(self):
         backlog = autopilot.load_backlog()
         state = {"version": 1, "tasks": {}}
