@@ -118,15 +118,17 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
   if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
-  await page.locator("#accent-preset").selectOption("apple");
+  await page.locator("#header-theme").selectOption("apple");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple");
   await page.locator("#save-settings").click();
   await page.waitForFunction(() => document.querySelector("#save-settings")?.disabled === false);
   if (preferencesSaveBody?.theme !== "charcoal" || preferencesSaveBody?.accent !== "#0066cc") throw new Error("Selected Apple theme was not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
   if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
   if (!(await radar.locator(".ngi-kpis").innerText()).includes("4")) throw new Error("Observed market and signal KPIs did not render");
-  if (await radar.locator("[data-map-country]").count() !== 46) throw new Error("World map must expose all 46 configured markets, including unobserved markets");
+  if (await radar.locator(".ngi-map-point").count() !== 46 || await radar.locator(".ngi-country-shape").count() < 170) throw new Error("World map must render country boundaries and all 46 configured markets, including unobserved markets");
   if (!(await radar.locator('[aria-label="Cross market topics"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
   if (!(await radar.locator('[aria-label="Category intelligence"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
   if (!(await radar.locator('[aria-label="Global observation timeline"]').innerText()).includes("실제 관측 이력이 쌓이면")) throw new Error("Empty observation history was not presented honestly");
@@ -141,7 +143,7 @@ try {
   await page.locator('[data-view="dashboard"]').click();
   await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
 
-  await radar.locator('[data-map-country="KR"]').click();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
   if (await radar.locator('[data-filter="country"]').inputValue() !== "KR") throw new Error("Selecting a country on the world map did not filter its trend signals");
   if (await radar.locator(".ngi-trend:visible").count() !== 1) throw new Error("Country selection did not isolate the matching trend");
   await radar.locator('[data-select="0"]').click();
