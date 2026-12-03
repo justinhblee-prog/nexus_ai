@@ -1439,7 +1439,8 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
     region = (req.region or "GLOBAL").strip().upper()
     category = req.category.strip()
     source_name = req.source_name.strip()
-    source_url = req.source_url.strip()
+    # Preserve the original value so the strict normalizer can reject padded input.
+    source_url = req.source_url
     if not topic:
         raise HTTPException(status_code=422, detail="topic is required")
     if source_url:
