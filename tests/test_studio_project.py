@@ -84,6 +84,18 @@ class StudioProjectContractTests(unittest.TestCase):
                 "source_at_ms": 1000, "new_clip_id": "clip-2",
             })
 
+    def test_rejects_unsafe_frame_dimensions(self):
+        project = sample_project()
+        project["profile"]["width"] = 100000
+        with self.assertRaisesRegex(ProjectValidationError, "project_frame_dimensions_exceed_limit"):
+            validate_project_document(project)
+
+    def test_rejects_excessive_frame_rate(self):
+        project = sample_project()
+        project["profile"]["fps_num"] = 240
+        with self.assertRaisesRegex(ProjectValidationError, "project_frame_rate_exceeds_limit"):
+            validate_project_document(project)
+
     def test_rejects_excessive_project_duration(self):
         project = sample_project()
         project["duration_ms"] = 600001
