@@ -1,3 +1,14 @@
+## NEXUS-DEMO-AURORA-20261203 — sample intelligence preview + sixth theme
+
+- Frontend: added a browser-memory-only DEMO snapshot for eight illustrative markets, source-labelled sample trends, cross-market topics, category distribution, and a 14-day chart. The existing 178-country map renderer is reused; the DEMO state is explicitly labeled and is not presented as live observation.
+- Safety: DEMO map selection and Discovery cards are read-only; they do not call trend approval, topic-queue, production job, or publishing APIs. Actual trend data continues to come only from the existing authenticated hosted intelligence API.
+- Backend: hosted workspace preference validation now permits the Aurora theme; forward migration `20261203184500_nexus_workspace_aurora_theme.sql` widens only the existing theme check constraint while preserving rows and RLS.
+- Design: added the Aurora indigo/violet/cyan visual theme to the quick theme selector and persisted preference flow.
+- Validation: frontend syntax passed on the initial candidate; Python regression suite identified four stale tests that still hard-coded the previous four-theme allowlist, now updated. The Supabase local validation workflow also required an explicit governance allowlist entry for this stacked Draft PR base; that entry and a regression test were added. Re-run exact-head CI before claiming completion.
+- Safety: no live Supabase migration, data write, collector activation, Vercel deployment, merge, public publishing, paid service, or credential change.
+
+---
+
 ## NEXUS-FINAL-APP-ACCEPTANCE-20261202 — latest integrated app/test head
 
 - **Status: APPLICATION + ISOLATED CI VERIFIED; operational acceptance remains owner/device/provider gated.**

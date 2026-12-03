@@ -133,6 +133,8 @@ def main() -> None:
         "feat/nexus-global-command-center-20261203",
         # Explicit stack base for the PC-first full-width world-map presentation pass.
         "integration/nexus-global-intelligence-safe-rebase-20261203",
+        # Explicit stack base for demo-data and visual-theme completion on the world-map branch.
+        "feat/nexus-global-world-map-wide-20261203",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")

@@ -238,7 +238,7 @@
     });
   }
 
-  async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, onNavigate, pipeline = {} }) {
+  async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, onNavigate, pipeline = {}, sampleData = null }) {
     if (!root || !workspaceId || !accessToken) throw new Error("root, workspaceId and accessToken are required");
     const baseUrl = apiBase + "/api/hosted/workspaces/" + encodeURIComponent(workspaceId) + "/intelligence";
     const selectTrend = (trend) => {
@@ -250,11 +250,16 @@
       try {
         const url = new URL(baseUrl, window.location.origin);
         if (region) url.searchParams.set("region", region);
-        const response = await fetch(url.toString(), {
-          credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken }
-        });
-        if (!response.ok) throw new Error("Intelligence API returned " + response.status);
-        const data = await response.json();
+        let data;
+        if (sampleData && typeof sampleData === "object") {
+          data = sampleData;
+        } else {
+          const response = await fetch(url.toString(), {
+            credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken }
+          });
+          if (!response.ok) throw new Error("Intelligence API returned " + response.status);
+          data = await response.json();
+        }
         if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
         render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion));
         root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));

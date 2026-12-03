@@ -306,12 +306,12 @@ try {
   failSocialConnections = false;
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
-  // The four approved reference themes are selectable in the workspace header and persist through preferences.
+  // The four approved reference themes plus Aurora are selectable in the workspace header and persist through preferences.
   const themePicker = page.locator("#header-theme");
   const themeNames = await themePicker.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
   if (!(await themePicker.isVisible()) ||
-      JSON.stringify(themeNames) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"])) {
-    throw new Error("Workspace header must expose exactly the four approved reference themes");
+      JSON.stringify(themeNames) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple", "aurora"])) {
+    throw new Error("Workspace header must expose four approved reference themes plus Aurora");
   }
   await themePicker.selectOption("pinterest");
   await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
@@ -429,11 +429,11 @@ try {
         landmassFill: getComputedStyle(document.querySelector("#global-intelligence-root .ngi-country-shape")).fill,
         pipelineStages: document.querySelectorAll("#global-intelligence-root .ngi-pipeline-stage").length,
         duplicateTitleHidden: getComputedStyle(document.querySelector("#view-dashboard>.dashboard-toolbar>div:first-child").parentElement.firstElementChild).display === "none",
-        sampleControlHidden: getComputedStyle(document.querySelector("#sample-toggle")).display === "none"
+        sampleControlVisible: getComputedStyle(document.querySelector("#sample-toggle")).display !== "none"
       }));
       if (dashboardCheck.mapMarkets !== 46 || dashboardCheck.countryShapes < 170 || dashboardCheck.pipelineStages !== 4 ||
           dashboardCheck.landmassFill === "rgb(0, 0, 0)" || !dashboardCheck.duplicateTitleHidden ||
-          !dashboardCheck.sampleControlHidden) {
+          !dashboardCheck.sampleControlVisible) {
         throw new Error("Global Intelligence dashboard visual contract failed: " + JSON.stringify(dashboardCheck));
       }
     }
@@ -518,9 +518,9 @@ try {
   }));
   if (fixedThemeState.theme !== "spotify" || fixedThemeState.visualThemeCount !== 0 ||
       fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 1 ||
-      JSON.stringify(fixedThemeState.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
+      JSON.stringify(fixedThemeState.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple", "aurora"]) ||
       !fixedThemeState.customAccentControlsHidden || !fixedThemeState.remainingAppearanceControlsVisible) {
-    throw new Error("NEXUS must keep four approved reference themes in the header across menu positions: " + JSON.stringify(fixedThemeState));
+    throw new Error("NEXUS must keep four reference themes plus Aurora in the header across menu positions: " + JSON.stringify(fixedThemeState));
   }
 
   await page.evaluate(() => {
@@ -586,10 +586,10 @@ try {
   }));
   if (mobileFixedTheme.theme !== "spotify" || mobileFixedTheme.visualThemeCount !== 0 ||
       mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 1 ||
-      JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
+      JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple", "aurora"]) ||
       !mobileFixedTheme.customAccentControlsHidden || !mobileFixedTheme.remainingAppearanceControlsVisible ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS mobile release must expose the four reference themes without overflow: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must expose four reference themes plus Aurora without overflow: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({

@@ -13,7 +13,7 @@ try {
 
   await page.getByRole("button", { name: "테마 시안" }).click();
   const options = page.locator(".design-option");
-  if (await options.count() !== 4) throw new Error("Expected exactly four design theme options");
+  if (await options.count() !== 4) throw new Error("Expected exactly four approved reference themes");
 
   const layouts = [
     ["Modern Creator Workspace", "creator"],

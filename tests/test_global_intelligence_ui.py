@@ -172,11 +172,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(".ngi-pipeline-recent{", self.css)
         self.assertIn(".ngi-job-state.state-review_pending", self.css)
 
-    def test_dashboard_uses_single_title_and_hides_sample_preview_control(self):
+    def test_dashboard_uses_single_title_and_exposes_sample_preview_control(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn('class="view-head dashboard-toolbar"', workspace)
         self.assertIn("#view-dashboard>.dashboard-toolbar>div:first-child{display:none}", self.css)
-        self.assertIn("#view-dashboard #sample-toggle{display:none!important}", self.css)
+        self.assertIn("#view-dashboard #sample-toggle{display:inline-flex!important}", self.css)
+        self.assertIn('id="sample-toggle"', workspace)
 
     def test_dashboard_exposes_direct_navigation_to_approval_and_delegation_controls(self):
         self.assertIn('data-open-operations', self.js)
@@ -212,6 +213,24 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('data-map-detail aria-live="polite"', self.js)
         self.assertIn('url.searchParams.set("region", region)', self.js)
         self.assertIn("const market = (data.country_coverage || []).find", self.js)
+
+    def test_global_map_can_render_explicit_demo_data_without_api_fetch(self):
+        self.assertIn('sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn('sampleData = null', self.js)
+        self.assertIn('if (sampleData && typeof sampleData === "object")', self.js)
+        self.assertIn('DEMO PREVIEW', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn('DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+
+    def test_aurora_visual_theme_is_selectable_and_persisted(self):
+        html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn('<option value="aurora">Aurora</option>', html)
+        self.assertIn(':root[data-theme="aurora"]', html)
+        self.assertIn("aurora:'aurora'", html)
+        self.assertIn("aurora:'#8b7cff'", html)
+
+
+    def test_aurora_theme_is_allowed_by_hosted_preferences_api(self):
+        self.assertIn('theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light|aurora)$")', self.api)
 
 
 
