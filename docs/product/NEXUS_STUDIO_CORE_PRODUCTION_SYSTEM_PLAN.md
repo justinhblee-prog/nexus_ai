@@ -179,15 +179,15 @@ This workflow is the controlling sequence for delivery. Work inside a stage may 
 
 | Stage | State | Required evidence |
 |---|---|---|
-| 0 Baseline inventory | In progress — source/schema inventory partially recorded; runtime baseline and locale inventory pending | [Reuse/gap matrix](./NEXUS_STUDIO_REUSE_GAP_MATRIX.md), baseline test report still required |
-| 1 Shared contracts | Planned | Versioned schema, API contract, UI state map |
-| 2 Foundation | Planned | Project CRUD/save, editor shell, locale framework |
-| 3 Editing/render | Planned | Interactive timeline and inspected MP4 |
-| 4 Speech/subtitles/dubbing | Planned | Real transcription, subtitle export, dubbed render |
-| 5 Discovery/localization | Partial baseline exists; acceptance pending | Real country trend handoff in ko/en/ja |
-| 6 Policy/review/publishing | Existing components require end-to-end regression | Approval audit and private-by-default proof |
-| 7 Final integration | Not started | Exact-SHA end-to-end test evidence |
-| 8 Preview acceptance | Blocked by deployment quota at last check | Exact-SHA Preview manual acceptance |
+| 0 Baseline inventory | Partial — source, schema, hosted API, render worker, and license inventory recorded; full runtime/locale baseline still pending | [Reuse/gap matrix](./NEXUS_STUDIO_REUSE_GAP_MATRIX.md), baseline and locale inventory |
+| 1 Shared contracts | Implemented — canonical project schema, revision/API contract, bounded timeline commands, locale-tagged audio and render selection | [Project contract](../../studio_project.py), hosted project API and SQL/RLS migration tests |
+| 2 Foundation | Partial — workspace/job-scoped project persistence and hosted GET/PUT/command APIs; editor embedded in existing workspace shell | [Studio project migration](../../supabase/migrations/20261203195000_nexus_versioned_studio_projects.sql), [API tests](../../tests/test_hosted_studio_project_api.py) |
+| 3 Editing/render | Partial — visual multi-track editing, private media assets, subtitle cues, selected-locale audio rendering, real MP4 integration; waveform/keyframes remain | [Timeline renderer](../../studio_timeline_renderer.py), exact-head runtime render CI required |
+| 4 Speech/subtitles/dubbing | Partial — SRT/VTT, optional local WhisperX timed transcription, KO/EN/JA Edge TTS segment dubbing with aligned cues; open-source local TTS and automatic translation remain | [Local ASR guide](./NEXUS_LOCAL_ASR_WORKER.md), [Studio user guide](./NEXUS_STUDIO_TIMELINE_USER_GUIDE.md), exact-head MP4 and speech tests |
+| 5 Discovery/localization | Partial baseline exists; workspace-wide KO/EN/JA UI localization and acceptance pending | Real country trend handoff in ko/en/ja; localized loading/empty/error states |
+| 6 Policy/review/publishing | Existing components retained; end-to-end regression pending | Approval audit and private-by-default proof |
+| 7 Final integration | In progress — timeline, project API, speech and renderer being integrated; exact-head CI is running | Exact-SHA browser, migration, backup/restore and MP4 evidence |
+| 8 Preview acceptance | Blocked by Vercel free deployment quota at last check | Exact-SHA Preview manual acceptance |
 
 Status changes require links to commits, tests or runtime evidence. Do not update a stage to complete based only on planning documents or green unit tests.
 
