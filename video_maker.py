@@ -138,7 +138,7 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                     "cues": [],
                 }
                 project_document.setdefault("tracks", []).append(caption_track)
-                project_document["language_variants"] = list(
+                project_document["language_variants"] = sorted(
                     set(project_document.get("language_variants", []) + [caption_code])
                 )
             if caption_track is not None and not caption_track.get("cues") and full_script:
