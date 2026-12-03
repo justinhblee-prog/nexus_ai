@@ -24,3 +24,29 @@
 
 .ngi-trend button:focus-visible,.ngi-toolbar select:focus-visible,.ngi-card-actions a:focus-visible{outline:2px solid var(--accent,#5b91ff);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.ngi-shell *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+.ngi-section{display:grid;gap:12px;padding:18px;border:1px solid var(--line,#263c5d);border-radius:16px;background:linear-gradient(150deg,#101a2b,var(--panel,#0b101d))}
+.ngi-section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.ngi-section-head h3{font-size:17px;letter-spacing:-.025em;margin-top:5px}
+.ngi-section-head>span{font-size:10px;color:var(--muted,#91a0b8)}
+.ngi-kpis em{font-style:normal;font-size:13px;color:var(--muted,#91a0b8)}
+.ngi-market-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.ngi-market{min-width:0;padding:12px;border:1px solid var(--line,#263c5d);border-radius:11px;background:var(--inset,#060a14);display:grid;gap:7px}
+.ngi-market-head,.ngi-market-meta{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.ngi-market-head strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ngi-market-head>span,.ngi-market-meta,.ngi-market-status{font-size:9px;color:var(--muted,#91a0b8)}
+.ngi-market-count{font-size:21px;font-variant-numeric:tabular-nums}
+.ngi-market-count small{font-size:9px;color:var(--muted,#91a0b8);font-weight:500}
+.ngi-market-status{padding-top:6px;border-top:1px solid var(--line,#263c5d)}
+.ngi-market.is-observed{border-color:#2b806c88;background:linear-gradient(145deg,#12352f55,var(--inset,#060a14))}
+.ngi-market.is-failed{border-color:#a45b6a88}
+.ngi-market.is-idle{opacity:.82}
+.ngi-disclaimer{font-size:10px;line-height:1.5;color:var(--muted,#91a0b8)}
+.ngi-overlap-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.ngi-overlap{display:grid;gap:8px;padding:12px;border-radius:10px;background:var(--inset,#060a14);border:1px solid var(--line,#263c5d)}
+.ngi-overlap strong{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.ngi-overlap span{font-size:10px;color:var(--accent,#5b91ff)}
+.ngi-trend-heading{padding:4px 2px}
+@media(max-width:1100px){.ngi-market-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.ngi-overlap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.ngi-market-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.ngi-market-grid,.ngi-overlap-grid{grid-template-columns:1fr}.ngi-section{padding:13px}}
