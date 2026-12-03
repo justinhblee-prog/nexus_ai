@@ -12,7 +12,8 @@
         "-m",
         "compileall",
         "-q",
-        "scripts"
+        "scripts",
+        "tests"
       ],
       "max_attempts": 2,
       "acceptance": [
@@ -28,7 +29,7 @@
         "baseline-validation"
       ],
       "max_attempts": 2,
-      "prompt": "Inspect the current NEXUS repository and product requirements in AGENTS.md, DESIGN.md and relevant frontend docs. Implement the unfinished PC-first global intelligence dashboard: wide world map, country selection opens country trend details, selecting a trend starts the existing create workflow. Preserve the dark design tokens and existing API contracts. Do not invent fake live metrics; label demo data. Add/update tests and run relevant checks. Do not deploy or change production."
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Inspect the current NEXUS repository and product requirements in AGENTS.md, DESIGN.md and relevant frontend docs. Implement the unfinished PC-first global intelligence dashboard: wide world map, country selection opens country trend details, selecting a trend starts the existing create workflow. Preserve the dark design tokens and existing API contracts. Do not invent fake live metrics; label demo data. Add/update tests and run relevant checks. Do not deploy or change production."
     },
     {
       "id": "backend-trend-integration",
@@ -39,7 +40,7 @@
         "baseline-validation"
       ],
       "max_attempts": 2,
-      "prompt": "Inspect current backend APIs and frontend integration. Complete the global/country trend selection to content-job creation path with real existing backend contracts, validation, idempotency and tests. Do not add paid APIs or fake live data. Keep human approval before publishing."
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Inspect current backend APIs and frontend integration. Complete the global/country trend selection to content-job creation path with real existing backend contracts, validation, idempotency and tests. Do not add paid APIs or fake live data. Keep human approval before publishing."
     },
     {
       "id": "oauth-account-flows",
@@ -50,7 +51,7 @@
         "baseline-validation"
       ],
       "max_attempts": 2,
-      "prompt": "Audit signup/login, existing Google OAuth callback and multi-account connection flows against current implementation and tests. Fix broken navigation/state persistence and add regression tests. Do not ask to redo already completed Google consent. Do not expose secrets or alter production settings."
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Audit signup/login, existing Google OAuth callback and multi-account connection flows against current implementation and tests. Fix broken navigation/state persistence and add regression tests. Do not ask to redo already completed Google consent. Do not expose secrets or alter production settings."
     },
     {
       "id": "review-publishing-safety",
@@ -61,7 +62,7 @@
         "backend-trend-integration"
       ],
       "max_attempts": 2,
-      "prompt": "Audit review, approval, YouTube/TikTok publishing flows. Ensure explicit human approval is mandatory and YouTube uploads default to private. Add missing regression tests and fix defects. Do not publish or connect live accounts."
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Audit review, approval, YouTube/TikTok publishing flows. Ensure explicit human approval is mandatory and YouTube uploads default to private. Add missing regression tests and fix defects. Do not publish or connect live accounts."
     },
     {
       "id": "tts-local-acceptance",
@@ -72,7 +73,7 @@
         "baseline-validation"
       ],
       "max_attempts": 2,
-      "prompt": "Review local Qwen TTS implementation and Windows RTX 3070 Ti Laptop 8GB constraints. Improve setup, diagnostics and benchmark readiness only. Do not download model weights, execute inference/sampling, or claim quality acceptance."
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Review local Qwen TTS implementation and Windows RTX 3070 Ti Laptop 8GB constraints. Improve setup, diagnostics and benchmark readiness only. Do not download model weights, execute inference/sampling, or claim quality acceptance."
     },
     {
       "id": "analytics-localization",
@@ -83,7 +84,7 @@
         "backend-trend-integration"
       ],
       "max_attempts": 2,
-      "prompt": "Audit real YouTube Analytics API integration and KO/EN/JA localization coverage. Implement missing read-model/UI wiring and tests. Do not substitute estimated analytics for API data and do not change live accounts."
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Audit real YouTube Analytics API integration and KO/EN/JA localization coverage. Implement missing read-model/UI wiring and tests. Do not substitute estimated analytics for API data and do not change live accounts."
     },
     {
       "id": "integration-regression",
@@ -100,7 +101,13 @@
       "command": [
         "python",
         "-m",
-        "pytest"
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_*.py",
+        "-v"
       ],
       "max_attempts": 2
     },
