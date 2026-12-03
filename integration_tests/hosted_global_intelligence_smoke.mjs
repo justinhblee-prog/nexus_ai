@@ -191,9 +191,11 @@ try {
   if (!(await page.locator('label[for="studio-voice-rate"]').textContent()).includes("Voice speed")) {
     throw new Error("English UI did not translate labels with surrounding whitespace");
   }
-  if (!(await page.locator("#trend-region-filter option").first().textContent()).includes("All countries") ||
-      !(await page.locator("#studio-voice option").first().textContent()).includes("Female")) {
-    throw new Error("English UI did not translate native select options");
+  const englishRegionOption = await page.locator("#trend-region-filter option").first().textContent();
+  const englishVoiceOption = await page.locator("#studio-voice option").first().textContent();
+  if (!englishRegionOption.includes("All countries") || !englishVoiceOption.includes("Female")) {
+    const localeState = await page.evaluate(() => ({ lang: document.documentElement.lang, locale: window.NEXUS_I18N?.getLocale() }));
+    throw new Error("English UI did not translate native select options: " + JSON.stringify({ englishRegionOption, englishVoiceOption, localeState }));
   }
   if (savedLocale !== "en" || !preferenceWrites.some(item => item.locale === "en")) {
     throw new Error("English UI locale was not persisted to workspace preferences");
