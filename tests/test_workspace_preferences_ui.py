@@ -259,5 +259,23 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('"승인 권한이 없습니다":"承認権限がありません"', self.i18n)
 
 
+    def test_discovery_review_and_timeline_labels_have_english_and_japanese_copy(self):
+        for source in (
+            '"최종 승인 후 게시 · 비공개 기본값"', '"Channel Performance · 최근 28일"',
+            '"트랙 / 클립"', '"타임라인 시작(ms)"', '"소스 시작(ms)"',
+            '"소스 종료(ms)"', '"항상 비공개"', '"차단 · 변경 불가"',
+            '"검토 권한 없음"', '"제작 승인"', '"일일 제작 목표"',
+            '"재편집 변형"', '"실제 프로세스 상태"', '"원본 출처 열기"',
+        ):
+            with self.subTest(source=source):
+                self.assertIn(source, self.i18n)
+        self.assertIn('"트랙 / 클립":"Track / clip"', self.i18n)
+        self.assertIn('"트랙 / 클립":"トラック／クリップ"', self.i18n)
+        self.assertIn('"검토 권한 없음":"No review permission"', self.i18n)
+        self.assertIn('"검토 권한 없음":"レビュー権限がありません"', self.i18n)
+        self.assertIn('"항상 비공개":"Always private"', self.i18n)
+        self.assertIn('"항상 비공개":"常に非公開"', self.i18n)
+
+
 if __name__ == "__main__":
     unittest.main()
