@@ -228,6 +228,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("aurora:'#8b7cff'", html)
 
 
+    def test_aurora_theme_is_allowed_by_hosted_preferences_api(self):
+        self.assertIn('theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light|aurora)$")', self.api)
+
+
 
 if __name__ == "__main__":
     unittest.main()
