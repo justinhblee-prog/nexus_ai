@@ -19,6 +19,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
@@ -131,11 +132,11 @@ def _safe_repo_path(cwd: Path, relative: str) -> Path:
     if candidate != root and root not in candidate.parents:
         raise ValueError("path escapes repository")
     parts = Path(relative).parts
-    forbidden = {".git", ".nexus-autopilot", "node_modules", ".venv", "venv"}
+    forbidden = {".git", ".nexus-autopilot", "node_modules", ".venv", "venv", "data", "tokens", "backups", "uploads"}
     if any(part in forbidden for part in parts):
         raise ValueError("path is inside a protected directory")
     lowered = relative.lower()
-    if any(token in lowered for token in (".env", "secret", "credential", "token", "private_key")):
+    if any(token in lowered for token in (".env", "secret", "credential", "token", "private_key", ".pickle", ".pkl", ".db", ".sqlite", ".pem", ".key", ".p12", ".pfx")):
         raise ValueError("sensitive paths cannot be accessed by the local agent")
     return candidate
 
@@ -187,12 +188,22 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
     return "ERROR: unsupported tool"
 
 
+def _is_local_ollama_endpoint(endpoint: str) -> bool:
+    try:
+        parsed = urlsplit(endpoint)
+        return (parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost"}
+                and parsed.port == 11434 and parsed.path == "/api/chat"
+                and parsed.username is None and parsed.password is None)
+    except ValueError:
+        return False
+
+
 def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
     """Run a local Ollama/Qwen tool-using coding loop; never calls a hosted LLM."""
     model = os.environ.get("NEXUS_AUTOPILOT_MODEL", "qwen2.5-coder:7b")
     endpoint = os.environ.get("NEXUS_OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
-    if not endpoint.startswith("http://127.0.0.1:") and not endpoint.startswith("http://localhost:"):
-        return 126, "refused non-loopback Ollama endpoint"
+    if not _is_local_ollama_endpoint(endpoint):
+        return 126, "refused non-loopback or nonstandard Ollama endpoint"
     prompt = task.get("prompt", "").strip()
     if not prompt:
         return 2, "agent task has no prompt"
