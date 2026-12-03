@@ -509,12 +509,14 @@ try {
     visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
     themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
+    headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
     customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none"
   }));
   if (fixedThemeState.theme !== "spotify" || fixedThemeState.visualThemeCount !== 0 ||
-      fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 0 ||
+      fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 1 ||
+      JSON.stringify(fixedThemeState.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
       !fixedThemeState.customizationHidden) {
-    throw new Error("NEXUS current release must keep one approved theme across menu positions: " + JSON.stringify(fixedThemeState));
+    throw new Error("NEXUS must keep four approved reference themes in the header across menu positions: " + JSON.stringify(fixedThemeState));
   }
 
   await page.evaluate(() => {
