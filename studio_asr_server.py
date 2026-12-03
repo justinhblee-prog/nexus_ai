@@ -4,9 +4,9 @@ from __future__ import annotations
 import os
 import tempfile
 from pathlib import Path
-from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from studio_asr import StudioASRError, transcribe_with_whisperx
@@ -38,10 +38,10 @@ app.add_middleware(
 async def loopback_origin_guard(request, call_next):
     host = (request.url.hostname or "").lower()
     if host not in {"127.0.0.1", "localhost", "::1"}:
-        raise HTTPException(status_code=403, detail="Loopback host only")
+        return JSONResponse(status_code=403, content={"detail": "Loopback host only"})
     origin = request.headers.get("origin")
     if request.method not in {"GET", "HEAD", "OPTIONS"} and origin and origin not in ALLOWED_ORIGINS:
-        raise HTTPException(status_code=403, detail="Origin not allowed")
+        return JSONResponse(status_code=403, content={"detail": "Origin not allowed"})
     return await call_next(request)
 
 
