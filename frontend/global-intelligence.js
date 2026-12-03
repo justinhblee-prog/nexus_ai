@@ -31,7 +31,8 @@
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
     const categories = Array.isArray(data.category_summary) ? data.category_summary : [];
-    const scan = data.scan && typeof data.scan === "object" ? data.scan : {};
+    const scanCandidate = data.fallback_scan || data.scan;
+    const scan = scanCandidate && typeof scanCandidate === "object" ? scanCandidate : {};
     const sourceSummary = scan.source_summary && typeof scan.source_summary === "object" ? scan.source_summary : {};
     const sourceEntries = Object.entries(sourceSummary).filter(([, details]) => details && typeof details === "object");
     const failedSourceEntries = sourceEntries.filter(([, details]) => details.status === "failed");
