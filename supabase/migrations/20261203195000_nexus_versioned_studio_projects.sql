@@ -104,7 +104,31 @@ BEGIN
     FROM jsonb_array_elements(COALESCE(v_document->'tracks','[]'::jsonb)) AS t(track_doc)
     CROSS JOIN LATERAL jsonb_array_elements(COALESCE(t.track_doc->'clips','[]'::jsonb)) AS c(clip_doc)
   LOOP
-    IF v_asset IS NULL OR v_asset !~ '^[0-9a-fA-F-]{36}$' OR NOT EXISTS (
+    IF v_asset IS NULL OR v_asset !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12} OR NOT EXISTS (
+      SELECT 1 FROM public.shorts_assets
+      WHERE workspace_id=p_workspace_id AND asset_id=v_asset::uuid AND deleted_at IS NULL
+    ) THEN
+      RAISE EXCEPTION 'Studio project references an unavailable workspace asset' USING ERRCODE = '42501';
+    END IF;
+  END LOOP;
+  INSERT INTO public.shorts_job_studio_project_revisions
+    (workspace_id,job_id,revision,document,created_by)
+  VALUES (p_workspace_id,p_job_id,v_next,v_document,v_user_id);
+  INSERT INTO public.shorts_job_studio_projects
+    (workspace_id,job_id,project_id,revision,document,updated_by,updated_at)
+  VALUES (p_workspace_id,p_job_id,v_project_id,v_next,v_document,v_user_id,now())
+  ON CONFLICT (workspace_id,job_id) DO UPDATE SET
+    project_id=EXCLUDED.project_id, revision=EXCLUDED.revision,
+    document=EXCLUDED.document, updated_by=EXCLUDED.updated_by, updated_at=now();
+  RETURN jsonb_build_object('saved',true,'revision',v_next,'project',v_document);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.load_hosted_studio_project(text,uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.save_hosted_studio_project(text,uuid,integer,jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.load_hosted_studio_project(text,uuid),
+  public.save_hosted_studio_project(text,uuid,integer,jsonb) TO authenticated;
+ OR NOT EXISTS (
       SELECT 1 FROM public.shorts_assets
       WHERE workspace_id=p_workspace_id AND asset_id=v_asset::uuid AND deleted_at IS NULL
     ) THEN
