@@ -108,10 +108,46 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     )
     if has_timeline_media:
         from studio_timeline_renderer import render_studio_timeline
-        voice_path = f"output/voice_timeline_{ts}.mp3" if full_script else None
+        explicit_audio = any(
+            track.get("kind") == "audio" and track.get("clips")
+            for track in project_document.get("tracks", [])
+        )
+        voice_path = f"output/voice_timeline_{ts}.mp3" if full_script and not explicit_audio else None
         try:
+            narration_ms = 0
             if voice_path:
                 generate_announcer_audio(full_script, channel_name, voice_path, voice_settings=voice_settings)
+                narration = AudioFileClip(voice_path)
+                narration_ms = round(narration.duration * 1000)
+                narration.close()
+            caption_track = next(
+                (track for track in project_document.get("tracks", []) if track.get("kind") == "caption"),
+                None,
+            )
+            if caption_track is not None and not caption_track.get("cues") and full_script:
+                language = str((voice_settings or {}).get("caption_language", "ko-KR"))
+                caption_track["language"] = "en" if language.startswith("en") else "ja" if language.startswith("ja") else "ko"
+                sentences_for_captions = split_manual_script(full_script)
+                media_end = max(
+                    [
+                        int(clip.get("timeline_start_ms", 0))
+                        + int((int(clip.get("source_out_ms", 0)) - int(clip.get("source_in_ms", 0))) / max(float(clip.get("rate") or 1), 0.01))
+                        for track in project_document.get("tracks", [])
+                        for clip in track.get("clips", [])
+                    ] or [0]
+                )
+                total_ms = max(narration_ms, media_end, 1000)
+                weights = [max(1, len(sentence)) for sentence in sentences_for_captions]
+                total_weight = sum(weights) or 1
+                cursor = 0
+                cues = []
+                for index, (sentence, weight) in enumerate(zip(sentences_for_captions, weights)):
+                    end = total_ms if index == len(weights) - 1 else cursor + max(300, round(total_ms * weight / total_weight))
+                    end = min(total_ms, end)
+                    if end > cursor:
+                        cues.append({"id": f"auto-caption-{index + 1}", "start_ms": cursor, "end_ms": end, "text": sentence})
+                    cursor = end
+                caption_track["cues"] = cues
             render_studio_timeline(project_document, project_assets, mp4_path, voice_audio_path=voice_path)
             return mp4_path, title, full_script
         finally:
