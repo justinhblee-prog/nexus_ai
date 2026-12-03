@@ -26,7 +26,7 @@
     source_failed: "소스 수집 실패", not_observed: "아직 미관측"
   })[status] || "상태 미확인";
 
-  function render(root, data, onSelect) {
+  function render(root, data, onSelect, pipeline = {}) {
     const trends = Array.isArray(data.trends) ? data.trends : [];
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
@@ -86,6 +86,62 @@
         <div class="ngi-card-actions"><button type="button" data-select="${index}" aria-label="1차 승인 요청: ${esc(trend.topic || "트렌드")}">1차 승인 요청</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
       </article>`;
     }).join("");
+    const marketCoordinates = {
+      US:[-98,39],CA:[-106,57],MX:[-102,23],BR:[-52,-10],AR:[-64,-34],CL:[-71,-33],CO:[-74,4],
+      GB:[-3,55],IE:[-8,53],FR:[2,46],DE:[10,51],ES:[-4,40],IT:[12,42],NL:[5,52],SE:[15,62],PL:[19,52],TR:[35,39],RU:[90,60],
+      ZA:[25,-29],NG:[8,9],EG:[30,26],AE:[54,24],SA:[45,24],IN:[79,22],PK:[69,30],BD:[90,24],
+      CN:[104,35],JP:[138,37],KR:[128,36],TW:[121,24],HK:[114,22],SG:[104,1],TH:[101,15],VN:[108,16],PH:[122,12],ID:[118,-2],
+      AU:[134,-25],NZ:[174,-41]
+    };
+    const mapPoints = coverage.map((country) => {
+      const code = String(country.region || "").toUpperCase();
+      const coordinates = marketCoordinates[code];
+      if (!coordinates) return null;
+      const x = 20 + (coordinates[0] + 180) / 360 * 960;
+      const y = 18 + (90 - coordinates[1]) / 180 * 464;
+      const status = country.coverage_status || "not_observed";
+      return { code, name: country.name || code, x, y, status, signals: Number(country.signal_count || 0) };
+    }).filter(Boolean);
+    const mapMarkup = `<section class="ngi-section ngi-market-map" aria-label="Interactive world market map">
+      <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL MARKET MAP</span><h3>국가별 시장 신호 지도</h3><p class="ngi-disclaimer">국가별 관측 지점을 선택하면 해당 시장의 트렌드로 이동합니다.</p></div><span>${number(mapPoints.length)}개 시장 표시</span></div>
+      <div class="ngi-map-frame"><svg class="ngi-world-map" viewBox="0 0 1000 500" role="group" aria-label="국가별 트렌드 관측 지도">
+        <defs><pattern id="ngi-map-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="ngi-map-gridline" fill="none"/></pattern></defs>
+        <rect width="1000" height="500" fill="url(#ngi-map-grid)"/>
+        <g class="ngi-landmass">
+          <path d="M75 103l35-35 62-20 42 17 29 37-12 28-37 8-12 30-29 9-12 35-34 2-22-24-37-7-20-31 11-31zM185 236l35 12 23 35-5 39-24 45-18 57-25-20-9-50-24-45 12-39zM420 92l35-28 53 2 21 21 48-4 36 19 47-7 45 16 38-4 35 21-5 22-45 7-22 27-36 1-23 24-38-4-20-21-33 6-26-19-34 4-26-22-39 7-21-25-29 2-19-21zM486 214l41-13 35 16 18 39-13 37-20 34-13 53-25 38-26-26-8-49-24-40 6-49zM715 310l37-12 52 8 34 31-19 30-54 8-38-22zM830 380l43-7 33 17-14 21-44 2z" />
+          <path d="M350 74l21-12 18 9-7 22-23 8zM900 145l24-9 19 16-12 24-26-6z" />
+        </g>
+        <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)} 시장 선택 · ${number(point.signals)}개 신호" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)} · ${number(point.signals)} signals · ${esc(coverageLabel(point.status))}</title></g>`).join("")}</g>
+      </svg></div>
+      <div class="ngi-map-legend"><span class="is-observed">관측 신호 있음</span><span class="is-failed">수집 실패</span><span class="is-idle">미관측 / 대기</span></div>
+      <div class="ngi-map-detail" data-map-detail aria-live="polite">지도에서 국가를 선택하면 해당 국가의 수집 결과와 트렌드 목록을 확인할 수 있습니다.</div>
+    </section>`;
+    const jobs = Array.isArray(pipeline.jobs) ? pipeline.jobs : [];
+    const overview = pipeline.overview && typeof pipeline.overview === "object" ? pipeline.overview : {};
+    const approvals = Array.isArray(pipeline.trendApprovals) ? pipeline.trendApprovals : [];
+    const pendingDiscovery = approvals.filter((item) => item.status === "pending").length;
+    const pendingReview = jobs.filter((job) => job.stage === "review_pending" && job.approval_status === "pending").length;
+    const publishedJobs = jobs.filter((job) => job.stage === "published").length;
+    const failedJobs = jobs.filter((job) => ["failed", "error"].includes(String(job.stage || "").toLowerCase())).length;
+    const productionJobs = jobs.filter((job) => !["review_pending", "published", "failed", "error", "cancelled"].includes(String(job.stage || "").toLowerCase())).length;
+    const pipelineStages = [
+      ["DISCOVERY","트렌드 승인 대기",pendingDiscovery,"discovery"],
+      ["PRODUCTION","제작 진행 / 대기",productionJobs,"production"],
+      ["REVIEW","최종 검토 대기",pendingReview,"review"],
+      ["PUBLISHED","게시 완료",Math.max(publishedJobs, Number(overview.published_count || 0)),"published"]
+    ];
+    const recentJobs = jobs.slice(0,4).map((job) => {
+      const stage = String(job.stage || "unknown");
+      const title = job.title || job.topic || "제목 미정";
+      const statusLabel = stage === "review_pending" ? "최종 검토 대기" : stage === "published" ? "게시 완료" : stage === "failed" ? "실패" : stage === "queued" ? "제작 대기" : stage;
+      return `<div class="ngi-pipeline-job"><span class="ngi-job-state state-${esc(stage)}"></span><div><strong>${esc(title)}</strong><small>${esc(statusLabel)}</small></div></div>`;
+    }).join("");
+    const pipelineMarkup = `<section class="ngi-section ngi-pipeline" aria-label="Production pipeline status">
+      <div class="ngi-section-head"><div><span class="ngi-kicker">WORKFLOW CONTROL</span><h3>전체 작업 진행 현황</h3><p class="ngi-disclaimer">워크스페이스 작업 API와 승인 목록 기준</p></div><span>${number(overview.job_count ?? jobs.length)}개 작업</span></div>
+      <div class="ngi-pipeline-flow">${pipelineStages.map(([key,label,count,slug],index)=>`<div class="ngi-pipeline-stage stage-${slug}"><small>${key}</small><strong>${number(count)}</strong><span>${label}</span></div>${index<3?'<i class="ngi-pipeline-arrow" aria-hidden="true">›</i>':''}`).join("")}</div>
+      <div class="ngi-pipeline-footer"><span>수집·제작 실패 <b>${number(failedJobs)}</b></span><span>검수 대기 <b>${number(pendingReview)}</b></span><span>승인 요청 <b>${number(pendingDiscovery)}</b></span></div>
+      <div class="ngi-pipeline-recent">${recentJobs || '<p class="ngi-empty">연결된 제작 작업이 없습니다. 트렌드를 선택해 제작 흐름을 시작하세요.</p>'}</div>
+    </section>`;
     const countryCards = coverage.map((country) => {
       const status = country.coverage_status || "not_observed";
       const statusClass = status === "observed" ? "is-observed" : status === "source_failed" ? "is-failed" : "is-idle";
@@ -109,6 +165,8 @@
       <section class="ngi-shell" aria-label="Global intelligence dashboard">
         <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Trend Radar</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
         <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(coveragePct)}</strong></div></div>
+        ${mapMarkup}
+        ${pipelineMarkup}
         <section class="ngi-section ngi-timeline" aria-label="Global observation timeline">
           <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL SIGNAL MOMENTUM</span><h3>글로벌 관측 추이</h3><p class="ngi-disclaimer">실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다.</p></div>
             <span>${timeline.length ? `${number(timeline.length)}일 관측 이력` : "이력 대기 중"}</span></div>
@@ -154,7 +212,7 @@
     root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => onSelect?.(trends[Number(el.dataset.select)])));
   }
 
-  async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect }) {
+  async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, pipeline = {} }) {
     if (!root || !workspaceId || !accessToken) throw new Error("root, workspaceId and accessToken are required");
     root.innerHTML = '<div class="ngi-loading" role="status">글로벌 트렌드 데이터를 불러오는 중…</div>';
     try {
@@ -167,6 +225,22 @@
       render(root, data, (trend) => {
         root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
         if (typeof onSelect === "function") onSelect(trend);
+      }, pipeline);
+      const countryFilter = root.querySelector('[data-filter="country"]');
+      const detail = root.querySelector("[data-map-detail]");
+      root.querySelectorAll("[data-map-country]").forEach((point) => {
+        const selectCountry = () => {
+          const code = point.dataset.mapCountry;
+          if (countryFilter && [...countryFilter.options].some((option) => option.value === code)) {
+            countryFilter.value = code;
+            countryFilter.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+          root.querySelectorAll("[data-map-country]").forEach((item) => item.classList.toggle("is-selected", item === point));
+          const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === code);
+          if (detail && market) detail.textContent = `${market.name || code} · ${number(market.signal_count || 0)}개 신호 · 소스 ${number(market.successful_source_count || 0)}/${number(market.configured_source_count || 0)} 성공 · ${coverageLabel(market.coverage_status || "not_observed")}`;
+        };
+        point.addEventListener("click", selectCountry);
+        point.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectCountry(); } });
       });
       return data;
     } catch (error) {
