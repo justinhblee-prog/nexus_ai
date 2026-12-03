@@ -322,7 +322,7 @@ class HostedApprovalDelegationReq(BaseModel):
 
 class HostedWorkspacePreferencesReq(BaseModel):
     layout: str = Field(default="intelligence", pattern="^(intelligence|creator|global|operations)$")
-    theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")
+    theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light|aurora)$")
     accent: str = Field(default="#4d8dff", pattern="^#[0-9A-Fa-f]{6}$")
     card: str = Field(default="rounded", pattern="^(flat|rounded|glass)$")
     density: str = Field(default="comfortable", pattern="^(comfortable|compact)$")
