@@ -59,7 +59,8 @@ class StudioTTSServerContractTests(unittest.TestCase):
 
 
     def test_local_acceptance_benchmark_requires_explicit_download_acknowledgement(self):
-        script = pathlib.Path("scripts/smoke_local_tts.py").read_text(encoding="utf-8")
+        from pathlib import Path
+        script = Path("scripts/smoke_local_tts.py").read_text(encoding="utf-8")
         self.assertIn("--allow-model-download", script)
         self.assertIn("Qwen3-TTS", script)
         self.assertIn('("ko", "en", "ja")', script)
