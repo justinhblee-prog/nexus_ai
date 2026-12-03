@@ -29,14 +29,15 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
     if not isinstance(value, str):
         return ""
     candidate = value.strip()
-    if not candidate or candidate != value or any(char.isspace() for char in candidate) or chr(92) in candidate:
+    if (not candidate or len(candidate) > limit or candidate != value
+            or any(char.isspace() for char in candidate) or chr(92) in candidate):
         return ""
     from urllib.parse import urlsplit
     try:
         parsed = urlsplit(candidate)
         if parsed.scheme.lower() not in {"https", "http"} or not parsed.hostname:
             return ""
-        if parsed.username is not None or parsed.password is not None:
+        if parsed.username is not None or parsed.password is not None or parsed.netloc.endswith(":"):
             return ""
         _ = parsed.port
     except ValueError:
