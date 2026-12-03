@@ -27,6 +27,7 @@ STATE_DIR = ROOT / ".nexus-autopilot"
 STATE_FILE = STATE_DIR / "state.json"
 ALLOWED_COMMANDS = {
     ("python", "-m", "pytest"),
+    ("python", "-m", "unittest"),
     ("python", "-m", "compileall"),
     ("git", "diff", "--check"),
     ("npm", "run", "test"),
@@ -273,6 +274,8 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
     states = state.setdefault("tasks", {})
     for task in tasks:
         states.setdefault(task["id"], {"status": "pending", "attempts": 0, "history": []})
+        if enable_agent and task["kind"] == "agent" and states[task["id"]]["status"] == "blocked":
+            states[task["id"]]["status"] = "pending"
 
     completed_this_run = 0
     while completed_this_run < max_jobs:
