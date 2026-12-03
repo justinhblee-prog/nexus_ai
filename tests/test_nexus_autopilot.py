@@ -100,6 +100,16 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(state["tasks"]["retry"]["attempts"], 2)
         self.assertEqual(state["tasks"]["retry"]["status"], "succeeded")
 
+
+    def test_only_named_approval_tasks_can_be_approved(self):
+        backlog = autopilot.load_backlog()
+        state = {"version": 1, "tasks": {}}
+        autopilot.apply_approvals(backlog, state, ["local-gpu-sampling-approval"])
+        self.assertEqual(state["tasks"]["local-gpu-sampling-approval"]["status"], "succeeded")
+        self.assertEqual(state["tasks"]["local-gpu-sampling-approval"]["approval_source"], "explicit CLI flag")
+        with self.assertRaisesRegex(ValueError, "not an approval task"):
+            autopilot.apply_approvals(backlog, state, ["frontend-world-map"])
+
     def test_ollama_endpoint_must_be_exact_loopback(self):
         self.assertTrue(autopilot._is_local_ollama_endpoint("http://127.0.0.1:11434/api/chat"))
         self.assertTrue(autopilot._is_local_ollama_endpoint("http://localhost:11434/api/chat"))
