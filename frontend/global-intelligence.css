@@ -673,3 +673,32 @@
 .ngi-map-point,.ngi-country-shape{touch-action:manipulation}
 @media(max-width:760px){.ngi-map-frame{padding:3px}.ngi-world-map{min-height:0}.ngi-map-legend{gap:8px 12px;font-size:9px}.ngi-map-label{font-size:10px;letter-spacing:2px}}
 @media(prefers-reduced-motion:reduce){.ngi-country-shape{transition:none}}
+
+
+/* PC-first composition: let the world map occupy the full intelligence canvas.
+   Country selection refreshes the existing market detail and trend results below. */
+@media (min-width: 1051px) {
+  #global-intelligence-root .ngi-map-intelligence {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 18px;
+  }
+  #global-intelligence-root .ngi-market-map {
+    width: 100%;
+    min-width: 0;
+  }
+  #global-intelligence-root .ngi-map-frame {
+    min-height: 0;
+    padding: clamp(10px, 1.2vw, 18px);
+  }
+  #global-intelligence-root .ngi-world-map {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    min-height: 0;
+    aspect-ratio: 2 / 1;
+  }
+  #global-intelligence-root .ngi-cross-market {
+    width: 100%;
+    min-width: 0;
+  }
+}

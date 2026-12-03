@@ -205,6 +205,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(".ngi-country-shape.is-selected", self.css)
 
 
+    def test_pc_dashboard_gives_world_map_full_width_and_keeps_country_selection_detail(self):
+        self.assertIn("#global-intelligence-root .ngi-map-intelligence {", self.css)
+        self.assertIn("grid-template-columns: minmax(0, 1fr) !important;", self.css)
+        self.assertIn("aspect-ratio: 2 / 1;", self.css)
+        self.assertIn('data-map-detail aria-live="polite"', self.js)
+        self.assertIn('url.searchParams.set("region", region)', self.js)
+        self.assertIn("const market = (data.country_coverage || []).find", self.js)
+
+
 
 if __name__ == "__main__":
     unittest.main()
