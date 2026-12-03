@@ -55,6 +55,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn('id="studio-dub-script"', self.ui)
         self.assertIn("voice-preview',{method:'POST'", self.ui)
         self.assertIn("activeStudioProject.render_language=language", self.ui)
+        self.assertIn("dubCaptionTrack.cues.push(...dubCueSegments.map", self.ui)
+        self.assertIn("cursor+duration>600000", self.ui)
         self.assertIn("audio · '+track.language", self.ui)
         self.assertIn("selected_audio_locale", pathlib.Path("video_maker.py").read_text(encoding="utf-8"))
 
