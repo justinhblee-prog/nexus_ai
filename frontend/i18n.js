@@ -12,8 +12,8 @@
   let state=translatedNodes.get(node);
   if(!state){state={source:node.nodeValue,last:node.nodeValue};translatedNodes.set(node,state)}
   else if(node.nodeValue!==state.last){state.source=node.nodeValue}
-  const leading=state.source.match(/^\\s*/)?.[0]||'';
-  const trailing=state.source.match(/\\s*$/)?.[0]||'';
+  const leading=state.source.match(/^\s*/)?.[0]||'';
+  const trailing=state.source.match(/\s*$/)?.[0]||'';
   const core=state.source.slice(leading.length,state.source.length-trailing.length);
   const translated=activeLocale==='ko'?core:(dictionaries[activeLocale]?.[core]||core);
   const next=activeLocale==='ko'?state.source:leading+translated+trailing;
