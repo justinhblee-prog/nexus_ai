@@ -558,6 +558,45 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
         self.assertFalse(result["items"][0]["can_review"])
 
+
+    def test_production_approval_queue_scopes_all_variant_target_channels(self):
+        approval_id = "55555555-5555-4555-8555-555555555555"
+        other_user = "66666666-6666-4666-8666-666666666666"
+        job_id = "77777777-7777-4777-8777-777777777777"
+        primary_channel = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        target_channels = [
+            "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        ]
+        client = Mock()
+        client.select.side_effect = [
+            [{
+                "approval_id": approval_id, "job_id": job_id,
+                "requested_by": other_user, "status": "pending",
+            }],
+            [{
+                "job_id": job_id, "channel_id": primary_channel,
+                "topic": "Multi-channel scope", "title": "Multi-channel scope",
+                "stage": "production_approval_pending", "created_by": other_user,
+            }],
+            [{
+                "job_id": job_id,
+                "settings": {"trend_context": {"region": "KR", "category": "Technology"}},
+            }],
+            [
+                {"job_id": job_id, "platform_id": "youtube", "target_channel_id": target_channels[0]},
+                {"job_id": job_id, "platform_id": "tiktok", "target_channel_id": target_channels[1]},
+            ],
+            [{"production_approval_mode": "delegated"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "_require_workspace_member", return_value="editor"), \\
+             patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True) as delegated:
+            result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
+        self.assertTrue(result["items"][0]["can_review"])
+        self.assertEqual(delegated.call_args.args[3]["channel_ids"], target_channels)
+        self.assertEqual(delegated.call_args.args[3]["channel_id"], primary_channel)
+
     def test_production_approval_review_calls_atomic_scoped_review_rpc(self):
         approval_id = UUID("55555555-5555-4555-8555-555555555555")
         client = Mock()
