@@ -80,3 +80,15 @@
 .ngi-health-failures>span{font-size:10px;color:var(--muted,#91a0b8);overflow-wrap:anywhere}
 .ngi-health-failures b{color:var(--text,#f4f7fb)}
 @media(max-width:420px){.ngi-health-metrics strong{font-size:17px}}
+
+
+/* Source-backed global observation timeline */
+.ngi-timeline{overflow:hidden}
+.ngi-timeline .ngi-section-head>div{display:grid;gap:5px}
+.ngi-timeline .ngi-section-head h3{margin:0}
+.ngi-timeline-svg{display:block;width:100%;height:auto;min-height:145px;overflow:visible}
+.ngi-chart-grid{stroke:var(--line,#263c5d);stroke-width:1;stroke-dasharray:4 6}
+.ngi-timeline-area{fill:#3978ed18}
+.ngi-timeline-line{fill:none;stroke:var(--accent,#5b91ff);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.ngi-timeline-dot{fill:var(--panel,#0b101d);stroke:var(--accent,#5b91ff);stroke-width:2;vector-effect:non-scaling-stroke}
+.ngi-chart-label{fill:var(--muted,#91a0b8);font-size:11px}
