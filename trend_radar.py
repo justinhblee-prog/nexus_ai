@@ -8,6 +8,7 @@ from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor
 
 from audit_log import _redact_string_value
+from hosted_intelligence import normalize_source_url
 
 DB_PATH = "data/studio_data.db"
 HTTP_HEADERS = {"User-Agent": "NEXUS-STUDIO-PRO/1.0 (trend research)"}
@@ -154,8 +155,9 @@ def _parse_rss_safe(geo, label, url):
                     if match:
                         multiplier = {"": 1, "K": 1_000, "M": 1_000_000, "B": 1_000_000_000}[match.group(2).upper()]
                         source_score = int(float(match.group(1).replace(",", "")) * multiplier)
-            if title and link.startswith("http"):
-                items.append((geo, title, label, link, source_score))
+            safe_link = normalize_source_url(link)
+            if title:
+                items.append((geo, title, label, safe_link or None, source_score))
             if len(items) >= 12:
                 break
     except (requests.RequestException, ET.ParseError, ValueError) as exc:
@@ -200,7 +202,7 @@ def _fetch_hn():
             response.raise_for_status()
             item = response.json()
             if item and item.get("title"):
-                url = item.get("url") or f"https://news.ycombinator.com/item?id={story_id}"
+                url = normalize_source_url(item.get("url")) or f"https://news.ycombinator.com/item?id={story_id}"
                 return ("US", item["title"], "Hacker News", url, int(item.get("score") or 0))
         except (requests.RequestException, ValueError, TypeError) as exc:
             print(f"Hacker News item {story_id} unavailable: {exc}")
@@ -307,7 +309,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
                 "source_rank": rank,
                 "topic": topic,
                 "source_name": source_name,
-                "source_url": source_url if str(source_url).startswith("https://") else None,
+                "source_url": normalize_source_url(source_url) or None,
                 "source_score": source_score,
                 "source_score_label": score_label,
                 "growth_pct": None,
@@ -335,7 +337,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "source_rank": rank,
             "topic": topic,
             "source_name": source_name,
-            "source_url": source_url if str(source_url).startswith("https://") else None,
+            "source_url": normalize_source_url(source_url) or None,
             "source_score": source_score,
             "source_score_label": "Hacker News points",
             "growth_pct": None,
