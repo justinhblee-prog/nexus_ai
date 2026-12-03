@@ -92,12 +92,14 @@ BEGIN
   END IF;
 
   IF v_role NOT IN ('owner','admin') THEN
+    -- Lock the job before inspecting its approval row. Retries and reviewers
+    -- use this same lock order so a concurrent replay cannot observe stale state.
+    SELECT stage INTO v_job_stage FROM public.shorts_jobs
+    WHERE workspace_id = p_workspace_id AND job_id = v_job_id FOR UPDATE;
     SELECT status INTO v_approval_status
     FROM public.workspace_production_approvals
     WHERE workspace_id = p_workspace_id AND job_id = v_job_id;
     v_approval_found := FOUND;
-    SELECT stage INTO v_job_stage FROM public.shorts_jobs
-    WHERE workspace_id = p_workspace_id AND job_id = v_job_id FOR UPDATE;
     -- Idempotent retries can reference a job created before this gate was installed.
     -- If that job is still queued, move it behind approval rather than letting replay bypass policy.
     IF NOT v_approval_found AND v_job_stage = 'queued' THEN
@@ -142,6 +144,8 @@ AS $function$
 DECLARE
   v_approval public.workspace_production_approvals%ROWTYPE;
   v_job public.shorts_jobs%ROWTYPE;
+  v_workspace_id text;
+  v_job_id uuid;
   v_mode text := 'required';
   v_decision_status text;
 BEGIN
@@ -151,11 +155,18 @@ BEGIN
   IF p_decision IS NULL OR p_decision NOT IN ('approve','reject') THEN
     RAISE EXCEPTION 'review decision is invalid' USING ERRCODE = '22023';
   END IF;
-  SELECT * INTO v_approval FROM public.workspace_production_approvals
-  WHERE approval_id = p_approval_id FOR UPDATE;
+  -- Read identifiers without locking the approval row, then lock job first.
+  -- Creation/replay takes the job lock before touching the approval row as well.
+  SELECT workspace_id, job_id INTO v_workspace_id, v_job_id
+  FROM public.workspace_production_approvals
+  WHERE approval_id = p_approval_id;
   IF NOT FOUND THEN RETURN jsonb_build_object('error','not_found'); END IF;
   SELECT * INTO v_job FROM public.shorts_jobs
-  WHERE workspace_id = v_approval.workspace_id AND job_id = v_approval.job_id FOR UPDATE;
+  WHERE workspace_id = v_workspace_id AND job_id = v_job_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('error','not_found'); END IF;
+  SELECT * INTO v_approval FROM public.workspace_production_approvals
+  WHERE approval_id = p_approval_id
+    AND workspace_id = v_workspace_id AND job_id = v_job_id FOR UPDATE;
   IF NOT FOUND THEN RETURN jsonb_build_object('error','not_found'); END IF;
   IF COALESCE((SELECT prevent_self_approval FROM public.workspace_approval_policies
     WHERE workspace_id = v_job.workspace_id),true)
