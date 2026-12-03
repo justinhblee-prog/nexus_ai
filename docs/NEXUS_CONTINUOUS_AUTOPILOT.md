@@ -30,7 +30,7 @@ The coding agent uses only the local Ollama service at `127.0.0.1:11434` and def
 - A code-edit job is not marked successful unless a predefined check passes after its final file edit.
 - The local agent can list/read/write repository files and invoke only predefined checks. It cannot delete files, access secrets, access protected directories, run arbitrary shell commands, publish content, or deploy.
 - The agent must read `AGENTS.md`, the operating process, and the work ledger before choosing work. Already VERIFIED ledger items must not be reopened without new regression evidence.
-- The approval-gated Preview task never executes automatically.
+- Device sampling, live database rollout, provider E2E and Preview each have separate approval tasks. Record only the approval you intend to grant with `-ApproveTask <task-id>`; this records authorization but does not itself download models, migrate databases, publish, or deploy.
 
 ## GitHub Actions
 
