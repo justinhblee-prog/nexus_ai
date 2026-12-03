@@ -205,7 +205,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("].map(x=>'<div class=\"statline\"><span>'+x[0]+'</span><b>'+fmt(x[1])+'</b></div>')", self.html)
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
-    def test_legacy_custom_color_controls_and_deferred_theme_switcher_are_hidden(self):
+    def test_legacy_custom_accent_controls_are_hidden_and_header_theme_switcher_is_active(self):
         self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", self.html)
         for control in ("card-style", "density", "font-family", "chart-style"):
             self.assertIn('id="' + control + '"', self.html)
