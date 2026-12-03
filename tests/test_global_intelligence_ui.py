@@ -144,6 +144,14 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_world_map_covers_all_nonstandard_configured_markets(self):
         for code in ("MY", "NO", "DK", "FI", "CH", "AT", "BE", "PT", "IL", "KE"):
             self.assertIn(f"{code}:[", self.js)
+    def test_world_map_is_primary_and_country_selection_calls_region_api(self):
+        self.assertIn("ngi-map-intelligence", self.js)
+        self.assertIn("GLOBAL RISING SIGNALS", self.js)
+        self.assertIn('url.searchParams.set("region", region)', self.js)
+        self.assertIn("onRegionSelect?.(countryFilter.value)", self.js)
+        self.assertIn("selectedRegion", self.js)
+        self.assertIn("#global-intelligence-root .ngi-map-intelligence", self.css)
+        self.assertIn("#global-intelligence-root .ngi-map-frame{min-height:clamp(330px", self.css)
 
     def test_pipeline_stages_render_as_readable_status_cards(self):
         self.assertIn(".ngi-pipeline-flow{display:grid", self.css)
