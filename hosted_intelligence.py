@@ -54,7 +54,8 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "reach_estimate": _number(next((row[key] for key in ("reach_estimate", "views", "volume") if row.get(key) is not None), None)),
         "source_score": _number(row.get("source_score")),
         "source_score_label": _text(row.get("source_score_label"), 48),
-        "source_rank": _number(row.get("source_rank") or row.get("rank_no")),
+        # Zero is a valid provider rank; fall back only when the primary field is absent.
+        "source_rank": _number(row.get("source_rank") if row.get("source_rank") is not None else row.get("rank_no")),
         "rank_scope": _text(row.get("rank_scope"), 48),
         "source_status": _text(row.get("source_status"), 32),
         "stale": bool(row.get("stale", False)),
