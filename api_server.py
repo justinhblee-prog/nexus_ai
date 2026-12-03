@@ -5388,17 +5388,17 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
     _validate_workspace_id(workspace_id)
     if limit < 1 or limit > 500:
         raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
-    selected_region = str(region or "").strip().upper()
-    configured_regions = {
-        str(item[0]).strip().upper()
-        for item in getattr(trend_radar, "MARKET_REGIONS", ())
-        if item and str(item[0]).strip()
-    }
-    if selected_region and selected_region not in configured_regions:
-        raise HTTPException(status_code=422, detail="region is not a configured market")
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        selected_region = str(region or "").strip().upper()
+        configured_regions = {
+            str(item[0]).strip().upper()
+            for item in getattr(trend_radar, "MARKET_REGIONS", ())
+            if item and str(item[0]).strip()
+        }
+        if selected_region and selected_region not in configured_regions:
+            raise HTTPException(status_code=422, detail="region is not a configured market")
         from hosted_intelligence import build_intelligence_snapshot
         # Use the same membership-checked trend reader as the workspace Trends
         # view so the global dashboard receives the opt-in public-feed fallback
