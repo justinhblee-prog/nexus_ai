@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from hosted_worker import RenderQualityError, _safe_render_failure_code, _voice_settings_for_locale, process_one_job
+from hosted_worker import RenderQualityError, _safe_render_failure_code, voice_settings_for_locale, process_one_job
 
 
 JOB = {
