@@ -108,7 +108,7 @@ class SupabaseAdminClientTests(unittest.TestCase):
         asset_response = Mock(status_code=200)
         asset_response.json.return_value = [{
             "asset_id": "asset-1",
-            "storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/" + "a" * 32 + "-source.png",
+            "storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/" + "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-source.png",
             "media_type": "image/png",
             "size_bytes": 1200,
         }]
