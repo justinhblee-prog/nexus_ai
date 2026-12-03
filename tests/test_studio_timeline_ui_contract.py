@@ -47,5 +47,10 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("en-US-JennyNeural", self.ui)
 
 
+    def test_timeline_rerenders_after_clip_and_caption_saves(self):
+        self.assertIn("activeStudioProject=result.project;renderStudioTimelineVisual();renderStudioMediaTracks();renderStudioCues()", self.ui)
+        self.assertIn("labels=Array.from({length:5},(_,i)=>Math.round(duration*i/4))", self.ui)
+
+
 if __name__ == "__main__":
     unittest.main()
