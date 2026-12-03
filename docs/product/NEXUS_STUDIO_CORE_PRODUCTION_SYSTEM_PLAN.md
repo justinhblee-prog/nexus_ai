@@ -82,3 +82,111 @@ A screen, mock, fixture, passing unit test, or API stub alone is never considere
 ## Definition of done
 
 A creator can select a real trend, create a project, edit a multi-track timeline, generate/edit/synchronize subtitles, create and adjust multilingual dubbing, preview and render a real video, inspect/download the output, pass policy checks, and submit it for human approval. UI localization works in ko/en/ja. Tests and attached evidence cover desktop/tablet/mobile/foldable. No paid service or unsafe automatic publishing is introduced.
+
+
+## Master workflow — stage-by-stage execution and final integration
+
+This workflow is the controlling sequence for delivery. Work inside a stage may run in parallel only when its inputs/contracts are stable. A later stage cannot be declared complete while its entry gate is unmet.
+
+### Stage 0 — Baseline and inventory (first gate; no feature coding before evidence)
+**Lead lane: repository/backend audit. Supporting lane: frontend audit.**
+- Record the exact base commit and current branch/PR state.
+- Inventory existing routes, request/response models, project/job tables, storage buckets, render/FFmpeg entry points, speech/voice modules, auth/tenant checks, trend handoff, locale resources and UI routes.
+- Run existing tests before changes and capture baseline failures separately from newly introduced failures.
+- Produce a reuse/gap matrix: existing and reusable / partially implemented / absent / broken / requires user authorization.
+- Identify file ownership and shared-contract boundaries to prevent parallel edits colliding.
+**Exit gate:** inventory links and baseline test report exist; duplicate endpoints/tables are explicitly ruled out or justified.
+
+### Stage 1 — Product specification and shared contracts
+**Parallel lanes:** frontend interaction specification; backend data/API contract; speech engine capability audit; localization inventory.
+- Freeze the editor information architecture and interaction states: project list, editor, preview, media bin, timeline, inspector, subtitle workspace, audio/dubbing workspace and export/review.
+- Define a versioned project JSON schema and typed API contract, including validation/error shapes and compatibility strategy.
+- Define media asset metadata, timebase, clip/track semantics, subtitle segment timing, audio track mix, render profiles and job lifecycle states.
+- Define speech adapter interfaces independent of the selected local/free engine.
+- Define locale key namespaces and country-code based map labels.
+**Exit gate:** contract examples, schema validation fixtures, UI state map and API compatibility review are checked in. Frontend and backend agree on the same version.
+
+### Stage 2 — Foundation implementation
+**Parallel lanes:** frontend shell/timeline primitives; backend project persistence/API; locale infrastructure; media/speech adapters.
+- Frontend: responsive editor shell, project loading/saving state, timeline ruler/tracks/clip primitives, preview placeholder driven by actual project state, undo/redo command model.
+- Backend: extend existing project/job APIs where possible; project revision persistence, ownership checks, optimistic concurrency and idempotent job creation.
+- Media: asset validation/ingest and stable asset references using existing storage patterns.
+- Locale: ko/en/ja dictionaries, selector, persistence/fallback and missing-key test.
+**Exit gate:** a project can be created, loaded, edited and saved; authorization tests pass; UI has no inert controls disguised as complete actions.
+
+### Stage 3 — Editing and media assembly
+**Parallel lanes:** timeline interaction; media/render backend; responsive and accessibility tests.
+- Implement import, reorder, trim, split, delete, snapping, zoom, track mute/lock, keyboard controls, undo/redo and project autosave/recovery.
+- Implement scene/storyboard association and preview composition from real clip data.
+- Implement render profile validation and render job lifecycle using existing FFmpeg/runtime integration.
+- Verify output dimensions, aspect ratio, frame rate, duration, audio streams, error cleanup and retrievable artifacts.
+**Exit gate:** a user can make timeline edits and render a real inspectable MP4; the saved project reopens with edits intact.
+
+### Stage 4 — Speech, subtitles and dubbing
+**Parallel lanes:** transcription/subtitle backend; TTS/dubbing backend; subtitle/audio frontend.
+- Extract audio and run the selected free/local speech-to-text adapter; persist transcript segments and timestamps.
+- Generate editable subtitle segments; support SRT/VTT import/export, timing adjustment, line breaks, styling and safe-area preview.
+- Generate TTS per segment with language/voice selection and preview; persist audio assets and provenance.
+- Translate/adapt narration and align dubbed segments; allow manual timing correction and preserve original audio/music on separate tracks.
+- Add clear unsupported-language, no-model, low-confidence and processing-failure states.
+**Exit gate:** a real source video can be transcribed, edited, exported as subtitle files, dubbed in a supported target language and rendered with synchronized audio/subtitles. Do not substitute static demo audio.
+
+### Stage 5 — Global discovery and localized workflow
+**Parallel lanes:** map/localization frontend; trend API integration and security.
+- Localize all map country labels from stable country codes for ko/en/ja; do not translate identifiers sent to APIs.
+- On country selection, display actual returned trends with source, category, score/rank only when sourced, observation time, loading/empty/error states.
+- Selecting a real trend creates a project using its stable trend ID and context; DEMO remains read-only and cannot create real jobs.
+- Switching locale preserves country, filters, project and current editor state.
+**Exit gate:** real trend → project handoff is verified with API evidence in all three locales; DEMO isolation tests pass.
+
+### Stage 6 — Policy, review, publishing and analytics integration
+**Parallel lanes:** policy/review workflow; account publishing regression; analytics linkage.
+- Connect rendered project output to existing policy checks and human review.
+- Preserve explicit user approval before publish; YouTube visibility defaults to private.
+- Reuse existing connected account/OAuth state; verify account selection, permissions, upload state and failure recovery without requesting OAuth setup again unless an actual token error proves it necessary.
+- Link published asset/job IDs to real analytics records; never present estimates as YouTube Analytics data.
+**Exit gate:** policy result and human approval are auditable; publish remains blocked until approval; private-by-default behavior is regression-tested.
+
+### Stage 7 — Final integration and release candidate
+**Integration lane owns this stage; feature lanes fix defects in parallel.**
+- Integrate frontend, project API, media, speech, localization and discovery against the same contract version.
+- Run the complete journey: real trend → project → media ingest → script/storyboard → timeline edit → transcription/subtitles → dubbing → render → inspect/download → policy checks → human review.
+- Run desktop, tablet, mobile and foldable viewport suites; verify keyboard and touch interaction.
+- Run security checks for tenant isolation, upload validation, signed asset access, secrets, voice consent and DEMO isolation.
+- Run all existing regression suites: OAuth/session, trends, approvals, publishing privacy, analytics, backup/restore and real MP4 integration.
+- Attach screenshots, test logs, render metadata, sample output inspection and known limitations to the PR.
+**Exit gate:** all required checks pass on the exact final commit; no unresolved P0/P1 defects; each acceptance item has evidence.
+
+### Stage 8 — Preview acceptance and handoff
+- Deploy only to Preview after deployment quota permits; do not bypass limits, upgrade, or touch Production.
+- Verify the exact deployed SHA, then manually test sign-in → country selection → project creation → editing → subtitles/dubbing → render → review.
+- Record deployment URL/SHA and any Preview-only environment dependencies.
+- Keep PR draft until evidence is complete; request review only after all gates pass.
+- Merge and Production release require the user's explicit authorization.
+**Exit gate:** exact-SHA Preview acceptance record and user-facing completion matrix are available.
+
+## Parallel execution coordination rules
+
+- Maintain one work item per independently testable deliverable, with a named lane, owned paths, dependencies, contract version, acceptance test and evidence link.
+- Frontend, backend, speech and localization may progress concurrently after Stage 1 contracts are frozen.
+- Only one lane owns a shared file at a time. Cross-lane changes go through contract proposals or integration PRs, not simultaneous edits.
+- Integrate small, reviewable commits at each stage boundary; do not defer all integration to the end.
+- CI failures are triaged by lane; unrelated lanes continue. A blocker is escalated only when it blocks a contract or release gate.
+- No background/parallel agent is considered active unless a real run/task identifier and output are observable. If execution tooling cannot run agents, report that limitation instead of simulating progress.
+- Report only concise stage changes: `Frontend | Backend | Speech | Localization | Integration/QA | Blocker`. No repetitive progress narration.
+
+## Stage status ledger
+
+| Stage | State | Required evidence |
+|---|---|---|
+| 0 Baseline inventory | Not started | Reuse/gap matrix and baseline tests |
+| 1 Shared contracts | Planned | Versioned schema, API contract, UI state map |
+| 2 Foundation | Planned | Project CRUD/save, editor shell, locale framework |
+| 3 Editing/render | Planned | Interactive timeline and inspected MP4 |
+| 4 Speech/subtitles/dubbing | Planned | Real transcription, subtitle export, dubbed render |
+| 5 Discovery/localization | Partial baseline exists; acceptance pending | Real country trend handoff in ko/en/ja |
+| 6 Policy/review/publishing | Existing components require end-to-end regression | Approval audit and private-by-default proof |
+| 7 Final integration | Not started | Exact-SHA end-to-end test evidence |
+| 8 Preview acceptance | Blocked by deployment quota at last check | Exact-SHA Preview manual acceptance |
+
+Status changes require links to commits, tests or runtime evidence. Do not update a stage to complete based only on planning documents or green unit tests.
