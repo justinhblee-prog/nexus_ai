@@ -71,7 +71,7 @@
     root.innerHTML = `
       <section class="ngi-shell" aria-label="Global intelligence dashboard">
         <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Trend Radar</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
-        <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>ACTIVE SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(global.coverage_pct)}</strong></div></div>
+        <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(global.coverage_pct)}</strong></div></div>
         <section class="ngi-section" aria-label="Country coverage"><div class="ngi-section-head"><div><span class="ngi-kicker">MARKET INTELLIGENCE</span><h3>국가별 수집 현황</h3></div><span>${number(countries)} / ${number(configured)} markets observed</span></div>
           <div class="ngi-market-grid">${countryCards || '<div class="ngi-empty">국가별 커버리지 데이터가 없습니다.</div>'}</div>
           <p class="ngi-disclaimer">${esc(global.coverage_note || "미관측 국가는 트렌드가 없다는 뜻이 아닙니다. 실제 수집 결과가 있는 시장만 관측 국가로 집계합니다.")}</p>
