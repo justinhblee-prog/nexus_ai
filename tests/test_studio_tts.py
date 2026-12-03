@@ -69,5 +69,26 @@ class StudioTTSTests(unittest.TestCase):
                     synthesize_qwen3_tts("hello", language="ko", model=model)
 
 
+    def test_rejects_empty_audio_and_invalid_sample_rate(self):
+        cases = (
+            ([], 24000, "qwen_tts_returned_no_audio"),
+            ([[0.0]], 7999, "qwen_tts_invalid_sample_rate"),
+            ([[0.0]], 96001, "qwen_tts_invalid_sample_rate"),
+        )
+        for samples, rate, expected in cases:
+            model = FakeQwenModel()
+            model.generate_custom_voice = lambda **kwargs: (samples, rate)
+            with self.subTest(expected=expected, rate=rate):
+                with self.assertRaisesRegex(StudioTTSError, expected):
+                    synthesize_qwen3_tts("hello", language="ko", model=model)
+
+    def test_clamps_waveform_samples_to_pcm_range(self):
+        model = FakeQwenModel()
+        model.generate_custom_voice = lambda **kwargs: ([[-2.0, 2.0]], 24000)
+        result = synthesize_qwen3_tts("hello", language="ko", model=model)
+        with wave.open(io.BytesIO(result["audio"]), "rb") as wav:
+            self.assertEqual(wav.readframes(2), b"\x01\x80\xff\x7f")
+
+
 if __name__ == "__main__":
     unittest.main()
