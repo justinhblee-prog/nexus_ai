@@ -5383,7 +5383,7 @@ def delete_job(job_id: int):
         db.close()
 
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
-def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100):
+def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
     _validate_workspace_id(workspace_id)
     if limit < 1 or limit > 500:
@@ -5397,14 +5397,23 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # when no fresh shared signals exist for a market.
         trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
         items = trend_data.get("items") or []
+        selected_region = str(region or "").strip().upper()
+        configured_regions = {
+            str(item[0]).strip().upper()
+            for item in getattr(trend_radar, "MARKET_REGIONS", ())
+            if item and str(item[0]).strip()
+        }
+        if selected_region and selected_region not in configured_regions:
+            raise HTTPException(status_code=422, detail="region is not a configured market")
         rows = [{
             **item,
             "category": item.get("category") or item.get("matched_channel") or "",
             "country_code": item.get("region"),
             "velocity_pct": item.get("growth_pct"),
             "observed_at": item.get("created_at"),
-        } for item in items]
+        } for item in items if not selected_region or str(item.get("region") or "").strip().upper() == selected_region]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
+        snapshot["selected_region"] = selected_region or None
         snapshot["scan"] = trend_data.get("scan") or {}
         snapshot["fallback_scan"] = trend_data.get("fallback_scan")
         snapshot["fallback_scanned_regions"] = trend_data.get("fallback_scanned_regions") or []
