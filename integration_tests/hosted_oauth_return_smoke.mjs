@@ -571,15 +571,17 @@ try {
     visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
     themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
+    headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
     customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
   if (mobileFixedTheme.theme !== "spotify" || mobileFixedTheme.visualThemeCount !== 0 ||
-      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 0 ||
+      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 1 ||
+      JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
       !mobileFixedTheme.customizationHidden ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS mobile release must keep one approved theme without theme switchers: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must expose the four reference themes without overflow: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
