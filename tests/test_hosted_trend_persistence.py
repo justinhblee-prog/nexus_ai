@@ -84,6 +84,7 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(result["items"][2]["source_url"], "http://example.test/b")
         self.assertIsNone(result["items"][3]["source_url"])
         self.assertEqual(result["scan"]["status"], "partial")
+        self.assertEqual(client.select.call_args_list[1].args[1]["order"], "updated_at.desc")
         self.assertTrue(result["available"])
 
     def test_reader_returns_real_market_aggregates_and_declares_missing_growth(self):
