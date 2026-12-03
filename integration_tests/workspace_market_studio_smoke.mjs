@@ -191,6 +191,22 @@ try {
       throw new Error("Global Intelligence overflows at " + width + "px: " + JSON.stringify(metrics));
     }
     viewportChecks.push(width);
+
+    await page.locator('[data-view="studio"]').click();
+    const studioMetrics = await page.evaluate(() => {
+      const form = document.querySelector("#create-form .form");
+      const planner = document.querySelector("#production-plan-form");
+      const editor = document.querySelector(".studio-editor");
+      const rects = [form, planner, editor].filter(Boolean).map(node => {
+        const rect = node.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, width: rect.width, scrollWidth: node.scrollWidth, clientWidth: node.clientWidth };
+      });
+      return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth, rects };
+    });
+    if (studioMetrics.scrollWidth > studioMetrics.width + 2 ||
+        studioMetrics.rects.some(rect => rect.left < -1 || rect.right > studioMetrics.width + 2 || rect.scrollWidth > rect.clientWidth + 2)) {
+      throw new Error("Studio form/editor overflows at " + width + "px: " + JSON.stringify(studioMetrics));
+    }
   }
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
