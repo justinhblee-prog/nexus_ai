@@ -23,6 +23,9 @@ class StudioProjectMigrationContractTests(unittest.TestCase):
             "Studio project identity cannot change",
             "IF v_stage <> 'queued' THEN",
             "shorts_job_studio_project_revisions",
+            "Studio project exceeds timeline complexity limits",
+            "v_width > 7680",
+            "v_duration > 600000",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.sql)
