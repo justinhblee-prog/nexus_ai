@@ -1020,6 +1020,8 @@ def hosted_studio_project_save(
             raise HTTPException(status_code=404, detail="Workspace job not found") from exc
         if "unavailable workspace asset" in message:
             raise HTTPException(status_code=403, detail="Studio project references an asset outside this workspace") from exc
+        if "locked after approval or render handoff" in message:
+            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
         _hosted_rest_error(exc)
 
 
@@ -1059,8 +1061,8 @@ def hosted_studio_project_command(
             raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
         if "workspace job not found" in message:
             raise HTTPException(status_code=404, detail="Workspace job not found") from exc
-        if "locked after rendering" in message:
-            raise HTTPException(status_code=409, detail="Studio project is locked after rendering starts") from exc
+        if "locked after approval or render handoff" in message:
+            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
         _hosted_rest_error(exc)
 
 
