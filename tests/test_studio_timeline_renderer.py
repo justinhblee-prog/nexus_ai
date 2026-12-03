@@ -1,3 +1,4 @@
+import importlib.util
 import os
 import tempfile
 import unittest
@@ -9,6 +10,10 @@ from PIL import Image
 from studio_timeline_renderer import render_studio_timeline
 
 
+@unittest.skipUnless(
+    importlib.util.find_spec('moviepy') and importlib.util.find_spec('numpy') and importlib.util.find_spec('PIL'),
+    'optional media rendering dependencies are installed in the production runtime image',
+)
 class StudioTimelineRendererTests(unittest.TestCase):
     def test_renders_image_audio_and_timed_caption_into_mp4(self):
         with tempfile.TemporaryDirectory() as directory:
