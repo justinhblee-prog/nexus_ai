@@ -229,12 +229,16 @@ try {
         coverage_note: "QA fixture: 4 of 46 configured markets are represented."
       },
       country_coverage: [
-        { region: "KR", name: "대한민국", coverage_status: "observed", signal_count: 1, source_count: 1 },
-        { region: "US", name: "미국", coverage_status: "observed", signal_count: 1, source_count: 1 },
-        { region: "JP", name: "일본", coverage_status: "observed", signal_count: 1, source_count: 1 },
-        { region: "GB", name: "영국", coverage_status: "observed", signal_count: 1, source_count: 1 },
-        { region: "DE", name: "독일", coverage_status: "not_observed", signal_count: 0, source_count: 0 }
-      ],
+        "KR","US","JP","GB","CA","AU","DE","FR","ES","IT","BR","MX","IN","ID","SG","MY",
+        "TH","PH","VN","TR","NL","SE","NO","DK","FI","PL","CH","AT","BE","AR","CL","CO",
+        "ZA","NG","EG","AE","SA","NZ","IE","PT","IL","HK","TW","PK","BD","KE"
+      ].map(region => ({
+        region,
+        name: ({KR:"대한민국",US:"미국",JP:"일본",GB:"영국",DE:"독일"})[region] || region,
+        coverage_status: ["KR","US","JP","GB"].includes(region) ? "observed" : "not_observed",
+        signal_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
+        source_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0
+      })),
       cross_market_topics: [{ topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }],
       category_summary: [{ category: "Technology", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
       scan: { status: "success", item_count: 4, completed_at: "2026-12-03T00:00:00Z" },
@@ -402,6 +406,20 @@ try {
       throw new Error("NEXUS workspace navigation failed: " + view);
     }
     await page.evaluate(() => window.getSelection()?.removeAllRanges());
+    if (view === "dashboard") {
+      const dashboardCheck = await page.evaluate(() => ({
+        mapMarkets: document.querySelectorAll("#global-intelligence-root [data-map-country]").length,
+        landmassFill: getComputedStyle(document.querySelector("#global-intelligence-root .ngi-landmass path")).fill,
+        pipelineStages: document.querySelectorAll("#global-intelligence-root .ngi-pipeline-stage").length,
+        duplicateTitleHidden: getComputedStyle(document.querySelector("#view-dashboard>.dashboard-toolbar>div:first-child").parentElement.firstElementChild).display === "none",
+        sampleControlHidden: getComputedStyle(document.querySelector("#sample-toggle")).display === "none"
+      }));
+      if (dashboardCheck.mapMarkets !== 46 || dashboardCheck.pipelineStages !== 4 ||
+          dashboardCheck.landmassFill === "rgb(0, 0, 0)" || !dashboardCheck.duplicateTitleHidden ||
+          !dashboardCheck.sampleControlHidden) {
+        throw new Error("Global Intelligence dashboard visual contract failed: " + JSON.stringify(dashboardCheck));
+      }
+    }
     await page.screenshot({ path: "artifacts/nexus-" + view + "-desktop.png", fullPage: true });
     if (view === "operations") {
       const workerStatus = await page.locator("#worker-status").innerText();
