@@ -153,7 +153,7 @@
       </article>`;
     }).join("");
     const overlapCards = crossMarket.slice(0, 8).map((item) =>
-      `<div class="ngi-overlap"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small></div>`
+      `<button type="button" class="ngi-overlap" data-cross-topic="${esc(item.topic)}" aria-label="확산 트렌드 승인 요청: ${esc(item.topic)}"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small></button>`
     ).join("");
     const crossMarketMarkup = `<section class="ngi-section ngi-cross-market" aria-label="Cross market topics">
       <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL RISING SIGNALS</span><h3>국가 간 확산 트렌드</h3><p class="ngi-disclaimer">플랫폼 점수를 합산하지 않고 실제 관측 시장과 출처 수로 표시합니다.</p></div></div>
@@ -167,7 +167,7 @@
     }).join("");
     root.innerHTML = `
       <section class="ngi-shell" aria-label="Global intelligence dashboard">
-        <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Trend Radar</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
+        <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Command Center</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
         <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(coveragePct)}</strong></div></div>
         <div class="ngi-map-intelligence">${mapMarkup}${crossMarketMarkup}</div>
         ${pipelineMarkup}
@@ -216,6 +216,12 @@
     });
     applyFilters();
     root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => onSelect?.(trends[Number(el.dataset.select)])));
+    root.querySelectorAll("[data-cross-topic]").forEach((el) => {
+      const relatedTrend = trends.find((trend) => String(trend.topic || "").trim() === el.dataset.crossTopic);
+      el.disabled = !relatedTrend;
+      if (relatedTrend) el.addEventListener("click", () => onSelect?.(relatedTrend));
+      else el.title = "승인 요청에 필요한 개별 출처 신호가 아직 없습니다.";
+    });
   }
 
   async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, onNavigate, pipeline = {} }) {
