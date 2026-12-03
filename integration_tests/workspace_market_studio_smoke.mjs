@@ -122,6 +122,8 @@ try {
   if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
   await page.locator("#header-theme").selectOption("apple");
   await page.waitForFunction(() => document.documentElement.dataset.theme === "apple");
+  await page.locator('[data-view="settings"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-settings")?.classList.contains("active"));
   await page.locator("#save-settings").click();
   await page.waitForFunction(() => document.querySelector("#save-settings")?.disabled === false);
   if (preferencesSaveBody?.theme !== "charcoal" || preferencesSaveBody?.accent !== "#0066cc") throw new Error("Selected Apple theme was not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
