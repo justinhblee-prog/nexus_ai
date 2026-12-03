@@ -102,7 +102,7 @@ try {
     throw new Error("Source-local score and score label were not displayed");
   }
   if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
-  if (await radar.locator('a[href^="javascript:"]').count()) throw new Error("Unsafe source URL was rendered as a clickable link");
+  if (await radar.locator('a[href^="javascript:"], a[href*="@example.com"]').count()) throw new Error("Unsafe or credentialed source URL was rendered as a clickable link");
 
   // Exercise the actual filter controls, including a valid zero-result combination.
   await radar.locator('[data-filter="country"]').selectOption("KR");
