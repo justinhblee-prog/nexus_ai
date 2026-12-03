@@ -2362,10 +2362,9 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 "scene_plan": [scene.strip() for scene in scene_plan if scene.strip()],
                 **({"trend_context": trend_context} if trend_context is not None else {}),
             }
-        rpc_name = (
-            "create_hosted_shorts_job_with_studio_settings"
-            if studio_settings is not None else "create_hosted_shorts_job"
-        )
+        # Always use the atomic wrapper so the production-start approval gate
+        # cannot be bypassed by omitting optional Studio settings.
+        rpc_name = "create_hosted_shorts_job_with_studio_settings"
         rpc_params = {
             "p_workspace_id": workspace_id,
             "p_idempotency_key": req.idempotency_key,
@@ -2376,8 +2375,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             "p_platform_ids": req.platform_ids,
             "p_platform_locales": req.platform_locales or {},
         }
-        if studio_settings is not None:
-            rpc_params["p_studio_settings"] = studio_settings
+        rpc_params["p_studio_settings"] = studio_settings if studio_settings is not None else {}
         job = client.rpc(rpc_name, rpc_params)
         if isinstance(job, dict) and job.get("error") == "idempotency_conflict":
             raise HTTPException(status_code= 409, detail="This request key was already used for different job content or Studio settings")
