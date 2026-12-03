@@ -49,7 +49,7 @@
       ${fallbackRegionNote}\n      ${failedSourceEntries.length ? `<div class="ngi-health-failures" role="status"><strong>확인 필요한 소스</strong>${failedSourceEntries.map(([name, item]) => `<span><b>${esc(name)}</b> · ${esc(item.region || "지역 미확인")} · ${esc(item.error || "수집 실패")}</span>`).join("")}</div>` : '<p class="ngi-disclaimer">이번 수집 기록에 등록된 피드 실패가 없습니다. 이는 소스의 상시 가용성을 보장하지 않습니다.</p>'}
     </section>` : "";
     const timeline = (Array.isArray(data.global_timeseries) ? data.global_timeseries : [])
-      .filter((point) => point && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(point.date || ""))
+      .filter((point) => point && /^\d{4}-\d{2}-\d{2}$/.test(String(point.date || ""))
         && Number.isFinite(Number(point.observation_count)) && Number(point.observation_count) >= 0)
       .slice(-14);
     const timelineChart = timeline.length ? (() => {
