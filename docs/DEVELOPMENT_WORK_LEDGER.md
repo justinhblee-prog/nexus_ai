@@ -6,7 +6,7 @@
 - Added a resumable runner with atomic checkpoints, interrupted-job recovery, bounded retries, prior-failure context for repair, failed-check diagnosis/fix/retest, independent validation concurrency, explicit owner-approval recording, and automatic next-ready-job scheduling. A code-edit job is successful only after a predefined check passes after its final edit.
 - Code-edit jobs use the repository-approved local Ollama/Qwen workflow at loopback only; no Codex/Claude, hosted LLM, paid API, model download, or GPU inference. File tools deny secrets/private data paths and arbitrary shell/deletion operations.
 - Added Windows PowerShell entry point, bounded read-only GitHub Actions validation, contract tests, and [operator guide](NEXUS_CONTINUOUS_AUTOPILOT.md).
-- Local command after this branch is present in the user's checkout: `.scripts\nexus_autopilot.ps1 -EnableAgent -Workers 2 -MaxJobs 100`. The local PC process must be started by the user; this hosted session cannot execute the user's PowerShell/Ollama process.
+- Local command after this branch is present in the user's checkout: `.\scripts\nexus_autopilot.ps1 -EnableAgent -Workers 2 -MaxJobs 100`. The local PC process must be started by the user; this hosted session cannot execute the user's PowerShell/Ollama process.
 - Owner-controlled device sampling, live Supabase migration/worker activation, provider E2E, publishing and Preview deployment remain approval-gated. No PR merge or deployment performed.
 
 ---
