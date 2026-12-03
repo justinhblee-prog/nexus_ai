@@ -1,6 +1,9 @@
 name: NEXUS bounded autopilot
 
 on:
+  push:
+    branches:
+      - feat/nexus-continuous-autopilot-20261204
   workflow_dispatch:
     inputs:
       max_jobs:
