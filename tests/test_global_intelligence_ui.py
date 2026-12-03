@@ -12,6 +12,16 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         cls.css = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
         cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
 
+    def test_dashboard_renders_real_global_observation_timeline(self):
+        self.assertIn('Array.isArray(data.global_timeseries)', self.js)
+        self.assertIn('GLOBAL SIGNAL MOMENTUM', self.js)
+        self.assertIn('ngi-timeline-svg', self.js)
+        self.assertIn('날짜별 전체 시장 관측 건수', self.js)
+        self.assertIn('실제 저장된 시장별 관측 건수의 합계', self.js)
+        self.assertIn('아직 그래프를 만들 관측 데이터가 없습니다', self.js)
+        self.assertIn('.ngi-timeline-line', self.css)
+        self.assertIn('.ngi-chart-grid', self.css)
+
     def test_dashboard_renders_category_distribution_from_source_aggregates(self):
         self.assertIn('Array.isArray(data.category_summary)', self.js)
         self.assertIn('CONTENT LANDSCAPE', self.js)
