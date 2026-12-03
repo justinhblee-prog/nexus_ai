@@ -113,6 +113,20 @@ try {
       body: JSON.stringify(value)
     });
 
+    const configuredRegions = [
+      "KR","US","JP","GB","CA","AU","DE","FR","ES","IT","BR","MX","IN","ID","SG","MY",
+      "TH","PH","VN","TR","NL","SE","NO","DK","FI","PL","CH","AT","BE","AR","CL","CO",
+      "ZA","NG","EG","AE","SA","NZ","IE","PT","IL","HK","TW","PK","BD","KE"
+    ];
+    const configuredCoverage = configuredRegions.map(region => ({
+      region,
+      name: ({KR:"대한민국",US:"미국",JP:"일본",GB:"영국",DE:"독일"})[region] || region,
+      coverage_status: ["KR","US","JP","GB"].includes(region) ? "observed" : "not_observed",
+      signal_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
+      successful_source_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
+      configured_source_count: 1
+    }));
+
     if (path === "/api/hosted/auth-config") {
       return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
     }
@@ -207,7 +221,16 @@ try {
         { topic: "Korea AI Creator Trend", country_code: "KR", category: "technology", source: "QA fixture · Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", source_score: 82, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" },
         { topic: "US Robotics Trend", country_code: "US", category: "technology", source: "QA fixture · Google Trends US", source_url: "https://trends.google.com/trending?geo=US", source_score: 79, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" },
         { topic: "Japan Anime Trend", country_code: "JP", category: "entertainment", source: "QA fixture · Google Trends JP", source_url: "https://trends.google.com/trending?geo=JP", source_score: 74, source_score_label: "Provider index · QA fixture", source_rank: 1, velocity_pct: null, observed_at: "2026-12-03T00:00:00Z" }
-      ]
+      ],
+      global_summary: {
+        configured_market_count: 46, observed_market_count: 3, observed_signal_count: 3,
+        observed_source_count: 3, coverage_pct: 6.5,
+        coverage_note: "QA fixture: 3 of 46 configured markets are represented."
+      },
+      country_coverage: configuredCoverage,
+      cross_market_topics: [{ topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }],
+      category_summary: [{ category: "Technology", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
+      scan: { status: "success", item_count: 3, completed_at: "2026-12-03T00:00:00Z" }
     });
     if (path.endsWith("/trend-approvals")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({
@@ -228,17 +251,7 @@ try {
         observed_source_count: 4, cross_market_topic_count: 1,
         coverage_note: "QA fixture: 4 of 46 configured markets are represented."
       },
-      country_coverage: [
-        "KR","US","JP","GB","CA","AU","DE","FR","ES","IT","BR","MX","IN","ID","SG","MY",
-        "TH","PH","VN","TR","NL","SE","NO","DK","FI","PL","CH","AT","BE","AR","CL","CO",
-        "ZA","NG","EG","AE","SA","NZ","IE","PT","IL","HK","TW","PK","BD","KE"
-      ].map(region => ({
-        region,
-        name: ({KR:"대한민국",US:"미국",JP:"일본",GB:"영국",DE:"독일"})[region] || region,
-        coverage_status: ["KR","US","JP","GB"].includes(region) ? "observed" : "not_observed",
-        signal_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
-        source_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0
-      })),
+      country_coverage: configuredCoverage,
       cross_market_topics: [{ topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }],
       category_summary: [{ category: "Technology", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
       scan: { status: "success", item_count: 4, completed_at: "2026-12-03T00:00:00Z" },
