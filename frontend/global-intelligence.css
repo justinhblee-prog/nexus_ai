@@ -486,3 +486,8 @@
     padding: 13px;
   }
 }
+
+.ngi-pipeline-footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.ngi-approval-link{margin-left:auto;border:1px solid color-mix(in srgb,var(--accent,#5b91ff) 48%,var(--line,#263c5d));border-radius:9px;padding:8px 12px;background:color-mix(in srgb,var(--accent,#5b91ff) 12%,var(--inset,#060a14));color:var(--text,#f4f7fb);font-weight:800;font-size:11px;cursor:pointer}
+.ngi-approval-link:hover{border-color:var(--accent,#5b91ff);background:color-mix(in srgb,var(--accent,#5b91ff) 20%,var(--inset,#060a14))}
+@media(max-width:420px){.ngi-approval-link{width:100%;margin-left:0}}
