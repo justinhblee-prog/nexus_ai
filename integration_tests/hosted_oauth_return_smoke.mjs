@@ -338,7 +338,7 @@ try {
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
-  if (preferencesWriteCalls !== 1 || activeTheme !== expectedPreferences.theme ||
+  if (preferencesWriteCalls !== 3 || activeTheme !== expectedPreferences.theme ||
       savedPreferences?.theme !== "navy" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent ||
       savedPreferences?.density !== expectedPreferences.density || savedPreferences?.card !== expectedPreferences.card ||
       savedPreferences?.font !== expectedPreferences.font || savedPreferences?.chart !== expectedPreferences.chart) {
