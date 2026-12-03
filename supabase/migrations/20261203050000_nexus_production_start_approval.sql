@@ -94,15 +94,22 @@ BEGIN
     SELECT status INTO v_approval_status
     FROM public.workspace_production_approvals
     WHERE workspace_id = p_workspace_id AND job_id = v_job_id;
-    IF NOT FOUND AND NOT v_replay THEN
+    SELECT stage INTO v_job_stage FROM public.shorts_jobs
+    WHERE workspace_id = p_workspace_id AND job_id = v_job_id FOR UPDATE;
+    -- Idempotent retries can reference a job created before this gate was installed.
+    -- If that job is still queued, move it behind approval rather than letting replay bypass policy.
+    IF NOT FOUND AND v_job_stage = 'queued' THEN
       UPDATE public.shorts_jobs SET stage = 'production_approval_pending', updated_at = now()
       WHERE workspace_id = p_workspace_id AND job_id = v_job_id AND stage = 'queued';
       INSERT INTO public.workspace_production_approvals(workspace_id,job_id,requested_by)
       VALUES (p_workspace_id,v_job_id,auth.uid());
       v_approval_status := 'pending';
+      v_job_stage := 'production_approval_pending';
+    ELSIF NOT FOUND AND v_job_stage = 'production_approval_pending' THEN
+      RAISE EXCEPTION 'production approval record is missing' USING ERRCODE = '23514';
+    ELSIF NOT FOUND THEN
+      v_approval_status := 'not_required_existing';
     END IF;
-    SELECT stage INTO v_job_stage FROM public.shorts_jobs
-    WHERE workspace_id = p_workspace_id AND job_id = v_job_id;
     v_job := v_job || jsonb_build_object(
       'stage',COALESCE(v_job_stage,'production_approval_pending'),
       'production_approval_status',COALESCE(v_approval_status,'not_required_existing')
