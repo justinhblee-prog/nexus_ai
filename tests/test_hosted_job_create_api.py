@@ -589,9 +589,11 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             ],
             [{"production_approval_mode": "delegated"}],
         ]
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "_require_workspace_member", return_value="editor"), \\
-             patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True) as delegated:
+        with (
+            patch.object(self.api, "_hosted_rest_client", return_value=client),
+            patch.object(self.api, "_require_workspace_member", return_value="editor"),
+            patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True) as delegated,
+        ):
             result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
         self.assertTrue(result["items"][0]["can_review"])
         self.assertEqual(delegated.call_args.args[3]["channel_ids"], target_channels)
