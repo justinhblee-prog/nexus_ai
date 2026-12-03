@@ -117,7 +117,8 @@ class HostedApprovalApiTests(unittest.TestCase):
             [{"trend_approval_mode": "delegated", "production_approval_mode": "required",
               "publishing_approval_mode": "delegated", "prevent_self_approval": False}],
             [{"delegation_id": "delegation-1", "delegate_user_id": USER_ID, "scope": {}}],
-            [{"delegation_id": "delegation-1"}],
+            [{"delegation_id": "delegation-1", "delegator_user_id": DELEGATE_ID}],
+            [{"user_id": DELEGATE_ID, "role": "admin"}],
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
             self.api, "_require_workspace_member", return_value="owner"
