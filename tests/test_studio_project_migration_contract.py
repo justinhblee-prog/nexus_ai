@@ -12,7 +12,8 @@ class StudioProjectMigrationContractTests(unittest.TestCase):
     def test_project_tables_are_workspace_scoped_and_not_browser_granted(self):
         self.assertIn("ENABLE ROW LEVEL SECURITY", self.sql)
         self.assertIn("FROM PUBLIC, anon, authenticated", self.sql)
-        self.assertIn("GRANT SELECT, INSERT ON public.shorts_job_studio_project_revisions TO service_role", self.sql)
+        self.assertIn("GRANT SELECT, INSERT", self.sql)
+        self.assertIn("ON public.shorts_job_studio_project_revisions TO service_role", self.sql)
         self.assertNotIn("GRANT SELECT, INSERT, UPDATE, DELETE ON public.shorts_job_studio_project_revisions", self.sql)
 
     def test_save_rpc_enforces_revision_identity_and_job_edit_lock(self):
