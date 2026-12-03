@@ -50,6 +50,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     scans = client.select("public_trend_scans", {
         "select": "status,completed_at,item_count,successful_sources,failed_sources,source_summary,updated_at",
         "period_type": f"eq.{period_type}",
+        "order": "updated_at.desc",
         "limit": "1",
     }) or []
     scan = scans[0] if scans else {
