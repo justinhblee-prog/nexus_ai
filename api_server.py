@@ -5356,6 +5356,9 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         } for item in items]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
         snapshot["scan"] = trend_data.get("scan") or {}
+        snapshot["fallback_scan"] = trend_data.get("fallback_scan")
+        snapshot["fallback_scanned_regions"] = trend_data.get("fallback_scanned_regions") or []
+        snapshot["fallback_regions"] = trend_data.get("fallback_regions") or []
         snapshot["global_summary"] = trend_data.get("global_summary") or {}
         snapshot["market_summary"] = trend_data.get("market_summary") or {}
         snapshot["cross_market_topics"] = trend_data.get("cross_market_topics") or []
