@@ -185,6 +185,9 @@ try {
   await page.locator("#header-locale").selectOption("en");
   await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "Settings");
   await englishSave;
+  if (await page.locator("#header-layout").getAttribute("aria-label") !== "Quick layout") {
+    throw new Error("English UI did not translate accessible layout labels");
+  }
   if (savedLocale !== "en" || !preferenceWrites.some(item => item.locale === "en")) {
     throw new Error("English UI locale was not persisted to workspace preferences");
   }
@@ -196,6 +199,9 @@ try {
   await page.locator("#header-locale").selectOption("ja");
   await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "設定");
   await japaneseSave;
+  if (await page.locator("#header-layout").getAttribute("aria-label") !== "レイアウト切替") {
+    throw new Error("Japanese UI did not translate accessible layout labels");
+  }
   if (savedLocale !== "ja" || !preferenceWrites.some(item => item.locale === "ja")) {
     throw new Error("Japanese UI locale was not persisted to workspace preferences");
   }
