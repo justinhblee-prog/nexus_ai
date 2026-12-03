@@ -138,6 +138,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(".ngi-map-point.is-observed .ngi-map-dot", self.css)
         self.assertIn(".ngi-map-point.is-source_failed .ngi-map-dot", self.css)
         self.assertIn(".ngi-map-gridline", self.css)
+        self.assertIn(".ngi-map-point:hover text", self.css)
+        self.assertIn(".ngi-map-point.is-not_observed .ngi-map-dot", self.css)
 
     def test_world_map_covers_all_nonstandard_configured_markets(self):
         for code in ("MY", "NO", "DK", "FI", "CH", "AT", "BE", "PT", "IL", "KE"):
