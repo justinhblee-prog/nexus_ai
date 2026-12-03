@@ -16,6 +16,9 @@ MAX_TRACKS = 12
 MAX_MEDIA_CLIPS = 128
 MAX_CAPTION_CUES = 3000
 MAX_PROJECT_DURATION_MS = 600_000
+MAX_FRAME_WIDTH = 7680
+MAX_FRAME_HEIGHT = 4320
+MAX_FPS = 120
 
 
 class ProjectValidationError(ValueError):
@@ -61,6 +64,10 @@ def validate_project_document(document: Any) -> dict[str, Any]:
     height = _integer(profile.get("height"), "profile_height", minimum=1)
     fps_num = _integer(profile.get("fps_num"), "profile_fps_num", minimum=1)
     fps_den = _integer(profile.get("fps_den"), "profile_fps_den", minimum=1)
+    if width > MAX_FRAME_WIDTH or height > MAX_FRAME_HEIGHT:
+        raise ProjectValidationError("project_frame_dimensions_exceed_limit")
+    if fps_num / fps_den > MAX_FPS:
+        raise ProjectValidationError("project_frame_rate_exceeds_limit")
     duration = _integer(document.get("duration_ms", 0), "duration_ms")
     tracks = document.get("tracks")
     if not isinstance(tracks, list):
