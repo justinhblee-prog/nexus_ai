@@ -82,6 +82,7 @@ class HostedApprovalApiTests(unittest.TestCase):
             "https://example.test\\\\@attacker.test/story",
             "https://example.test/story ",
             "https://example.test:99999/story",
+            "https://example.test:/story",
             "javascript:alert(1)",
             "http://example.test/story",
         )
