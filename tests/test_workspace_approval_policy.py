@@ -154,6 +154,8 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/production-approvals")', self.api)
         self.assertIn('@app.post("/api/hosted/workspaces/{workspace_id}/production-approvals/{approval_id}/review")', self.api)
         self.assertIn("review_workspace_production_approval", self.api)
+        self.assertIn("production-approval-queue", self.ui)
+        self.assertIn("can_review_production_delegated", self.api)
 
     def test_production_approval_releases_worker_only_after_approval(self):
         sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
