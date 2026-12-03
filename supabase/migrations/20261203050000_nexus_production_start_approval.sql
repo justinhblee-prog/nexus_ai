@@ -55,7 +55,6 @@ DECLARE
   v_existing_settings jsonb;
   v_replay boolean;
   v_role text;
-  v_mode text := 'required';
   v_approval_status text;
   v_job_stage text;
 BEGIN
@@ -70,9 +69,6 @@ BEGIN
 
   SELECT role INTO v_role FROM public.workspace_members
   WHERE workspace_id = p_workspace_id AND user_id = auth.uid();
-  SELECT COALESCE((SELECT production_approval_mode FROM public.workspace_approval_policies
-    WHERE workspace_id = p_workspace_id),'required') INTO v_mode;
-
   v_job := public.create_hosted_shorts_job(
     p_workspace_id, p_idempotency_key, p_channel_id, p_topic,
     p_title, p_script, p_platform_ids, p_platform_locales
