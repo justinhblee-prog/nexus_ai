@@ -565,3 +565,20 @@
   .ngi-pipeline-stage{min-height:92px;padding:11px}
   .ngi-pipeline-stage strong{font-size:23px}
 }
+
+/* The intelligence surface owns the dashboard title; keep only its workspace
+   and refresh controls in the legacy shell toolbar. */
+#view-dashboard>.dashboard-toolbar{display:flex;justify-content:flex-end;align-items:center;min-height:38px;margin:0 0 5px}
+#view-dashboard>.dashboard-toolbar>div:first-child{display:none}
+#view-dashboard>.dashboard-toolbar .toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+#view-dashboard>#global-intelligence-root{margin-top:0}
+#view-dashboard #sample-toggle{display:none!important}
+#view-dashboard #workspace-choice{min-width:190px}
+@media(max-width:760px){
+  #view-dashboard>.dashboard-toolbar{justify-content:stretch}
+  #view-dashboard>.dashboard-toolbar .toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%}
+  #view-dashboard #workspace-choice{min-width:0;width:100%}
+}
+@media(max-width:420px){
+  #view-dashboard>.dashboard-toolbar .toolbar{grid-template-columns:minmax(0,1fr)}
+}
