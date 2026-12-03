@@ -630,7 +630,11 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-theme="aurora"] .ngi-map-point .ngi-map-dot{fill:#58e1d0;stroke:#d4fff8}
 :root[data-theme="aurora"] .bar i,:root[data-theme="aurora"] .ngi-category-track i{background:linear-gradient(90deg,#8e7dff,#4fdcc9)}
 :root[data-theme="aurora"] .btn.primary{background:linear-gradient(110deg,#9a8cff,#55d8cc);border-color:transparent;color:#090b18}
-\n/* Demo preview never exposes approval or queue actions. */\n#global-intelligence-root.demo-preview .ngi-card-actions button,#global-intelligence-root.demo-preview .ngi-overlap{display:none!important}\n#global-intelligence-root.demo-preview .ngi-card-actions:after{content:"DEMO · 읽기 전용";font-size:11px;color:var(--muted)}\n</style></head>
+
+/* Demo preview never exposes approval or queue actions. */
+#global-intelligence-root.demo-preview .ngi-card-actions button,#global-intelligence-root.demo-preview .ngi-overlap{display:none!important}
+#global-intelligence-root.demo-preview .ngi-card-actions:after{content:"DEMO · 읽기 전용";font-size:11px;color:var(--muted)}
+</style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/global-intelligence.js"></script>
 <script>
@@ -1073,7 +1077,8 @@ async function loadGlobalIntelligence(){
  const node=$('global-intelligence-root');
  if(!node||!window.NexusGlobalIntelligence)return;
  try{
-  node.classList.toggle("demo-preview", samplePreview);\n  await window.NexusGlobalIntelligence.mount({
+  node.classList.toggle("demo-preview", samplePreview);
+  await window.NexusGlobalIntelligence.mount({
    root:node,
    sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null,
    workspaceId:active.workspace_id,
