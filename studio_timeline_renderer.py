@@ -75,7 +75,18 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
     height = int(profile.get("height") or 1920)
     fps = float(profile.get("fps_num") or 30) / float(profile.get("fps_den") or 1)
     tracks = sorted(project.get("tracks") or [], key=lambda item: int(item.get("order", 0)))
-    media_tracks = [track for track in tracks if track.get("kind") in {"video", "image", "audio"} and track.get("clips")]
+    target_audio_language = str(caption_language or "").split("-")[0].lower()
+    media_tracks = [
+        track for track in tracks
+        if track.get("kind") in {"video", "image", "audio"}
+        and track.get("clips")
+        and not (
+            track.get("kind") == "audio"
+            and track.get("language")
+            and target_audio_language
+            and str(track.get("language")).split("-")[0].lower() != target_audio_language
+        )
+    ]
     if not media_tracks:
         raise ValueError("studio_timeline_has_no_media_clips")
 
@@ -137,7 +148,7 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
         duration = max(end_ms / 1000, 1.0)
         background = ColorClip(size=(width, height), color=(5, 8, 18), duration=duration)
         layers = [background, *video_layers]
-        target_caption_language = str(caption_language or "").split("-")[0].lower()
+        target_caption_language = target_audio_language
         for track in tracks:
             if track.get("kind") != "caption":
                 continue
