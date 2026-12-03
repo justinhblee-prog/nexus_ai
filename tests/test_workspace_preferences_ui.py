@@ -206,7 +206,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
     def test_legacy_custom_color_controls_and_deferred_theme_switcher_are_hidden(self):
-        self.assertIn(":root[data-layout] .appearance-customization{display:none!important}", self.html)
+        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", self.html)
+        for control in ("card-style", "density", "font-family", "chart-style"):
+            self.assertIn('id="' + control + '"', self.html)
         self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
         self.assertNotIn('data-visual-theme="', self.html)
         self.assertIn('id="header-theme"', self.html)
