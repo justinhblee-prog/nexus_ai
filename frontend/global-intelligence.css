@@ -572,7 +572,7 @@
 #view-dashboard>.dashboard-toolbar>div:first-child{display:none}
 #view-dashboard>.dashboard-toolbar .toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 #view-dashboard>#global-intelligence-root{margin-top:0}
-#view-dashboard #sample-toggle{display:none!important}
+#view-dashboard #sample-toggle{display:inline-flex!important}
 #view-dashboard #workspace-choice{min-width:190px}
 @media(max-width:760px){
   #view-dashboard>.dashboard-toolbar{justify-content:stretch}
