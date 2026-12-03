@@ -114,8 +114,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("MutationObserver", self.i18n)
         self.assertIn("record.type==='characterData'", self.i18n)
         self.assertIn("window.NEXUS_I18N={setLocale,getLocale:()=>activeLocale,apply,localeNames}", self.i18n)
-        self.assertIn('"Global Intelligence"', self.i18n)
-        self.assertIn('"AI Content Studio"', self.i18n)
+        self.assertIn('"로그아웃":"Sign out"', self.i18n)
+        self.assertIn('"AI 콘텐츠 스튜디오":"AI Content Studio"', self.i18n)
 
     def test_header_theme_switcher_persists_four_reference_theme_choices(self):
         self.assertIn('id="header-theme"', self.html)
