@@ -53,6 +53,17 @@ const intelligence = {
       source_score_label: "Provider score",
       source_rank: null,
       velocity_pct: null
+    },
+    {
+      topic: "Insecure HTTP source must not become a link",
+      country_code: "GB",
+      category: "technology",
+      source: "HTTP provider",
+      source_url: "http://insecure.example.test/story",
+      source_score: null,
+      source_score_label: "Provider score",
+      source_rank: null,
+      velocity_pct: null
     }
   ]
 };
@@ -121,7 +132,7 @@ try {
     throw new Error("Source-local score and score label were not displayed");
   }
   if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
-  if (await radar.locator('a[href^="javascript:"], a[href*="@example.com"]').count()) throw new Error("Unsafe or credentialed source URL was rendered as a clickable link");
+  if (await radar.locator('a[href^="javascript:"], a[href*="@example.com"], a[href^="http://insecure.example.test"]').count()) throw new Error("Unsafe or credentialed source URL was rendered as a clickable link");
 
   // Exercise the actual filter controls, including a valid zero-result combination.
   await radar.locator('[data-filter="country"]').selectOption("KR");
@@ -132,9 +143,9 @@ try {
   }
   await radar.locator("[data-reset]").click();
   // Resetting the country filter also refreshes the global region API; wait for that response to rerender the cards.
-  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-trend:not([hidden])").length === 3, null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-trend:not([hidden])").length === 4, null, { timeout: 10000 });
   if (await radar.locator(".ngi-filter-empty").isVisible()) throw new Error("Filter reset did not clear the no-match state");
-  if (await radar.locator(".ngi-trend:visible").count() !== 3) throw new Error("Filter reset did not restore all trend cards");
+  if (await radar.locator(".ngi-trend:visible").count() !== 4) throw new Error("Filter reset did not restore all trend cards");
 
   await radar.locator('[data-select="0"]').click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
