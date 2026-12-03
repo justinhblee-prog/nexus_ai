@@ -6,7 +6,6 @@ The API layer can call build_intelligence_snapshot() after applying workspace au
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime, timezone
 from math import isfinite
 from typing import Any, Iterable
 
@@ -75,7 +74,7 @@ def build_intelligence_snapshot(rows: Iterable[dict[str, Any]], *, limit: int = 
     ]
     observed = [item["observed_at"] for item in trends if item["observed_at"]]
     return {
-        "as_of": max(observed) if observed else datetime.now(timezone.utc).isoformat(),
+        "as_of": max(observed) if observed else None,
         "total": len(trends),
         "regions": region_counts,
         "trends": trends,
