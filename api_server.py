@@ -489,9 +489,10 @@ def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
 
 
 def _hosted_user_has_delegated_authority(client, workspace_id: str, user_id: str, job: dict) -> bool:
+    """Fail closed if the delegator no longer holds workspace owner/admin authority."""
     now = datetime.now(timezone.utc).isoformat()
     rows = client.select("workspace_approval_delegations", {
-        "select": "scope,expires_at",
+        "select": "scope,expires_at,delegator_user_id",
         "workspace_id": f"eq.{workspace_id}",
         "delegate_user_id": f"eq.{user_id}",
         "revoked_at": "is.null",
@@ -499,7 +500,26 @@ def _hosted_user_has_delegated_authority(client, workspace_id: str, user_id: str
         "order": "created_at.desc",
         "limit": "100",
     }) or []
-    return any(_hosted_delegation_scope_matches(row.get("scope") or {}, job) for row in rows)
+    delegator_ids = sorted({
+        str(row.get("delegator_user_id") or "")
+        for row in rows
+        if row.get("delegator_user_id")
+    })
+    if not delegator_ids:
+        return False
+    active_admins = client.select("workspace_members", {
+        "select": "user_id,role",
+        "workspace_id": f"eq.{workspace_id}",
+        "user_id": "in.(" + ",".join(delegator_ids) + ")",
+        "role": "in.(owner,admin)",
+        "limit": "100",
+    }) or []
+    active_admin_ids = {str(row.get("user_id") or "") for row in active_admins}
+    return any(
+        str(row.get("delegator_user_id") or "") in active_admin_ids
+        and _hosted_delegation_scope_matches(row.get("scope") or {}, job)
+        for row in rows
+    )
 
 def _hosted_rest_error(exc: SupabaseRestError):
     status = exc.status_code if 400 <= exc.status_code < 500 else 502
