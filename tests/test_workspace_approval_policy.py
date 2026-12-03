@@ -161,12 +161,21 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
         create_gate = sql[sql.index("IF v_role NOT IN ('owner','admin') THEN"):sql.index("$function$;", sql.index("IF v_role NOT IN ('owner','admin') THEN"))]
         self.assertIn("v_approval_found := FOUND", create_gate)
+        self.assertLess(create_gate.index("FOR UPDATE;"), create_gate.index("SELECT status INTO v_approval_status"))
         self.assertIn("IF NOT v_approval_found AND v_job_stage = 'queued' THEN", create_gate)
         self.assertIn("SET stage = 'production_approval_pending'", create_gate)
         self.assertIn("INSERT INTO public.workspace_production_approvals", create_gate)
         self.assertIn("ELSIF NOT v_approval_found AND v_job_stage = 'production_approval_pending' THEN", create_gate)
         self.assertIn("production approval record is missing", create_gate)
         self.assertNotIn("IF NOT FOUND AND NOT v_replay", create_gate)
+
+    def test_production_approval_create_and_review_use_consistent_job_first_lock_order(self):
+        sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
+        create_gate = sql[sql.index("IF v_role NOT IN ('owner','admin') THEN"):sql.index("$function$;", sql.index("IF v_role NOT IN ('owner','admin') THEN"))]
+        review = sql[sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_production_approval"):]
+        self.assertLess(create_gate.index("FOR UPDATE;"), create_gate.index("SELECT status INTO v_approval_status"))
+        self.assertLess(review.index("SELECT * INTO v_job"), review.index("SELECT * INTO v_approval"))
+        self.assertIn("AND workspace_id = v_workspace_id AND job_id = v_job_id FOR UPDATE", review)
 
     def test_production_approval_releases_worker_only_after_approval(self):
         sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
