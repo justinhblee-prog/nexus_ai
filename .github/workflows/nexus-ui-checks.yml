@@ -13,8 +13,6 @@ on:
       - "integration/nexus-global-intelligence-safe-rebase-20261203"
       - "feat/nexus-global-world-map-wide-20261203"
       - "feat/nexus-demo-data-aurora-theme-20261203"
-
-
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
@@ -23,7 +21,6 @@ on:
       - "integration/nexus-global-intelligence-safe-rebase-20261203"
       - "feat/nexus-global-world-map-wide-20261203"
       - "feat/nexus-demo-data-aurora-theme-20261203"
-
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -144,6 +141,3 @@ jobs:
           & $icacls.Source "$env:RUNNER_TEMP"
           if ($LASTEXITCODE -ne 0) { throw "Windows ACL inspection failed" }
           "Windows ACL inspection command completed." | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
-
-      - "feat/nexus-global-world-map-wide-20261203"
-      - "feat/nexus-demo-data-aurora-theme-20261203"
