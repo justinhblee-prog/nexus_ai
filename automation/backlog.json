@@ -96,7 +96,11 @@
         "oauth-account-flows",
         "review-publishing-safety",
         "tts-local-acceptance",
-        "analytics-localization"
+        "analytics-localization",
+        "studio-editor-completion",
+        "global-trend-ingestion",
+        "product-localization",
+        "daily-throughput"
       ],
       "command": [
         "python",
@@ -117,11 +121,70 @@
       "kind": "approval",
       "priority": 100,
       "depends_on": [
-        "integration-regression"
+        "owner-acceptance-gates"
       ],
       "max_attempts": 1,
       "approval_required": true,
       "reason": "Requires explicit user approval and available free Vercel Preview quota. Production deployment is prohibited."
+    },
+    {
+      "id": "studio-editor-completion",
+      "title": "Complete editor waveform, transitions and script translation",
+      "kind": "agent",
+      "priority": 16,
+      "depends_on": [
+        "frontend-world-map",
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Inspect the current Studio timeline implementation and ledger. Implement only unfinished editor outcomes: waveform visualization/UX, bounded transitions/keyframes, and optional KO/EN/JA script translation using already available local/free components. Do not add paid APIs or hosted dependencies. Add tests and run a passing check after the final edit."
+    },
+    {
+      "id": "global-trend-ingestion",
+      "title": "Complete code-side global trend ingestion and provenance",
+      "kind": "agent",
+      "priority": 17,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Inspect the existing trend collectors, source allowlists, observation schema and ledger. Complete remaining code-side collection, provenance, freshness, deduplication, country/category normalization, and failure handling. Keep collectors disabled unless existing authorization says otherwise; do not apply live migrations or activate workers. Add tests and run a passing check after the final edit."
+    },
+    {
+      "id": "product-localization",
+      "title": "Complete product-wide KO EN JA localization",
+      "kind": "agent",
+      "priority": 18,
+      "depends_on": [
+        "frontend-world-map",
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Audit product-wide KO/EN/JA localization across dashboard, discovery, studio, review, publishing, analytics and operations. Reuse existing locale infrastructure, complete missing user-visible strings and locale-aware formatting, and add regression coverage. Do not reopen verified locale work without evidence. Run a passing check after the final edit."
+    },
+    {
+      "id": "daily-throughput",
+      "title": "Complete safe multi-platform daily batch throughput",
+      "kind": "agent",
+      "priority": 19,
+      "depends_on": [
+        "backend-trend-integration",
+        "tts-local-acceptance"
+      ],
+      "max_attempts": 2,
+      "prompt": "Audit the existing engine throughput branch and current pipeline. Complete the safe daily batch workflow for original content plus platform-specific adaptations, bounded concurrency, retries, idempotency and per-platform policy checks. Preserve human approval and private-by-default YouTube uploads. Do not publish, activate hosted workers, or use paid APIs. Add tests and run a passing check after the final edit."
+    },
+    {
+      "id": "owner-acceptance-gates",
+      "title": "Owner-controlled device and live-provider acceptance",
+      "kind": "approval",
+      "priority": 99,
+      "depends_on": [
+        "integration-regression"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit owner authorization for local GPU sampling/model download, live Supabase migration window and rollback, hosted two-user RLS, private YouTube E2E, and TikTok provider E2E. No action is taken automatically."
     }
   ]
 }
