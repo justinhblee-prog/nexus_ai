@@ -207,6 +207,19 @@ try {
         studioMetrics.rects.some(rect => rect.left < -1 || rect.right > studioMetrics.width + 2 || rect.scrollWidth > rect.clientWidth + 2)) {
       throw new Error("Studio form/editor overflows at " + width + "px: " + JSON.stringify(studioMetrics));
     }
+
+    for (const view of ["review", "publishing", "analytics", "operations", "settings"]) {
+      await page.locator('[data-view="' + view + '"]').click();
+      await page.waitForFunction(name => document.querySelector("#view-" + name)?.classList.contains("active"), view);
+      const metrics = await page.evaluate(() => ({
+        width: innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        activeWidth: document.querySelector(".view.active")?.getBoundingClientRect().width || 0
+      }));
+      if (metrics.scrollWidth > metrics.width + 2 || metrics.activeWidth > metrics.width + 2) {
+        throw new Error(view + " view overflows at " + width + "px: " + JSON.stringify(metrics));
+      }
+    }
   }
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
