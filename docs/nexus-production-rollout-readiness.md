@@ -31,7 +31,7 @@ Do not skip or reorder these migrations. Do not apply them from a Preview deploy
 
 ## Preflight: read-only checks
 
-Run these checks against the intended project before rollout. They do not modify data.
+Run `supabase/operations/nexus_production_rollout_preflight.sql` against the intended project before rollout. It is a read-only SQL script that reports migration history, required-table presence, RLS state, trend row counts, and approval RPC grants. The equivalent individual checks are listed below for operators who prefer to run them separately.
 
 ```sql
 -- Applied migration history
