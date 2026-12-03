@@ -144,6 +144,10 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             {**base, "channels": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]},
             {**job, "channel_ids": [""]},
         ))
+        self.assertTrue(self.api._hosted_delegation_scope_matches(
+            {**base, "channels": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]},
+            {**job, "channel_ids": []},
+        ))
         for key, value in (
             ("countries", ["US"]),
             ("channels", ["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]),
