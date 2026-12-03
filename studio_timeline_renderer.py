@@ -70,7 +70,7 @@ def _caption_overlay(text: str, language: str, width: int, height: int, duration
     return ImageClip(np.asarray(image)).with_duration(duration).with_start(start)
 
 
-def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_path: str):
+def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_path: str, voice_audio_path: str | None = None):
     """Render media clips and timed caption cues from the canonical project document."""
     profile = project.get("profile") or {}
     width = int(profile.get("width") or 1080)
@@ -125,6 +125,10 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                 clip = _cover(clip, width, height).with_start(start)
                 video_layers.append(clip)
 
+        if not audio_layers and voice_audio_path and os.path.isfile(voice_audio_path):
+            voice = AudioFileClip(voice_audio_path)
+            opened.append(voice)
+            audio_layers.append(voice.with_start(0))
         duration = max(end_ms / 1000, 1.0)
         background = ColorClip(size=(width, height), color=(5, 8, 18), duration=duration)
         layers = [background, *video_layers]
