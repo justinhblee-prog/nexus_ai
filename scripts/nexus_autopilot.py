@@ -213,6 +213,8 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
         {"type": "function", "function": {"name": "write_file", "description": "Create or replace a UTF-8 repository file. Deletion and protected paths are unavailable.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
         {"type": "function", "function": {"name": "run_check", "description": "Run one predefined safe repository check.", "parameters": {"type": "object", "properties": {"check": {"type": "string", "enum": ["python_tests", "python_compile", "git_diff_check", "frontend_index"]}}, "required": ["check"]}}},
     ]
+    prior = task.get("_previous_attempts", [])
+    prior_text = json.dumps(prior, ensure_ascii=False)[-10000:] if prior else "None"
     messages = [
         {"role": "system", "content": (
             "You are the local NEXUS repository coding agent. Read AGENTS.md, "
@@ -224,7 +226,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             "Use only the provided repository tools. Never claim a check passed unless its "
             "tool result shows exit 0. If blocked by approval/device/provider, explain and stop."
         )},
-        {"role": "user", "content": prompt},
+        {"role": "user", "content": prompt + "\\n\\nPrevious failed attempts (diagnose and avoid repeating the same failure):\\n" + prior_text},
     ]
     deadline = time.monotonic() + timeout
     transcript: list[str] = []
@@ -323,7 +325,9 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
 
         def work(task: dict[str, Any]) -> tuple[str, int, str]:
             try:
-                return task["id"], *execute_task(task, ROOT, enable_agent, timeout)
+                task_input = dict(task)
+                task_input["_previous_attempts"] = states[task["id"]].get("history", [])[-2:]
+                return task["id"], *execute_task(task_input, ROOT, enable_agent, timeout)
             except subprocess.TimeoutExpired as exc:
                 return task["id"], 124, f"timeout after {exc.timeout} seconds"
             except Exception as exc:
