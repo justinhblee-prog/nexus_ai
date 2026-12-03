@@ -98,6 +98,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.css)
         self.assertIn(':root[data-layout="operations"] .sidebar{grid-column:2;grid-row:1', self.css)
 
+    def test_dashboard_pipeline_receives_live_workspace_jobs_and_approvals(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn("pipeline:{overview:data.overview,jobs:data.jobs,trendApprovals:data.trendApprovals}", workspace)
+        self.assertIn("const jobs = Array.isArray(pipeline.jobs) ? pipeline.jobs : [];", self.js)
+        self.assertIn("const approvals = Array.isArray(pipeline.trendApprovals) ? pipeline.trendApprovals : [];", self.js)
+
 
 if __name__ == "__main__":
     unittest.main()
