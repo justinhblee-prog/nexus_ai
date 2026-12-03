@@ -333,3 +333,13 @@
   :root[data-theme] .ngi-grid{grid-template-columns:minmax(0,1fr)}
   :root[data-theme] .ngi-market-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.studio-workspace-card{margin-top:16px;padding:clamp(16px,2vw,26px)}
+.studio-workspace-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:16px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+.studio-workspace-kicker{display:block;color:var(--accent);font-size:10px;font-weight:900;letter-spacing:.18em;margin-bottom:7px}
+.studio-workspace-heading h3{font-size:clamp(19px,2vw,25px);letter-spacing:-.035em;margin:0 0 6px}
+.studio-workspace-heading p{font-size:12px;line-height:1.6;color:var(--muted);margin:0}
+:root[data-theme="pinterest"] .studio-workspace-card{border:0;background:#fff;box-shadow:0 8px 28px #2119220b}
+:root[data-theme="runwayml"] .studio-workspace-card{background:#101010;border-color:#303030}
+:root[data-theme="apple"] .studio-workspace-card{border-color:#e5e5ea;box-shadow:0 8px 30px #1d1d1f08}
+@media(max-width:620px){.studio-workspace-heading{display:grid}.studio-workspace-heading>.pill{justify-self:start}}
