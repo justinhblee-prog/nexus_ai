@@ -291,6 +291,13 @@ class HostedTrendApprovalReviewReq(BaseModel):
         extra = "forbid"
 
 
+class HostedProductionApprovalReviewReq(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+
+    class Config:
+        extra = "forbid"
+
+
 class HostedApprovalPolicyReq(BaseModel):
     trend_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
     production_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
@@ -1379,6 +1386,98 @@ def hosted_trend_approval_review(
             raise HTTPException(status_code=404, detail="트렌드 승인 요청을 찾을 수 없습니다.")
         if result.get("error") == "not_reviewable":
             raise HTTPException(status_code=409, detail="이미 처리된 트렌드 승인 요청입니다.")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/production-approvals")
+def hosted_production_approvals_list(workspace_id: str, request: Request, status: str = "pending"):
+    """List production-start requests and calculate current scoped reviewer eligibility."""
+    _validate_workspace_id(workspace_id)
+    if status not in ("all", "pending", "approved", "rejected"):
+        raise HTTPException(status_code=422, detail="invalid production approval status")
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        filters = {"workspace_id": f"eq.{workspace_id}", "order": "created_at.desc", "limit": "100"}
+        if status != "all":
+            filters["status"] = f"eq.{status}"
+        approvals = client.select("workspace_production_approvals", {
+            "select": "approval_id,job_id,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+            **filters,
+        }) or []
+        job_ids = [str(item["job_id"]) for item in approvals]
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,channel_id,topic,title,stage,created_by",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
+            "limit": "100",
+        }) or []
+        settings = client.select("shorts_job_studio_settings", {
+            "select": "job_id,settings", "workspace_id": f"eq.{workspace_id}",
+            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
+            "limit": "100",
+        }) or []
+        variants = client.select("shorts_job_platform_variants", {
+            "select": "job_id,platform_id,target_channel_id", "workspace_id": f"eq.{workspace_id}",
+            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
+            "limit": "500",
+        }) or []
+        settings_by_job = {str(row["job_id"]): row.get("settings") or {} for row in settings}
+        variants_by_job = {}
+        for row in variants:
+            variants_by_job.setdefault(str(row["job_id"]), []).append(row)
+        jobs_by_id = {str(row["job_id"]): row for row in jobs}
+        policy_rows = client.select("workspace_approval_policies", {
+            "select": "production_approval_mode", "workspace_id": f"eq.{workspace_id}", "limit": "1",
+        }) or []
+        mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
+        items = []
+        for approval in approvals:
+            job = jobs_by_id.get(str(approval["job_id"]))
+            if not job:
+                continue
+            context = settings_by_job.get(str(approval["job_id"]), {}).get("trend_context") or {}
+            job_scope = {
+                "channel_id": str(job.get("channel_id") or ""),
+                "platform_ids": [str(row.get("platform_id")) for row in variants_by_job.get(str(approval["job_id"]), [])],
+                "country_code": str(context.get("region") or "").upper(),
+                "category": str(context.get("category") or ""),
+            }
+            can_review = role in ("owner", "admin")
+            if not can_review and mode == "delegated":
+                can_review = _hosted_user_has_delegated_authority(client, workspace_id, user_id, job_scope)
+            items.append({**approval, "job": job, "can_review": can_review and approval.get("status") == "pending"
+                          and str(approval.get("requested_by")) != str(user_id)})
+        return {"items": items, "count": len(items), "approval_mode": mode}
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="제작 시작 승인 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/production-approvals/{approval_id}/review")
+def hosted_production_approval_review(
+    workspace_id: str, approval_id: UUID, req: HostedProductionApprovalReviewReq, request: Request
+):
+    """Approve or reject the production-start gate; the worker is released only on approval."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        result = client.rpc("review_workspace_production_approval", {
+            "p_approval_id": str(approval_id), "p_decision": req.decision,
+        })
+        if not isinstance(result, dict):
+            raise HTTPException(status_code=502, detail="제작 시작 승인 결과를 확인할 수 없습니다.")
+        if result.get("error") == "not_found":
+            raise HTTPException(status_code=404, detail="제작 시작 승인 요청을 찾을 수 없습니다.")
+        if result.get("error") == "not_reviewable":
+            raise HTTPException(status_code=409, detail="이미 처리된 제작 시작 승인 요청입니다.")
         return result
     except HTTPException:
         raise
