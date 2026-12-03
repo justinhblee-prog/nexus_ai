@@ -109,6 +109,62 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertTrue(allowed)
 
 
+    def test_delegation_scope_requires_every_requested_dimension_to_match(self):
+        job = {
+            "country_code": "KR",
+            "channel_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "category": "Technology",
+            "platform_ids": ["youtube", "tiktok"],
+        }
+        base = {
+            "countries": ["kr"],
+            "channels": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"],
+            "categories": ["technology"],
+            "platforms": ["YouTube", "TikTok", "instagram"],
+        }
+        self.assertTrue(self.api._hosted_delegation_scope_matches(base, job))
+        for key, value in (
+            ("countries", ["US"]),
+            ("channels", ["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]),
+            ("categories", ["finance"]),
+            ("platforms", ["youtube"]),
+        ):
+            with self.subTest(scope_dimension=key):
+                self.assertFalse(self.api._hosted_delegation_scope_matches(
+                    {**base, key: value}, job
+                ))
+
+    def test_delegation_scope_fails_closed_for_malformed_or_missing_job_dimensions(self):
+        job = {"country_code": "KR", "platform_ids": ["youtube"]}
+        self.assertFalse(self.api._hosted_delegation_scope_matches(
+            {"countries": "KR"}, job
+        ))
+        self.assertFalse(self.api._hosted_delegation_scope_matches(
+            {"channels": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]}, job
+        ))
+        self.assertFalse(self.api._hosted_delegation_scope_matches(
+            {"platforms": "youtube"}, job
+        ))
+
+    def test_delegated_authority_query_excludes_revoked_and_expired_records(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{
+                "scope": {"countries": [], "platforms": [], "channels": [], "categories": []},
+                "expires_at": "2099-01-01T00:00:00+00:00",
+                "delegator_user_id": "44444444-4444-4444-8444-444444444444",
+            }],
+            [{"user_id": "44444444-4444-4444-8444-444444444444", "role": "admin"}],
+        ]
+        self.assertTrue(self.api._hosted_user_has_delegated_authority(
+            client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]}
+        ))
+        delegation_filters = client.select.call_args_list[0].args[1]
+        self.assertEqual(delegation_filters["revoked_at"], "is.null")
+        self.assertTrue(delegation_filters["expires_at"].startswith("gt."))
+        self.assertEqual(client.select.call_args_list[1].args[0], "workspace_members")
+
+
     def test_create_without_optional_studio_settings_still_uses_production_gate(self):
         client = Mock()
         client.select.return_value = [{"production_approval_mode": "delegated"}]
