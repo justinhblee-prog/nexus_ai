@@ -16,6 +16,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -121,25 +123,129 @@ def run_command(command: list[str], cwd: Path, timeout: int) -> tuple[int, str]:
     return result.returncode, result.stdout[-16000:]
 
 
+def _safe_repo_path(cwd: Path, relative: str) -> Path:
+    candidate = (cwd / relative).resolve()
+    root = cwd.resolve()
+    if candidate != root and root not in candidate.parents:
+        raise ValueError("path escapes repository")
+    parts = Path(relative).parts
+    forbidden = {".git", ".nexus-autopilot", "node_modules", ".venv", "venv"}
+    if any(part in forbidden for part in parts):
+        raise ValueError("path is inside a protected directory")
+    lowered = relative.lower()
+    if any(token in lowered for token in (".env", "secret", "credential", "token", "private_key")):
+        raise ValueError("sensitive paths cannot be accessed by the local agent")
+    return candidate
+
+
+def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
+    try:
+        if name == "list_files":
+            rel = str(args.get("path", "."))
+            folder = _safe_repo_path(cwd, rel)
+            if not folder.is_dir():
+                return "ERROR: directory not found"
+            entries = []
+            for item in sorted(folder.iterdir()):
+                if item.name in {".git", ".nexus-autopilot", ".venv", "venv", "node_modules", "__pycache__"}:
+                    continue
+                entries.append(item.name + ("/" if item.is_dir() else ""))
+            return "\\n".join(entries[:250])
+        if name == "read_file":
+            path = _safe_repo_path(cwd, str(args["path"]))
+            if not path.is_file():
+                return "ERROR: file not found"
+            if path.stat().st_size > 250_000:
+                return "ERROR: file exceeds 250 KB limit"
+            return path.read_text(encoding="utf-8")[:30000]
+        if name == "write_file":
+            path = _safe_repo_path(cwd, str(args["path"]))
+            content = args.get("content")
+            if not isinstance(content, str) or len(content.encode("utf-8")) > 250_000:
+                return "ERROR: content must be text no larger than 250 KB"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8", newline="\\n")
+            return f"OK: wrote {path.relative_to(cwd)} ({len(content)} characters)"
+        if name == "run_check":
+            checks = {
+                "python_tests": ["python", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"],
+                "python_compile": ["python", "-m", "compileall", "-q", "scripts"],
+                "git_diff_check": ["git", "diff", "--check"],
+                "frontend_index": ["node", "--check", "frontend/global-intelligence.js"],
+            }
+            check = str(args.get("check", ""))
+            command = checks.get(check)
+            if not command:
+                return "ERROR: unknown check name"
+            result = subprocess.run(command, cwd=cwd, text=True, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, timeout=900, check=False)
+            return f"EXIT {result.returncode}\\n{result.stdout[-12000:]}"
+    except Exception as exc:
+        return f"ERROR: {type(exc).__name__}: {exc}"
+    return "ERROR: unsupported tool"
+
+
 def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
-    codex = shutil_which("codex")
-    if not codex:
-        return 127, "Codex CLI not found. Install/authenticate Codex CLI, then resume."
+    """Run a local Ollama/Qwen tool-using coding loop; never calls a hosted LLM."""
+    model = os.environ.get("NEXUS_AUTOPILOT_MODEL", "qwen2.5-coder:7b")
+    endpoint = os.environ.get("NEXUS_OLLAMA_URL", "http://127.0.0.1:11434/api/chat")
+    if not endpoint.startswith("http://127.0.0.1:") and not endpoint.startswith("http://localhost:"):
+        return 126, "refused non-loopback Ollama endpoint"
     prompt = task.get("prompt", "").strip()
     if not prompt:
         return 2, "agent task has no prompt"
-    # Codex is deliberately invoked only after --enable-agent was supplied.
-    result = subprocess.run(
-        [codex, "exec", "--full-auto", "-C", str(cwd), prompt],
-        cwd=cwd, text=True, stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, timeout=timeout, check=False,
-    )
-    return result.returncode, result.stdout[-16000:]
-
-
-def shutil_which(name: str) -> str | None:
-    from shutil import which
-    return which(name)
+    tool_defs = [
+        {"type": "function", "function": {"name": "list_files", "description": "List repository files in a relative directory.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
+        {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 repository file (max 250 KB).", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
+        {"type": "function", "function": {"name": "write_file", "description": "Create or replace a UTF-8 repository file. Deletion and protected paths are unavailable.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
+        {"type": "function", "function": {"name": "run_check", "description": "Run one predefined safe repository check.", "parameters": {"type": "object", "properties": {"check": {"type": "string", "enum": ["python_tests", "python_compile", "git_diff_check", "frontend_index"]}}, "required": ["check"]}}},
+    ]
+    messages = [
+        {"role": "system", "content": (
+            "You are the local NEXUS repository coding agent. Read AGENTS.md, "
+            "docs/DEVELOPMENT_OPERATING_PROCESS.md and docs/DEVELOPMENT_WORK_LEDGER.md first. "
+            "Do not use Codex, Claude, hosted model APIs, paid services, secrets, production, "
+            "live Supabase writes, deployments, publishing, git reset/clean/stash/checkout, "
+            "or destructive commands. Do not repeat VERIFIED ledger items. Inspect before "
+            "editing; make small complete changes, add regression tests, run relevant checks. "
+            "Use only the provided repository tools. Never claim a check passed unless its "
+            "tool result shows exit 0. If blocked by approval/device/provider, explain and stop."
+        )},
+        {"role": "user", "content": prompt},
+    ]
+    deadline = time.monotonic() + timeout
+    transcript: list[str] = []
+    for _ in range(24):
+        if time.monotonic() >= deadline:
+            return 124, "local Ollama agent exceeded its time budget"
+        payload = json.dumps({"model": model, "messages": messages, "tools": tool_defs,
+                              "stream": False, "options": {"temperature": 0.1}}).encode()
+        request = urllib.request.Request(endpoint, data=payload,
+                                         headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=min(120, max(1, int(deadline-time.monotonic())))) as response:
+                result = json.loads(response.read().decode("utf-8"))
+        except urllib.error.URLError as exc:
+            return 125, f"local Ollama unavailable at {endpoint}: {exc}"
+        except Exception as exc:
+            return 1, f"Ollama request failed: {type(exc).__name__}: {exc}"
+        message = result.get("message", {})
+        messages.append(message)
+        tool_calls = message.get("tool_calls", [])
+        if not tool_calls:
+            final = message.get("content", "")
+            transcript.append(final)
+            return (0 if final else 1), "\\n".join(transcript)[-16000:]
+        for call in tool_calls:
+            fn = call.get("function", {})
+            name = fn.get("name", "")
+            args = fn.get("arguments", {})
+            if not isinstance(args, dict):
+                args = {}
+            output = _ollama_tool_call(name, args, cwd)
+            transcript.append(f"{name}: {output[:2000]}")
+            messages.append({"role": "tool", "name": name, "content": output})
+    return 1, "local Ollama agent reached the 24-turn tool-call limit\\n" + "\\n".join(transcript)[-12000:]
 
 
 def dependencies_done(task: dict[str, Any], states: dict[str, Any]) -> bool:
@@ -164,7 +270,6 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
         workers: int = 1, timeout: int = 1800,
         state_path: Path = STATE_FILE) -> int:
     tasks = backlog["tasks"]
-    task_by_id = {t["id"]: t for t in tasks}
     states = state.setdefault("tasks", {})
     for task in tasks:
         states.setdefault(task["id"], {"status": "pending", "attempts": 0, "history": []})
@@ -243,7 +348,7 @@ def main() -> int:
     parser.add_argument("--backlog", type=Path, default=BACKLOG)
     parser.add_argument("--state", type=Path, default=STATE_FILE)
     parser.add_argument("--enable-agent", action="store_true",
-                        help="allow manifest-defined Codex code-edit jobs")
+                        help="allow manifest-defined local Ollama/Qwen code-edit jobs")
     parser.add_argument("--max-jobs", type=int, default=100,
                         help="bounded maximum number of successful jobs per invocation")
     parser.add_argument("--workers", type=int, default=2,
