@@ -25,7 +25,7 @@ The coding agent uses only the local Ollama service at `127.0.0.1:11434` and def
 
 - Tasks are defined in `automation/backlog.json`; each has a stable ID, dependencies, priority, bounded retries, and a task kind.
 - Independent ready tasks can run concurrently. A single repository worktree is used, so code-writing jobs are deliberately serialized to prevent simultaneous edits to shared files. Parallelism is applied to independent command/check jobs.
-- State is written atomically after every claim and result. A job left in `running` after interruption is reset to `pending` on the next invocation.
+- State is written atomically after every claim and result. A cross-process lock prevents duplicate runners from claiming the same queue. A stale lock is recovered when its owner process is no longer running. A job left in `running` after interruption is reset to `pending` on the next invocation.
 - Failed validation commands invoke the local agent for root-cause repair, then rerun the exact failed command. Failed jobs retry only up to `max_attempts`; the last two failure logs are fed into the next local-agent attempt. Exhausted failures remain visible in the state file.
 - A code-edit job is not marked successful unless a predefined check passes after its final file edit.
 - The local agent can list/read/write repository files and invoke only predefined checks. It cannot delete files, access secrets, access protected directories, run arbitrary shell commands, publish content, or deploy.
