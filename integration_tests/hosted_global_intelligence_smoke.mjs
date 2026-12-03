@@ -179,9 +179,10 @@ try {
   if (await page.locator("#header-theme").inputValue() !== "aurora") throw new Error("Aurora theme could not be selected");
 
   // Verify Korean/English/Japanese switching and server persistence across a full reload.
+  const englishSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("en");
   await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "Settings");
-  await page.waitForFunction(() => window.__nexusLocalePersisted === true).catch(() => {});
+  await englishSave;
   if (savedLocale !== "en" || !preferenceWrites.some(item => item.locale === "en")) {
     throw new Error("English UI locale was not persisted to workspace preferences");
   }
@@ -189,13 +190,17 @@ try {
   await page.locator("#header-locale").waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelector("#header-locale")?.value === "en" &&
     document.querySelector("#settings-shortcut")?.textContent === "Settings");
+  const japaneseSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("ja");
   await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "設定");
+  await japaneseSave;
   if (savedLocale !== "ja" || !preferenceWrites.some(item => item.locale === "ja")) {
     throw new Error("Japanese UI locale was not persisted to workspace preferences");
   }
+  const koreanSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("ko");
   await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "화면 설정");
+  await koreanSave;
 
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
