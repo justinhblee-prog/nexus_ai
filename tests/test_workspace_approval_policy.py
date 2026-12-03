@@ -157,6 +157,17 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("production-approval-queue", self.ui)
         self.assertIn("can_review_production_delegated", self.api)
 
+    def test_idempotent_retry_cannot_bypass_production_start_approval(self):
+        sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
+        create_gate = sql[sql.index("IF v_role NOT IN ('owner','admin') THEN"):sql.index("$function$;", sql.index("IF v_role NOT IN ('owner','admin') THEN"))]
+        self.assertIn("v_approval_found := FOUND", create_gate)
+        self.assertIn("IF NOT v_approval_found AND v_job_stage = 'queued' THEN", create_gate)
+        self.assertIn("SET stage = 'production_approval_pending'", create_gate)
+        self.assertIn("INSERT INTO public.workspace_production_approvals", create_gate)
+        self.assertIn("ELSIF NOT v_approval_found AND v_job_stage = 'production_approval_pending' THEN", create_gate)
+        self.assertIn("production approval record is missing", create_gate)
+        self.assertNotIn("IF NOT FOUND AND NOT v_replay", create_gate)
+
     def test_production_approval_releases_worker_only_after_approval(self):
         sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
         review = sql[sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_production_approval"):]
