@@ -108,11 +108,26 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         )
         self.assertTrue(allowed)
 
+
+    def test_create_without_optional_studio_settings_still_uses_production_gate(self):
+        client = Mock()
+        client.rpc.return_value = {
+            "job_id": "job-no-studio", "idempotent_replay": False,
+            "studio_settings_saved": True, "stage": "production_approval_pending",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"):
+            result = self.api.hosted_create_job(WORKSPACE_ID, self.request_body(), self.request())
+        self.assertEqual(result["job"]["stage"], "production_approval_pending")
+        self.assertEqual(client.rpc.call_args.args[0], "create_hosted_shorts_job_with_studio_settings")
+        self.assertEqual(client.rpc.call_args.args[1]["p_studio_settings"], {})
+
     def test_create_passes_stable_idempotency_key_to_atomic_rpc(self):
         result, client = self.call_with_rpc_result({"job_id": "job-1", "idempotent_replay": False})
         self.assertEqual(result["job"]["job_id"], "job-1")
         self.assertFalse(result["idempotent_replay"])
-        self.assertEqual(client.rpc.call_args.args[0], "create_hosted_shorts_job")
+        self.assertEqual(client.rpc.call_args.args[0], "create_hosted_shorts_job_with_studio_settings")
+        self.assertEqual(client.rpc.call_args.args[1]["p_studio_settings"], {})
         self.assertEqual(client.rpc.call_args.args[1]["p_idempotency_key"], IDEMPOTENCY_KEY)
         self.assertEqual(client.rpc.call_args.args[1]["p_workspace_id"], WORKSPACE_ID)
 
