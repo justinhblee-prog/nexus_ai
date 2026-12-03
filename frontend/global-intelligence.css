@@ -92,3 +92,111 @@
 .ngi-timeline-line{fill:none;stroke:var(--accent,#5b91ff);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .ngi-timeline-dot{fill:var(--panel,#0b101d);stroke:var(--accent,#5b91ff);stroke-width:2;vector-effect:non-scaling-stroke}
 .ngi-chart-label{fill:var(--muted,#91a0b8);font-size:11px}
+
+
+/* Premium intelligence surface: restrained depth, clearer hierarchy, and responsive motion. */
+.ngi-shell{
+  position:relative;
+  isolation:isolate;
+  padding:2px;
+  background:
+    radial-gradient(ellipse at 8% 4%,rgba(55,111,220,.10),transparent 34%),
+    radial-gradient(ellipse at 94% 28%,rgba(37,190,174,.07),transparent 30%);
+}
+.ngi-header{
+  position:relative;
+  overflow:hidden;
+  min-height:142px;
+  padding:clamp(20px,3vw,30px);
+  border-color:#30496d;
+  background:
+    radial-gradient(ellipse at 82% 12%,rgba(62,133,245,.24),transparent 38%),
+    radial-gradient(ellipse at 100% 100%,rgba(32,184,168,.12),transparent 42%),
+    linear-gradient(115deg,#0d1729 0%,#0b1220 58%,#0c1927 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 14px 34px rgba(0,0,0,.16);
+}
+.ngi-header:after{
+  content:"";
+  position:absolute;
+  right:-58px;
+  top:-104px;
+  width:260px;
+  height:260px;
+  border:1px solid rgba(111,164,255,.14);
+  border-radius:50%;
+  box-shadow:0 0 0 22px rgba(111,164,255,.025),0 0 0 46px rgba(111,164,255,.018);
+  pointer-events:none;
+}
+.ngi-header>div,.ngi-live{position:relative;z-index:1}
+.ngi-header h2{font-weight:850;text-shadow:0 2px 24px rgba(67,133,255,.18)}
+.ngi-live{background:rgba(25,173,137,.08);box-shadow:0 0 18px rgba(57,214,160,.08)}
+.ngi-kpis>div{
+  position:relative;
+  overflow:hidden;
+  background:linear-gradient(145deg,rgba(17,29,48,.98),rgba(8,14,25,.98));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 8px 22px rgba(0,0,0,.12);
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.ngi-kpis>div:before{
+  content:"";
+  position:absolute;
+  left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg,#477ff0,rgba(63,194,180,.72),transparent 88%);
+  opacity:.8;
+}
+.ngi-kpis>div:hover{transform:translateY(-2px);border-color:#42618c;box-shadow:0 12px 28px rgba(0,0,0,.2)}
+.ngi-kpis strong{letter-spacing:-.045em}
+.ngi-section{
+  border-color:rgba(66,91,128,.68);
+  background:linear-gradient(145deg,rgba(16,27,44,.96),rgba(9,15,26,.98));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 10px 28px rgba(0,0,0,.10);
+}
+.ngi-section-head h3{font-weight:800}
+.ngi-timeline{background:radial-gradient(ellipse at 50% 0%,rgba(56,112,210,.10),transparent 58%),linear-gradient(145deg,#101c30,#0a111e)}
+.ngi-timeline-svg{overflow:visible}
+.ngi-chart-grid{stroke:rgba(133,157,194,.16);stroke-dasharray:3 6}
+.ngi-chart-label{fill:#93a6c3;font-size:10px}
+.ngi-timeline-line{filter:drop-shadow(0 0 5px rgba(76,145,255,.28))}
+.ngi-market{
+  transition:transform .16s ease,border-color .16s ease,background .16s ease;
+  background:linear-gradient(145deg,rgba(11,20,34,.98),rgba(7,13,23,.98));
+}
+.ngi-market:hover{transform:translateY(-2px);border-color:#45658f}
+.ngi-market.is-observed{box-shadow:inset 0 0 22px rgba(48,184,145,.055)}
+.ngi-trend{
+  position:relative;
+  overflow:hidden;
+  border-color:#293e5f;
+  background:
+    radial-gradient(ellipse at 100% 0%,rgba(61,112,204,.10),transparent 48%),
+    linear-gradient(145deg,#101a2c,#090f1b);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 8px 20px rgba(0,0,0,.12);
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.ngi-trend:hover{transform:translateY(-3px);border-color:#4a6d9e;box-shadow:0 16px 30px rgba(0,0,0,.24)}
+.ngi-trend h3{font-size:16px;font-weight:800;letter-spacing:-.02em}
+.ngi-signal{border:1px solid rgba(100,129,172,.12);background:rgba(4,10,19,.58)}
+.ngi-card-actions{margin-top:auto;padding-top:5px}
+.ngi-card-actions button{
+  background:linear-gradient(105deg,#5d91ff,#4b78df);
+  box-shadow:0 5px 14px rgba(60,117,225,.18);
+  transition:filter .16s ease,transform .16s ease;
+}
+.ngi-card-actions button:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.ngi-filter-reset{border-radius:8px;background:rgba(23,38,60,.75);color:#b9c8df;cursor:pointer;padding:7px 10px}
+.ngi-toolbar select{min-height:34px}
+.ngi-category-track{background:#18263b}
+.ngi-category-track i{box-shadow:0 0 14px rgba(57,126,239,.22)}
+.ngi-overlap{background:linear-gradient(145deg,rgba(15,27,45,.98),rgba(8,14,24,.98))}
+.ngi-health-metrics>div{background:linear-gradient(145deg,rgba(13,25,42,.95),rgba(7,13,23,.95))}
+.ngi-empty,.ngi-loading,.ngi-error{background:rgba(5,11,20,.42)}
+.ngi-foot{line-height:1.65}
+@media(max-width:620px){
+  .ngi-header{min-height:unset}
+  .ngi-kpis>div{padding:13px}
+  .ngi-kpis small{font-size:8px;letter-spacing:.08em}
+  .ngi-kpis strong{font-size:24px}
+}
+@media(prefers-reduced-motion:reduce){
+  .ngi-kpis>div,.ngi-market,.ngi-trend,.ngi-card-actions button{transition:none}
+}
