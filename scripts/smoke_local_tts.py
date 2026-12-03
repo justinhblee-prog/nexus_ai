@@ -39,6 +39,20 @@ def main() -> int:
     if not args.allow_model_download:
         parser.error("Pass --allow-model-download to explicitly permit first-run model downloads.")
 
+    # Capture the selected device before model loading/generation changes free VRAM.
+    # Re-resolving after synthesis can report CPU even when the loaded model ran on CUDA.
+    selected_device = "cpu"
+    cuda_available = None
+    cuda_device_name = None
+    try:
+        import torch
+        cuda_available = bool(torch.cuda.is_available())
+        if cuda_available:
+            selected_device, _selected_dtype = _resolve_device(torch, args.device)
+            cuda_device_name = torch.cuda.get_device_name(0)
+    except ImportError:
+        torch = None
+
     args.output_dir.mkdir(parents=True, exist_ok=True)
     results = []
     for language in args.languages:
@@ -86,35 +100,32 @@ def main() -> int:
         })
         print(f"{language}: first {first_elapsed:.2f}s / repeat {repeat_elapsed:.2f}s, {frames / sample_rate:.2f}s audio -> {output}")
 
-    try:
-        import torch
-        if torch.cuda.is_available():
-            selected_device, _selected_dtype = _resolve_device(torch, args.device)
-            try:
-                free_bytes, total_bytes = torch.cuda.mem_get_info(0)
-                free_memory_mb = round(free_bytes / 1024**2, 1)
-                total_memory_mb = round(total_bytes / 1024**2, 1)
-            except Exception:
-                free_memory_mb = None
-                total_memory_mb = None
-            try:
-                minimum_free_vram_mb = int(os.getenv("NEXUS_QWEN_TTS_MIN_FREE_VRAM_MB", "4096"))
-            except ValueError:
-                minimum_free_vram_mb = 4096
-            results_meta = {
-                "cuda_available": True,
-                "cuda_device": torch.cuda.get_device_name(0),
-                "device_selected": selected_device,
-                "free_cuda_memory_mb_after_generation": free_memory_mb,
-                "total_cuda_memory_mb": total_memory_mb,
-                "minimum_free_vram_mb_for_auto": minimum_free_vram_mb,
-                "peak_cuda_memory_allocated_mb": round(torch.cuda.max_memory_allocated(0) / 1024**2, 1),
-                "peak_cuda_memory_reserved_mb": round(torch.cuda.max_memory_reserved(0) / 1024**2, 1),
-            }
-        else:
-            results_meta = {"cuda_available": False, "device_selected": "cpu"}
-    except ImportError:
-        results_meta = {"cuda_available": None}
+    if cuda_available:
+        try:
+            free_bytes, total_bytes = torch.cuda.mem_get_info(0)
+            free_memory_mb = round(free_bytes / 1024**2, 1)
+            total_memory_mb = round(total_bytes / 1024**2, 1)
+        except Exception:
+            free_memory_mb = None
+            total_memory_mb = None
+        try:
+            minimum_free_vram_mb = int(os.getenv("NEXUS_QWEN_TTS_MIN_FREE_VRAM_MB", "4096"))
+        except ValueError:
+            minimum_free_vram_mb = 4096
+        results_meta = {
+            "cuda_available": True,
+            "cuda_device": cuda_device_name,
+            "device_selected": selected_device,
+            "free_cuda_memory_mb_after_generation": free_memory_mb,
+            "total_cuda_memory_mb": total_memory_mb,
+            "minimum_free_vram_mb_for_auto": minimum_free_vram_mb,
+            "peak_cuda_memory_allocated_mb": round(torch.cuda.max_memory_allocated(0) / 1024**2, 1),
+            "peak_cuda_memory_reserved_mb": round(torch.cuda.max_memory_reserved(0) / 1024**2, 1),
+        }
+    elif cuda_available is False:
+        results_meta = {"cuda_available": False, "device_selected": "cpu"}
+    else:
+        results_meta = {"cuda_available": None, "device_selected": selected_device}
 
     report = {
         "engine": "Qwen3-TTS",
