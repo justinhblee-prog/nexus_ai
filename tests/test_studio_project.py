@@ -84,6 +84,22 @@ class StudioProjectContractTests(unittest.TestCase):
                 "source_at_ms": 1000, "new_clip_id": "clip-2",
             })
 
+    def test_accepts_and_validates_explicit_render_language(self):
+        project = sample_project()
+        project["render_language"] = "ja"
+        self.assertEqual(validate_project_document(project)["render_language"], "ja")
+        project["render_language"] = "fr"
+        with self.assertRaisesRegex(ProjectValidationError, "unsupported_project_render_language"):
+            validate_project_document(project)
+
+    def test_rejects_unsupported_audio_track_language(self):
+        project = sample_project()
+        project["tracks"].append({
+            "id": "audio-en", "kind": "audio", "language": "fr", "order": 2, "clips": [],
+        })
+        with self.assertRaisesRegex(ProjectValidationError, "unsupported_audio_track_language"):
+            validate_project_document(project)
+
     def test_rejects_unsafe_frame_dimensions(self):
         project = sample_project()
         project["profile"]["width"] = 100000
