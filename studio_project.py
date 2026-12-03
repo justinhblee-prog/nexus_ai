@@ -88,6 +88,8 @@ def validate_project_document(document: Any) -> dict[str, Any]:
         kind = track.get("kind")
         if kind not in TRACK_KINDS:
             raise ProjectValidationError("unsupported_track_kind")
+        if kind == "audio" and "language" in track and track.get("language") not in SUPPORTED_LANGUAGES:
+            raise ProjectValidationError("unsupported_audio_track_language")
         _integer(track.get("order", track_index), f"{prefix}_order")
         if kind == "caption":
             language = track.get("language")
@@ -139,6 +141,9 @@ def validate_project_document(document: Any) -> dict[str, Any]:
     variants = document.get("language_variants", ["ko"])
     if not isinstance(variants, list) or any(not isinstance(item, str) or item not in SUPPORTED_LANGUAGES for item in variants) or len(set(variants)) != len(variants):
         raise ProjectValidationError("unsupported_project_language_variant")
+    render_language = document.get("render_language")
+    if render_language is not None and render_language not in SUPPORTED_LANGUAGES:
+        raise ProjectValidationError("unsupported_project_render_language")
 
     normalized = deepcopy(document)
     normalized["revision"] = revision
