@@ -42,6 +42,14 @@ class MultilingualVoiceTests(unittest.TestCase):
         self.assertEqual(english["voice_rate"], 8)
         self.assertEqual(base["voice_profile"], "ko-KR-InJoonNeural")
 
+    def test_studio_render_prefers_explicit_locale_dub_track(self):
+        from pathlib import Path
+
+        source = Path("video_maker.py").read_text(encoding="utf-8")
+        self.assertIn('selected_audio_locale = str((voice_settings or {}).get("caption_language", "ko-KR")).split("-")[0].lower()', source)
+        self.assertIn('and str(track.get("language") or "").split("-")[0].lower() == selected_audio_locale', source)
+        self.assertIn('if full_script and not has_locale_dub else None', source)
+
     def test_platform_locale_preserves_matching_custom_voice(self):
         result = voice_settings_for_locale({"voice_profile": "ja-JP-KeitaNeural"}, "ja-JP")
         self.assertEqual(result["voice_profile"], "ja-JP-KeitaNeural")
