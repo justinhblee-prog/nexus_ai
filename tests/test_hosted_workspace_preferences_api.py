@@ -55,9 +55,9 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             },
         })
 
-    def payload(self):
+    def payload(self, locale="ko"):
         return self.api.HostedWorkspacePreferencesReq(
-            layout="global", theme="charcoal", accent="#9b87f5",
+            locale=locale, layout="global", theme="charcoal", accent="#9b87f5",
             card="glass", density="compact", font="system", chart="compact",
         )
 
@@ -82,13 +82,13 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         client.select.side_effect = [[{"role": "owner"}], []]
         client.insert.return_value = [{"layout": "global"}]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
-            result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, self.payload(), self.request())
+            result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, self.payload("en"), self.request())
         self.assertTrue(result["saved"])
         self.assertEqual(result["storage"], "server")
         inserted = client.insert.call_args.args[1]
         self.assertEqual(inserted["workspace_id"], WORKSPACE_ID)
         self.assertEqual(inserted["user_id"], USER_ID)
-        self.assertEqual(inserted["locale"], "ko")
+        self.assertEqual(inserted["locale"], "en")
         self.assertEqual(inserted["layout"], "global")
         self.assertEqual(inserted["accent"], "#9b87f5")
 
