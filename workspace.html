@@ -579,23 +579,6 @@ body{ text-rendering:optimizeLegibility; }
 .nexus-global-banner:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(125,170,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(125,170,255,.04) 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(90deg,black,transparent)}
 .ngb-copy,.ngb-visual{position:relative;z-index:1}.ngb-kicker{font-size:10px;font-weight:900;letter-spacing:2px;color:#67e8f9}.ngb-copy h2{font-size:clamp(25px,3.4vw,39px);line-height:1.16;letter-spacing:-1.4px;margin:12px 0}.ngb-copy p{max-width:530px;color:#9bb0d0;font-size:12px;line-height:1.7}.ngb-stats{display:flex;gap:24px;margin:20px 0}.ngb-stats div{padding-left:12px;border-left:2px solid rgba(103,232,249,.65)}.ngb-stats b{display:block;font-size:25px;letter-spacing:-1px;color:#e5f4ff}.ngb-stats small{display:block;color:#8da6ca;font-size:10px}.ngb-visual{display:grid;justify-items:center;align-content:center;min-height:230px}.ngb-visual svg{width:min(100%,420px);max-height:265px;overflow:visible;filter:drop-shadow(0 12px 25px rgba(34,211,238,.12))}.ngb-orbit-label{font-size:9px;letter-spacing:2px;color:#8ba9d2;margin-top:-2px}.market-hero>.card{border-color:color-mix(in srgb,var(--accent) 24%,var(--line));background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 5%,var(--panel)),var(--panel))}.market-country{transition:transform .18s,border-color .18s,box-shadow .18s}.market-country:hover{transform:translateY(-3px);border-color:#67e8f9;box-shadow:0 12px 30px rgba(14,165,233,.12)}.trend-category-select{max-width:150px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);font-size:11px}.global-analysis-grid>.card{box-shadow:0 10px 30px rgba(0,0,0,.12);transition:transform .18s,border-color .18s}.global-analysis-grid>.card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 @media(max-width:760px){.nexus-global-banner{grid-template-columns:1fr;min-height:0}.ngb-visual{min-height:180px}.ngb-visual svg{max-height:205px}.ngb-stats{gap:16px}}
-
-/* The intelligence surface owns the dashboard title; keep only its workspace
-   and refresh controls in the legacy shell toolbar. */
-#view-dashboard>.dashboard-toolbar{display:flex;justify-content:flex-end;align-items:center;min-height:38px;margin:0 0 5px}
-#view-dashboard>.dashboard-toolbar>div:first-child{display:none}
-#view-dashboard>.dashboard-toolbar .toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px}
-#view-dashboard>#global-intelligence-root{margin-top:0}
-#view-dashboard #sample-toggle{display:none!important}
-#view-dashboard #workspace-choice{min-width:190px}
-@media(max-width:760px){
-  #view-dashboard>.dashboard-toolbar{justify-content:stretch}
-  #view-dashboard>.dashboard-toolbar .toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%}
-  #view-dashboard #workspace-choice{min-width:0;width:100%}
-}
-@media(max-width:420px){
-  #view-dashboard>.dashboard-toolbar .toolbar{grid-template-columns:minmax(0,1fr)}
-}
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/global-intelligence.js"></script>
