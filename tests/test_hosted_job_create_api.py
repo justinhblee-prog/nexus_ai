@@ -154,7 +154,6 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         client = Mock()
         client.select.side_effect = [
             [{"production_approval_mode": "required"}],
-            [],
             [{"approval_id": "55555555-5555-4555-8555-555555555555", "topic": "NEXUS studio settings test",
               "region": "CA", "category": "Technology", "source_name": "Google Trends CA", "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=CA", "status": "approved"}],
         ]
@@ -205,7 +204,6 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             client = Mock()
             client.select.side_effect = [
                 [{"production_approval_mode": "required"}],
-                [],
                 [{"approval_id": approval_id, "topic": "Invalid trend context", "region": context["region"],
                   "category": context["category"], "source_name": context["source_name"], "source_url": context.get("source_url", ""), "status": "approved"}],
             ]
