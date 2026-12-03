@@ -11,6 +11,10 @@ on:
       - "feat/nexus-frontend-theme-layout-20261203"
       - "feat/nexus-global-command-center-20261203"
       - "integration/nexus-global-intelligence-safe-rebase-20261203"
+      - "feat/nexus-global-world-map-wide-20261203"
+      - "feat/nexus-demo-data-aurora-theme-20261203"
+      - "feat/nexus-global-world-map-wide-20261203"
+      - "feat/nexus-demo-data-aurora-theme-20261203"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
