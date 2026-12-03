@@ -424,13 +424,14 @@ try {
     await page.evaluate(() => window.getSelection()?.removeAllRanges());
     if (view === "dashboard") {
       const dashboardCheck = await page.evaluate(() => ({
-        mapMarkets: document.querySelectorAll("#global-intelligence-root [data-map-country]").length,
-        landmassFill: getComputedStyle(document.querySelector("#global-intelligence-root .ngi-landmass path")).fill,
+        mapMarkets: document.querySelectorAll("#global-intelligence-root .ngi-map-point").length,
+        countryShapes: document.querySelectorAll("#global-intelligence-root .ngi-country-shape").length,
+        landmassFill: getComputedStyle(document.querySelector("#global-intelligence-root .ngi-country-shape")).fill,
         pipelineStages: document.querySelectorAll("#global-intelligence-root .ngi-pipeline-stage").length,
         duplicateTitleHidden: getComputedStyle(document.querySelector("#view-dashboard>.dashboard-toolbar>div:first-child").parentElement.firstElementChild).display === "none",
         sampleControlHidden: getComputedStyle(document.querySelector("#sample-toggle")).display === "none"
       }));
-      if (dashboardCheck.mapMarkets !== 46 || dashboardCheck.pipelineStages !== 4 ||
+      if (dashboardCheck.mapMarkets !== 46 || dashboardCheck.countryShapes < 170 || dashboardCheck.pipelineStages !== 4 ||
           dashboardCheck.landmassFill === "rgb(0, 0, 0)" || !dashboardCheck.duplicateTitleHidden ||
           !dashboardCheck.sampleControlHidden) {
         throw new Error("Global Intelligence dashboard visual contract failed: " + JSON.stringify(dashboardCheck));
