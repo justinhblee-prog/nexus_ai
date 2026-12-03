@@ -35,7 +35,7 @@
     const sourceSummary = scan.source_summary && typeof scan.source_summary === "object" ? scan.source_summary : {};
     const sourceEntries = Object.entries(sourceSummary).filter(([, details]) => details && typeof details === "object");
     const failedSourceEntries = sourceEntries.filter(([, details]) => details.status === "failed");
-    const sourceHealthPanel = sourceEntries.length ? `<section class="ngi-section" aria-label="Public feed health">
+    const sourceHealthPanel = (sourceEntries.length || scan.status) ? `<section class="ngi-section" aria-label="Public feed health">
       <div class="ngi-section-head"><div><span class="ngi-kicker">COLLECTOR HEALTH</span><h3>공개 피드 수집 상태</h3></div>
         <span class="ngi-health-state ngi-health-${esc(scan.status || "unknown")}">${esc(scan.status || "상태 미확인")}</span></div>
       <div class="ngi-health-metrics"><div><small>성공 소스</small><strong>${number(scan.successful_sources ?? sourceEntries.filter(([, item]) => item.status === "success").length)}</strong></div>
