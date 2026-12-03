@@ -85,6 +85,25 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertIsNone(result["trends"][0]["velocity_pct"])
         self.assertEqual(result["scope"], "on_demand_public_feeds")
 
+    def test_endpoint_does_not_use_scan_completion_as_missing_observation_time(self):
+        client = Mock()
+        trend_data = {
+            "items": [{
+                "topic": "Unstamped source row", "region": "KR",
+                "source_name": "Example feed", "created_at": None,
+            }],
+            "scan": {"status": "success", "completed_at": "2026-12-03T10:00:00Z"},
+            "scope": "shared_public_signals",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertIsNone(result["as_of"])
+        self.assertIsNone(result["trends"][0]["observed_at"])
+
     def test_endpoint_rejects_out_of_range_limit_before_database_access(self):
         for limit in (0, 501):
             with self.subTest(limit=limit), patch.object(self.api, "_hosted_rest_client") as make_client:
