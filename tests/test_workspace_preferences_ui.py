@@ -11,6 +11,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         cls.html = (ROOT / "workspace.html").read_text(encoding="utf-8")
         cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
         cls.rest = (ROOT / "supabase_rest.py").read_text(encoding="utf-8")
+        cls.i18n = (ROOT / "frontend/i18n.js").read_text(encoding="utf-8")
 
     def test_header_has_immediate_four_layout_switcher(self):
         self.assertIn('id="header-layout"', self.html)
@@ -43,7 +44,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
-        self.assertIn("const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
+        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
 
     def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):
         self.assertIn('id="studio-source-context"', self.html)
