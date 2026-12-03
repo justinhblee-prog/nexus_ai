@@ -16,6 +16,9 @@ py -3.13 -m venv .venv-asr
 .\.venv-asr\Scripts\Activate.ps1
 # Install the matching PyTorch CUDA/CPU wheel using the official PyTorch selector.
 python -m pip install -r requirements-asr.txt
+$env:NEXUS_ASR_ALLOWED_ORIGINS="https://your-nexus-preview.vercel.app"
+python studio_asr_server.py
+# Or use the standalone CLI:
 python studio_asr_cli.py --input .\media\source.mp4 --language ko --model base --device cuda --format vtt
 ```
 
@@ -23,7 +26,7 @@ Use `--device cpu` when CUDA is unavailable. `--model tiny|base|small|medium|lar
 
 ## Studio handoff
 
-The CLI writes SRT or WebVTT with millisecond cue timings. In Studio, open the job's subtitle track for the matching language and choose **SRT/VTT 가져오기**. Review and correct the transcript before saving the project revision and rendering.
+The loopback server listens only on `127.0.0.1:8765`. In Studio, choose a local source file, select the subtitle language and model, then use **로컬 WhisperX 자동 자막**. The browser sends the file to localhost only; the service returns timed cues and Studio saves them as a new project revision. If the local service is not running, use the CLI to write SRT/WebVTT and import it with **SRT/VTT 가져오기**. Review and correct the transcript before rendering.
 
 WhisperX alignment is attempted when a compatible alignment model exists. If a language/model pair has no compatible aligner, the adapter preserves Whisper segment-level timestamps and marks `alignment_used=false`. Japanese alignment quality must be verified against real samples before relying on word-level timing.
 
