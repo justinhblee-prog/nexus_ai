@@ -10,6 +10,7 @@ class WorkspacePreferencesMigrationTests(unittest.TestCase):
     def setUpClass(cls):
         cls.sql = (ROOT / "supabase/migrations/20261129050137_nexus_workspace_preferences.sql").read_text(encoding="utf-8")
         cls.aurora_sql = (ROOT / "supabase/migrations/20261203184500_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8")
+        cls.locale_sql = (ROOT / "supabase/migrations/20261203210000_nexus_workspace_ui_locale.sql").read_text(encoding="utf-8")
 
     def test_preferences_are_scoped_to_user_and_workspace(self):
         self.assertIn("workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE", self.sql)
@@ -33,6 +34,11 @@ class WorkspacePreferencesMigrationTests(unittest.TestCase):
         self.assertEqual(self.sql.count("user_id = (SELECT auth.uid())"), 4)
         self.assertEqual(self.sql.count("private.has_workspace_role("), 4)
         self.assertNotIn("service_role", self.sql.lower())
+
+    def test_ui_locale_is_added_by_forward_migration_with_strict_allowlist(self):
+        self.assertIn("ADD COLUMN IF NOT EXISTS locale text NOT NULL DEFAULT 'ko'", self.locale_sql)
+        self.assertIn("CHECK (locale IN ('ko', 'en', 'ja'))", self.locale_sql)
+        self.assertIn("DROP CONSTRAINT IF EXISTS workspace_preferences_locale_check", self.locale_sql)
 
 
 if __name__ == "__main__":
