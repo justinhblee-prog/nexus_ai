@@ -50,6 +50,19 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertEqual(item["source_status"], "success")
         self.assertTrue(item["stale"])
 
+    def test_empty_snapshot_does_not_claim_a_fresh_observation_time(self):
+        result = build_intelligence_snapshot([])
+        self.assertEqual(result["total"], 0)
+        self.assertEqual(result["regions"], [])
+        self.assertIsNone(result["as_of"])
+
+    def test_snapshot_timestamp_comes_only_from_observed_source_data(self):
+        result = build_intelligence_snapshot([
+            {"topic": "A", "observed_at": "2026-12-02T10:00:00Z"},
+            {"topic": "B", "observed_at": "2026-12-03T09:00:00Z"},
+        ])
+        self.assertEqual(result["as_of"], "2026-12-03T09:00:00Z")
+
 
 if __name__ == "__main__":
     unittest.main()
