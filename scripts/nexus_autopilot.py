@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import datetime as dt
 import json
 import os
@@ -216,6 +217,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
     ]
     deadline = time.monotonic() + timeout
     transcript: list[str] = []
+    verified_check = False
     for _ in range(24):
         if time.monotonic() >= deadline:
             return 124, "local Ollama agent exceeded its time budget"
@@ -236,7 +238,9 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
         if not tool_calls:
             final = message.get("content", "")
             transcript.append(final)
-            return (0 if final else 1), "\\n".join(transcript)[-16000:]
+            if not final or not verified_check:
+                return 1, "Agent did not provide a passing validation result.\\n" + "\\n".join(transcript)[-16000:]
+            return 0, "\\n".join(transcript)[-16000:]
         for call in tool_calls:
             fn = call.get("function", {})
             name = fn.get("name", "")
@@ -244,6 +248,8 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             if not isinstance(args, dict):
                 args = {}
             output = _ollama_tool_call(name, args, cwd)
+            if name == "run_check" and output.startswith("EXIT 0"):
+                verified_check = True
             transcript.append(f"{name}: {output[:2000]}")
             messages.append({"role": "tool", "name": name, "content": output})
     return 1, "local Ollama agent reached the 24-turn tool-call limit\\n" + "\\n".join(transcript)[-12000:]
@@ -301,7 +307,12 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
             batch.append(task)
 
         def work(task: dict[str, Any]) -> tuple[str, int, str]:
-            return task["id"], *execute_task(task, ROOT, enable_agent, timeout)
+            try:
+                return task["id"], *execute_task(task, ROOT, enable_agent, timeout)
+            except subprocess.TimeoutExpired as exc:
+                return task["id"], 124, f"timeout after {exc.timeout} seconds"
+            except Exception as exc:
+                return task["id"], 1, f"{type(exc).__name__}: {exc}"
 
         for task in batch:
             entry = states[task["id"]]
@@ -359,8 +370,8 @@ def main() -> int:
     parser.add_argument("--timeout", type=int, default=1800)
     parser.add_argument("--plan", action="store_true", help="show dependency-ready jobs without executing")
     args = parser.parse_args()
-    if args.max_jobs < 1 or args.workers < 1 or args.timeout < 1:
-        parser.error("max-jobs, workers, and timeout must be positive")
+    if args.max_jobs < 1 or not 1 <= args.workers <= 4 or args.timeout < 1:
+        parser.error("max-jobs and timeout must be positive; workers must be between 1 and 4")
     backlog = load_backlog(args.backlog)
     state = load_state(args.state)
     if args.plan:
