@@ -257,5 +257,26 @@ class SupabaseRestClientTests(unittest.TestCase):
 
 
 
+    def test_studio_project_rpc_preserves_safe_revision_conflict_code(self):
+        http = Mock()
+        response = Mock(status_code=400)
+        response.json.return_value = {
+            "code": "40001",
+            "message": "Studio project revision conflict",
+            "details": None,
+            "hint": None,
+        }
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        with self.assertRaises(SupabaseRestError) as raised:
+            client.rpc("save_hosted_studio_project", {
+                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "p_job_id": "22222222-2222-4222-8222-222222222222",
+                "p_expected_revision": 1,
+                "p_document": {},
+            })
+        self.assertEqual(raised.exception.public_message, "Studio project revision conflict")
+
+
 if __name__ == "__main__":
     unittest.main()
