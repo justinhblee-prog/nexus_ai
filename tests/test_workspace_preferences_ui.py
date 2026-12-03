@@ -94,6 +94,18 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn('"private.workspace_preferences"', self.rest)
 
 
+    def test_header_locale_switcher_loads_and_persists_ko_en_ja(self):
+        self.assertIn('id="header-locale"', self.html)
+        for locale in ("ko", "en", "ja"):
+            self.assertIn('value="' + locale + '"', self.html)
+        self.assertIn('<script src="/frontend/i18n.js"></script>', self.html)
+        self.assertIn("locale:'ko'", self.html)
+        self.assertIn("locale:localStorage.getItem('nexus-locale')||defaultSettings.locale", self.html)
+        self.assertIn("window.NEXUS_I18N.setLocale(settings.locale||'ko')", self.html)
+        self.assertIn("$('header-locale').onchange=async()=>", self.html)
+        self.assertIn("await persistWorkspaceSettings()", self.html)
+        self.assertIn('locale: str = Field(default="ko", pattern="^(ko|en|ja)$")', self.api)
+
     def test_header_theme_switcher_persists_four_reference_theme_choices(self):
         self.assertIn('id="header-theme"', self.html)
         for theme in ("spotify", "pinterest", "runwayml", "apple", "aurora"):
