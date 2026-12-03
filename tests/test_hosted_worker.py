@@ -21,9 +21,9 @@ JOB = {
 class HostedWorkerTests(unittest.TestCase):
     def test_platform_variant_voice_settings_follow_target_locale(self):
         base = {"voice_profile": "ko-KR-InJoonNeural", "caption_language": "ko-KR", "voice_rate": 8}
-        english = _voice_settings_for_locale(base, "en-GB")
-        japanese = _voice_settings_for_locale(base, "ja-JP")
-        korean = _voice_settings_for_locale(base, "ko-KR")
+        english = voice_settings_for_locale(base, "en-GB")
+        japanese = voice_settings_for_locale(base, "ja-JP")
+        korean = voice_settings_for_locale(base, "ko-KR")
         self.assertEqual(english["voice_profile"], "en-US-JennyNeural")
         self.assertEqual(english["caption_language"], "en-US")
         self.assertEqual(japanese["voice_profile"], "ja-JP-NanamiNeural")
@@ -33,7 +33,7 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertEqual(base["voice_profile"], "ko-KR-InJoonNeural")
 
     def test_platform_variant_preserves_matching_custom_voice(self):
-        result = _voice_settings_for_locale(
+        result = voice_settings_for_locale(
             {"voice_profile": "ja-JP-KeitaNeural"}, "ja-JP"
         )
         self.assertEqual(result["voice_profile"], "ja-JP-KeitaNeural")
