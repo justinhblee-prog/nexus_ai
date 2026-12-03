@@ -102,7 +102,7 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
                 WORKSPACE_ID, self.request(), limit=20
             )
         self.assertIsNone(result["as_of"])
-        self.assertIsNone(result["trends"][0]["observed_at"])
+        self.assertEqual(result["trends"][0]["observed_at"], "")
 
     def test_endpoint_rejects_out_of_range_limit_before_database_access(self):
         for limit in (0, 501):
