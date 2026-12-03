@@ -98,6 +98,37 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertEqual(http.call_args.kwargs["data"], b"video-bytes")
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
 
+    def test_studio_project_and_workspace_asset_are_loaded_with_private_storage(self):
+        http = Mock()
+        project_response = Mock(status_code=200)
+        project_response.json.return_value = [{
+            "project_id": "project-1", "revision": 1,
+            "document": {"schema_version": 1, "project_id": "project-1", "revision": 1, "tracks": []},
+        }]
+        asset_response = Mock(status_code=200)
+        asset_response.json.return_value = [{
+            "asset_id": "asset-1",
+            "storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/" + "a" * 32 + "-source.png",
+            "media_type": "image/png",
+            "size_bytes": 1200,
+        }]
+        storage_response = Mock(status_code=200)
+        storage_response.content = b"private-image-bytes"
+        http.side_effect = [project_response, asset_response, storage_response]
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        project = client.get_job_studio_project(
+            "22222222-2222-4222-8222-222222222222",
+            "wsp_11111111-1111-4111-8111-111111111111",
+        )
+        self.assertEqual(project["project_id"], "project-1")
+        asset = client.get_studio_asset(
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "wsp_11111111-1111-4111-8111-111111111111",
+        )
+        self.assertEqual(asset["media_type"], "image/png")
+        self.assertEqual(asset["content"], b"private-image-bytes")
+        self.assertIn("/storage/v1/object/authenticated/nexus-shorts/", http.call_args.args[1])
+
     def test_job_event_insert_is_workspace_job_scoped_and_validated(self):
         http = Mock()
         response = Mock(status_code=201)
