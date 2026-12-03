@@ -24,16 +24,36 @@ class StudioTTSError(RuntimeError):
     pass
 
 
+def _minimum_free_vram_bytes() -> int:
+    """Return the auto-mode CUDA safety threshold (default: 4 GiB)."""
+    raw_value = os.getenv("NEXUS_QWEN_TTS_MIN_FREE_VRAM_MB", "4096")
+    try:
+        megabytes = int(raw_value)
+    except (TypeError, ValueError):
+        megabytes = 4096
+    # Keep configuration bounded and prevent accidental zero/negative thresholds.
+    megabytes = min(32768, max(512, megabytes))
+    return megabytes * 1024 * 1024
+
+
 def _resolve_device(torch_module: Any, requested: str) -> tuple[str, Any]:
     if requested not in {"auto", "cuda", "cpu"}:
         raise StudioTTSError("unsupported_tts_device")
-    use_cuda = requested == "cuda" or (
-        requested == "auto" and bool(torch_module.cuda.is_available())
-    )
-    if use_cuda and not torch_module.cuda.is_available():
+    cuda_available = bool(torch_module.cuda.is_available())
+    if requested == "cuda" and not cuda_available:
         raise StudioTTSError("tts_cuda_unavailable")
-    if not use_cuda:
+    if requested == "cpu" or not cuda_available:
         return "cpu", torch_module.float32
+
+    if requested == "auto":
+        try:
+            free_bytes, _total_bytes = torch_module.cuda.mem_get_info(0)
+            if int(free_bytes) < _minimum_free_vram_bytes():
+                return "cpu", torch_module.float32
+        except Exception:
+            # An unreliable VRAM query must not cause an automatic CUDA OOM.
+            return "cpu", torch_module.float32
+
     try:
         bf16_supported = bool(torch_module.cuda.is_bf16_supported())
     except Exception:
