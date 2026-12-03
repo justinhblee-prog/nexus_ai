@@ -192,7 +192,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
 
     def test_world_map_renders_full_natural_earth_country_shapes(self):
-        match = re.search(r"const NEXUS_WORLD_COUNTRIES = (\\[.*?\\]);", self.js, re.S)
+        match = re.search(r"const NEXUS_WORLD_COUNTRIES = (\[.*?\]);", self.js, re.S)
         self.assertIsNotNone(match, "Natural Earth country boundary data must be embedded in the map module")
         countries = json.loads(match.group(1))
         self.assertGreaterEqual(len(countries), 170)
