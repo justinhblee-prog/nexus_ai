@@ -58,7 +58,7 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         client = Mock()
         trend_data = {
             "items": [{
-                "topic": "AI agents", "region": "KR", "category": "Technology",
+                "topic": "AI agents", "region": "KR", "matched_channel": "Technology",
                 "source_name": "Google News", "source_url": "https://example.test/story",
                 "source_score": 0, "source_score_label": "Google Trends index",
                 "source_rank": 2, "created_at": "2026-12-03T00:00:00Z",
@@ -79,6 +79,7 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         read_trends.assert_called_once_with(WORKSPACE_ID, request, period="daily")
         self.assertEqual(result["total"], 1)
         self.assertEqual(result["trends"][0]["country_code"], "KR")
+        self.assertEqual(result["trends"][0]["category"], "Technology")
         self.assertEqual(result["trends"][0]["source_score"], 0)
         self.assertEqual(result["trends"][0]["source_rank"], 2)
         self.assertIsNone(result["trends"][0]["velocity_pct"])
