@@ -66,6 +66,53 @@ class StudioTimelineRendererTests(unittest.TestCase):
             self.assertGreater(japanese_path.stat().st_size, 1024)
 
 
+    def test_renderer_selects_audio_track_for_requested_locale(self):
+        from moviepy import VideoFileClip
+
+        with tempfile.TemporaryDirectory() as directory:
+            image_path = Path(directory) / "source.png"
+            en_path = Path(directory) / "en.wav"
+            ja_path = Path(directory) / "ja.wav"
+            Image.new("RGB", (360, 640), (30, 90, 150)).save(image_path)
+            sample_rate = 22050
+            for path, seconds in ((en_path, 1), (ja_path, 2)):
+                with wave.open(str(path), "wb") as audio:
+                    audio.setnchannels(1)
+                    audio.setsampwidth(2)
+                    audio.setframerate(sample_rate)
+                    audio.writeframes(b"\\x00\\x00" * sample_rate * seconds)
+            project = {
+                "schema_version": 1, "project_id": "locale-dub-test", "revision": 1,
+                "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+                "duration_ms": 2000, "language_variants": ["en", "ja"],
+                "tracks": [
+                    {"id": "image-track", "kind": "image", "order": 0, "clips": [{
+                        "id": "image-clip", "asset_id": "image-asset",
+                        "source_in_ms": 0, "source_out_ms": 1000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                    {"id": "en-dub", "kind": "audio", "language": "en", "order": 1, "clips": [{
+                        "id": "en-clip", "asset_id": "en-asset",
+                        "source_in_ms": 0, "source_out_ms": 1000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                    {"id": "ja-dub", "kind": "audio", "language": "ja", "order": 2, "clips": [{
+                        "id": "ja-clip", "asset_id": "ja-asset",
+                        "source_in_ms": 0, "source_out_ms": 2000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                ],
+            }
+            assets = {"image-asset": str(image_path), "en-asset": str(en_path), "ja-asset": str(ja_path)}
+            for locale, expected in (("en", 1.0), ("ja", 2.0)):
+                output = Path(directory) / f"locale-{locale}.mp4"
+                render_studio_timeline(project, assets, str(output), caption_language=locale)
+                rendered = VideoFileClip(str(output))
+                try:
+                    self.assertAlmostEqual(rendered.duration, expected, delta=0.15)
+                finally:
+                    rendered.close()
+
     def test_voiceover_is_mixed_with_explicit_audio_and_extends_caption_tail(self):
         from moviepy import VideoFileClip
 
