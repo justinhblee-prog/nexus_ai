@@ -33,6 +33,17 @@ const intelligence = {
       source_score_label: "Provider score",
       source_rank: null,
       velocity_pct: null
+    },
+    {
+      topic: "Credentialed source must not become a link",
+      country_code: "JP",
+      category: "technology",
+      source: "Credentialed provider",
+      source_url: "https://user:pass@example.com/story",
+      source_score: null,
+      source_score_label: "Provider score",
+      source_rank: null,
+      velocity_pct: null
     }
   ]
 };
@@ -102,7 +113,7 @@ try {
   }
   await radar.locator("[data-reset]").click();
   if (await radar.locator(".ngi-filter-empty").isVisible()) throw new Error("Filter reset did not clear the no-match state");
-  if (await radar.locator(".ngi-trend:visible").count() !== 2) throw new Error("Filter reset did not restore all trend cards");
+  if (await radar.locator(".ngi-trend:visible").count() !== 3) throw new Error("Filter reset did not restore all trend cards");
 
   await radar.locator('[data-select="0"]').click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
