@@ -392,7 +392,7 @@ class HostedVoicePreviewReq(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     voice_profile: str = Field(
         default="ko-KR-SunHiNeural",
-        pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural)$",
+        pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural|en-US-JennyNeural|en-US-GuyNeural|ja-JP-NanamiNeural|ja-JP-KeitaNeural)$",
     )
     voice_rate: int = Field(default=12, ge=-20, le=30)
     voice_pitch: int = Field(default=2, ge=-10, le=10)
@@ -2457,7 +2457,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if set(studio_settings) - allowed_settings:
                 raise HTTPException(status_code=422, detail="Unsupported Studio setting")
             voice_profile = studio_settings.get("voice_profile", "ko-KR-SunHiNeural")
-            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
+            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural", "en-US-JennyNeural", "en-US-GuyNeural", "ja-JP-NanamiNeural", "ja-JP-KeitaNeural"}:
                 raise HTTPException(status_code=422, detail="Unsupported voice profile")
             voice_rate = studio_settings.get("voice_rate", 12)
             voice_pitch = studio_settings.get("voice_pitch", 2)
@@ -2469,8 +2469,8 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if caption_style not in {"nexus", "minimal", "high_contrast"}:
                 raise HTTPException(status_code=422, detail="Unsupported caption style")
             caption_language = studio_settings.get("caption_language", "ko-KR")
-            if caption_language != "ko-KR":
-                raise HTTPException(status_code=422, detail="Only Korean captions are currently supported")
+            if caption_language not in {"ko-KR", "en-US", "ja-JP"}:
+                raise HTTPException(status_code=422, detail="Caption language must be Korean, English, or Japanese")
             scene_plan = studio_settings.get("scene_plan", [])
             if not isinstance(scene_plan, list) or len(scene_plan) > 8 or any(
                 not isinstance(scene, str) or len(scene) > 500 for scene in scene_plan
