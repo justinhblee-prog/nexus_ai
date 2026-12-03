@@ -1,4 +1,10 @@
 import unittest
+from unittest.mock import patch
+
+from fastapi import HTTPException
+
+import studio_tts_server as server
+from studio_tts import StudioTTSError
 
 
 class StudioTTSServerContractTests(unittest.TestCase):
@@ -18,6 +24,38 @@ class StudioTTSServerContractTests(unittest.TestCase):
         self.assertIn("qwen-tts==0.1.1", self.requirements)
         self.assertIn("NEXUS_QWEN_TTS_MODEL", self.server)
         self.assertNotIn("qwen-tts", open("requirements.txt", encoding="utf-8").read())
+
+
+    def test_health_does_not_load_or_download_model_weights(self):
+        result = server.health()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["service"], "nexus-local-tts")
+        self.assertFalse(result["model_loaded"])
+        self.assertEqual(result["languages"], ["ko", "en", "ja"])
+
+    def test_synthesis_endpoint_returns_wav_and_audio_metadata_headers(self):
+        payload = {
+            "audio": b"RIFF-test-wav",
+            "content_type": "audio/wav",
+            "sample_rate": 24000,
+            "language": "ko",
+            "speaker": "Sohee",
+            "model": "test-model",
+        }
+        request = server.SynthesizeRequest(text="NEXUS TTS test", language="ko", speaker="Sohee")
+        with patch.object(server, "synthesize_qwen3_tts", return_value=payload):
+            response = server.synthesize(request)
+        self.assertEqual(response.media_type, "audio/wav")
+        self.assertEqual(response.body, payload["audio"])
+        self.assertEqual(response.headers["X-Audio-Sample-Rate"], "24000")
+        self.assertEqual(response.headers["X-TTS-Speaker"], "Sohee")
+
+    def test_unsupported_speaker_is_returned_as_client_error(self):
+        request = server.SynthesizeRequest(text="NEXUS TTS test", language="ko", speaker="Ryan")
+        with patch.object(server, "synthesize_qwen3_tts", side_effect=StudioTTSError("unsupported_tts_speaker")):
+            with self.assertRaises(HTTPException) as raised:
+                server.synthesize(request)
+        self.assertEqual(raised.exception.status_code, 422)
 
 
 if __name__ == "__main__":
