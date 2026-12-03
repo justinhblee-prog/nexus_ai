@@ -106,6 +106,15 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("await persistWorkspaceSettings()", self.html)
         self.assertIn('locale: str = Field(default="ko", pattern="^(ko|en|ja)$")', self.api)
 
+    def test_locale_runtime_has_korean_english_japanese_dictionaries_and_dynamic_node_support(self):
+        self.assertIn("const dictionaries=", self.i18n)
+        self.assertIn('"en":', self.i18n)
+        self.assertIn('"ja":', self.i18n)
+        self.assertIn("MutationObserver", self.i18n)
+        self.assertIn("window.NEXUS_I18N={setLocale,getLocale:()=>activeLocale,apply,localeNames}", self.i18n)
+        self.assertIn('"Global Intelligence"', self.i18n)
+        self.assertIn('"AI Content Studio"', self.i18n)
+
     def test_header_theme_switcher_persists_four_reference_theme_choices(self):
         self.assertIn('id="header-theme"', self.html)
         for theme in ("spotify", "pinterest", "runwayml", "apple", "aurora"):
