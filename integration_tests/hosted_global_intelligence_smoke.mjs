@@ -118,6 +118,8 @@ try {
     throw new Error("Zero-match filter feedback did not report zero visible trends");
   }
   await radar.locator("[data-reset]").click();
+  // Resetting the country filter also refreshes the global region API; wait for that response to rerender the cards.
+  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-trend:not([hidden])").length === 3, null, { timeout: 10000 });
   if (await radar.locator(".ngi-filter-empty").isVisible()) throw new Error("Filter reset did not clear the no-match state");
   if (await radar.locator(".ngi-trend:visible").count() !== 3) throw new Error("Filter reset did not restore all trend cards");
 
