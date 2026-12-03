@@ -49,6 +49,15 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("en-US-JennyNeural", self.ui)
 
 
+    def test_multilingual_dubbing_tracks_are_saved_and_render_locale_selected(self):
+        self.assertIn('id="studio-dub-language"', self.ui)
+        self.assertIn('id="studio-dub-voice"', self.ui)
+        self.assertIn('id="studio-dub-script"', self.ui)
+        self.assertIn("voice-preview',{method:'POST'", self.ui)
+        self.assertIn("activeStudioProject.render_language=language", self.ui)
+        self.assertIn("audio · '+track.language", self.ui)
+        self.assertIn("selected_audio_locale", pathlib.Path("video_maker.py").read_text(encoding="utf-8"))
+
     def test_local_asr_save_reports_persistence_result_to_caller(self):
         self.assertIn("REV '+activeStudioProject.revision+' 저장 완료';return true", self.ui)
         self.assertIn("저장 실패: '+error.message;return false", self.ui)
