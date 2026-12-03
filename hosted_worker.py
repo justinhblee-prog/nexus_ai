@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 from video_qa import validate_video
+from voice_profiles import voice_settings_for_locale
 
 
 logger = logging.getLogger("nexus.hosted_worker")
@@ -32,25 +33,6 @@ class RenderQualityError(RuntimeError):
 
 class LeaseLostError(RuntimeError):
     pass
-
-
-def _voice_settings_for_locale(settings, locale):
-    """Select a free Edge TTS voice matching each localized platform variant."""
-    result = dict(settings) if isinstance(settings, dict) else {}
-    language = str(locale or "").split("-")[0].lower()
-    defaults = {
-        "ko": ("ko-KR-SunHiNeural", "ko-KR"),
-        "en": ("en-US-JennyNeural", "en-US"),
-        "ja": ("ja-JP-NanamiNeural", "ja-JP"),
-    }
-    selected = defaults.get(language)
-    if selected:
-        voice, caption_language = selected
-        current = str(result.get("voice_profile") or "")
-        if not current.lower().startswith(language + "-"):
-            result["voice_profile"] = voice
-        result["caption_language"] = caption_language
-    return result
 
 
 def _safe_render_failure_code(exc):
@@ -176,7 +158,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                     openai_key="",
                     script_override=variant_script,
                     title_override=variant_title,
-                    voice_settings=_voice_settings_for_locale(job.get("_studio_settings") or {}, variant.get("locale")),
+                    voice_settings=voice_settings_for_locale(job.get("_studio_settings") or {}, variant.get("locale")),
                     scene_plan=(job.get("_studio_settings") or {}).get("scene_plan"),
                     caption_style=(job.get("_studio_settings") or {}).get("caption_style", "nexus"),
                 )
