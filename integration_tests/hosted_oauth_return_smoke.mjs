@@ -510,12 +510,16 @@ try {
     themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
     headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
-    customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none"
+    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
+    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
+      const control = document.querySelector(selector);
+      return control && getComputedStyle(control.closest(".setting")).display !== "none";
+    })
   }));
   if (fixedThemeState.theme !== "spotify" || fixedThemeState.visualThemeCount !== 0 ||
       fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 1 ||
       JSON.stringify(fixedThemeState.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
-      !fixedThemeState.customizationHidden) {
+      !fixedThemeState.customAccentControlsHidden || !fixedThemeState.remainingAppearanceControlsVisible) {
     throw new Error("NEXUS must keep four approved reference themes in the header across menu positions: " + JSON.stringify(fixedThemeState));
   }
 
@@ -572,14 +576,18 @@ try {
     themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
     headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
-    customizationHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
+    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
+    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
+      const control = document.querySelector(selector);
+      return control && getComputedStyle(control.closest(".setting")).display !== "none";
+    }),
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
   if (mobileFixedTheme.theme !== "spotify" || mobileFixedTheme.visualThemeCount !== 0 ||
       mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 1 ||
       JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
-      !mobileFixedTheme.customizationHidden ||
+      !mobileFixedTheme.customAccentControlsHidden || !mobileFixedTheme.remainingAppearanceControlsVisible ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
     throw new Error("NEXUS mobile release must expose the four reference themes without overflow: " + JSON.stringify(mobileFixedTheme));
   }
