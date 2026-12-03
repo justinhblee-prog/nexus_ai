@@ -67,7 +67,7 @@ def _caption_overlay(text: str, language: str, width: int, height: int, duration
     return ImageClip(np.asarray(image)).with_duration(duration).with_start(start)
 
 
-def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_path: str, voice_audio_path: str | None = None):
+def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_path: str, voice_audio_path: str | None = None, caption_language: str | None = None):
     """Render media clips and timed caption cues from the canonical project document."""
     from moviepy import AudioFileClip, ColorClip, CompositeAudioClip, CompositeVideoClip, ImageClip, VideoFileClip
     profile = project.get("profile") or {}
@@ -138,10 +138,13 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
         duration = max(end_ms / 1000, 1.0)
         background = ColorClip(size=(width, height), color=(5, 8, 18), duration=duration)
         layers = [background, *video_layers]
+        target_caption_language = str(caption_language or "").split("-")[0].lower()
         for track in tracks:
             if track.get("kind") != "caption":
                 continue
             language = track.get("language") or "ko"
+            if target_caption_language and language != target_caption_language:
+                continue
             for cue in track.get("cues") or []:
                 start = int(cue.get("start_ms") or 0) / 1000
                 end = int(cue.get("end_ms") or 0) / 1000
