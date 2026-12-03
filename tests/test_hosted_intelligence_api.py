@@ -162,14 +162,19 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(result["global_timeseries"], trend_data["global_timeseries"])
         self.assertEqual(result["global_summary"], trend_data["global_summary"])
 
-    def test_region_filter_rejects_unknown_market_before_database_access(self):
-        with patch.object(self.api, "_hosted_rest_client") as make_client:
+    def test_region_filter_rejects_unknown_market_after_workspace_authorization(self):
+        client = Mock()
+        request = self.request()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ) as require_member, patch.object(self.api, "hosted_workspace_trends") as read_trends:
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_workspace_global_intelligence(
-                    WORKSPACE_ID, self.request(), region="ZZ"
+                    WORKSPACE_ID, request, region="ZZ"
                 )
         self.assertEqual(raised.exception.status_code, 422)
-        make_client.assert_not_called()
+        require_member.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
+        read_trends.assert_not_called()
 
     def test_endpoint_rejects_out_of_range_limit_before_database_access(self):
         for limit in (0, 501):
