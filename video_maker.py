@@ -108,9 +108,16 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     )
     if has_timeline_media:
         from studio_timeline_renderer import render_studio_timeline
-        # Keep generated narration independent from the timeline's music/SFX
-        # lanes; the renderer mixes both instead of dropping narration.
-        voice_path = f"output/voice_timeline_{ts}.mp3" if full_script else None
+        # Keep generated narration alongside untagged music/SFX, but do not
+        # mix a default-language narration over an explicitly selected dub.
+        selected_audio_locale = str((voice_settings or {}).get("caption_language", "ko-KR")).split("-")[0].lower()
+        has_locale_dub = any(
+            track.get("kind") == "audio"
+            and str(track.get("language") or "").split("-")[0].lower() == selected_audio_locale
+            and track.get("clips")
+            for track in project_document.get("tracks", [])
+        )
+        voice_path = f"output/voice_timeline_{ts}.mp3" if full_script and not has_locale_dub else None
         try:
             narration_ms = 0
             if voice_path:
