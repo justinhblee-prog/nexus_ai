@@ -109,6 +109,25 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertTrue(allowed)
 
 
+    def test_delegated_authority_is_revoked_when_delegator_loses_admin_role(self):
+        delegator_id = "44444444-4444-4444-8444-444444444444"
+        client = Mock()
+        client.select.side_effect = [
+            [{
+                "scope": {"countries": [], "platforms": [], "channels": [], "categories": []},
+                "expires_at": "2099-01-01T00:00:00+00:00",
+                "delegator_user_id": delegator_id,
+            }],
+            [{"user_id": delegator_id, "role": "editor"}],
+        ]
+        self.assertFalse(self.api._hosted_user_has_delegated_authority(
+            client, WORKSPACE_ID, USER_ID,
+            {"country_code": "KR", "platform_ids": ["youtube"]},
+        ))
+        membership_filters = client.select.call_args_list[1].args[1]
+        self.assertEqual(membership_filters["role"], "in.(owner,admin)")
+
+
     def test_delegation_scope_requires_every_requested_dimension_to_match(self):
         job = {
             "country_code": "KR",
