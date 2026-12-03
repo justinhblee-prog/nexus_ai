@@ -69,10 +69,11 @@
     })() : '<div class="ngi-empty">실제 관측 이력이 쌓이면 날짜별 글로벌 추이가 표시됩니다. 아직 그래프를 만들 관측 데이터가 없습니다.</div>';
     const global = data.global_summary || {};
     const visibleTrendCount = trends.length;
-    const total = Number(global.observed_signal_count ?? visibleTrendCount);
-    const countries = Number(global.observed_market_count ?? new Set(trends.map((t) => t.country_code).filter(Boolean)).size);
+    const total = Number(global.display_signal_count ?? global.observed_signal_count ?? visibleTrendCount);
+    const countries = Number(global.display_market_count ?? global.observed_market_count ?? new Set(trends.map((t) => t.country_code).filter(Boolean)).size);
     const configured = Number(global.configured_market_count ?? coverage.length);
-    const sources = Number(global.observed_source_count ?? new Set(trends.map((t) => t.source).filter(Boolean)).size);
+    const sources = Number(global.display_source_count ?? global.observed_source_count ?? new Set(trends.map((t) => t.source).filter(Boolean)).size);
+    const coveragePct = global.display_coverage_pct ?? global.coverage_pct;
     const cards = trends.map((trend, index) => {
       const url = safeUrl(trend.source_url);
       const delta = Number(trend.velocity_pct);
@@ -107,7 +108,7 @@
     root.innerHTML = `
       <section class="ngi-shell" aria-label="Global intelligence dashboard">
         <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Trend Radar</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
-        <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(global.coverage_pct)}</strong></div></div>
+        <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(coveragePct)}</strong></div></div>
         <section class="ngi-section ngi-timeline" aria-label="Global observation timeline">
           <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL SIGNAL MOMENTUM</span><h3>글로벌 관측 추이</h3><p class="ngi-disclaimer">실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다.</p></div>
             <span>${timeline.length ? `${number(timeline.length)}일 관측 이력` : "이력 대기 중"}</span></div>
