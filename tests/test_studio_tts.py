@@ -60,5 +60,14 @@ class StudioTTSTests(unittest.TestCase):
                 synthesize_qwen3_tts("hello", language="ko", model=model)
 
 
+    def test_rejects_non_finite_audio_samples(self):
+        for sample in (float("nan"), float("inf"), float("-inf")):
+            model = FakeQwenModel()
+            model.generate_custom_voice = lambda **kwargs: [[sample]], 24000
+            with self.subTest(sample=sample):
+                with self.assertRaisesRegex(StudioTTSError, "qwen_tts_invalid_audio_samples"):
+                    synthesize_qwen3_tts("hello", language="ko", model=model)
+
+
 if __name__ == "__main__":
     unittest.main()
