@@ -515,7 +515,7 @@
   filter:drop-shadow(0 4px 8px rgba(0,0,0,.22));
 }
 .ngi-map-point{cursor:pointer;outline:none}
-.ngi-map-point text{fill:#b8cbe2;font-size:11px;font-weight:800;letter-spacing:.04em;paint-order:stroke;stroke:#071321;stroke-width:3px;stroke-linejoin:round}
+.ngi-map-point text{fill:#b8cbe2;font-size:11px;font-weight:800;letter-spacing:.04em;paint-order:stroke;stroke:#071321;stroke-width:3px;stroke-linejoin:round;opacity:0;transition:opacity .16s ease}.ngi-map-point.is-observed text,.ngi-map-point:hover text,.ngi-map-point:focus-visible text,.ngi-map-point.is-selected text{opacity:1}
 .ngi-map-pulse{fill:#55a6ff;opacity:.13;stroke:#55a6ff;stroke-width:1}
 .ngi-map-dot{fill:#69b7ff;stroke:#d9f1ff;stroke-width:1.5;filter:drop-shadow(0 0 5px rgba(83,174,255,.75))}
 .ngi-map-point.is-observed .ngi-map-pulse{fill:#28d6a1;stroke:#28d6a1;opacity:.2}
@@ -582,3 +582,7 @@
 @media(max-width:420px){
   #view-dashboard>.dashboard-toolbar .toolbar{grid-template-columns:minmax(0,1fr)}
 }
+
+.ngi-map-point.is-not_observed .ngi-map-pulse{fill:#7890ad;stroke:#7890ad;opacity:.1}
+.ngi-map-point.is-not_observed .ngi-map-dot{fill:#7890ad;stroke:#c3d0df;filter:none}
+.ngi-map-point.is-scanned_no_signals .ngi-map-pulse{fill:#e8b96a;stroke:#e8b96a;opacity:.12}
