@@ -623,3 +623,5 @@
 @media(max-width:1050px){#global-intelligence-root .ngi-map-intelligence{grid-template-columns:minmax(0,1fr)}#global-intelligence-root .ngi-cross-market .ngi-overlap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){#global-intelligence-root .ngi-map-frame{min-height:260px;padding:6px}#global-intelligence-root .ngi-world-map{min-height:240px}#global-intelligence-root .ngi-market-map,#global-intelligence-root .ngi-cross-market{padding:13px}#global-intelligence-root .ngi-cross-market .ngi-overlap-grid{grid-template-columns:minmax(0,1fr)}#global-intelligence-root .ngi-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-map-pulse{animation:none}}
+#global-intelligence-root .ngi-cross-market .ngi-overlap{width:100%;text-align:left;font:inherit;cursor:pointer}
+#global-intelligence-root .ngi-cross-market .ngi-overlap:disabled{cursor:not-allowed;opacity:.55}
