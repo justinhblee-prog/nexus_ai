@@ -9,47 +9,21 @@ from PIL import Image, ImageDraw, ImageFont
 from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
 from procedural_visuals import create_procedural_background
 from video_encoding import write_video_with_fallback
+from voice_profiles import resolve_voice_settings
 from subtitle_layout import contrast_ratio, subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
-
-VOICE_PROFILES = {
-    "Future Leak": ("ko-KR-InJoonNeural", "+12%", "+2Hz"),
-    "Money Glitch": ("ko-KR-InJoonNeural", "+12%", "+0Hz"),
-    "Secret Vault 24": ("ko-KR-InJoonNeural", "+10%", "-2Hz"),
-    "Dark Files Global": ("ko-KR-HyunsuMultilingualNeural", "+8%", "-4Hz"),
-    "Unseen Truth": ("ko-KR-HyunsuMultilingualNeural", "+10%", "-2Hz"),
-    "Brain Glitch": ("ko-KR-SunHiNeural", "+14%", "+3Hz"),
-    "Silent Signals": ("ko-KR-SunHiNeural", "+13%", "+2Hz"),
-    "30Sec Shift": ("ko-KR-SunHiNeural", "+14%", "+2Hz"),
-    "99% Missed": ("ko-KR-SunHiNeural", "+15%", "+3Hz"),
-    "Why Nobody Tells": ("ko-KR-SunHiNeural", "+14%", "+2Hz")
-}
 
 async def _synth_edge(text, voice, rate, pitch, out_path):
     communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
     await communicate.save(out_path)
 
 def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
-    voice, rate, pitch = VOICE_PROFILES.get(channel_name, ("ko-KR-SunHiNeural", "+13%", "+2Hz"))
-    if isinstance(voice_settings, dict):
-        selected_voice = voice_settings.get("voice_profile")
-        if selected_voice in {
-            "ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural",
-            "en-US-JennyNeural", "en-US-GuyNeural", "ja-JP-NanamiNeural", "ja-JP-KeitaNeural",
-        }:
-            voice = selected_voice
-        selected_rate = voice_settings.get("voice_rate", 12)
-        selected_pitch = voice_settings.get("voice_pitch", 2)
-        if isinstance(selected_rate, int) and not isinstance(selected_rate, bool) and -20 <= selected_rate <= 30:
-            rate = f"{selected_rate:+d}%"
-        if isinstance(selected_pitch, int) and not isinstance(selected_pitch, bool) and -10 <= selected_pitch <= 10:
-            pitch = f"{selected_pitch:+d}Hz"
+    voice, rate, pitch, fallback_language = resolve_voice_settings(channel_name, voice_settings)
     try:
         asyncio.run(_synth_edge(text, voice, rate, pitch, out_path))
         if os.path.exists(out_path) and os.path.getsize(out_path) > 500:
             return
     except Exception:
         pass
-    fallback_language = {"en": "en", "ja": "ja"}.get(str(voice).split("-")[0].lower(), "ko")
     gTTS(text=text, lang=fallback_language).save(out_path)
 
 def get_caption_font(language, size):
