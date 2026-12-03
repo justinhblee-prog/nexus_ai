@@ -498,9 +498,12 @@ GRANT EXECUTE ON FUNCTION public.load_hosted_studio_project(text, uuid),
   v_fps_den := (p_document->'profile'->>'fps_den')::integer;
   v_duration := (p_document->>'duration_ms')::integer;
   IF v_width < 1 OR v_width > 7680 OR v_height < 1 OR v_height > 4320
-     OR v_fps_num < 1 OR v_fps_den < 1 OR v_fps_num::numeric / v_fps_den > 120
+     OR v_fps_num < 1 OR v_fps_den < 1
      OR v_duration < 0 OR v_duration > 600000 THEN
     RAISE EXCEPTION 'Studio project profile exceeds supported limits' USING ERRCODE = '22023';
+  END IF;
+  IF v_fps_num::numeric / v_fps_den > 120 THEN
+    RAISE EXCEPTION 'Studio project frame rate exceeds supported limits' USING ERRCODE = '22023';
   END IF;
   SELECT COALESCE(sum(jsonb_array_length(COALESCE(t.track_doc->'clips', '[]'::jsonb))), 0)
   INTO v_clip_count
