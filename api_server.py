@@ -57,6 +57,7 @@ from tiktok_inbox_delivery import (
     reconcile_tiktok_inbox_delivery,
 )
 from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVaultError
+from studio_project import ProjectValidationError, validate_project_document
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("nexus.api")
@@ -249,6 +250,14 @@ class HostedAccountDeletionReq(BaseModel):
 
 class WorkspaceMemberRoleUpdateReq(BaseModel):
     role: str = Field(pattern="^(admin|editor|viewer)$")
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedStudioProjectSaveReq(BaseModel):
+    expected_revision: int = Field(ge=0)
+    project: dict
 
     class Config:
         extra = "forbid"
@@ -951,6 +960,58 @@ def hosted_workspace_channels(workspace_id: str, request: Request):
         })
         return {"items": items or []}
     except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
+def hosted_studio_project_get(workspace_id: str, job_id: UUID, request: Request):
+    """Load the versioned editor document through a membership-checked SQL RPC."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        project = client.rpc("load_hosted_studio_project", {
+            "p_workspace_id": workspace_id, "p_job_id": str(job_id),
+        })
+        return {"project": project, "revision": project.get("revision", 0) if isinstance(project, dict) else 0}
+    except SupabaseRestError as exc:
+        if "Workspace job not found" in str(exc):
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        _hosted_rest_error(exc)
+
+
+@app.put("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
+def hosted_studio_project_save(
+    workspace_id: str, job_id: UUID, req: HostedStudioProjectSaveReq, request: Request
+):
+    """Validate and atomically persist a workspace-owned immutable project revision."""
+    _validate_workspace_id(workspace_id)
+    try:
+        project = validate_project_document(req.project)
+    except ProjectValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if len(str(project).encode("utf-8")) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Studio project exceeds the 2 MiB limit")
+    client = _hosted_rest_client(request)
+    try:
+        result = client.rpc("save_hosted_studio_project", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_expected_revision": req.expected_revision,
+            "p_document": project,
+        })
+        if not isinstance(result, dict) or result.get("saved") is not True:
+            raise HTTPException(status_code=503, detail="Studio project save could not be confirmed")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        message = str(exc).lower()
+        if "revision conflict" in message:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
+        if "workspace job not found" in message:
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        if "unavailable workspace asset" in message:
+            raise HTTPException(status_code=403, detail="Studio project references an asset outside this workspace") from exc
         _hosted_rest_error(exc)
 
 
