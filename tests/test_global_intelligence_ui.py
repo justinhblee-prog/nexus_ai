@@ -132,6 +132,25 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("document.documentElement.dataset.theme='spotify'", workspace)
         self.assertIn("settings.theme='spotify'", workspace)
 
+    def test_world_map_has_visible_landmass_and_status_specific_markers(self):
+        self.assertIn(".ngi-landmass path", self.css)
+        self.assertIn("fill:#183653", self.css)
+        self.assertIn(".ngi-map-point.is-observed .ngi-map-dot", self.css)
+        self.assertIn(".ngi-map-point.is-source_failed .ngi-map-dot", self.css)
+        self.assertIn(".ngi-map-gridline", self.css)
+
+    def test_pipeline_stages_render_as_readable_status_cards(self):
+        self.assertIn(".ngi-pipeline-flow{display:grid", self.css)
+        self.assertIn(".ngi-pipeline-stage{", self.css)
+        self.assertIn(".ngi-pipeline-recent{", self.css)
+        self.assertIn(".ngi-job-state.state-review_pending", self.css)
+
+    def test_dashboard_uses_single_title_and_hides_sample_preview_control(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn('class="view-head dashboard-toolbar"', workspace)
+        self.assertIn("#view-dashboard>.dashboard-toolbar>div:first-child{display:none}", workspace)
+        self.assertIn("#view-dashboard #sample-toggle{display:none!important}", workspace)
+
     def test_dashboard_exposes_direct_navigation_to_approval_and_delegation_controls(self):
         self.assertIn('data-open-operations', self.js)
         self.assertIn('onNavigate?.("operations")', self.js)
