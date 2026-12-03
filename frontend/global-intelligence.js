@@ -48,6 +48,25 @@
         <div><small>수집 신호</small><strong>${number(scan.item_count ?? trends.length)}</strong></div></div>
       ${fallbackRegionNote}\n      ${failedSourceEntries.length ? `<div class="ngi-health-failures" role="status"><strong>확인 필요한 소스</strong>${failedSourceEntries.map(([name, item]) => `<span><b>${esc(name)}</b> · ${esc(item.region || "지역 미확인")} · ${esc(item.error || "수집 실패")}</span>`).join("")}</div>` : '<p class="ngi-disclaimer">이번 수집 기록에 등록된 피드 실패가 없습니다. 이는 소스의 상시 가용성을 보장하지 않습니다.</p>'}
     </section>` : "";
+    const timeline = (Array.isArray(data.global_timeseries) ? data.global_timeseries : [])
+      .filter((point) => point && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(point.date || ""))
+        && Number.isFinite(Number(point.observation_count)) && Number(point.observation_count) >= 0)
+      .slice(-14);
+    const timelineChart = timeline.length ? (() => {
+      const width = 720, top = 18, bottom = 142, height = bottom - top;
+      const maxValue = Math.max(1, ...timeline.map((point) => Number(point.observation_count)));
+      const x = (index) => timeline.length === 1 ? width / 2 : index * width / (timeline.length - 1);
+      const y = (point) => bottom - Number(point.observation_count) / maxValue * height;
+      const coordinates = timeline.map((point, index) => ({ x: x(index), y: y(point), point }));
+      const line = coordinates.map((point, index) => `${index ? "L" : "M"}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" ");
+      return `<svg class="ngi-timeline-svg" viewBox="0 0 720 190" role="img" aria-label="날짜별 전체 시장 관측 건수">
+        <line x1="0" y1="18" x2="720" y2="18" class="ngi-chart-grid"/><line x1="0" y1="80" x2="720" y2="80" class="ngi-chart-grid"/><line x1="0" y1="142" x2="720" y2="142" class="ngi-chart-grid"/>
+        <polygon points="${coordinates.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ")} 720,142 0,142" class="ngi-timeline-area"/>
+        <path d="${line}" class="ngi-timeline-line"/>
+        ${coordinates.map(({x:cx,y:cy,point}) => `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" class="ngi-timeline-dot"><title>${esc(point.date)} · ${number(point.observation_count)} observations</title></circle>`).join("")}
+        ${[0, Math.floor((timeline.length - 1) / 2), timeline.length - 1].filter((index, position, values) => values.indexOf(index) === position).map((index) => `<text x="${x(index).toFixed(1)}" y="174" text-anchor="${index === 0 ? "start" : index === timeline.length - 1 ? "end" : "middle"}" class="ngi-chart-label">${esc(timeline[index].date.slice(5))}</text>`).join("")}
+      </svg>`;
+    })() : '<div class="ngi-empty">실제 관측 이력이 쌓이면 날짜별 글로벌 추이가 표시됩니다. 아직 그래프를 만들 관측 데이터가 없습니다.</div>';
     const global = data.global_summary || {};
     const visibleTrendCount = trends.length;
     const total = Number(global.observed_signal_count ?? visibleTrendCount);
@@ -89,6 +108,11 @@
       <section class="ngi-shell" aria-label="Global intelligence dashboard">
         <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Trend Radar</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
         <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(global.coverage_pct)}</strong></div></div>
+        <section class="ngi-section ngi-timeline" aria-label="Global observation timeline">
+          <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL SIGNAL MOMENTUM</span><h3>글로벌 관측 추이</h3><p class="ngi-disclaimer">실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다.</p></div>
+            <span>${timeline.length ? `${number(timeline.length)}일 관측 이력` : "이력 대기 중"}</span></div>
+          ${timelineChart}
+        </section>
         <section class="ngi-section" aria-label="Country coverage"><div class="ngi-section-head"><div><span class="ngi-kicker">MARKET INTELLIGENCE</span><h3>국가별 수집 현황</h3></div><span>${number(countries)} / ${number(configured)} markets observed</span></div>
           <div class="ngi-market-grid">${countryCards || '<div class="ngi-empty">국가별 커버리지 데이터가 없습니다.</div>'}</div>
           <p class="ngi-disclaimer">${esc(global.coverage_note || "미관측 국가는 트렌드가 없다는 뜻이 아닙니다. 실제 수집 결과가 있는 시장만 관측 국가로 집계합니다.")}</p>
