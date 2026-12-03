@@ -94,11 +94,12 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn('"private.workspace_preferences"', self.rest)
 
 
-    def test_four_brand_theme_picker_is_visible_and_switchable(self):
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('data-visual-theme="' + theme + '"', self.html)
+    def test_current_release_locks_the_approved_theme_without_a_switcher(self):
+        self.assertNotIn('data-visual-theme="', self.html)
+        self.assertNotIn('id="header-theme"', self.html)
         self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
-        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", self.html)
+        self.assertIn("document.documentElement.dataset.theme='spotify'", self.html)
+        self.assertIn("settings.theme='spotify'", self.html)
 
     def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
         self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
@@ -202,11 +203,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("].map(x=>'<div class=\"statline\"><span>'+x[0]+'</span><b>'+fmt(x[1])+'</b></div>')", self.html)
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
-    def test_legacy_custom_color_controls_are_hidden_but_brand_theme_picker_remains_visible(self):
+    def test_legacy_custom_color_controls_and_deferred_theme_switcher_are_hidden(self):
         self.assertIn(":root[data-layout] .appearance-customization{display:none!important}", self.html)
         self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('data-visual-theme="' + theme + '"', self.html)
+        self.assertNotIn('data-visual-theme="', self.html)
+        self.assertIn("settings.theme='spotify'", self.html)
 
 
 if __name__ == "__main__":
