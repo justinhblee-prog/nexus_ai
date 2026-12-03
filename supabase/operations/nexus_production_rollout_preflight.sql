@@ -1,0 +1,70 @@
+-- NEXUS Production rollout preflight.
+-- READ-ONLY: safe to run in the Supabase SQL editor before a reviewed migration rollout.
+BEGIN TRANSACTION READ ONLY;
+
+-- 1) Most recent applied migrations.
+SELECT version, name
+FROM supabase_migrations.schema_migrations
+ORDER BY version DESC
+LIMIT 20;
+
+-- 2) Required tables and whether each is present.
+WITH required(table_name) AS (
+  VALUES
+    ('public_trend_signals'),
+    ('public_trend_scans'),
+    ('workspace_approval_policies'),
+    ('workspace_approval_delegations'),
+    ('workspace_trend_approvals'),
+    ('workspace_approval_events'),
+    ('workspace_production_approvals')
+)
+SELECT required.table_name,
+       (actual.table_name IS NOT NULL) AS present
+FROM required
+LEFT JOIN information_schema.tables AS actual
+  ON actual.table_schema = 'public'
+ AND actual.table_name = required.table_name
+ORDER BY required.table_name;
+
+-- 3) RLS state for the same tables that exist.
+SELECT c.relname AS table_name,
+       c.relrowsecurity AS rls_enabled,
+       c.relforcerowsecurity AS rls_forced
+FROM pg_class AS c
+JOIN pg_namespace AS n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relkind = 'r'
+  AND c.relname IN (
+    'public_trend_signals',
+    'public_trend_scans',
+    'workspace_approval_policies',
+    'workspace_approval_delegations',
+    'workspace_trend_approvals',
+    'workspace_approval_events',
+    'workspace_production_approvals'
+  )
+ORDER BY c.relname;
+
+-- 4) Current public trend row counts. Zero rows means the UI has no persisted
+-- source-backed signals to display; it is not evidence that collection ran.
+SELECT 'public_trend_signals' AS table_name, count(*)::bigint AS row_count
+FROM public.public_trend_signals
+UNION ALL
+SELECT 'public_trend_scans', count(*)::bigint
+FROM public.public_trend_scans;
+
+-- 5) Approval RPC signatures and effective EXECUTE grants.
+SELECT p.oid::regprocedure AS function_signature,
+       has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_can_execute,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_can_execute
+FROM pg_proc AS p
+JOIN pg_namespace AS n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname IN (
+    'review_workspace_trend_approval',
+    'review_workspace_production_approval'
+  )
+ORDER BY p.proname;
+
+COMMIT;
