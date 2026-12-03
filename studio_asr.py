@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+from functools import lru_cache
 
 SUPPORTED_ASR_LANGUAGES = frozenset({"ko", "en", "ja"})
 SUPPORTED_MODEL_SIZES = frozenset({"tiny", "base", "small", "medium", "large-v3"})
@@ -22,6 +23,18 @@ def _runtime_device(device: str, compute_type: str | None):
     except Exception:
         pass
     return "cpu", compute_type or "int8"
+
+
+@lru_cache(maxsize=2)
+def _cached_asr_model(whisperx_module, model_size, device, compute_type, language):
+    return whisperx_module.load_model(
+        model_size, device, compute_type=compute_type, language=language
+    )
+
+
+@lru_cache(maxsize=3)
+def _cached_alignment_model(whisperx_module, language, device):
+    return whisperx_module.load_align_model(language_code=language, device=device)
 
 
 def transcribe_with_whisperx(
@@ -53,11 +66,8 @@ def transcribe_with_whisperx(
     selected_device, selected_compute = _runtime_device(device, compute_type)
     try:
         audio = whisperx_module.load_audio(str(path))
-        model = whisperx_module.load_model(
-            model_size,
-            selected_device,
-            compute_type=selected_compute,
-            language=language,
+        model = _cached_asr_model(
+            whisperx_module, model_size, selected_device, selected_compute, language
         )
         result = model.transcribe(audio, batch_size=8, language=language)
     except Exception as exc:
@@ -68,9 +78,8 @@ def transcribe_with_whisperx(
     aligned_segments = segments
     alignment_used = False
     try:
-        align_model, metadata = whisperx_module.load_align_model(
-            language_code=detected_language,
-            device=selected_device,
+        align_model, metadata = _cached_alignment_model(
+            whisperx_module, detected_language, selected_device
         )
         aligned = whisperx_module.align(
             segments,
