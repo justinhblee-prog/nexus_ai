@@ -13,8 +13,7 @@ try {
 
   await page.getByRole("button", { name: "테마 시안" }).click();
   const options = page.locator(".design-option");
-  if (await options.count() !== 5) throw new Error("Expected four reference themes plus the Aurora theme");
-  if (!(await options.locator('option[value="aurora"]').count())) throw new Error("Aurora theme option is missing");
+  if (await options.count() !== 4) throw new Error("Expected exactly four approved reference themes");
 
   const layouts = [
     ["Modern Creator Workspace", "creator"],
