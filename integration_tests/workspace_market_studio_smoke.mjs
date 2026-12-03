@@ -67,12 +67,17 @@ try {
         { country_code: "GB", topic: "UK Climate Trend", category: "news", source: "Google Trends GB", source_rank: 1, source_score: 70, source_status: "success" }
       ],
       country_coverage: [
-        { region: "KR", name: "대한민국", coverage_status: "observed", signal_count: 1, successful_source_count: 1, configured_source_count: 1 },
-        { region: "US", name: "미국", coverage_status: "observed", signal_count: 1, successful_source_count: 1, configured_source_count: 1 },
-        { region: "JP", name: "일본", coverage_status: "observed", signal_count: 1, successful_source_count: 1, configured_source_count: 1 },
-        { region: "GB", name: "영국", coverage_status: "observed", signal_count: 1, successful_source_count: 1, configured_source_count: 1 },
-        { region: "DE", name: "독일", coverage_status: "not_observed", signal_count: 0, successful_source_count: 0, configured_source_count: 1 }
-      ],
+        "KR","US","JP","GB","CA","AU","DE","FR","ES","IT","BR","MX","IN","ID","SG","MY",
+        "TH","PH","VN","TR","NL","SE","NO","DK","FI","PL","CH","AT","BE","AR","CL","CO",
+        "ZA","NG","EG","AE","SA","NZ","IE","PT","IL","HK","TW","PK","BD","KE"
+      ].map(region => ({
+        region,
+        name: ({KR:"대한민국",US:"미국",JP:"일본",GB:"영국",DE:"독일"})[region] || region,
+        coverage_status: ["KR","US","JP","GB"].includes(region) ? "observed" : "not_observed",
+        signal_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
+        successful_source_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
+        configured_source_count: 1
+      })),
       global_summary: { configured_market_count: 46, observed_market_count: 4, observed_signal_count: 4, observed_source_count: 4, coverage_pct: 8.7, coverage_note: "설정된 46개 시장 중 실제 데이터가 관측된 4개 시장만 집계합니다." },
       cross_market_topics: [{ topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }],
       category_summary: [{ category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
@@ -113,6 +118,7 @@ try {
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
   if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
   if (!(await radar.locator(".ngi-kpis").innerText()).includes("4")) throw new Error("Observed market and signal KPIs did not render");
+  if (await radar.locator("[data-map-country]").count() !== 46) throw new Error("World map must expose all 46 configured markets, including unobserved markets");
   if (!(await radar.locator('[aria-label="Cross market topics"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
   if (!(await radar.locator('[aria-label="Category intelligence"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
   if (!(await radar.locator('[aria-label="Global observation timeline"]').innerText()).includes("실제 관측 이력이 쌓이면")) throw new Error("Empty observation history was not presented honestly");
