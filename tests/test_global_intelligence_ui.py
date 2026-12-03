@@ -148,8 +148,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_dashboard_uses_single_title_and_hides_sample_preview_control(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn('class="view-head dashboard-toolbar"', workspace)
-        self.assertIn("#view-dashboard>.dashboard-toolbar>div:first-child{display:none}", workspace)
-        self.assertIn("#view-dashboard #sample-toggle{display:none!important}", workspace)
+        self.assertIn("#view-dashboard>.dashboard-toolbar>div:first-child{display:none}", self.css)
+        self.assertIn("#view-dashboard #sample-toggle{display:none!important}", self.css)
 
     def test_dashboard_exposes_direct_navigation_to_approval_and_delegation_controls(self):
         self.assertIn('data-open-operations', self.js)
