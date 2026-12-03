@@ -2225,15 +2225,8 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             trend_context_for_scope = {}
         if not isinstance(trend_context_for_scope, dict):
             raise HTTPException(status_code=422, detail="Trend context must be an object")
-        production_scope = {
-            "channel_id": str(req.channel_id),
-            "platform_ids": list(req.platform_ids or []),
-            "country_code": str((trend_context_for_scope or {}).get("region") or "").upper(),
-            "category": str((trend_context_for_scope or {}).get("category") or ""),
-        }
-        delegated = _hosted_user_has_delegated_authority(client, workspace_id, user["user_id"], production_scope)
-        if member_role not in ("owner", "admin") and production_mode == "delegated" and not delegated:
-            raise HTTPException(status_code=403, detail="유효한 범위의 제작 전결 권한이 필요합니다.")
+        # Delegation authorizes review, not request creation. Editors may submit
+        # jobs; the SQL RPC holds them before rendering until a separate reviewer acts.
         if member_role not in ("owner", "admin") and production_mode == "required" and not trend_context_for_scope:
             raise HTTPException(status_code=403, detail="수동 주제는 관리자 승인 또는 전결 권한이 필요합니다. Discovery에서 승인된 트렌드를 선택하세요.")
         if trend_context_for_scope:
