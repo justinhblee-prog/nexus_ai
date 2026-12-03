@@ -612,6 +612,31 @@ try {
     }
     await page.screenshot({ path: "artifacts/nexus-" + view + "-mobile.png", fullPage: true });
   }
+  // Verify cover-screen, Fold inner-screen, and tablet widths without horizontal overflow.
+  const responsiveWidths = [360, 673, 820, 1024];
+  const responsiveWidthResults = [];
+  for (const width of responsiveWidths) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator('[data-view="dashboard"]').click();
+    const metrics = await page.evaluate(() => {
+      const main = document.querySelector(".main");
+      const map = document.querySelector("#global-intelligence-root .ngi-map-frame");
+      const theme = document.querySelector("#header-theme");
+      return {
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        main: main?.getBoundingClientRect().width || 0,
+        map: map?.getBoundingClientRect().width || 0,
+        themeRight: theme?.getBoundingClientRect().right || 0
+      };
+    });
+    responsiveWidthResults.push({ width, ...metrics });
+    if (metrics.document > metrics.viewport + 2 || metrics.body > metrics.viewport + 2 ||
+        metrics.map > metrics.main + 2 || metrics.themeRight > metrics.viewport + 2) {
+      throw new Error("NEXUS foldable/tablet layout overflow at " + width + "px: " + JSON.stringify(responsiveWidthResults));
+    }
+  }
   await page.setViewportSize({ width: 1365, height: 900 });
   await page.locator("#header-layout").selectOption("intelligence");
   await page.locator('[data-view="analytics"]').click();
