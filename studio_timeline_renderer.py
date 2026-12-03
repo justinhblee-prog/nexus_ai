@@ -85,7 +85,9 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
     audio_layers = []
     caption_layers = []
     opened = []
-    end_ms = int(project.get("duration_ms") or 0)
+    end_ms = 0
+    background = None
+    final = None
     try:
         for track in media_tracks:
             kind = track["kind"]
@@ -128,7 +130,10 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
         if not audio_layers and voice_audio_path and os.path.isfile(voice_audio_path):
             voice = AudioFileClip(voice_audio_path)
             opened.append(voice)
+            end_ms = max(end_ms, round(voice.duration * 1000))
             audio_layers.append(voice.with_start(0))
+        if end_ms <= 0:
+            end_ms = int(project.get("duration_ms") or 1000)
         duration = max(end_ms / 1000, 1.0)
         background = ColorClip(size=(width, height), color=(5, 8, 18), duration=duration)
         layers = [background, *video_layers]
@@ -155,6 +160,12 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
             final = final.with_audio(CompositeAudioClip(audio_layers).with_duration(duration))
         return write_video_with_fallback(final, output_path, fps=fps, logger=None)
     finally:
+        for clip in [final, background]:
+            if clip is not None:
+                try:
+                    clip.close()
+                except Exception:
+                    pass
         for clip in [*video_layers, *audio_layers, *caption_layers]:
             try:
                 clip.close()
