@@ -27,11 +27,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence">', self.js)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_filter_feedback_reports_zero_matches_and_can_reset(self):
         self.assertIn('class="ngi-filter-summary" aria-live="polite"', self.js)
         self.assertIn('class="ngi-filter-empty" role="status" hidden', self.js)
         self.assertIn('resetFilters.addEventListener("click"', self.js)
         self.assertIn('filterEmpty.hidden = trends.length === 0 || visible > 0', self.js)
+
+
+if __name__ == "__main__":
+    unittest.main()
