@@ -400,6 +400,8 @@ def main() -> int:
     parser.add_argument("--state", type=Path, default=STATE_FILE)
     parser.add_argument("--enable-agent", action="store_true",
                         help="allow manifest-defined local Ollama/Qwen code-edit jobs")
+    parser.add_argument("--approve-task", action="append", default=[],
+                        help="explicitly approve a named approval-gated backlog task; repeat as needed")
     parser.add_argument("--max-jobs", type=int, default=100,
                         help="bounded maximum number of successful jobs per invocation")
     parser.add_argument("--workers", type=int, default=2,
@@ -411,6 +413,21 @@ def main() -> int:
         parser.error("max-jobs and timeout must be positive; workers must be between 1 and 4")
     backlog = load_backlog(args.backlog)
     state = load_state(args.state)
+    task_by_id = {task["id"]: task for task in backlog["tasks"]}
+    for task_id in args.approve_task:
+        task = task_by_id.get(task_id)
+        if task is None or task.get("kind") != "approval":
+            parser.error(f"--approve-task must name an approval task in the backlog: {task_id}")
+        entry = state.setdefault("tasks", {}).setdefault(
+            task_id, {"status": "pending", "attempts": 0, "history": []}
+        )
+        if entry.get("status") != "succeeded":
+            entry.update(status="succeeded", approved_at=now(), approval_source="explicit CLI flag")
+            entry.setdefault("history", []).append({
+                "status": "succeeded", "kind": "explicit-owner-approval", "at": now()
+            })
+    if args.approve_task:
+        save_state(state, args.state)
     if args.plan:
         states = state.get("tasks", {})
         for task in sorted(backlog["tasks"], key=lambda t: int(t.get("priority", 100))):
