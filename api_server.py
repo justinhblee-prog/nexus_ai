@@ -1538,7 +1538,7 @@ def hosted_approval_policy_get(workspace_id: str, request: Request):
             "delegate_user_id": f"eq.{user_id}",
             "revoked_at": "is.null",
             "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
-            "limit": "1",
+            "limit": "100",
         }) or []
         delegator_ids = sorted({str(item.get("delegator_user_id") or "") for item in my_delegations if item.get("delegator_user_id")})
         active_delegator_ids = set()
