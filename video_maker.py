@@ -89,7 +89,8 @@ def create_cinematic_bg(openai_key, image_prompt):
     return create_procedural_background(image_prompt)
 
 def render_pro_short(channel_name, persona, topic, openai_key="", script_override=None,
-                     title_override=None, voice_settings=None, scene_plan=None, caption_style="nexus"):
+                     title_override=None, voice_settings=None, scene_plan=None, caption_style="nexus",
+                     project_document=None, project_assets=None):
     os.makedirs("output", exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:18]
     mp4_path = f"output/studio_{ts}.mp4"
@@ -101,6 +102,24 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     else:
         title, sentences, img_prompt = generate_script(channel_name, persona, topic, openai_key)
         full_script = " ".join(sentences)
+    has_timeline_media = isinstance(project_document, dict) and isinstance(project_assets, dict) and any(
+        track.get("kind") in {"video", "image", "audio"} and track.get("clips")
+        for track in project_document.get("tracks", [])
+    )
+    if has_timeline_media:
+        from studio_timeline_renderer import render_studio_timeline
+        voice_path = f"output/voice_timeline_{ts}.mp3" if full_script else None
+        try:
+            if voice_path:
+                generate_announcer_audio(full_script, channel_name, voice_path, voice_settings=voice_settings)
+            render_studio_timeline(project_document, project_assets, mp4_path, voice_audio_path=voice_path)
+            return mp4_path, title, full_script
+        finally:
+            if voice_path and os.path.isfile(voice_path):
+                try:
+                    os.remove(voice_path)
+                except OSError:
+                    pass
     paid_images_allowed = bool(openai_key and os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true")
     base_visual_prompt = img_prompt or f"{topic} {title}"
     master_bg = create_cinematic_bg(openai_key, base_visual_prompt) if paid_images_allowed else None
