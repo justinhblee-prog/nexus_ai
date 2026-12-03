@@ -118,14 +118,17 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 "expires_at": "2099-01-01T00:00:00+00:00",
                 "delegator_user_id": delegator_id,
             }],
-            [{"user_id": delegator_id, "role": "editor"}],
+            [],
         ]
         self.assertFalse(self.api._hosted_user_has_delegated_authority(
             client, WORKSPACE_ID, USER_ID,
             {"country_code": "KR", "platform_ids": ["youtube"]},
         ))
-        membership_filters = client.select.call_args_list[1].args[1]
+        membership_query = client.select.call_args_list[1]
+        self.assertEqual(membership_query.args[0], "workspace_members")
+        membership_filters = membership_query.args[1]
         self.assertEqual(membership_filters["role"], "in.(owner,admin)")
+        self.assertEqual(membership_filters["user_id"], f"in.({delegator_id})")
 
 
     def test_delegation_scope_requires_every_requested_dimension_to_match(self):
