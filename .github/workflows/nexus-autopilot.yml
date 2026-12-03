@@ -35,7 +35,8 @@ jobs:
           python-version: "3.11"
       - name: Validate backlog and runner
         run: |
-          python -m compileall -q scripts/nexus_autopilot.py
+          python -m compileall -q scripts/nexus_autopilot.py tests/test_nexus_autopilot.py
+          python -m unittest discover -s tests -p "test_nexus_autopilot.py" -v
           python scripts/nexus_autopilot.py --plan --state /tmp/nexus-autopilot-state.json
       - name: Run safe validation jobs only
         run: |
