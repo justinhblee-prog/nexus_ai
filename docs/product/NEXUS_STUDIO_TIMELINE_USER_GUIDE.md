@@ -22,7 +22,9 @@ Open a queued job in the workspace job list and choose **타임라인 편집**. 
 
 - Project saves use optimistic revisions; stale writes return a conflict rather than overwriting newer edits.
 - Editing is limited to queued jobs. The render worker loads the saved project revision and its workspace-owned assets, then composes the timeline into MP4 using the existing FFmpeg/MoviePy pipeline.
-- If no explicit audio track exists, script narration is generated with the selected voice profile. Existing source-video audio is retained and mixed with narration. If an explicit audio track exists, it takes precedence over generated narration.
+- Background music and source-video audio remain mixed with narration. An explicitly language-tagged dub track suppresses the default script narration for that locale, preventing double voices.
+- Enter a reviewed KO / EN / JA translation in **다국어 AI 더빙 트랙 생성**. The editor splits it into bounded sentence segments, generates voice samples with the existing Edge TTS preview API, saves each segment as a private workspace audio asset, and places the segments sequentially on a language-tagged audio track.
+- The selected dub locale is stored in the versioned project. Rendering uses only that locale's dub track and subtitle track; other language dubs remain in the project for later exports. This does not automatically translate the script: provide a reviewed translation for each language.
 - The selected subtitle language is rendered as timed overlays. Review and correct cues before saving.
 
 ## Current limits
