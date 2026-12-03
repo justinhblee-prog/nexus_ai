@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import contextlib
-import contextlib
 import datetime as dt
 import json
 import os
@@ -189,6 +188,32 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
     return "ERROR: unsupported tool"
 
 
+
+def _extract_text_tool_calls(content: str) -> list[dict[str, Any]]:
+    """Extract Qwen's JSON-in-content tool calls without interpreting arbitrary text."""
+    decoder = json.JSONDecoder()
+    allowed = {"list_files", "read_file", "write_file", "run_check"}
+    calls: list[dict[str, Any]] = []
+    cursor = 0
+    while cursor < len(content):
+        start = content.find("{", cursor)
+        if start < 0:
+            break
+        try:
+            value, end = decoder.raw_decode(content, start)
+        except json.JSONDecodeError:
+            cursor = start + 1
+            continue
+        cursor = end
+        if not isinstance(value, dict):
+            continue
+        name = value.get("name")
+        arguments = value.get("arguments")
+        if name in allowed and isinstance(arguments, dict):
+            calls.append({"function": {"name": name, "arguments": arguments}})
+    return calls
+
+
 def _is_local_ollama_endpoint(endpoint: str) -> bool:
     try:
         parsed = urlsplit(endpoint)
@@ -225,7 +250,10 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             "or destructive commands. Do not repeat VERIFIED ledger items. Inspect before "
             "editing; make small complete changes, add regression tests, run relevant checks. "
             "Use only the provided repository tools. Never claim a check passed unless its "
-            "tool result shows exit 0. If blocked by approval/device/provider, explain and stop."
+            "tool result shows exit 0. If blocked by approval/device/provider, explain and stop. "
+            "If native tool_calls are unavailable, emit exactly one JSON object in message content "
+            "with keys name and arguments, using only list_files/read_file/write_file/run_check; "
+            "do not wrap it in markdown or invent tool names."
         )},
         {"role": "user", "content": prompt + "\\n\\nPrevious failed attempts (diagnose and avoid repeating the same failure):\\n" + prior_text},
     ]
@@ -250,6 +278,8 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
         message = result.get("message", {})
         messages.append(message)
         tool_calls = message.get("tool_calls", [])
+        if not isinstance(tool_calls, list) or not tool_calls:
+            tool_calls = _extract_text_tool_calls(str(message.get("content", "")))
         if not tool_calls:
             final = message.get("content", "")
             transcript.append(final)
