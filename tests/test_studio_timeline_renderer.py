@@ -55,6 +55,15 @@ class StudioTimelineRendererTests(unittest.TestCase):
             )
             self.assertTrue(output_path.is_file())
             self.assertGreater(output_path.stat().st_size, 1024)
+            japanese_path = Path(directory) / "timeline-ja.mp4"
+            render_studio_timeline(
+                project,
+                {"image-asset": str(image_path), "audio-asset": str(audio_path)},
+                str(japanese_path),
+                caption_language="ja",
+            )
+            self.assertTrue(japanese_path.is_file())
+            self.assertGreater(japanese_path.stat().st_size, 1024)
 
 
 if __name__ == "__main__":
