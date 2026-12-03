@@ -429,6 +429,56 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             )
             self.assertEqual(admin.upsert_public_trend_scan.call_args_list[0].args[0]["failed_sources"], 5)
 
+    def test_persist_period_sanitizes_source_urls_before_upsert_and_history(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            rows = [
+                ("daily", "KR", 1, "Safe", "Feed Safe", "https://example.test/safe", 10, "points", None, None, None, "2026-12-03T00:00:00"),
+                ("daily", "KR", 2, "Credentialed", "Feed Credentials", "https://user:pass@example.test/story", 9, "points", None, None, None, "2026-12-03T00:00:00"),
+                ("daily", "KR", 3, "Malformed", "Feed Malformed", "https://example.test/story ", 8, "points", None, None, None, "2026-12-03T00:00:00"),
+            ]
+            conn.executemany("INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            source_summary = {
+                name: {"status": "success"}
+                for name in ("Feed Safe", "Feed Credentials", "Feed Malformed")
+            }
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-12-03T00:00:00", "2026-12-03T00:01:00",
+                 3, 3, 0, json.dumps(source_summary)),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin, "daily", str(path)), 3)
+            signals = admin.upsert_public_trend_signals.call_args.args[0]
+            by_topic = {item["topic"]: item["source_url"] for item in signals}
+            self.assertEqual(by_topic["Safe"], "https://example.test/safe")
+            self.assertIsNone(by_topic["Credentialed"])
+            self.assertIsNone(by_topic["Malformed"])
+            observations = admin.insert_public_trend_observations.call_args.args[0]
+            history_by_topic = {item["topic"]: item["source_url"] for item in observations}
+            self.assertEqual(history_by_topic, by_topic)
+
     def test_persist_period_rejects_unknown_period(self):
         with self.assertRaises(ValueError):
             persist_period(Mock(), "monthly", "unused.db")
