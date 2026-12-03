@@ -180,11 +180,21 @@ try {
   await themeSave;
   if (await page.locator("#header-theme").inputValue() !== "aurora") throw new Error("Aurora theme could not be selected");
 
+  // Keep the selected market while switching the workspace language.
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="KR"]')?.getAttribute("aria-pressed") === "true");
   // Verify Korean/English/Japanese switching and server persistence across a full reload.
   const englishSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("en");
   await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "Settings");
   await englishSave;
+  await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="KR"] title')?.textContent.includes("South Korea"));
+  if (await page.locator('.ngi-country-shape[data-map-country="KR"]').getAttribute("aria-pressed") !== "true") {
+    throw new Error("Changing to English reset the selected country on the world map");
+  }
+  if (await page.locator(".ngi-map-legend").innerText().then(text => !text.includes("Signals observed"))) {
+    throw new Error("World map status legend was not localized to English");
+  }
   if (await page.locator("#header-layout").getAttribute("aria-label") !== "Quick layout") {
     throw new Error("English UI did not translate accessible layout labels");
   }
@@ -208,6 +218,10 @@ try {
   await page.locator("#header-locale").selectOption("ja");
   await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "設定");
   await japaneseSave;
+  await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="US"] title')?.textContent.includes("アメリカ合衆国"));
+  if (await page.locator(".ngi-map-legend").innerText().then(text => !text.includes("シグナルあり"))) {
+    throw new Error("World map status legend was not localized to Japanese");
+  }
   if (await page.locator("#header-layout").getAttribute("aria-label") !== "レイアウト切替") {
     throw new Error("Japanese UI did not translate accessible layout labels");
   }
