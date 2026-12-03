@@ -60,6 +60,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("needsAudioTrack", self.ui)
         self.assertIn("tracks.length+Number(needsAudioTrack)+Number(needsCaptionTrack)>12", self.ui)
         self.assertIn("audio · '+track.language", self.ui)
+        self.assertIn("track.kind==='audio'&&track.language?'audio · '+track.language:track.kind", self.ui)
         self.assertIn("selected_audio_locale", pathlib.Path("video_maker.py").read_text(encoding="utf-8"))
 
     def test_local_asr_save_reports_persistence_result_to_caller(self):
