@@ -96,7 +96,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_header_theme_switcher_persists_four_reference_theme_choices(self):
         self.assertIn('id="header-theme"', self.html)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+        for theme in ("spotify", "pinterest", "runwayml", "apple", "aurora"):
             self.assertIn('value="' + theme + '"', self.html)
         self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", self.html)
         self.assertIn("$('header-theme').onchange=async()=>", self.html)
@@ -104,14 +104,15 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn('data-visual-theme="', self.html)
 
     def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
-        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
+        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal',aurora:'aurora'}", self.html)
         self.assertIn("themeNameFromStored", self.html)
         self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertIn('theme:themeNameFromStored(result.settings.theme)', self.html)
-        self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
+        self.assertIn('pattern="^(black|charcoal|navy|light|aurora)$"', self.api)
+        self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261203184500_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
 
     def test_brand_themes_preserve_nexus_typography_and_selected_accent(self):
-        self.assertIn("const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
+        self.assertIn("const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc',aurora:'#8b7cff'}", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
         self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#1ed760')", self.html)
         self.assertIn(':root[data-layout] .card{background:var(--panel)', self.html)
@@ -212,7 +213,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
         self.assertNotIn('data-visual-theme="', self.html)
         self.assertIn('id="header-theme"', self.html)
-        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
+        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc',aurora:'#8b7cff'}", self.html)
 
 
 if __name__ == "__main__":
