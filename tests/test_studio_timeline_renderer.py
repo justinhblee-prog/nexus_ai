@@ -80,7 +80,7 @@ class StudioTimelineRendererTests(unittest.TestCase):
                     audio.setnchannels(1)
                     audio.setsampwidth(2)
                     audio.setframerate(sample_rate)
-                    audio.writeframes(b"\\x00\\x00" * sample_rate * seconds)
+                    audio.writeframes(b"\x00\x00" * sample_rate * seconds)
             project = {
                 "schema_version": 1, "project_id": "locale-dub-test", "revision": 1,
                 "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
