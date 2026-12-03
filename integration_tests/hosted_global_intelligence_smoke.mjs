@@ -175,7 +175,9 @@ try {
   if (approvalRequests.length !== approvalsBeforeDemo || jobRequests.length !== jobsBeforeDemo) {
     throw new Error("Demo preview mutated approval or production job state");
   }
+  const themeSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-theme").selectOption("aurora");
+  await themeSave;
   if (await page.locator("#header-theme").inputValue() !== "aurora") throw new Error("Aurora theme could not be selected");
 
   // Verify Korean/English/Japanese switching and server persistence across a full reload.
