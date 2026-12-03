@@ -98,7 +98,7 @@ BEGIN
     SELECT status INTO v_approval_status
     FROM public.workspace_production_approvals
     WHERE workspace_id = p_workspace_id AND job_id = v_job_id;
-    IF NOT FOUND THEN
+    IF NOT FOUND AND NOT v_replay THEN
       UPDATE public.shorts_jobs SET stage = 'production_approval_pending', updated_at = now()
       WHERE workspace_id = p_workspace_id AND job_id = v_job_id AND stage = 'queued';
       INSERT INTO public.workspace_production_approvals(workspace_id,job_id,requested_by)
@@ -109,7 +109,7 @@ BEGIN
     WHERE workspace_id = p_workspace_id AND job_id = v_job_id;
     v_job := v_job || jsonb_build_object(
       'stage',COALESCE(v_job_stage,'production_approval_pending'),
-      'production_approval_status',COALESCE(v_approval_status,'pending')
+      'production_approval_status',COALESCE(v_approval_status,'not_required_existing')
     );
   ELSE
     v_job := v_job || jsonb_build_object('production_approval_status','not_required');
