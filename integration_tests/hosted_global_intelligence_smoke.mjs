@@ -145,6 +145,8 @@ try {
   if (jobRequests.length) throw new Error("Cross-market trend selection bypassed approval and created a production job");
 
   await page.locator('.nav button[data-view="dashboard"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
+  await page.locator("#sample-toggle").waitFor({ state: "visible", timeout: 10000 });
 
   // DEMO preview must render from the local fixture, without API reads or approval actions.
   const liveIntelligenceFetches = intelligenceFetches;
