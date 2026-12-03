@@ -91,6 +91,27 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(args[1]["p_expected_revision"], 1)
         self.assertEqual(args[1]["p_workspace_id"], WORKSPACE_ID)
 
+    def test_timeline_command_uses_revision_guard_and_persists_next_revision(self):
+        current = self.project()
+        current["tracks"][0]["clips"] = [{
+            "id": "clip-1", "asset_id": "44444444-4444-4444-8444-444444444444",
+            "source_in_ms": 0, "source_out_ms": 5000,
+            "timeline_start_ms": 0, "rate": 1.0,
+        }]
+        saved = {"saved": True, "revision": 2, "project": {**current, "revision": 2}}
+        client = Mock()
+        client.rpc.side_effect = [current, saved]
+        req = self.api.HostedStudioTimelineCommandReq(
+            expected_revision=1,
+            command={"type": "move", "track_id": "video", "clip_id": "clip-1", "timeline_start_ms": 500},
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_studio_project_command(WORKSPACE_ID, JOB_ID, req, self.request())
+        self.assertEqual(result["revision"], 2)
+        self.assertEqual(client.rpc.call_args_list[1].args[0], "save_hosted_studio_project")
+        self.assertEqual(client.rpc.call_args_list[1].args[1]["p_expected_revision"], 1)
+        self.assertEqual(client.rpc.call_args_list[1].args[1]["p_document"]["tracks"][0]["clips"][0]["timeline_start_ms"], 500)
+
     def test_save_rejects_invalid_project_before_database_access(self):
         client = Mock()
         project = self.project()
