@@ -130,7 +130,7 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                 raise ProjectValidationError("clip_exceeds_project_duration")
 
     variants = document.get("language_variants", ["ko"])
-    if not isinstance(variants, list) or len(set(variants)) != len(variants) or any(item not in SUPPORTED_LANGUAGES for item in variants):
+    if not isinstance(variants, list) or any(not isinstance(item, str) or item not in SUPPORTED_LANGUAGES for item in variants) or len(set(variants)) != len(variants):
         raise ProjectValidationError("unsupported_project_language_variant")
 
     normalized = deepcopy(document)
