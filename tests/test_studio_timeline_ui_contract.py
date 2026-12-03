@@ -49,6 +49,10 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("en-US-JennyNeural", self.ui)
 
 
+    def test_local_asr_save_reports_persistence_result_to_caller(self):
+        self.assertIn("REV '+activeStudioProject.revision+' 저장 완료';return true", self.ui)
+        self.assertIn("저장 실패: '+error.message;return false", self.ui)
+
     def test_timeline_rerenders_after_clip_and_caption_saves(self):
         self.assertIn("activeStudioProject=result.project;renderStudioTimelineVisual();renderStudioMediaTracks();renderStudioCues()", self.ui)
         self.assertIn("labels=Array.from({length:5},(_,i)=>Math.round(duration*i/4))", self.ui)
