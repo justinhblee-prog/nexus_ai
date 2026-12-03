@@ -89,7 +89,7 @@ def _is_supabase_secret_key(value: str) -> bool:
 
 
 _STUDIO_STORAGE_KEY = re.compile(
-    r"^wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}(?:-[A-Za-z0-9._-]{1,100})?\.(?:mp4|png|jpg|jpeg|mp3|wav)$"
+    r"^wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/(?:[0-9a-f]{32}|[0-9a-fA-F-]{36})(?:-[A-Za-z0-9._-]{1,100})?\.(?:mp4|png|jpg|jpeg|mp3|wav)$"
 )
 
 
