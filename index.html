@@ -491,7 +491,7 @@ function renderGlobalCommandCenter(){
  const published=jobs.filter(j=>String(j.stage||"")==="업로드 완료(비공개)").length;
  const ranked=[...items].sort((a,b)=>String(a.source_name||"").localeCompare(String(b.source_name||""))||Number(a.source_rank||a.rank_no||999)-Number(b.source_rank||b.rank_no||999)).slice(0,8);
  let selected=window.__nexusSelectedCountry||"GLOBAL";
- if(selected!=="GLOBAL"&&!counts.has(selected))selected="GLOBAL";
+
  const point=(lon,lat)=>({x:((lon+180)/360*1000),y:((85-Math.max(-60,Math.min(85,lat)))/145*480)});
  const countryPaths=NEXUS_WORLD_COUNTRIES.map(c=>{const count=counts.get(c.code)||0;const isSelected=selected===c.code;return "<path class='ngc-country-shape"+(count?" has-signals":"")+(isSelected?" is-selected":"")+"' data-map-country='"+c.code+"' d='"+c.d+"' tabindex='0' role='button' aria-label='"+safe(c.name)+" 트렌드 "+count+"건' aria-pressed='"+isSelected+"'><title>"+safe(c.name)+" · "+count+"개 트렌드</title></path>";}).join("");
  const markers=countries.filter(c=>meta[c.code]).map(c=>{
