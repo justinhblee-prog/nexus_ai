@@ -129,5 +129,61 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertFalse(autopilot._is_local_ollama_endpoint("http://10.0.0.2:11434/api/chat"))
 
 
+    def test_extracts_qwen_json_tool_calls_and_rejects_unknown_shapes(self):
+        content = (
+            'Need inspect first. {"name":"read_file","arguments":{"path":"AGENTS.md"}} '
+            '```json {"name":"run_check","arguments":{"check":"python_compile"}} ``` '
+            '{"name":"delete_file","arguments":{"path":"important.txt"}} '
+            '{"name":"read_file","arguments":"not-an-object"}'
+        )
+        calls = autopilot._extract_text_tool_calls(content)
+        self.assertEqual([call["function"]["name"] for call in calls],
+                         ["read_file", "run_check"])
+        self.assertEqual(calls[0]["function"]["arguments"], {"path": "AGENTS.md"})
+
+    def test_run_agent_executes_text_tool_calls_and_requires_post_edit_check(self):
+        class FakeResponse:
+            def __init__(self, message):
+                self.payload = json.dumps({"message": {"content": message}}).encode("utf-8")
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self):
+                return self.payload
+
+        responses = [
+            FakeResponse('{"name":"read_file","arguments":{"path":"AGENTS.md"}}'),
+            FakeResponse('{"name":"run_check","arguments":{"check":"python_compile"}}'),
+            FakeResponse("Implementation complete."),
+        ]
+        with patch.object(autopilot.urllib.request, "urlopen", side_effect=responses):
+            with patch.object(autopilot, "_ollama_tool_call",
+                              side_effect=["repository guidance", "EXIT 0\\ncompile passed"]) as tool:
+                code, output = autopilot.run_agent(
+                    {"prompt": "Inspect the repository and validate."}, Path.cwd(), 60
+                )
+        self.assertEqual(code, 0, output)
+        self.assertEqual([call.args[0] for call in tool.call_args_list],
+                         ["read_file", "run_check"])
+        self.assertIn("Implementation complete", output)
+
+    def test_retry_failed_tasks_preserves_history_and_only_requeues_failures(self):
+        state = {"version": 1, "tasks": {
+            "failed-job": {"status": "failed", "attempts": 2,
+                           "history": [{"status": "failed", "exit_code": 1}]},
+            "done-job": {"status": "succeeded", "attempts": 1,
+                         "history": [{"status": "succeeded", "exit_code": 0}]},
+        }}
+        count = autopilot.requeue_failed_tasks(state)
+        failed = state["tasks"]["failed-job"]
+        self.assertEqual(count, 1)
+        self.assertEqual(failed["status"], "pending")
+        self.assertEqual(failed["attempts"], 0)
+        self.assertEqual(len(failed["history"]), 2)
+        self.assertEqual(failed["history"][0]["exit_code"], 1)
+        self.assertEqual(state["tasks"]["done-job"]["status"], "succeeded")
+
+
 if __name__ == "__main__":
     unittest.main()
