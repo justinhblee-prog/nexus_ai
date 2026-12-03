@@ -217,3 +217,18 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_global_map_can_render_explicit_demo_data_without_api_fetch(self):
+        self.assertIn('sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn('sampleData = null', self.js)
+        self.assertIn('if (sampleData && typeof sampleData === "object")', self.js)
+        self.assertIn('DEMO PREVIEW', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn('DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+
+    def test_aurora_visual_theme_is_selectable_and_persisted(self):
+        html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn('<option value="aurora">Aurora</option>', html)
+        self.assertIn(':root[data-theme="aurora"]', html)
+        self.assertIn("aurora:'aurora'", html)
+        self.assertIn("aurora:'#8b7cff'", html)
+
