@@ -1,6 +1,6 @@
 ## NEXUS-CONTINUOUS-AUTOPILOT-20261204 — resumable development queue
 
-- **Status: IMPLEMENTED; exact-head hosted validation pending; local Windows/Ollama execution remains unverified.**
+- **Status: IMPLEMENTED; code/test head verified; local Windows/Ollama execution remains unverified.**
 - Draft PR [#57](https://github.com/justinhblee-prog/nexus_ai/pull/57), branch `feat/nexus-continuous-autopilot-20261204`, stacked on PR #56 without changing PR #55 or #56.
 - Added a 16-item dependency backlog spanning the global map, trend-to-create API, OAuth/account flows, review/publishing safety, local TTS readiness, analytics/localization, Studio waveform/transitions/translation, trend ingestion, daily throughput, regression, and separate local-device, live-database, provider-E2E and Preview approval gates.
 - Added a resumable runner with atomic checkpoints, interrupted-job recovery, bounded retries, prior-failure context for repair, failed-check diagnosis/fix/retest, independent validation concurrency, explicit owner-approval recording, and automatic next-ready-job scheduling. A code-edit job is successful only after a predefined check passes after its final edit.
