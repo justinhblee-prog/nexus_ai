@@ -259,8 +259,10 @@
       root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
       if (typeof onSelect === "function") onSelect(trend);
     };
+    let activeRegion = "";
     const load = async (region = "") => {
-      root.innerHTML = '<div class="ngi-loading" role="status">글로벌 트렌드 데이터를 불러오는 중…</div>';
+      activeRegion = region;
+      root.innerHTML = '<div class="ngi-loading" role="status">' + localized("글로벌 트렌드 데이터를 불러오는 중…", "Loading global trend data…", "グローバルトレンドデータを読み込み中…") + '</div>';
       try {
         const url = new URL(baseUrl, window.location.origin);
         if (region) url.searchParams.set("region", region);
@@ -280,12 +282,13 @@
         const detail = root.querySelector("[data-map-detail]");
         const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
         const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === region);
+        const selectedName = countryName(region, market?.name || region);
         if (region && market && detail) {
-          detail.textContent = (market.name || region) + " · " + number(market.signal_count || 0) + "개 신호 · 소스 " + number(market.successful_source_count || 0) + "/" + number(market.configured_source_count || 0) + " 성공 · " + coverageLabel(market.coverage_status || "not_observed");
+          detail.textContent = selectedName + " · " + number(market.signal_count || 0) + " " + localized("개 신호", "signals", "件のシグナル") + " · " + localized("소스 ", "Sources ", "ソース ") + number(market.successful_source_count || 0) + "/" + number(market.configured_source_count || 0) + " " + localized("성공", "successful", "成功") + " · " + coverageLabel(market.coverage_status || "not_observed");
         } else if (region && detail && configuredMarkets.has(region)) {
-          detail.textContent = region + " · 설정된 수집 대상 시장입니다. 아직 관측 데이터가 반환되지 않았습니다.";
+          detail.textContent = selectedName + " · " + localized("설정된 수집 대상 시장입니다. 아직 관측 데이터가 반환되지 않았습니다.", "This market is configured, but no observations have been returned yet.", "この市場は収集対象に設定されていますが、まだ観測データはありません。");
         } else if (region && detail) {
-          detail.textContent = region + " · 현재 구성된 수집 대상 시장에 포함되지 않았습니다. 지도에서 국가 위치는 확인할 수 있지만 수집 신호는 표시되지 않습니다.";
+          detail.textContent = selectedName + " · " + localized("현재 구성된 수집 대상 시장에 포함되지 않았습니다. 지도에서 국가 위치는 확인할 수 있지만 수집 신호는 표시되지 않습니다.", "This market is not configured for collection. Its location is shown, but no signal data is inferred.", "現在の収集対象市場には含まれていません。国の位置のみ表示し、シグナルは推定しません。");
         }
         root.querySelectorAll("[data-map-country]").forEach((point) => {
           const selectCountry = () => {
@@ -299,7 +302,7 @@
               });
               root.querySelectorAll(".ngi-map-point").forEach((marker) => marker.classList.toggle("is-selected", marker.dataset.mapCountry === code));
               const mapDetail = root.querySelector("[data-map-detail]");
-              if (mapDetail) mapDetail.textContent = (country?.name || code) + " · 현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.";
+              if (mapDetail) mapDetail.textContent = countryName(code, country?.name || code) + " · " + localized("현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.", "This market is not configured. Only its country boundary is shown; no signals are inferred.", "現在の収集対象市場ではありません。国境のみを表示し、シグナルは推定しません。");
               return;
             }
             load(code);
@@ -316,6 +319,9 @@
         throw error;
       }
     };
+    if (root.__nexusLocaleHandler) document.removeEventListener("nexus:localechange", root.__nexusLocaleHandler);
+    root.__nexusLocaleHandler = () => { load(activeRegion).catch(() => {}); };
+    document.addEventListener("nexus:localechange", root.__nexusLocaleHandler);
     return load("");
   }
   window.NexusGlobalIntelligence = { mount, render };
