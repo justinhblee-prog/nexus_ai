@@ -57,7 +57,7 @@ from tiktok_inbox_delivery import (
     reconcile_tiktok_inbox_delivery,
 )
 from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVaultError
-from studio_project import ProjectValidationError, validate_project_document
+from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("nexus.api")
@@ -250,6 +250,14 @@ class HostedAccountDeletionReq(BaseModel):
 
 class WorkspaceMemberRoleUpdateReq(BaseModel):
     role: str = Field(pattern="^(admin|editor|viewer)$")
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedStudioTimelineCommandReq(BaseModel):
+    expected_revision: int = Field(ge=1)
+    command: dict
 
     class Config:
         extra = "forbid"
@@ -1012,6 +1020,47 @@ def hosted_studio_project_save(
             raise HTTPException(status_code=404, detail="Workspace job not found") from exc
         if "unavailable workspace asset" in message:
             raise HTTPException(status_code=403, detail="Studio project references an asset outside this workspace") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project/commands")
+def hosted_studio_project_command(
+    workspace_id: str, job_id: UUID, req: HostedStudioTimelineCommandReq, request: Request
+):
+    """Apply a deterministic clip edit and persist it as the next immutable revision."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        current = client.rpc("load_hosted_studio_project", {
+            "p_workspace_id": workspace_id, "p_job_id": str(job_id),
+        })
+        if not isinstance(current, dict):
+            raise HTTPException(status_code=409, detail="Initialize the Studio project before editing clips")
+        if current.get("revision") != req.expected_revision:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision")
+        try:
+            updated = apply_timeline_command(current, req.command)
+        except ProjectValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        result = client.rpc("save_hosted_studio_project", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_expected_revision": req.expected_revision,
+            "p_document": updated,
+        })
+        if not isinstance(result, dict) or result.get("saved") is not True:
+            raise HTTPException(status_code=503, detail="Studio timeline edit could not be confirmed")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        message = str(exc).lower()
+        if "revision conflict" in message:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
+        if "workspace job not found" in message:
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        if "locked after rendering" in message:
+            raise HTTPException(status_code=409, detail="Studio project is locked after rendering starts") from exc
         _hosted_rest_error(exc)
 
 
