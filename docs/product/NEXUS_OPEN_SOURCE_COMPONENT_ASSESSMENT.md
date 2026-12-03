@@ -24,7 +24,7 @@ Use a **composable stack**, not a wholesale replacement of NEXUS:
 | Programmatic video composition | Remotion | Source-available, **not OSI open source**; free license only for individuals/orgs up to 3 people, otherwise paid company license; $0.01/render and $100/month minimum for Automators | Strong React composition/player, but not compatible with free-only assumption for a larger company | Do not select as production dependency unless eligibility is proven and approved |
 | Speech-to-text / alignment | WhisperX | BSD-2-Clause; word timestamps and diarization; based on faster-whisper + alignment | Strong candidate for timestamped editable subtitles; validate KO/EN/JA model alignment and GPU/CPU install matrix | First ASR integration spike |
 | Offline speech toolkit | sherpa-onnx | Apache-2.0; offline ASR/TTS/diarization/VAD/source separation, Windows/Linux and multiple runtimes | Useful lightweight/local fallback and device portability | Secondary ASR/TTS adapter candidate |
-| TTS | Qwen3-TTS | Apache-2.0 repository; model family supports voice design/cloning/streaming; published Korean and Japanese evaluation | Best first high-quality multilingual TTS candidate; test VRAM, latency, Korean/Japanese naturalness, model download size and voice-consent controls | First TTS quality spike; local inference only |
+| TTS | Qwen3-TTS 12Hz 0.6B CustomVoice | Apache-2.0 repository and model card; 10 languages including KO/EN/JA; built-in Sohee/Ryan/Ono_Anna voices; ~2.5 GB model assets | Strong multilingual fit; local GPU/CPU quality and latency still require target-PC measurement | Optional loopback adapter and Studio engine selector implemented; no model weights bundled or downloaded by CI; no voice cloning |
 | Lightweight TTS | Kokoro-82M | Apache-2.0 code/weights per current license comparison | Smaller deployment candidate, but verify Korean/Japanese voice coverage and pronunciation quality before adoption | Benchmark alternative |
 | TTS fallback | Piper (OHF-Voice/piper1-gpl) | Current maintained codebase GPL-3.0-or-later; each voice has its own dataset license | Offline CPU-friendly option; copyleft and voice-specific terms need review | Optional external/local engine, not bundled by default |
 | Integrated dubbing reference | Voxa | Project states MIT; orchestrates Whisper, translators and multiple TTS engines; local CLI/Windows/Docker | Useful workflow and timing design reference. Some default endpoints are unofficial; engine/model licenses vary; not a production-ready NEXUS backend | Inspect algorithms only; build NEXUS-owned adapters |
@@ -40,7 +40,7 @@ Use a **composable stack**, not a wholesale replacement of NEXUS:
 3. **Preview/export:** keep existing FFmpeg/MoviePy renderer and hosted worker; build an adapter that converts the versioned timeline document into render instructions. Preview and final render must consume the same document.
 4. **ASR:** WhisperX first; sherpa-onnx fallback for local/offline or constrained deployment. Store word/segment timestamps, language, confidence and speaker IDs where available.
 5. **Subtitles:** NEXUS-owned cue editor with SRT/VTT import/export, cue splitting/merging, timing drag, style/safe-area preview, language variants and burn-in via existing layout helpers.
-6. **TTS/dubbing:** Qwen3-TTS first quality spike; Kokoro as small-model benchmark; sherpa-onnx/Piper optional fallback after licensing and language checks. Keep source dialogue, dubbed speech, music and SFX as separate tracks. Voice cloning requires explicit speaker consent and provenance.
+6. **TTS/dubbing:** the optional Qwen3-TTS 0.6B CustomVoice loopback adapter is implemented as a local-only engine; retain Edge TTS as the hosted default. Benchmark Kokoro as a smaller-model alternative only if memory/latency requires it. Keep source dialogue, dubbed speech, music and SFX as separate tracks. Voice cloning is not exposed; any future implementation requires explicit speaker consent and provenance.
 7. **Translation:** evaluate existing local Ollama path and a permissively licensed model. Do not assume NLLB-200 is commercially usable; verify model license before use.
 8. **No paid services:** do not add hosted speech/translation/render APIs, paid SaaS, Remotion company licensing or new cloud GPU assumptions.
 
@@ -57,7 +57,7 @@ Use a **composable stack**, not a wholesale replacement of NEXUS:
 ## Implementation order
 
 A. Stage 1 contract: versioned timeline/project, asset references, subtitle cue and audio segment schemas.
-B. Parallel spikes: frontend timeline candidates; WhisperX ASR; Qwen3-TTS/Kokoro benchmark; FFmpeg timeline adapter.
+B. Parallel spikes: frontend timeline candidates; WhisperX ASR; local Qwen3-TTS adapter contract; Kokoro benchmark if required; FFmpeg timeline adapter.
 C. Select only components passing license and compatibility gates.
 D. Integrate behind existing hosted job/asset/approval APIs; no duplicate job/render APIs.
 E. Exact-SHA integration tests and real MP4 evidence before marking complete.
