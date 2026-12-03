@@ -64,6 +64,7 @@ DECLARE
   v_current integer := 0;
   v_next integer;
   v_project_id text;
+  v_existing_project_id text;
   v_document jsonb;
   v_stage text;
   v_asset text;
@@ -86,7 +87,8 @@ BEGIN
   IF v_stage <> 'queued' THEN
     RAISE EXCEPTION 'Studio project is locked after approval or render handoff' USING ERRCODE = '55000';
   END IF;
-  SELECT revision INTO v_current FROM public.shorts_job_studio_projects
+  SELECT revision, project_id INTO v_current, v_existing_project_id
+    FROM public.shorts_job_studio_projects
     WHERE workspace_id=p_workspace_id AND job_id=p_job_id FOR UPDATE;
   v_current := COALESCE(v_current, 0);
   IF v_current <> p_expected_revision THEN
@@ -95,6 +97,9 @@ BEGIN
   v_project_id := p_document->>'project_id';
   IF v_project_id IS NULL OR length(v_project_id) < 1 OR length(v_project_id) > 160 THEN
     RAISE EXCEPTION 'Studio project id is invalid' USING ERRCODE = '22023';
+  END IF;
+  IF v_current > 0 AND v_existing_project_id IS DISTINCT FROM v_project_id THEN
+    RAISE EXCEPTION 'Studio project identity cannot change' USING ERRCODE = '22023';
   END IF;
   v_next := v_current + 1;
   v_document := jsonb_set(p_document, '{revision}', to_jsonb(v_next), true);
