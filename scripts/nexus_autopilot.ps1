@@ -5,6 +5,7 @@ param(
     [int]$Workers = 2,
     [int]$TimeoutSeconds = 1800,
     [string[]]$ApproveTask = @(),
+    [switch]$RetryFailed,
     [switch]$Plan
 )
 $ErrorActionPreference = "Stop"
@@ -18,6 +19,7 @@ $argsList = @(
     "--timeout", "$TimeoutSeconds"
 )
 if ($EnableAgent) { $argsList += "--enable-agent" }
+if ($RetryFailed) { $argsList += "--retry-failed" }
 foreach ($taskId in $ApproveTask) { $argsList += @("--approve-task", $taskId) }
 if ($Plan) { $argsList += "--plan" }
 Push-Location $repo
