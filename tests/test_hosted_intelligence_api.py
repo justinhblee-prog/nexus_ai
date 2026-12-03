@@ -67,6 +67,8 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             "fallback_scan": {"status": "partial", "successful_sources": 7, "failed_sources": 2},
             "fallback_scanned_regions": ["KR", "US"],
             "fallback_regions": ["US"],
+            "global_timeseries": [{"date": "2026-12-03", "observation_count": 9, "market_count": 2, "source_count": 4}],
+            "market_timeseries": [{"date": "2026-12-03", "region": "KR", "observation_count": 5}],
             "scope": "on_demand_public_feeds",
         }
         request = self.request()
@@ -90,6 +92,8 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(result["fallback_scan"]["status"], "partial")
         self.assertEqual(result["fallback_scanned_regions"], ["KR", "US"])
         self.assertEqual(result["fallback_regions"], ["US"])
+        self.assertEqual(result["global_timeseries"], trend_data["global_timeseries"])
+        self.assertEqual(result["market_timeseries"], trend_data["market_timeseries"])
 
     def test_endpoint_does_not_use_scan_completion_as_missing_observation_time(self):
         client = Mock()
