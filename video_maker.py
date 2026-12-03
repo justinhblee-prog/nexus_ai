@@ -110,7 +110,7 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
         from studio_timeline_renderer import render_studio_timeline
         # Keep generated narration alongside untagged music/SFX, but do not
         # mix a default-language narration over an explicitly selected dub.
-        selected_audio_locale = str((voice_settings or {}).get("caption_language", "ko-KR")).split("-")[0].lower()
+        selected_audio_locale = str(project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR")).split("-")[0].lower()
         has_locale_dub = any(
             track.get("kind") == "audio"
             and str(track.get("language") or "").split("-")[0].lower() == selected_audio_locale
@@ -125,7 +125,7 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                 narration = AudioFileClip(voice_path)
                 narration_ms = round(narration.duration * 1000)
                 narration.close()
-            locale = str((voice_settings or {}).get("caption_language", "ko-KR"))
+            locale = str(project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR"))
             caption_code = "en" if locale.startswith("en") else "ja" if locale.startswith("ja") else "ko"
             caption_track = next(
                 (
@@ -169,7 +169,7 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                         cues.append({"id": f"auto-caption-{index + 1}", "start_ms": cursor, "end_ms": end, "text": sentence})
                     cursor = end
                 caption_track["cues"] = cues
-            render_studio_timeline(project_document, project_assets, mp4_path, voice_audio_path=voice_path, caption_language=(voice_settings or {}).get('caption_language', 'ko-KR'))
+            render_studio_timeline(project_document, project_assets, mp4_path, voice_audio_path=voice_path, caption_language=project_document.get("render_language") or (voice_settings or {}).get('caption_language', 'ko-KR'))
             return mp4_path, title, full_script
         finally:
             if voice_path and os.path.isfile(voice_path):
