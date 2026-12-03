@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "description": "NEXUS product completion backlog. Agent jobs require explicit local --enable-agent; approval gates remain blocked until explicitly authorized.",
+  "tasks": [
+    {
+      "id": "baseline-validation",
+      "title": "Run baseline repository validation",
+      "kind": "command",
+      "priority": 1,
+      "command": [
+        "python",
+        "-m",
+        "compileall",
+        "-q",
+        "scripts"
+      ],
+      "max_attempts": 2,
+      "acceptance": [
+        "Python scripts compile"
+      ]
+    },
+    {
+      "id": "frontend-world-map",
+      "title": "Complete global world-map dashboard",
+      "kind": "agent",
+      "priority": 10,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Inspect the current NEXUS repository and product requirements in AGENTS.md, DESIGN.md and relevant frontend docs. Implement the unfinished PC-first global intelligence dashboard: wide world map, country selection opens country trend details, selecting a trend starts the existing create workflow. Preserve the dark design tokens and existing API contracts. Do not invent fake live metrics; label demo data. Add/update tests and run relevant checks. Do not deploy or change production."
+    },
+    {
+      "id": "backend-trend-integration",
+      "title": "Complete trend-to-create backend integration",
+      "kind": "agent",
+      "priority": 11,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Inspect current backend APIs and frontend integration. Complete the global/country trend selection to content-job creation path with real existing backend contracts, validation, idempotency and tests. Do not add paid APIs or fake live data. Keep human approval before publishing."
+    },
+    {
+      "id": "oauth-account-flows",
+      "title": "Close OAuth and multi-account onboarding gaps",
+      "kind": "agent",
+      "priority": 12,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Audit signup/login, existing Google OAuth callback and multi-account connection flows against current implementation and tests. Fix broken navigation/state persistence and add regression tests. Do not ask to redo already completed Google consent. Do not expose secrets or alter production settings."
+    },
+    {
+      "id": "review-publishing-safety",
+      "title": "Verify review and private-by-default publishing",
+      "kind": "agent",
+      "priority": 13,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Audit review, approval, YouTube/TikTok publishing flows. Ensure explicit human approval is mandatory and YouTube uploads default to private. Add missing regression tests and fix defects. Do not publish or connect live accounts."
+    },
+    {
+      "id": "tts-local-acceptance",
+      "title": "Prepare local TTS acceptance without inference",
+      "kind": "agent",
+      "priority": 14,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Review local Qwen TTS implementation and Windows RTX 3070 Ti Laptop 8GB constraints. Improve setup, diagnostics and benchmark readiness only. Do not download model weights, execute inference/sampling, or claim quality acceptance."
+    },
+    {
+      "id": "analytics-localization",
+      "title": "Complete analytics and localization coverage",
+      "kind": "agent",
+      "priority": 15,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Audit real YouTube Analytics API integration and KO/EN/JA localization coverage. Implement missing read-model/UI wiring and tests. Do not substitute estimated analytics for API data and do not change live accounts."
+    },
+    {
+      "id": "integration-regression",
+      "title": "Run integration regression suite",
+      "kind": "command",
+      "priority": 90,
+      "depends_on": [
+        "frontend-world-map",
+        "oauth-account-flows",
+        "review-publishing-safety",
+        "tts-local-acceptance",
+        "analytics-localization"
+      ],
+      "command": [
+        "python",
+        "-m",
+        "pytest"
+      ],
+      "max_attempts": 2
+    },
+    {
+      "id": "preview-deployment-approval",
+      "title": "Preview deployment approval gate",
+      "kind": "approval",
+      "priority": 100,
+      "depends_on": [
+        "integration-regression"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit user approval and available free Vercel Preview quota. Production deployment is prohibited."
+    }
+  ]
+}
