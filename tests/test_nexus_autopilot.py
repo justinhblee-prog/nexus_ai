@@ -49,10 +49,16 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertTrue(autopilot.dependencies_done(task, {"first": {"status": "succeeded"}}))
 
     def test_agent_path_guard_blocks_secrets_and_parent_traversal(self):
-        with self.assertRaises(ValueError):
-            autopilot._safe_repo_path(Path.cwd(), "../outside.txt")
-        with self.assertRaises(ValueError):
-            autopilot._safe_repo_path(Path.cwd(), ".env.production")
+        for unsafe in ("../outside.txt", ".env.production", "data/studio_data.db", "tokens/youtube.pickle"):
+            with self.subTest(path=unsafe), self.assertRaises(ValueError):
+                autopilot._safe_repo_path(Path.cwd(), unsafe)
+
+    def test_ollama_endpoint_must_be_exact_loopback(self):
+        self.assertTrue(autopilot._is_local_ollama_endpoint("http://127.0.0.1:11434/api/chat"))
+        self.assertTrue(autopilot._is_local_ollama_endpoint("http://localhost:11434/api/chat"))
+        self.assertFalse(autopilot._is_local_ollama_endpoint("https://127.0.0.1:11434/api/chat"))
+        self.assertFalse(autopilot._is_local_ollama_endpoint("http://127.0.0.1:11434@evil.example/api/chat"))
+        self.assertFalse(autopilot._is_local_ollama_endpoint("http://10.0.0.2:11434/api/chat"))
 
 
 if __name__ == "__main__":
