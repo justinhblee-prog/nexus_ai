@@ -436,5 +436,62 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 self.request_body(value)
 
 
+    def test_production_approval_queue_blocks_requester_and_allows_scoped_delegate(self):
+        approval_id = "55555555-5555-4555-8555-555555555555"
+        other_user = "66666666-6666-4666-8666-666666666666"
+        job_id = "77777777-7777-4777-8777-777777777777"
+        approvals = [{
+            "approval_id": approval_id, "job_id": job_id,
+            "requested_by": other_user, "status": "pending",
+            "created_at": "2026-12-03T00:00:00+00:00",
+        }]
+        client = Mock()
+        client.select.side_effect = [
+            approvals,
+            [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
+              "title": "Queue test", "stage": "production_approval_pending", "created_by": other_user}],
+            [{"job_id": job_id, "settings": {"trend_context": {"region": "KR", "category": "Technology"}}}],
+            [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
+            [{"production_approval_mode": "delegated"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "_require_workspace_member", return_value="editor"), \\
+             patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True):
+            result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
+        self.assertEqual(result["approval_mode"], "delegated")
+        self.assertTrue(result["items"][0]["can_review"])
+
+        client = Mock()
+        approvals[0]["requested_by"] = USER_ID
+        client.select.side_effect = [
+            approvals,
+            [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
+              "title": "Queue test", "stage": "production_approval_pending", "created_by": USER_ID}],
+            [{"job_id": job_id, "settings": {"trend_context": {"region": "KR", "category": "Technology"}}}],
+            [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
+            [{"production_approval_mode": "delegated"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "_require_workspace_member", return_value="editor"), \\
+             patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True):
+            result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
+        self.assertFalse(result["items"][0]["can_review"])
+
+    def test_production_approval_review_calls_atomic_scoped_review_rpc(self):
+        approval_id = UUID("55555555-5555-4555-8555-555555555555")
+        client = Mock()
+        client.rpc.return_value = {"approval": {"approval_id": str(approval_id)}, "job": {"stage": "queued"}}
+        request = self.request()
+        body = self.api.HostedProductionApprovalReviewReq(decision="approve")
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+             patch.object(self.api, "_require_workspace_member", return_value="editor"):
+            result = self.api.hosted_production_approval_review(WORKSPACE_ID, approval_id, body, request)
+        self.assertEqual(result["job"]["stage"], "queued")
+        self.assertEqual(client.rpc.call_args.args[0], "review_workspace_production_approval")
+        self.assertEqual(client.rpc.call_args.args[1], {
+            "p_approval_id": str(approval_id), "p_decision": "approve",
+        })
+
+
 if __name__ == "__main__":
     unittest.main()
