@@ -5352,7 +5352,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
             "category": item.get("category") or item.get("matched_channel") or "",
             "country_code": item.get("region"),
             "velocity_pct": item.get("growth_pct"),
-            "observed_at": item.get("created_at") or (trend_data.get("scan") or {}).get("completed_at"),
+            "observed_at": item.get("created_at"),
         } for item in items]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
         snapshot["scan"] = trend_data.get("scan") or {}
