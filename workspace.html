@@ -383,7 +383,7 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}
 :root[data-layout] #view-dashboard>.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 :root[data-layout] .metric strong{font-size:34px;color:var(--text)}
-:root[data-layout] .appearance-customization{display:none!important}
+:root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}
 :root[data-layout="creator"] .app{grid-template-columns:minmax(0,1fr)}
 :root[data-layout="creator"] .sidebar{position:sticky;top:0;z-index:4;height:auto;min-height:72px;flex-direction:row;align-items:center;justify-content:space-between;padding:10px 24px;border-right:0;border-bottom:1px solid var(--line)}
 :root[data-layout="creator"] .brand{width:auto;white-space:nowrap}
@@ -614,7 +614,7 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-theme] .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 :root[data-theme] .top{color:var(--text)}
 .header-theme-select{min-width:116px;max-width:140px}
-:root[data-layout] .appearance-customization{display:none!important}
+:root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}
 @media(max-width:680px){.header-theme-select{min-width:102px;max-width:116px}}
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
