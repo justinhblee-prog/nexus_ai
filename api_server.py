@@ -1759,6 +1759,34 @@ def hosted_workspace_overview(workspace_id: str, request: Request):
         _hosted_rest_error(exc)
 
 
+def _hosted_refresh_display_summary(result: dict) -> None:
+    """Add request-scoped fallback feeds to display totals, preserving persisted-history totals."""
+    markets = result.get("market_summary") if isinstance(result.get("market_summary"), dict) else {}
+    summary = dict(result.get("global_summary") or {})
+    signal_count = 0
+    observed_markets = 0
+    observed_sources = set()
+    for market in markets.values():
+        if not isinstance(market, dict):
+            continue
+        try:
+            count = max(0, int(market.get("signal_count") or 0))
+        except (TypeError, ValueError):
+            count = 0
+        signal_count += count
+        if count:
+            observed_markets += 1
+        sources = market.get("sources") if isinstance(market.get("sources"), list) else []
+        observed_sources.update(str(source).strip() for source in sources if str(source).strip())
+    configured = max(0, int(summary.get("configured_market_count") or len(markets)))
+    summary.update({
+        "display_signal_count": signal_count,
+        "display_market_count": observed_markets,
+        "display_source_count": len(observed_sources),
+        "display_coverage_pct": round(observed_markets / configured * 100, 1) if configured else 0.0,
+    })
+    result["global_summary"] = summary
+
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
 def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
     """Read shared public trend signals and market aggregates after membership verification."""
@@ -1849,6 +1877,7 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         result["items"] = stored_items[:stored_budget] + fallback_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
+        _hosted_refresh_display_summary(result)
         return result
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
