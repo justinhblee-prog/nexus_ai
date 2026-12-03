@@ -192,8 +192,8 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(result["items"], [])
         self.assertFalse(result["available"])
         self.assertEqual(result["scan"]["status"], "not_scanned")
-        self.assertEqual(result["global_summary"]["configured_market_count"], 48)
-        self.assertEqual(len(result["country_coverage"]), 48)
+        self.assertEqual(result["global_summary"]["configured_market_count"], 46)
+        self.assertEqual(len(result["country_coverage"]), 46)
         self.assertEqual(
             {item["region"] for item in result["country_coverage"]},
             set(result["global_summary"]["configured_region_codes"]),
