@@ -1,4 +1,6 @@
 from pathlib import Path
+import json
+import re
 import unittest
 
 
@@ -181,6 +183,21 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("pipeline:{overview:data.overview,jobs:data.jobs,trendApprovals:data.trendApprovals}", workspace)
         self.assertIn("const jobs = Array.isArray(pipeline.jobs) ? pipeline.jobs : [];", self.js)
         self.assertIn("const approvals = Array.isArray(pipeline.trendApprovals) ? pipeline.trendApprovals : [];", self.js)
+
+
+    def test_world_map_renders_full_natural_earth_country_shapes(self):
+        match = re.search(r"const NEXUS_WORLD_COUNTRIES = (\\[.*?\\]);", self.js, re.S)
+        self.assertIsNotNone(match, "Natural Earth country boundary data must be embedded in the map module")
+        countries = json.loads(match.group(1))
+        self.assertGreaterEqual(len(countries), 170)
+        codes = {country["code"] for country in countries}
+        self.assertTrue({"US", "KR", "JP", "GB", "BR", "ZA"}.issubset(codes))
+        self.assertIn("ngi-country-shape", self.js)
+        self.assertIn("data-map-country", self.js)
+        self.assertIn("현재 구성된 수집 대상 시장에 포함되지 않았습니다.", self.js)
+        self.assertIn(".ngi-country-shape.is-observed", self.css)
+        self.assertIn(".ngi-country-shape.is-selected", self.css)
+
 
 
 if __name__ == "__main__":
