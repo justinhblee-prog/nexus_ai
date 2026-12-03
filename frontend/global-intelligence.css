@@ -586,3 +586,96 @@
 .ngi-map-point.is-not_observed .ngi-map-pulse{fill:#7890ad;stroke:#7890ad;opacity:.1}
 .ngi-map-point.is-not_observed .ngi-map-dot{fill:#7890ad;stroke:#c3d0df;filter:none}
 .ngi-map-point.is-scanned_no_signals .ngi-map-pulse{fill:#e8b96a;stroke:#e8b96a;opacity:.12}
+
+
+/* Global Intelligence visual direction: neon blue / cyan / violet command center.
+   Scoped to the dashboard so other workspace themes remain independently selectable. */
+#view-dashboard .ngi-shell{
+  --ngi-cyan:#39e7ff;
+  --ngi-blue:#477dff;
+  --ngi-violet:#a879ff;
+  --ngi-pink:#ff62c8;
+  --ngi-lime:#8cf7c5;
+  background:
+    radial-gradient(ellipse at 8% 12%,rgba(53,112,255,.18),transparent 34%),
+    radial-gradient(ellipse at 88% 8%,rgba(169,91,255,.15),transparent 32%),
+    radial-gradient(ellipse at 55% 72%,rgba(38,220,255,.07),transparent 42%);
+}
+#view-dashboard .ngi-header{
+  border:1px solid rgba(84,139,255,.52);
+  background:
+    radial-gradient(ellipse at 78% 8%,rgba(160,93,255,.32),transparent 36%),
+    radial-gradient(ellipse at 18% 100%,rgba(36,208,255,.18),transparent 42%),
+    linear-gradient(118deg,#080f28 0%,#101638 48%,#171034 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 0 34px rgba(61,115,255,.13),0 18px 44px rgba(0,0,0,.3);
+}
+#view-dashboard .ngi-kicker,
+#view-dashboard .ngi-country,
+#view-dashboard .ngi-overlap span{color:#62e8ff}
+#view-dashboard .ngi-live{color:#7bffd8;background:rgba(38,255,203,.09);box-shadow:0 0 20px rgba(38,255,203,.16)}
+#view-dashboard .ngi-kpis>div{
+  border-color:rgba(88,126,219,.42);
+  background:linear-gradient(145deg,rgba(20,31,69,.96),rgba(9,14,37,.98));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 26px rgba(0,0,0,.22),0 0 18px rgba(75,115,255,.08);
+}
+#view-dashboard .ngi-kpis>div:nth-child(4n+1):before{background:linear-gradient(90deg,#39e7ff,#477dff,transparent)}
+#view-dashboard .ngi-kpis>div:nth-child(4n+2):before{background:linear-gradient(90deg,#a879ff,#ff62c8,transparent)}
+#view-dashboard .ngi-kpis>div:nth-child(4n+3):before{background:linear-gradient(90deg,#39e7ff,#8cf7c5,transparent)}
+#view-dashboard .ngi-kpis>div:nth-child(4n):before{background:linear-gradient(90deg,#ff62c8,#a879ff,transparent)}
+#view-dashboard .ngi-kpis strong{color:#f3f6ff;text-shadow:0 0 20px rgba(91,153,255,.28)}
+#view-dashboard .ngi-section{
+  border-color:rgba(81,121,209,.38);
+  background:
+    radial-gradient(ellipse at 100% 0%,rgba(139,91,255,.10),transparent 42%),
+    linear-gradient(145deg,rgba(15,24,54,.97),rgba(7,12,31,.99));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 12px 30px rgba(0,0,0,.2);
+}
+#view-dashboard .ngi-market-map .ngi-map-frame{
+  border-color:rgba(59,215,255,.35);
+  background:
+    radial-gradient(ellipse at 50% 46%,rgba(42,121,255,.28),transparent 61%),
+    radial-gradient(ellipse at 74% 30%,rgba(162,83,255,.15),transparent 42%),
+    linear-gradient(155deg,#07132f,#050a20);
+  box-shadow:inset 0 0 36px rgba(41,119,255,.10),0 0 24px rgba(40,199,255,.08);
+}
+#view-dashboard .ngi-landmass path{fill:#243b79;stroke:#668bff;filter:drop-shadow(0 0 8px rgba(74,133,255,.28))}
+#view-dashboard .ngi-map-gridline{stroke:rgba(80,193,255,.19)}
+#view-dashboard .ngi-map-point text{fill:#e0eaff;stroke:#07102c}
+#view-dashboard .ngi-map-pulse{fill:#a879ff;stroke:#a879ff;filter:drop-shadow(0 0 8px rgba(168,121,255,.7))}
+#view-dashboard .ngi-map-dot{fill:#45e5ff;stroke:#e3fbff;filter:drop-shadow(0 0 8px rgba(57,231,255,.95))}
+#view-dashboard .ngi-map-point.is-observed .ngi-map-pulse{fill:#8b6cff;stroke:#8b6cff;opacity:.3}
+#view-dashboard .ngi-map-point.is-observed .ngi-map-dot{fill:#68ffd8;stroke:#e5fff7;filter:drop-shadow(0 0 9px rgba(104,255,216,.95))}
+#view-dashboard .ngi-map-point.is-source_failed .ngi-map-dot{fill:#ff62a7;stroke:#ffe0f0;filter:drop-shadow(0 0 8px rgba(255,98,167,.85))}
+#view-dashboard .ngi-pipeline-stage{border-color:rgba(95,130,230,.38);background:linear-gradient(145deg,rgba(26,37,79,.95),rgba(9,15,39,.98));box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+#view-dashboard .ngi-pipeline-stage.stage-discovery{border-top-color:#39e7ff}
+#view-dashboard .ngi-pipeline-stage.stage-production{border-top-color:#a879ff}
+#view-dashboard .ngi-pipeline-stage.stage-review{border-top-color:#ffb86b}
+#view-dashboard .ngi-pipeline-stage.stage-published{border-top-color:#68ffd8}
+#view-dashboard .ngi-trend{
+  border-color:rgba(91,126,219,.42);
+  background:radial-gradient(ellipse at 100% 0%,rgba(159,91,255,.16),transparent 48%),linear-gradient(145deg,#151d45,#090f2b);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 10px 26px rgba(0,0,0,.22);
+}
+#view-dashboard .ngi-trend:hover{border-color:#65dfff;box-shadow:0 0 0 1px rgba(57,231,255,.16),0 16px 34px rgba(28,90,220,.22)}
+#view-dashboard .ngi-signal{border-color:rgba(106,133,226,.22);background:rgba(4,9,29,.72)}
+#view-dashboard .ngi-card-actions button{background:linear-gradient(105deg,#35dfff 0%,#547cff 52%,#a66dff 100%);color:#080d25;box-shadow:0 0 22px rgba(67,137,255,.28)}
+#view-dashboard .ngi-timeline{background:radial-gradient(ellipse at 50% 0%,rgba(71,125,255,.2),transparent 60%),linear-gradient(145deg,#111b42,#080e28)}
+#view-dashboard .ngi-timeline-area{fill:#39e7ff20}
+#view-dashboard .ngi-timeline-line{stroke:#55dfff;filter:drop-shadow(0 0 7px rgba(57,231,255,.65))}
+#view-dashboard .ngi-timeline-dot{stroke:#a879ff;filter:drop-shadow(0 0 5px rgba(168,121,255,.7))}
+#view-dashboard .ngi-category-track{background:#1a2853}
+#view-dashboard .ngi-category-track i{background:linear-gradient(90deg,#39e7ff,#477dff 48%,#a879ff);box-shadow:0 0 16px rgba(86,131,255,.42)}
+#view-dashboard .ngi-market.is-observed{border-color:rgba(104,255,216,.5);background:linear-gradient(145deg,rgba(26,89,91,.42),rgba(9,17,42,.98))}
+#view-dashboard .ngi-market.is-failed{border-color:rgba(255,98,167,.6)}
+#view-dashboard .ngi-health-success{color:#68ffd8;border-color:#68ffd877}
+#view-dashboard .ngi-health-partial,#view-dashboard .ngi-health-failed{color:#ff78b6;border-color:#ff78b677}
+#view-dashboard .ngi-filter-reset{color:#9ceeff;border-color:rgba(75,142,255,.45);background:rgba(36,62,125,.32)}
+@media(prefers-reduced-motion:no-preference){
+  #view-dashboard .ngi-map-dot{animation:ngi-neon-pulse 2.8s ease-in-out infinite alternate}
+  #view-dashboard .ngi-live{animation:ngi-live-glow 3s ease-in-out infinite alternate}
+}
+@keyframes ngi-neon-pulse{from{filter:drop-shadow(0 0 4px rgba(57,231,255,.55))}to{filter:drop-shadow(0 0 11px rgba(168,121,255,.9))}}
+@keyframes ngi-live-glow{from{box-shadow:0 0 8px rgba(38,255,203,.08)}to{box-shadow:0 0 22px rgba(38,255,203,.24)}}
+@media(max-width:620px){
+  #view-dashboard .ngi-header{background:radial-gradient(ellipse at 90% 0%,rgba(160,93,255,.24),transparent 42%),linear-gradient(135deg,#080f28,#101638)}
+}
