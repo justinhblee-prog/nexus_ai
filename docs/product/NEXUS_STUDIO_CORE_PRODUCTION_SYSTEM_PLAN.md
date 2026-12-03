@@ -190,3 +190,8 @@ This workflow is the controlling sequence for delivery. Work inside a stage may 
 | 8 Preview acceptance | Blocked by deployment quota at last check | Exact-SHA Preview manual acceptance |
 
 Status changes require links to commits, tests or runtime evidence. Do not update a stage to complete based only on planning documents or green unit tests.
+
+
+## Open-source component selection
+
+The free-first component and license assessment is maintained separately at [NEXUS_OPEN_SOURCE_COMPONENT_ASSESSMENT.md](./NEXUS_OPEN_SOURCE_COMPONENT_ASSESSMENT.md). It is a shortlist, not an approval to add dependencies. Every code, model-weight, voice/dataset, transitive-dependency and codec license must pass review and compatibility tests before integration. Preserve existing NEXUS job/render/asset/review APIs and do not introduce paid services or duplicate pipelines.
