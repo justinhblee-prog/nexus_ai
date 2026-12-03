@@ -1,0 +1,54 @@
+import os
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+
+from PIL import Image
+
+from studio_timeline_renderer import render_studio_timeline
+
+
+class StudioTimelineRendererTests(unittest.TestCase):
+    def test_renders_image_audio_and_timed_caption_into_mp4(self):
+        with tempfile.TemporaryDirectory() as directory:
+            image_path = Path(directory) / "source.png"
+            audio_path = Path(directory) / "voice.wav"
+            output_path = Path(directory) / "timeline.mp4"
+            Image.new("RGB", (360, 640), (30, 90, 150)).save(image_path)
+            sample_rate = 22050
+            with wave.open(str(audio_path), "wb") as audio:
+                audio.setnchannels(1)
+                audio.setsampwidth(2)
+                audio.setframerate(sample_rate)
+                audio.writeframes(b"\x00\x00" * sample_rate)
+            project = {
+                "schema_version": 1, "project_id": "render-test", "revision": 1,
+                "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+                "duration_ms": 1000, "language_variants": ["en"],
+                "tracks": [
+                    {"id": "image-track", "kind": "image", "order": 0, "clips": [{
+                        "id": "image-clip", "asset_id": "image-asset",
+                        "source_in_ms": 0, "source_out_ms": 1000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                    {"id": "audio-track", "kind": "audio", "order": 1, "clips": [{
+                        "id": "audio-clip", "asset_id": "audio-asset",
+                        "source_in_ms": 0, "source_out_ms": 1000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                    {"id": "caption-track", "kind": "caption", "order": 2, "language": "en",
+                     "cues": [{"id": "cue-1", "start_ms": 0, "end_ms": 900, "text": "NEXUS timeline"}]},
+                ],
+            }
+            render_studio_timeline(
+                project,
+                {"image-asset": str(image_path), "audio-asset": str(audio_path)},
+                str(output_path),
+            )
+            self.assertTrue(output_path.is_file())
+            self.assertGreater(output_path.stat().st_size, 1024)
+
+
+if __name__ == "__main__":
+    unittest.main()
