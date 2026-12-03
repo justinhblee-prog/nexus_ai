@@ -93,6 +93,17 @@ try {
   if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
   if (await radar.locator('a[href^="javascript:"]').count()) throw new Error("Unsafe source URL was rendered as a clickable link");
 
+  // Exercise the actual filter controls, including a valid zero-result combination.
+  await radar.locator('[data-filter="country"]').selectOption("KR");
+  await radar.locator('[data-filter="category"]').selectOption("finance");
+  await radar.locator(".ngi-filter-empty").waitFor({ state: "visible" });
+  if (!(await radar.locator(".ngi-filter-summary").innerText()).includes("0개 표시")) {
+    throw new Error("Zero-match filter feedback did not report zero visible trends");
+  }
+  await radar.locator("[data-reset]").click();
+  if (await radar.locator(".ngi-filter-empty").isVisible()) throw new Error("Filter reset did not clear the no-match state");
+  if (await radar.locator(".ngi-trend:visible").count() !== 2) throw new Error("Filter reset did not restore all trend cards");
+
   await radar.locator('[data-select="0"]').click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (approvalRequests.length !== 1) throw new Error("Selecting a trend did not create exactly one first-stage approval request");
