@@ -1447,7 +1447,7 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
         # urlparse alone accepts credential-bearing URLs and malformed hosts.
         from hosted_intelligence import normalize_source_url
         normalized_source_url = normalize_source_url(source_url, 2048)
-        if not normalized_source_url or not normalized_source_url.startswith("https://"):
+        if not normalized_source_url or not normalized_source_url.lower().startswith("https://"):
             raise HTTPException(status_code=422, detail="source_url must be a safe HTTPS URL")
         source_url = normalized_source_url
     trend_key = hashlib.sha256("\x1f".join((
