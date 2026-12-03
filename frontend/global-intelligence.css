@@ -66,3 +66,17 @@
 .ngi-filter-reset[hidden],.ngi-filter-empty[hidden]{display:none}
 .ngi-filter-reset:focus-visible{outline:2px solid var(--accent,#5b91ff);outline-offset:3px}
 .ngi-filter-empty{grid-column:1/-1;padding:22px;border:1px dashed var(--line,#263c5d);border-radius:12px;color:var(--muted,#91a0b8);font-size:12px;text-align:center}
+
+
+.ngi-health-state{font-size:10px;border-radius:99px;padding:5px 9px;border:1px solid var(--line,#263c5d);color:var(--muted,#91a0b8)}
+.ngi-health-success{color:var(--green,#39d6a0);border-color:#39d6a066}
+.ngi-health-partial,.ngi-health-failed{color:var(--rose,#fb8295);border-color:#fb829566}
+.ngi-health-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.ngi-health-metrics>div{display:grid;gap:5px;padding:12px;border:1px solid var(--line,#263c5d);border-radius:10px;background:var(--inset,#060a14)}
+.ngi-health-metrics small{font-size:10px;color:var(--muted,#91a0b8)}
+.ngi-health-metrics strong{font-size:20px;font-variant-numeric:tabular-nums}
+.ngi-health-failures{display:grid;gap:7px;padding:12px;border:1px solid #fb829566;border-radius:10px;background:#fb82950b}
+.ngi-health-failures>strong{font-size:11px;color:var(--rose,#fb8295)}
+.ngi-health-failures>span{font-size:10px;color:var(--muted,#91a0b8);overflow-wrap:anywhere}
+.ngi-health-failures b{color:var(--text,#f4f7fb)}
+@media(max-width:420px){.ngi-health-metrics strong{font-size:17px}}
