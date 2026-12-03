@@ -4,6 +4,7 @@ param(
     [int]$MaxJobs = 100,
     [int]$Workers = 2,
     [int]$TimeoutSeconds = 1800,
+    [string[]]$ApproveTask = @(),
     [switch]$Plan
 )
 $ErrorActionPreference = "Stop"
@@ -17,6 +18,7 @@ $argsList = @(
     "--timeout", "$TimeoutSeconds"
 )
 if ($EnableAgent) { $argsList += "--enable-agent" }
+foreach ($taskId in $ApproveTask) { $argsList += @("--approve-task", $taskId) }
 if ($Plan) { $argsList += "--plan" }
 Push-Location $repo
 try {
