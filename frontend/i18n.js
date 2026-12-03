@@ -41,6 +41,11 @@
    root.querySelectorAll('[title],[placeholder],[aria-label]').forEach(element=>{
     attributes.forEach(attribute=>translateAttribute(element,attribute));
    });
+   // Some browsers expose native option labels inconsistently to TreeWalker.
+   if(root.matches('option')&&root.firstChild?.nodeType===Node.TEXT_NODE)translateNode(root.firstChild);
+   root.querySelectorAll('option').forEach(option=>{
+    if(option.firstChild?.nodeType===Node.TEXT_NODE)translateNode(option.firstChild);
+   });
   }
   applying=false;
  }
