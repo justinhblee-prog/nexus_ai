@@ -41,6 +41,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn('accept=".srt,.vtt"', self.ui)
         self.assertIn("nexus-subtitles.srt", self.ui)
         self.assertIn("nexus-subtitles.vtt", self.ui)
+        self.assertIn('id="studio-asr-generate"', self.ui)
+        self.assertIn("http://127.0.0.1:8765/transcribe", self.ui)
         for locale in ('value="ko-KR"', 'value="en-US"', 'value="ja-JP"'):
             self.assertIn(locale, self.ui)
         self.assertIn("ja-JP-NanamiNeural", self.ui)
