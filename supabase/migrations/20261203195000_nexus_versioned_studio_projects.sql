@@ -83,7 +83,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Workspace job not found' USING ERRCODE = 'P0002';
   END IF;
-  IF v_stage NOT IN ('queued','drafting','quality_review','review_pending') THEN
+  IF v_stage NOT IN ('queued','drafting') THEN
     RAISE EXCEPTION 'Studio project is locked after approval or render handoff' USING ERRCODE = '55000';
   END IF;
   SELECT revision INTO v_current FROM public.shorts_job_studio_projects
@@ -100,9 +100,9 @@ BEGIN
   v_document := jsonb_set(p_document, '{revision}', to_jsonb(v_next), true);
   -- Every media clip must reference an asset owned by this workspace.
   FOR v_asset IN
-    SELECT clip->>'asset_id'
-    FROM jsonb_array_elements(COALESCE(v_document->'tracks','[]'::jsonb)) track
-    CROSS JOIN LATERAL jsonb_array_elements(COALESCE(track->'clips','[]'::jsonb)) clip
+    SELECT c.clip_doc->>'asset_id'
+    FROM jsonb_array_elements(COALESCE(v_document->'tracks','[]'::jsonb)) AS t(track_doc)
+    CROSS JOIN LATERAL jsonb_array_elements(COALESCE(t.track_doc->'clips','[]'::jsonb)) AS c(clip_doc)
   LOOP
     IF v_asset IS NULL OR v_asset !~ '^[0-9a-fA-F-]{36}$' OR NOT EXISTS (
       SELECT 1 FROM public.shorts_assets
