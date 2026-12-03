@@ -115,6 +115,27 @@ class DevelopmentGovernanceTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS:", result.stdout)
 
+    def test_governance_guard_accepts_the_explicit_parallel_feature_stack_base(self):
+        env = os.environ.copy()
+        base_sha, head_sha = current_pr_shas()
+        env.update({
+            "PR_DRAFT": "true",
+            "PR_BASE_REF": "feat/nexus-continuous-autopilot-20261204",
+            "PR_HEAD_REF": "feat/nexus-frontend-global-intelligence-20261204",
+            "PR_BASE_SHA": base_sha,
+            "PR_HEAD_SHA": head_sha,
+        })
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT)],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS:", result.stdout)
+
     def test_governance_guard_rejects_an_unapproved_stack_base(self):
         env = os.environ.copy()
         base_sha, head_sha = current_pr_shas()
