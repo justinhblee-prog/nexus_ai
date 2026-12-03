@@ -43,7 +43,7 @@ jobs:
           python scripts/nexus_autopilot.py --plan --state /tmp/nexus-autopilot-state.json
       - name: Run safe validation jobs only
         run: |
-          python scripts/nexus_autopilot.py --max-jobs "${{ inputs.max_jobs }}" --workers "${{ inputs.workers }}" --state /tmp/nexus-autopilot-state.json
+          python scripts/nexus_autopilot.py --max-jobs "${{ inputs.max_jobs || '20' }}" --workers "${{ inputs.workers || '2' }}" --state /tmp/nexus-autopilot-state.json
       - name: Upload execution checkpoint
         if: always()
         uses: actions/upload-artifact@v4
