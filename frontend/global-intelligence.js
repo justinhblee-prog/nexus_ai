@@ -31,6 +31,18 @@
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
     const categories = Array.isArray(data.category_summary) ? data.category_summary : [];
+    const scan = data.scan && typeof data.scan === "object" ? data.scan : {};
+    const sourceSummary = scan.source_summary && typeof scan.source_summary === "object" ? scan.source_summary : {};
+    const sourceEntries = Object.entries(sourceSummary).filter(([, details]) => details && typeof details === "object");
+    const failedSourceEntries = sourceEntries.filter(([, details]) => details.status === "failed");
+    const sourceHealthPanel = sourceEntries.length ? `<section class="ngi-section" aria-label="Public feed health">
+      <div class="ngi-section-head"><div><span class="ngi-kicker">COLLECTOR HEALTH</span><h3>공개 피드 수집 상태</h3></div>
+        <span class="ngi-health-state ngi-health-${esc(scan.status || "unknown")}">${esc(scan.status || "상태 미확인")}</span></div>
+      <div class="ngi-health-metrics"><div><small>성공 소스</small><strong>${number(scan.successful_sources ?? sourceEntries.filter(([, item]) => item.status === "success").length)}</strong></div>
+        <div><small>실패 소스</small><strong>${number(scan.failed_sources ?? failedSourceEntries.length)}</strong></div>
+        <div><small>수집 신호</small><strong>${number(scan.item_count ?? trends.length)}</strong></div></div>
+      ${failedSourceEntries.length ? `<div class="ngi-health-failures" role="status"><strong>확인 필요한 소스</strong>${failedSourceEntries.map(([name, item]) => `<span><b>${esc(name)}</b> · ${esc(item.region || "지역 미확인")} · ${esc(item.error || "수집 실패")}</span>`).join("")}</div>` : '<p class="ngi-disclaimer">이번 수집 기록에 등록된 피드 실패가 없습니다. 이는 소스의 상시 가용성을 보장하지 않습니다.</p>'}
+    </section>` : "";
     const global = data.global_summary || {};
     const visibleTrendCount = trends.length;
     const total = Number(global.observed_signal_count ?? visibleTrendCount);
@@ -76,7 +88,8 @@
           <div class="ngi-market-grid">${countryCards || '<div class="ngi-empty">국가별 커버리지 데이터가 없습니다.</div>'}</div>
           <p class="ngi-disclaimer">${esc(global.coverage_note || "미관측 국가는 트렌드가 없다는 뜻이 아닙니다. 실제 수집 결과가 있는 시장만 관측 국가로 집계합니다.")}</p>
         </section>
-        ${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence"><div class="ngi-section-head"><div><span class="ngi-kicker">CONTENT LANDSCAPE</span><h3>카테고리별 신호 분포</h3></div><span>상위 ${number(Math.min(8, categories.length))}개 카테고리</span></div><div class="ngi-category-grid">${categoryRows}</div></section>` : ""}
+        ${sourceHealthPanel}
+                ${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence"><div class="ngi-section-head"><div><span class="ngi-kicker">CONTENT LANDSCAPE</span><h3>카테고리별 신호 분포</h3></div><span>상위 ${number(Math.min(8, categories.length))}개 카테고리</span></div><div class="ngi-category-grid">${categoryRows}</div></section>` : ""}
         ${overlapCards ? `<section class="ngi-section" aria-label="Cross market topics"><div class="ngi-section-head"><div><span class="ngi-kicker">CROSS-MARKET SIGNALS</span><h3>여러 국가에서 동시에 포착된 주제</h3></div></div><div class="ngi-overlap-grid">${overlapCards}</div></section>` : ""}
         <div class="ngi-section-head ngi-trend-heading"><div><span class="ngi-kicker">SOURCE-BACKED DISCOVERY</span><h3>수집된 트렌드 신호</h3></div><span>${number(total)} signals</span></div>
         <div class="ngi-toolbar"><label>국가 <select data-filter="country"><option value="">전체 국가</option>${[...new Set(trends.map(t=>t.country_code).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><label>카테고리 <select data-filter="category"><option value="">전체 카테고리</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>필터 초기화</button></div>
