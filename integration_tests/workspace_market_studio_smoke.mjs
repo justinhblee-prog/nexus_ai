@@ -118,6 +118,15 @@ try {
   if (!(await radar.locator('[aria-label="Global observation timeline"]').innerText()).includes("실제 관측 이력이 쌓이면")) throw new Error("Empty observation history was not presented honestly");
   if (!(await radar.locator('[aria-label="Country coverage"]').innerText()).includes("독일")) throw new Error("Unobserved market coverage did not render");
 
+  await radar.locator("[data-open-operations]").click();
+  await page.waitForFunction(() => document.querySelector("#view-operations")?.classList.contains("active"));
+  if (await page.locator("#approval-policy-state").count() !== 1 ||
+      await page.locator("#approval-delegation-form").count() !== 1) {
+    throw new Error("Dashboard approval shortcut did not open approval and delegation controls");
+  }
+  await page.locator('[data-view="dashboard"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
+
   await radar.locator('[data-map-country="KR"]').click();
   if (await radar.locator('[data-filter="country"]').inputValue() !== "KR") throw new Error("Selecting a country on the world map did not filter its trend signals");
   if (await radar.locator(".ngi-trend:visible").count() !== 1) throw new Error("Country selection did not isolate the matching trend");
