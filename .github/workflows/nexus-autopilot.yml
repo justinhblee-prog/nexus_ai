@@ -1,0 +1,50 @@
+name: NEXUS bounded autopilot
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_jobs:
+        description: Maximum successful jobs in this run
+        required: true
+        default: "20"
+        type: string
+      workers:
+        description: Parallel validation workers (agent editing is local-only)
+        required: true
+        default: "2"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-autopilot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-queue:
+    if: github.ref == 'refs/heads/feat/nexus-continuous-autopilot-20261204'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate backlog and runner
+        run: |
+          python -m compileall -q scripts/nexus_autopilot.py
+          python scripts/nexus_autopilot.py --plan --state /tmp/nexus-autopilot-state.json
+      - name: Run safe validation jobs only
+        run: |
+          python scripts/nexus_autopilot.py --max-jobs "${{ inputs.max_jobs }}" --workers "${{ inputs.workers }}" --state /tmp/nexus-autopilot-state.json
+      - name: Upload execution checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-autopilot-checkpoint
+          path: /tmp/nexus-autopilot-state.json
+          if-no-files-found: ignore
+          retention-days: 7
