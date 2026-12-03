@@ -12,7 +12,7 @@ This is a local-only transcription path. It does not add WhisperX, PyTorch, mode
 Example:
 
 ```powershell
-py -3.12 -m venv .venv-asr
+py -3.13 -m venv .venv-asr
 .\.venv-asr\Scripts\Activate.ps1
 # Install the matching PyTorch CUDA/CPU wheel using the official PyTorch selector.
 python -m pip install -r requirements-asr.txt
