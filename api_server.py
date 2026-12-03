@@ -1533,20 +1533,34 @@ def hosted_approval_policy_get(workspace_id: str, request: Request):
             "order": "created_at.desc", "limit": "100",
         }) or []
         my_delegations = client.select("workspace_approval_delegations", {
-            "select": "delegation_id",
+            "select": "delegation_id,delegator_user_id",
             "workspace_id": f"eq.{workspace_id}",
             "delegate_user_id": f"eq.{user_id}",
             "revoked_at": "is.null",
             "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
             "limit": "1",
         }) or []
+        delegator_ids = sorted({str(item.get("delegator_user_id") or "") for item in my_delegations if item.get("delegator_user_id")})
+        active_delegator_ids = set()
+        if delegator_ids:
+            active_delegators = client.select("workspace_members", {
+                "select": "user_id,role",
+                "workspace_id": f"eq.{workspace_id}",
+                "user_id": "in.(" + ",".join(delegator_ids) + ")",
+                "role": "in.(owner,admin)",
+                "limit": "100",
+            }) or []
+            active_delegator_ids = {str(item.get("user_id") or "") for item in active_delegators}
+        active_delegation = any(str(item.get("delegator_user_id") or "") in active_delegator_ids for item in my_delegations)
+        policy = ({**defaults, **rows[0]} if rows else defaults)
         return {
-            "policy": ({**defaults, **rows[0]} if rows else defaults),
+            "policy": policy,
             "configured": bool(rows),
             "delegations": delegations,
             "can_manage": role in ("owner", "admin"),
-            "can_review_delegated": bool(my_delegations) and ((rows[0].get("publishing_approval_mode") if rows else defaults["publishing_approval_mode"]) == "delegated"),
-            "can_review_trend_delegated": bool(my_delegations) and ((rows[0].get("trend_approval_mode") if rows else defaults["trend_approval_mode"]) == "delegated"),
+            "can_review_delegated": active_delegation and policy["publishing_approval_mode"] == "delegated",
+            "can_review_trend_delegated": active_delegation and policy["trend_approval_mode"] == "delegated",
+            "can_review_production_delegated": active_delegation and policy["production_approval_mode"] == "delegated",
             "storage": "supabase",
         }
     except SupabaseRestError as exc:
