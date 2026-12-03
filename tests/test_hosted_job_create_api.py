@@ -454,8 +454,8 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
             [{"production_approval_mode": "delegated"}],
         ]
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "_require_workspace_member", return_value="editor"), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"), \
              patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True):
             result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
         self.assertEqual(result["approval_mode"], "delegated")
@@ -471,8 +471,8 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
             [{"production_approval_mode": "delegated"}],
         ]
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
-             patch.object(self.api, "_require_workspace_member", return_value="editor"), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"), \
              patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True):
             result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
         self.assertFalse(result["items"][0]["can_review"])
@@ -483,7 +483,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         client.rpc.return_value = {"approval": {"approval_id": str(approval_id)}, "job": {"stage": "queued"}}
         request = self.request()
         body = self.api.HostedProductionApprovalReviewReq(decision="approve")
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), \\
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="editor"):
             result = self.api.hosted_production_approval_review(WORKSPACE_ID, approval_id, body, request)
         self.assertEqual(result["job"]["stage"], "queued")
