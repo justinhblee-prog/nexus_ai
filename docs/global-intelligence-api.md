@@ -2,7 +2,7 @@
 
 ## Read endpoint
 
-`GET /api/hosted/workspaces/{workspace_id}/intelligence?limit=100`
+`GET /api/hosted/workspaces/{workspace_id}/intelligence?limit=100&region=KR` (the `region` filter is optional; it accepts only configured market codes)
 
 The endpoint requires an authenticated hosted session and verifies workspace membership before reading the shared public trend store. The default response size is 100 signals; callers may request 1–500 signals.
 
