@@ -10,6 +10,12 @@ const intelligence = {
   total: 2,
   regions: [{ country_code: "KR", trend_count: 2 }],
   country_coverage: [{ country_code: "KR", trend_count: 2 }],
+  cross_market_topics: [{
+    topic: "NEXUS Global Radar Signal",
+    market_count: 2,
+    source_count: 3,
+    regions: ["KR", "US"]
+  }],
   trends: [
     {
       topic: "NEXUS Global Radar Signal",
@@ -126,6 +132,14 @@ try {
   if (!context.includes("KR") || !context.includes("Google Trends KR") || !context.includes("81")) {
     throw new Error("Approved trend provenance was not preserved in the Studio brief");
   }
+
+  await page.locator('.nav button[data-view="dashboard"]').click();
+  await radar.locator('[data-cross-topic="NEXUS Global Radar Signal"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
+  if (approvalRequests.length !== 2 || approvalRequests[1].topic !== "NEXUS Global Radar Signal") {
+    throw new Error("Cross-market topic did not use the first-stage approval handoff");
+  }
+  if (jobRequests.length) throw new Error("Cross-market trend selection bypassed approval and created a production job");
 
   await page.locator('.nav button[data-view="dashboard"]').click();
   await page.setViewportSize({ width: 390, height: 844 });
