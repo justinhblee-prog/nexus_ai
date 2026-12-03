@@ -11,6 +11,7 @@
     ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
     : "—";
   const pct = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value)) ? `${Number(value) > 0 ? "+" : ""}${Number(value).toFixed(1)}%` : "—";
+  // External source anchors must not expose credentials or ambiguous URL parsing.
   const safeUrl = (value) => {
     if (typeof value !== "string" || !value || value.trim() !== value || /[\s\\]/.test(value)) return "";
     try {
