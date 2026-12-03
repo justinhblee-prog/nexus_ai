@@ -343,3 +343,146 @@
 :root[data-theme="runwayml"] .studio-workspace-card{background:#101010;border-color:#303030}
 :root[data-theme="apple"] .studio-workspace-card{border-color:#e5e5ea;box-shadow:0 8px 30px #1d1d1f08}
 @media(max-width:620px){.studio-workspace-heading{display:grid}.studio-workspace-heading>.pill{justify-self:start}}
+
+
+/* Dashboard composition correction: the legacy dashboard duplicated the new
+   intelligence surface and pushed the actual market view below several stale
+   panels. Keep legacy DOM hooks mounted for existing data renderers, but present
+   one coherent Global Intelligence command surface. */
+#view-dashboard > .nexus-global-banner,
+#view-dashboard > .market-hero,
+#view-dashboard > .global-analysis-grid,
+#view-dashboard > #metrics,
+#view-dashboard > #dashboard-main,
+#view-dashboard > .two.section,
+#view-dashboard > .three.section {
+  display: none !important;
+}
+#view-dashboard,
+#global-intelligence-root,
+#global-intelligence-root > .ngi-shell,
+#global-intelligence-root .ngi-shell > * {
+  min-width: 0;
+  max-width: 100%;
+}
+#view-dashboard > .view-head {
+  min-width: 0;
+}
+#view-dashboard > .view-head .toolbar {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.ngi-shell {
+  min-width: 0;
+  width: 100%;
+}
+.ngi-shell > * {
+  min-width: 0;
+}
+.ngi-world-map {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+.ngi-map-frame {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.ngi-trend,
+.ngi-market,
+.ngi-section,
+.ngi-pipeline-job,
+.ngi-category,
+.ngi-overlap {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ngi-section[aria-label="Country coverage"] .ngi-market-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+}
+@media (max-width: 980px) {
+  :root[data-layout] .app {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root[data-layout] .main {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    grid-column: 1;
+    padding-inline: clamp(12px, 3vw, 20px);
+  }
+}
+@media (max-width: 760px) {
+  #view-dashboard,
+  #global-intelligence-root,
+  #global-intelligence-root .ngi-shell {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #view-dashboard > .view-head,
+  #view-dashboard > .view-head > div,
+  #view-dashboard > .view-head .toolbar {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #view-dashboard > .view-head .toolbar > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .ngi-shell {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .ngi-shell > * {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+  .ngi-map-frame,
+  .ngi-world-map {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .ngi-grid,
+  .ngi-market-grid,
+  .ngi-overlap-grid,
+  .ngi-category-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ngi-pipeline-flow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ngi-pipeline-arrow {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  #view-dashboard > .view-head .toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ngi-grid,
+  .ngi-market-grid,
+  .ngi-overlap-grid,
+  .ngi-category-grid,
+  .ngi-pipeline-flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ngi-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ngi-health-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ngi-section {
+    padding: 13px;
+  }
+}
