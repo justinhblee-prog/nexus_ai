@@ -49,7 +49,8 @@ def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
             return
     except Exception:
         pass
-    gTTS(text=text, lang="ko").save(out_path)
+    fallback_language = {"en": "en", "ja": "ja"}.get(str(voice).split("-")[0].lower(), "ko")
+    gTTS(text=text, lang=fallback_language).save(out_path)
 
 def get_caption_font(language, size):
     language = str(language or "ko").split("-")[0].lower()
