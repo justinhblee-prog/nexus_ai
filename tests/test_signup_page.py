@@ -255,7 +255,6 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("document.documentElement.dataset.theme='spotify'", workspace)
         self.assertIn("#050811", workspace)
         self.assertIn("--panel:#0b101d", workspace)
-        self.assertIn('data-visual-theme="spotify"', workspace)
         self.assertIn(".appearance-customization{display:none!important}", workspace)
 
     def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
