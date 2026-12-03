@@ -46,7 +46,7 @@ Current trend signals and scan status are persisted independently from append-on
 
 ## Approval and Studio handoff
 
-The workspace shell mounts this module in Discovery and sends a selected signal to the existing `/trend-approvals` request endpoint. A selection never creates a production job directly. Only an approved trend is handed to AI Content Studio, and the existing workspace policy and human review remain authoritative. Final YouTube publication remains private by default.
+The workspace shell mounts this module at the top of the Global Intelligence dashboard and sends a selected signal to the existing `/trend-approvals` request endpoint. A selection never creates a production job directly. Only an approved trend is handed to AI Content Studio, and the existing workspace policy and human review remain authoritative. Final YouTube publication remains private by default.
 
 ## Frontend assets
 
