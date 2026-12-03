@@ -24,6 +24,7 @@
     const trends = Array.isArray(data.trends) ? data.trends : [];
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
+    const categories = Array.isArray(data.category_summary) ? data.category_summary : [];
     const global = data.global_summary || {};
     const visibleTrendCount = trends.length;
     const total = Number(global.observed_signal_count ?? visibleTrendCount);
@@ -53,16 +54,23 @@
       </article>`;
     }).join("");
     const overlapCards = crossMarket.slice(0, 8).map((item) =>
-      `<div class="ngi-overlap"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)} markets · ${number(item.source_count)} sources</span></div>`
+      `<div class="ngi-overlap"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)} markets · ${number(item.source_count)} sources</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small></div>`
     ).join("");
+    const maxCategorySignals = Math.max(1, ...categories.map((item) => Number(item.signal_count) || 0));
+    const categoryRows = categories.slice(0, 8).map((item) => {
+      const count = Number(item.signal_count) || 0;
+      const width = Math.max(0, Math.min(100, count / maxCategorySignals * 100));
+      return `<div class="ngi-category"><div class="ngi-category-top"><strong>${esc(item.category === "Unclassified" ? "미분류" : item.category)}</strong><span>${number(count)} signals · ${number(item.market_count)} markets</span></div><div class="ngi-category-track"><i style="width:${width.toFixed(1)}%"></i></div></div>`;
+    }).join("");
     root.innerHTML = `
       <section class="ngi-shell" aria-label="Global intelligence dashboard">
         <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Trend Radar</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
         <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>ACTIVE SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(global.coverage_pct)}</strong></div></div>
         <section class="ngi-section" aria-label="Country coverage"><div class="ngi-section-head"><div><span class="ngi-kicker">MARKET INTELLIGENCE</span><h3>국가별 수집 현황</h3></div><span>${number(countries)} / ${number(configured)} markets observed</span></div>
           <div class="ngi-market-grid">${countryCards || '<div class="ngi-empty">국가별 커버리지 데이터가 없습니다.</div>'}</div>
-          <p class="ngi-disclaimer">${esc(data.coverage_note || "미관측 국가는 트렌드가 없다는 뜻이 아닙니다. 실제 수집 결과가 있는 시장만 관측 국가로 집계합니다.")}</p>
+          <p class="ngi-disclaimer">${esc(global.coverage_note || "미관측 국가는 트렌드가 없다는 뜻이 아닙니다. 실제 수집 결과가 있는 시장만 관측 국가로 집계합니다.")}</p>
         </section>
+        ${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence"><div class="ngi-section-head"><div><span class="ngi-kicker">CONTENT LANDSCAPE</span><h3>카테고리별 신호 분포</h3></div><span>상위 ${number(Math.min(8, categories.length))}개 카테고리</span></div><div class="ngi-category-grid">${categoryRows}</div></section>` : ""}
         ${overlapCards ? `<section class="ngi-section" aria-label="Cross market topics"><div class="ngi-section-head"><div><span class="ngi-kicker">CROSS-MARKET SIGNALS</span><h3>여러 국가에서 동시에 포착된 주제</h3></div></div><div class="ngi-overlap-grid">${overlapCards}</div></section>` : ""}
         <div class="ngi-section-head ngi-trend-heading"><div><span class="ngi-kicker">SOURCE-BACKED DISCOVERY</span><h3>실시간 트렌드 신호</h3></div><span>${number(total)} signals</span></div>
         <div class="ngi-toolbar"><label>국가 <select data-filter="country"><option value="">전체 국가</option>${[...new Set(trends.map(t=>t.country_code).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><label>카테고리 <select data-filter="category"><option value="">전체 카테고리</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><span>${number(visibleTrendCount)}개 표시 / 전체 ${number(total)}개 · 출처 기반 데이터</span></div>
