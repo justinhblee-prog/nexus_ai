@@ -147,6 +147,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_world_map_is_primary_and_country_selection_calls_region_api(self):
         self.assertIn("ngi-map-intelligence", self.js)
         self.assertIn("GLOBAL RISING SIGNALS", self.js)
+        self.assertIn("data-cross-topic", self.js)
+        self.assertIn("relatedTrend = trends.find", self.js)
+        self.assertIn("if (relatedTrend) el.addEventListener", self.js)
+        self.assertIn("Global Command Center", self.js)
         self.assertIn('url.searchParams.set("region", region)', self.js)
         self.assertIn("onRegionSelect?.(countryFilter.value)", self.js)
         self.assertIn("selectedRegion", self.js)
