@@ -120,12 +120,11 @@ try {
   const radar = page.locator("#global-intelligence-root");
   await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
   if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
+  const themeSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-theme").selectOption("apple");
   await page.waitForFunction(() => document.documentElement.dataset.theme === "apple");
-  await page.locator('[data-view="settings"]').click();
-  await page.waitForFunction(() => document.querySelector("#view-settings")?.classList.contains("active"));
-  await page.locator("#save-settings").click();
-  await page.waitForFunction(() => document.querySelector("#save-settings")?.disabled === false);
+  const savedThemeResponse = await themeSaveResponse;
+  if (!savedThemeResponse.ok()) throw new Error("Header theme preference save returned " + savedThemeResponse.status());
   if (preferencesSaveBody?.theme !== "charcoal" || preferencesSaveBody?.accent !== "#0066cc") throw new Error("Selected Apple theme was not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
   if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
