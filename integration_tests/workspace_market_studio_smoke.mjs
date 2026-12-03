@@ -168,7 +168,7 @@ try {
   }
 
   const viewportChecks = [];
-  for (const [width, height] of [[344, 882], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [1024, 768], [1365, 900], [1920, 1080]]) {
+  for (const [width, height] of [[344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     await page.locator('[data-view="dashboard"]').click();
     const metrics = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, rootWidth: document.querySelector("#global-intelligence-root")?.getBoundingClientRect().width || 0 }));
