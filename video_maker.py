@@ -120,13 +120,29 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                 narration = AudioFileClip(voice_path)
                 narration_ms = round(narration.duration * 1000)
                 narration.close()
+            locale = str((voice_settings or {}).get("caption_language", "ko-KR"))
+            caption_code = "en" if locale.startswith("en") else "ja" if locale.startswith("ja") else "ko"
             caption_track = next(
-                (track for track in project_document.get("tracks", []) if track.get("kind") == "caption"),
+                (
+                    track for track in project_document.get("tracks", [])
+                    if track.get("kind") == "caption" and track.get("language") == caption_code
+                ),
                 None,
             )
+            if caption_track is None and full_script:
+                caption_track = {
+                    "id": f"auto-caption-track-{caption_code}",
+                    "kind": "caption",
+                    "order": len(project_document.get("tracks", [])),
+                    "language": caption_code,
+                    "cues": [],
+                }
+                project_document.setdefault("tracks", []).append(caption_track)
+                project_document["language_variants"] = list(
+                    set(project_document.get("language_variants", []) + [caption_code])
+                )
             if caption_track is not None and not caption_track.get("cues") and full_script:
-                language = str((voice_settings or {}).get("caption_language", "ko-KR"))
-                caption_track["language"] = "en" if language.startswith("en") else "ja" if language.startswith("ja") else "ko"
+                caption_track["language"] = caption_code
                 sentences_for_captions = split_manual_script(full_script)
                 media_end = max(
                     [
@@ -148,7 +164,7 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                         cues.append({"id": f"auto-caption-{index + 1}", "start_ms": cursor, "end_ms": end, "text": sentence})
                     cursor = end
                 caption_track["cues"] = cues
-            render_studio_timeline(project_document, project_assets, mp4_path, voice_audio_path=voice_path)
+            render_studio_timeline(project_document, project_assets, mp4_path, voice_audio_path=voice_path, caption_language=(voice_settings or {}).get('caption_language', 'ko-KR'))
             return mp4_path, title, full_script
         finally:
             if voice_path and os.path.isfile(voice_path):
