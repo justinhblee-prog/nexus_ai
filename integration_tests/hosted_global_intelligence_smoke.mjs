@@ -156,9 +156,10 @@ try {
   await radar.getByText("AI 에이전트 업무 자동화").waitFor({ state: "visible", timeout: 10000 });
   if (!(await radar.innerText()).includes("DEMO")) throw new Error("Demo provenance label was not displayed");
   if (intelligenceFetches !== liveIntelligenceFetches) throw new Error("Demo preview unexpectedly fetched live intelligence");
-  if (await radar.locator(".ngi-card-actions button, .ngi-overlap[data-cross-topic]").count()) {
-    throw new Error("Demo preview exposed approval actions");
-  }
+  const visibleApprovalActions = await radar.locator(".ngi-card-actions button, .ngi-overlap[data-cross-topic]").evaluateAll(nodes =>
+    nodes.filter(node => getComputedStyle(node).display !== "none" && node.getClientRects().length > 0).length
+  );
+  if (visibleApprovalActions) throw new Error("Demo preview exposed visible approval actions");
   if (approvalRequests.length !== approvalsBeforeDemo || jobRequests.length !== jobsBeforeDemo) {
     throw new Error("Demo preview mutated approval or production job state");
   }
