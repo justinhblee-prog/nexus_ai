@@ -112,6 +112,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('"ja":', self.i18n)
         self.assertIn("MutationObserver", self.i18n)
         self.assertIn("record.type==='characterData'", self.i18n)
+        self.assertIn("record.type==='attributes'", self.i18n)
+        self.assertIn("attributeFilter:['title','placeholder','aria-label']", self.i18n)
         self.assertIn("window.NEXUS_I18N={setLocale,getLocale:()=>activeLocale,apply,localeNames}", self.i18n)
         self.assertIn('"로그아웃":"Sign out"', self.i18n)
         self.assertIn('"AI 콘텐츠 스튜디오":"AI Content Studio"', self.i18n)
