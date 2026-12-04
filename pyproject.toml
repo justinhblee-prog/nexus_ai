@@ -22,3 +22,9 @@ extend-exclude = ["output", "artifacts", ".venv", ".venv-*", "venv", "venv-*"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+"app.py" = ["E402"]
+"scripts/*.py" = ["E402"]
+"tests/test_nexus_backup.py" = ["E402"]
+"vercel_entrypoint.py" = ["F401"]
