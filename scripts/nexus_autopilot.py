@@ -553,12 +553,12 @@ def main() -> int:
     parser.add_argument("--max-jobs", type=int, default=100,
                         help="bounded maximum number of successful jobs per invocation")
     parser.add_argument("--workers", type=int, default=2,
-                        help="parallel independent jobs; only one agent edits the worktree at a time")
+                        help="parallel independent validation jobs; local code agents remain explicit opt-in")
     parser.add_argument("--timeout", type=int, default=1800)
     parser.add_argument("--plan", action="store_true", help="show dependency-ready jobs without executing")
     args = parser.parse_args()
-    if args.max_jobs < 1 or not 1 <= args.workers <= 4 or args.timeout < 1:
-        parser.error("max-jobs and timeout must be positive; workers must be between 1 and 4")
+    if args.max_jobs < 1 or not 1 <= args.workers <= 6 or args.timeout < 1:
+        parser.error("max-jobs and timeout must be positive; workers must be between 1 and 6")
     backlog = load_backlog(args.backlog)
     if args.plan:
         state = load_state(args.state)
