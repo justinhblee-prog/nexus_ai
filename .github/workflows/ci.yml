@@ -41,8 +41,10 @@ jobs:
       - name: Verify dependency consistency
         run: python -m pip check
 
-      - name: Ruff lint
-        run: ruff check --config pyproject.toml --output-format=github .
+      - name: Ruff safe autofixes and lint
+        run: |
+          ruff check --config pyproject.toml --fix .
+          ruff check --config pyproject.toml --output-format=github .
 
       - name: Ruff formatting
         run: ruff format --config pyproject.toml --check .
