@@ -986,7 +986,7 @@ def hosted_workspace_preferences_put(workspace_id: str, req: HostedWorkspacePref
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
-    settings = req.model_dump()
+    settings = req.model_dump() if hasattr(req, "model_dump") else vars(req)
     payload = {"workspace_id": workspace_id, "user_id": user_id, **settings, "updated_at": datetime.now(timezone.utc).isoformat()}
     filters = {"workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{user_id}"}
     try:
@@ -1285,7 +1285,7 @@ def hosted_approval_policy_put(workspace_id: str, req: HostedApprovalPolicyReq, 
             raise HTTPException(status_code=403, detail="워크스페이스 소유자 또는 관리자만 승인 정책을 변경할 수 있습니다.")
         if req.allow_auto_publish:
             raise HTTPException(status_code=422, detail="자동 공개 게시 기능은 안전 정책상 현재 활성화할 수 없습니다.")
-        settings = req.model_dump()
+        settings = req.model_dump() if hasattr(req, "model_dump") else vars(req)
         settings["youtube_privacy_status"] = "private"
         payload = {"workspace_id": workspace_id, **settings, "updated_by": user_id, "updated_at": datetime.now(timezone.utc).isoformat()}
         existing = client.select("workspace_approval_policies", {"select": "workspace_id", "workspace_id": f"eq.{workspace_id}", "limit": "1"}) or []
