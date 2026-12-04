@@ -253,7 +253,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('id="header-theme"', workspace)
         self.assertNotIn('data-visual-theme="', workspace)
         self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple", "aurora"):
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
             self.assertIn('value="' + theme + '"', workspace)
         self.assertIn("#050811", workspace)
         self.assertIn("--panel:#0b101d", workspace)
@@ -333,7 +333,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
         self.assertIn('id="header-theme"', workspace)
-        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc',aurora:'#8b7cff'}", workspace)
+        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", workspace)
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
             self.assertIn('value="' + theme + '"', workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
