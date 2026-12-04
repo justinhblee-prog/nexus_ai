@@ -18,6 +18,7 @@ on:
       - integration/nexus-l1-frontend-backend-studio-20261204
   push:
     branches:
+      - feat/nexus-studio-audio-waveform-20261204
       - feat/nexus-qwen-tts-gpu-guard-20261204
       - feat/nexus-studio-gpu-guard-four-theme-20261204
       - feat/nexus-global-command-center-20261203
