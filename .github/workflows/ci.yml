@@ -67,6 +67,7 @@ jobs:
           node --check /tmp/nexus-workspace.js
           node --check frontend/i18n.js
           node --check frontend/global-intelligence.js
+          node tests/test_global_intelligence_locale.js
 
       - name: Set up Go for secret scanning
         uses: actions/setup-go@v5
