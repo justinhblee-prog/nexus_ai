@@ -31,7 +31,7 @@ def translate_with_ollama(*, title: str, description: str, target_locale: str, p
         pass
     if host not in {"localhost", "host.docker.internal", "ollama"} and not is_private_ip and not host.endswith(".local"):
         raise RuntimeError("local_ollama_endpoint_must_be_private")
-    model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5:7b")).strip()
+    model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5-coder:7b")).strip()
     if not model:
         raise RuntimeError("local_ollama_model_not_configured")
     try:
