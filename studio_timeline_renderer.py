@@ -1,9 +1,10 @@
 """Render a validated NEXUS multi-track project using private workspace assets."""
-
 from __future__ import annotations
 
 import glob
+import math
 import os
+from itertools import pairwise
 
 from subtitle_layout import subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
 from video_encoding import write_video_with_fallback
@@ -16,7 +17,6 @@ def _apply_clip_transitions(clip, clip_doc: dict, *, audio: bool = False):
     if not fade_in and not fade_out:
         return clip
     from moviepy import afx, vfx
-
     effects = []
     if audio:
         if fade_in:
@@ -31,11 +31,44 @@ def _apply_clip_transitions(clip, clip_doc: dict, *, audio: bool = False):
     return clip.with_effects(effects)
 
 
+def _apply_clip_keyframes(clip, keyframes: list[dict]):
+    """Apply a bounded linear scale/position animation to a visual clip."""
+    if not keyframes:
+        return clip
+    base_width, base_height = clip.w, clip.h
+
+    def value_at(seconds: float, field: str, default: float):
+        point_ms = max(0.0, seconds * 1000)
+        first = keyframes[0]
+        if point_ms <= first["time_ms"]:
+            return float(first.get(field, default))
+        for left, right in pairwise(keyframes):
+            if point_ms <= right["time_ms"]:
+                span = right["time_ms"] - left["time_ms"]
+                ratio = (point_ms - left["time_ms"]) / span
+                start = float(left.get(field, default))
+                end = float(right.get(field, default))
+                return start + (end - start) * ratio
+        return float(keyframes[-1].get(field, default))
+
+    resized = clip.resized(lambda seconds: value_at(seconds, "scale", 1.0))
+    return resized.with_position(
+        lambda seconds: (
+            int((base_width - base_width * value_at(seconds, "scale", 1.0)) * value_at(seconds, "x", 0.5)),
+            int((base_height - base_height * value_at(seconds, "scale", 1.0)) * value_at(seconds, "y", 0.5)),
+        )
+    )
+
+
 def _font(language: str, size: int):
     from PIL import ImageFont
-
     lang = str(language or "ko").split("-")[0].lower()
-    patterns = ["/usr/share/fonts/**/NotoSansCJK*.ttc", "/usr/share/fonts/**/NotoSansJP*.otf"] if lang == "ja" else ["/usr/share/fonts/**/DejaVuSans.ttf"] if lang == "en" else ["/usr/share/fonts/**/NanumGothic*.ttf", "/usr/share/fonts/**/NotoSansCJK*.ttc"]
+    patterns = (
+        ["/usr/share/fonts/**/NotoSansCJK*.ttc", "/usr/share/fonts/**/NotoSansJP*.otf"]
+        if lang == "ja" else
+        ["/usr/share/fonts/**/DejaVuSans.ttf"] if lang == "en" else
+        ["/usr/share/fonts/**/NanumGothic*.ttf", "/usr/share/fonts/**/NotoSansCJK*.ttc"]
+    )
     for pattern in patterns:
         for path in glob.glob(pattern, recursive=True):
             try:
@@ -50,7 +83,9 @@ def _cover(clip, width: int, height: int):
         clip = clip.resized(height=height)
     else:
         clip = clip.resized(width=width)
-    return clip.cropped(x_center=clip.w / 2, y_center=clip.h / 2, width=width, height=height)
+    return clip.cropped(
+        x_center=clip.w / 2, y_center=clip.h / 2, width=width, height=height
+    )
 
 
 def _caption_overlay(text: str, language: str, width: int, height: int, duration: float, start: float):
@@ -71,19 +106,36 @@ def _caption_overlay(text: str, language: str, width: int, height: int, duration
     line_height = max(font_size + 4, round(font_size * 1.3))
     safe_height = max(1, safe_bottom - safe_top - padding_top - padding_bottom)
     max_lines = max(1, min(5, safe_height // line_height))
-    lines, _truncated = wrap_subtitle_lines(str(text or "").strip(), font, draw, max_width=max(1, width - margin_x * 2), max_lines=max_lines)
+    lines, _truncated = wrap_subtitle_lines(
+        str(text or "").strip(), font, draw,
+        max_width=max(1, width - margin_x * 2), max_lines=max_lines,
+    )
     if not lines:
         return None
-    geometry = subtitle_box_geometry(len(lines), frame_height=height, line_height=line_height, padding_top=padding_top, padding_bottom=padding_bottom, safe_top=safe_top, safe_bottom=safe_bottom)
+    geometry = subtitle_box_geometry(
+        len(lines), frame_height=height, line_height=line_height,
+        padding_top=padding_top, padding_bottom=padding_bottom,
+        safe_top=safe_top, safe_bottom=safe_bottom,
+    )
     box_left, box_right = margin_x, width - margin_x
-    draw.rounded_rectangle((box_left, geometry["top"], box_right, geometry["bottom"]), radius=max(8, round(font_size * 0.42)), fill=(5, 8, 18, 205))
+    draw.rounded_rectangle(
+        (box_left, geometry["top"], box_right, geometry["bottom"]),
+        radius=max(8, round(font_size * 0.42)), fill=(5, 8, 18, 205),
+    )
     y = geometry["top"] + padding_top
     for line in lines:
         bounds = draw.textbbox((0, 0), line, font=font, stroke_width=2)
         text_width = bounds[2] - bounds[0]
         x = max(margin_x + 4, (width - text_width) // 2)
-        validate_text_bounds(draw, line, font, (x, y), (margin_x, safe_top, width - margin_x, safe_bottom), "subtitle_outside_safe_area", stroke_width=2)
-        draw.text((x, y), line, font=font, fill=(255, 255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0, 255))
+        validate_text_bounds(
+            draw, line, font, (x, y),
+            (margin_x, safe_top, width - margin_x, safe_bottom),
+            "subtitle_outside_safe_area", stroke_width=2,
+        )
+        draw.text(
+            (x, y), line, font=font, fill=(255, 255, 255, 255),
+            stroke_width=2, stroke_fill=(0, 0, 0, 255),
+        )
         y += line_height
     return ImageClip(np.asarray(image)).with_duration(duration).with_start(start)
 
@@ -91,14 +143,23 @@ def _caption_overlay(text: str, language: str, width: int, height: int, duration
 def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_path: str, voice_audio_path: str | None = None, caption_language: str | None = None):
     """Render media clips and timed caption cues from the canonical project document."""
     from moviepy import AudioFileClip, ColorClip, CompositeAudioClip, CompositeVideoClip, ImageClip, VideoFileClip
-
     profile = project.get("profile") or {}
     width = int(profile.get("width") or 1080)
     height = int(profile.get("height") or 1920)
     fps = float(profile.get("fps_num") or 30) / float(profile.get("fps_den") or 1)
     tracks = sorted(project.get("tracks") or [], key=lambda item: int(item.get("order", 0)))
     target_audio_language = str(caption_language or "").split("-")[0].lower()
-    media_tracks = [track for track in tracks if track.get("kind") in {"video", "image", "audio"} and track.get("clips") and not (track.get("kind") == "audio" and track.get("language") and target_audio_language and str(track.get("language")).split("-")[0].lower() != target_audio_language)]
+    media_tracks = [
+        track for track in tracks
+        if track.get("kind") in {"video", "image", "audio"}
+        and track.get("clips")
+        and not (
+            track.get("kind") == "audio"
+            and track.get("language")
+            and target_audio_language
+            and str(track.get("language")).split("-")[0].lower() != target_audio_language
+        )
+    ]
     if not media_tracks:
         raise ValueError("studio_timeline_has_no_media_clips")
 
@@ -148,7 +209,9 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                         audio_layers.append(audio.with_start(start))
                     clip = clip.without_audio()
                 clip = _apply_clip_transitions(clip, clip_doc)
-                clip = _cover(clip, width, height).with_start(start)
+                clip = _cover(clip, width, height)
+                clip = _apply_clip_keyframes(clip, clip_doc.get("keyframes") or [])
+                clip = clip.with_start(start)
                 video_layers.append(clip)
 
         # Narration is a separate mix layer: an explicitly declared music/SFX
@@ -176,7 +239,9 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                 if end <= start:
                     continue
                 end_ms = max(end_ms, round(end * 1000))
-                overlay = _caption_overlay(cue.get("text", ""), language, width, height, end - start, start)
+                overlay = _caption_overlay(
+                    cue.get("text", ""), language, width, height, end - start, start
+                )
                 if overlay is not None:
                     caption_layers.append(overlay)
         duration = max(end_ms / 1000, duration)
@@ -184,7 +249,9 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
         # background at the final duration so the tail is not transparent/black.
         background.close()
         background = ColorClip(size=(width, height), color=(5, 8, 18), duration=duration)
-        final = CompositeVideoClip([background, *video_layers, *caption_layers], size=(width, height)).with_duration(duration)
+        final = CompositeVideoClip(
+            [background, *video_layers, *caption_layers], size=(width, height)
+        ).with_duration(duration)
         if audio_layers:
             final = final.with_audio(CompositeAudioClip(audio_layers).with_duration(duration))
         return write_video_with_fallback(final, output_path, fps=fps, logger=None)
