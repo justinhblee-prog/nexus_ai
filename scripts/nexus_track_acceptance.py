@@ -30,7 +30,7 @@ TRACK_TEST_PATTERNS = {
         "test_supabase_rest.py",
     ),
     "trends": ("test_trend_radar.py", "test_topic_queue.py"),
-    "analytics": ("test_*analytics*.py", "test_youtube_oauth.py"),
+    "analytics": ("test_youtube_analytics.py", "test_*analytics*.py", "test_youtube_oauth.py"),
     "oauth": ("test_signup_page.py", "test_youtube_oauth.py"),
     "publishing": (
         "test_platform_delivery_state.py",
