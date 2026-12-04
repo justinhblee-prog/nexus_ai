@@ -47,6 +47,27 @@ class AutopilotContractTests(unittest.TestCase):
         }
         self.assertEqual(set(tasks["l0-nexus-product-completion"]["depends_on"]), required)
 
+    def test_every_engineering_workstream_is_owned_by_an_l1_track(self):
+        tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
+        expected = {
+            "l1-frontend-track": {"frontend-world-map", "product-localization"},
+            "l1-backend-track": {"backend-trend-integration", "global-trend-ingestion", "analytics-localization"},
+            "l1-engine-track": {"studio-editor-completion", "tts-local-acceptance"},
+            "l1-automation-track": {"automation-runner-completion", "daily-throughput"},
+            "l1-platform-track": {"oauth-account-flows", "review-publishing-safety"},
+            "l1-quality-track": {
+                "quality-preflight",
+                "l1-frontend-track",
+                "l1-backend-track",
+                "l1-engine-track",
+                "l1-automation-track",
+                "l1-platform-track",
+            },
+        }
+        for gate, dependencies in expected.items():
+            with self.subTest(track=gate):
+                self.assertTrue(dependencies.issubset(set(tasks[gate]["depends_on"])))
+
     def test_completion_gates_define_explicit_acceptance_criteria(self):
         tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
         required = {
