@@ -22,6 +22,35 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertLessEqual(max(all_market_limits.values()), 3)
         self.assertGreaterEqual(min(all_market_limits.values()), 2)
 
+    def test_region_filtered_reader_returns_market_rows_beyond_global_first_page(self):
+        client = Mock()
+        first_page = [
+            {"region": "KR", "topic": f"Korea Trend {index}", "source_name": "Google News KR", "rank_no": index + 1}
+            for index in range(500)
+        ]
+        second_page = [
+            {"region": "KE", "topic": "Kenya-only trend", "source_name": "Google News KE", "rank_no": 1}
+        ]
+        client.select.side_effect = [
+            first_page,
+            second_page,
+            [{"status": "success", "completed_at": "2026-12-05T10:00:00+00:00", "source_summary": {}}],
+            [],
+        ]
+
+        result = read_shared_trends(client, limit=100, region="ke")
+
+        self.assertEqual([item["topic"] for item in result["items"]], ["Kenya-only trend"])
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 500)
+        self.assertEqual(result["market_summary"]["KE"]["signal_count"], 1)
+        self.assertEqual(result["global_summary"]["observed_signal_count"], 501)
+        self.assertEqual(client.select.call_args_list[1].args[1]["offset"], "500")
+        self.assertEqual(client.select.call_args_list[2].args[0], "public_trend_scans")
+
+    def test_region_filtered_reader_rejects_unknown_market(self):
+        with self.assertRaisesRegex(ValueError, "configured market"):
+            read_shared_trends(Mock(), region="ZZ")
+
     def test_reader_preserves_same_topic_from_distinct_sources_in_one_market(self):
         client = Mock()
         client.select.side_effect = [

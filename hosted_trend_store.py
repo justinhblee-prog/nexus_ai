@@ -70,10 +70,13 @@ def _parse_timestamp(value):
         return None
 
 
-def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
+def read_shared_trends(client, limit: int = 30, period_type: str = "daily", region: str = "") -> dict:
     """Return source-local ranks, measured history and honest per-market aggregates."""
     if period_type not in ("daily", "weekly"):
         raise ValueError("period_type must be daily or weekly")
+    selected_region = str(region or "").strip().upper()
+    if selected_region and selected_region not in (set(REGIONS) | {"GLOBAL"}):
+        raise ValueError("region must be a configured market or GLOBAL")
     safe_limit = max(1, min(100, int(limit)))
     rows = []
     offset = 0
@@ -265,8 +268,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "coverage_status": "partial" if observed_market_count < len(REGIONS) else "configured_markets_observed",
         "coverage_note": f"설정된 {len(REGIONS)}개 시장 중 실제 데이터가 관측된 {observed_market_count}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
     }
+    display_items = all_items if not selected_region else [item for item in all_items if item["region"] == selected_region]
     return {
-        "items": all_items[:safe_limit],
+        "items": display_items[:safe_limit],
         "inventory_truncated": inventory_truncated,
         "scan": scan,
         "market_summary": market_summary,
