@@ -182,7 +182,7 @@ class SignedSessionTests(unittest.TestCase):
                 self._request('/api/queue', method='POST', origin='http://localhost:28502', cookie=cookie),
                 next_response,
             ))
-            with patch.dict(os.environ, {"NEXUS_CORS_ALLOWED_ORIGINS": "https://nexus-preview.example"}):
+            with patch.object(self.api, "ALLOWED_UI_ORIGINS", {"https://nexus-preview.example"}):
                 configured_preview = asyncio.run(self.api.enforce_local_origin_and_session(
                     self._request('/api/queue', method='POST', origin='https://nexus-preview.example', cookie=cookie),
                     next_response,
