@@ -61,3 +61,6 @@ backups/
 
 # Local Graphify knowledge graph and visual report
 graphify-out/
+
+# Resumable local development queue state and agent checkpoints
+.nexus-autopilot/
