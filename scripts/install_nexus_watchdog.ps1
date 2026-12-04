@@ -12,7 +12,7 @@ if ($Remove) {
 }
 if (-not (Test-Path -LiteralPath $script)) { throw "Watchdog script not found: $script" }
 
-$arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $script + '" -Watch'
+$arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $script + '"'
 $action = New-ScheduledTaskAction -Execute "pwsh.exe" -Argument $arguments
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
