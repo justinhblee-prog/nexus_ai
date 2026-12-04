@@ -43,10 +43,10 @@ jobs:
         run: python -m pip check
 
       - name: Ruff lint changed orchestration test
-        run: ruff check --config pyproject.toml --select E,F --output-format=github tests/test_nexus_autopilot.py
+        run: ruff check --config pyproject.toml --select E,F --output-format=github tests/test_nexus_completion_gates.py
 
       - name: Ruff format changed orchestration test
-        run: ruff format --config pyproject.toml --check tests/test_nexus_autopilot.py
+        run: ruff format --config pyproject.toml --check tests/test_nexus_completion_gates.py
 
       - name: Install FFmpeg for renderer integration tests
         run: |
