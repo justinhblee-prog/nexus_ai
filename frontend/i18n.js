@@ -57,5 +57,5 @@
   return activeLocale;
  }
  window.NEXUS_I18N={setLocale,getLocale:()=>activeLocale,apply,localeNames};
- document.addEventListener('DOMContentLoaded',()=>{apply();observer=new MutationObserver(records=>{for(const record of records){if(record.type==='characterData')translateNode(record.target);record.addedNodes.forEach(node=>{if(node.nodeType===Node.TEXT_NODE)translateNode(node);else if(node.nodeType===Node.ELEMENT_NODE)apply(node)})}});observer.observe(document.body,{childList:true,subtree:true,characterData:true})});
+ document.addEventListener('DOMContentLoaded',()=>{apply();observer=new MutationObserver(records=>{for(const record of records){if(record.type==='characterData')translateNode(record.target);if(record.type==='attributes')translateAttribute(record.target,record.attributeName);record.addedNodes.forEach(node=>{if(node.nodeType===Node.TEXT_NODE)translateNode(node);else if(node.nodeType===Node.ELEMENT_NODE)apply(node)})}});observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['title','placeholder','aria-label']})});
 })();

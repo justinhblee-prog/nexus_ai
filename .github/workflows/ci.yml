@@ -10,6 +10,7 @@ on:
       - fix/nexus-pr65-url-hn-global-integration-20261204
       - feat/nexus-global-map-coverage-scope-20261204
       - feat/nexus-locale-aware-formatting-20261204
+      - feat/nexus-i18n-dynamic-attributes-20261204
   workflow_dispatch:
 
 permissions:

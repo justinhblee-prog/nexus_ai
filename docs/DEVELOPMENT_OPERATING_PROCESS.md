@@ -133,7 +133,7 @@ Unless the user explicitly changes these decisions:
 
 ## Explicit stacked pull-request base exception
 
-The default pull-request base is `integration/nexus-full-stack-20261127`. A dependent, isolated follow-up may target an explicitly allowlisted parent feature branch when its change relies on that branch's contract or schema and retargeting would pull the parent's unrelated integration history into the child diff. The current approved exception is `feat/nexus-user-onboarding-web-oauth-20261127` for the provider-capability follow-up track. The governance checker enforces this exact allowlist; arbitrary feature-branch bases remain rejected. Keep each child PR Draft/Open/Unmerged and validate its exact head independently.
+The default pull-request base is `integration/nexus-full-stack-20261127`. A dependent, isolated follow-up may target an explicitly allowlisted parent feature branch when its change relies on that branch's contract or schema and retargeting would pull the parent's unrelated integration history into the child diff. The current approved exceptions are `feat/nexus-user-onboarding-web-oauth-20261127` for provider-capability follow-ups and `feat/nexus-locale-aware-formatting-20261204` for the dependent KO/EN/JA dynamic-attribute localization pass. Each child PR must remain Draft/Open/Unmerged, and the governance checker enforces this exact allowlist; arbitrary feature-branch bases remain rejected. Keep each child PR Draft/Open/Unmerged and validate its exact head independently.
 
 ## 8. Communication and stop conditions
 
