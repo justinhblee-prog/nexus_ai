@@ -65,19 +65,31 @@ class HostedTopicQueueApiTests(unittest.TestCase):
         row = {"topic_id": TOPIC_ID, "topic": "AI workflow"}
         client.select.return_value = [{"role": "owner"}]
         client.insert.return_value = [row]
-        req = self.api.HostedTopicQueueCreateReq(topic="  AI   workflow  ", source="trend_radar", region=" KR ", category=" Technology ", source_name=" Google News ", source_url=" https://example.test/story ")
+        req = self.api.HostedTopicQueueCreateReq(topic="  AI   workflow  ", source="trend_radar", region=" KR ", category=" Technology ", source_name=" Google News ", source_url="HTTPS://EXAMPLE.TEST:443/story#anchor")
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_topic_queue_add(WORKSPACE_ID, req, self.request())
         self.assertEqual(result, {"item": row, "storage": "server"})
         client.insert.assert_called_once_with("shorts_topic_queue", {"workspace_id": WORKSPACE_ID, "user_id": USER_ID, "topic": "AI workflow", "source": "trend_radar", "region": "KR", "category": "Technology", "source_name": "Google News", "source_url": "https://example.test/story"})
 
-    def test_add_rejects_non_https_source_before_database_access(self):
-        req = self.api.HostedTopicQueueCreateReq(topic="AI", source_url="http://example.test/story")
-        with patch.object(self.api, "_hosted_rest_client") as make_client:
-            with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_topic_queue_add(WORKSPACE_ID, req, self.request())
-        self.assertEqual(raised.exception.status_code, 422)
-        make_client.assert_not_called()
+    def test_add_rejects_unsafe_source_urls_before_database_access(self):
+        unsafe_urls = (
+            "http://example.test/story",
+            "https://user:pass@example.test/story",
+            "https://example.test\\\\@attacker.test/story",
+            " https://example.test/story",
+            "https://example.test/story ",
+            "https://example.test:99999/story",
+            "https://example.test:/story",
+            "javascript:alert(1)",
+        )
+        for source_url in unsafe_urls:
+            with self.subTest(source_url=source_url):
+                req = self.api.HostedTopicQueueCreateReq(topic="AI", source_url=source_url)
+                with patch.object(self.api, "_hosted_rest_client") as make_client:
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_topic_queue_add(WORKSPACE_ID, req, self.request())
+                self.assertEqual(raised.exception.status_code, 422)
+                make_client.assert_not_called()
 
     def test_add_maps_duplicate_to_conflict(self):
         client = Mock()
