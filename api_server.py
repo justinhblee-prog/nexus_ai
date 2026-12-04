@@ -122,13 +122,9 @@ def verify_session_cookie(cookie: str | None, now: int | None = None) -> bool:
         return False
 
 # The compose file binds host ports to loopback; CORS is limited to local UI origins.
-LOCAL_UI_ORIGINS = {
-    # Container-internal defaults (8502/8503) and isolated host-published ports.
-    "http://127.0.0.1:8502", "http://localhost:8502",
-    "http://127.0.0.1:8503", "http://localhost:8503",
-    "http://127.0.0.1:28502", "http://localhost:28502",
-    "http://127.0.0.1:28503", "http://localhost:28503",
-}
+# Same-origin requests are accepted by the middleware below. Do not retain
+# obsolete Streamlit/Compose ports as implicit browser origins.
+LOCAL_UI_ORIGINS = set()
 HOSTED_UI_ORIGINS = {
     item.strip().rstrip("/")
     for item in os.getenv("NEXUS_CORS_ALLOWED_ORIGINS", "").split(",")
