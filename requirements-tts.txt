@@ -1,0 +1,5 @@
+# Optional local-only Qwen3-TTS extra. Install a CUDA/CPU PyTorch wheel first.
+# Kept separate from the hosted API and Vercel/serverless requirements.
+qwen-tts==0.1.1
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1

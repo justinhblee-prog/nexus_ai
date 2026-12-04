@@ -57,6 +57,7 @@ from tiktok_inbox_delivery import (
     reconcile_tiktok_inbox_delivery,
 )
 from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVaultError
+from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("nexus.api")
@@ -254,6 +255,22 @@ class WorkspaceMemberRoleUpdateReq(BaseModel):
         extra = "forbid"
 
 
+class HostedStudioTimelineCommandReq(BaseModel):
+    expected_revision: int = Field(ge=1)
+    command: dict
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedStudioProjectSaveReq(BaseModel):
+    expected_revision: int = Field(ge=0)
+    project: dict
+
+    class Config:
+        extra = "forbid"
+
+
 class WorkspaceOwnershipTransferReq(BaseModel):
     new_owner_id: UUID
 
@@ -321,8 +338,9 @@ class HostedApprovalDelegationReq(BaseModel):
 
 
 class HostedWorkspacePreferencesReq(BaseModel):
+    locale: str = Field(default="ko", pattern="^(ko|en|ja)$")
     layout: str = Field(default="intelligence", pattern="^(intelligence|creator|global|operations)$")
-    theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light|aurora)$")
+    theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")
     accent: str = Field(default="#4d8dff", pattern="^#[0-9A-Fa-f]{6}$")
     card: str = Field(default="rounded", pattern="^(flat|rounded|glass)$")
     density: str = Field(default="comfortable", pattern="^(comfortable|compact)$")
@@ -375,7 +393,7 @@ class HostedVoicePreviewReq(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     voice_profile: str = Field(
         default="ko-KR-SunHiNeural",
-        pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural)$",
+        pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural|en-US-JennyNeural|en-US-GuyNeural|ja-JP-NanamiNeural|ja-JP-KeitaNeural)$",
     )
     voice_rate: int = Field(default=12, ge=-20, le=30)
     voice_pitch: int = Field(default=2, ge=-10, le=10)
@@ -954,6 +972,101 @@ def hosted_workspace_channels(workspace_id: str, request: Request):
         _hosted_rest_error(exc)
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
+def hosted_studio_project_get(workspace_id: str, job_id: UUID, request: Request):
+    """Load the versioned editor document through a membership-checked SQL RPC."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        project = client.rpc("load_hosted_studio_project", {
+            "p_workspace_id": workspace_id, "p_job_id": str(job_id),
+        })
+        return {"project": project, "revision": project.get("revision", 0) if isinstance(project, dict) else 0}
+    except SupabaseRestError as exc:
+        if "Workspace job not found" in str(exc):
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        _hosted_rest_error(exc)
+
+
+@app.put("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
+def hosted_studio_project_save(
+    workspace_id: str, job_id: UUID, req: HostedStudioProjectSaveReq, request: Request
+):
+    """Validate and atomically persist a workspace-owned immutable project revision."""
+    _validate_workspace_id(workspace_id)
+    try:
+        project = validate_project_document(req.project)
+    except ProjectValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if len(str(project).encode("utf-8")) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Studio project exceeds the 2 MiB limit")
+    client = _hosted_rest_client(request)
+    try:
+        result = client.rpc("save_hosted_studio_project", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_expected_revision": req.expected_revision,
+            "p_document": project,
+        })
+        if not isinstance(result, dict) or result.get("saved") is not True:
+            raise HTTPException(status_code=503, detail="Studio project save could not be confirmed")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        message = str(exc).lower()
+        if "revision conflict" in message:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
+        if "workspace job not found" in message:
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        if "unavailable workspace asset" in message:
+            raise HTTPException(status_code=403, detail="Studio project references an asset outside this workspace") from exc
+        if "locked after approval or render handoff" in message:
+            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project/commands")
+def hosted_studio_project_command(
+    workspace_id: str, job_id: UUID, req: HostedStudioTimelineCommandReq, request: Request
+):
+    """Apply a deterministic clip edit and persist it as the next immutable revision."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        current = client.rpc("load_hosted_studio_project", {
+            "p_workspace_id": workspace_id, "p_job_id": str(job_id),
+        })
+        if not isinstance(current, dict):
+            raise HTTPException(status_code=409, detail="Initialize the Studio project before editing clips")
+        if current.get("revision") != req.expected_revision:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision")
+        try:
+            updated = apply_timeline_command(current, req.command)
+        except ProjectValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        result = client.rpc("save_hosted_studio_project", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_expected_revision": req.expected_revision,
+            "p_document": updated,
+        })
+        if not isinstance(result, dict) or result.get("saved") is not True:
+            raise HTTPException(status_code=503, detail="Studio timeline edit could not be confirmed")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        message = str(exc).lower()
+        if "revision conflict" in message:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
+        if "workspace job not found" in message:
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        if "locked after approval or render handoff" in message:
+            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/jobs")
 def hosted_workspace_jobs(
     workspace_id: str,
@@ -1157,14 +1270,14 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     defaults = {
-        "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
+        "locale": "ko", "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
         "card": "rounded", "density": "comfortable", "font": "pretendard",
         "chart": "expanded",
     }
     try:
         _require_workspace_member(client, workspace_id, user_id)
         rows = client.select("workspace_preferences", {
-            "select": "layout,theme,accent,card,density,font,chart,updated_at",
+            "select": "locale,layout,theme,accent,card,density,font,chart,updated_at",
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{user_id}",
             "limit": "1",
@@ -2347,7 +2460,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if set(studio_settings) - allowed_settings:
                 raise HTTPException(status_code=422, detail="Unsupported Studio setting")
             voice_profile = studio_settings.get("voice_profile", "ko-KR-SunHiNeural")
-            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
+            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural", "en-US-JennyNeural", "en-US-GuyNeural", "ja-JP-NanamiNeural", "ja-JP-KeitaNeural"}:
                 raise HTTPException(status_code=422, detail="Unsupported voice profile")
             voice_rate = studio_settings.get("voice_rate", 12)
             voice_pitch = studio_settings.get("voice_pitch", 2)
@@ -2359,8 +2472,8 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if caption_style not in {"nexus", "minimal", "high_contrast"}:
                 raise HTTPException(status_code=422, detail="Unsupported caption style")
             caption_language = studio_settings.get("caption_language", "ko-KR")
-            if caption_language != "ko-KR":
-                raise HTTPException(status_code=422, detail="Only Korean captions are currently supported")
+            if caption_language not in {"ko-KR", "en-US", "ja-JP"}:
+                raise HTTPException(status_code=422, detail="Caption language must be Korean, English, or Japanese")
             scene_plan = studio_settings.get("scene_plan", [])
             if not isinstance(scene_plan, list) or len(scene_plan) > 8 or any(
                 not isinstance(scene, str) or len(scene) > 500 for scene in scene_plan

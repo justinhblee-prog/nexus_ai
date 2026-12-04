@@ -103,7 +103,7 @@ jobs:
             --volume "${{ github.workspace }}:/app" \
             --workdir /app \
             nexus-studio-ci \
-            python -m unittest discover -s integration_tests -p "test_*_integration.py" -v
+            sh -c 'python -m unittest discover -s integration_tests -p "test_*_integration.py" -v && python -m unittest discover -s tests -p "test_studio_timeline_renderer.py" -v'
 
   windows-backup-restore:
     name: Windows encrypted backup and isolated restore

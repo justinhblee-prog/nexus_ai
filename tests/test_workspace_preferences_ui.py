@@ -11,6 +11,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         cls.html = (ROOT / "workspace.html").read_text(encoding="utf-8")
         cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
         cls.rest = (ROOT / "supabase_rest.py").read_text(encoding="utf-8")
+        cls.i18n = (ROOT / "frontend/i18n.js").read_text(encoding="utf-8")
 
     def test_header_has_immediate_four_layout_switcher(self):
         self.assertIn('id="header-layout"', self.html)
@@ -43,7 +44,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
-        self.assertIn("const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
+        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
 
     def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):
         self.assertIn('id="studio-source-context"', self.html)
@@ -94,9 +95,31 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn('"private.workspace_preferences"', self.rest)
 
 
+    def test_header_locale_switcher_loads_and_persists_ko_en_ja(self):
+        self.assertIn('id="header-locale"', self.html)
+        for locale in ("ko", "en", "ja"):
+            self.assertIn('value="' + locale + '"', self.html)
+        self.assertIn('<script src="/frontend/i18n.js"></script>', self.html)
+        self.assertIn("locale:'ko'", self.html)
+        self.assertIn("locale:localStorage.getItem('nexus-locale')||defaultSettings.locale", self.html)
+        self.assertIn("window.NEXUS_I18N.setLocale(settings.locale||'ko')", self.html)
+        self.assertIn("$('header-locale').onchange=async()=>", self.html)
+        self.assertIn("await persistWorkspaceSettings()", self.html)
+        self.assertIn('locale: str = Field(default="ko", pattern="^(ko|en|ja)$")', self.api)
+
+    def test_locale_runtime_has_korean_english_japanese_dictionaries_and_dynamic_node_support(self):
+        self.assertIn("const dictionaries=", self.i18n)
+        self.assertIn('"en":', self.i18n)
+        self.assertIn('"ja":', self.i18n)
+        self.assertIn("MutationObserver", self.i18n)
+        self.assertIn("record.type==='characterData'", self.i18n)
+        self.assertIn("window.NEXUS_I18N={setLocale,getLocale:()=>activeLocale,apply,localeNames}", self.i18n)
+        self.assertIn('"로그아웃":"Sign out"', self.i18n)
+        self.assertIn('"AI 콘텐츠 스튜디오":"AI Content Studio"', self.i18n)
+
     def test_header_theme_switcher_persists_four_reference_theme_choices(self):
         self.assertIn('id="header-theme"', self.html)
-        for theme in ("spotify", "pinterest", "runwayml", "apple", "aurora"):
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
             self.assertIn('value="' + theme + '"', self.html)
         self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", self.html)
         self.assertIn("$('header-theme').onchange=async()=>", self.html)
@@ -104,15 +127,15 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn('data-visual-theme="', self.html)
 
     def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
-        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal',aurora:'aurora'}", self.html)
+        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
         self.assertIn("themeNameFromStored", self.html)
         self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertIn('theme:themeNameFromStored(result.settings.theme)', self.html)
-        self.assertIn('pattern="^(black|charcoal|navy|light|aurora)$"', self.api)
+        self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
         self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261203184500_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
 
     def test_brand_themes_preserve_nexus_typography_and_selected_accent(self):
-        self.assertIn("const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc',aurora:'#8b7cff'}", self.html)
+        self.assertIn("const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
         self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#1ed760')", self.html)
         self.assertIn(':root[data-layout] .card{background:var(--panel)', self.html)
@@ -213,7 +236,45 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
         self.assertNotIn('data-visual-theme="', self.html)
         self.assertIn('id="header-theme"', self.html)
-        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc',aurora:'#8b7cff'}", self.html)
+        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
+
+
+    def test_live_workspace_states_and_editor_controls_are_localized_in_english_and_japanese(self):
+        for source in (
+            '"DEMO · 읽기 전용"', '"승인 완료"', '"업로드 대기"', '"비공개 업로드 중"',
+            '"게시 완료"', '"처리 대기"', '"접근 가능한 워크스페이스가 없습니다."',
+            '"국가 필터"', '"트렌드 키워드 검색"', '"장면 순서 타임라인"',
+            '"미리 들을 대사 일부를 입력하거나 비워 두면 현재 대본 앞부분을 사용합니다."',
+            '"시작(ms)"', '"종료(ms)"', '"자막 내용"', '"승인 권한이 없습니다"',
+            '"반려 권한이 없습니다"', '"위임 내역을 불러오는 중입니다."',
+            '"타임라인 편집"', '"영상 미리보기"', '"콘텐츠 렌더 워커"',
+        ):
+            with self.subTest(source=source):
+                self.assertIn(source, self.i18n)
+        self.assertIn('"DEMO · 읽기 전용":"DEMO · read only"', self.i18n)
+        self.assertIn('"DEMO · 읽기 전용":"DEMO · 読み取り専用"', self.i18n)
+        self.assertIn('"장면 순서 타임라인":"Scene order timeline"', self.i18n)
+        self.assertIn('"장면 순서 타임라인":"シーン順序タイムライン"', self.i18n)
+        self.assertIn('"승인 권한이 없습니다":"You do not have approval permission"', self.i18n)
+        self.assertIn('"승인 권한이 없습니다":"承認権限がありません"', self.i18n)
+
+
+    def test_discovery_review_and_timeline_labels_have_english_and_japanese_copy(self):
+        for source in (
+            '"최종 승인 후 게시 · 비공개 기본값"', '"Channel Performance · 최근 28일"',
+            '"트랙 / 클립"', '"타임라인 시작(ms)"', '"소스 시작(ms)"',
+            '"소스 종료(ms)"', '"항상 비공개"', '"차단 · 변경 불가"',
+            '"검토 권한 없음"', '"제작 승인"', '"일일 제작 목표"',
+            '"재편집 변형"', '"실제 프로세스 상태"', '"원본 출처 열기"',
+        ):
+            with self.subTest(source=source):
+                self.assertIn(source, self.i18n)
+        self.assertIn('"트랙 / 클립":"Track / clip"', self.i18n)
+        self.assertIn('"트랙 / 클립":"トラック／クリップ"', self.i18n)
+        self.assertIn('"검토 권한 없음":"No review permission"', self.i18n)
+        self.assertIn('"검토 권한 없음":"レビュー権限がありません"', self.i18n)
+        self.assertIn('"항상 비공개":"Always private"', self.i18n)
+        self.assertIn('"항상 비공개":"常に非公開"', self.i18n)
 
 
 if __name__ == "__main__":

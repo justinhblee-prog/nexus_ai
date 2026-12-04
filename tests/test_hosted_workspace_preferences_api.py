@@ -55,9 +55,9 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             },
         })
 
-    def payload(self):
+    def payload(self, locale="ko"):
         return self.api.HostedWorkspacePreferencesReq(
-            layout="global", theme="charcoal", accent="#9b87f5",
+            locale=locale, layout="global", theme="charcoal", accent="#9b87f5",
             card="glass", density="compact", font="system", chart="compact",
         )
 
@@ -68,9 +68,10 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             result = self.api.hosted_workspace_preferences_get(WORKSPACE_ID, self.request())
         self.assertEqual(result["storage"], "server")
         self.assertFalse(result["configured"])
+        self.assertEqual(result["settings"]["locale"], "ko")
         self.assertEqual(result["settings"]["layout"], "intelligence")
         client.select.assert_called_with("workspace_preferences", {
-            "select": "layout,theme,accent,card,density,font,chart,updated_at",
+            "select": "locale,layout,theme,accent,card,density,font,chart,updated_at",
             "workspace_id": f"eq.{WORKSPACE_ID}",
             "user_id": f"eq.{USER_ID}",
             "limit": "1",
@@ -81,12 +82,13 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         client.select.side_effect = [[{"role": "owner"}], []]
         client.insert.return_value = [{"layout": "global"}]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
-            result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, self.payload(), self.request())
+            result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, self.payload("en"), self.request())
         self.assertTrue(result["saved"])
         self.assertEqual(result["storage"], "server")
         inserted = client.insert.call_args.args[1]
         self.assertEqual(inserted["workspace_id"], WORKSPACE_ID)
         self.assertEqual(inserted["user_id"], USER_ID)
+        self.assertEqual(inserted["locale"], "en")
         self.assertEqual(inserted["layout"], "global")
         self.assertEqual(inserted["accent"], "#9b87f5")
 
@@ -108,6 +110,13 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             self.api.HostedWorkspacePreferencesReq(layout="unknown")
         with self.assertRaises(Exception):
             self.api.HostedWorkspacePreferencesReq(accent="red")
+
+    def test_locale_is_allowlisted_and_defaults_to_korean(self):
+        self.assertEqual(self.api.HostedWorkspacePreferencesReq().locale, "ko")
+        self.assertEqual(self.api.HostedWorkspacePreferencesReq(locale="en").locale, "en")
+        self.assertEqual(self.api.HostedWorkspacePreferencesReq(locale="ja").locale, "ja")
+        with self.assertRaises(Exception):
+            self.api.HostedWorkspacePreferencesReq(locale="fr")
 
     def test_missing_migration_fails_closed_with_actionable_status(self):
         client = Mock()

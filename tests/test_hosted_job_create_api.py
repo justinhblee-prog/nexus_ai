@@ -280,6 +280,36 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(settings["trend_context"]["trend_approval_id"], "55555555-5555-4555-8555-555555555555")
         self.assertEqual(settings["trend_context"]["category"], "Technology")
 
+    def test_english_and_japanese_voice_and_caption_settings_are_accepted(self):
+        for voice, locale in (
+            ("en-US-JennyNeural", "en-US"),
+            ("ja-JP-NanamiNeural", "ja-JP"),
+        ):
+            with self.subTest(locale=locale):
+                body = self.api.HostedJobCreateReq(
+                    channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY,
+                    topic="Multilingual voice test",
+                    studio_settings={"voice_profile": voice, "caption_language": locale},
+                )
+                client = Mock()
+                client.select.return_value = [{"production_approval_mode": "required"}]
+                client.rpc.return_value = {"job_id": "job-multilingual", "studio_settings_saved": True}
+                with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+                     patch.object(self.api, "_require_workspace_member", return_value="owner"):
+                    result = self.api.hosted_create_job(WORKSPACE_ID, body, self.request())
+                self.assertEqual(result["job"]["job_id"], "job-multilingual")
+                saved = client.rpc.call_args.args[1]["p_studio_settings"]
+                self.assertEqual(saved["voice_profile"], voice)
+                self.assertEqual(saved["caption_language"], locale)
+        self.assertEqual(
+            self.api.HostedVoicePreviewReq(text="Hello", voice_profile="en-US-JennyNeural").voice_profile,
+            "en-US-JennyNeural",
+        )
+        self.assertEqual(
+            self.api.HostedVoicePreviewReq(text="こんにちは", voice_profile="ja-JP-NanamiNeural").voice_profile,
+            "ja-JP-NanamiNeural",
+        )
+
     def test_invalid_voice_settings_are_rejected_before_job_creation(self):
         body = self.api.HostedJobCreateReq(
             channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY,

@@ -221,16 +221,18 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('DEMO PREVIEW', (ROOT / "workspace.html").read_text(encoding="utf-8"))
         self.assertIn('DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.', (ROOT / "workspace.html").read_text(encoding="utf-8"))
 
-    def test_aurora_visual_theme_is_selectable_and_persisted(self):
+    def test_only_four_reference_themes_are_selectable_and_persisted(self):
         html = (ROOT / "workspace.html").read_text(encoding="utf-8")
-        self.assertIn('<option value="aurora">Aurora</option>', html)
-        self.assertIn(':root[data-theme="aurora"]', html)
-        self.assertIn("aurora:'aurora'", html)
-        self.assertIn("aurora:'#8b7cff'", html)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn(f'<option value="{theme}">', html)
+            self.assertIn(f':root[data-theme="{theme}"]', html)
+        self.assertNotIn('<option value="aurora">', html)
+        self.assertNotIn('data-theme="aurora"', html)
+        self.assertIn("themeNameFromStored=value=>", html)
+        self.assertNotIn("aurora:'aurora'", html)
 
-
-    def test_aurora_theme_is_allowed_by_hosted_preferences_api(self):
-        self.assertIn('theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light|aurora)$")', self.api)
+    def test_hosted_preferences_api_rejects_unapproved_visual_themes(self):
+        self.assertIn('theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")', self.api)
 
 
 

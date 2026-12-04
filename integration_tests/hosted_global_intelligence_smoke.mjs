@@ -6,6 +6,8 @@ const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
 const approvalRequests = [];
 const jobRequests = [];
 let intelligenceFetches = 0;
+let savedLocale = "ko";
+const preferenceWrites = [];
 const intelligence = {
   as_of: "2026-12-03T00:00:00Z",
   total: 2,
@@ -74,6 +76,16 @@ try {
     if (path === "/api/hosted/auth-config") return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
     if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS QA", member_role: "owner" }] });
+    if (path.endsWith("/preferences") && request.method() === "PUT") {
+      const payload = request.postDataJSON();
+      savedLocale = payload.locale;
+      preferenceWrites.push(payload);
+      return json({ saved: true, settings: payload, storage: "server" });
+    }
+    if (path.endsWith("/preferences")) return json({ configured: true, settings: {
+      locale: savedLocale, layout: "intelligence", theme: "navy", accent: "#1ed760",
+      card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded"
+    }, storage: "server" });
     if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
     if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS QA Channel", is_active: true }] });
     if (path.endsWith("/jobs") && request.method() === "POST") {
@@ -163,8 +175,76 @@ try {
   if (approvalRequests.length !== approvalsBeforeDemo || jobRequests.length !== jobsBeforeDemo) {
     throw new Error("Demo preview mutated approval or production job state");
   }
-  await page.locator("#header-theme").selectOption("aurora");
-  if (await page.locator("#header-theme").inputValue() !== "aurora") throw new Error("Aurora theme could not be selected");
+  for (const theme of ["spotify", "pinterest", "runwayml", "apple"]) {
+    const themeSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+    await page.locator("#header-theme").selectOption(theme);
+    await themeSave;
+    if (await page.locator("#header-theme").inputValue() !== theme) {
+      throw new Error("Approved reference theme could not be selected: " + theme);
+    }
+  }
+
+  // Keep the selected market while switching the workspace language.
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="KR"]')?.getAttribute("aria-pressed") === "true");
+  // Verify Korean/English/Japanese switching and server persistence across a full reload.
+  const englishSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#header-locale").selectOption("en");
+  await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "Settings");
+  await englishSave;
+  await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="KR"] title')?.textContent.includes("South Korea"));
+  if (await page.locator('.ngi-country-shape[data-map-country="KR"]').getAttribute("aria-pressed") !== "true") {
+    throw new Error("Changing to English reset the selected country on the world map");
+  }
+  if (await page.locator(".ngi-map-legend").innerText().then(text => !text.includes("Signals observed"))) {
+    throw new Error("World map status legend was not localized to English");
+  }
+  if (await page.locator("#header-layout").getAttribute("aria-label") !== "Quick layout") {
+    throw new Error("English UI did not translate accessible layout labels");
+  }
+  if (!(await page.locator('label[for="studio-voice-rate"]').textContent()).includes("Voice speed")) {
+    throw new Error("English UI did not translate labels with surrounding whitespace");
+  }
+  const englishRegionOption = await page.locator("#trend-region-filter option").first().textContent();
+  const englishVoiceOption = await page.locator("#studio-voice option").first().textContent();
+  if (!englishRegionOption.includes("All countries") || !englishVoiceOption.toLowerCase().includes("female")) {
+    const localeState = await page.evaluate(() => ({ lang: document.documentElement.lang, locale: window.NEXUS_I18N?.getLocale() }));
+    throw new Error("English UI did not translate native select options: " + JSON.stringify({ englishRegionOption, englishVoiceOption, localeState }));
+  }
+  if (savedLocale !== "en" || !preferenceWrites.some(item => item.locale === "en")) {
+    throw new Error("English UI locale was not persisted to workspace preferences");
+  }
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#header-locale").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#header-locale")?.value === "en" &&
+    document.querySelector("#settings-shortcut")?.textContent === "Settings");
+  const japaneseSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#header-locale").selectOption("ja");
+  await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "設定");
+  await japaneseSave;
+  await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="US"] title')?.textContent.includes("アメリカ合衆国"));
+  if (await page.locator(".ngi-map-legend").innerText().then(text => !text.includes("シグナルあり"))) {
+    throw new Error("World map status legend was not localized to Japanese");
+  }
+  if (await page.locator("#header-layout").getAttribute("aria-label") !== "レイアウト切替") {
+    throw new Error("Japanese UI did not translate accessible layout labels");
+  }
+  if (!(await page.locator('label[for="studio-voice-rate"]').textContent()).includes("音声速度")) {
+    throw new Error("Japanese UI did not translate labels with surrounding whitespace");
+  }
+  const japaneseRegionOption = await page.locator("#trend-region-filter option").first().textContent();
+  const japaneseVoiceOption = await page.locator("#studio-voice option").first().textContent();
+  if (!japaneseRegionOption.includes("すべての国") || !japaneseVoiceOption.includes("女性")) {
+    const localeState = await page.evaluate(() => ({ lang: document.documentElement.lang, locale: window.NEXUS_I18N?.getLocale() }));
+    throw new Error("Japanese UI did not translate native select options: " + JSON.stringify({ japaneseRegionOption, japaneseVoiceOption, localeState }));
+  }
+  if (savedLocale !== "ja" || !preferenceWrites.some(item => item.locale === "ja")) {
+    throw new Error("Japanese UI locale was not persisted to workspace preferences");
+  }
+  const koreanSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#header-locale").selectOption("ko");
+  await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "화면 설정");
+  await koreanSave;
 
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -179,7 +259,7 @@ try {
     approvedTrendStudioHandoff: "passed",
     productionNotStarted: "passed",
     demoPreviewReadOnly: "passed",
-    auroraThemeSelectable: "passed",
+    fourApprovedThemesSelectable: "passed",
     mobileViewport: "passed"
   }, null, 2));
 } finally {
