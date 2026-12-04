@@ -283,7 +283,7 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertNotIn("private host", raised.exception.public_message)
 
     def test_rpc_sanitizes_known_revision_and_workspace_error_codes(self):
-        cases = [("P0002", "Workspace job not found"), ("42501", "Workspace access denied"), ("55000", "locked after rendering"), ("22023", "payload is invalid")]
+        cases = [("P0002", "Workspace job not found"), ("42501", "Workspace access denied by Supabase RLS"), ("55000", "Studio project is locked after rendering starts"), ("22023", "payload is invalid")]
         for code, expected in cases:
             with self.subTest(code=code):
                 response = Mock(status_code=400)
