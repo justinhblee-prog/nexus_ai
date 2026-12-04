@@ -30,21 +30,41 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
     if not isinstance(value, str):
         return ""
     candidate = value.strip()
-    if not candidate or len(candidate) > limit or candidate != value or any(char.isspace() for char in candidate) or chr(92) in candidate:
+    if (not candidate or len(candidate) > limit or candidate != value
+            or any(char.isspace() for char in candidate) or chr(92) in candidate):
         return ""
-    from urllib.parse import urlsplit
+    import ipaddress
+    import re
+    from urllib.parse import urlsplit, urlunsplit
 
     try:
         parsed = urlsplit(candidate)
-        if parsed.scheme.lower() not in {"https", "http"} or not parsed.hostname:
+        scheme = parsed.scheme.lower()
+        hostname = parsed.hostname
+        if scheme not in {"https", "http"} or not hostname:
             return ""
         if parsed.username is not None or parsed.password is not None or parsed.netloc.endswith(":"):
             return ""
-        _ = parsed.port
-    except ValueError:
+        port = parsed.port
+        if ":" in hostname:
+            host = f"[{ipaddress.IPv6Address(hostname).compressed}]"
+        else:
+            try:
+                host = str(ipaddress.IPv4Address(hostname))
+            except ipaddress.AddressValueError:
+                host = hostname.encode("idna").decode("ascii").lower().rstrip(".")
+                labels = host.split(".")
+                if (not host or len(host) > 253 or any(
+                    not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                    for label in labels
+                )):
+                    return ""
+        if port is not None and port != (443 if scheme == "https" else 80):
+            host = f"{host}:{port}"
+        normalized = urlunsplit((scheme, host, parsed.path or "/", parsed.query, ""))
+    except (ValueError, UnicodeError):
         return ""
-    return candidate[:limit]
-
+    return normalized if len(normalized) <= limit else ""
 
 def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     """Normalize a provider row while retaining only safe, displayable fields."""
