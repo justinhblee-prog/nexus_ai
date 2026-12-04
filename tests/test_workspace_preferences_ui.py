@@ -297,6 +297,25 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('"항상 비공개":"Always private"', self.i18n)
         self.assertIn('"항상 비공개":"常に非公開"', self.i18n)
 
+    def test_dates_times_and_numbers_follow_the_selected_workspace_locale(self):
+        self.assertIn("const uiLocaleTag=()=>({ko:'ko-KR',en:'en-US',ja:'ja-JP'}", self.html)
+        self.assertIn("formatUiDateTime=value=>", self.html)
+        self.assertIn("formatUiTime=value=>", self.html)
+        self.assertIn("formatUiNumber=(value,options)=>", self.html)
+        self.assertIn("formatUiNumber(v,{maximumFractionDigits:1})", self.html)
+        self.assertIn("formatUiDateTime(ctx.observed_at)", self.html)
+        self.assertIn("formatUiDateTime(point.observed_at)", self.html)
+        self.assertIn("formatUiDateTime(item.updated_at)", self.html)
+        for formatter in ("toLocaleString('ko-KR'", "toLocaleDateString('ko-KR'", "toLocaleTimeString('ko-KR'"):
+            with self.subTest(formatter=formatter):
+                self.assertNotIn(formatter, self.html)
+
+    def test_locale_change_rerenders_locale_sensitive_workspace_panels(self):
+        self.assertIn("document.addEventListener('nexus:localechange',()=>{", self.html)
+        for renderer in ("render();", "renderTopics();", "renderTrends();", "renderSchedules();"):
+            with self.subTest(renderer=renderer):
+                self.assertIn(renderer, self.html)
+
 
 if __name__ == "__main__":
     unittest.main()
