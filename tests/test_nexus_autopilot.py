@@ -26,6 +26,21 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(tasks["l3-activity-task-validation"]["depends_on"], ["l2-process-integration"])
         self.assertEqual(tasks["integration-regression"]["depends_on"], ["l3-activity-task-validation"])
 
+    def test_l0_final_acceptance_waits_for_all_tracks_and_end_to_end_regression(self):
+        tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
+        required = {
+            "l1-frontend-track",
+            "l1-backend-track",
+            "l1-engine-track",
+            "l1-automation-track",
+            "l1-platform-track",
+            "l1-quality-track",
+            "l2-process-integration",
+            "l3-activity-task-validation",
+            "integration-regression",
+        }
+        self.assertEqual(set(tasks["l0-nexus-product-completion"]["depends_on"]), required)
+
 
     def test_cycle_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "cycle"):
