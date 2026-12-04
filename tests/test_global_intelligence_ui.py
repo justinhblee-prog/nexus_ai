@@ -80,7 +80,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('value.trim() !== value', self.js)
         self.assertIn('url.username || url.password', self.js)
         self.assertIn(r'/[\s\\]/.test(value)', self.js)
-        self.assertIn('["https:", "http:"]', self.js)
+        self.assertIn('url.protocol !== "https:"', self.js)
 
     def test_each_reference_theme_has_a_distinct_dashboard_composition(self):
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
