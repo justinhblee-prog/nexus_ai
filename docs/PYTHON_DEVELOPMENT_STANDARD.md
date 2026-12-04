@@ -42,7 +42,9 @@ dependency consistency check, and test/coverage command. Pytest coverage is
 reported as an artifact; the initial complete pytest run measured 71% across
 the configured modules. Formatting changes
 are applied by a branch-scoped workflow and committed back to this PR branch;
-CI then checks the committed result.
+CI then checks the committed result. FastAPI entrypoint tests also exercise the
+ASGI lifespan context and assert that hosted startup exits before local database
+initialization, reconciliation, or local worker startup.
 
 ## Scope and safety
 
