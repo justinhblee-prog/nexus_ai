@@ -66,6 +66,7 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
         return ""
     return normalized if len(normalized) <= limit else ""
 
+
 def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     """Normalize a provider row while retaining only safe, displayable fields."""
     if not isinstance(row, dict):
