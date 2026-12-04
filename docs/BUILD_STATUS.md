@@ -715,3 +715,10 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - PR #89 exact head `30325ec60410b3f9f237466243086ff9d23e824a` passed all five applicable workflows. Python quality: 1,140 passed, 22 warnings, 263 subtests passed. PR #89 remains Draft/Open/Unmerged.
 - Scheduled workflow runtime is pinned to PR #88 exact tested head `fa71db55391177aa7eb19eadb5f306b2f3a2fe80`; PR #88 independently passed six workflows. Keep the runtime SHA reachable; integrate PR #88 before merging PR #89 or update the pin to the eventual integrated runtime SHA.
 - No live Supabase writes/migrations, worker activation, publishing, Production deployment, credential changes, or paid services occurred. Live post-fix ingestion and an actual scheduled event remain unverified.
+
+
+## Scheduled collector runtime pin correction — 2026-12-05
+
+- Follow-up to NEXUS-GLOBAL-TREND-COMPLETENESS-20261205: the scheduled workflow must check out the exact tested application/runtime commit `30325ec60410b3f9f237466243086ff9d23e824a`, not PR #88's earlier RSS-only dependency commit. The latter does not contain PR #89's 500-row export-cap removal and paginated shared-signal reader.
+- Updated `.github/workflows/nexus-public-trend-collector.yml` and its contract assertion to pin `30325ec60410b3f9f237466243086ff9d23e824a`. The workflow still gates live writes behind the existing schedule/manual-confirmation, opt-in, and secret checks.
+- Status: IMPLEMENTED_UNVERIFIED pending exact-head GitHub Actions. No live collector dispatch, Supabase write, merge, or deployment was performed.
