@@ -279,7 +279,7 @@
       "kind": "agent",
       "priority": 35,
       "depends_on": [
-        "baseline-validation",
+        "quality-preflight",
         "l1-frontend-track",
         "l1-backend-track",
         "l1-engine-track",
@@ -334,6 +334,17 @@
       ],
       "max_attempts": 2,
       "prompt": "This is the top-level L0 completion gate. Do not start until all six L1 tracks, L2 process integration, L3 activity/task/step validation and final integration regression have succeeded. Review the complete NEXUS product against AGENTS.md, user requirements and the work ledger. Verify the product workflow is coherent and usable end-to-end, evidence maps to exact commits, no critical known gaps remain, and all external/live actions remain behind explicit approval gates. Produce the final completion evidence only when the entire product is ready. Do not merge, deploy, publish, activate workers, change live data, or use paid services."
+    },
+    {
+      "id": "quality-preflight",
+      "title": "Parallel quality preflight — test harness, security and evidence",
+      "kind": "agent",
+      "priority": 29,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Start in parallel with the five product engineering tracks. Audit and improve independent quality infrastructure: test discovery, API/UI contract coverage, secret scanning, dependency checks, backup/restore verification, and exact-commit evidence capture. Do not wait for feature completion. Avoid rewriting unrelated legacy code or broad formatting churn. Add focused regression tests and run the checks that are available."
     }
   ]
 }
