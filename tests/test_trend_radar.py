@@ -284,6 +284,31 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(items, [])
         self.assertEqual(error, "invalid_top_stories_payload")
 
+    def test_hacker_news_skips_malformed_item_payload_when_other_items_succeed(self):
+        class Response:
+            def __init__(self, payload):
+                self.payload = payload
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return self.payload
+
+        def fake_get(url, **kwargs):
+            if url == trend_radar.HN_TOP_STORIES_URL:
+                return Response([123, 456])
+            if url.endswith("/item/123.json"):
+                return Response(["malformed", "item"])
+            return Response({"title": "Valid HN story", "url": "https://example.test/story", "score": 17})
+
+        with patch.object(trend_radar.requests, "get", side_effect=fake_get):
+            items, error = trend_radar._fetch_hn()
+
+        self.assertIsNone(error)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0][1], "Valid HN story")
+
     def test_hacker_news_reports_failure_when_every_story_detail_request_fails(self):
         class Response:
             def __init__(self, payload=None, error=None):
