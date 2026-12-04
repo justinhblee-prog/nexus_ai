@@ -21,7 +21,7 @@
   - `NEXUS-UI-RUNTIME-20261204` — VERIFIED; Playwright desktop/mobile, eight desktop screenshots, mobile no-overflow checks, production-image MP4 render, and Windows encrypted backup/isolated restore passed. Screenshot artifact `15840463105`.
   - `NEXUS-PYTHON-QUALITY-20261204` — VERIFIED; 1,155 pytest tests, 263 subtests, 22 warnings, 72% coverage; Ruff, dependency, compile, JS, and secret scan passed.
 - **Blocked owner gates:**
-  - `NEXUS-PREVIEW-APPROVAL-20261204` — BLOCKED; explicit approval required and Vercel Free deployment rate limit currently returns “retry in 24 hours”; no Preview exists for this branch.
+  - `NEXUS-PREVIEW-APPROVAL-20261204` — BLOCKED; explicit approval remains required and Vercel reports “retry in 24 hours” for the later documentation head. A READY automatic Preview exists at [deployment `dpl_B46AJaNgaev2iaVfv9YDDMY4xZdS`](https://neural-network-aydj2z3it-justinhblee-9540.vercel.app), commit `f91fc568ce7e4f97f25298d170d673e499c8502e`; it is a documentation-only descendant of tested application HEAD `59e06c6f96e2aed0420502433d0cb2f594fa1c72`, so application code matches but the deployment is not the exact later documentation head.
   - `NEXUS-GPU-SAMPLING-20261204` — BLOCKED; explicit approval required; no local GPU sampling was run.
   - `NEXUS-LIVE-SUPABASE-ROLLOUT-20261204` — BLOCKED; explicit approval required; no live migration, data, ACL, Auth, or worker change was performed.
   - `NEXUS-PROVIDER-E2E-20261204` — BLOCKED; explicit approval required; no YouTube/TikTok provider upload or publication was performed.
