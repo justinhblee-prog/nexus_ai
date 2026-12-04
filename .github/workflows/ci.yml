@@ -5,6 +5,7 @@ on:
     branches:
       - feat/nexus-studio-gpu-guard-four-theme-20261204
       - fix/nexus-hn-source-health-20261204
+      - fix/nexus-hn-item-payload-resilience-20261204
   push:
     branches:
       - fix/nexus-current-web-origin-tts-20261204
@@ -15,6 +16,7 @@ on:
       - fix/nexus-hn-source-health-20261204
       - fix/nexus-rss-payload-health-20261204
       - fix/nexus-hn-item-payload-resilience-20261204
+      - integration/nexus-l1-frontend-backend-studio-20261204
       # Re-run the same gate for the top-stories response schema guard.
   workflow_dispatch:
 
