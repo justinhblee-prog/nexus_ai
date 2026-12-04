@@ -65,6 +65,8 @@ class AutopilotContractTests(unittest.TestCase):
     def test_only_allowlisted_commands_are_runnable(self):
         self.assertTrue(autopilot.command_is_allowed(["python", "-m", "pytest"]))
         self.assertTrue(autopilot.command_is_allowed(["git", "diff", "--check"]))
+        self.assertTrue(autopilot.command_is_allowed(["python", "scripts/nexus_track_acceptance.py", "--track", "frontend"]))
+        self.assertFalse(autopilot.command_is_allowed(["python", "scripts/nexus_track_acceptance.py", "--track", "unknown"]))
         self.assertFalse(autopilot.command_is_allowed(["python", "-c", "print('unsafe')"]))
         self.assertFalse(autopilot.command_is_allowed(["powershell", "-Command", "Remove-Item"]))
 
