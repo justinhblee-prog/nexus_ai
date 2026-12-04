@@ -44,6 +44,26 @@ class AutopilotContractTests(unittest.TestCase):
             self.assertEqual(loaded["tasks"]["job"]["status"], "pending")
             self.assertIn("interrupted_at", loaded["tasks"]["job"])
 
+    def test_interrupted_running_job_is_requeued_with_audit_history(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.json"
+            autopilot.save_state({
+                "version": 1,
+                "tasks": {"job": {
+                    "status": "running", "attempts": 2,
+                    "history": [{"attempt": 1, "status": "failed", "exit_code": 1}],
+                }},
+            }, path)
+            recovered = autopilot.load_state(path)
+            entry = recovered["tasks"]["job"]
+            self.assertEqual(entry["status"], "pending")
+            self.assertEqual(entry["attempts"], 2)
+            self.assertEqual(len(entry["history"]), 2)
+            self.assertEqual(entry["history"][-1]["kind"], "process-interruption-recovery")
+            self.assertEqual(entry["history"][-1]["attempt"], 2)
+            self.assertIn("interrupted_at", entry)
+
     def test_dependencies_require_success(self):
         task = {"depends_on": ["first"]}
         self.assertFalse(autopilot.dependencies_done(task, {"first": {"status": "failed"}}))
