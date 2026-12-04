@@ -3,6 +3,7 @@ name: NEXUS UI and runtime validation
 on:
   pull_request:
     branches:
+      - "main"
       - "feat/backend-followup-orchestration"
       - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"
