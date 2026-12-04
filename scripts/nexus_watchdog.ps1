@@ -25,36 +25,11 @@ function Write-WatchdogLog([string]$Message) {
     Write-Host $line
 }
 
-function Reset-AgentCycle {
-    if (-not (Test-Path -LiteralPath $stateFile)) { return }
-    $state = Get-Content -LiteralPath $stateFile -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
-    if (-not $state.tasks.ContainsKey($taskId)) { return }
-    $entry = $state.tasks[$taskId]
-    if ($entry.status -eq "running") {
-        throw "Agent cycle is still marked running; refusing to reset a potentially active task."
-    }
-    if ($entry.status -ne "pending") {
-        $previous = $entry.status
-        $entry.status = "pending"
-        $entry.attempts = 0
-        $entry.requeued_at = (Get-Date).ToUniversalTime().ToString("o")
-        if (-not $entry.ContainsKey("history")) { $entry.history = @() }
-        $entry.history += @{
-            status = "pending"
-            kind = "one-minute-watchdog-requeue"
-            previous_status = $previous
-            at = (Get-Date).ToUniversalTime().ToString("o")
-        }
-        $tmp = "$stateFile.tmp"
-        $state | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $tmp -Encoding utf8
-        Move-Item -LiteralPath $tmp -Destination $stateFile -Force
-    }
-}
-
 function Invoke-Cycle {
     $started = Get-Date
     try {
-        Reset-AgentCycle
+        # The Python runner acquires the cross-process queue lock before recovering
+        # stale running entries. Do not mutate state before that lock is held.
         & $runner -EnableAgent -MaxJobs 3 -Workers $Workers -TimeoutSeconds $TimeoutSeconds
         $exit = $LASTEXITCODE
         if ($exit -eq 0) {
