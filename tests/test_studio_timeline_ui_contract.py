@@ -18,6 +18,12 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("api('/api/local/studio/translate'", self.ui)
         self.assertIn("저장 전 결과를 검수해 주세요", self.ui)
 
+    def test_audio_timeline_exposes_optional_local_waveform_preview(self):
+        self.assertIn("data-clip-waveform", self.ui)
+        self.assertIn("http://127.0.0.1:8765/waveform", self.ui)
+        self.assertIn("nexusStudioWaveforms", self.ui)
+        self.assertIn("Audio waveform", self.ui)
+
     def test_timeline_exposes_bounded_visual_keyframe_controls(self):
         self.assertIn("data-clip-zoom-start", self.ui)
         self.assertIn("data-clip-zoom-end", self.ui)
