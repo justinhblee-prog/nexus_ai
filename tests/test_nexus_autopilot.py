@@ -24,6 +24,8 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertTrue(l1.issubset(tasks))
         self.assertIn("quality-preflight", tasks)
         self.assertEqual(tasks["quality-preflight"]["depends_on"], ["baseline-validation"])
+        self.assertEqual(tasks["quality-preflight"]["kind"], "command")
+        self.assertEqual(tasks["quality-preflight"]["command"][:3], ["python", "-m", "unittest"])
         self.assertIn("quality-preflight", tasks["l1-quality-track"]["depends_on"])
         self.assertIn("analytics-localization", tasks["l1-backend-track"]["depends_on"])
         self.assertEqual(set(tasks["l2-process-integration"]["depends_on"]), l1)
