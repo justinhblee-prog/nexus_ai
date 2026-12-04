@@ -8,7 +8,6 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-
 SCHEMA_VERSION = 1
 TRACK_KINDS = frozenset({"video", "image", "audio", "caption"})
 SUPPORTED_LANGUAGES = frozenset({"ko", "en", "ja"})
@@ -16,6 +15,7 @@ MAX_TRACKS = 12
 MAX_MEDIA_CLIPS = 128
 MAX_CAPTION_CUES = 3000
 MAX_PROJECT_DURATION_MS = 600_000
+MAX_CLIP_TRANSITION_MS = 2_000
 MAX_FRAME_WIDTH = 7680
 MAX_FRAME_HEIGHT = 4320
 MAX_FPS = 120
@@ -134,9 +134,16 @@ def validate_project_document(document: Any) -> dict[str, Any]:
             rate = clip.get("rate", 1.0)
             if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0.05 <= rate <= 16:
                 raise ProjectValidationError("clip_rate_out_of_range")
-            timeline_end = timeline_start + round((source_out - source_in) / rate)
+            clip_duration_ms = round((source_out - source_in) / rate)
+            timeline_end = timeline_start + clip_duration_ms
             if duration and timeline_end > duration:
                 raise ProjectValidationError("clip_exceeds_project_duration")
+            transition_in = _integer(clip.get("transition_in_ms", 0), "transition_in_ms")
+            transition_out = _integer(clip.get("transition_out_ms", 0), "transition_out_ms")
+            if transition_in > MAX_CLIP_TRANSITION_MS or transition_out > MAX_CLIP_TRANSITION_MS:
+                raise ProjectValidationError("clip_transition_exceeds_limit")
+            if transition_in > clip_duration_ms or transition_out > clip_duration_ms:
+                raise ProjectValidationError("clip_transition_exceeds_clip_duration")
 
     variants = document.get("language_variants", ["ko"])
     if not isinstance(variants, list) or any(not isinstance(item, str) or item not in SUPPORTED_LANGUAGES for item in variants) or len(set(variants)) != len(variants):
@@ -182,6 +189,15 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
         if source_out <= source_in:
             raise ProjectValidationError("clip_source_out_must_follow_in")
         clip["source_in_ms"], clip["source_out_ms"] = source_in, source_out
+    elif action == "transition":
+        clip["transition_in_ms"] = _integer(
+            command.get("transition_in_ms", clip.get("transition_in_ms", 0)),
+            "transition_in_ms",
+        )
+        clip["transition_out_ms"] = _integer(
+            command.get("transition_out_ms", clip.get("transition_out_ms", 0)),
+            "transition_out_ms",
+        )
     elif action == "delete":
         clips.pop(clip_index)
     elif action == "split":

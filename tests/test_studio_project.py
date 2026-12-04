@@ -58,6 +58,28 @@ class StudioProjectContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ProjectValidationError, "clip_exceeds_project_duration"):
             validate_project_document(project)
 
+    def test_clip_fade_transitions_are_bounded_by_two_seconds_and_clip_duration(self):
+        project = sample_project()
+        project["tracks"][0]["clips"][0]["transition_in_ms"] = 500
+        project["tracks"][0]["clips"][0]["transition_out_ms"] = 1000
+        self.assertEqual(validate_project_document(project)["tracks"][0]["clips"][0]["transition_in_ms"], 500)
+        project["tracks"][0]["clips"][0]["transition_in_ms"] = 2001
+        with self.assertRaisesRegex(ProjectValidationError, "clip_transition_exceeds_limit"):
+            validate_project_document(project)
+        project["tracks"][0]["clips"][0]["source_out_ms"] = 1500
+        project["tracks"][0]["clips"][0]["transition_in_ms"] = 600
+        with self.assertRaisesRegex(ProjectValidationError, "clip_transition_exceeds_clip_duration"):
+            validate_project_document(project)
+
+    def test_transition_command_persists_fade_in_and_fade_out(self):
+        updated = apply_timeline_command(sample_project(), {
+            "type": "transition", "track_id": "video-1", "clip_id": "clip-1",
+            "transition_in_ms": 400, "transition_out_ms": 600,
+        })
+        clip = updated["tracks"][0]["clips"][0]
+        self.assertEqual(clip["transition_in_ms"], 400)
+        self.assertEqual(clip["transition_out_ms"], 600)
+
     def test_move_command_does_not_mutate_input(self):
         original = sample_project()
         updated = apply_timeline_command(original, {

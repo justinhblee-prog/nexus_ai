@@ -1,5 +1,4 @@
 import importlib.util
-import os
 import tempfile
 import unittest
 import wave
@@ -36,11 +35,13 @@ class StudioTimelineRendererTests(unittest.TestCase):
                         "id": "image-clip", "asset_id": "image-asset",
                         "source_in_ms": 0, "source_out_ms": 1000,
                         "timeline_start_ms": 0, "rate": 1.0,
+                        "transition_in_ms": 150, "transition_out_ms": 150,
                     }]},
                     {"id": "audio-track", "kind": "audio", "order": 1, "clips": [{
                         "id": "audio-clip", "asset_id": "audio-asset",
                         "source_in_ms": 0, "source_out_ms": 1000,
                         "timeline_start_ms": 0, "rate": 1.0,
+                        "transition_in_ms": 100, "transition_out_ms": 100,
                     }]},
                     {"id": "caption-track", "kind": "caption", "order": 2, "language": "en",
                      "cues": [{"id": "cue-1", "start_ms": 0, "end_ms": 900, "text": "NEXUS timeline"}]},

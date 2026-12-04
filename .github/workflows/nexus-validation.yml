@@ -16,6 +16,7 @@ on:
       - fix/nexus-backend-zero-source-rank-20261203
   push:
     branches:
+      - feat/nexus-studio-crossfade-transitions-20261204
       - feat/nexus-qwen-tts-gpu-guard-20261204
       - feat/nexus-studio-gpu-guard-four-theme-20261204
       - feat/nexus-global-command-center-20261203
@@ -46,7 +47,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
       - name: Install project dependencies
-        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt && pip install httpx2
       - name: Compile backend modules
         run: python -m compileall -q api_server.py hosted_intelligence.py
       - name: Run unit tests

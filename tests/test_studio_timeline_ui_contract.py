@@ -7,6 +7,12 @@ class StudioTimelineUiContractTests(unittest.TestCase):
     def setUpClass(cls):
         cls.ui = pathlib.Path("workspace.html").read_text(encoding="utf-8")
 
+    def test_timeline_exposes_bounded_clip_fade_controls(self):
+        self.assertIn("data-clip-transition-in", self.ui)
+        self.assertIn("data-clip-transition-out", self.ui)
+        self.assertIn('max="2000"', self.ui)
+        self.assertIn("type:'transition'", self.ui)
+
     def test_versioned_project_and_multi_track_controls_are_present(self):
         for marker in (
             'id="studio-timeline-visual"',
