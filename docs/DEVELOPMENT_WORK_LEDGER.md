@@ -1,3 +1,19 @@
+## NEXUS-GLOBAL-INTELLIGENCE-INTEGRATION-20261204 — exact-head verified
+
+- **Status: APPLICATION + TESTS + UI/RUNTIME VERIFIED; operational acceptance remains owner/provider gated.**
+- Canonical integration candidate: [Draft PR #62](https://github.com/justinhblee-prog/nexus_ai/pull/62), branch `feat/nexus-demo-preview-safe-20261204`, base `integration/nexus-global-intelligence-safe-rebase-20261203`.
+- Exact application/test HEAD: `bc6ccb3ada64f94e6633389fb3e16eaa4613c369`. PR #62 remains **Draft / Open / Unmerged / mergeable**.
+- Frontend: PC-first full-width Natural Earth world map with 178 country/territory boundaries and markers for all 46 configured collection markets. Countries outside the configured scope are distinct from configured-but-unobserved markets. Singapore, Hong Kong and Taiwan remain represented by their market markers where the simplified boundary dataset has no separate polygon.
+- DEMO: browser-memory-only sample data; read-only in Global Intelligence and Discovery. No live intelligence fetch, approval/job creation, topic queue mutation or topic-save submission. The four approved themes remain exactly Spotify, Pinterest, RunwayML and Apple; no Aurora theme was added to this candidate.
+- Backend: Hacker News is attributed to `GLOBAL`, not US. The Global Intelligence API accepts `GLOBAL` as a source scope for Discovery filtering without including it in country-market coverage statistics. Regression coverage ensures global-scope selection works and unknown regions still fail closed.
+- Exact-head NEXUS validation [#47261940561](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47261940561) **SUCCESS**: 992 Python tests, frontend syntax, backend compilation, Compose validation and safe 30-output dry run.
+- Exact-head NEXUS UI/runtime validation [#47261940513](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47261940513) **SUCCESS**: browser interaction checks, desktop/mobile screenshots, production runtime image build, real MP4 render/inspection, Windows encrypted backup and isolated restore.
+- Exact-head PR-triggered NEXUS validation [#47261946496](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47261946496) and UI/runtime [#47261946492](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47261946492) both **SUCCESS**.
+- Scope correction: configured collection markets = **46**, not 45. A regression test now asserts that all 46 configured market codes have corresponding map markers.
+- Live Supabase remains unmodified; no migrations, trend ingestion worker activation, provider upload/publication, credential/OAuth changes, paid upgrade, Production deployment or PR merge. Persistent live trend ingestion and current Preview acceptance remain separate owner-controlled gates.
+
+---
+
 ## NEXUS-FINAL-APP-ACCEPTANCE-20261202 — latest integrated app/test head
 
 - **Status: APPLICATION + ISOLATED CI VERIFIED; operational acceptance remains owner/device/provider gated.**
