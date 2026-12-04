@@ -11,6 +11,22 @@ class AutopilotContractTests(unittest.TestCase):
         data = autopilot.load_backlog()
         self.assertGreaterEqual(len(data["tasks"]), 8)
 
+    def test_l2_and_l3_are_gated_by_all_six_l1_tracks(self):
+        tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
+        l1 = {
+            "l1-frontend-track",
+            "l1-backend-track",
+            "l1-engine-track",
+            "l1-automation-track",
+            "l1-platform-track",
+            "l1-quality-track",
+        }
+        self.assertTrue(l1.issubset(tasks))
+        self.assertEqual(set(tasks["l2-process-integration"]["depends_on"]), l1)
+        self.assertEqual(tasks["l3-activity-task-validation"]["depends_on"], ["l2-process-integration"])
+        self.assertEqual(tasks["integration-regression"]["depends_on"], ["l3-activity-task-validation"])
+
+
     def test_cycle_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "cycle"):
             autopilot._assert_acyclic([
