@@ -91,6 +91,7 @@ print("hosted FastAPI entrypoint import passed")
         import api_server
 
         with patch.object(api_server, "startup_event") as startup:
+
             async def enter_lifespan():
                 async with api_server.app_lifespan(api_server.app):
                     return "entered"
