@@ -78,21 +78,11 @@ class HostedApprovalApiTests(unittest.TestCase):
         self.assertEqual(normalize_source_url("https://[2001:0db8:0:0::1]:443"), "https://[2001:db8::1]/")
 
     def test_trend_request_rejects_unsafe_source_urls_before_database_access(self):
-        unsafe_urls = (
-            "https://user:pass@example.test/story",
-            "https://example.test\\\\@attacker.test/story",
-            "https://example.test/story ",
-            "https://example.test:99999/story",
-            "https://example.test:/story",
-            "javascript:alert(1)",
-            "http://example.test/story",
-        )
+        unsafe_urls = ("https://user:pass@example.test/story", "https://example.test\\\\@attacker.test/story", "https://example.test/story ", "https://example.test:99999/story", "https://example.test:/story", "javascript:alert(1)", "http://example.test/story")
         for source_url in unsafe_urls:
             with self.subTest(source_url=source_url):
                 body = self.api.HostedTrendApprovalReq(topic="AI agents", source_url=source_url)
-                with patch.object(self.api, "_hosted_rest_client") as make_client, patch.object(
-                    self.api, "_require_workspace_member", return_value="editor"
-                ):
+                with patch.object(self.api, "_hosted_rest_client") as make_client, patch.object(self.api, "_require_workspace_member", return_value="editor"):
                     with self.assertRaises(HTTPException) as raised:
                         self.api.hosted_trend_approval_request(WORKSPACE_ID, body, self.request())
                 self.assertEqual(raised.exception.status_code, 422)
