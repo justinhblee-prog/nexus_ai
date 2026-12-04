@@ -62,6 +62,33 @@ jobs:
         working-directory: collector-source
         run: python -c "import hosted_trend_worker; print('collector_import=ok')"
 
+      - name: Dry-run public feed scan without Supabase writes
+        if: github.event_name == 'push'
+        working-directory: collector-source
+        env:
+          NEXUS_TREND_RADAR_DB_PATH: data/studio_data.db
+        run: |
+          python - <<'PY'
+          import json
+          import trend_radar
+
+          items = trend_radar.scan_global_trends("daily")
+          sources = trend_radar.get_source_health()
+          successful = [source for source in sources if source["last_status"] == "success"]
+          failed = [source for source in sources if source["last_status"] == "failed"]
+          summary = {
+              "mode": "dry_run_no_supabase_writes",
+              "items": len(items),
+              "sources_total": len(sources),
+              "sources_successful": len(successful),
+              "sources_failed": len(failed),
+              "markets_observed": sorted({item["region"] for item in items}),
+          }
+          print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
+          if not successful:
+              raise SystemExit("No public trend sources responded successfully")
+          PY
+
       - name: Check server credentials
         id: config
         shell: bash
@@ -69,12 +96,12 @@ jobs:
           if [[ "${NEXUS_TREND_COLLECTOR_ENABLED,,}" != "true" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Trend collection skipped. Explicitly set the repository Actions variable NEXUS_TREND_COLLECTOR_ENABLED=true to opt in."
-          elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
+          elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" && "$GITHUB_EVENT_NAME" != "schedule" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Collection skipped. Live Supabase writes are permitted only for an explicitly confirmed manual workflow_dispatch run."
-          elif [[ "${CONFIRM_LIVE_WRITE,,}" != "true" ]]; then
+            echo "::notice::Collection skipped. Push events are validation-only; live Supabase writes are allowed only for scheduled runs or explicitly confirmed manual runs."
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${CONFIRM_LIVE_WRITE,,}" != "true" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Manual collection skipped. Set confirm_live_write=true to authorize Supabase writes."
+            echo "::notice::Manual collection skipped. Set confirm_live_write=true to authorize this one-off Supabase write."
           elif [[ -z "$NEXUS_SUPABASE_URL" || ( -z "$NEXUS_SUPABASE_SECRET_KEY" && -z "$NEXUS_SUPABASE_SERVICE_ROLE_KEY" ) ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Trend collection skipped. Configure NEXUS_SUPABASE_URL and NEXUS_SUPABASE_SECRET_KEY (or NEXUS_SUPABASE_SERVICE_ROLE_KEY) as repository Actions secrets."
