@@ -29,6 +29,7 @@ ruff format .
 ruff check .
 ruff format --check .
 python -m compileall -q .
+$env:PYTHONPATH = (Get-Location).Path
 pytest -v --cov=api_server --cov=app --cov=hosted_intelligence --cov=supabase_rest --cov-report=term-missing --cov-report=xml
 ```
 
