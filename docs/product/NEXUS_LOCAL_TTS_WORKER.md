@@ -30,7 +30,7 @@ Keep Qwen, PyTorch, Transformers and model weights out of the NEXUS hosted/serve
    ```
 5. Check `http://127.0.0.1:8766/health`. The first synthesis downloads the model and tokenizer into the local Hugging Face cache. Subsequent requests reuse the in-memory model.
 
-The service listens only on `127.0.0.1`; do not expose port 8766 on a LAN or public interface. Browser requests are restricted to configured NEXUS origins. Set `NEXUS_QWEN_TTS_DEVICE=auto|cuda|cpu` to choose the runtime. CPU mode is a compatibility fallback and may be slow.
+The service listens only on `127.0.0.1`; do not expose port 8766 on a LAN or public interface. Browser requests are restricted to configured NEXUS origins. Set `NEXUS_QWEN_TTS_DEVICE=auto|cuda|cpu` to choose the runtime. CPU mode is a compatibility fallback and may be slow. In `auto` mode, CUDA is selected only when at least 4096 MiB of free VRAM is reported; a failed memory query or lower free memory selects CPU before loading the model. Tune this guard with `NEXUS_QWEN_TTS_MIN_FREE_VRAM_MB` (bounded to 512–32768 MiB). Explicit `cuda` intentionally bypasses the free-memory guard and should be used only when you have checked available VRAM; it can still fail with CUDA out-of-memory.
 
 ## Local acceptance benchmark
 
