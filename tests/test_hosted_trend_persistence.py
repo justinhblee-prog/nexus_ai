@@ -101,6 +101,33 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(client.select.call_args_list[0].args[0], "public_trend_signals")
         self.assertEqual(client.select.call_args_list[0].args[1]["period_type"], "eq.weekly")
 
+    def test_reader_paginates_complete_signal_inventory_for_market_aggregates(self):
+        client = Mock()
+        first_page = [
+            {"region": "KR", "topic": f"Korea Trend {index}", "source_name": "Google News KR", "rank_no": index + 1}
+            for index in range(500)
+        ]
+        second_page = [
+            {"region": "US", "topic": f"US Trend {index}", "source_name": "Google News US", "rank_no": index + 1}
+            for index in range(175)
+        ]
+        client.select.side_effect = [
+            first_page,
+            second_page,
+            [{"status": "success", "completed_at": "2026-12-05T10:00:00+00:00", "source_summary": {}}],
+            [],
+        ]
+
+        result = read_shared_trends(client, limit=100)
+
+        self.assertEqual(len(result["items"]), 100)
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 500)
+        self.assertEqual(result["market_summary"]["US"]["signal_count"], 175)
+        self.assertFalse(result["inventory_truncated"])
+        self.assertEqual(client.select.call_args_list[0].args[1]["offset"], "0")
+        self.assertEqual(client.select.call_args_list[1].args[1]["offset"], "500")
+        self.assertEqual(client.select.call_args_list[2].args[0], "public_trend_scans")
+
     def test_market_aggregates_count_all_signals_even_when_items_are_paginated(self):
         client = Mock()
         rows = [{"region": "KR", "topic": f"Trend {index}", "source_name": "Google Trends KR", "rank_no": index + 1} for index in range(101)]
