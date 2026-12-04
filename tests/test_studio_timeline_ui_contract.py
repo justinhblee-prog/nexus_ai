@@ -92,6 +92,14 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("syncStudioDubEngine()", self.ui)
         self.assertIn("studio-dub-qwen-voice-wrap[hidden]{display:none!important}", self.ui)
 
+    def test_local_translation_is_manual_review_gated_before_dubbing(self):
+        self.assertIn('id="studio-dub-translate"', self.ui)
+        self.assertIn("http://127.0.0.1:8766/translate", self.ui)
+        self.assertIn("source_language:'ko',target_language:target", self.ui)
+        self.assertIn("초벌 번역 완료", self.ui)
+        self.assertIn("검수한 뒤 음성을 생성", self.ui)
+
+
     def test_local_qwen_tts_controls_have_english_and_japanese_labels(self):
         locale_file = pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8")
         self.assertIn('"음성 생성 엔진":"Speech engine"', locale_file)

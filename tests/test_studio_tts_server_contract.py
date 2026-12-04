@@ -5,6 +5,7 @@ from fastapi import HTTPException
 
 import studio_tts_server as server
 from studio_tts import StudioTTSError
+from studio_translation import StudioTranslationError
 
 
 class StudioTTSServerContractTests(unittest.TestCase):
@@ -49,6 +50,34 @@ class StudioTTSServerContractTests(unittest.TestCase):
         self.assertEqual(response.body, payload["audio"])
         self.assertEqual(response.headers["X-Audio-Sample-Rate"], "24000")
         self.assertEqual(response.headers["X-TTS-Speaker"], "Sohee")
+
+    def test_translation_endpoint_returns_reviewable_local_translation(self):
+        request = server.TranslateRequest(
+            text="안녕하세요. 오늘의 주제를 소개합니다.",
+            source_language="ko",
+            target_language="en",
+        )
+        with patch.object(server, "translate_script_local", return_value="Hello. Here is today's topic.") as translate:
+            response = server.translate(request)
+        self.assertEqual(response["translation"], "Hello. Here is today's topic.")
+        self.assertEqual(response["target_language"], "en")
+        translate.assert_called_once()
+
+    def test_translation_endpoint_maps_local_ollama_failure_to_service_unavailable(self):
+        request = server.TranslateRequest(text="안녕하세요", source_language="ko", target_language="ja")
+        with patch.object(server, "translate_script_local", side_effect=StudioTranslationError("local_translation_request_failed:URLError")):
+            with self.assertRaises(HTTPException) as raised:
+                server.translate(request)
+        self.assertEqual(raised.exception.status_code, 503)
+
+    def test_http_translation_rejects_invalid_language_before_ollama(self):
+        from fastapi.testclient import TestClient
+        with TestClient(server.app, base_url="http://127.0.0.1") as client:
+            response = client.post("/translate", json={
+                "text": "hello", "source_language": "en", "target_language": "fr"
+            })
+        self.assertEqual(response.status_code, 422)
+
 
     def test_unsupported_speaker_is_returned_as_client_error(self):
         request = server.SynthesizeRequest(text="NEXUS TTS test", language="ko", speaker="Ryan")

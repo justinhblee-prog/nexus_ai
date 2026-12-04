@@ -15,6 +15,7 @@ from studio_tts import (
     qwen_model_loaded,
     synthesize_qwen3_tts,
 )
+from studio_translation import StudioTranslationError, translate_script_local
 
 DEFAULT_ORIGINS = {
     "http://127.0.0.1:8502",
@@ -43,6 +44,12 @@ class SynthesizeRequest(BaseModel):
     speaker: str | None = Field(default=None, max_length=32)
 
 
+class TranslateRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
+    source_language: str = Field(pattern="^(ko|en|ja)$")
+    target_language: str = Field(pattern="^(ko|en|ja)$")
+
+
 @app.middleware("http")
 async def loopback_origin_guard(request, call_next):
     host = (request.url.hostname or "").lower()
@@ -66,6 +73,25 @@ def health():
         "model": os.getenv("NEXUS_QWEN_TTS_MODEL", DEFAULT_MODEL_ID),
         "model_loaded": qwen_model_loaded(),
         "languages": list(SUPPORTED_LANGUAGES),
+    }
+
+
+@app.post("/translate")
+def translate(req: TranslateRequest):
+    try:
+        translation = translate_script_local(
+            req.text,
+            source_language=req.source_language,
+            target_language=req.target_language,
+        )
+    except StudioTranslationError as exc:
+        message = str(exc)
+        status = 422 if message.startswith(("unsupported_", "translation_text_", "invalid_")) else 503
+        raise HTTPException(status_code=status, detail=message) from exc
+    return {
+        "translation": translation,
+        "source_language": req.source_language,
+        "target_language": req.target_language,
     }
 
 
