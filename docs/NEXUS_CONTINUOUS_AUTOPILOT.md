@@ -6,7 +6,7 @@ Run the remaining NEXUS engineering backlog as a resumable dependency graph rath
 
 ## Completion hierarchy
 
-The product is managed as one top-level **L0 NEXUS STUDIO PRO process**. Its six independent **L1 tracks** are frontend, backend, AI production engine, automation/throughput, platform/account integration, and quality/security/verification. Each L1 track must reach its own implementation and verification gate before **L2** end-to-end business-process integration begins. **L3** then verifies every activity, task, and execution step, followed by full integration regression. The final **L0 acceptance gate** is unlocked only after all six L1 tracks, L2, L3, and integration regression succeed. Individual fixes or PRs never count as product completion.
+The product is managed as one top-level **L0 NEXUS STUDIO PRO process**. Its six independent **L1 tracks** are frontend, backend, AI production engine, automation/throughput, platform/account integration, and quality/security/verification. The quality track starts its independent preflight in parallel with the five engineering tracks; its final L1 gate then verifies all five track outputs. Each L1 track must reach its own implementation and verification gate before **L2** end-to-end business-process integration begins. **L3** then verifies every activity, task, and execution step, followed by full integration regression. The final **L0 acceptance gate** is unlocked only after all six L1 tracks, L2, L3, and integration regression succeed. Individual fixes or PRs never count as product completion.
 
 ## Local Windows start
 
