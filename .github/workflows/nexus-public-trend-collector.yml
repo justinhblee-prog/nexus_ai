@@ -48,7 +48,7 @@ jobs:
       - name: Check out trend collector runtime
         uses: actions/checkout@v4
         with:
-          ref: 2126e487bb91ea2d7bd1f92b21ad68a54d3658bf
+          ref: fa71db55391177aa7eb19eadb5f306b2f3a2fe80
           path: collector-source
 
       - name: Set up Python
