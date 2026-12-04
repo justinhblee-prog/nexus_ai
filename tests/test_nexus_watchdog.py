@@ -1,0 +1,21 @@
+import unittest
+from pathlib import Path
+
+
+class NexusWatchdogContractTests(unittest.TestCase):
+    def test_watchdog_uses_one_minute_floor_and_local_agent(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "scripts" / "nexus_watchdog.ps1").read_text(encoding="utf-8")
+        self.assertIn("$IntervalSeconds = 60", source)
+        self.assertIn("IntervalSeconds -lt 60", source)
+        self.assertIn("-EnableAgent -MaxJobs 1", source)
+        self.assertIn("Start-Sleep -Seconds $sleep", source)
+        self.assertIn("watchdog-continuous-engineering", source)
+
+    def test_installer_registers_logon_task_without_elevation(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "scripts" / "install_nexus_watchdog.ps1").read_text(encoding="utf-8")
+        self.assertIn("New-ScheduledTaskTrigger -AtLogOn", source)
+        self.assertIn("RunLevel Limited", source)
+        self.assertIn("NEXUS One-Minute Engineering Watchdog", source)
+

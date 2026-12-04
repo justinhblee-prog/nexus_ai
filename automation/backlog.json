@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "NEXUS L0-L3 completion DAG. Six L1 tracks run as bounded, parallel, local-only acceptance commands. Live migrations, GPU sampling, provider E2E and deployment remain explicit approval gates.",
+  "description": "NEXUS L0-L3 completion DAG. Six L1 tracks run as bounded, parallel, local-only acceptance commands. Live migrations, GPU sampling, provider E2E and deployment remain explicit approval gates. A one-minute local Windows watchdog requeues one bounded local coding-agent cycle while preserving approval gates.",
   "tasks": [
     {
       "id": "baseline-validation",
@@ -523,6 +523,17 @@
       "acceptance": [
         "Acceptance suite passes for quality-preflight"
       ]
+    },
+    {
+      "id": "watchdog-continuous-engineering",
+      "title": "One bounded autonomous implementation step per watchdog cycle",
+      "kind": "agent",
+      "priority": 2,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 1,
+      "prompt": "Perform exactly ONE small, concrete implementation step for NEXUS. First read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md. Inspect the actual current code and tests. Choose the highest-priority unfinished, safe, code-addressable item in the six L1 tracks, then L2/L3/L0; do not repeat VERIFIED work or status-only documentation. If no actionable code task remains, do not invent work: run a predefined passing check and report that only owner/device/provider/release gates remain. Make one cohesive code change with regression coverage where feasible. Update the work ledger with the task ID, changed paths, and evidence. Never access secrets, protected directories, live Supabase, external providers, paid services, Production, deployments, publishing, or account credentials. Do not weaken tests or guardrails. Use only list_files/read_file/write_file/run_check. Run a passing predefined check after the final file edit. If blocked, record the precise blocker and stop."
     }
   ]
 }
