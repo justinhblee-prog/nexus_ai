@@ -67,7 +67,7 @@ async def waveform(file: UploadFile = File(...)):
             source.write_bytes(content)
             result = subprocess.run(
                 [
-                    ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+                    ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-threads", "2", "-filter_complex_threads", "2",
                     "-t", str(MAX_WAVEFORM_DURATION_SECONDS), "-i", str(source),
                     "-filter_complex",
                     f"showwavespic=s={WAVEFORM_WIDTH}x{WAVEFORM_HEIGHT}:colors=0x5D9CFF",
