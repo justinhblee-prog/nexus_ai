@@ -13,6 +13,11 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn('max="2000"', self.ui)
         self.assertIn("type:'transition'", self.ui)
 
+    def test_studio_script_translation_uses_local_ollama_and_requires_review(self):
+        self.assertIn("studio-script-translate-locale", self.ui)
+        self.assertIn("api('/api/local/studio/translate'", self.ui)
+        self.assertIn("저장 전 결과를 검수해 주세요", self.ui)
+
     def test_timeline_exposes_bounded_visual_keyframe_controls(self):
         self.assertIn("data-clip-zoom-start", self.ui)
         self.assertIn("data-clip-zoom-end", self.ui)
