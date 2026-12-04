@@ -17,6 +17,7 @@ on:
       - feat/nexus-global-intelligence-e2e-20261203
       - integration/nexus-global-intelligence-safe-rebase-20261203
       - fix/public-trend-collector-runtime-source-20261205
+      - feat/nexus-scheduled-trend-automation-20261205
 
 permissions:
   contents: read
