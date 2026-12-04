@@ -1,3 +1,13 @@
+## New authoritative update — 2026-12-05 — watchdog and session continuity
+
+- Repository-first continuity entry: [docs/NEXUS_SESSION_CONTINUITY.md](NEXUS_SESSION_CONTINUITY.md). New conversations must read it and refresh live GitHub state before continuing; it is not a claim that ChatGPT itself runs in the background.
+- Watchdog PR [#87](https://github.com/justinhblee-prog/nexus_ai/pull/87), branch `feat/nexus-one-minute-watchdog-20261205` → `integration/nexus-main-product-stack-20261205`, remains Draft/Open/Unmerged. Implementation commit `161412afa5061eaa38a9bd93a0c665a2f98e7a5f`.
+- The local Windows watchdog is configured for 60-second cycles, one bounded loopback Ollama implementation step, and up to two independent ready validation jobs per cycle. Shared-tree code changes remain serialized; separate isolated worktrees are still required for true concurrent code editing across L1 tracks.
+- Exact-head Python quality workflow [47393318928](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47393318928) was last observed in progress on the implementation commit. Windows Task Scheduler/Ollama runtime remains unverified until installed and observed on the user's active Windows session.
+- No merge, main write, deployment, live DB mutation, provider upload/publication, account change, paid service, or owner-gate approval was performed.
+
+---
+
 ## Authoritative status — 2026-12-04 — NEXUS L0-L3 exact-head acceptance
 
 - Canonical repository: `justinhblee-prog/nexus_ai`. Current candidate: PR [#81](https://github.com/justinhblee-prog/nexus_ai/pull/81), branch `integration/nexus-l0-l3-finalization-20261204`, exact application/test HEAD `59e06c6f96e2aed0420502433d0cb2f594fa1c72`, base `feat/nexus-studio-audio-waveform-20261204` at `1a8608cba8a91e7e3c6f385e137b37645fe91c96`.

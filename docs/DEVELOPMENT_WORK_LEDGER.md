@@ -1,3 +1,16 @@
+# Watchdog and cross-conversation continuity — 2026-12-05
+
+- Work IDs: `NEXUS-WATCHDOG-20261205`, `NEXUS-SESSION-CONTINUITY-20261205`.
+- Status: **IMPLEMENTED_UNVERIFIED**. Draft PR [#87](https://github.com/justinhblee-prog/nexus_ai/pull/87), branch `feat/nexus-one-minute-watchdog-20261205` → `integration/nexus-main-product-stack-20261205`. Implementation commit: `161412afa5061eaa38a9bd93a0c665a2f98e7a5f` (the branch may receive subsequent documentation-only evidence updates).
+- Scope: 60-second local Windows watchdog; bounded loopback Ollama agent cycle; up to two independent ready validation tasks per tick; repository-first new-chat resume protocol; backlog agent instructed to read the continuity entry; CI trigger added for the PR's integration base.
+- Changed paths: `scripts/nexus_watchdog.ps1`, `scripts/install_nexus_watchdog.ps1`, `automation/backlog.json`, `docs/NEXUS_ONE_MINUTE_WATCHDOG.md`, `docs/NEXUS_SESSION_CONTINUITY.md`, `tests/test_nexus_watchdog.py`, `.github/workflows/ci.yml`.
+- Verification: exact-head Python quality workflow [47393318928](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47393318928) was observed **IN_PROGRESS** on implementation commit `161412afa5061eaa38a9bd93a0c665a2f98e7a5f`; do not treat as passed. Windows Task Scheduler/Ollama execution is not yet observed.
+- Parallelism boundary: the shared working tree serializes code-writing agent changes to prevent write collisions; the runner can execute up to two independent validation commands concurrently after the code step. True concurrent code editing across isolated per-track worktrees is a separate unfinished engineering task and must not be claimed as already active.
+- Safety: no main write, merge, deployment, live Supabase mutation, provider action, account/credential change, paid service, or owner-gate approval.
+- Next safe actions: finish exact-head CI, inspect failure logs if needed, add isolated per-track worktree support before claiming parallel code agents, and verify the local watchdog only when it is installed and observed on the user's Windows session.
+
+---
+
 # Live Supabase read-only reconciliation — 2026-12-04
 
 - Project: `ai_studio` / `lmdhgqfqvfyymfrovaty`, region `ap-northeast-2`, status `ACTIVE_HEALTHY`.
