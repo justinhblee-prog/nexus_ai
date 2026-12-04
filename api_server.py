@@ -419,6 +419,15 @@ class HostedProductionAutoBatchReq(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class LocalStudioScriptTranslateReq(BaseModel):
+    title: str = Field(default="", max_length=200)
+    script: str = Field(min_length=1, max_length=12000)
+    target_locale: str = Field(pattern="^(ko-KR|en-US|ja-JP)$")
+
+    class Config:
+        extra = "forbid"
+
+
 def _hosted_rest_client(request: Request) -> SupabaseRestClient:
     token = getattr(request.state, "hosted_access_token", None)
     user = getattr(request.state, "hosted_user", None)
@@ -2235,6 +2244,26 @@ def hosted_generate_production_batch(workspace_id: str, req: HostedProductionAut
         raise HTTPException(status_code=503, detail="Local Ollama generation is unavailable or the generated batch failed quality validation") from exc
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
+
+
+@app.post("/api/local/studio/translate")
+def local_studio_script_translate(req: LocalStudioScriptTranslateReq, request: Request):
+    """Translate Studio script text only from the same-origin local UI via private Ollama."""
+    origin = request.headers.get("origin", "")
+    if origin not in LOCAL_UI_ORIGINS:
+        raise HTTPException(status_code=403, detail="Local Studio translation is available only to the loopback UI")
+    try:
+        from local_ollama import translate_script_with_ollama
+
+        return translate_script_with_ollama(
+            title=req.title,
+            script=req.script,
+            target_locale=req.target_locale,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/social/platforms")
