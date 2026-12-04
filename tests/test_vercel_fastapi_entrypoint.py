@@ -90,7 +90,7 @@ print("hosted FastAPI entrypoint import passed")
         api = (ROOT / "api_server.py").read_text(encoding="utf-8")
         self.assertIn("if is_hosted_auth_enabled():", api)
         hosted_start = api.index("if is_hosted_auth_enabled():")
-        local_import = api.index("import video_maker", hosted_start)
+        local_import = api.index("import video_maker, trend_radar, youtube_analytics, yt_uploader", hosted_start)
         self.assertLess(hosted_start, local_import)
         hosted_branch = api[hosted_start:local_import]
         self.assertIn("import trend_radar", hosted_branch)
@@ -99,8 +99,6 @@ print("hosted FastAPI entrypoint import passed")
         self.assertNotIn("video_maker", hosted_branch)
         self.assertNotIn("youtube_analytics", hosted_branch)
         self.assertNotIn("yt_uploader", hosted_branch)
-        self.assertIn("import youtube_analytics", api[local_import:])
-        self.assertIn("import yt_uploader", api[local_import:])
 
 
 if __name__ == "__main__":
