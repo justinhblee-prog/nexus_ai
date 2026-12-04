@@ -55,7 +55,7 @@ function Invoke-Cycle {
     $started = Get-Date
     try {
         Reset-AgentCycle
-        & $runner -EnableAgent -MaxJobs 1 -Workers $Workers -TimeoutSeconds $TimeoutSeconds
+        & $runner -EnableAgent -MaxJobs 3 -Workers $Workers -TimeoutSeconds $TimeoutSeconds
         $exit = $LASTEXITCODE
         if ($exit -eq 0) {
             Write-WatchdogLog "Cycle completed; exit=0. Next eligible task will be selected on the next tick."

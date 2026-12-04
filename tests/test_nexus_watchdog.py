@@ -8,9 +8,12 @@ class NexusWatchdogContractTests(unittest.TestCase):
         source = (root / "scripts" / "nexus_watchdog.ps1").read_text(encoding="utf-8")
         self.assertIn("$IntervalSeconds = 60", source)
         self.assertIn("IntervalSeconds -lt 60", source)
-        self.assertIn("-EnableAgent -MaxJobs 1", source)
+        self.assertIn("-EnableAgent -MaxJobs 3 -Workers $Workers", source)
         self.assertIn("Start-Sleep -Seconds $sleep", source)
         self.assertIn("watchdog-continuous-engineering", source)
+        continuity = (root / "docs" / "NEXUS_SESSION_CONTINUITY.md").read_text(encoding="utf-8")
+        self.assertIn("six L1 tracks", continuity)
+        self.assertIn("new ChatGPT conversation", continuity)
 
     def test_installer_registers_logon_task_without_elevation(self):
         root = Path(__file__).resolve().parents[1]

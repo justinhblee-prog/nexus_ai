@@ -8,6 +8,7 @@ on:
       - fix/nexus-hn-source-health-20261204
       - fix/nexus-hn-item-payload-resilience-20261204
       - integration/nexus-l1-frontend-backend-studio-20261204
+      - integration/nexus-main-product-stack-20261205
       - feat/nexus-studio-audio-waveform-20261204
   push:
     branches:
