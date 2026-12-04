@@ -66,7 +66,8 @@ class StudioProjectContractTests(unittest.TestCase):
         project["tracks"][0]["clips"][0]["transition_in_ms"] = 2001
         with self.assertRaisesRegex(ProjectValidationError, "clip_transition_exceeds_limit"):
             validate_project_document(project)
-        project["tracks"][0]["clips"][0]["transition_in_ms"] = 5001
+        project["tracks"][0]["clips"][0]["source_out_ms"] = 1500
+        project["tracks"][0]["clips"][0]["transition_in_ms"] = 600
         with self.assertRaisesRegex(ProjectValidationError, "clip_transition_exceeds_clip_duration"):
             validate_project_document(project)
 
