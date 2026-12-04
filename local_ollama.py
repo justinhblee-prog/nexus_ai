@@ -325,10 +325,12 @@ def adapt_short_content_for_platform(
         raise RuntimeError("local_ollama_endpoint_must_be_private")
     if platform_id not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
         raise ValueError("unsupported platform_id")
+    if target_locale is not None and target_locale not in {"ko-KR", "en-US", "ja-JP"}:
+        raise ValueError("target_locale must be ko-KR, en-US, or ja-JP")
     source_title = " ".join(str(title or "").split())
     source_script = " ".join(str(script or "").split())
-    if not source_title or not 180 <= len(source_script) <= 12000:
-        raise ValueError("source title and script are required")
+    if not 1 <= len(source_title) <= 200 or not 180 <= len(source_script) <= 12000:
+        raise ValueError("source title and script are outside supported limits")
     model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5:7b")).strip()
     if not model:
         raise RuntimeError("local_ollama_model_not_configured")

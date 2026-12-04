@@ -322,6 +322,17 @@ class LocalOllamaTranslationTests(unittest.TestCase):
                 http_request=http,
             )
 
+    def test_platform_adaptation_rejects_invalid_locale_and_oversized_title_before_network(self):
+        http = Mock()
+        base_env = {"NEXUS_OLLAMA_BASE_URL": "http://ollama:11434"}
+        for title, locale in (("Title", "fr-FR"), ("T" * 201, "en-US")):
+            with self.subTest(title_length=len(title), locale=locale), self.assertRaises(ValueError):
+                adapt_short_content_for_platform(
+                    title=title, script="S" * 220, platform_id="youtube",
+                    target_locale=locale, env=base_env, http_request=http,
+                )
+        http.assert_not_called()
+
     def test_platform_adaptation_rewrites_hook_structure_and_returns_lineage(self):
         http = Mock()
         response = Mock()
