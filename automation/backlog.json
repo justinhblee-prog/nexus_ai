@@ -417,7 +417,7 @@
         "-s",
         "tests",
         "-p",
-        "test_nexus_autopilot.py",
+        "test_nexus_*.py",
         "-v"
       ],
       "acceptance": [
