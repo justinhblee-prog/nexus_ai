@@ -36,13 +36,7 @@ def _font(language: str, size: int):
     from PIL import ImageFont
 
     lang = str(language or "ko").split("-")[0].lower()
-    patterns = (
-        ["/usr/share/fonts/**/NotoSansCJK*.ttc", "/usr/share/fonts/**/NotoSansJP*.otf"]
-        if lang == "ja"
-        else ["/usr/share/fonts/**/DejaVuSans.ttf"]
-        if lang == "en"
-        else ["/usr/share/fonts/**/NanumGothic*.ttf", "/usr/share/fonts/**/NotoSansCJK*.ttc"]
-    )
+    patterns = ["/usr/share/fonts/**/NotoSansCJK*.ttc", "/usr/share/fonts/**/NotoSansJP*.otf"] if lang == "ja" else ["/usr/share/fonts/**/DejaVuSans.ttf"] if lang == "en" else ["/usr/share/fonts/**/NanumGothic*.ttf", "/usr/share/fonts/**/NotoSansCJK*.ttc"]
     for pattern in patterns:
         for path in glob.glob(pattern, recursive=True):
             try:
@@ -144,18 +138,7 @@ def render_studio_timeline(
     fps = float(profile.get("fps_num") or 30) / float(profile.get("fps_den") or 1)
     tracks = sorted(project.get("tracks") or [], key=lambda item: int(item.get("order", 0)))
     target_audio_language = str(caption_language or "").split("-")[0].lower()
-    media_tracks = [
-        track
-        for track in tracks
-        if track.get("kind") in {"video", "image", "audio"}
-        and track.get("clips")
-        and not (
-            track.get("kind") == "audio"
-            and track.get("language")
-            and target_audio_language
-            and str(track.get("language")).split("-")[0].lower() != target_audio_language
-        )
-    ]
+    media_tracks = [track for track in tracks if track.get("kind") in {"video", "image", "audio"} and track.get("clips") and not (track.get("kind") == "audio" and track.get("language") and target_audio_language and str(track.get("language")).split("-")[0].lower() != target_audio_language)]
     if not media_tracks:
         raise ValueError("studio_timeline_has_no_media_clips")
 
@@ -241,9 +224,7 @@ def render_studio_timeline(
         # background at the final duration so the tail is not transparent/black.
         background.close()
         background = ColorClip(size=(width, height), color=(5, 8, 18), duration=duration)
-        final = CompositeVideoClip([background, *video_layers, *caption_layers], size=(width, height)).with_duration(
-            duration
-        )
+        final = CompositeVideoClip([background, *video_layers, *caption_layers], size=(width, height)).with_duration(duration)
         if audio_layers:
             final = final.with_audio(CompositeAudioClip(audio_layers).with_duration(duration))
         return write_video_with_fallback(final, output_path, fps=fps, logger=None)

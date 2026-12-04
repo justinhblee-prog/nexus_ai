@@ -235,9 +235,7 @@ class ContentBatchTests(unittest.TestCase):
                                 batch.run_batch(output_dir=tmp)
                             self.assertTrue((Path(tmp) / "content-batch-checkpoint.json").is_file())
                             first_run_render_count = calls["rendered"]
-                            checkpoint = __import__("json").loads(
-                                (Path(tmp) / "content-batch-checkpoint.json").read_text(encoding="utf-8")
-                            )
+                            checkpoint = __import__("json").loads((Path(tmp) / "content-batch-checkpoint.json").read_text(encoding="utf-8"))
                             tampered_path = Path(checkpoint["records"][0]["video_path"])
                             tampered_path.write_bytes(b"tampered replacement artifact")
                             result = batch.run_batch(output_dir=tmp, resume=True)

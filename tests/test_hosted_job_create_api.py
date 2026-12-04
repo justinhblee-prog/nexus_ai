@@ -102,9 +102,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             ],
             [],
         ]
-        allowed = self.api._hosted_user_has_delegated_authority(
-            client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]}
-        )
+        allowed = self.api._hosted_user_has_delegated_authority(client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]})
         self.assertFalse(allowed)
         self.assertEqual(client.select.call_count, 2)
         self.assertEqual(client.select.call_args_list[1].args[0], "workspace_members")
@@ -120,9 +118,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             ],
             [{"user_id": "44444444-4444-4444-8444-444444444444", "role": "admin"}],
         ]
-        allowed = self.api._hosted_user_has_delegated_authority(
-            client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]}
-        )
+        allowed = self.api._hosted_user_has_delegated_authority(client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]})
         self.assertTrue(allowed)
 
     def test_delegated_authority_is_revoked_when_delegator_loses_admin_role(self):
@@ -220,9 +216,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
     def test_delegation_scope_fails_closed_for_malformed_or_missing_job_dimensions(self):
         job = {"country_code": "KR", "platform_ids": ["youtube"]}
         self.assertFalse(self.api._hosted_delegation_scope_matches({"countries": "KR"}, job))
-        self.assertFalse(
-            self.api._hosted_delegation_scope_matches({"channels": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]}, job)
-        )
+        self.assertFalse(self.api._hosted_delegation_scope_matches({"channels": ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]}, job))
         self.assertFalse(self.api._hosted_delegation_scope_matches({"platforms": "youtube"}, job))
 
     def test_delegated_authority_query_excludes_revoked_and_expired_records(self):
@@ -237,11 +231,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             ],
             [{"user_id": "44444444-4444-4444-8444-444444444444", "role": "admin"}],
         ]
-        self.assertTrue(
-            self.api._hosted_user_has_delegated_authority(
-                client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]}
-            )
-        )
+        self.assertTrue(self.api._hosted_user_has_delegated_authority(client, WORKSPACE_ID, USER_ID, {"country_code": "KR", "platform_ids": ["youtube"]}))
         delegation_filters = client.select.call_args_list[0].args[1]
         self.assertEqual(delegation_filters["revoked_at"], "is.null")
         self.assertTrue(delegation_filters["expires_at"].startswith("gt."))
@@ -570,8 +560,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
     def test_trend_fallback_uses_full_market_summary_not_visible_page(self):
         client = Mock()
         snapshot = {
-            "items": [{"region": "JP", "topic": f"JP fallback {i}", "rank_no": i + 1} for i in range(30)]
-            + [{"region": "GB", "topic": "GB fallback", "rank_no": 1}],
+            "items": [{"region": "JP", "topic": f"JP fallback {i}", "rank_no": i + 1} for i in range(30)] + [{"region": "GB", "topic": "GB fallback", "rank_no": 1}],
             "market_summary": {
                 "JP": {"signal_count": 30, "source_count": 1},
                 "GB": {"signal_count": 1, "source_count": 1},
@@ -604,9 +593,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request(), period="daily")
         self.assertEqual(result["fallback_regions"], ["GB", "JP"])
         self.assertEqual(result["market_summary"]["US"]["signal_count"], 2)
-        self.assertNotIn(
-            "US", [item.get("region") for item in result["items"] if item.get("scope") == "on_demand_public_feeds"]
-        )
+        self.assertNotIn("US", [item.get("region") for item in result["items"] if item.get("scope") == "on_demand_public_feeds"])
         self.assertEqual(len(result["items"]), 100)
         self.assertEqual(sum(item.get("scope") == "on_demand_public_feeds" for item in result["items"]), 26)
         self.assertEqual(sum(item.get("scope") == "shared_public_signals" for item in result["items"]), 74)

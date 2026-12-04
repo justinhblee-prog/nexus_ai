@@ -76,11 +76,7 @@ def verify_pull_request_checkout() -> None:
     )
     if commit_object.returncode != 0:
         fail("could not inspect the checked-out pull request merge commit")
-    parent_shas = [
-        line.split()[1].lower()
-        for line in commit_object.stdout.splitlines()
-        if line.startswith("parent ") and len(line.split()) == 2
-    ]
+    parent_shas = [line.split()[1].lower() for line in commit_object.stdout.splitlines() if line.startswith("parent ") and len(line.split()) == 2]
     if len(parent_shas) != 2:
         fail("CI checkout commit does not contain the exact PR head SHA (checkout SHA mismatch)")
     if parent_shas[1] != expected_head:

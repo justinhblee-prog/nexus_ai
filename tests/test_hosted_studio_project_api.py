@@ -139,9 +139,7 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(result["revision"], 2)
         self.assertEqual(client.rpc.call_args_list[1].args[0], "save_hosted_studio_project")
         self.assertEqual(client.rpc.call_args_list[1].args[1]["p_expected_revision"], 1)
-        self.assertEqual(
-            client.rpc.call_args_list[1].args[1]["p_document"]["tracks"][0]["clips"][0]["timeline_start_ms"], 500
-        )
+        self.assertEqual(client.rpc.call_args_list[1].args[1]["p_document"]["tracks"][0]["clips"][0]["timeline_start_ms"], 500)
 
     def test_save_rejects_invalid_project_before_database_access(self):
         client = Mock()

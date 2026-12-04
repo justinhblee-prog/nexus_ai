@@ -526,9 +526,7 @@ class DurableTopicQueueTests(unittest.TestCase):
     def test_radar_scan_endpoint_reports_actual_partial_results(self):
         scan_meta = {"status": "partial", "successful_sources": 4, "failed_sources": 2}
         with (
-            patch.object(
-                self.api.trend_radar, "scan_global_trends", return_value=[{"topic": "source item"}], create=True
-            ),
+            patch.object(self.api.trend_radar, "scan_global_trends", return_value=[{"topic": "source item"}], create=True),
             patch.object(self.api.trend_radar, "get_scan_status", return_value=scan_meta, create=True),
         ):
             result = self.api.run_radar_scan("daily")

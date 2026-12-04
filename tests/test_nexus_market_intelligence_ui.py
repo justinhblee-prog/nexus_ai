@@ -35,9 +35,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("아직 저장된 트렌드 스캔이 없습니다.", self.html)
 
     def test_market_rank_is_not_misrepresented_as_cross_source_viral_rank(self):
-        self.assertIn("ranking_basis", self.html) if "ranking_basis" in self.html else self.assertIn(
-            "출처 내 순위", self.html
-        )
+        self.assertIn("ranking_basis", self.html) if "ranking_basis" in self.html else self.assertIn("출처 내 순위", self.html)
         self.assertIn("국가 간 종합 순위 아님", self.html)
         self.assertIn("성장률 데이터 없음", self.html)
 
@@ -47,9 +45,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('id="studio-script"', self.html)
         self.assertIn('id="studio-scenes"', self.html)
         self.assertIn("const studio_settings={voice_profile:", self.html)
-        self.assertIn(
-            "payload={channel_id,topic,title,script,platform_ids,platform_locales,studio_settings}", self.html
-        )
+        self.assertIn("payload={channel_id,topic,title,script,platform_ids,platform_locales,studio_settings}", self.html)
 
     def test_voice_preview_control_calls_tenant_scoped_api_and_plays_ephemeral_audio(self):
         self.assertIn("voice-preview-generate", self.html)
@@ -79,9 +75,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("coverageCodes=[...new Set([...Object.keys(nameMap)", self.html)
         self.assertIn("'not_observed'", self.html)
         self.assertIn('<details class="coverage-details" open>', self.html)
-        self.assertIn(
-            "configured_region_codes", self.html
-        ) if "configured_region_codes" in self.html else self.assertIn("coverageRows", self.html)
+        self.assertIn("configured_region_codes", self.html) if "configured_region_codes" in self.html else self.assertIn("coverageRows", self.html)
         self.assertIn('id="cross-market-topics"', self.html)
         self.assertIn('id="category-breakdown"', self.html)
         self.assertIn("category_summary", self.html)

@@ -30,9 +30,7 @@ def percentile(values, fraction):
     return round(ordered[index], 3)
 
 
-def run_benchmark(
-    count=30, duration=3, output_dir="output/engine-benchmark", encoder="auto", timeout=180, execute=False
-):
+def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", encoder="auto", timeout=180, execute=False):
     if not 1 <= count <= 100:
         raise ValueError("count must be between 1 and 100")
     if not 1 <= duration <= 30:

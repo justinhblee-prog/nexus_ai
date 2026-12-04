@@ -91,19 +91,14 @@ def _is_supabase_secret_key(value: str) -> bool:
     return value.startswith("sb_secret_") and len(value) > len("sb_secret_")
 
 
-_STUDIO_STORAGE_KEY = re.compile(
-    r"^wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/(?:[0-9a-f]{32}|[0-9a-fA-F-]{36})(?:-[A-Za-z0-9._-]{1,100})?\.(?:mp4|png|jpg|jpeg|mp3|wav)$"
-)
+_STUDIO_STORAGE_KEY = re.compile(r"^wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/(?:[0-9a-f]{32}|[0-9a-fA-F-]{36})(?:-[A-Za-z0-9._-]{1,100})?\.(?:mp4|png|jpg|jpeg|mp3|wav)$")
 
 
 class SupabaseAdminRestClient:
     def __init__(self, env: Mapping[str, str] | None = None, http_request=None):
         values = os.environ if env is None else env
         self.base_url = values.get("NEXUS_SUPABASE_URL", "").strip().rstrip("/")
-        self.service_key = (
-            values.get("NEXUS_SUPABASE_SECRET_KEY", "").strip()
-            or values.get("NEXUS_SUPABASE_SERVICE_ROLE_KEY", "").strip()
-        )
+        self.service_key = values.get("NEXUS_SUPABASE_SECRET_KEY", "").strip() or values.get("NEXUS_SUPABASE_SERVICE_ROLE_KEY", "").strip()
         self.uses_opaque_secret_key = _is_supabase_secret_key(self.service_key)
         if not self.base_url.startswith("https://") or not self.service_key:
             raise SupabaseAdminError("Server-side Supabase admin configuration is missing", 503)
@@ -143,9 +138,7 @@ class SupabaseAdminRestClient:
         if response.status_code == 204:
             return None
         if not 200 <= response.status_code < 300:
-            raise SupabaseAdminError(
-                "Supabase admin operation failed", response.status_code if 400 <= response.status_code < 500 else 502
-            )
+            raise SupabaseAdminError("Supabase admin operation failed", response.status_code if 400 <= response.status_code < 500 else 502)
         try:
             return response.json()
         except ValueError:
@@ -156,9 +149,7 @@ class SupabaseAdminRestClient:
             raise ValueError("Unsupported Supabase admin RPC")
         return self._call("POST", f"rpc/{quote(name, safe='')}", payload=payload)
 
-    def store_oauth_state(
-        self, state_hash, user_id, workspace_id, redirect_uri, return_uri, code_verifier, expires_at, provider="youtube"
-    ):
+    def store_oauth_state(self, state_hash, user_id, workspace_id, redirect_uri, return_uri, code_verifier, expires_at, provider="youtube"):
         if provider not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
             raise ValueError("Unsupported social OAuth provider")
         return self.rpc(
@@ -207,9 +198,7 @@ class SupabaseAdminRestClient:
         """Persist provider-fetched metrics for a workspace channel without exposing service credentials."""
         workspace = str(workspace_id or "")
         channel = str(channel_id or "")
-        if not re.fullmatch(
-            r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", workspace
-        ):
+        if not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", workspace):
             raise ValueError("Analytics workspace ID is invalid")
         if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", channel):
             raise ValueError("Analytics channel ID is invalid")
@@ -570,9 +559,7 @@ class SupabaseAdminRestClient:
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase media storage is temporarily unavailable") from exc
         if response.status_code not in (200, 201):
-            raise SupabaseAdminError(
-                "Rendered media could not be stored", response.status_code if 400 <= response.status_code < 500 else 502
-            )
+            raise SupabaseAdminError("Rendered media could not be stored", response.status_code if 400 <= response.status_code < 500 else 502)
         return storage_key
 
     def get_job_studio_project(self, job_id, workspace_id):
@@ -715,9 +702,7 @@ class SupabaseAdminRestClient:
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase media cleanup is temporarily unavailable") from exc
         if response.status_code not in (200, 204):
-            raise SupabaseAdminError(
-                "Supabase media cleanup failed", response.status_code if 400 <= response.status_code < 500 else 502
-            )
+            raise SupabaseAdminError("Supabase media cleanup failed", response.status_code if 400 <= response.status_code < 500 else 502)
         return True
 
     def mark_account_deletion_tombstone(self, user_id):
@@ -740,10 +725,7 @@ class SupabaseAdminRestClient:
 
     def _account_workspace_ids(self, workspace_ids):
         ids = [str(item) for item in (workspace_ids or [])]
-        if len(ids) > 100 or any(
-            not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", item)
-            for item in ids
-        ):
+        if len(ids) > 100 or any(not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", item) for item in ids):
             raise ValueError("Workspace ID list is invalid")
         return ids
 
@@ -1014,9 +996,7 @@ class SupabaseAdminRestClient:
             raise ValueError("Account deletion status is invalid")
         if not isinstance(phase, str) or not re.fullmatch(r"[a-z_]{1,64}", phase):
             raise ValueError("Account deletion phase is invalid")
-        if error_code is not None and (
-            not isinstance(error_code, str) or not re.fullmatch(r"[a-zA-Z0-9_]{1,64}", error_code)
-        ):
+        if error_code is not None and (not isinstance(error_code, str) or not re.fullmatch(r"[a-zA-Z0-9_]{1,64}", error_code)):
             raise ValueError("Account deletion error code is invalid")
         return self.rpc(
             "update_account_deletion_request",
@@ -1077,10 +1057,7 @@ class SupabaseAdminRestClient:
         if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value):
             raise ValueError("User ID is invalid")
         workspace_values = [str(item) for item in (workspace_ids or [])]
-        if len(workspace_values) > 100 or any(
-            not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", item)
-            for item in workspace_values
-        ):
+        if len(workspace_values) > 100 or any(not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", item) for item in workspace_values):
             raise ValueError("Workspace Storage inventory request is invalid")
         rows = (
             self.rpc(
@@ -1099,10 +1076,7 @@ class SupabaseAdminRestClient:
     def list_account_deletion_active_leases(self, workspace_ids):
         """List unexpired render/upload leases for workspaces scheduled for deletion."""
         ids = [str(value) for value in workspace_ids]
-        if len(ids) > 100 or any(
-            not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value)
-            for value in ids
-        ):
+        if len(ids) > 100 or any(not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value) for value in ids):
             raise ValueError("Workspace lease inventory request is invalid")
         return (
             self.rpc(
@@ -1118,14 +1092,7 @@ class SupabaseAdminRestClient:
         """Delete one exact object through the Storage API, never storage.objects SQL."""
         if bucket_id not in {"acs-assets", "acs-gallery", "acs-outputs", "nexus-shorts"}:
             raise ValueError("Storage bucket is not an approved NEXUS bucket")
-        if (
-            not isinstance(object_name, str)
-            or not object_name
-            or len(object_name) > 1024
-            or object_name.startswith("/")
-            or any(part in {"", ".", ".."} for part in object_name.split("/"))
-            or chr(92) in object_name
-        ):
+        if not isinstance(object_name, str) or not object_name or len(object_name) > 1024 or object_name.startswith("/") or any(part in {"", ".", ".."} for part in object_name.split("/")) or chr(92) in object_name:
             raise ValueError("Storage object path is invalid")
         headers = {
             "apikey": self.service_key,
@@ -1298,10 +1265,7 @@ class SupabaseAdminRestClient:
     def list_youtube_connections_for_workspaces(self, workspace_ids):
         """List workspace-scoped YouTube connection metadata, never token material."""
         ids = [str(value) for value in workspace_ids]
-        if len(ids) > 100 or any(
-            not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value)
-            for value in ids
-        ):
+        if len(ids) > 100 or any(not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value) for value in ids):
             raise ValueError("Workspace connection inventory request is invalid")
         if not ids:
             return []
@@ -1322,10 +1286,7 @@ class SupabaseAdminRestClient:
     def list_social_connections_for_workspaces(self, workspace_ids):
         """List provider-neutral social connection metadata without token material."""
         ids = [str(value) for value in workspace_ids]
-        if len(ids) > 100 or any(
-            not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value)
-            for value in ids
-        ):
+        if len(ids) > 100 or any(not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value) for value in ids):
             raise ValueError("Workspace connection inventory request is invalid")
         if not ids:
             return []
@@ -1347,10 +1308,7 @@ class SupabaseAdminRestClient:
         if provider not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
             raise ValueError("Unsupported social provider")
         ids = [str(value) for value in workspace_ids]
-        if len(ids) > 100 or any(
-            not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value)
-            for value in ids
-        ):
+        if len(ids) > 100 or any(not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value) for value in ids):
             raise ValueError("Workspace connection inventory request is invalid")
         if not provider_account_id:
             return False

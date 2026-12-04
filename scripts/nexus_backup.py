@@ -117,11 +117,7 @@ def _write_zip(staging: Path, manifest: dict[str, Any], zip_path: Path) -> None:
         for entry in manifest["files"]:
             path = staging.joinpath(*PurePosixPath(entry["path"]).parts)
             suffix = path.suffix.lower()
-            compression = (
-                zipfile.ZIP_STORED
-                if suffix in {".mp4", ".mp3", ".png", ".jpg", ".jpeg", ".webp", ".wav"}
-                else zipfile.ZIP_DEFLATED
-            )
+            compression = zipfile.ZIP_STORED if suffix in {".mp4", ".mp3", ".png", ".jpg", ".jpeg", ".webp", ".wav"} else zipfile.ZIP_DEFLATED
             archive.write(path, arcname=entry["path"], compress_type=compression)
         archive.writestr(
             MANIFEST_NAME,
@@ -143,9 +139,7 @@ def _encrypt_file(source: Path, destination: Path, password: str) -> None:
         raise BackupError("Backup destination already exists; refusing to overwrite it")
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(
-            prefix=destination.name + ".", suffix=".tmp", dir=destination.parent, delete=False
-        ) as output:
+        with tempfile.NamedTemporaryFile(prefix=destination.name + ".", suffix=".tmp", dir=destination.parent, delete=False) as output:
             temporary = Path(output.name)
             output.write(header)
             with source.open("rb") as input_stream:
@@ -238,12 +232,7 @@ def _validate_zip(zip_path: Path) -> dict[str, Any]:
             if len(names) != len(set(names)) or MANIFEST_NAME not in names:
                 raise BackupError("Backup archive has duplicate entries or no manifest")
             manifest = json.loads(archive.read(MANIFEST_NAME).decode("utf-8"))
-            if (
-                not isinstance(manifest, dict)
-                or manifest.get("format") != "nexus-local-backup"
-                or manifest.get("version") != FORMAT_VERSION
-                or not isinstance(manifest.get("files"), list)
-            ):
+            if not isinstance(manifest, dict) or manifest.get("format") != "nexus-local-backup" or manifest.get("version") != FORMAT_VERSION or not isinstance(manifest.get("files"), list):
                 raise BackupError("Backup manifest format is invalid")
 
             expected_names = set()
@@ -428,9 +417,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "backup":
             password = _prompt_new_password()
-            output = args.output or (
-                args.root / "backups" / f"nexus-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.nxb"
-            )
+            output = args.output or (args.root / "backups" / f"nexus-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.nxb")
             result = create_backup(args.root, output, password)
             print(json.dumps(result, ensure_ascii=False, indent=2))
         elif args.command == "verify":

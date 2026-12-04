@@ -120,9 +120,7 @@ def match_ch(title):
     low = title.lower()
     if any(k in low for k in ["ai", "gpt", "tech", "chip", "robot", "인공지능", "반도체", "로봇", "테크", "양자"]):
         return "Future Leak"
-    if any(
-        k in low for k in ["economy", "stock", "market", "fed", "bank", "경제", "증시", "금리", "환율", "투자", "금융"]
-    ):
+    if any(k in low for k in ["economy", "stock", "market", "fed", "bank", "경제", "증시", "금리", "환율", "투자", "금융"]):
         return "Money Glitch"
     if any(k in low for k in ["health", "sleep", "cancer", "doctor", "건강", "수면", "병원", "운동"]):
         return "30Sec Shift"
@@ -316,13 +314,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             continue
         for rank, row in enumerate(rows[:30], start=1):
             row_region, topic, source_name, source_url, source_score = row
-            score_label = (
-                "Google Trends approximate search traffic"
-                if source_name.startswith("Google Trends") and source_score is not None
-                else "Hacker News points"
-                if source_name == "Hacker News" and source_score is not None
-                else None
-            )
+            score_label = "Google Trends approximate search traffic" if source_name.startswith("Google Trends") and source_score is not None else "Hacker News points" if source_name == "Hacker News" and source_score is not None else None
             items.append(
                 {
                     "region": row_region,
@@ -383,15 +375,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         region_health = [details for details in source_summary.values() if details.get("region") == region]
         successful_source_count = sum(details.get("status") == "success" for details in region_health)
         failed_source_count = sum(details.get("status") == "failed" for details in region_health)
-        coverage_status = (
-            "observed"
-            if market_items
-            else "scanned_no_signals"
-            if successful_source_count
-            else "source_failed"
-            if failed_source_count
-            else "not_observed"
-        )
+        coverage_status = "observed" if market_items else "scanned_no_signals" if successful_source_count else "source_failed" if failed_source_count else "not_observed"
         market_summary[region] = {
             "signal_count": len(market_items),
             "fresh_signal_count": len(market_items),
@@ -544,13 +528,7 @@ def scan_global_trends(period_type="daily"):
                         "source_name": source_name,
                         "source_url": url or source_url,
                         "source_score": source_score,
-                        "source_score_label": (
-                            "Hacker News points"
-                            if source_name == "Hacker News" and source_score is not None
-                            else "Google Trends approximate search traffic"
-                            if source_name.startswith("Google Trends") and source_score is not None
-                            else None
-                        ),
+                        "source_score_label": ("Hacker News points" if source_name == "Hacker News" and source_score is not None else "Google Trends approximate search traffic" if source_name.startswith("Google Trends") and source_score is not None else None),
                         "est_views": None,
                         "avg_cat_views": None,
                         "growth_pct": None,

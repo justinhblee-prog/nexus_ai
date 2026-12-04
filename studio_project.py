@@ -140,11 +140,7 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                 raise ProjectValidationError("clip_exceeds_project_duration")
 
     variants = document.get("language_variants", ["ko"])
-    if (
-        not isinstance(variants, list)
-        or any(not isinstance(item, str) or item not in SUPPORTED_LANGUAGES for item in variants)
-        or len(set(variants)) != len(variants)
-    ):
+    if not isinstance(variants, list) or any(not isinstance(item, str) or item not in SUPPORTED_LANGUAGES for item in variants) or len(set(variants)) != len(variants):
         raise ProjectValidationError("unsupported_project_language_variant")
     render_language = document.get("render_language")
     if render_language is not None and render_language not in SUPPORTED_LANGUAGES:
@@ -196,9 +192,7 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
         if any(item["id"] == right["id"] for item in clips):
             raise ProjectValidationError("duplicate_project_element_id")
         right["source_in_ms"] = split_at
-        right["timeline_start_ms"] = clip["timeline_start_ms"] + round(
-            (split_at - clip["source_in_ms"]) / clip.get("rate", 1.0)
-        )
+        right["timeline_start_ms"] = clip["timeline_start_ms"] + round((split_at - clip["source_in_ms"]) / clip.get("rate", 1.0))
         clip["source_out_ms"] = split_at
         clips.insert(clip_index + 1, right)
     else:

@@ -21,9 +21,7 @@ JOB = {
     "topic": "NEXUS Shorts",
     "title": "Private upload test",
     "script": "A short script",
-    "output_storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/"
-    + "a" * 32
-    + ".mp4",
+    "output_storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/" + "a" * 32 + ".mp4",
     "lease_token": "upload-lease-token",
     "provider_video_id": None,
 }
@@ -32,11 +30,7 @@ JOB = {
 class HostedUploadWorkerTests(unittest.TestCase):
     def test_example_environment_uses_the_default_daily_upload_capacity(self):
         example = Path(__file__).resolve().parents[1] / ".env.example"
-        values = [
-            line.split("=", 1)[1].strip()
-            for line in example.read_text(encoding="utf-8").splitlines()
-            if line.startswith("NEXUS_HOSTED_UPLOAD_DAILY_LIMIT=")
-        ]
+        values = [line.split("=", 1)[1].strip() for line in example.read_text(encoding="utf-8").splitlines() if line.startswith("NEXUS_HOSTED_UPLOAD_DAILY_LIMIT=")]
         self.assertEqual(values, [str(DEFAULT_DAILY_LIMIT)])
 
     def test_daily_capacity_is_configurable_above_legacy_three_upload_cap(self):
@@ -51,9 +45,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
         admin.claim_next_due_scheduled_shorts_job.return_value = None
         admin.claim_next_approved_shorts_job.return_value = None
         self.assertFalse(process_one_upload(admin, "upload-worker", daily_limit=17))
-        admin.claim_next_due_scheduled_shorts_job.assert_called_once_with(
-            "upload-worker", 600, DEFAULT_MAX_ATTEMPTS, 17
-        )
+        admin.claim_next_due_scheduled_shorts_job.assert_called_once_with("upload-worker", 600, DEFAULT_MAX_ATTEMPTS, 17)
         admin.claim_next_approved_shorts_job.assert_called_once_with("upload-worker", 600, DEFAULT_MAX_ATTEMPTS, 17)
 
     def test_upload_heartbeat_interval_scales_down_for_short_leases(self):
@@ -241,9 +233,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
             decrypt_token=lambda ciphertext, version: "refresh-token",
         )
         self.assertTrue(processed)
-        admin.update_connection.assert_called_once_with(
-            JOB["connection_id"], JOB["workspace_id"], {"status": "reauth_required"}
-        )
+        admin.update_connection.assert_called_once_with(JOB["connection_id"], JOB["workspace_id"], {"status": "reauth_required"})
         admin.delete_credential.assert_called_once_with(JOB["connection_id"])
         admin.finish_shorts_upload.assert_called_once()
 

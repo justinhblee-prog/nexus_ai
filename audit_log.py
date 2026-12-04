@@ -75,9 +75,7 @@ def _is_sensitive_payload_key(key):
             "credential",
             "privatekey",
         )
-    ) or normalized.startswith(
-        ("password", "credential", "privatekey", "secretkey", "secretvalue", "secretcredential", "secretaccesskey")
-    )
+    ) or normalized.startswith(("password", "credential", "privatekey", "secretkey", "secretvalue", "secretcredential", "secretaccesskey"))
 
 
 def _redact_string_value(value):
@@ -185,9 +183,7 @@ def get_ops_metrics(db_path="data/studio_data.db", now=None):
 
         current = now or datetime.now()
         cutoff = (current - timedelta(hours=24)).isoformat(timespec="seconds")
-        recent_events = conn.execute("SELECT COUNT(*) FROM audit_events WHERE occurred_at >= ?", (cutoff,)).fetchone()[
-            0
-        ]
+        recent_events = conn.execute("SELECT COUNT(*) FROM audit_events WHERE occurred_at >= ?", (cutoff,)).fetchone()[0]
         latest = conn.execute("SELECT event_type, occurred_at FROM audit_events ORDER BY id DESC LIMIT 1").fetchone()
         sources = []
         if "source_health" in tables:

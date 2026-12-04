@@ -54,17 +54,14 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     db = connect_database()
                     try:
                         db.execute(
-                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) "
-                            "VALUES (?,?,?,?,?,?)",
+                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
                             ("Test Channel", "Test", "Script", media_path, "최종컨펌 대기", "2026-12-01"),
                         )
                         db.commit()
                     finally:
                         db.close()
 
-                    request = api_server.DeliverySessionCreateReq(
-                        job_id=1, platform="YouTube Shorts", destination_id="test-channel"
-                    )
+                    request = api_server.DeliverySessionCreateReq(job_id=1, platform="YouTube Shorts", destination_id="test-channel")
                     first = api_server.create_platform_delivery_session(request)
                     second = api_server.create_platform_delivery_session(request)
                     session = first["session"]
@@ -104,16 +101,13 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     db = connect_database()
                     try:
                         db.execute(
-                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) "
-                            "VALUES (?,?,?,?,?,?)",
+                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
                             ("Test Channel", "Test", "Script", media_path, "업로드 완료", "2026-12-01"),
                         )
                         db.commit()
                     finally:
                         db.close()
-                    request = api_server.DeliverySessionCreateReq(
-                        job_id=1, platform="YouTube Shorts", destination_id="test-channel"
-                    )
+                    request = api_server.DeliverySessionCreateReq(job_id=1, platform="YouTube Shorts", destination_id="test-channel")
                     with self.assertRaises(api_server.HTTPException) as raised:
                         api_server.create_platform_delivery_session(request)
                     self.assertEqual(raised.exception.status_code, 409)
@@ -150,22 +144,15 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     try:
                         for index, path in enumerate(media_paths, start=1):
                             db.execute(
-                                "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) "
-                                "VALUES (?,?,?,?,?,?)",
+                                "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
                                 ("Test Channel", f"Test {index}", "Script", path, "최종컨펌 대기", "2026-12-01"),
                             )
                         db.commit()
                     finally:
                         db.close()
 
-                    valid = api_server.create_platform_delivery_session(
-                        api_server.DeliverySessionCreateReq(
-                            job_id=1, platform="YouTube Shorts", destination_id="test-channel"
-                        )
-                    )["session"]
-                    changed = api_server.create_platform_delivery_session(
-                        api_server.DeliverySessionCreateReq(job_id=2, platform="TikTok", destination_id="test-creator")
-                    )["session"]
+                    valid = api_server.create_platform_delivery_session(api_server.DeliverySessionCreateReq(job_id=1, platform="YouTube Shorts", destination_id="test-channel"))["session"]
+                    changed = api_server.create_platform_delivery_session(api_server.DeliverySessionCreateReq(job_id=2, platform="TikTok", destination_id="test-creator"))["session"]
                     with open(media_paths[1], "wb") as media:
                         media.write(b"replaced-video-bytes")
 
@@ -205,8 +192,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     db = connect_database()
                     try:
                         db.execute(
-                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) "
-                            "VALUES (?,?,?,?,?,?)",
+                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
                             ("Test Channel", "Many plans", "Script", media_path, "최종컨펌 대기", "2026-12-01"),
                         )
                         db.commit()
@@ -256,21 +242,14 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     db = connect_database()
                     try:
                         db.execute(
-                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) "
-                            "VALUES (?,?,?,?,?,?)",
+                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
                             ("Test", "Queue", "Script", media_path, "최종컨펌 대기", "2026-12-01"),
                         )
                         db.commit()
                     finally:
                         db.close()
-                    api_server.create_platform_delivery_session(
-                        api_server.DeliverySessionCreateReq(
-                            job_id=1, platform="YouTube Shorts", destination_id="queue-channel"
-                        )
-                    )
-                    api_server.create_platform_delivery_session(
-                        api_server.DeliverySessionCreateReq(job_id=1, platform="TikTok", destination_id="queue-creator")
-                    )
+                    api_server.create_platform_delivery_session(api_server.DeliverySessionCreateReq(job_id=1, platform="YouTube Shorts", destination_id="queue-channel"))
+                    api_server.create_platform_delivery_session(api_server.DeliverySessionCreateReq(job_id=1, platform="TikTok", destination_id="queue-creator"))
                     summary = api_server.summarize_platform_delivery_sessions()
                     self.assertEqual(summary["total"], 2)
                     self.assertEqual(summary["counts_by_state"]["planned"], 2)
@@ -283,9 +262,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     self.assertEqual(response["items"][0]["state"], "planned")
                     self.assertIsNotNone(response["next_cursor"])
                     self.assertFalse(response["network_request_performed"])
-                    next_page = api_server.list_platform_delivery_sessions(
-                        state="planned", limit=1, cursor=response["next_cursor"]
-                    )
+                    next_page = api_server.list_platform_delivery_sessions(state="planned", limit=1, cursor=response["next_cursor"])
                     self.assertEqual(next_page["count"], 1)
                     self.assertIsNone(next_page["next_cursor"])
                     self.assertNotEqual(
@@ -293,9 +270,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                         next_page["items"][0]["idempotency_key"],
                     )
                     with self.assertRaises(api_server.HTTPException) as invalid_cursor:
-                        api_server.list_platform_delivery_sessions(
-                            state="planned", limit=1, cursor="not-a-valid-cursor"
-                        )
+                        api_server.list_platform_delivery_sessions(state="planned", limit=1, cursor="not-a-valid-cursor")
                     self.assertEqual(invalid_cursor.exception.status_code, 400)
                     with self.assertRaises(api_server.HTTPException) as invalid_state:
                         api_server.list_platform_delivery_sessions(state="not-a-state")
@@ -322,9 +297,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
 
             reopened = sqlite3.connect(database_path)
             try:
-                columns = {
-                    row[1] for row in reopened.execute("PRAGMA table_info(platform_delivery_sessions)").fetchall()
-                }
+                columns = {row[1] for row in reopened.execute("PRAGMA table_info(platform_delivery_sessions)").fetchall()}
                 self.assertTrue(
                     {
                         "idempotency_key",
@@ -338,9 +311,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                         "updated_at",
                     }.issubset(columns)
                 )
-                indexes = {
-                    row[1] for row in reopened.execute("PRAGMA index_list(platform_delivery_sessions)").fetchall()
-                }
+                indexes = {row[1] for row in reopened.execute("PRAGMA index_list(platform_delivery_sessions)").fetchall()}
                 self.assertIn("sqlite_autoindex_platform_delivery_sessions_1", indexes)
                 self.assertIn("idx_delivery_sessions_job", indexes)
             finally:

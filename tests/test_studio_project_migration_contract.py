@@ -5,9 +5,7 @@ import unittest
 class StudioProjectMigrationContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sql = pathlib.Path("supabase/migrations/20261203195000_nexus_versioned_studio_projects.sql").read_text(
-            encoding="utf-8"
-        )
+        cls.sql = pathlib.Path("supabase/migrations/20261203195000_nexus_versioned_studio_projects.sql").read_text(encoding="utf-8")
 
     def test_project_tables_are_workspace_scoped_and_not_browser_granted(self):
         self.assertIn("ENABLE ROW LEVEL SECURITY", self.sql)

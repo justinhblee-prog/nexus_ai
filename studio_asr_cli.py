@@ -37,11 +37,7 @@ def main(argv=None) -> int:
     except (StudioASRError, OSError) as exc:
         parser.exit(2, f"NEXUS ASR: {exc}\n")
 
-    print(
-        f"Created {destination} with {len(result['cues'])} timed cues "
-        f"({result['language']}, {result['model']}, {result['device']}, "
-        f"alignment={'yes' if result['alignment_used'] else 'segment-times'})."
-    )
+    print(f"Created {destination} with {len(result['cues'])} timed cues ({result['language']}, {result['model']}, {result['device']}, alignment={'yes' if result['alignment_used'] else 'segment-times'}).")
     return 0
 
 

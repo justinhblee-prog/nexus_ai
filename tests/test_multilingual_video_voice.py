@@ -9,9 +9,7 @@ from voice_profiles import (
 
 class MultilingualVoiceTests(unittest.TestCase):
     def test_japanese_voice_profile_is_resolved_for_edge_tts(self):
-        voice, rate, pitch, fallback = resolve_voice_settings(
-            "NEXUS", {"voice_profile": "ja-JP-NanamiNeural", "voice_rate": 5, "voice_pitch": -1}
-        )
+        voice, rate, pitch, fallback = resolve_voice_settings("NEXUS", {"voice_profile": "ja-JP-NanamiNeural", "voice_rate": 5, "voice_pitch": -1})
         self.assertEqual((voice, rate, pitch, fallback), ("ja-JP-NanamiNeural", "+5%", "-1Hz", "ja"))
 
     def test_english_voice_fallback_uses_english_language(self):

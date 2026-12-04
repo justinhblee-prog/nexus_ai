@@ -32,9 +32,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                         None,
                     ),
                 ),
-                patch.object(
-                    trend_radar, "init_radar_db", side_effect=AssertionError("on-demand snapshot must not write SQLite")
-                ),
+                patch.object(trend_radar, "init_radar_db", side_effect=AssertionError("on-demand snapshot must not write SQLite")),
             ):
                 result = trend_radar.fetch_public_trend_snapshot("daily")
                 cached = trend_radar.fetch_public_trend_snapshot("daily")
@@ -66,9 +64,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
         try:
             with (
                 patch.object(trend_radar, "RSS_FEEDS", feeds),
-                patch.object(
-                    trend_radar, "_parse_rss_safe", side_effect=lambda *args: parse_calls.append(args[1]) or ([], None)
-                ),
+                patch.object(trend_radar, "_parse_rss_safe", side_effect=lambda *args: parse_calls.append(args[1]) or ([], None)),
                 patch.object(trend_radar, "_fetch_hn", return_value=([], None)) as hn_fetch,
             ):
                 result = trend_radar.fetch_public_trend_snapshot("weekly")
@@ -175,9 +171,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
             try:
                 connection = trend_radar.init_radar_db()
                 try:
-                    secret_error = (
-                        "provider failed Authorization: Bearer source-health-secret access_token=scan-token-secret"
-                    )
+                    secret_error = "provider failed Authorization: Bearer source-health-secret access_token=scan-token-secret"
                     trend_radar.record_source_health(
                         connection,
                         "KR",
@@ -247,12 +241,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
 
                 connection = trend_radar.init_radar_db()
                 try:
-                    health = {
-                        row[0]: (row[1], row[2], row[3])
-                        for row in connection.execute(
-                            "SELECT source_name, last_status, item_count, consecutive_failures FROM source_health"
-                        )
-                    }
+                    health = {row[0]: (row[1], row[2], row[3]) for row in connection.execute("SELECT source_name, last_status, item_count, consecutive_failures FROM source_health")}
                     scan = trend_radar.get_scan_status("daily")
                 finally:
                     connection.close()
@@ -281,9 +270,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                         return None
 
                 with patch.object(trend_radar.requests, "get", return_value=Response()):
-                    items, error = trend_radar._parse_rss_safe(
-                        "US", "Google Trends US", "https://trends.google.com/trending/rss?geo=US"
-                    )
+                    items, error = trend_radar._parse_rss_safe("US", "Google Trends US", "https://trends.google.com/trending/rss?geo=US")
             finally:
                 trend_radar.DB_PATH = previous_path
         self.assertIsNone(error)
@@ -440,9 +427,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
 
                 conn = trend_radar.init_radar_db()
                 try:
-                    remaining = conn.execute(
-                        "SELECT topic FROM trend_recommendations WHERE period_type='daily'"
-                    ).fetchall()
+                    remaining = conn.execute("SELECT topic FROM trend_recommendations WHERE period_type='daily'").fetchall()
                 finally:
                     conn.close()
                 scan = trend_radar.get_scan_status("daily")
@@ -526,10 +511,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                     items = trend_radar.scan_global_trends("daily")
                 conn = trend_radar.init_radar_db()
                 try:
-                    topics = {
-                        row[0]
-                        for row in conn.execute("SELECT topic FROM trend_recommendations WHERE period_type='daily'")
-                    }
+                    topics = {row[0] for row in conn.execute("SELECT topic FROM trend_recommendations WHERE period_type='daily'")}
                 finally:
                     conn.close()
                 scan = trend_radar.get_scan_status("daily")
@@ -582,9 +564,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
         try:
             with patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse):
                 with patch.object(trend_radar, "_fetch_hn", return_value=([], "no fixture data")):
-                    with patch.object(
-                        trend_radar, "init_radar_db", side_effect=AssertionError("snapshot must not write SQLite")
-                    ):
+                    with patch.object(trend_radar, "init_radar_db", side_effect=AssertionError("snapshot must not write SQLite")):
                         result = trend_radar.fetch_public_trend_snapshot("daily")
         finally:
             trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()

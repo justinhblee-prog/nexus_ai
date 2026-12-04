@@ -204,13 +204,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
     def test_rejects_wrong_master_job_count(self):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
-        req = self.build_request(
-            jobs=[
-                self.api.HostedProductionBatchJobReq(
-                    channel_id=YOUTUBE_CHANNEL, topic="only one", platform_ids=["youtube", "tiktok"]
-                )
-            ]
-        )
+        req = self.build_request(jobs=[self.api.HostedProductionBatchJobReq(channel_id=YOUTUBE_CHANNEL, topic="only one", platform_ids=["youtube", "tiktok"])])
         with (
             patch.object(self.api, "_hosted_rest_client", return_value=client),
             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
@@ -317,10 +311,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
                 }
             ],
         ]
-        generated = [
-            {"topic": f"Original generated angle {index}", "title": f"Unique title {index}", "script": "S" * 220}
-            for index in range(21)
-        ]
+        generated = [{"topic": f"Original generated angle {index}", "title": f"Unique title {index}", "script": "S" * 220} for index in range(21)]
         expected = {
             "batch": {"batch_id": "66666666-6666-4666-8666-666666666666", "job_count": 21, "variant_count": 30},
             "plan": {"daily_target": 30},

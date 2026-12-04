@@ -273,9 +273,7 @@ with t1:
             st.plotly_chart(fig2, use_container_width=True)
     with st.container(border=True):
         st.markdown("**🎛️ 등록 채널 마스터 리스트**")
-        st.dataframe(
-            df[["id", "name", "platform", "subs", "views", "persona"]], use_container_width=True, hide_index=True
-        )
+        st.dataframe(df[["id", "name", "platform", "subs", "views", "persona"]], use_container_width=True, hide_index=True)
 
 with t2:
     col_single, col_queue = st.columns([1, 1.2], gap="large")
@@ -300,9 +298,7 @@ with t2:
         with st.container(border=True):
             st.markdown("#### 📥 대량 자동 제작 큐 (`topics.txt` 실시간 연동)")
             st.caption("주제를 여러 줄 입력해 저장하면 백그라운드 워커가 15초마다 자동 감지해 순차 제작합니다.")
-            cur_topics = (
-                open("topics.txt", "r", encoding="utf-8").read().strip() if os.path.exists("topics.txt") else ""
-            )
+            cur_topics = open("topics.txt", "r", encoding="utf-8").read().strip() if os.path.exists("topics.txt") else ""
             new_topics = st.text_area(
                 "주제 목록 (한 줄에 1개 / 특정 채널 지정 시 '채널명 | 주제')",
                 value=cur_topics,
@@ -338,9 +334,7 @@ with t3:
                 sid = st.radio(
                     "검수할 영상 선택",
                     view_jobs["id"].tolist(),
-                    format_func=lambda x: (
-                        f"#{x} · {view_jobs.loc[view_jobs['id'] == x, 'channel_name'].item()} ({'대기' if '대기' in view_jobs.loc[view_jobs['id'] == x, 'stage'].item() else '완료'})"
-                    ),
+                    format_func=lambda x: f"#{x} · {view_jobs.loc[view_jobs['id'] == x, 'channel_name'].item()} ({'대기' if '대기' in view_jobs.loc[view_jobs['id'] == x, 'stage'].item() else '완료'})",
                 )
         jb = jobs[jobs["id"] == sid].iloc[0]
         ch_n = jb["channel_name"]
@@ -357,9 +351,7 @@ with t3:
                             (et, edited_script, int(jb["id"])),
                         )
                     else:
-                        conn.execute(
-                            "UPDATE pipeline_jobs SET title=?, script=? WHERE id=?", (et, edited_script, int(jb["id"]))
-                        )
+                        conn.execute("UPDATE pipeline_jobs SET title=?, script=? WHERE id=?", (et, edited_script, int(jb["id"])))
                     conn.commit()
                     if resubmitted:
                         record_event(
@@ -387,19 +379,11 @@ with t3:
                         if flow:
                             st.session_state["oauth_flow"] = flow
                             st.session_state["oauth_channel"] = ch_n
-                            st.markdown(
-                                f"👉 **[Google 로그인 페이지 열기]({url})** 후 리다이렉트된 주소창 URL 전체를 아래에 붙여넣으세요."
-                            )
+                            st.markdown(f"👉 **[Google 로그인 페이지 열기]({url})** 후 리다이렉트된 주소창 URL 전체를 아래에 붙여넣으세요.")
                         else:
                             st.error(url)
-                    auth_code = st.text_input(
-                        "리다이렉트 URL(또는 인증 코드) 붙여넣기", key=f"oauth-code-{safe_channel}"
-                    )
-                    if (
-                        st.button("인증 토큰 저장", key=f"oauth-save-{safe_channel}", use_container_width=True)
-                        and auth_code
-                        and st.session_state.get("oauth_channel") == ch_n
-                    ):
+                    auth_code = st.text_input("리다이렉트 URL(또는 인증 코드) 붙여넣기", key=f"oauth-code-{safe_channel}")
+                    if st.button("인증 토큰 저장", key=f"oauth-save-{safe_channel}", use_container_width=True) and auth_code and st.session_state.get("oauth_channel") == ch_n:
                         yt_uploader.save_auth_code(ch_n, st.session_state["oauth_flow"], auth_code)
                         st.session_state.pop("oauth_flow", None)
                         st.session_state.pop("oauth_channel", None)
@@ -407,14 +391,8 @@ with t3:
                         st.rerun()
                 else:
                     st.caption(f"🟢 `{ch_n}` YouTube 업로드 토큰 연결됨")
-                    if (
-                        not token_status.get("analytics")
-                        or token_status.get("error")
-                        or (token_status.get("expired") and not token_status.get("refreshable"))
-                    ):
-                        st.warning(
-                            "YouTube Analytics 읽기 전용 권한이 없습니다. 실제 조회수/구독자/참여율을 보려면 다시 동의해 주세요."
-                        )
+                    if not token_status.get("analytics") or token_status.get("error") or (token_status.get("expired") and not token_status.get("refreshable")):
+                        st.warning("YouTube Analytics 읽기 전용 권한이 없습니다. 실제 조회수/구독자/참여율을 보려면 다시 동의해 주세요.")
                         if st.button(
                             "🔐 Analytics 읽기 전용 권한 추가",
                             key=f"analytics-oauth-link-{safe_channel}",
@@ -424,14 +402,10 @@ with t3:
                             if flow:
                                 st.session_state["oauth_flow"] = flow
                                 st.session_state["oauth_channel"] = ch_n
-                                st.markdown(
-                                    f"👉 **[Google 권한 동의 페이지 열기]({url})** 후 리다이렉트 URL 전체를 아래에 붙여넣으세요."
-                                )
+                                st.markdown(f"👉 **[Google 권한 동의 페이지 열기]({url})** 후 리다이렉트 URL 전체를 아래에 붙여넣으세요.")
                             else:
                                 st.error(url)
-                        auth_code = st.text_input(
-                            "Analytics 권한 리다이렉트 URL", key=f"analytics-oauth-code-{safe_channel}"
-                        )
+                        auth_code = st.text_input("Analytics 권한 리다이렉트 URL", key=f"analytics-oauth-code-{safe_channel}")
                         if (
                             st.button(
                                 "Analytics 권한 저장",
@@ -449,9 +423,7 @@ with t3:
                     else:
                         st.caption("🟢 YouTube Analytics 읽기 전용 권한 연결됨")
                     if jb["stage"] == "업로드 상태 확인 필요":
-                        st.warning(
-                            "YouTube 업로드는 생성됐지만 Private 상태를 확인하지 못했습니다. 중복 업로드를 막기 위해 재시도를 차단했습니다."
-                        )
+                        st.warning("YouTube 업로드는 생성됐지만 Private 상태를 확인하지 못했습니다. 중복 업로드를 막기 위해 재시도를 차단했습니다.")
                     if st.button(
                         "✅ 최종 컨펌 승인 및 유튜브 비공개 업로드",
                         type="primary",
@@ -461,9 +433,7 @@ with t3:
                         if c1:
                             output_root = os.path.realpath("output")
                             video_path = os.path.realpath(jb["video_path"])
-                            if os.path.commonpath([output_root, video_path]) != output_root or not os.path.isfile(
-                                video_path
-                            ):
+                            if os.path.commonpath([output_root, video_path]) != output_root or not os.path.isfile(video_path):
                                 st.error("output 폴더 안의 실제 영상 파일만 업로드할 수 있습니다.")
                                 st.stop()
                             if not claim_upload(conn, int(jb["id"])):
@@ -478,14 +448,8 @@ with t3:
                             )
                             with st.spinner("YouTube Studio로 영상 전송 중..."):
                                 ok, msg = yt_uploader.upload_to_youtube(ch_n, jb["video_path"], et, jb["script"])
-                            privacy_unverified = msg.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:") or msg.startswith(
-                                "UPLOAD_RESULT_UNCERTAIN:"
-                            )
-                            event_type = (
-                                "upload.completed"
-                                if ok
-                                else ("upload.privacy_unverified" if privacy_unverified else "upload.failed")
-                            )
+                            privacy_unverified = msg.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:") or msg.startswith("UPLOAD_RESULT_UNCERTAIN:")
+                            event_type = "upload.completed" if ok else ("upload.privacy_unverified" if privacy_unverified else "upload.failed")
                             record_event(
                                 event_type,
                                 entity_type="pipeline_job",
@@ -501,9 +465,7 @@ with t3:
                                 st.success(msg)
                                 st.balloons()
                             elif privacy_unverified:
-                                st.error(
-                                    "업로드 결과 또는 Private 상태를 확인하지 못했습니다. 중복 업로드를 방지하기 위해 재시도를 차단했습니다."
-                                )
+                                st.error("업로드 결과 또는 Private 상태를 확인하지 못했습니다. 중복 업로드를 방지하기 위해 재시도를 차단했습니다.")
                             else:
                                 st.error(f"업로드 실패: {msg}")
         reject_note = st.text_input("반려 사유 (선택)", max_chars=2000, key=f"reject-note-{int(jb['id'])}")

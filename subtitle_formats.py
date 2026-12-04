@@ -96,10 +96,6 @@ def export_subtitles(cues: list[dict[str, Any]], *, format: str = "srt") -> str:
         content = cue.get("text")
         if not isinstance(content, str) or not content.strip():
             raise SubtitleFormatError("subtitle_cue_text_required")
-        blocks.append(
-            f"{index if selected == 'srt' else ''}".strip()
-            + ("\n" if selected == "srt" else "")
-            + f"{_from_ms(start, separator)} --> {_from_ms(end, separator)}\n{content.strip()}"
-        )
+        blocks.append(f"{index if selected == 'srt' else ''}".strip() + ("\n" if selected == "srt" else "") + f"{_from_ms(start, separator)} --> {_from_ms(end, separator)}\n{content.strip()}")
     body = "\n\n".join(blocks)
     return ("WEBVTT\n\n" + body + "\n") if selected == "vtt" else (body + ("\n" if body else ""))

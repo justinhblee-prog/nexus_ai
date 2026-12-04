@@ -27,9 +27,7 @@ class VideoQATests(unittest.TestCase):
                 {"codec_type": "audio", "codec_name": "aac", "sample_rate": "44100", "channels": 2},
             ],
         }
-        with patch(
-            "video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))
-        ) as probe:
+        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))) as probe:
             result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertTrue(result["ok"])
         self.assertEqual(result["path"], self.path)
@@ -66,9 +64,7 @@ class VideoQATests(unittest.TestCase):
                 {"codec_type": "audio", "codec_name": "aac", "sample_rate": "22050", "channels": 2},
             ],
         }
-        with patch(
-            "video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))
-        ) as probe:
+        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))) as probe:
             result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertFalse(result["ok"])
         self.assertEqual(probe.call_count, 1)

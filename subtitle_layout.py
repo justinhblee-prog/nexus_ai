@@ -53,9 +53,7 @@ def wrap_subtitle_lines(text, font, draw, max_width=840, max_lines=6):
     return lines, truncated
 
 
-def subtitle_box_geometry(
-    line_count, frame_height=1920, line_height=90, padding_top=28, padding_bottom=22, safe_top=340, safe_bottom=1540
-):
+def subtitle_box_geometry(line_count, frame_height=1920, line_height=90, padding_top=28, padding_bottom=22, safe_top=340, safe_bottom=1540):
     """Center subtitle box while keeping it clear of top/bottom UI overlays."""
     count = max(1, int(line_count))
     box_height = count * line_height + padding_top + padding_bottom
@@ -77,11 +75,7 @@ def contrast_ratio(foreground, background):
     """Return WCAG relative-luminance contrast ratio for two sRGB RGB triples."""
 
     def luminance(rgb):
-        if (
-            not isinstance(rgb, (tuple, list))
-            or len(rgb) != 3
-            or any(not isinstance(value, int) or value < 0 or value > 255 for value in rgb)
-        ):
+        if not isinstance(rgb, (tuple, list)) or len(rgb) != 3 or any(not isinstance(value, int) or value < 0 or value > 255 for value in rgb):
             raise ValueError("rgb_color_must_contain_three_8bit_integers")
         channels = []
         for value in rgb:

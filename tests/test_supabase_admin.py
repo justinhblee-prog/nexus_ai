@@ -68,9 +68,7 @@ class SupabaseAdminClientTests(unittest.TestCase):
         result = client.consume_oauth_state("a" * 64)
         self.assertEqual(result["user_id"], "user-1")
         self.assertEqual(http.call_args.args[0], "POST")
-        self.assertEqual(
-            http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"]
-        )
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
         with self.assertRaises(ValueError):
             client.rpc("drop_everything", {})
 
@@ -107,9 +105,7 @@ class SupabaseAdminClientTests(unittest.TestCase):
         client.upload_storage_object(key, b"video-bytes")
         self.assertIn("/storage/v1/object/nexus-shorts/", http.call_args.args[1])
         self.assertEqual(http.call_args.kwargs["data"], b"video-bytes")
-        self.assertEqual(
-            http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"]
-        )
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
 
     def test_studio_project_and_workspace_asset_are_loaded_with_private_storage(self):
         http = Mock()
@@ -125,8 +121,7 @@ class SupabaseAdminClientTests(unittest.TestCase):
         asset_response.json.return_value = [
             {
                 "asset_id": "asset-1",
-                "storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/"
-                + "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-source.png",
+                "storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/" + "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-source.png",
                 "media_type": "image/png",
                 "size_bytes": 1200,
             }
@@ -219,9 +214,7 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertEqual(http.call_args.kwargs["json"]["channel_id"], "22222222-2222-4222-8222-222222222222")
         self.assertEqual(http.call_args.kwargs["json"]["period"], "month")
         self.assertEqual(http.call_args.kwargs["json"]["metrics"]["views"], 42)
-        self.assertEqual(
-            http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"]
-        )
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
 
     def test_analytics_snapshot_rejects_invalid_ids_period_and_metrics(self):
         client = SupabaseAdminRestClient(ENV, http_request=Mock())
@@ -285,9 +278,7 @@ class SupabaseAdminClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.enqueue_account_deletion("../../user", {})
         with self.assertRaises(ValueError):
-            client.update_account_deletion_request(
-                "11111111-1111-4111-8111-111111111111", "worker-1", "done", "complete"
-            )
+            client.update_account_deletion_request("11111111-1111-4111-8111-111111111111", "worker-1", "done", "complete")
 
     def test_existing_account_deletion_request_lookup_is_service_role_only(self):
         http = Mock()
@@ -365,9 +356,7 @@ class SupabaseAdminClientTests(unittest.TestCase):
     def test_active_account_deletion_leases_use_service_role_rpc_and_validate_workspace_ids(self):
         http = Mock()
         response = Mock(status_code=200)
-        response.json.return_value = [
-            {"workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "lease_kind": "render"}
-        ]
+        response.json.return_value = [{"workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "lease_kind": "render"}]
         http.return_value = response
         client = SupabaseAdminRestClient(ENV, http_request=http)
         rows = client.list_account_deletion_active_leases(["wsp_11111111-1111-4111-8111-111111111111"])
@@ -435,9 +424,7 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertEqual(rows[0]["provider"], "youtube")
         self.assertNotIn("encrypted_refresh_token", rows[0])
         self.assertIn("youtube_connections", http.call_args.args[1])
-        self.assertEqual(
-            http.call_args.kwargs["params"]["workspace_id"], "in.(wsp_11111111-1111-4111-8111-111111111111)"
-        )
+        self.assertEqual(http.call_args.kwargs["params"]["workspace_id"], "in.(wsp_11111111-1111-4111-8111-111111111111)")
         with self.assertRaises(ValueError):
             client.list_youtube_connections_for_workspaces(["../../workspace"])
 
@@ -527,9 +514,7 @@ class SupabaseAdminClientTests(unittest.TestCase):
         client = SupabaseAdminRestClient(ENV, http_request=http)
         self.assertTrue(client.delete_auth_user("11111111-1111-4111-8111-111111111111"))
         self.assertIn("/auth/v1/admin/users/11111111-1111-4111-8111-111111111111", http.call_args.args[1])
-        self.assertEqual(
-            http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"]
-        )
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
 
     def test_global_session_revocation_uses_the_user_token_not_service_role(self):
         http = Mock()
@@ -647,9 +632,7 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertEqual(http.call_args.kwargs["json"]["p_content_sha256"], "a" * 64)
 
         response.json.return_value = True
-        self.assertTrue(
-            client.record_tiktok_inbox_init_result("33333333-3333-4333-8333-333333333333", "v_inbox~provider-id")
-        )
+        self.assertTrue(client.record_tiktok_inbox_init_result("33333333-3333-4333-8333-333333333333", "v_inbox~provider-id"))
         self.assertIn("/rpc/record_tiktok_inbox_init_result", http.call_args.args[1])
         self.assertTrue(client.mark_tiktok_inbox_init_unknown("33333333-3333-4333-8333-333333333333"))
         self.assertIn("/rpc/mark_tiktok_inbox_init_unknown", http.call_args.args[1])

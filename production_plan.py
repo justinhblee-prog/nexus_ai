@@ -62,9 +62,7 @@ def build_daily_production_plan(
         requested_count = round(daily_target * requested_share)
         original_count = max(minimum_master_count, requested_count)
         original_count = min(daily_target - 1, original_count)
-        mix_strategy = (
-            "explicit_share_adjusted_to_feasible_minimum" if original_count != requested_count else "explicit_share"
-        )
+        mix_strategy = "explicit_share_adjusted_to_feasible_minimum" if original_count != requested_count else "explicit_share"
     actual_share = original_count / daily_target
 
     return {

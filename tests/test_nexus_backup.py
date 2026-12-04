@@ -30,12 +30,8 @@ class NexusBackupTests(unittest.TestCase):
         (root / "export").mkdir()
         (root / "export" / "captions.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nNEXUS\n", encoding="utf-8")
         (root / "tokens").mkdir()
-        (root / "tokens" / "yt_token_BrainGlitch.json").write_text(
-            '{"refresh_token":"sensitive-refresh-token-for-backup"}', encoding="utf-8"
-        )
-        (root / "tokens" / "client_secret.json").write_text(
-            '{"client_secret":"sensitive-google-client-secret"}', encoding="utf-8"
-        )
+        (root / "tokens" / "yt_token_BrainGlitch.json").write_text('{"refresh_token":"sensitive-refresh-token-for-backup"}', encoding="utf-8")
+        (root / "tokens" / "client_secret.json").write_text('{"client_secret":"sensitive-google-client-secret"}', encoding="utf-8")
         (root / ".env").write_text("NEXUS_API_PASSWORD=local-password-that-must-not-be-backed-up\n", encoding="utf-8")
 
     def test_encrypted_backup_round_trips_sqlite_media_and_oauth_tokens_without_env(self):

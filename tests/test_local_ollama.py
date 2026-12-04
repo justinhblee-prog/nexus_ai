@@ -168,10 +168,7 @@ class LocalOllamaTranslationTests(unittest.TestCase):
     def test_generation_rejects_script_matching_recent_workspace_content(self):
         http = Mock()
         response = Mock()
-        previous_script = (
-            "A practical explanation of how people build reliable digital habits, "
-            "notice misleading patterns, and make more deliberate everyday choices. "
-        ) * 3
+        previous_script = ("A practical explanation of how people build reliable digital habits, notice misleading patterns, and make more deliberate everyday choices. ") * 3
         response.json.return_value = {
             "message": {
                 "content": json.dumps(
@@ -202,10 +199,7 @@ class LocalOllamaTranslationTests(unittest.TestCase):
     def test_generation_rejects_duplicate_scripts_with_distinct_topics(self):
         http = Mock()
         response = Mock()
-        repeated_script = (
-            "A practical explanation of how everyday digital habits shape attention, "
-            "decision making, and the way people organize their work. "
-        ) * 3
+        repeated_script = ("A practical explanation of how everyday digital habits shape attention, decision making, and the way people organize their work. ") * 3
         response.json.return_value = {
             "message": {
                 "content": json.dumps(
@@ -238,10 +232,7 @@ class LocalOllamaTranslationTests(unittest.TestCase):
     def test_generation_rejects_near_duplicate_scripts_with_distinct_topics(self):
         http = Mock()
         response = Mock()
-        first = (
-            "A practical explanation of how everyday digital habits shape attention, "
-            "decision making, and the way people organize their work. "
-        ) * 3
+        first = ("A practical explanation of how everyday digital habits shape attention, decision making, and the way people organize their work. ") * 3
         second = first[:-18] + "and the way teams organize their work."
         response.json.return_value = {
             "message": {
@@ -368,10 +359,7 @@ class LocalOllamaTranslationTests(unittest.TestCase):
                     {
                         "title": "A sharper creator angle",
                         "hook": "The detail everyone misses",
-                        "script": "The detail everyone misses: "
-                        + " ".join(
-                            ["A newly structured explanation with reordered reasoning and a distinct ending."] * 4
-                        ),
+                        "script": "The detail everyone misses: " + " ".join(["A newly structured explanation with reordered reasoning and a distinct ending."] * 4),
                         "cta": "Save this useful breakdown",
                         "transformation_summary": "Changed the opening hook, reordered the explanation, and replaced the closing payoff.",
                     }
@@ -379,10 +367,7 @@ class LocalOllamaTranslationTests(unittest.TestCase):
             }
         }
         http.return_value = response
-        source = " ".join(
-            ["The original source explains a topic with a different opening and a simple sequence of factual details."]
-            * 3
-        )
+        source = " ".join(["The original source explains a topic with a different opening and a simple sequence of factual details."] * 3)
         result = adapt_short_content_for_platform(
             title="Original title",
             script=source,
@@ -429,9 +414,7 @@ class LocalOllamaTranslationTests(unittest.TestCase):
     def test_platform_adaptation_requires_private_local_ollama(self):
         http = Mock()
         with self.assertRaisesRegex(RuntimeError, "local_ollama_not_configured"):
-            adapt_short_content_for_platform(
-                title="Title", script="S" * 220, platform_id="youtube", env={}, http_request=http
-            )
+            adapt_short_content_for_platform(title="Title", script="S" * 220, platform_id="youtube", env={}, http_request=http)
         http.assert_not_called()
 
     def test_translation_errors_fail_closed_without_returning_partial_copy(self):

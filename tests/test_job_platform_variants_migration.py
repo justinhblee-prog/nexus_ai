@@ -4,9 +4,7 @@ import unittest
 
 class JobPlatformVariantMigrationTests(unittest.TestCase):
     def test_variant_inventory_is_tenant_scoped_and_privately_written(self):
-        sql = Path("supabase/migrations/20261130030000_nexus_job_platform_variant_inventory.sql").read_text(
-            encoding="utf-8"
-        )
+        sql = Path("supabase/migrations/20261130030000_nexus_job_platform_variant_inventory.sql").read_text(encoding="utf-8")
         self.assertIn("CREATE TABLE public.shorts_job_platform_variants", sql)
         self.assertIn("FOREIGN KEY (workspace_id, job_id)", sql)
         self.assertIn("FOREIGN KEY (workspace_id, target_channel_id)", sql)
@@ -25,9 +23,7 @@ class JobPlatformVariantMigrationTests(unittest.TestCase):
         self.assertNotIn("GRANT UPDATE", sql)
 
     def test_parent_and_variant_review_is_one_authenticated_atomic_rpc(self):
-        sql = Path("supabase/migrations/20261130040000_nexus_atomic_platform_variant_review.sql").read_text(
-            encoding="utf-8"
-        )
+        sql = Path("supabase/migrations/20261130040000_nexus_atomic_platform_variant_review.sql").read_text(encoding="utf-8")
         self.assertIn("CREATE OR REPLACE FUNCTION public.review_hosted_shorts_job", sql)
         self.assertIn("FOR UPDATE", sql)
         self.assertIn("p_decision IS NULL OR p_decision NOT IN", sql)
@@ -39,9 +35,7 @@ class JobPlatformVariantMigrationTests(unittest.TestCase):
         self.assertNotIn("GRANT UPDATE ON public.shorts_job_platform_variants", sql)
 
     def test_review_pending_variant_requires_private_asset_reference(self):
-        sql = Path("supabase/migrations/20261130030000_nexus_job_platform_variant_inventory.sql").read_text(
-            encoding="utf-8"
-        )
+        sql = Path("supabase/migrations/20261130030000_nexus_job_platform_variant_inventory.sql").read_text(encoding="utf-8")
         self.assertIn(
             "(status = 'review_pending' AND asset_id IS NOT NULL AND storage_key IS NOT NULL)",
             sql,

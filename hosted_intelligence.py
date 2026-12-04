@@ -30,13 +30,7 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
     if not isinstance(value, str):
         return ""
     candidate = value.strip()
-    if (
-        not candidate
-        or len(candidate) > limit
-        or candidate != value
-        or any(char.isspace() for char in candidate)
-        or chr(92) in candidate
-    ):
+    if not candidate or len(candidate) > limit or candidate != value or any(char.isspace() for char in candidate) or chr(92) in candidate:
         return ""
     from urllib.parse import urlsplit
 
@@ -74,9 +68,7 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "language": _text(row.get("language"), 16),
         "source": _text(row.get("source") or row.get("source_name"), 80),
         "source_url": source_url,
-        "reach_estimate": _number(
-            next((row[key] for key in ("reach_estimate", "views", "volume") if row.get(key) is not None), None)
-        ),
+        "reach_estimate": _number(next((row[key] for key in ("reach_estimate", "views", "volume") if row.get(key) is not None), None)),
         "source_score": _number(row.get("source_score")),
         "source_score_label": _text(row.get("source_score_label"), 48),
         # Zero is a valid provider rank; fall back only when the primary field is absent.
@@ -94,10 +86,7 @@ def build_intelligence_snapshot(rows: Iterable[dict[str, Any]], *, limit: int = 
     safe_limit = max(1, min(int(limit), 500))
     trends = [item for row in rows if (item := normalize_trend(row)) is not None][:safe_limit]
     country_counts = Counter(item["country_code"] or "GLOBAL" for item in trends)
-    region_counts = [
-        {"country_code": country, "trend_count": count}
-        for country, count in sorted(country_counts.items(), key=lambda pair: (-pair[1], pair[0]))
-    ]
+    region_counts = [{"country_code": country, "trend_count": count} for country, count in sorted(country_counts.items(), key=lambda pair: (-pair[1], pair[0]))]
     observed = [item["observed_at"] for item in trends if item["observed_at"]]
     return {
         "as_of": max(observed) if observed else None,

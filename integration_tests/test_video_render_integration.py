@@ -48,9 +48,7 @@ class VideoRenderIntegrationTests(unittest.TestCase):
             os.chdir(workspace)
             try:
                 with (
-                    patch.object(
-                        video_maker, "create_cinematic_bg", return_value=Image.new("RGB", (1200, 2133), (12, 24, 42))
-                    ),
+                    patch.object(video_maker, "create_cinematic_bg", return_value=Image.new("RGB", (1200, 2133), (12, 24, 42))),
                     patch.object(video_maker, "generate_announcer_audio", side_effect=offline_audio),
                     patch.object(video_maker, "get_korean_font", return_value=ImageFont.load_default()),
                 ):

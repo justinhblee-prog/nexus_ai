@@ -21,9 +21,7 @@ class TikTokOAuthTests(unittest.TestCase):
         with self.assertRaises(TikTokOAuthError):
             TikTokOAuthConfig.from_env({**ENV, "NEXUS_TIKTOK_OAUTH_REDIRECT_URI": "https://api.example.test/callback"})
         with self.assertRaises(TikTokOAuthError):
-            TikTokOAuthConfig.from_env(
-                {**ENV, "NEXUS_TIKTOK_OAUTH_REDIRECT_URI": ENV["NEXUS_TIKTOK_OAUTH_REDIRECT_URI"] + "?workspace=x"}
-            )
+            TikTokOAuthConfig.from_env({**ENV, "NEXUS_TIKTOK_OAUTH_REDIRECT_URI": ENV["NEXUS_TIKTOK_OAUTH_REDIRECT_URI"] + "?workspace=x"})
         with self.assertRaises(TikTokOAuthError):
             TikTokOAuthConfig.from_env({**ENV, "NEXUS_HOSTED_APP_URL": "https://app.example.test/path"})
 

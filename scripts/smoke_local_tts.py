@@ -102,9 +102,7 @@ def main() -> int:
                 "file_bytes": output.stat().st_size,
             }
         )
-        print(
-            f"{language}: first {first_elapsed:.2f}s / repeat {repeat_elapsed:.2f}s, {frames / sample_rate:.2f}s audio -> {output}"
-        )
+        print(f"{language}: first {first_elapsed:.2f}s / repeat {repeat_elapsed:.2f}s, {frames / sample_rate:.2f}s audio -> {output}")
 
     if cuda_available:
         try:

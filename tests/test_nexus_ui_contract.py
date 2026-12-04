@@ -44,9 +44,7 @@ class NexusUiContractTests(unittest.TestCase):
         self.assertIn('[data-layout="executive"] .nexus-shell', self.html)
 
     def test_discovery_enqueue_checks_http_response_before_success(self):
-        handler = self.script.split("async function produceFromModal()", 1)[1].split(
-            "async function loadOpsMetrics()", 1
-        )[0]
+        handler = self.script.split("async function produceFromModal()", 1)[1].split("async function loadOpsMetrics()", 1)[0]
         self.assertIn("if (!response.ok) throw new Error", handler)
         self.assertIn('credentials: "same-origin"', handler)
 

@@ -64,9 +64,7 @@ def resolve_tiktok_inbox_access_token(
                 admin.update_connection(str(connection_id), workspace_id, {"status": "reauth_required"})
             except Exception:
                 pass
-            raise TikTokHostedCredentialError(
-                "TikTok refresh outcome is uncertain; reauthorization is required"
-            ) from refresh_error
+            raise TikTokHostedCredentialError("TikTok refresh outcome is uncertain; reauthorization is required") from refresh_error
         try:
             access_token = token_data.get("access_token")
             if not isinstance(access_token, str) or not access_token.strip():
@@ -85,9 +83,7 @@ def resolve_tiktok_inbox_access_token(
                 admin.update_connection(str(connection_id), workspace_id, {"status": "reauth_required"})
             except Exception:
                 pass
-            raise TikTokHostedCredentialError(
-                "TikTok refreshed credentials could not be safely persisted; reauthorization is required"
-            ) from preparation_error
+            raise TikTokHostedCredentialError("TikTok refreshed credentials could not be safely persisted; reauthorization is required") from preparation_error
 
         try:
             persisted = admin.upsert_credential(
@@ -104,17 +100,13 @@ def resolve_tiktok_inbox_access_token(
                 admin.update_connection(str(connection_id), workspace_id, {"status": "reauth_required"})
             except Exception:
                 pass
-            raise TikTokHostedCredentialError(
-                "TikTok refresh-token rotation was uncertain; reauthorization is required"
-            ) from persistence_error
+            raise TikTokHostedCredentialError("TikTok refresh-token rotation was uncertain; reauthorization is required") from persistence_error
         if persisted is False:
             try:
                 admin.update_connection(str(connection_id), workspace_id, {"status": "reauth_required"})
             except Exception:
                 pass
-            raise TikTokHostedCredentialError(
-                "TikTok refresh-token rotation was not persisted; reauthorization is required"
-            )
+            raise TikTokHostedCredentialError("TikTok refresh-token rotation was not persisted; reauthorization is required")
         if "video.upload" not in effective_scopes:
             raise TikTokHostedCredentialError("TikTok video.upload authorization is no longer available")
 

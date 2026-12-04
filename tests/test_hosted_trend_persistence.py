@@ -102,9 +102,7 @@ class SharedTrendStoreTests(unittest.TestCase):
             [],
         ]
         result = read_shared_trends(client)
-        self.assertEqual(
-            [item["topic"] for item in result["items"]], ["AI News", "AI News", "Robotics", "Credential leak"]
-        )
+        self.assertEqual([item["topic"] for item in result["items"]], ["AI News", "AI News", "Robotics", "Credential leak"])
         self.assertEqual(result["items"][0]["source_url"], "https://example.test/a")
         self.assertEqual(result["items"][1]["region"], "US")
         self.assertEqual(result["items"][1]["source_url"], "https://example.test/us")
@@ -154,10 +152,7 @@ class SharedTrendStoreTests(unittest.TestCase):
 
     def test_market_aggregates_count_all_signals_even_when_items_are_paginated(self):
         client = Mock()
-        rows = [
-            {"region": "KR", "topic": f"Trend {index}", "source_name": "Google Trends KR", "rank_no": index + 1}
-            for index in range(101)
-        ]
+        rows = [{"region": "KR", "topic": f"Trend {index}", "source_name": "Google Trends KR", "rank_no": index + 1} for index in range(101)]
         rows.append({"region": "US", "topic": "US Trend", "source_name": "Google Trends US", "rank_no": 1})
         client.select.side_effect = [
             rows,
@@ -309,9 +304,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
         self.assertIn("No Supabase writes were made", workflow)
 
     def test_observation_migration_region_constraint_matches_all_collector_markets(self):
-        migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(
-            encoding="utf-8"
-        )
+        migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
         constraint = migration.split("region text NOT NULL CHECK (region IN (", 1)[1].split("))", 1)[0]
         allowed_regions = {part.strip().strip("'") for part in constraint.split(",")}
         self.assertEqual(allowed_regions, set(OBSERVATION_REGIONS))
@@ -554,9 +547,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual(persist_period(admin, "daily", str(path)), 1)
             admin.upsert_public_trend_signals.assert_called_once()
             admin.upsert_public_trend_scan.assert_called_once()
-            admin.delete_stale_public_trend_signals.assert_called_once_with(
-                "daily", "Google Trends KR", "2026-12-03T00:00:00"
-            )
+            admin.delete_stale_public_trend_signals.assert_called_once_with("daily", "Google Trends KR", "2026-12-03T00:00:00")
 
     def test_run_once_honors_configured_persistent_database_path(self):
         import os
@@ -713,9 +704,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                 ),
             ]
             conn.executemany("INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
-            source_summary = {
-                name: {"status": "success"} for name in ("Feed Safe", "Feed Credentials", "Feed Malformed")
-            }
+            source_summary = {name: {"status": "success"} for name in ("Feed Safe", "Feed Credentials", "Feed Malformed")}
             conn.execute(
                 """INSERT INTO radar_scans
                    (period_type,status,started_at,completed_at,item_count,

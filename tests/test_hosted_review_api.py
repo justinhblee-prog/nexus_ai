@@ -137,9 +137,7 @@ class HostedReviewApiTests(unittest.TestCase):
             patch.object(self.api, "_hosted_rest_client", return_value=client),
             patch.object(self.api, "_require_workspace_member"),
         ):
-            result = self.api.hosted_create_job_revision(
-                "wsp_11111111-1111-4111-8111-111111111111", JOB_ID, req, self.revision_request()
-            )
+            result = self.api.hosted_create_job_revision("wsp_11111111-1111-4111-8111-111111111111", JOB_ID, req, self.revision_request())
         self.assertEqual(result, created)
         client.rpc.assert_called_once_with(
             "create_hosted_shorts_job_revision",
@@ -167,9 +165,7 @@ class HostedReviewApiTests(unittest.TestCase):
             patch.object(self.api, "_require_workspace_member"),
         ):
             with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_create_job_revision(
-                    "wsp_11111111-1111-4111-8111-111111111111", JOB_ID, req, self.revision_request()
-                )
+                self.api.hosted_create_job_revision("wsp_11111111-1111-4111-8111-111111111111", JOB_ID, req, self.revision_request())
         self.assertEqual(raised.exception.status_code, 409)
 
     def test_revision_idempotency_conflict_is_reported_as_conflict(self):
@@ -184,9 +180,7 @@ class HostedReviewApiTests(unittest.TestCase):
             patch.object(self.api, "_require_workspace_member"),
         ):
             with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_create_job_revision(
-                    "wsp_11111111-1111-4111-8111-111111111111", JOB_ID, req, self.revision_request()
-                )
+                self.api.hosted_create_job_revision("wsp_11111111-1111-4111-8111-111111111111", JOB_ID, req, self.revision_request())
         self.assertEqual(raised.exception.status_code, 409)
 
     def test_non_admin_is_denied_by_database_rpc(self):

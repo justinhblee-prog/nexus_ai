@@ -47,9 +47,7 @@ def build_benchmark_plan(platform_ids=DEFAULT_PLATFORMS, total_target=30, minimu
         "plan": plan,
         "outputs": outputs,
         "output_count": len(outputs),
-        "per_platform": {
-            platform: sum(item["platform_id"] == platform for item in outputs) for platform in platform_ids
-        },
+        "per_platform": {platform: sum(item["platform_id"] == platform for item in outputs) for platform in platform_ids},
     }
 
 
@@ -112,9 +110,7 @@ def _completion_status(completed, planned):
     return "failed"
 
 
-def run_benchmark(
-    plan_bundle, *, channel_name="NEXUS", persona="전문가 톤", keep_artifacts=False, artifact_dir=None, report_path=None
-):
+def run_benchmark(plan_bundle, *, channel_name="NEXUS", persona="전문가 톤", keep_artifacts=False, artifact_dir=None, report_path=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     from local_ollama import adapt_short_content_for_platform, generate_short_content_batch
     from platform_adaptation import render_platform_variant, validate_platform_variant
@@ -159,9 +155,7 @@ def run_benchmark(
 
     rows = []
     failures = []
-    for master_index, targets in enumerate(
-        allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
-    ):
+    for master_index, targets in enumerate(allocate_platform_targets(plan["site_targets"], plan["original_content_count"])):
         master = originals[master_index]
         for target_index, platform_id in enumerate(targets):
             item_started = time.perf_counter()
@@ -227,9 +221,7 @@ def run_benchmark(
         "planned_outputs": plan_bundle["output_count"],
         "completed_outputs": len(rows),
         "failed_outputs": len(failures),
-        "per_platform_completed": {
-            platform: sum(row["platform_id"] == platform for row in rows) for platform in plan["site_targets"]
-        },
+        "per_platform_completed": {platform: sum(row["platform_id"] == platform for row in rows) for platform in plan["site_targets"]},
         "elapsed_seconds": round(elapsed, 3),
         "outputs_per_hour_observed": round(len(rows) / elapsed * 3600, 2) if elapsed else 0,
         "render_seconds_median": round(statistics.median(durations), 3) if durations else None,

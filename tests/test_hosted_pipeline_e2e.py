@@ -42,11 +42,7 @@ class PipelineAdmin:
         return {**self.job, "lease_token": self.job["render_lease"]}
 
     def heartbeat_shorts_job(self, job_id, lease_token, lease_seconds):
-        return (
-            job_id == self.job["job_id"]
-            and lease_token == self.job["render_lease"]
-            and self.job["stage"] == "rendering"
-        )
+        return job_id == self.job["job_id"] and lease_token == self.job["render_lease"] and self.job["stage"] == "rendering"
 
     def list_job_platform_variants(self, job_id, workspace_id):
         # Legacy single-channel fixtures intentionally exercise the no-derivative path.
@@ -97,11 +93,7 @@ class PipelineAdmin:
         return {**self.job, "lease_token": self.job["upload_lease"]}
 
     def heartbeat_shorts_upload_job(self, job_id, lease_token, lease_seconds):
-        return (
-            job_id == self.job["job_id"]
-            and lease_token == self.job["upload_lease"]
-            and self.job["stage"] == "uploading"
-        )
+        return job_id == self.job["job_id"] and lease_token == self.job["upload_lease"] and self.job["stage"] == "uploading"
 
     def get_credential(self, connection_id):
         if connection_id != self.job["connection_id"]:
@@ -112,12 +104,7 @@ class PipelineAdmin:
         return self.storage[key]
 
     def record_shorts_upload_video_id(self, job_id, lease_token, video_id, channel_id, privacy_status):
-        if (
-            job_id != self.job["job_id"]
-            or lease_token != self.job["upload_lease"]
-            or channel_id != self.job["provider_channel_id"]
-            or privacy_status != "private"
-        ):
+        if job_id != self.job["job_id"] or lease_token != self.job["upload_lease"] or channel_id != self.job["provider_channel_id"] or privacy_status != "private":
             return False
         self.job["provider_video_id"] = video_id
         self.job["privacy_status"] = privacy_status

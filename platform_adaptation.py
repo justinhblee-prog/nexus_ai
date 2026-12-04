@@ -70,9 +70,7 @@ def build_platform_metadata(
         raise ValueError("title is required")
     source_description = str(description or "").strip()
     clean_title, title_truncated = _truncate_editorial_text(source_title, EDITORIAL_LIMITS[platform_id]["title"])
-    clean_description, body_truncated = _truncate_editorial_text(
-        source_description, EDITORIAL_LIMITS[platform_id]["body"]
-    )
+    clean_description, body_truncated = _truncate_editorial_text(source_description, EDITORIAL_LIMITS[platform_id]["body"])
 
     localization_status = "not_requested"
     requested_locale = str(locale).strip()[:32] if locale else None
@@ -92,20 +90,12 @@ def build_platform_metadata(
             translated_description = str(translated.get("description") or "").strip()
             if not translated_title:
                 raise ValueError("translator_title_missing")
-            clean_title, title_truncated = _truncate_editorial_text(
-                translated_title, EDITORIAL_LIMITS[platform_id]["title"]
-            )
-            clean_description, body_truncated = _truncate_editorial_text(
-                translated_description, EDITORIAL_LIMITS[platform_id]["body"]
-            )
+            clean_title, title_truncated = _truncate_editorial_text(translated_title, EDITORIAL_LIMITS[platform_id]["title"])
+            clean_description, body_truncated = _truncate_editorial_text(translated_description, EDITORIAL_LIMITS[platform_id]["body"])
             localization_status = "translated_requires_review"
         except Exception:
-            clean_title, title_truncated = _truncate_editorial_text(
-                source_title, EDITORIAL_LIMITS[platform_id]["title"]
-            )
-            clean_description, body_truncated = _truncate_editorial_text(
-                source_description, EDITORIAL_LIMITS[platform_id]["body"]
-            )
+            clean_title, title_truncated = _truncate_editorial_text(source_title, EDITORIAL_LIMITS[platform_id]["title"])
+            clean_description, body_truncated = _truncate_editorial_text(source_description, EDITORIAL_LIMITS[platform_id]["body"])
             localization_status = "translation_failed_source_preserved"
 
     clean_tags = []
@@ -192,9 +182,7 @@ def _platform_render_command(binary, source, target, scale_crop, profile, encode
     ]
 
 
-def render_platform_variant(
-    source_path: str, output_path: str, platform_id: str, *, ffmpeg_bin: str | None = None, timeout: int = 900
-) -> dict:
+def render_platform_variant(source_path: str, output_path: str, platform_id: str, *, ffmpeg_bin: str | None = None, timeout: int = 900) -> dict:
     """Transcode a master into the platform profile, using NVENC with safe CPU fallback."""
     if platform_id not in PROFILES:
         raise ValueError("unsupported platform_id")
@@ -212,19 +200,14 @@ def render_platform_variant(
     if not binary:
         raise RuntimeError("ffmpeg_not_installed")
     profile = PROFILES[platform_id]
-    scale_crop = (
-        f"scale={profile.width}:{profile.height}:force_original_aspect_ratio=increase,"
-        f"crop={profile.width}:{profile.height},setsar=1"
-    )
+    scale_crop = f"scale={profile.width}:{profile.height}:force_original_aspect_ratio=increase,crop={profile.width}:{profile.height},setsar=1"
     os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
     requested = os.getenv("NEXUS_VIDEO_ENCODER", "auto").strip().lower()
     encoder = select_video_encoder(requested, ffmpeg_binary=binary)
     command = _platform_render_command(binary, source, target, scale_crop, profile, encoder)
     completed = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     if completed.returncode != 0 and requested == "auto" and encoder == "h264_nvenc":
-        logging.getLogger("nexus.video").warning(
-            "NVENC platform transcode failed; retrying with libx264 (%s)", platform_id
-        )
+        logging.getLogger("nexus.video").warning("NVENC platform transcode failed; retrying with libx264 (%s)", platform_id)
         try:
             if os.path.exists(target):
                 os.remove(target)
@@ -252,9 +235,7 @@ def render_platform_variant(
     }
 
 
-def render_platform_variants(
-    source_path: str, output_dir: str, platform_ids: list[str], *, ffmpeg_bin: str | None = None, timeout: int = 900
-) -> dict:
+def render_platform_variants(source_path: str, output_dir: str, platform_ids: list[str], *, ffmpeg_bin: str | None = None, timeout: int = 900) -> dict:
     """Render each requested derivative independently; one failure won't hide others."""
     if not isinstance(platform_ids, list) or not platform_ids:
         raise ValueError("platform_ids must be a non-empty list")

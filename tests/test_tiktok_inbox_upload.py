@@ -71,9 +71,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         self.put.assert_not_called()
 
     def test_nonstandard_upload_port_is_rejected(self):
-        self.init.return_value.json.return_value["data"]["upload_url"] = (
-            "https://open-upload.tiktokapis.com:444/video/?token=x"
-        )
+        self.init.return_value.json.return_value["data"]["upload_url"] = "https://open-upload.tiktokapis.com:444/video/?token=x"
         with self.assertRaisesRegex(TikTokPublishError, "untrusted upload URL"):
             upload_video_to_inbox(
                 "access-token",
@@ -167,9 +165,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         )
         payload = post.call_args.kwargs["json"]
         self.assertEqual(payload["source_info"]["source"], "PULL_FROM_URL")
-        self.assertEqual(
-            payload["source_info"]["video_url"], "https://media.example.test/nexus/tenant/video.mp4?sig=opaque"
-        )
+        self.assertEqual(payload["source_info"]["video_url"], "https://media.example.test/nexus/tenant/video.mp4?sig=opaque")
         self.assertFalse(post.call_args.kwargs["allow_redirects"])
         self.assertEqual(result["status"], "upload_initiated")
         self.assertTrue(result["requires_creator_action"])
@@ -267,9 +263,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
             "data": {"status": "PUBLISH_COMPLETE", "publicaly_available_post_id": ["987654"]},
             "error": {"code": "ok"},
         }
-        result = fetch_inbox_upload_status(
-            "token", "publish-123", granted_scopes=["video.upload"], http_post=Mock(return_value=response)
-        )
+        result = fetch_inbox_upload_status("token", "publish-123", granted_scopes=["video.upload"], http_post=Mock(return_value=response))
         self.assertTrue(result["publicly_published"])
         self.assertEqual(result["publicly_available_post_ids"], ["987654"])
 
@@ -304,9 +298,7 @@ class TikTokInboxUploadTests(unittest.TestCase):
         response = Mock(status_code=200)
         response.json.return_value = {"data": ["unexpected"], "error": {"code": "ok"}}
         with self.assertRaisesRegex(TikTokPublishError, "invalid inbox status data"):
-            fetch_inbox_upload_status(
-                "token", "publish-123", granted_scopes=["video.upload"], http_post=Mock(return_value=response)
-            )
+            fetch_inbox_upload_status("token", "publish-123", granted_scopes=["video.upload"], http_post=Mock(return_value=response))
 
     def test_status_fetch_requires_video_upload_scope_before_network(self):
         from tiktok_inbox_upload import fetch_inbox_upload_status

@@ -29,9 +29,7 @@ class SharedPublicTrendMigrationTests(unittest.TestCase):
         self.assertIn("alter table public.public_trend_scans enable row level security", self.sql)
         self.assertIn("revoke all on table public.public_trend_signals from public, anon, authenticated", self.sql)
         self.assertIn("grant select on table public.public_trend_signals to authenticated", self.sql)
-        self.assertIn(
-            "grant select, insert, update, delete on table public.public_trend_signals to service_role", self.sql
-        )
+        self.assertIn("grant select, insert, update, delete on table public.public_trend_signals to service_role", self.sql)
         self.assertIn("create policy public_trend_signals_authenticated_read", self.sql)
         self.assertNotIn("grant insert", self.sql)
         self.assertNotIn("grant update", self.sql)

@@ -13,9 +13,7 @@ class AccountDeletionRetryLookupMigrationTests(unittest.TestCase):
 
     def test_lookup_is_read_only_and_returns_only_retry_metadata(self):
         self.assertIn("create or replace function public.get_account_deletion_request(p_user_id uuid)", self.sql)
-        self.assertIn(
-            "returns table(status text, phase text, attempt_count integer, sessions_revoked boolean)", self.sql
-        )
+        self.assertIn("returns table(status text, phase text, attempt_count integer, sessions_revoked boolean)", self.sql)
         self.assertIn("from private.account_deletion_requests as r", self.sql)
         self.assertIn("where r.user_id = p_user_id", self.sql)
         self.assertNotIn("insert into", self.sql)

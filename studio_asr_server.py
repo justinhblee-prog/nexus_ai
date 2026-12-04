@@ -20,11 +20,7 @@ DEFAULT_ORIGINS = {
     "http://127.0.0.1:28502",
     "http://localhost:28502",
 }
-ALLOWED_ORIGINS = DEFAULT_ORIGINS | {
-    item.strip().rstrip("/")
-    for item in os.getenv("NEXUS_ASR_ALLOWED_ORIGINS", "").split(",")
-    if item.strip().startswith("https://")
-}
+ALLOWED_ORIGINS = DEFAULT_ORIGINS | {item.strip().rstrip("/") for item in os.getenv("NEXUS_ASR_ALLOWED_ORIGINS", "").split(",") if item.strip().startswith("https://")}
 
 app = FastAPI(title="NEXUS Local ASR", docs_url=None, redoc_url=None)
 app.add_middleware(

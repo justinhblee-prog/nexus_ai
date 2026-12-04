@@ -18,20 +18,14 @@ class YouTubeDisconnectRetryMigrationTests(unittest.TestCase):
             self.sql,
         )
         self.assertIn("alter table private.youtube_oauth_disconnect_states enable row level security", self.sql)
-        self.assertIn(
-            "revoke all on table private.youtube_oauth_disconnect_states from public, anon, authenticated", self.sql
-        )
+        self.assertIn("revoke all on table private.youtube_oauth_disconnect_states from public, anon, authenticated", self.sql)
 
     def test_rpc_is_service_role_only_and_terminal_states_are_monotonic(self):
         self.assertIn("auth.jwt()->>'role'", self.sql)
         self.assertIn("security definer set search_path=''", self.sql)
-        self.assertIn(
-            "revoke all on function public.get_youtube_disconnect_state(uuid) from public,anon,authenticated", self.sql
-        )
+        self.assertIn("revoke all on function public.get_youtube_disconnect_state(uuid) from public,anon,authenticated", self.sql)
         self.assertIn("grant execute on function public.get_youtube_disconnect_state(uuid) to service_role", self.sql)
-        self.assertIn(
-            "grant execute on function public.set_youtube_disconnect_state(uuid,text) to service_role", self.sql
-        )
+        self.assertIn("grant execute on function public.set_youtube_disconnect_state(uuid,text) to service_role", self.sql)
         self.assertIn("state in ('revoked','preserved','not_required')", self.sql)
 
 

@@ -75,9 +75,7 @@ class StudioASRTests(unittest.TestCase):
             with self.assertRaisesRegex(StudioASRError, "unsupported_asr_language"):
                 transcribe_with_whisperx(path, language="fr", whisperx_module=FakeWhisperX())
             with self.assertRaisesRegex(StudioASRError, "asr_audio_file_not_found"):
-                transcribe_with_whisperx(
-                    str(Path(directory) / "missing.wav"), language="ko", whisperx_module=FakeWhisperX()
-                )
+                transcribe_with_whisperx(str(Path(directory) / "missing.wav"), language="ko", whisperx_module=FakeWhisperX())
 
 
 if __name__ == "__main__":

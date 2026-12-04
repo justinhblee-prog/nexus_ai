@@ -317,37 +317,17 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             previous_score = previous.get("source_score") if previous else None
             current_label = item.get("source_score_label")
             previous_label = previous.get("source_score_label") if previous else None
-            if (
-                isinstance(current_score, (int, float))
-                and not isinstance(current_score, bool)
-                and isinstance(previous_score, (int, float))
-                and not isinstance(previous_score, bool)
-                and previous_score > 0
-                and current_label
-                and current_label == previous_label
-            ):
+            if isinstance(current_score, (int, float)) and not isinstance(current_score, bool) and isinstance(previous_score, (int, float)) and not isinstance(previous_score, bool) and previous_score > 0 and current_label and current_label == previous_label:
                 item["growth_pct"] = round(((current_score - previous_score) / previous_score) * 100, 1)
 
     market_summary = {}
     for region in REGIONS:
         market_items = [item for item in all_items if item["region"] == region]
         sources = sorted({str(item.get("source_name")) for item in market_items if item.get("source_name")})
-        region_health = [
-            details
-            for details in source_summary.values()
-            if isinstance(details, dict) and str(details.get("region") or "").upper() == region
-        ]
+        region_health = [details for details in source_summary.values() if isinstance(details, dict) and str(details.get("region") or "").upper() == region]
         successful_source_count = sum(details.get("status") == "success" for details in region_health)
         failed_source_count = sum(details.get("status") == "failed" for details in region_health)
-        coverage_status = (
-            "observed"
-            if market_items
-            else "scanned_no_signals"
-            if successful_source_count
-            else "source_failed"
-            if failed_source_count
-            else "not_observed"
-        )
+        coverage_status = "observed" if market_items else "scanned_no_signals" if successful_source_count else "source_failed" if failed_source_count else "not_observed"
         market_summary[region] = {
             "signal_count": len(market_items),
             "fresh_signal_count": sum(item.get("source_status") == "success" for item in market_items),
@@ -394,9 +374,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         for bucket in topic_markets.values()
         if len(bucket["regions"]) >= 2
     ]
-    cross_market_topics.sort(
-        key=lambda entry: (-entry["market_count"], -entry["source_count"], entry["topic"].casefold())
-    )
+    cross_market_topics.sort(key=lambda entry: (-entry["market_count"], -entry["source_count"], entry["topic"].casefold()))
     category_buckets = {}
     for item in all_items:
         category = str(item.get("matched_channel") or "Unclassified")
@@ -416,10 +394,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         for category, bucket in category_buckets.items()
     ]
     category_summary.sort(key=lambda row: (-row["signal_count"], -row["market_count"], row["category"].casefold()))
-    observed_regions = sorted(
-        {region for region, market in market_summary.items() if market.get("signal_count", 0) > 0}
-        | {item["region"] for item in all_items}
-    )
+    observed_regions = sorted({region for region, market in market_summary.items() if market.get("signal_count", 0) > 0} | {item["region"] for item in all_items})
     observed_signal_count = len(all_items)
     observed_source_count = len({str(item.get("source_name")) for item in all_items if item.get("source_name")})
     observed_market_count = sum(1 for region in REGIONS if market_summary.get(region, {}).get("signal_count", 0) > 0)

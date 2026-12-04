@@ -51,9 +51,7 @@ class ShortsWorkspaceDomainMigrationTests(unittest.TestCase):
 
     def test_client_grants_prevent_tenant_and_pipeline_control_field_reassignment(self):
         self.assertIn("grant update (display_name, persona, is_active, updated_at)", self.sql)
-        self.assertIn(
-            "grant update (topic, title, script, updated_at, approval_status, approved_by, approved_at)", self.sql
-        )
+        self.assertIn("grant update (topic, title, script, updated_at, approval_status, approved_by, approved_at)", self.sql)
         self.assertNotIn("grant update on public.shorts_jobs", self.sql)
         self.assertNotIn("grant insert, update, delete on public.shorts_jobs", self.sql)
 

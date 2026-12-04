@@ -171,8 +171,7 @@ def generate_contact_sheet(
                 "-frames:v",
                 "1",
                 "-vf",
-                f"scale={frame_width}:{frame_height}:force_original_aspect_ratio=decrease,"
-                f"pad={frame_width}:{frame_height}:(ow-iw)/2:(oh-ih)/2",
+                f"scale={frame_width}:{frame_height}:force_original_aspect_ratio=decrease,pad={frame_width}:{frame_height}:(ow-iw)/2:(oh-ih)/2",
                 str(frame_path),
             ]
             try:

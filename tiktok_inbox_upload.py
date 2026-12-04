@@ -176,9 +176,7 @@ def upload_video_to_inbox_from_url(
             allow_redirects=False,
         )
     except requests.RequestException as exc:
-        raise TikTokPublishError(
-            "TikTok hosted-media initialization outcome is uncertain; reconcile before retrying"
-        ) from exc
+        raise TikTokPublishError("TikTok hosted-media initialization outcome is uncertain; reconcile before retrying") from exc
     data = _payload(response, "hosted-media inbox initialization").get("data") or {}
     if not isinstance(data, dict):
         raise TikTokPublishError("TikTok returned invalid hosted-media inbox data")
@@ -263,15 +261,7 @@ def upload_video_to_inbox(
         trusted_port = parsed.port in (None, 443)
     except ValueError:
         trusted_port = False
-    if (
-        parsed.scheme != "https"
-        or parsed.hostname != TIKTOK_UPLOAD_HOST
-        or parsed.username
-        or parsed.password
-        or parsed.fragment
-        or not parsed.query
-        or not trusted_port
-    ):
+    if parsed.scheme != "https" or parsed.hostname != TIKTOK_UPLOAD_HOST or parsed.username or parsed.password or parsed.fragment or not parsed.query or not trusted_port:
         raise TikTokPublishError("TikTok returned an untrusted upload URL")
 
     uploaded_bytes = 0

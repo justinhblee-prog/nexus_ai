@@ -167,17 +167,9 @@ class SignedSessionTests(unittest.TestCase):
         cookie = self.api.create_session_cookie(now=1_800_000_000)
         with patch.dict(os.environ, {"NEXUS_AUTH_ENABLED": "true"}):
             with patch.object(self.api.time, "time", return_value=1_800_000_001):
-                denied_api = asyncio.run(
-                    self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response)
-                )
-                denied_output = asyncio.run(
-                    self.api.enforce_local_origin_and_session(self._request("/output/preview.mp4"), next_response)
-                )
-                allowed_api = asyncio.run(
-                    self.api.enforce_local_origin_and_session(
-                        self._request("/api/overview", cookie=cookie), next_response
-                    )
-                )
+                denied_api = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response))
+                denied_output = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/output/preview.mp4"), next_response))
+                allowed_api = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/overview", cookie=cookie), next_response))
         self.assertEqual(denied_api.status_code, 401)
         self.assertEqual(denied_output.status_code, 401)
         self.assertEqual(allowed_api.status_code, 204)
@@ -187,12 +179,8 @@ class SignedSessionTests(unittest.TestCase):
             return Response(status_code=204)
 
         with patch.dict(os.environ, {"NEXUS_AUTH_ENABLED": "false"}):
-            api_response = asyncio.run(
-                self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response)
-            )
-            output_response = asyncio.run(
-                self.api.enforce_local_origin_and_session(self._request("/output/preview.mp4"), next_response)
-            )
+            api_response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response))
+            output_response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/output/preview.mp4"), next_response))
         self.assertEqual(api_response.status_code, 204)
         self.assertEqual(output_response.status_code, 204)
 
@@ -202,9 +190,7 @@ class SignedSessionTests(unittest.TestCase):
 
         with patch.dict(os.environ, {}, clear=True):
             with patch.object(self.api, "API_PASSWORD", ""), patch.object(self.api, "SESSION_SECRET", ""):
-                response = asyncio.run(
-                    self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response)
-                )
+                response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response))
                 self.assertEqual(response.status_code, 204)
                 self.assertFalse(self.api.auth_is_required())
                 status = self.api.session_status(self._request("/api/session/status"))
@@ -212,9 +198,7 @@ class SignedSessionTests(unittest.TestCase):
                 self.assertTrue(status["authenticated"])
         with patch.dict(os.environ, {"NEXUS_AUTH_ENABLED": "true"}, clear=True):
             with patch.object(self.api, "API_PASSWORD", ""), patch.object(self.api, "SESSION_SECRET", ""):
-                response = asyncio.run(
-                    self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response)
-                )
+                response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response))
                 self.assertEqual(response.status_code, 503)
                 self.assertTrue(self.api.auth_is_required())
 
@@ -226,14 +210,8 @@ class SignedSessionTests(unittest.TestCase):
         async def next_response(_request):
             return Response(status_code=204)
 
-        status = asyncio.run(
-            self.api.enforce_local_origin_and_session(self._request("/api/session/status"), next_response)
-        )
-        foreign = asyncio.run(
-            self.api.enforce_local_origin_and_session(
-                self._request("/api/queue", method="POST", origin="https://attacker.example"), next_response
-            )
-        )
+        status = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/session/status"), next_response))
+        foreign = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/queue", method="POST", origin="https://attacker.example"), next_response))
         cookie = self.api.create_session_cookie(now=1_800_000_000)
         with patch.object(self.api.time, "time", return_value=1_800_000_001):
             retired_local_port = asyncio.run(
@@ -251,9 +229,7 @@ class SignedSessionTests(unittest.TestCase):
             with patch.object(self.api, "ALLOWED_UI_ORIGINS", {"https://nexus-preview.example"}):
                 configured_preview = asyncio.run(
                     self.api.enforce_local_origin_and_session(
-                        self._request(
-                            "/api/queue", method="POST", origin="https://nexus-preview.example", cookie=cookie
-                        ),
+                        self._request("/api/queue", method="POST", origin="https://nexus-preview.example", cookie=cookie),
                         next_response,
                     )
                 )
@@ -276,12 +252,8 @@ class SignedSessionTests(unittest.TestCase):
             return Response(status_code=204)
 
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
-            blocked = asyncio.run(
-                self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response)
-            )
-            blocked_media = asyncio.run(
-                self.api.enforce_local_origin_and_session(self._request("/output/video.mp4"), next_response)
-            )
+            blocked = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response))
+            blocked_media = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/output/video.mp4"), next_response))
             with (
                 patch.object(
                     self.api,
@@ -340,17 +312,9 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_recent_password_amr_is_required_for_account_deletion(self):
-        self.assertTrue(
-            self.api.has_recent_password_reauthentication({"amr": [{"method": "password", "timestamp": 950}]}, now=1000)
-        )
-        self.assertFalse(
-            self.api.has_recent_password_reauthentication(
-                {"amr": [{"method": "token_refresh", "timestamp": 999}]}, now=1000
-            )
-        )
-        self.assertFalse(
-            self.api.has_recent_password_reauthentication({"amr": [{"method": "password", "timestamp": 399}]}, now=1000)
-        )
+        self.assertTrue(self.api.has_recent_password_reauthentication({"amr": [{"method": "password", "timestamp": 950}]}, now=1000))
+        self.assertFalse(self.api.has_recent_password_reauthentication({"amr": [{"method": "token_refresh", "timestamp": 999}]}, now=1000))
+        self.assertFalse(self.api.has_recent_password_reauthentication({"amr": [{"method": "password", "timestamp": 399}]}, now=1000))
 
     def test_tombstoned_account_can_only_retry_account_deletion_request(self):
         async def next_response(_request):
@@ -371,17 +335,13 @@ class SignedSessionTests(unittest.TestCase):
             rest_client.return_value.rpc.return_value = True
             retry = asyncio.run(
                 self.api.enforce_local_origin_and_session(
-                    self._request(
-                        "/api/hosted/account/deletion/request", method="POST", authorization="Bearer valid.jwt.token"
-                    ),
+                    self._request("/api/hosted/account/deletion/request", method="POST", authorization="Bearer valid.jwt.token"),
                     next_response,
                 )
             )
             denied = asyncio.run(
                 self.api.enforce_local_origin_and_session(
-                    self._request(
-                        "/api/hosted/account/deletion/preflight", method="GET", authorization="Bearer valid.jwt.token"
-                    ),
+                    self._request("/api/hosted/account/deletion/preflight", method="GET", authorization="Bearer valid.jwt.token"),
                     next_response,
                 )
             )
@@ -418,12 +378,8 @@ class SignedSessionTests(unittest.TestCase):
             return Response(status_code=204)
 
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
-            response = asyncio.run(
-                self.api.enforce_local_origin_and_session(self._request("/api/hosted/auth-config"), next_response)
-            )
-            health = asyncio.run(
-                self.api.enforce_local_origin_and_session(self._request("/api/session/status"), next_response)
-            )
+            response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/hosted/auth-config"), next_response))
+            health = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/session/status"), next_response))
         self.assertEqual(response.status_code, 204)
         self.assertEqual(health.status_code, 204)
 
@@ -745,9 +701,7 @@ class SignedSessionTests(unittest.TestCase):
                     "expires_in": 3600,
                 }
             ),
-            fetch_account=Mock(
-                return_value={"account_id": "google-account-123", "email": "owner@example.test", "name": "Owner"}
-            ),
+            fetch_account=Mock(return_value={"account_id": "google-account-123", "email": "owner@example.test", "name": "Owner"}),
             fetch_channels=Mock(
                 return_value=[
                     {"channel_id": "UC123", "title": "NEXUS"},
@@ -758,20 +712,12 @@ class SignedSessionTests(unittest.TestCase):
         with (
             patch.object(self.api, "SupabaseAdminRestClient") as admin_type,
             patch.object(self.api.GoogleOAuthConfig, "from_env", return_value=config),
-            patch.object(
-                self.api, "encrypt_refresh_token", return_value={"ciphertext_hex": "aabb", "key_version": "v1"}
-            ),
+            patch.object(self.api, "encrypt_refresh_token", return_value={"ciphertext_hex": "aabb", "key_version": "v1"}),
         ):
             admin_type.return_value.consume_oauth_state.return_value = admin_state
-            admin_type.return_value.list_account_user_memberships.return_value = [
-                {"workspace_id": admin_state["workspace_id"], "role": "owner"}
-            ]
-            admin_type.return_value.upsert_connection.return_value = [
-                {"connection_id": "33333333-3333-4333-8333-333333333333"}
-            ]
-            response = self.api.hosted_youtube_callback(
-                types.SimpleNamespace(headers={}), code="google-code", state="raw-state"
-            )
+            admin_type.return_value.list_account_user_memberships.return_value = [{"workspace_id": admin_state["workspace_id"], "role": "owner"}]
+            admin_type.return_value.upsert_connection.return_value = [{"connection_id": "33333333-3333-4333-8333-333333333333"}]
+            response = self.api.hosted_youtube_callback(types.SimpleNamespace(headers={}), code="google-code", state="raw-state")
         self.assertEqual(response.status_code, 303)
         self.assertIn("youtube=connected", response.headers["location"])
         config.exchange_code.assert_called_once_with("google-code", "pkce-verifier")
@@ -797,13 +743,9 @@ class SignedSessionTests(unittest.TestCase):
             patch.object(self.api.GoogleOAuthConfig, "from_env", return_value=config),
         ):
             admin_type.return_value.consume_oauth_state.return_value = admin_state
-            admin_type.return_value.list_account_user_memberships.return_value = [
-                {"workspace_id": admin_state["workspace_id"], "role": "editor"}
-            ]
+            admin_type.return_value.list_account_user_memberships.return_value = [{"workspace_id": admin_state["workspace_id"], "role": "editor"}]
             with self.assertRaises(self.api.HTTPException) as raised:
-                self.api.hosted_youtube_callback(
-                    types.SimpleNamespace(headers={}), code="google-code", state="raw-state"
-                )
+                self.api.hosted_youtube_callback(types.SimpleNamespace(headers={}), code="google-code", state="raw-state")
         self.assertEqual(raised.exception.status_code, 403)
         config.exchange_code.assert_not_called()
         admin_type.return_value.upsert_connection.assert_not_called()
@@ -834,9 +776,7 @@ class SignedSessionTests(unittest.TestCase):
         with (
             patch.object(self.api, "SupabaseAdminRestClient") as admin_type,
             patch.object(self.api.GoogleOAuthConfig, "from_env", return_value=config),
-            patch.object(
-                self.api, "encrypt_refresh_token", return_value={"ciphertext_hex": "aabb", "key_version": "v1"}
-            ),
+            patch.object(self.api, "encrypt_refresh_token", return_value={"ciphertext_hex": "aabb", "key_version": "v1"}),
         ):
             admin_type.return_value.consume_oauth_state.return_value = admin_state
             admin_type.return_value.list_account_user_memberships.side_effect = [
@@ -844,9 +784,7 @@ class SignedSessionTests(unittest.TestCase):
                 [{"workspace_id": admin_state["workspace_id"], "role": "editor"}],
             ]
             with self.assertRaises(self.api.HTTPException) as raised:
-                self.api.hosted_youtube_callback(
-                    types.SimpleNamespace(headers={}), code="google-code", state="raw-state"
-                )
+                self.api.hosted_youtube_callback(types.SimpleNamespace(headers={}), code="google-code", state="raw-state")
         self.assertEqual(raised.exception.status_code, 403)
         config.exchange_code.assert_called_once()
         admin_type.return_value.upsert_connection.assert_not_called()
@@ -906,9 +844,7 @@ class SignedSessionTests(unittest.TestCase):
 
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
             for callback_path in ("/api/hosted/youtube/callback", "/api/hosted/tiktok/callback"):
-                response = asyncio.run(
-                    self.api.enforce_local_origin_and_session(self._request(callback_path, method="GET"), next_response)
-                )
+                response = asyncio.run(self.api.enforce_local_origin_and_session(self._request(callback_path, method="GET"), next_response))
                 self.assertEqual(response.status_code, 204)
 
     def test_social_oauth_callback_access_logs_redact_query_parameters(self):
@@ -1042,9 +978,7 @@ class SignedSessionTests(unittest.TestCase):
         )
         with (
             patch.object(self.api, "SupabaseRestClient") as client_type,
-            patch.object(
-                self.api.sqlite3, "connect", side_effect=AssertionError("hosted trend API must not read SQLite")
-            ),
+            patch.object(self.api.sqlite3, "connect", side_effect=AssertionError("hosted trend API must not read SQLite")),
         ):
             client_type.return_value.select.side_effect = [
                 [{"role": "owner"}],
@@ -1085,14 +1019,10 @@ class SignedSessionTests(unittest.TestCase):
         with (
             patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}),
             patch.object(self.api, "SupabaseRestClient") as client_type,
-            patch.object(
-                self.api.trend_radar, "fetch_public_trend_snapshot", return_value=snapshot, create=True
-            ) as fetch_snapshot,
+            patch.object(self.api.trend_radar, "fetch_public_trend_snapshot", return_value=snapshot, create=True) as fetch_snapshot,
         ):
             client_type.return_value.select.side_effect = [[{"role": "owner"}], [], [], []]
-            result = self.api.hosted_workspace_trends(
-                "wsp_11111111-1111-4111-8111-111111111111", request, period="daily"
-            )
+            result = self.api.hosted_workspace_trends("wsp_11111111-1111-4111-8111-111111111111", request, period="daily")
         self.assertEqual(result["scope"], "on_demand_public_feeds")
         self.assertEqual(result["items"][0]["topic"], "Live Google Trends")
         fetch_snapshot.assert_called_once_with(period_type="daily")
@@ -1136,9 +1066,7 @@ class SignedSessionTests(unittest.TestCase):
                 [{"role": "owner"}],
                 [{"job_id": "job-1", "output_storage_key": None}],
             ]
-            result = self.api.hosted_workspace_jobs(
-                "wsp_11111111-1111-4111-8111-111111111111", request, limit=50, offset=0
-            )
+            result = self.api.hosted_workspace_jobs("wsp_11111111-1111-4111-8111-111111111111", request, limit=50, offset=0)
         self.assertFalse(result["has_more"])
         self.assertIsNone(result["next_offset"])
 
@@ -1179,9 +1107,7 @@ class SignedSessionTests(unittest.TestCase):
         )
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.return_value = [{"role": "owner"}]
-            client_type.return_value.insert.return_value = [
-                {"topic_id": "33333333-3333-4333-8333-333333333333", "topic": "AI workflow"}
-            ]
+            client_type.return_value.insert.return_value = [{"topic_id": "33333333-3333-4333-8333-333333333333", "topic": "AI workflow"}]
             result = self.api.hosted_topic_queue_add("wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", req, request)
         payload = client_type.return_value.insert.call_args.args[1]
         self.assertEqual(payload["topic"], "AI workflow")
@@ -1249,9 +1175,7 @@ class SignedSessionTests(unittest.TestCase):
         req = self.api.HostedTopicQueueCreateReq(topic="AI workflow")
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.return_value = [{"role": "owner"}]
-            client_type.return_value.insert.side_effect = self.api.SupabaseRestError(
-                409, "Workspace data conflicts with an existing record"
-            )
+            client_type.return_value.insert.side_effect = self.api.SupabaseRestError(409, "Workspace data conflicts with an existing record")
             with self.assertRaises(self.api.HTTPException) as raised:
                 self.api.hosted_topic_queue_add("wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", req, request)
         self.assertEqual(raised.exception.status_code, 409)
@@ -1289,9 +1213,7 @@ class SignedSessionTests(unittest.TestCase):
             "account_id": "GOOGLE_ACCOUNT_SENTINEL",
             "email": "private@example.test",
         }
-        config.fetch_channels.return_value = [
-            {"channel_id": "YOUTUBE_CHANNEL_SENTINEL", "title": "Private Test Channel"}
-        ]
+        config.fetch_channels.return_value = [{"channel_id": "YOUTUBE_CHANNEL_SENTINEL", "title": "Private Test Channel"}]
 
         with (
             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin),
@@ -1304,9 +1226,7 @@ class SignedSessionTests(unittest.TestCase):
             self.assertLogs("nexus.api", level="INFO") as captured,
         ):
             config_type.from_env.return_value = config
-            response = self.api.hosted_youtube_callback(
-                request, code="AUTH_CODE_SENTINEL", state="OAUTH_STATE_SENTINEL"
-            )
+            response = self.api.hosted_youtube_callback(request, code="AUTH_CODE_SENTINEL", state="OAUTH_STATE_SENTINEL")
 
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers["location"], "https://app.example.test/signup?youtube=connected")
@@ -1350,9 +1270,7 @@ class SignedSessionTests(unittest.TestCase):
             self.assertLogs("nexus.api", level="WARNING") as captured,
         ):
             config_type.from_env.return_value = config
-            response = self.api.hosted_youtube_callback(
-                request, code="AUTH_CODE_SENTINEL", state="OAUTH_STATE_SENTINEL"
-            )
+            response = self.api.hosted_youtube_callback(request, code="AUTH_CODE_SENTINEL", state="OAUTH_STATE_SENTINEL")
 
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers["location"], "https://app.example.test/signup?youtube=error")

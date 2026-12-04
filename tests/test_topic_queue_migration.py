@@ -3,12 +3,7 @@ import re
 import unittest
 
 
-MIGRATION = (
-    Path(__file__).resolve().parents[1]
-    / "supabase"
-    / "migrations"
-    / "20261127143658_nexus_user_workspace_topic_queue.sql"
-)
+MIGRATION = Path(__file__).resolve().parents[1] / "supabase" / "migrations" / "20261127143658_nexus_user_workspace_topic_queue.sql"
 
 
 class HostedTopicQueueMigrationContractTests(unittest.TestCase):

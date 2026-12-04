@@ -185,9 +185,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
     def test_unready_platform_is_rejected_before_rpc(self):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
-        req = self.api.HostedJobCreateReq(
-            channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic", platform_ids=["instagram"]
-        )
+        req = self.api.HostedJobCreateReq(channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="topic", platform_ids=["instagram"])
         with (
             patch.object(self.api, "_hosted_rest_client", return_value=client),
             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
@@ -390,9 +388,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
                 }
             ],
         ]
-        found_variant, found_connection = self.api._hosted_tiktok_inbox_variant_context(
-            client, WORKSPACE_ID, variant["variant_id"], USER_ID
-        )
+        found_variant, found_connection = self.api._hosted_tiktok_inbox_variant_context(client, WORKSPACE_ID, variant["variant_id"], USER_ID)
         self.assertEqual(found_variant["variant_id"], variant["variant_id"])
         self.assertEqual(found_connection["connection_id"], connection_id)
         self.assertEqual(client.select.call_count, 5)
@@ -401,9 +397,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "editor"}]
         with self.assertRaises(HTTPException) as raised:
-            self.api._hosted_tiktok_inbox_variant_context(
-                client, WORKSPACE_ID, "55555555-5555-4555-8555-555555555555", USER_ID
-            )
+            self.api._hosted_tiktok_inbox_variant_context(client, WORKSPACE_ID, "55555555-5555-4555-8555-555555555555", USER_ID)
         self.assertEqual(raised.exception.status_code, 403)
         self.assertEqual(client.select.call_count, 1)
 
@@ -486,9 +480,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             "scopes": ["user.info.basic", "video.upload"],
         }
         admin = Mock()
-        admin.create_signed_url.return_value = (
-            "https://project.supabase.co/storage/v1/object/sign/nexus-shorts/private.mp4?token=redacted"
-        )
+        admin.create_signed_url.return_value = "https://project.supabase.co/storage/v1/object/sign/nexus-shorts/private.mp4?token=redacted"
         config = Mock(inbox_upload_enabled=True)
         with (
             patch.object(self.api, "_hosted_rest_client", return_value=Mock()),
@@ -521,9 +513,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         )
         with patch.object(self.api, "_hosted_rest_client") as client_factory:
             with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_tiktok_inbox_delivery(
-                    WORKSPACE_ID, "55555555-5555-4555-8555-555555555555", req, self.request()
-                )
+                self.api.hosted_tiktok_inbox_delivery(WORKSPACE_ID, "55555555-5555-4555-8555-555555555555", req, self.request())
         self.assertEqual(raised.exception.status_code, 400)
         client_factory.assert_not_called()
 
@@ -573,9 +563,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
             idempotency_key="nexus-delivery-key-0001",
         )
         admin = Mock()
-        admin.create_signed_url.return_value = (
-            "https://project.supabase.co/storage/v1/object/sign/nexus-shorts/private.mp4?token=redacted"
-        )
+        admin.create_signed_url.return_value = "https://project.supabase.co/storage/v1/object/sign/nexus-shorts/private.mp4?token=redacted"
         config = Mock(inbox_upload_enabled=True)
         resolved = {"access_token": "ephemeral", "granted_scopes": ["video.upload"]}
         delivered = {"delivery_id": "77777777-7777-4777-8777-777777777777", "status": "upload_initiated"}

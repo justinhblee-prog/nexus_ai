@@ -29,14 +29,7 @@ def translate_with_ollama(
     values = os.environ if env is None else env
     base_url = str(values.get("NEXUS_OLLAMA_BASE_URL", "")).strip().rstrip("/")
     parsed = urlparse(base_url)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or not parsed.hostname
-        or parsed.username
-        or parsed.password
-        or parsed.query
-        or parsed.fragment
-    ):
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise RuntimeError("local_ollama_not_configured")
     host = parsed.hostname.casefold()
     is_private_ip = False
@@ -44,11 +37,7 @@ def translate_with_ollama(
         is_private_ip = ipaddress.ip_address(host).is_private
     except ValueError:
         pass
-    if (
-        host not in {"localhost", "host.docker.internal", "ollama"}
-        and not is_private_ip
-        and not host.endswith(".local")
-    ):
+    if host not in {"localhost", "host.docker.internal", "ollama"} and not is_private_ip and not host.endswith(".local"):
         raise RuntimeError("local_ollama_endpoint_must_be_private")
     model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5:7b")).strip()
     if not model:
@@ -58,12 +47,7 @@ def translate_with_ollama(
     except (TypeError, ValueError):
         timeout = 120
 
-    system_prompt = (
-        "Translate the supplied creator copy into the requested locale. "
-        "Preserve every factual claim, number, named entity, warning, and uncertainty. "
-        "Do not add facts, calls to action, hashtags, or marketing claims. "
-        "Return only a JSON object with string keys title and description."
-    )
+    system_prompt = "Translate the supplied creator copy into the requested locale. Preserve every factual claim, number, named entity, warning, and uncertainty. Do not add facts, calls to action, hashtags, or marketing claims. Return only a JSON object with string keys title and description."
     user_payload = {
         "target_locale": target_locale,
         "platform_id": platform_id,
@@ -113,11 +97,7 @@ def _is_near_existing_topic(topic: str, candidates: set[str]) -> bool:
         if SequenceMatcher(None, topic, candidate).ratio() >= 0.88:
             return True
         candidate_words = set(candidate.split())
-        if (
-            len(candidate_words) >= 2
-            and candidate_words.issubset(topic_words)
-            and len(topic_words) <= len(candidate_words) + 1
-        ):
+        if len(candidate_words) >= 2 and candidate_words.issubset(topic_words) and len(topic_words) <= len(candidate_words) + 1:
             return True
     return False
 
@@ -125,10 +105,7 @@ def _is_near_existing_topic(topic: str, candidates: set[str]) -> bool:
 def _is_near_duplicate_script(script: str, existing_scripts: set[str]) -> bool:
     """Reject repeated or near-identical scripts inside one generated batch."""
     normalized = " ".join(script.casefold().split())
-    return any(
-        normalized == previous or SequenceMatcher(None, normalized, previous).ratio() >= 0.92
-        for previous in existing_scripts
-    )
+    return any(normalized == previous or SequenceMatcher(None, normalized, previous).ratio() >= 0.92 for previous in existing_scripts)
 
 
 def generate_short_content_batch(
@@ -145,14 +122,7 @@ def generate_short_content_batch(
     values = os.environ if env is None else env
     base_url = str(values.get("NEXUS_OLLAMA_BASE_URL", "")).strip().rstrip("/")
     parsed = urlparse(base_url)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or not parsed.hostname
-        or parsed.username
-        or parsed.password
-        or parsed.query
-        or parsed.fragment
-    ):
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise RuntimeError("local_ollama_not_configured")
     host = parsed.hostname.casefold()
     is_private_ip = False
@@ -283,15 +253,7 @@ def generate_short_content_batch(
             raise RuntimeError("local_ollama_generation_fields_invalid")
         topic, title, script = topic.strip(), title.strip(), script.strip()
         normalized_topic = " ".join(topic.casefold().split())
-        if (
-            not 8 <= len(topic) <= 100
-            or not 5 <= len(title) <= 70
-            or not 180 <= len(script) <= 1000
-            or normalized_topic in normalized_topics
-            or normalized_topic in seed_topics
-            or _is_near_existing_topic(normalized_topic, seed_topics)
-            or _is_near_duplicate_script(script, normalized_scripts)
-        ):
+        if not 8 <= len(topic) <= 100 or not 5 <= len(title) <= 70 or not 180 <= len(script) <= 1000 or normalized_topic in normalized_topics or normalized_topic in seed_topics or _is_near_existing_topic(normalized_topic, seed_topics) or _is_near_duplicate_script(script, normalized_scripts):
             raise RuntimeError("local_ollama_generation_quality_gate_failed")
         normalized_topics.add(normalized_topic)
         normalized_scripts.add(" ".join(script.casefold().split()))
@@ -312,14 +274,7 @@ def adapt_short_content_for_platform(
     values = os.environ if env is None else env
     base_url = str(values.get("NEXUS_OLLAMA_BASE_URL", "")).strip().rstrip("/")
     parsed = urlparse(base_url)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or not parsed.hostname
-        or parsed.username
-        or parsed.password
-        or parsed.query
-        or parsed.fragment
-    ):
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise RuntimeError("local_ollama_not_configured")
     host = parsed.hostname.casefold()
     try:

@@ -6,12 +6,7 @@ from studio_timeline_renderer import _caption_overlay
 
 def _alpha_bounds(mask_frame):
     pixels = mask_frame.tolist()
-    points = [
-        (x, y)
-        for y, row in enumerate(pixels)
-        for x, alpha in enumerate(row)
-        if (alpha[0] if isinstance(alpha, list) else alpha) > 0
-    ]
+    points = [(x, y) for y, row in enumerate(pixels) for x, alpha in enumerate(row) if (alpha[0] if isinstance(alpha, list) else alpha) > 0]
     if not points:
         return None
     return (

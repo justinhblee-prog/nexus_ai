@@ -54,9 +54,7 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
             "tiktok-inbox-v1",
             "a" * 64,
         )
-        self.admin.record_tiktok_inbox_init_result.assert_called_once_with(
-            "8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22", "v_inbox_file~v2.abc"
-        )
+        self.admin.record_tiktok_inbox_init_result.assert_called_once_with("8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22", "v_inbox_file~v2.abc")
         self.admin.mark_tiktok_inbox_init_unknown.assert_not_called()
 
     def test_replayed_initializing_reservation_never_repeats_provider_init(self):
@@ -214,9 +212,7 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
         self.assertEqual(result["status"], "SEND_TO_USER_INBOX")
         self.assertTrue(result["creator_action_required"])
         self.assertTrue(result["status_persisted"])
-        self.admin.record_tiktok_inbox_status.assert_called_once_with(
-            "8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22", "SEND_TO_USER_INBOX", None
-        )
+        self.admin.record_tiktok_inbox_status.assert_called_once_with("8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22", "SEND_TO_USER_INBOX", None)
 
     def test_status_poll_budget_exhaustion_defers_without_network(self):
         self.admin.reserve_tiktok_inbox_status_poll.return_value = False

@@ -132,11 +132,7 @@ def _cleanup_oauth(
 
         if state not in {"revoked", "preserved", "not_required"}:
             active = [row for row in group if row.get("status") == "connected"]
-            if (
-                state is None
-                and active
-                and admin.has_active_connection_outside_workspaces(provider_account_id, deleting, provider=provider)
-            ):
+            if state is None and active and admin.has_active_connection_outside_workspaces(provider_account_id, deleting, provider=provider):
                 recorded = admin.set_account_deletion_oauth_state(user_id, provider_hash, "preserved")
                 if recorded != "preserved":
                     raise SupabaseAdminError("Shared social grant preservation could not be durably recorded")
@@ -188,18 +184,14 @@ def _cleanup_oauth(
                             # for this provider grant has been revoked. Keep the
                             # encrypted credential and stop account deletion until
                             # revocation can be positively confirmed.
-                            raise AccountDeletionBlocked(
-                                "oauth_cleanup", "tiktok_refresh_token_reauth_required"
-                            ) from exc
+                            raise AccountDeletionBlocked("oauth_cleanup", "tiktok_refresh_token_reauth_required") from exc
                         rotated_refresh = token_data.get("refresh_token") or refresh_token
                         encrypted = encrypt_token(rotated_refresh, provider=provider)
                         refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
                         from datetime import datetime, timedelta, timezone
 
                         expires_at = (datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)).isoformat()
-                        scopes = [
-                            scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()
-                        ]
+                        scopes = [scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()]
                         admin.upsert_credential(
                             str(connection["connection_id"]),
                             connection["workspace_id"],
@@ -223,9 +215,7 @@ def _remaining_storage_objects(admin, user_id, workspace_ids):
     objects = []
     offset = 0
     while True:
-        page = admin.list_account_deletion_storage_objects(
-            user_id, limit=1000, offset=offset, workspace_ids=workspace_ids
-        )
+        page = admin.list_account_deletion_storage_objects(user_id, limit=1000, offset=offset, workspace_ids=workspace_ids)
         objects.extend(page)
         if len(page) < 1000:
             return objects
@@ -364,9 +354,7 @@ def process_one_account_deletion(
         return True
     except Exception as exc:
         try:
-            admin.update_account_deletion_request(
-                user_id, worker_id, "retry", phase, "unexpected_worker_error", retry_seconds
-            )
+            admin.update_account_deletion_request(user_id, worker_id, "retry", phase, "unexpected_worker_error", retry_seconds)
         except Exception:
             logger.exception("Could not persist unexpected account deletion retry")
         logger.warning("Account deletion recovered from unexpected error (%s)", type(exc).__name__)
@@ -385,10 +373,7 @@ def run_worker():
     except SupabaseAdminError as exc:
         logger.error("Account deletion worker configuration is invalid (%s)", type(exc).__name__)
         return
-    worker_id = (
-        os.getenv("NEXUS_ACCOUNT_DELETION_WORKER_ID", "").strip()
-        or f"{socket.gethostname()}-account-delete-{os.getpid()}"
-    )
+    worker_id = os.getenv("NEXUS_ACCOUNT_DELETION_WORKER_ID", "").strip() or f"{socket.gethostname()}-account-delete-{os.getpid()}"
     try:
         poll_seconds = max(5, min(120, int(os.getenv("NEXUS_ACCOUNT_DELETION_POLL_SECONDS", "20"))))
     except ValueError:

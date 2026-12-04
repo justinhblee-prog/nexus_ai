@@ -88,9 +88,7 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertEqual(caught.exception.status_code, 409)
         db = self.api.get_db()
         try:
-            queued = db.execute(
-                "SELECT title_override, script_override, target_job_id, source FROM topic_queue ORDER BY id"
-            ).fetchall()
+            queued = db.execute("SELECT title_override, script_override, target_job_id, source FROM topic_queue ORDER BY id").fetchall()
             original = db.execute("SELECT title, script FROM pipeline_jobs WHERE id=1").fetchone()
         finally:
             db.close()
@@ -103,14 +101,10 @@ class ApiReviewGuardTests(unittest.TestCase):
 
     def test_edit_rejects_empty_or_oversized_payload(self):
         with self.assertRaises(HTTPException) as empty:
-            self.api.update_job(
-                1, self.api.UpdateJobReq(title=" ", script="문장입니다. 문장입니다. 문장입니다. 문장입니다.")
-            )
+            self.api.update_job(1, self.api.UpdateJobReq(title=" ", script="문장입니다. 문장입니다. 문장입니다. 문장입니다."))
         self.assertEqual(empty.exception.status_code, 400)
         with self.assertRaises(HTTPException) as oversized:
-            self.api.update_job(
-                1, self.api.UpdateJobReq(title="x" * 201, script="문장입니다. 문장입니다. 문장입니다. 문장입니다.")
-            )
+            self.api.update_job(1, self.api.UpdateJobReq(title="x" * 201, script="문장입니다. 문장입니다. 문장입니다. 문장입니다."))
         self.assertEqual(oversized.exception.status_code, 400)
 
     def test_edit_requires_four_to_eight_sentences(self):
@@ -211,9 +205,7 @@ class ApiReviewGuardTests(unittest.TestCase):
             db.close()
         with (
             patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}),
-            patch.object(
-                self.api.yt_uploader, "upload_to_youtube", return_value=(True, "upload succeeded"), create=True
-            ),
+            patch.object(self.api.yt_uploader, "upload_to_youtube", return_value=(True, "upload succeeded"), create=True),
         ):
             result = self.api.approve_job(1)
         self.assertFalse(result["ok"])

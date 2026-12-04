@@ -140,12 +140,7 @@ def get_platform_metrics(channel_names, force_refresh=False):
         return _empty_result("not_connected", [], start_text, end_text, "No YouTube channels are configured.")
 
     now = time.time()
-    if (
-        not force_refresh
-        and _CACHE["key"] == names
-        and _CACHE["value"] is not None
-        and now - _CACHE["at"] < _CACHE_TTL_SECONDS
-    ):
+    if not force_refresh and _CACHE["key"] == names and _CACHE["value"] is not None and now - _CACHE["at"] < _CACHE_TTL_SECONDS:
         return deepcopy(_CACHE["value"])
 
     channel_results = []
@@ -191,12 +186,7 @@ def get_platform_metrics(channel_names, force_refresh=False):
         )
     }
     total_views = totals["views_28d"]
-    average_duration = (
-        sum(_number(item.get("average_view_duration_seconds")) * _number(item.get("views_28d")) for item in connected)
-        / total_views
-        if total_views
-        else 0.0
-    )
+    average_duration = sum(_number(item.get("average_view_duration_seconds")) * _number(item.get("views_28d")) for item in connected) / total_views if total_views else 0.0
     subscriber_values = [item["subscriber_count"] for item in connected if item.get("subscriber_count") is not None]
     engagement_count = totals["likes_28d"] + totals["comments_28d"] + totals["shares_28d"]
     engagement_rate = engagement_count / total_views * 100 if total_views else 0.0

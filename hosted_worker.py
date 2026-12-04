@@ -42,11 +42,7 @@ def _safe_render_failure_code(exc):
         return type(exc).__name__[:80]
     raw = str(exc.args[0]) if exc.args else ""
     codes = [part.strip() for part in raw.split(",")]
-    safe = [
-        code
-        for code in codes
-        if code and len(code) <= 40 and all(char.isascii() and (char.isalnum() or char in "._-") for char in code)
-    ]
+    safe = [code for code in codes if code and len(code) <= 40 and all(char.isascii() and (char.isalnum() or char in "._-") for char in code)]
     return ",".join(safe)[:80] if safe else "render_quality_failed"
 
 
@@ -198,11 +194,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                 title=variant_title,
                 description=variant_script,
                 locale=variant.get("locale") if output_role == "original" else None,
-                translator=(
-                    translate_with_ollama
-                    if output_role == "original" and variant.get("locale") and os.getenv("NEXUS_OLLAMA_BASE_URL")
-                    else None
-                ),
+                translator=(translate_with_ollama if output_role == "original" and variant.get("locale") and os.getenv("NEXUS_OLLAMA_BASE_URL") else None),
             )
             if output_role == "adaptation" and variant.get("locale"):
                 platform_metadata["requested_locale"] = variant.get("locale")
@@ -216,8 +208,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                     "source_master_script_sha256": hashlib.sha256(master_script.encode("utf-8")).hexdigest(),
                     "variant_script_sha256": hashlib.sha256(variant_script.encode("utf-8")).hexdigest(),
                     "output_role": output_role,
-                    "is_creatively_distinct": output_role == "original"
-                    or bool(creative_adaptation.get("source_script_sha256")),
+                    "is_creatively_distinct": output_role == "original" or bool(creative_adaptation.get("source_script_sha256")),
                 },
                 "width": rendered["width"],
                 "height": rendered["height"],
@@ -274,11 +265,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
             logger.warning("Platform variant %s failed for job %s (%s)", platform_id, job_id, type(exc).__name__)
             return {"platform_id": platform_id, "status": "failed", "error": type(exc).__name__}
         finally:
-            if (
-                adapted_source_path
-                and adapted_source_path != job.get("_master_video_path")
-                and os.path.isfile(adapted_source_path)
-            ):
+            if adapted_source_path and adapted_source_path != job.get("_master_video_path") and os.path.isfile(adapted_source_path):
                 try:
                     os.remove(adapted_source_path)
                 except OSError:
@@ -357,12 +344,7 @@ def process_one_job(
             except SupabaseAdminError as exc:
                 logger.warning("Studio project is unavailable for job %s (%s)", job_id, type(exc).__name__)
         if isinstance(project_document, dict):
-            media_clips = [
-                clip
-                for track in project_document.get("tracks", [])
-                if track.get("kind") in {"video", "image", "audio"}
-                for clip in track.get("clips", [])
-            ]
+            media_clips = [clip for track in project_document.get("tracks", []) if track.get("kind") in {"video", "image", "audio"} for clip in track.get("clips", [])]
             asset_ids = sorted({str(clip.get("asset_id") or "") for clip in media_clips})
             if len(asset_ids) > 32:
                 raise SupabaseAdminError("Studio timeline references too many unique media assets", 413)
@@ -384,9 +366,7 @@ def process_one_job(
                 total_asset_bytes += len(content)
                 if len(content) > 100 * 1024 * 1024 or total_asset_bytes > 500 * 1024 * 1024:
                     raise SupabaseAdminError("Studio timeline source media exceeds the render worker budget", 413)
-                with tempfile.NamedTemporaryFile(
-                    prefix="nexus-studio-asset-", suffix=extension, delete=False
-                ) as handle:
+                with tempfile.NamedTemporaryFile(prefix="nexus-studio-asset-", suffix=extension, delete=False) as handle:
                     handle.write(content)
                     project_asset_paths.append(handle.name)
                     project_assets[asset_id] = handle.name

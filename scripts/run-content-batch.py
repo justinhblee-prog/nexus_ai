@@ -66,14 +66,7 @@ def _strict_generate(topic, seen, attempts=3):
     """Generate a validated, unique script; retry transient malformed/duplicate model output."""
     last_error = None
     for attempt in range(1, attempts + 1):
-        retry_topic = (
-            topic
-            if attempt == 1
-            else (
-                f"{topic}\n\n재작성 지시({attempt}/{attempts}): 앞선 결과와 문장 및 표현을 "
-                "겹치지 않게 새로 작성하세요. 문장마다 마침표를 붙이고 정확히 4~8문장으로 작성하세요."
-            )
-        )
+        retry_topic = topic if attempt == 1 else (f"{topic}\n\n재작성 지시({attempt}/{attempts}): 앞선 결과와 문장 및 표현을 겹치지 않게 새로 작성하세요. 문장마다 마침표를 붙이고 정확히 4~8문장으로 작성하세요.")
         try:
             title, sentences, image_prompt = generate_local_script(CHANNEL, PERSONA, retry_topic, strict=True)
             key = fingerprint(sentences)
@@ -99,9 +92,7 @@ def preflight_local_runtime():
         with urlopen(base_url + "/api/tags", timeout=5) as response:
             tags = json.loads(response.read().decode("utf-8"))
     except Exception as exc:
-        raise RuntimeError(
-            "Local Ollama is unavailable at " + base_url + "; start Ollama before running the batch"
-        ) from exc
+        raise RuntimeError("Local Ollama is unavailable at " + base_url + "; start Ollama before running the batch") from exc
     installed = {item.get("name") for item in tags.get("models", []) if isinstance(item, dict)}
     if model not in installed:
         raise RuntimeError(f"Ollama model '{model}' is not installed. Install it with: ollama pull {model}")
@@ -155,11 +146,7 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
     """Validate checkpoint identity, unique work-item IDs, and artifact evidence before reuse."""
     if not isinstance(checkpoint, dict):
         return False
-    if (
-        checkpoint.get("schema_version") != 1
-        or checkpoint.get("output_dir") != str(destination)
-        or checkpoint.get("target") != {"originals": original_count, "platform_variants": variant_count}
-    ):
+    if checkpoint.get("schema_version") != 1 or checkpoint.get("output_dir") != str(destination) or checkpoint.get("target") != {"originals": original_count, "platform_variants": variant_count}:
         return False
 
     records = checkpoint.get("records")
@@ -190,9 +177,7 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
             return False
         master_ids.add(master_id)
 
-    if not all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) for value in seen) or len(seen) != len(
-        set(seen)
-    ):
+    if not all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) for value in seen) or len(seen) != len(set(seen)):
         return False
 
     record_ids = set()
@@ -232,15 +217,7 @@ def _validate_checkpoint_payload(checkpoint, destination, original_count, varian
             metadata = qa.get("metadata") if isinstance(qa, dict) else None
             artifact_digest = metadata.get("sha256") if isinstance(metadata, dict) else None
             script_digest = item.get("script_sha256")
-            if (
-                not isinstance(video_path, str)
-                or not video_path.strip()
-                or not isinstance(artifact_digest, str)
-                or not re.fullmatch(r"[0-9a-f]{64}", artifact_digest)
-                or not isinstance(script_digest, str)
-                or not re.fullmatch(r"[0-9a-f]{64}", script_digest)
-                or script_digest not in seen
-            ):
+            if not isinstance(video_path, str) or not video_path.strip() or not isinstance(artifact_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", artifact_digest) or not isinstance(script_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", script_digest) or script_digest not in seen:
                 return False
         record_ids.add(item_id)
     return True
@@ -259,11 +236,7 @@ def _reuse_checkpoint_record(item, reused_video_paths):
             return None
         qa = validate_video(resolved_path)
         current_fingerprint = (qa.get("metadata") or {}).get("sha256") if qa.get("ok") else None
-        if (
-            not qa.get("ok")
-            or not isinstance(current_fingerprint, str)
-            or not hmac.compare_digest(previous_fingerprint, current_fingerprint)
-        ):
+        if not qa.get("ok") or not isinstance(current_fingerprint, str) or not hmac.compare_digest(previous_fingerprint, current_fingerprint):
             return None
         reused_video_paths.add(resolved_path)
         item["video_path"] = resolved_path
@@ -448,9 +421,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                         )
             except Exception as exc:
                 stage_times["render_and_tts"] = round(time.perf_counter() - render_started, 3)
-                accumulated_stage_seconds["render_and_tts"] = round(
-                    accumulated_stage_seconds.get("render_and_tts", 0.0) + stage_times["render_and_tts"], 3
-                )
+                accumulated_stage_seconds["render_and_tts"] = round(accumulated_stage_seconds.get("render_and_tts", 0.0) + stage_times["render_and_tts"], 3)
                 attempt_stage_seconds.append({"attempt": attempt, **stage_times})
                 attempt_errors.append(
                     {
@@ -556,9 +527,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                 records[-1].setdefault("stage_seconds", {})["local_ollama_adaptation"] = generation_seconds
                 persist_checkpoint()
         except Exception as exc:
-            record_failure(
-                item_id, "platform_variant", parent["id"], platform, "local_ollama_adaptation", generation_started, exc
-            )
+            record_failure(item_id, "platform_variant", parent["id"], platform, "local_ollama_adaptation", generation_started, exc)
 
     successful = sum(1 for item in records if item.get("ok"))
     failed = len(records) - successful
@@ -625,8 +594,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
             "verified_claim_count": sum(1 for claim in factuality_claims if claim.get("status") == "verified"),
             "unverified_claim_count": sum(1 for claim in factuality_claims if claim.get("status") == "unverified"),
             "unsupported_claim_count": sum(1 for claim in factuality_claims if claim.get("status") == "unsupported"),
-            "factuality_verified": bool(factuality_claims)
-            and all(claim.get("status") == "verified" for claim in factuality_claims),
+            "factuality_verified": bool(factuality_claims) and all(claim.get("status") == "verified" for claim in factuality_claims),
             "human_review_required": any(claim.get("status") == "unverified" for claim in factuality_claims),
             "source_linkage_available": any(claim.get("evidence_sources") for claim in factuality_claims),
         },
@@ -665,9 +633,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
         "successful_outputs": successful,
         "failed_outputs": failed,
         "platforms": list(PLATFORMS),
-        "platform_variant_counts": {
-            platform: sum(1 for item in records if item.get("platform") == platform) for platform in PLATFORMS
-        },
+        "platform_variant_counts": {platform: sum(1 for item in records if item.get("platform") == platform) for platform in PLATFORMS},
         "total_wall_seconds": total_seconds,
         "outputs_per_hour_at_observed_rate": round(successful * 3600 / total_seconds, 2) if total_seconds else None,
         "records": records,
@@ -700,12 +666,8 @@ def main():
     )
     parser.add_argument("--originals", type=int, default=13)
     parser.add_argument("--variants", type=int, default=17)
-    parser.add_argument(
-        "--output-dir", default="output/content-batch-30", help="directory for video outputs, checkpoint, and report"
-    )
-    parser.add_argument(
-        "--resume", action="store_true", help="resume an interrupted batch from its validated checkpoint"
-    )
+    parser.add_argument("--output-dir", default="output/content-batch-30", help="directory for video outputs, checkpoint, and report")
+    parser.add_argument("--resume", action="store_true", help="resume an interrupted batch from its validated checkpoint")
     args = parser.parse_args()
     if not args.execute:
         print(
@@ -723,9 +685,7 @@ def main():
         )
         return 0
     if not args.allow_cloud_tts:
-        parser.error(
-            "execution requires --allow-cloud-tts because the current TTS adapters use external Edge TTS/gTTS services"
-        )
+        parser.error("execution requires --allow-cloud-tts because the current TTS adapters use external Edge TTS/gTTS services")
     if os.getenv("NEXUS_ALLOW_PAID_OPENAI", "0") == "1" or os.getenv("NEXUS_ALLOW_PAID_IMAGE_API", "0") == "1":
         parser.error("disable paid OpenAI/image API flags before running the free local batch")
     try:

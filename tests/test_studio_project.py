@@ -168,9 +168,7 @@ class StudioProjectContractTests(unittest.TestCase):
 
     def test_rejects_too_many_caption_cues(self):
         project = sample_project()
-        project["tracks"][1]["cues"] = [
-            {"id": f"cue-{index}", "start_ms": 0, "end_ms": 1, "text": "cue"} for index in range(3001)
-        ]
+        project["tracks"][1]["cues"] = [{"id": f"cue-{index}", "start_ms": 0, "end_ms": 1, "text": "cue"} for index in range(3001)]
         with self.assertRaisesRegex(ProjectValidationError, "too_many_caption_cues"):
             validate_project_document(project)
 

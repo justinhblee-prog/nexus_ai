@@ -189,9 +189,7 @@ class AccountDeletionWorkerTests(unittest.TestCase):
             "encryption_key_version": "v1",
         }
         oauth = Mock()
-        oauth.refresh_access_token.side_effect = TikTokOAuthReauthRequired(
-            "TikTok refresh token requires reauthorization"
-        )
+        oauth.refresh_access_token.side_effect = TikTokOAuthReauthRequired("TikTok refresh token requires reauthorization")
 
         with self.assertRaises(AccountDeletionBlocked) as raised:
             _cleanup_oauth(
@@ -205,9 +203,7 @@ class AccountDeletionWorkerTests(unittest.TestCase):
 
         self.assertEqual(raised.exception.phase, "oauth_cleanup")
         self.assertEqual(raised.exception.code, "tiktok_refresh_token_reauth_required")
-        admin.set_account_deletion_oauth_state.assert_called_once_with(
-            USER, hashlib.sha256(b"tiktok:tiktok-open-id").hexdigest(), "revocation_started"
-        )
+        admin.set_account_deletion_oauth_state.assert_called_once_with(USER, hashlib.sha256(b"tiktok:tiktok-open-id").hexdigest(), "revocation_started")
         admin.delete_credential.assert_not_called()
         oauth.revoke_access_token.assert_not_called()
 
@@ -280,12 +276,8 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         oauth_factory = Mock(return_value=oauth)
         decrypt = Mock(return_value="refresh-token")
 
-        self.assertTrue(
-            process_one_account_deletion(admin, "worker-1", oauth_config_factory=oauth_factory, decrypt_token=decrypt)
-        )
-        self.assertTrue(
-            process_one_account_deletion(admin, "worker-1", oauth_config_factory=oauth_factory, decrypt_token=decrypt)
-        )
+        self.assertTrue(process_one_account_deletion(admin, "worker-1", oauth_config_factory=oauth_factory, decrypt_token=decrypt))
+        self.assertTrue(process_one_account_deletion(admin, "worker-1", oauth_config_factory=oauth_factory, decrypt_token=decrypt))
 
         oauth.revoke_refresh_token.assert_called_once_with("refresh-token")
         admin.get_credential.assert_called_once()
@@ -359,9 +351,7 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         admin.heartbeat_account_deletion_worker.assert_called_once_with("worker-1")
         admin.delete_account_workspace.assert_not_called()
         admin.delete_storage_object_in_bucket.assert_not_called()
-        admin.update_account_deletion_request.assert_called_once_with(
-            USER, "worker-1", "retry", "worker_lease_check", "active_worker_leases", 120
-        )
+        admin.update_account_deletion_request.assert_called_once_with(USER, "worker-1", "retry", "worker_lease_check", "active_worker_leases", 120)
 
     def test_successful_cleanup_verifies_all_references_before_auth_deletion(self):
         admin = Mock()
@@ -416,9 +406,7 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         admin.delete_account_workspace.assert_not_called()
         admin.delete_account_profile.assert_not_called()
         admin.delete_auth_user.assert_not_called()
-        admin.update_account_deletion_request.assert_called_once_with(
-            USER, "worker-1", "retry", "storage_cleanup", "supabaseadminerror", 120
-        )
+        admin.update_account_deletion_request.assert_called_once_with(USER, "worker-1", "retry", "storage_cleanup", "supabaseadminerror", 120)
 
     def test_tiktok_unconfirmed_revocation_blocks_account_deletion(self):
         from tiktok_oauth import TikTokOAuthReauthRequired
@@ -452,9 +440,7 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         }
         admin.update_account_deletion_request.return_value = True
         oauth = Mock()
-        oauth.refresh_access_token.side_effect = TikTokOAuthReauthRequired(
-            "TikTok refresh token requires reauthorization"
-        )
+        oauth.refresh_access_token.side_effect = TikTokOAuthReauthRequired("TikTok refresh token requires reauthorization")
 
         self.assertTrue(
             process_one_account_deletion(
@@ -471,9 +457,7 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         admin.delete_account_workspace.assert_not_called()
         admin.delete_account_personal_rows.assert_not_called()
         admin.delete_auth_user.assert_not_called()
-        admin.update_account_deletion_request.assert_called_once_with(
-            USER, "worker-1", "blocked", "oauth_cleanup", "tiktok_refresh_token_reauth_required", 86400
-        )
+        admin.update_account_deletion_request.assert_called_once_with(USER, "worker-1", "blocked", "oauth_cleanup", "tiktok_refresh_token_reauth_required", 86400)
 
     def test_oauth_revocation_failure_preserves_credentials_and_retries(self):
         from youtube_oauth import GoogleOAuthError
@@ -520,9 +504,7 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         admin.delete_storage_object_in_bucket.assert_not_called()
         admin.delete_account_workspace.assert_not_called()
         admin.delete_auth_user.assert_not_called()
-        admin.update_account_deletion_request.assert_called_once_with(
-            USER, "worker-1", "retry", "oauth_cleanup", "googleoautherror", 120
-        )
+        admin.update_account_deletion_request.assert_called_once_with(USER, "worker-1", "retry", "oauth_cleanup", "googleoautherror", 120)
 
 
 if __name__ == "__main__":

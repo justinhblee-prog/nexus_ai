@@ -193,9 +193,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn("pipeline:{overview:data.overview,jobs:data.jobs,trendApprovals:data.trendApprovals}", workspace)
         self.assertIn("const jobs = Array.isArray(pipeline.jobs) ? pipeline.jobs : [];", self.js)
-        self.assertIn(
-            "const approvals = Array.isArray(pipeline.trendApprovals) ? pipeline.trendApprovals : [];", self.js
-        )
+        self.assertIn("const approvals = Array.isArray(pipeline.trendApprovals) ? pipeline.trendApprovals : [];", self.js)
 
     def test_world_map_renders_full_natural_earth_country_shapes(self):
         match = re.search(r"const NEXUS_WORLD_COUNTRIES = (\[.*?\]);", self.js, re.S)

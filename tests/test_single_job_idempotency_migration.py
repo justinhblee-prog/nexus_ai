@@ -8,9 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class SingleHostedJobIdempotencyMigrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.migration = (ROOT / "supabase/migrations/20261201010000_nexus_single_job_idempotency.sql").read_text(
-            encoding="utf-8"
-        )
+        cls.migration = (ROOT / "supabase/migrations/20261201010000_nexus_single_job_idempotency.sql").read_text(encoding="utf-8")
         cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
         cls.ui = (ROOT / "workspace.html").read_text(encoding="utf-8")
 

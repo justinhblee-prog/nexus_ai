@@ -82,11 +82,7 @@ class HostedWorkerTests(unittest.TestCase):
             path = handle.name
         renderer = Mock(return_value=(path, "Edited title", "Edited script"))
         try:
-            self.assertTrue(
-                process_one_job(
-                    admin, "worker-test", renderer=renderer, validator=Mock(return_value={"ok": True, "errors": []})
-                )
-            )
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=Mock(return_value={"ok": True, "errors": []})))
         finally:
             if os.path.exists(path):
                 os.remove(path)
@@ -352,9 +348,7 @@ class HostedWorkerTests(unittest.TestCase):
         )
 
     def test_quality_failure_codes_are_safe_and_arbitrary_exception_text_is_hidden(self):
-        self.assertEqual(
-            _safe_render_failure_code(RenderQualityError("h264_video,missing_audio")), "h264_video,missing_audio"
-        )
+        self.assertEqual(_safe_render_failure_code(RenderQualityError("h264_video,missing_audio")), "h264_video,missing_audio")
         self.assertEqual(_safe_render_failure_code(RenderQualityError("Bearer secret-token")), "render_quality_failed")
         self.assertEqual(_safe_render_failure_code(RuntimeError("access_token=secret")), "RuntimeError")
 
@@ -436,9 +430,7 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertEqual(update_payload["metadata"]["content"]["title"], "Generated title")
         self.assertEqual(update_payload["metadata"]["content"]["description"], "Generated script")
         self.assertEqual(update_payload["metadata"]["content"]["requested_locale"], "en-US")
-        self.assertEqual(
-            update_payload["metadata"]["content"]["localization_status"], "translation_unavailable_source_preserved"
-        )
+        self.assertEqual(update_payload["metadata"]["content"]["localization_status"], "translation_unavailable_source_preserved")
         self.assertTrue(update_payload["metadata"]["requires_human_review"])
         self.assertEqual(admin.finish_shorts_job.call_args.args[2], True)
 
@@ -518,9 +510,7 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertEqual(renderer.call_count, 2)
         self.assertEqual(renderer.call_args.kwargs["script_override"], "A" * 220)
         metadata = admin.update_job_platform_variant.call_args.args[3]["metadata"]
-        self.assertEqual(
-            metadata["creative_adaptation"]["transformation_type"], "creative_rewrite_hook_pacing_structure"
-        )
+        self.assertEqual(metadata["creative_adaptation"]["transformation_type"], "creative_rewrite_hook_pacing_structure")
         self.assertTrue(metadata["lineage"]["is_creatively_distinct"])
         self.assertEqual(metadata["content"]["title"], "Adapted title")
 

@@ -65,9 +65,7 @@ class AccountLifecycleApiContractTests(unittest.TestCase):
     def test_tombstoned_account_can_retry_only_existing_request_without_rerunning_preflight(self):
         self.assertIn("request.state.account_deletion_tombstoned = bool(", self.api)
         self.assertIn('if not (path == "/api/hosted/account/deletion/request" and request.method == "POST"):', self.api)
-        self.assertIn(
-            'return JSONResponse(status_code=401, content={"detail": "This account is no longer active"})', self.api
-        )
+        self.assertIn('return JSONResponse(status_code=401, content={"detail": "This account is no longer active"})', self.api)
         self.assertIn('if getattr(request.state, "account_deletion_tombstoned", False):', self.api)
         self.assertIn("queued = admin.get_account_deletion_request(user_id)", self.api)
         self.assertIn('raise SupabaseAdminError("Existing tombstone has no verifiable deletion request")', self.api)

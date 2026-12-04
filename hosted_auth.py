@@ -82,12 +82,7 @@ def _verified_amr_entries(value):
             continue
         method = item.get("method")
         timestamp = item.get("timestamp")
-        if (
-            isinstance(method, str)
-            and 1 <= len(method) <= 64
-            and isinstance(timestamp, (int, float))
-            and not isinstance(timestamp, bool)
-        ):
+        if isinstance(method, str) and 1 <= len(method) <= 64 and isinstance(timestamp, (int, float)) and not isinstance(timestamp, bool):
             entries.append({"method": method, "timestamp": int(timestamp)})
     return entries
 
@@ -136,9 +131,7 @@ def verify_access_token(
             )
             publishable_key = values.get("NEXUS_SUPABASE_PUBLISHABLE_KEY", "").strip()
             if not publishable_key or _is_service_role_key(publishable_key):
-                raise HostedAuthConfigurationError(
-                    "A safe Supabase publishable key is required for legacy token verification"
-                )
+                raise HostedAuthConfigurationError("A safe Supabase publishable key is required for legacy token verification")
             import requests
 
             response = requests.get(
@@ -152,12 +145,7 @@ def verify_access_token(
             user_id = str(uuid.UUID(str(user.get("id", ""))))
             claim_user_id = str(uuid.UUID(str(unverified_claims.get("sub", ""))))
             aud = unverified_claims.get("aud")
-            if (
-                user_id != claim_user_id
-                or unverified_claims.get("role") != "authenticated"
-                or unverified_claims.get("iss", "").rstrip("/") != issuer
-                or not (audience in aud if isinstance(aud, list) else aud == audience)
-            ):
+            if user_id != claim_user_id or unverified_claims.get("role") != "authenticated" or unverified_claims.get("iss", "").rstrip("/") != issuer or not (audience in aud if isinstance(aud, list) else aud == audience):
                 raise HostedAuthError("Supabase access token claims do not match the verified user")
             verified_user = {"user_id": user_id, "email": user.get("email"), "role": "authenticated"}
             amr = _verified_amr_entries(unverified_claims.get("amr"))

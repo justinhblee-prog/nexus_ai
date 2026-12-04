@@ -13,9 +13,7 @@ class TikTokInboxConsentError(ValueError):
     pass
 
 
-def build_tiktok_inbox_consent_snapshot(
-    variant: dict, destination_connection_id: str | None = None, reviewed_copy: dict | None = None
-) -> dict:
+def build_tiktok_inbox_consent_snapshot(variant: dict, destination_connection_id: str | None = None, reviewed_copy: dict | None = None) -> dict:
     """Build the exact editable copy/media identity a creator must review before transfer."""
     if not isinstance(variant, dict) or variant.get("platform_id") != "tiktok":
         raise TikTokInboxConsentError("Only TikTok platform variants can be transferred")
@@ -53,9 +51,7 @@ def build_tiktok_inbox_consent_snapshot(
     if len(clean_hashtags) > 10:
         raise TikTokInboxConsentError("TikTok hashtag count exceeds the editable limit")
 
-    if destination_connection_id is not None and (
-        not isinstance(destination_connection_id, str) or not destination_connection_id.strip()
-    ):
+    if destination_connection_id is not None and (not isinstance(destination_connection_id, str) or not destination_connection_id.strip()):
         raise TikTokInboxConsentError("TikTok destination account identity is invalid")
 
     snapshot = {

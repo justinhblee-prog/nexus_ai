@@ -15,11 +15,7 @@ _CTA_PATTERN = re.compile(r"댓글|구독|저장|공유|확인해|살펴보|기�
 def analyze_script_editorial(title, sentences):
     """Return explainable hook/CTA/conciseness flags; never claims factual or semantic verification."""
     safe_title = title.strip() if isinstance(title, str) else ""
-    safe_sentences = [
-        re.sub(r"\s+", " ", value).strip()
-        for value in (sentences if isinstance(sentences, list) else [])
-        if isinstance(value, str) and value.strip()
-    ]
+    safe_sentences = [re.sub(r"\s+", " ", value).strip() for value in (sentences if isinstance(sentences, list) else []) if isinstance(value, str) and value.strip()]
     first = safe_sentences[0] if safe_sentences else ""
     last = safe_sentences[-1] if safe_sentences else ""
     hook_types = [name for name, pattern in _HOOK_PATTERNS if pattern.search(first)]

@@ -19,16 +19,12 @@ class HostedReviewUiContractTests(unittest.TestCase):
         self.assertIn('@app.post("/api/hosted/jobs/{job_id}/reject")', self.api)
 
     def test_rejection_requires_policy_authorized_reviewer_and_explicit_confirmation(self):
-        self.assertIn(
-            "approvalCanReview=['owner','admin'].includes(active.member_role)||!!result.can_review_delegated", self.ui
-        )
+        self.assertIn("approvalCanReview=['owner','admin'].includes(active.member_role)||!!result.can_review_delegated", self.ui)
         self.assertIn("if(!approvalCanReview)", self.ui)
         self.assertIn("confirm('이 콘텐츠를 반려하시겠습니까?", self.ui)
 
     def test_rejection_api_uses_atomic_authenticated_review_rpc(self):
-        route = self.api.split("def hosted_reject_job", 1)[1].split(
-            '@app.get("/api/hosted/workspaces/{workspace_id}/schedules")', 1
-        )[0]
+        route = self.api.split("def hosted_reject_job", 1)[1].split('@app.get("/api/hosted/workspaces/{workspace_id}/schedules")', 1)[0]
         self.assertIn('client.rpc("review_hosted_shorts_job"', route)
         self.assertIn('"p_decision": "reject"', route)
         self.assertIn('"not_reviewable"', route)
@@ -40,14 +36,10 @@ class HostedReviewUiContractTests(unittest.TestCase):
         self.assertIn("item.status==='failed'", self.ui)
         self.assertIn("['owner','admin','editor'].includes(active.member_role)", self.ui)
         self.assertIn("/variants/'+encodeURIComponent(button.dataset.retryVariantId)+'/retry", self.ui)
-        self.assertIn(
-            '@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/variants/{variant_id}/retry")', self.api
-        )
+        self.assertIn('@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/variants/{variant_id}/retry")', self.api)
 
     def test_review_action_reports_success_only_after_server_confirmation(self):
-        handler = self.ui.split("document.querySelectorAll('[data-reject]')", 1)[1].split(
-            "document.querySelectorAll('[data-preview]')", 1
-        )[0]
+        handler = self.ui.split("document.querySelectorAll('[data-reject]')", 1)[1].split("document.querySelectorAll('[data-preview]')", 1)[0]
         self.assertIn("await api(", handler)
         self.assertIn("say(result.variant_status_sync", handler)
         self.assertIn("파생본 상태 동기화", handler)

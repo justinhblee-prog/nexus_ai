@@ -43,12 +43,8 @@ class HostedSignupPageContractTests(unittest.TestCase):
             self.assertIn('value="' + layout + '"', self.html)
         self.assertIn('id="studio-accent"', self.html)
         self.assertIn("function applyStudioAppearance(layout, accent, persist = true)", self.html)
-        self.assertIn(
-            'const layoutKey = activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout"', self.html
-        )
-        self.assertIn(
-            'const accentKey = activeWorkspaceId ? "nexus-accent:" + activeWorkspaceId : "nexus-accent"', self.html
-        )
+        self.assertIn('const layoutKey = activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout"', self.html)
+        self.assertIn('const accentKey = activeWorkspaceId ? "nexus-accent:" + activeWorkspaceId : "nexus-accent"', self.html)
         self.assertIn("localStorage.setItem(layoutKey, safeLayout)", self.html)
         self.assertIn("localStorage.setItem(accentKey, safeAccent)", self.html)
         self.assertIn('document.body.dataset.authenticated = "true"', self.html)
@@ -81,9 +77,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('useTopic.textContent = "큐에 저장"', self.html)
         self.assertIn('textContent = "제작 입력"', self.html)
         self.assertIn("renderSavedTopicQueue()", self.html)
-        self.assertIn(
-            "const remainingQueue = readSavedTopicQueue().filter(item => item.id !== queuedItem.id)", self.html
-        )
+        self.assertIn("const remainingQueue = readSavedTopicQueue().filter(item => item.id !== queuedItem.id)", self.html)
         self.assertIn('savedTopicQueueMode === "server"', self.html)
         self.assertIn("topic-queue/", self.html)
         self.assertIn("서버 저장형 주제 큐", self.html)
@@ -147,15 +141,11 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('document.getElementById("jobs").replaceChildren()', self.html)
         for tenant_node in ("trend-items", "workspace-members", "account-deletion-blockers"):
             self.assertIn('document.getElementById("' + tenant_node + '").replaceChildren()', self.html)
-        self.assertIn(
-            'for (const metricId of ["metric-channels", "metric-jobs", "metric-review", "metric-published"])', self.html
-        )
+        self.assertIn('for (const metricId of ["metric-channels", "metric-jobs", "metric-review", "metric-published"])', self.html)
         self.assertIn('document.getElementById(metricId).textContent = "—"', self.html)
         self.assertIn('document.getElementById("deletion-password").value = ""', self.html)
         self.assertIn("requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken", self.html)
-        self.assertIn(
-            "if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;", self.html
-        )
+        self.assertIn("if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;", self.html)
         self.assertIn("if (requestedToken !== activeAccessToken) return;", self.html)
         self.assertIn("const requestedRole = activeWorkspaceRole", self.html)
         self.assertIn("if (!session) clearHostedSession()", self.html)
@@ -266,9 +256,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
             self.assertIn('value="' + theme + '"', workspace)
         self.assertIn("#050811", workspace)
         self.assertIn("--panel:#0b101d", workspace)
-        self.assertIn(
-            ":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", workspace
-        )
+        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", workspace)
         for control in ("card-style", "density", "font-family", "chart-style"):
             self.assertIn('id="' + control + '"', workspace)
 
@@ -297,14 +285,10 @@ class HostedSignupPageContractTests(unittest.TestCase):
             '"연결 완료 · 계정 " + String(youtubeConnectedCount) + "개 · 활성 채널 " + String(youtubeChannelCount) + "개"',
             self.html,
         )
-        self.assertIn(
-            'dashboardConnect.hidden = isYoutubeConnected || !["owner", "admin"].includes(requestedRole)', self.html
-        )
+        self.assertIn('dashboardConnect.hidden = isYoutubeConnected || !["owner", "admin"].includes(requestedRole)', self.html)
         self.assertIn('id="dashboard-next-step"', self.html)
         self.assertIn('dashboardNext.classList.toggle("hidden", !isYoutubeConnected)', self.html)
-        self.assertIn(
-            'dashboardTitle.textContent = isYoutubeConnected ? "YouTube 연결 완료" : "소셜 계정 연결"', self.html
-        )
+        self.assertIn('dashboardTitle.textContent = isYoutubeConnected ? "YouTube 연결 완료" : "소셜 계정 연결"', self.html)
         self.assertIn('dashboard-next-step").addEventListener("click"', self.html)
         self.assertIn("studioButton.click()", self.html)
         self.assertIn('document.getElementById("job-topic")?.focus()', self.html)
@@ -348,9 +332,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
         self.assertIn('id="header-theme"', workspace)
-        self.assertIn(
-            "themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", workspace
-        )
+        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", workspace)
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
             self.assertIn('value="' + theme + '"', workspace)
         for layout in ("intelligence", "creator", "global", "operations"):

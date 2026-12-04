@@ -211,18 +211,14 @@ class HostedApprovalApiTests(unittest.TestCase):
 
     def test_delegation_revoke_uses_restricted_database_rpc(self):
         client = Mock()
-        client.rpc.return_value = {
-            "delegation": {"delegation_id": "delegation-1", "revoked_at": "2026-12-03T00:00:00Z"}
-        }
+        client.rpc.return_value = {"delegation": {"delegation_id": "delegation-1", "revoked_at": "2026-12-03T00:00:00Z"}}
         with (
             patch.object(self.api, "_hosted_rest_client", return_value=client),
             patch.object(self.api, "_require_workspace_member", return_value="admin"),
         ):
             result = self.api.hosted_approval_delegation_revoke(WORKSPACE_ID, APPROVAL_ID, self.request())
         self.assertTrue(result["revoked"])
-        client.rpc.assert_called_once_with(
-            "revoke_workspace_approval_delegation", {"p_delegation_id": str(APPROVAL_ID)}
-        )
+        client.rpc.assert_called_once_with("revoke_workspace_approval_delegation", {"p_delegation_id": str(APPROVAL_ID)})
 
     def test_delegation_revoke_conflict_is_returned_as_409(self):
         client = Mock()

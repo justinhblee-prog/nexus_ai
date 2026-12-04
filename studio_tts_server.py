@@ -19,11 +19,7 @@ from studio_tts import (
 
 # Never trust historical local UI ports as implicit browser origins. The active
 # hosted Preview origin must be supplied explicitly by the local operator.
-ALLOWED_ORIGINS = {
-    item.strip().rstrip("/")
-    for item in os.getenv("NEXUS_TTS_ALLOWED_ORIGINS", "").split(",")
-    if item.strip().startswith("https://")
-}
+ALLOWED_ORIGINS = {item.strip().rstrip("/") for item in os.getenv("NEXUS_TTS_ALLOWED_ORIGINS", "").split(",") if item.strip().startswith("https://")}
 
 app = FastAPI(title="NEXUS Local TTS", docs_url=None, redoc_url=None)
 app.add_middleware(

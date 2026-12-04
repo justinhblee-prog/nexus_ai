@@ -78,9 +78,7 @@ def _refresh_token_aad(provider: str, key_version: str) -> bytes:
     return f"nexus:{provider}:refresh:{key_version}".encode("utf-8")
 
 
-def encrypt_refresh_token(
-    token: str, env: Mapping[str, str] | None = None, provider: str = "youtube"
-) -> dict[str, str]:
+def encrypt_refresh_token(token: str, env: Mapping[str, str] | None = None, provider: str = "youtube") -> dict[str, str]:
     values = os.environ if env is None else env
     if not isinstance(token, str) or not token.strip():
         raise TokenVaultError("Refresh token must be a non-empty string")

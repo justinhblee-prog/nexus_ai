@@ -55,14 +55,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
         source_summary = json.loads(scan_row["source_summary_json"] or "{}") if scan_row else {}
     except (TypeError, ValueError):
         source_summary = {}
-    successful_sources = {
-        name
-        for name, details in source_summary.items()
-        if scan_row
-        and scan_row["status"] in ("success", "partial")
-        and isinstance(details, dict)
-        and details.get("status") == "success"
-    }
+    successful_sources = {name for name, details in source_summary.items() if scan_row and scan_row["status"] in ("success", "partial") and isinstance(details, dict) and details.get("status") == "success"}
     observed_at = scan_row["completed_at"] if scan_row else None
 
     payload = []
@@ -104,9 +97,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "observed_at": observed_at or item.get("created_at"),
         }
         for item in payload
-        if item["source_name"] in successful_sources
-        and item["region"] in OBSERVATION_REGIONS
-        and (observed_at or item.get("created_at"))
+        if item["source_name"] in successful_sources and item["region"] in OBSERVATION_REGIONS and (observed_at or item.get("created_at"))
     ]
     for batch in _chunks(observation_payload):
         try:
@@ -115,9 +106,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             # Current signals remain useful during a staged history-table rollout.
             if exc.status_code != 404:
                 raise
-            logger.warning(
-                "Trend observation table is unavailable; keeping current signals without fabricated history."
-            )
+            logger.warning("Trend observation table is unavailable; keeping current signals without fabricated history.")
             break
 
     if scan_row:

@@ -47,11 +47,7 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
     try:
         probe = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
-        result["warnings"].append(
-            "media_signal_analysis_timeout"
-            if isinstance(exc, subprocess.TimeoutExpired)
-            else "media_signal_analysis_failed"
-        )
+        result["warnings"].append("media_signal_analysis_timeout" if isinstance(exc, subprocess.TimeoutExpired) else "media_signal_analysis_failed")
         return result
     if probe.returncode != 0:
         result["warnings"].append("media_signal_analysis_failed")
@@ -81,12 +77,8 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
         index = max(0, min(len(values) - 1, int(round((len(values) - 1) * fraction))))
         return round(values[index], 2)
 
-    dark_sample_ratio = (
-        round(sum(value < 16.0 for value in frame_luminance) / len(frame_luminance), 3) if frame_luminance else None
-    )
-    bright_sample_ratio = (
-        round(sum(value > 235.0 for value in frame_luminance) / len(frame_luminance), 3) if frame_luminance else None
-    )
+    dark_sample_ratio = round(sum(value < 16.0 for value in frame_luminance) / len(frame_luminance), 3) if frame_luminance else None
+    bright_sample_ratio = round(sum(value > 235.0 for value in frame_luminance) / len(frame_luminance), 3) if frame_luminance else None
     result["available"] = True
     result["metrics"] = {
         "longest_black_seconds": longest_black,
@@ -272,9 +264,7 @@ def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_t
     snapshot_path = None
     digest = hashlib.sha256()
     try:
-        descriptor, snapshot_path = tempfile.mkstemp(
-            prefix="nexus-video-qa-", suffix=os.path.splitext(original_path)[1] or ".mp4"
-        )
+        descriptor, snapshot_path = tempfile.mkstemp(prefix="nexus-video-qa-", suffix=os.path.splitext(original_path)[1] or ".mp4")
         with os.fdopen(descriptor, "wb") as snapshot, open(original_path, "rb") as source:
             descriptor = None
             for chunk in iter(lambda: source.read(1024 * 1024), b""):
@@ -282,11 +272,7 @@ def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_t
                 snapshot.write(chunk)
 
         after_copy = os.stat(original_path)
-        if (
-            before.st_size != after_copy.st_size
-            or before.st_mtime_ns != after_copy.st_mtime_ns
-            or before.st_ino != after_copy.st_ino
-        ):
+        if before.st_size != after_copy.st_size or before.st_mtime_ns != after_copy.st_mtime_ns or before.st_ino != after_copy.st_ino:
             return {
                 "ok": False,
                 "path": original_path,
@@ -303,11 +289,7 @@ def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_t
             signal_timeout=signal_timeout,
         )
         after_qa = os.stat(original_path)
-        if (
-            before.st_size != after_qa.st_size
-            or before.st_mtime_ns != after_qa.st_mtime_ns
-            or before.st_ino != after_qa.st_ino
-        ):
+        if before.st_size != after_qa.st_size or before.st_mtime_ns != after_qa.st_mtime_ns or before.st_ino != after_qa.st_ino:
             result["errors"].append("video_file_changed_during_qa")
             result["metadata"].pop("sha256", None)
             result["metadata"].pop("verified_size_bytes", None)

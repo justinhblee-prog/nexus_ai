@@ -26,9 +26,7 @@ class AccountDeletionOAuthRetryMigrationTests(unittest.TestCase):
         self.assertIn("auth.jwt()->>'role'", self.sql)
         self.assertIn("service_role required", self.sql)
         self.assertIn("state in ('revoked','preserved','not_required')", self.sql)
-        self.assertIn(
-            "grant execute on function public.get_account_deletion_oauth_state(uuid,text) to service_role", self.sql
-        )
+        self.assertIn("grant execute on function public.get_account_deletion_oauth_state(uuid,text) to service_role", self.sql)
         self.assertIn(
             "grant execute on function public.set_account_deletion_oauth_state(uuid,text,text) to service_role",
             self.sql,
