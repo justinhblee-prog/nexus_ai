@@ -16,13 +16,9 @@ from studio_tts import (
     synthesize_qwen3_tts,
 )
 
-DEFAULT_ORIGINS = {
-    "http://127.0.0.1:8502",
-    "http://localhost:8502",
-    "http://127.0.0.1:28502",
-    "http://localhost:28502",
-}
-ALLOWED_ORIGINS = DEFAULT_ORIGINS | {
+# Never trust historical local UI ports as implicit browser origins. The active
+# hosted Preview origin must be supplied explicitly by the local operator.
+ALLOWED_ORIGINS = {
     item.strip().rstrip("/")
     for item in os.getenv("NEXUS_TTS_ALLOWED_ORIGINS", "").split(",")
     if item.strip().startswith("https://")
