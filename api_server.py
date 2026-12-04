@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 import time
 import sqlite3
 import threading
@@ -73,7 +74,13 @@ class OAuthCallbackLogFilter(logging.Filter):
 
 logging.getLogger("uvicorn.access").addFilter(OAuthCallbackLogFilter())
 
-app = FastAPI(title="NEXUS STUDIO PRO API")
+@asynccontextmanager
+async def app_lifespan(_app: FastAPI):
+    startup_event()
+    yield
+
+
+app = FastAPI(title="NEXUS STUDIO PRO API", lifespan=app_lifespan)
 # Serve first-party workspace modules from the same origin.
 FRONTEND_ASSET_DIR = Path(__file__).resolve().parent / "frontend"
 if FRONTEND_ASSET_DIR.is_dir():
@@ -3626,7 +3633,6 @@ def auto_radar_and_scheduler_loop():
         time.sleep(RADAR_INTERVAL_SEC)
 
 
-@app.on_event("startup")
 def startup_event():
     if is_hosted_auth_enabled():
         logger.warning("Hosted auth is enabled; local SQLite initialization, queue workers, and radar scheduler are disabled.")
