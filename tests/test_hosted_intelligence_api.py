@@ -140,10 +140,10 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "editor"}]
         request = self.request()
-        expected = {"items": [{"topic": "Kenya trend", "region": "KE"}], "market_summary": {"KR": {"signal_count": 1}, "KE": {"signal_count": 1}}}
+        expected = {"items": [{"topic": "Korea trend", "region": "KR"}], "market_summary": {"KR": {"signal_count": 1}, "KE": {"signal_count": 1}}}
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "read_shared_trends", return_value=expected) as read_trends, patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "false"}):
-            result = self.api.hosted_workspace_trends(WORKSPACE_ID, request, period="daily", region="ke")
-        read_trends.assert_called_once_with(client, limit=100, period_type="daily", region="KE")
+            result = self.api.hosted_workspace_trends(WORKSPACE_ID, request, period="daily", region="kr")
+        read_trends.assert_called_once_with(client, limit=100, period_type="daily", region="KR")
         self.assertEqual(result["market_summary"], expected["market_summary"])
         self.assertEqual(result["items"], expected["items"])
 
