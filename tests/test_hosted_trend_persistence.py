@@ -273,7 +273,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual(count, 1)
             payload = admin.upsert_public_trend_signals.call_args.args[0]
             self.assertEqual(payload[0]["topic"], "Topic")
-            self.assertEqual(payload[0]["source_url"], "https://example.test")
+            self.assertEqual(payload[0]["source_url"], "https://example.test/")
             scan = admin.upsert_public_trend_scan.call_args.args[0]
             self.assertEqual(scan["status"], "partial")
             self.assertEqual(scan["source_summary"]["Feed"]["status"], "success")
