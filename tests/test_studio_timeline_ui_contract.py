@@ -98,6 +98,9 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("source_language:'ko',target_language:target", self.ui)
         self.assertIn("초벌 번역 완료", self.ui)
         self.assertIn("검수한 뒤 음성을 생성", self.ui)
+        self.assertIn("$('studio-dub-translate').disabled=!activeStudioProjectEditable", self.ui)
+        self.assertIn("sourceProject=activeStudioProject,sourceJobId=activeStudioProjectJobId", self.ui)
+        self.assertIn("작업이 변경되어 번역 결과를 적용하지 않았습니다.", self.ui)
 
 
     def test_local_translation_controls_have_english_and_japanese_labels(self):
