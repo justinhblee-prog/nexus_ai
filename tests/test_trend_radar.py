@@ -21,7 +21,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
         try:
             with (
                 patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse),
-                patch.object(trend_radar, "_fetch_hn", return_value=([("US", "HN top story", "Hacker News", "https://news.ycombinator.com/item?id=1", 42)], None)),
+                patch.object(trend_radar, "_fetch_hn", return_value=([("GLOBAL", "HN top story", "Hacker News", "https://news.ycombinator.com/item?id=1", 42)], None)),
                 patch.object(trend_radar, "init_radar_db", side_effect=AssertionError("on-demand snapshot must not write SQLite")),
             ):
                 result = trend_radar.fetch_public_trend_snapshot("daily")
@@ -270,7 +270,9 @@ class TrendRadarSmokeTests(unittest.TestCase):
                 trend_radar.DB_PATH = previous_path
         hn = next(row for row in rows if row["source_name"] == "Hacker News")
         rss = next(row for row in rows if row["source_name"] == "Google News KR")
-        self.assertEqual(hn["region"], "GLOBAL")\n        self.assertEqual(rss["region"], "KR")\n        self.assertEqual(hn["source_score"], 37)
+        self.assertEqual(hn["region"], "GLOBAL")
+        self.assertEqual(rss["region"], "KR")
+        self.assertEqual(hn["source_score"], 37)
         self.assertEqual(hn["source_score_label"], "Hacker News points")
         self.assertIsNone(hn["viral_score"])
         self.assertIsNone(rss["source_score"])
