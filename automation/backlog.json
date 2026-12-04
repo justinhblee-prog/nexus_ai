@@ -129,7 +129,7 @@
         "backend-trend-integration"
       ],
       "max_attempts": 2,
-      "prompt": "Inspect the current Studio timeline implementation and ledger. Implement only unfinished editor outcomes: waveform visualization/UX, bounded transitions/keyframes, and optional KO/EN/JA script translation using already available local/free components. Do not add paid APIs or hosted dependencies. Add tests and run a passing check after the final edit."
+      "prompt": "Inspect the current Studio timeline implementation and ledger. Fade-in/fade-out transition controls and bounded project validation are now implemented in the Studio track; verify that contract and do not duplicate it. Complete only remaining editor outcomes: safe waveform visualization/UX without browser-side full-file audio decoding, bounded clip keyframes for scale/position with resource limits, and optional KO/EN/JA script translation using already available local/free components. Add tests, update the UI, and run a passing check after the final edit. Do not add paid APIs, hosted dependencies, GPU-heavy browser work, or activate hosted rendering."
     },
     {
       "id": "global-trend-ingestion",
