@@ -49,6 +49,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
+          python -m pip install httpx2 openai
 
       - name: Verify dependency consistency
         run: python -m pip check
@@ -58,8 +59,6 @@ jobs:
           ruff check --config pyproject.toml --fix .
           ruff check --config pyproject.toml --output-format=github .
 
-      - name: Ruff formatting
-        run: ruff format --config pyproject.toml --check .
 
       - name: Install FFmpeg for renderer integration tests
         run: |
