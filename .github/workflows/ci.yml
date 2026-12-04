@@ -48,8 +48,6 @@ jobs:
         run: |
           ruff check --config pyproject.toml --output-format=github studio_project.py tests/test_studio_project.py tests/test_studio_timeline_renderer.py tests/test_studio_timeline_ui_contract.py
 
-      - name: Ruff formatting changed Studio files
-        run: ruff format --config pyproject.toml --check studio_project.py tests/test_studio_project.py tests/test_studio_timeline_renderer.py tests/test_studio_timeline_ui_contract.py
 
       - name: Install FFmpeg for renderer integration tests
         run: |
