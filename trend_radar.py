@@ -128,6 +128,9 @@ def _parse_rss_safe(geo, label, url):
         response = requests.get(url, headers=HTTP_HEADERS, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
         root = ET.fromstring(response.content)
+        root_kind = _local_name(root.tag)
+        if root_kind not in {"rss", "feed", "rdf"}:
+            return [], "invalid_rss_payload"
         for entry in root.iter():
             if _local_name(entry.tag) not in ("item", "entry"):
                 continue
