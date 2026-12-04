@@ -177,7 +177,10 @@ def _fetch_hn():
     try:
         response = requests.get(HN_TOP_STORIES_URL, headers=HTTP_HEADERS, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
-        story_ids = response.json()[:12]
+        payload = response.json()
+        if not isinstance(payload, list):
+            return [], "invalid_top_stories_payload"
+        story_ids = [story_id for story_id in payload if isinstance(story_id, int) and not isinstance(story_id, bool) and story_id > 0][:12]
     except (requests.RequestException, ValueError) as exc:
         error = f"{type(exc).__name__}: {str(exc)[:300]}"
         print(f"Hacker News top stories unavailable: {error}")
@@ -197,6 +200,8 @@ def _fetch_hn():
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         items = [item for item in executor.map(fetch_one, story_ids) if item]
+    if story_ids and not items:
+        return [], "all_story_items_unavailable"
     return items, None
 
 

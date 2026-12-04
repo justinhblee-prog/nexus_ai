@@ -244,6 +244,44 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(items[0][0], "GLOBAL")
         self.assertEqual(items[0][3], "https://news.ycombinator.com/item?id=123")
 
+    def test_hacker_news_rejects_malformed_top_stories_payload(self):
+        class Response:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"unexpected": "object"}
+
+        with patch.object(trend_radar.requests, "get", return_value=Response()):
+            items, error = trend_radar._fetch_hn()
+
+        self.assertEqual(items, [])
+        self.assertEqual(error, "invalid_top_stories_payload")
+
+    def test_hacker_news_reports_failure_when_every_story_detail_request_fails(self):
+        class Response:
+            def __init__(self, payload=None, error=None):
+                self.payload = payload
+                self.error = error
+
+            def raise_for_status(self):
+                if self.error:
+                    raise self.error
+
+            def json(self):
+                return self.payload
+
+        def fake_get(url, **kwargs):
+            if url == trend_radar.HN_TOP_STORIES_URL:
+                return Response([123, 456])
+            return Response(error=trend_radar.requests.HTTPError("upstream unavailable"))
+
+        with patch.object(trend_radar.requests, "get", side_effect=fake_get):
+            items, error = trend_radar._fetch_hn()
+
+        self.assertEqual(items, [])
+        self.assertEqual(error, "all_story_items_unavailable")
+
     def test_source_scores_keep_native_units_and_never_create_global_viral_rank(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH
