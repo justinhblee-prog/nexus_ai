@@ -1,3 +1,18 @@
+# Live Supabase read-only reconciliation — 2026-12-04
+
+- Project: `ai_studio` / `lmdhgqfqvfyymfrovaty`, region `ap-northeast-2`, status `ACTIVE_HEALTHY`.
+- Source branch: `integration/nexus-l0-l3-finalization-20261204`; repository contains **54** migration files.
+- Live migration history: **27 applied**. All 27 live versions match files in the branch; **27 repository migrations remain unapplied**. Latest live version is `20261129050137_nexus_workspace_preferences`; repository migrations continue through `20261203210000_nexus_workspace_ui_locale`.
+- Pending migration range includes OAuth PKCE cleanup, private-only scheduling and worker claim functions, upload quota and platform variant controls, TikTok inbox consent/delivery, idempotent batch creation, Studio settings/trend observations, workspace approval policy, production-start approval, Aurora theme, versioned Studio projects, and workspace locale.
+- Confirmed live schema drift: `public.workspace_preferences.theme` still allows only `black/charcoal/navy/light`; repository migration `20261203184500_nexus_workspace_aurora_theme.sql` adds `aurora`. This can make the current Aurora preference flow fail against the live project until the migration is reviewed and applied.
+- Read-only security checks: all 11 flagged `private.*` tables deny SELECT and INSERT to both `anon` and `authenticated`; `anon` also lacks `private` schema USAGE. This explains the RLS-without-policy informational findings and is not evidence of public table exposure.
+- Two Supabase linter warnings identify authenticated EXECUTE on `public.is_account_deletion_tombstoned()` and `public.transfer_workspace_ownership(...)`. Direct catalog inspection confirms both are SECURITY DEFINER with empty search_path; both reject missing `auth.uid()`. Ownership transfer additionally verifies caller is current workspace owner and target is an existing admin. `anon` cannot execute either. These warnings require intentional-exposure review, not automatic privilege removal.
+- Supabase linter also reports leaked-password protection disabled (warning) and 32 unused indexes (informational; not grounds for removal without workload evidence).
+- No live schema/data/ACL/Auth/worker changes were made. No migrations were applied. Do not infer that 27 pending migrations are safe to batch-apply: several introduce scheduled/private upload paths and production batch logic. Require a reviewed migration order, backup, rollback, and explicit owner approval before rollout.
+- Evidence: Supabase MCP read-only `list_migrations`, `list_tables(verbose=true)`, `get_issues`, and catalog-only SQL queries on 2026-12-04; migration source listing from the exact integration branch.
+
+---
+
 # Current authoritative work ledger — 2026-12-04
 
 ## NEXUS-L0L3-20261204 — six-track completion and process acceptance
