@@ -7,6 +7,7 @@ It never invokes Direct Post and never makes content public.
 from __future__ import annotations
 
 import os
+import re
 from urllib.parse import urlparse
 
 import requests
@@ -50,6 +51,14 @@ def _has_video_upload_scope(granted_scopes) -> bool:
     return "video.upload" in scopes
 
 
+def _safe_verified_path(path: str) -> bool:
+    if not isinstance(path, str) or any(char.isspace() or ord(char) < 32 or char == "\\" for char in path):
+        return False
+    if re.search(r"%(?:2e|2f|5c)", path, flags=re.IGNORECASE):
+        return False
+    return not any(segment in {".", ".."} for segment in path.split("/"))
+
+
 def _validate_verified_media_url(video_url: str, verified_url_prefix: str) -> str:
     """Require a media URL under the exact HTTPS domain/path prefix verified with TikTok."""
     if not isinstance(video_url, str) or not video_url.strip():
@@ -64,7 +73,10 @@ def _validate_verified_media_url(video_url: str, verified_url_prefix: str) -> st
     except ValueError as exc:
         raise TikTokPublishError("TikTok media URL has an invalid port") from exc
     if (
-        prefix.scheme != "https"
+        any(char.isspace() or ord(char) < 32 or char == "\\" for char in video_url + verified_url_prefix)
+        or not _safe_verified_path(media.path)
+        or not _safe_verified_path(prefix.path)
+        or prefix.scheme != "https"
         or not prefix.hostname
         or prefix.username
         or prefix.password

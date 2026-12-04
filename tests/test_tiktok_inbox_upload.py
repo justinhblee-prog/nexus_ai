@@ -109,7 +109,17 @@ class TikTokInboxUploadTests(unittest.TestCase):
         from tiktok_inbox_upload import upload_video_to_inbox_from_url
 
         post = Mock()
-        for url in ("https://evil.example/nexus/video.mp4", "https://media.example.test/nexus-evil/video.mp4", "http://media.example.test/nexus/video.mp4", "https://user@media.example.test/nexus/video.mp4", "https://media.example.test:444/nexus/video.mp4"):
+        for url in (
+            "https://evil.example/nexus/video.mp4",
+            "https://media.example.test/nexus-evil/video.mp4",
+            "http://media.example.test/nexus/video.mp4",
+            "https://user@media.example.test/nexus/video.mp4",
+            "https://media.example.test:444/nexus/video.mp4",
+            "https://media.example.test/nexus/%2e%2e/outside/video.mp4",
+            "https://media.example.test/nexus%2foutside/video.mp4",
+            "https://media.example.test/nexus\\\\outside/video.mp4",
+            "https://media.example.test/nexus/video file.mp4",
+        ):
             with self.subTest(url=url), self.assertRaises(TikTokPublishError):
                 upload_video_to_inbox_from_url("token", url, verified_url_prefix="https://media.example.test/nexus", granted_scopes=["video.upload"], http_post=post)
         post.assert_not_called()
