@@ -348,4 +348,4 @@
       "prompt": "Start in parallel with the five product engineering tracks. Audit and improve independent quality infrastructure: test discovery, API/UI contract coverage, secret scanning, dependency checks, backup/restore verification, and exact-commit evidence capture. Do not wait for feature completion. Avoid rewriting unrelated legacy code or broad formatting churn. Add focused regression tests and run the checks that are available."
     }
   ]
-}\n
+}
