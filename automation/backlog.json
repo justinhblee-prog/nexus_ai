@@ -92,15 +92,7 @@
       "kind": "command",
       "priority": 90,
       "depends_on": [
-        "frontend-world-map",
-        "oauth-account-flows",
-        "review-publishing-safety",
-        "tts-local-acceptance",
-        "analytics-localization",
-        "studio-editor-completion",
-        "global-trend-ingestion",
-        "product-localization",
-        "daily-throughput"
+        "l3-activity-task-validation"
       ],
       "command": [
         "python",
@@ -209,6 +201,120 @@
       "max_attempts": 1,
       "approval_required": true,
       "reason": "Requires explicit user approval for provider-side private upload and TikTok creator/app E2E. No upload or publication occurs automatically."
+    },
+    {
+      "id": "automation-runner-completion",
+      "title": "Complete resumable orchestration and safe parallel scheduling",
+      "kind": "agent",
+      "priority": 20,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Inspect the current resumable DAG runner, queue state, atomic checkpoints, lock recovery, retry policy, worker scheduling and validation allowlist. Complete the automation-engine track for safe independent parallel work while serializing shared-worktree code edits. Ensure interruption recovery, no duplicate claims, bounded retries, explicit opt-in for code agents, and approval-gated actions. Add tests and run the relevant checks. Do not execute provider calls, deploy, publish, or activate production workers."
+    },
+    {
+      "id": "l1-frontend-track",
+      "title": "L1 completion gate — Frontend",
+      "kind": "agent",
+      "priority": 30,
+      "depends_on": [
+        "frontend-world-map",
+        "product-localization"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the frontend L1 track end-to-end. Verify global/country trend dashboard, map selection, trend-to-create interaction, workspace navigation, responsive behavior, KO/EN/JA UI and locale-aware attributes. Fix remaining defects, add browser/API contract tests, and record exact passing evidence. Do not invent live metrics or deploy."
+    },
+    {
+      "id": "l1-backend-track",
+      "title": "L1 completion gate — Backend",
+      "kind": "agent",
+      "priority": 31,
+      "depends_on": [
+        "backend-trend-integration",
+        "global-trend-ingestion"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the backend L1 track end-to-end. Verify trend/source ingestion, normalization, provenance, source-health, API contracts, tenant isolation, idempotent job creation, Supabase allowlists and hosted/local runtime separation. Fix remaining defects and add regression tests. Do not apply live migrations or activate collectors/workers."
+    },
+    {
+      "id": "l1-engine-track",
+      "title": "L1 completion gate — AI production engine",
+      "kind": "agent",
+      "priority": 32,
+      "depends_on": [
+        "studio-editor-completion",
+        "tts-local-acceptance"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the AI engine L1 track. Verify script/scene production, local Qwen TTS integration and fallback, subtitle/dubbing, timeline editing, FFmpeg/NVENC/CPU fallback, artifact QA and resource bounds. Implement remaining code-side gaps with tests. Do not download models, run GPU sampling, activate hosted rendering, or claim hardware acceptance without explicit approval."
+    },
+    {
+      "id": "l1-automation-track",
+      "title": "L1 completion gate — Automation and throughput",
+      "kind": "agent",
+      "priority": 33,
+      "depends_on": [
+        "automation-runner-completion",
+        "daily-throughput"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the automation L1 track. Verify dependency-aware DAG scheduling, resumable checkpoints, retries, idempotency, bounded concurrency, platform-specific adaptations and safe 30-output dry-run planning. Fix code-side gaps and add tests. Never publish, activate hosted workers, or bypass human approval."
+    },
+    {
+      "id": "l1-platform-track",
+      "title": "L1 completion gate — Platform and account integrations",
+      "kind": "agent",
+      "priority": 34,
+      "depends_on": [
+        "oauth-account-flows",
+        "review-publishing-safety"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the platform L1 track. Verify existing Google OAuth (do not redo consent), multi-account YouTube connection, private-by-default upload, real YouTube Analytics API, TikTok account capability and creator-inbox adapter safety. Keep TikTok upload disabled unless provider app approval, creator video.upload scope, verified URL ownership and explicit per-transfer owner consent are all present. No real provider E2E or upload without explicit approval."
+    },
+    {
+      "id": "l1-quality-track",
+      "title": "L1 completion gate — Quality, security and verification",
+      "kind": "agent",
+      "priority": 35,
+      "depends_on": [
+        "baseline-validation",
+        "l1-frontend-track",
+        "l1-backend-track",
+        "l1-engine-track",
+        "l1-automation-track",
+        "l1-platform-track"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the independent quality L1 track across all five engineering tracks. Run and extend Python, frontend syntax/browser, API contract, security/secret scanning, migration/RLS, render integration, backup/restore and regression gates. Record exact commit SHAs and results; reject stale or unrelated CI evidence. Do not deploy or mutate production."
+    },
+    {
+      "id": "l2-process-integration",
+      "title": "L2 completion — Integrate the complete NEXUS business workflow",
+      "kind": "agent",
+      "priority": 80,
+      "depends_on": [
+        "l1-frontend-track",
+        "l1-backend-track",
+        "l1-engine-track",
+        "l1-automation-track",
+        "l1-platform-track",
+        "l1-quality-track"
+      ],
+      "max_attempts": 2,
+      "prompt": "Only after every L1 track is complete, integrate the end-to-end business sub-process: global/country trend discovery → trend selection → content job creation → script/media/voice production → QA/policy review → human approval → private-by-default provider delivery → analytics/feedback. Verify real API/UI contracts and failure/retry/restart behavior. Resolve cross-track incompatibilities and add integration tests. Keep production workers, migrations, uploads and publishing disabled."
+    },
+    {
+      "id": "l3-activity-task-validation",
+      "title": "L3 completion — Validate every activity, task and execution step",
+      "kind": "agent",
+      "priority": 85,
+      "depends_on": [
+        "l2-process-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Only after L2 integration succeeds, validate the L3 activity/task/step flows across happy paths, invalid input, provider outage, empty source data, partial failures, retries, idempotent replay, workspace isolation, approval rejection/revision, private upload verification and analytics unavailability. Ensure every user-visible state is truthful, every failure is recoverable, and evidence maps to exact commits. Add missing tests; do not activate production or publish."
     }
   ]
 }
