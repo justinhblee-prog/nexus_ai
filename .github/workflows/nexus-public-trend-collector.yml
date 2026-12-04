@@ -56,6 +56,10 @@ jobs:
       - name: Install lightweight collector dependency
         run: python -m pip install --disable-pip-version-check requests
 
+      - name: Validate collector runtime imports
+        working-directory: collector-source
+        run: python -c "import hosted_trend_worker; print('collector_import=ok')"
+
       - name: Check server credentials
         id: config
         shell: bash
@@ -79,9 +83,7 @@ jobs:
       - name: Collect and publish daily and weekly public trends
         if: steps.config.outputs.configured == 'true'
         working-directory: collector-source
-        run: |
-          python -c "import hosted_trend_worker; print('collector_import=ok')"
-          python -c "from hosted_trend_worker import run_once; print(run_once())"
+        run: python -c "from hosted_trend_worker import run_once; print(run_once())"
 
       - name: Explain skipped collection
         if: steps.config.outputs.configured != 'true'
