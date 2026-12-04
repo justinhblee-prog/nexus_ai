@@ -1,4 +1,5 @@
 import pathlib
+import re
 import unittest
 
 
@@ -9,7 +10,7 @@ MIGRATION = ROOT / "supabase" / "migrations" / "20261127110000_nexus_account_del
 class AccountDeletionSafetyMigrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sql = MIGRATION.read_text(encoding="utf-8").lower()
+        cls.sql = re.sub(r"\s+", " ", MIGRATION.read_text(encoding="utf-8").lower())
 
     def test_shared_workspace_author_records_are_preserved_as_null(self):
         for table, column in (
