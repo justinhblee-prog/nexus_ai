@@ -128,6 +128,33 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(state["tasks"]["approval"]["status"], "blocked")
 
 
+    def test_independent_validation_tasks_run_in_parallel(self):
+        import tempfile
+        import threading
+
+        backlog = {"tasks": [
+            {"id": "frontend-check", "kind": "command", "command": ["python", "-m", "compileall"]},
+            {"id": "backend-check", "kind": "command", "command": ["python", "-m", "compileall"]},
+        ]}
+        state = {"version": 1, "tasks": {}}
+        barrier = threading.Barrier(2)
+
+        def parallel_check(*_args, **_kwargs):
+            barrier.wait(timeout=5)
+            return 0, "parallel validation passed"
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            autopilot, "run_command", side_effect=parallel_check
+        ):
+            result = autopilot.run(
+                backlog, state, max_jobs=2, workers=2,
+                state_path=Path(folder) / "state.json",
+            )
+
+        self.assertEqual(result, 0)
+        self.assertEqual(state["tasks"]["frontend-check"]["status"], "succeeded")
+        self.assertEqual(state["tasks"]["backend-check"]["status"], "succeeded")
+
     def test_failed_validation_invokes_local_repair_then_retests(self):
         task = {"id": "broken-check", "title": "Broken check", "kind": "command",
                 "command": ["python", "-m", "compileall"]}
