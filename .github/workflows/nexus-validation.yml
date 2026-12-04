@@ -3,6 +3,9 @@ name: NEXUS validation
 on:
   pull_request:
     branches:
+      - feat/nexus-editor-subtitles-dubbing-i18n-20261203
+      - feat/nexus-studio-gpu-guard-four-theme-20261204
+      - feat/nexus-qwen-tts-gpu-guard-20261204
       - feat/nexus-frontend-theme-layout-20261203
       - feat/nexus-global-command-center-20261203
       - feat/nexus-global-intelligence-e2e-20261203
@@ -13,6 +16,8 @@ on:
       - fix/nexus-backend-zero-source-rank-20261203
   push:
     branches:
+      - feat/nexus-qwen-tts-gpu-guard-20261204
+      - feat/nexus-studio-gpu-guard-four-theme-20261204
       - feat/nexus-global-command-center-20261203
       - feat/nexus-global-intelligence-e2e-20261203
       - integration/nexus-global-intelligence-safe-rebase-20261203

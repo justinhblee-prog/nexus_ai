@@ -67,6 +67,39 @@ class StudioTTSServerContractTests(unittest.TestCase):
         self.assertIn("benchmark-report.json", script)
         self.assertIn("peak_cuda_memory_allocated_mb", script)
 
+    def test_http_health_route_is_model_free(self):
+        from fastapi.testclient import TestClient
+        with TestClient(server.app, base_url="http://127.0.0.1") as client:
+            response = client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["ok"])
+        self.assertFalse(response.json()["model_loaded"])
+
+    def test_http_synthesis_rejects_invalid_payload_before_model_load(self):
+        from fastapi.testclient import TestClient
+        with TestClient(server.app, base_url="http://127.0.0.1") as client:
+            response = client.post("/synthesize", json={
+                "text": "hello", "language": "fr", "speaker": "Ryan"
+            })
+        self.assertEqual(response.status_code, 422)
+
+    def test_http_server_rejects_non_loopback_host(self):
+        from fastapi.testclient import TestClient
+        with TestClient(server.app, base_url="http://example.com") as client:
+            response = client.get("/health")
+        self.assertEqual(response.status_code, 403)
+
+    def test_http_server_rejects_unapproved_browser_origin(self):
+        from fastapi.testclient import TestClient
+        with TestClient(server.app, base_url="http://127.0.0.1") as client:
+            response = client.post(
+                "/synthesize",
+                headers={"Origin": "https://attacker.example"},
+                json={"text": "hello", "language": "ko"},
+            )
+        self.assertEqual(response.status_code, 403)
+
+
 
 if __name__ == "__main__":
     unittest.main()
