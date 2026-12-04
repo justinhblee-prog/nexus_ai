@@ -1,3 +1,10 @@
+# Watchdog governance-base correction — 2026-12-05
+
+- Exact-head Supabase migration workflow [47393648676](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47393648676) initially failed before database setup because the governance checker did not yet allow the explicit PR #87 stack pair. No migration or live database action ran. The checker is being updated to allow only the exact PR #87 head/base pair, with a negative regression test for any other head.
+- Re-run all checks on the new exact head; the earlier failed run is superseded only after fresh exact-head checks pass.
+
+---
+
 # Watchdog and cross-conversation continuity — 2026-12-05
 
 - Work IDs: `NEXUS-WATCHDOG-20261205`, `NEXUS-SESSION-CONTINUITY-20261205`.

@@ -59,6 +59,22 @@ class DevelopmentGovernanceTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS:", result.stdout)
 
+    def test_governance_guard_accepts_only_the_explicit_watchdog_stack_pair(self):
+        env = os.environ.copy()
+        base_sha, head_sha = current_pr_shas()
+        env.update({"PR_DRAFT": "true", "PR_BASE_REF": "integration/nexus-main-product-stack-20261205", "PR_HEAD_REF": "feat/nexus-one-minute-watchdog-20261205", "PR_BASE_SHA": base_sha, "PR_HEAD_SHA": head_sha})
+        result = subprocess.run([sys.executable, str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS:", result.stdout)
+
+    def test_governance_guard_rejects_another_feature_on_the_watchdog_stack_base(self):
+        env = os.environ.copy()
+        base_sha, head_sha = current_pr_shas()
+        env.update({"PR_DRAFT": "true", "PR_BASE_REF": "integration/nexus-main-product-stack-20261205", "PR_HEAD_REF": "feat/unapproved-feature", "PR_BASE_SHA": base_sha, "PR_HEAD_SHA": head_sha})
+        result = subprocess.run([sys.executable, str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unexpected PR base branch", result.stderr)
+
     def test_governance_guard_rejects_arbitrary_feature_prs_targeting_main(self):
         env = os.environ.copy()
         base_sha, head_sha = current_pr_shas()

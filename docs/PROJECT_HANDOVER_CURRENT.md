@@ -1,3 +1,9 @@
+## Governance correction — 2026-12-05
+
+- PR #87 exact-head Supabase workflow [47393648676](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47393648676) failed at the governance preflight because its explicit parent integration branch was not yet allowlisted. Database setup/replay did not start; no live database was touched. The governance checker is being amended with a narrowly scoped exact head/base exception and a negative test for unrelated branches. Await new exact-head CI before acceptance.
+
+---
+
 ## New authoritative update — 2026-12-05 — watchdog and session continuity
 
 - Repository-first continuity entry: [docs/NEXUS_SESSION_CONTINUITY.md](NEXUS_SESSION_CONTINUITY.md). New conversations must read it and refresh live GitHub state before continuing; it is not a claim that ChatGPT itself runs in the background.

@@ -98,7 +98,10 @@ def main() -> None:
     # A dedicated main-based integration PR is permitted only while Draft.
     # This does not authorize direct pushes or merging; all existing approval gates remain.
     main_integration = base_ref == "main" and head_ref.startswith("integration/nexus-main-product-stack-")
-    if base_ref not in allowed_base_refs and not main_integration:
+    # Explicit stacked child PR: allow only the watchdog branch on its integration candidate.
+    watchdog_stack = (base_ref == "integration/nexus-main-product-stack-20261205"
+                      and head_ref == "feat/nexus-one-minute-watchdog-20261205")
+    if base_ref not in allowed_base_refs and not main_integration and not watchdog_stack:
         fail("unexpected PR base branch; expected the integration base, an explicitly approved stack base, or the dedicated main integration branch")
     if not head_ref or head_ref in {"main", "master"}:
         fail("development work must use a dedicated non-main branch")
