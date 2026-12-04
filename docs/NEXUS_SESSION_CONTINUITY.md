@@ -46,7 +46,7 @@ No main writes, merge, force-push/history rewrite, Production deployment, live S
 
 ## Current continuity anchors (refresh before relying)
 
-- Watchdog PR: [#87](https://github.com/justinhblee-prog/nexus_ai/pull/87) — Draft/Open/Unmerged; latest known head before this continuity update: `3c182132a0bb2934aeaa3184c1487414d5805b34`.
+- Watchdog PR: [#87](https://github.com/justinhblee-prog/nexus_ai/pull/87) — Draft/Open/Unmerged. Always refresh its live head SHA and exact-head CI before continuing; do not rely on a copied SHA.
 - Main-based integration candidate: [#86](https://github.com/justinhblee-prog/nexus_ai/pull/86) — Draft/Open/Unmerged; latest known base head before this continuity update: `f10d3e59f3829a672ba3a31ad7d756d019580cdb`.
 - Existing integration exact-head CI evidence and four owner-controlled gates are recorded in the work ledger and prior handover. Refresh the GitHub API before citing any status as current.
 - User preference: parallel track execution, no step-by-step progress reports, and one integrated completion report. Never make the user type a continuation token.

@@ -1,3 +1,13 @@
+# Watchdog exact-head CI repair — 2026-12-05
+
+- Work ID: `NEXUS-WATCHDOG-CI-REPAIR-20261205`; status: **IMPLEMENTED_UNVERIFIED**.
+- Exact prior PR #87 head: `1e4e3accbbb05839b8f5415f54784de08921c31d`.
+- Exact-head Python quality run [47394213732](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47394213732) failed only at `tests/test_nexus_watchdog.py::NexusWatchdogContractTests::test_watchdog_uses_one_minute_floor_and_local_agent`: the contract asserted a lowercase phrase while the continuity document used a title-case heading. 1,136 tests passed; 1 failed. Ruff, dependency consistency, compile, JS syntax, secret scan passed. Supabase local migration validation [47394213589](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47394213589) passed.
+- Correction: make the documentation phrase assertion case-insensitive; no product/runtime behavior or approval guard is changed.
+- Next automation priority remains true parallel code editing through isolated per-track Git worktrees. This is not yet implemented or active; shared-tree coding remains serialized.
+
+---
+
 # Watchdog governance-base correction — 2026-12-05
 
 - Exact-head Supabase migration workflow [47393648676](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47393648676) initially failed before database setup because the governance checker did not yet allow the explicit PR #87 stack pair. No migration or live database action ran. The checker is being updated to allow only the exact PR #87 head/base pair, with a negative regression test for any other head.
