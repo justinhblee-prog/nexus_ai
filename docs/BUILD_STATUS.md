@@ -706,3 +706,12 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Exact-head verification also passed all 55 isolated Supabase migrations, tenant RLS/PKCE checks, production-container MP4 rendering, Windows encrypted backup/restore, static-preview Playwright flows, and the 30-output safe benchmark dry-run. CI did not mutate the live Supabase project.
 - Dependency stability: added `opentelemetry-api>=1.44.0,<1.46.0` after an observed FastAPI telemetry incompatibility with 1.46.0; the main-based candidate passed the full seven-workflow matrix with the bounded dependency.
 - Vercel fresh Preview remains blocked by the Free build-rate limit; no paid upgrade. First post-change scheduled live trend-collector cron execution remains unobserved. No merge/main write, Production deploy, live migration or unrelated live DB mutation, worker activation, public upload, credential change, paid service, or quota upgrade.
+
+
+## Global trend inventory and country selection — 2026-12-05
+
+- Current product integration PR #86 is Draft/Open/Unmerged at exact head `2126e487bb91ea2d7bd1f92b21ad68a54d3658bf`; seven exact-head workflows passed (NEXUS validation 47401559209, bounded autopilot 47401559221, Python quality 47401559227, Shorts runtime 47401559231, UI/runtime 47401559381, Graphify 47401559235, isolated Supabase migrations 47401559362).
+- Read-only live scan evidence showed daily 976 source items vs 523 persisted signal rows, and weekly 1,024 source items vs 506 persisted rows. The exporter's 500-row cap and single-page shared reader were corrected; selected-country trend cards now filter after full paginated market aggregation.
+- PR #89 exact head `30325ec60410b3f9f237466243086ff9d23e824a` passed all five applicable workflows. Python quality: 1,140 passed, 22 warnings, 263 subtests passed. PR #89 remains Draft/Open/Unmerged.
+- Scheduled workflow runtime is pinned to PR #88 exact tested head `fa71db55391177aa7eb19eadb5f306b2f3a2fe80`; PR #88 independently passed six workflows. Keep the runtime SHA reachable; integrate PR #88 before merging PR #89 or update the pin to the eventual integrated runtime SHA.
+- No live Supabase writes/migrations, worker activation, publishing, Production deployment, credential changes, or paid services occurred. Live post-fix ingestion and an actual scheduled event remain unverified.
