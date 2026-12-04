@@ -61,6 +61,18 @@ jobs:
       - name: Compile Python modules
         run: python -m compileall -q .
 
+      - name: Set up Node for browser script syntax validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate workspace JavaScript syntax
+        run: |
+          python -c "from pathlib import Path; import re; html=Path('workspace.html').read_text(encoding='utf-8'); scripts=re.findall(r'<script>(.*?)</script>', html, re.S); assert scripts; Path('/tmp/nexus-workspace.js').write_text(scripts[-1], encoding='utf-8')"
+          node --check /tmp/nexus-workspace.js
+          node --check frontend/i18n.js
+          node --check frontend/global-intelligence.js
+
       - name: Set up Go for secret scanning
         uses: actions/setup-go@v5
         with:
