@@ -37,6 +37,53 @@ def _minimum_free_vram_bytes() -> int:
     return megabytes * 1024 * 1024
 
 
+def diagnose_tts_runtime(torch_module: Any = None, requested_device: str = "auto") -> dict[str, Any]:
+    """Inspect optional local TTS readiness without loading weights or running inference."""
+    import importlib.util
+
+    report: dict[str, Any] = {
+        "model_weights_loaded": qwen_model_loaded(),
+        "qwen_tts_installed": importlib.util.find_spec("qwen_tts") is not None,
+        "torch_installed": False,
+        "cuda_available": None,
+        "cuda_device_name": None,
+        "cuda_free_memory_mb": None,
+        "cuda_total_memory_mb": None,
+        "requested_device": requested_device,
+        "selected_device": None,
+        "selection_error": None,
+        "minimum_free_vram_mb_for_auto": _minimum_free_vram_bytes() // (1024 * 1024),
+        "inference_performed": False,
+        "model_download_performed": False,
+    }
+    if torch_module is None:
+        try:
+            import torch as torch_module
+        except ImportError:
+            return report
+    report["torch_installed"] = True
+    try:
+        report["cuda_available"] = bool(torch_module.cuda.is_available())
+        if report["cuda_available"]:
+            try:
+                report["cuda_device_name"] = torch_module.cuda.get_device_name(0)
+            except Exception:
+                report["cuda_device_name"] = None
+            try:
+                free_bytes, total_bytes = torch_module.cuda.mem_get_info(0)
+                report["cuda_free_memory_mb"] = round(int(free_bytes) / 1024**2, 1)
+                report["cuda_total_memory_mb"] = round(int(total_bytes) / 1024**2, 1)
+            except Exception:
+                pass
+        selected, _dtype = _resolve_device(torch_module, requested_device)
+        report["selected_device"] = selected
+    except StudioTTSError as exc:
+        report["selection_error"] = str(exc)
+    except Exception as exc:
+        report["selection_error"] = f"tts_runtime_diagnostic_failed:{type(exc).__name__}"
+    return report
+
+
 def _resolve_device(torch_module: Any, requested: str) -> tuple[str, Any]:
     if requested not in {"auto", "cuda", "cpu"}:
         raise StudioTTSError("unsupported_tts_device")
