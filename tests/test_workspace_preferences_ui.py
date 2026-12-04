@@ -299,10 +299,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
 
     def test_dates_times_and_numbers_follow_the_selected_workspace_locale(self):
-        self.assertIn(
-            "const uiLocaleTag=()=>({ko:'ko-KR',en:'en-US',ja:'ja-JP'}",
-            self.html,
-        )
+        self.assertIn("const uiLocaleTag=()=>({ko:'ko-KR',en:'en-US',ja:'ja-JP'}", self.html)
         self.assertIn("formatUiDateTime=value=>", self.html)
         self.assertIn("formatUiTime=value=>", self.html)
         self.assertIn("formatUiNumber=(value,options)=>", self.html)
@@ -313,12 +310,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_locale_change_rerenders_locale_sensitive_workspace_panels(self):
         self.assertIn("document.addEventListener('nexus:localechange',()=>{", self.html)
-        for renderer in (
-            "render();",
-            "renderTopics();",
-            "renderTrends();",
-            "renderSchedules();",
-        ):
+        for renderer in ("render();", "renderTopics();", "renderTrends();", "renderSchedules();"):
             with self.subTest(renderer=renderer):
                 self.assertIn(renderer, self.html)
 
