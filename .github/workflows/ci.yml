@@ -67,7 +67,9 @@ jobs:
         run: go install github.com/gitleaks/gitleaks/v8@v8.25.1
 
       - name: Scan repository files for secrets
-        run: "$(go env GOPATH)/bin/gitleaks" dir . --redact --no-banner
+        run: |
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          gitleaks dir . --redact --no-banner
 
       - name: Run pytest with coverage
         run: |
