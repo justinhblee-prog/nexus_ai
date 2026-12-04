@@ -37,15 +37,7 @@ def _cached_alignment_model(whisperx_module, language, device):
     return whisperx_module.load_align_model(language_code=language, device=device)
 
 
-def transcribe_with_whisperx(
-    audio_path: str,
-    *,
-    language: str = "ko",
-    model_size: str = "base",
-    device: str = "auto",
-    compute_type: str | None = None,
-    whisperx_module: Any = None,
-) -> dict[str, Any]:
+def transcribe_with_whisperx(audio_path: str, *, language: str = "ko", model_size: str = "base", device: str = "auto", compute_type: str | None = None, whisperx_module: Any = None) -> dict[str, Any]:
     """Return aligned timed cues. Alignment gracefully falls back to ASR segment times."""
     if language not in SUPPORTED_ASR_LANGUAGES:
         raise StudioASRError("unsupported_asr_language")
@@ -75,14 +67,7 @@ def transcribe_with_whisperx(
     alignment_used = False
     try:
         align_model, metadata = _cached_alignment_model(whisperx_module, detected_language, selected_device)
-        aligned = whisperx_module.align(
-            segments,
-            align_model,
-            metadata,
-            audio,
-            selected_device,
-            return_char_alignments=False,
-        )
+        aligned = whisperx_module.align(segments, align_model, metadata, audio, selected_device, return_char_alignments=False)
         aligned_segments = aligned.get("segments") or segments
         alignment_used = bool(aligned_segments)
     except Exception:
@@ -99,22 +84,8 @@ def transcribe_with_whisperx(
         text = str(segment.get("text") or "").strip()
         if end_ms <= start_ms or not text:
             continue
-        cues.append(
-            {
-                "id": f"asr-{len(cues) + 1:06d}",
-                "language": detected_language if detected_language in SUPPORTED_ASR_LANGUAGES else language,
-                "start_ms": start_ms,
-                "end_ms": end_ms,
-                "text": text,
-            }
-        )
+        cues.append({"id": f"asr-{len(cues) + 1:06d}", "language": detected_language if detected_language in SUPPORTED_ASR_LANGUAGES else language, "start_ms": start_ms, "end_ms": end_ms, "text": text})
 
     if not cues:
         raise StudioASRError("whisperx_returned_no_timed_transcript")
-    return {
-        "language": detected_language,
-        "model": model_size,
-        "device": selected_device,
-        "alignment_used": alignment_used,
-        "cues": cues,
-    }
+    return {"language": detected_language, "model": model_size, "device": selected_device, "alignment_used": alignment_used, "cues": cues}

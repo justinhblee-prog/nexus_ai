@@ -10,34 +10,13 @@ PLATFORM_LIMITS = {
     "LinkedIn": {"title": 200, "caption": 3000, "hashtags": 3},
 }
 PLATFORM_DELIVERY_POLICIES = {
-    "YouTube Shorts": {
-        "adapter_status": "private_upload_adapter_available",
-        "delivery_policy": "private_only_after_human_approval",
-    },
-    "TikTok": {
-        "adapter_status": "owner_initiated_action_required",
-        "delivery_policy": "creator_inbox_with_per_send_owner_consent",
-    },
-    "Instagram Reels": {
-        "adapter_status": "not_implemented",
-        "delivery_policy": "manual_review_only",
-    },
-    "Facebook Reels": {
-        "adapter_status": "not_implemented",
-        "delivery_policy": "manual_review_only",
-    },
-    "LinkedIn": {
-        "adapter_status": "not_implemented",
-        "delivery_policy": "manual_review_only",
-    },
+    "YouTube Shorts": {"adapter_status": "private_upload_adapter_available", "delivery_policy": "private_only_after_human_approval"},
+    "TikTok": {"adapter_status": "owner_initiated_action_required", "delivery_policy": "creator_inbox_with_per_send_owner_consent"},
+    "Instagram Reels": {"adapter_status": "not_implemented", "delivery_policy": "manual_review_only"},
+    "Facebook Reels": {"adapter_status": "not_implemented", "delivery_policy": "manual_review_only"},
+    "LinkedIn": {"adapter_status": "not_implemented", "delivery_policy": "manual_review_only"},
 }
-PLATFORM_TAGS = {
-    "YouTube Shorts": ["Shorts", "AI", "정보"],
-    "TikTok": ["AI", "테크", "정보"],
-    "Instagram Reels": ["AI", "테크", "릴스", "정보"],
-    "Facebook Reels": ["AI", "테크", "정보"],
-    "LinkedIn": ["AI", "Technology", "Insights"],
-}
+PLATFORM_TAGS = {"YouTube Shorts": ["Shorts", "AI", "정보"], "TikTok": ["AI", "테크", "정보"], "Instagram Reels": ["AI", "테크", "릴스", "정보"], "Facebook Reels": ["AI", "테크", "정보"], "LinkedIn": ["AI", "Technology", "Insights"]}
 
 
 def build_platform_metadata(platform, title, script):

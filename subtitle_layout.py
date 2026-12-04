@@ -62,13 +62,7 @@ def subtitle_box_geometry(line_count, frame_height=1920, line_height=90, padding
     bottom = top + box_height
     if top < safe_top or bottom > min(safe_bottom, frame_height):
         raise ValueError("subtitle_exceeds_vertical_safe_area")
-    return {
-        "top": top,
-        "bottom": bottom,
-        "height": box_height,
-        "safe_top": safe_top,
-        "safe_bottom": min(safe_bottom, frame_height),
-    }
+    return {"top": top, "bottom": bottom, "height": box_height, "safe_top": safe_top, "safe_bottom": min(safe_bottom, frame_height)}
 
 
 def contrast_ratio(foreground, background):
@@ -102,14 +96,7 @@ def validate_text_bounds(draw, text, font, origin, bounds, error_code, stroke_wi
         # Lightweight draw doubles used by older integrations may not expose
         # Pillow's stroke_width keyword; production Pillow always does.
         x1, y1, x2, y2 = draw.textbbox(origin, str(text or ""), font=font)
-    measured = {
-        "left": int(x1),
-        "top": int(y1),
-        "right": int(x2),
-        "bottom": int(y2),
-        "width": max(0, int(x2 - x1)),
-        "height": max(0, int(y2 - y1)),
-    }
+    measured = {"left": int(x1), "top": int(y1), "right": int(x2), "bottom": int(y2), "width": max(0, int(x2 - x1)), "height": max(0, int(y2 - y1))}
     if x1 < left or y1 < top or x2 > right or y2 > bottom or x2 <= x1 or y2 <= y1:
         raise ValueError(error_code)
     return measured

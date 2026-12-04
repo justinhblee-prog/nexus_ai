@@ -23,17 +23,8 @@ def main(argv=None) -> int:
     source = Path(args.input)
     destination = Path(args.output) if args.output else source.with_suffix("." + args.format)
     try:
-        result = transcribe_with_whisperx(
-            str(source),
-            language=args.language,
-            model_size=args.model,
-            device=args.device,
-            compute_type=args.compute_type,
-        )
-        destination.write_text(
-            export_subtitles(result["cues"], format=args.format),
-            encoding="utf-8",
-        )
+        result = transcribe_with_whisperx(str(source), language=args.language, model_size=args.model, device=args.device, compute_type=args.compute_type)
+        destination.write_text(export_subtitles(result["cues"], format=args.format), encoding="utf-8")
     except (StudioASRError, OSError) as exc:
         parser.exit(2, f"NEXUS ASR: {exc}\n")
 

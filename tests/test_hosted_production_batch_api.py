@@ -31,11 +31,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             },
         )
         cls.env_patch.start()
-        cls.stubs = {
-            "video_maker": types.ModuleType("video_maker"),
-            "yt_uploader": types.ModuleType("yt_uploader"),
-            "trend_radar": types.ModuleType("trend_radar"),
-        }
+        cls.stubs = {"video_maker": types.ModuleType("video_maker"), "yt_uploader": types.ModuleType("yt_uploader"), "trend_radar": types.ModuleType("trend_radar")}
         cls.module_patch = patch.dict(sys.modules, cls.stubs)
         cls.module_patch.start()
         sys.modules.pop("api_server", None)
@@ -62,10 +58,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
                 "headers": [],
                 "server": ("testserver", 443),
                 "client": ("127.0.0.1", 12345),
-                "state": {
-                    "hosted_user": {"user_id": USER_ID, "role": "owner"},
-                    "hosted_access_token": "verified.user.jwt",
-                },
+                "state": {"hosted_user": {"user_id": USER_ID, "role": "owner"}, "hosted_access_token": "verified.user.jwt"},
             }
         )
 
@@ -73,70 +66,28 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         return [
             {"id": "youtube", "label": "YouTube", "adapter_ready": True, "connectable": True, "status": "ready"},
             {"id": "tiktok", "label": "TikTok", "adapter_ready": True, "connectable": True, "status": "ready"},
-            {
-                "id": "instagram",
-                "label": "Instagram",
-                "adapter_ready": False,
-                "connectable": False,
-                "status": "coming_soon",
-            },
-            {
-                "id": "facebook",
-                "label": "Facebook",
-                "adapter_ready": False,
-                "connectable": False,
-                "status": "coming_soon",
-            },
-            {
-                "id": "linkedin",
-                "label": "LinkedIn",
-                "adapter_ready": False,
-                "connectable": False,
-                "status": "coming_soon",
-            },
+            {"id": "instagram", "label": "Instagram", "adapter_ready": False, "connectable": False, "status": "coming_soon"},
+            {"id": "facebook", "label": "Facebook", "adapter_ready": False, "connectable": False, "status": "coming_soon"},
+            {"id": "linkedin", "label": "LinkedIn", "adapter_ready": False, "connectable": False, "status": "coming_soon"},
         ]
 
     def build_request(self, **overrides):
         plan = build_daily_production_plan(["youtube", "tiktok"])
         allocations = allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
-        jobs = [
-            self.api.HostedProductionBatchJobReq(
-                channel_id=YOUTUBE_CHANNEL,
-                topic=f"Unique production topic {index}",
-                platform_ids=allocations[index],
-            )
-            for index in range(plan["original_content_count"])
-        ]
-        values = {
-            "idempotency_key": "daily-batch-20261130",
-            "platform_ids": ["youtube", "tiktok"],
-            "jobs": jobs,
-        }
+        jobs = [self.api.HostedProductionBatchJobReq(channel_id=YOUTUBE_CHANNEL, topic=f"Unique production topic {index}", platform_ids=allocations[index]) for index in range(plan["original_content_count"])]
+        values = {"idempotency_key": "daily-batch-20261130", "platform_ids": ["youtube", "tiktok"], "jobs": jobs}
         values.update(overrides)
         return self.api.HostedProductionBatchReq(**values)
 
     def channel_rows(self):
-        return [
-            {"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True},
-            {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True},
-        ]
+        return [{"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True}, {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True}]
 
     def test_creates_exact_hybrid_batch_through_one_atomic_rpc(self):
         client = Mock()
         client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
-        expected = {
-            "batch_id": "55555555-5555-4555-8555-555555555555",
-            "job_ids": [f"{index:08d}-5555-4555-8555-555555555555" for index in range(21)],
-            "job_count": 21,
-            "variant_count": 30,
-            "status": "queued_for_render",
-            "idempotent_replay": False,
-        }
+        expected = {"batch_id": "55555555-5555-4555-8555-555555555555", "job_ids": [f"{index:08d}-5555-4555-8555-555555555555" for index in range(21)], "job_count": 21, "variant_count": 30, "status": "queued_for_render", "idempotent_replay": False}
         client.rpc.return_value = expected
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-        ):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             result = self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(), self.request())
         self.assertEqual(result["batch"], expected)
         self.assertEqual(result["execution_status"], "queued_for_render")
@@ -165,10 +116,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
     def test_rejects_non_editor_before_channel_lookup_or_rpc(self):
         client = Mock()
         client.select.return_value = [{"role": "viewer"}]
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-        ):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(), self.request())
         self.assertEqual(raised.exception.status_code, 403)
@@ -179,10 +127,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
         req = self.build_request(platform_ids=["youtube"])
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-        ):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_production_batch(WORKSPACE_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 422)
@@ -192,10 +137,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
         req = self.build_request(platform_ids=["youtube", "instagram"])
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-        ):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_production_batch(WORKSPACE_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 422)
@@ -205,10 +147,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
         req = self.build_request(jobs=[self.api.HostedProductionBatchJobReq(channel_id=YOUTUBE_CHANNEL, topic="only one", platform_ids=["youtube", "tiktok"])])
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-        ):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_production_batch(WORKSPACE_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 422)
@@ -219,18 +158,8 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
         plan = build_daily_production_plan(["youtube", "tiktok"])
         allocations = allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
-        jobs = [
-            self.api.HostedProductionBatchJobReq(
-                channel_id=YOUTUBE_CHANNEL,
-                topic="Duplicate topic" if index < 2 else f"Topic {index}",
-                platform_ids=allocations[index],
-            )
-            for index in range(plan["original_content_count"])
-        ]
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-        ):
+        jobs = [self.api.HostedProductionBatchJobReq(channel_id=YOUTUBE_CHANNEL, topic="Duplicate topic" if index < 2 else f"Topic {index}", platform_ids=allocations[index]) for index in range(plan["original_content_count"])]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(jobs=jobs), self.request())
         self.assertEqual(raised.exception.status_code, 422)
@@ -240,24 +169,10 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         client = Mock()
         client.select.side_effect = [
             [{"role": "owner"}],
-            [
-                {"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True},
-                {"channel_id": "88888888-8888-4888-8888-888888888888", "platform": "youtube", "is_active": True},
-                {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True},
-            ],
+            [{"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True}, {"channel_id": "88888888-8888-4888-8888-888888888888", "platform": "youtube", "is_active": True}, {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True}],
         ]
-        client.rpc.return_value = {
-            "batch_id": "88888888-8888-4888-8888-888888888889",
-            "job_ids": [],
-            "job_count": 21,
-            "variant_count": 30,
-            "status": "queued_for_render",
-            "idempotent_replay": False,
-        }
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-        ):
+        client.rpc.return_value = {"batch_id": "88888888-8888-4888-8888-888888888889", "job_ids": [], "job_count": 21, "variant_count": 30, "status": "queued_for_render", "idempotent_replay": False}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             result = self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(), self.request())
         self.assertEqual(result["batch"]["job_count"], 21)
         client.rpc.assert_called_once()
@@ -266,16 +181,9 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         client = Mock()
         client.select.side_effect = [
             [{"role": "owner"}],
-            [
-                {"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True},
-                {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True},
-                {"channel_id": "99999999-9999-4999-8999-999999999999", "platform": "tiktok", "is_active": True},
-            ],
+            [{"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True}, {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True}, {"channel_id": "99999999-9999-4999-8999-999999999999", "platform": "tiktok", "is_active": True}],
         ]
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-        ):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(), self.request())
         self.assertEqual(raised.exception.status_code, 422)
@@ -284,14 +192,8 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_rejects_missing_active_target_channel(self):
         client = Mock()
-        client.select.side_effect = [
-            [{"role": "owner"}],
-            [{"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True}],
-        ]
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-        ):
+        client.select.side_effect = [[{"role": "owner"}], [{"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True}]]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(), self.request())
         self.assertEqual(raised.exception.status_code, 422)
@@ -300,38 +202,17 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_auto_batch_generates_trend_based_scripts_and_enqueues_one_hybrid_batch(self):
         client = Mock()
-        client.select.side_effect = [
-            [{"role": "owner"}],
-            [],
-            self.channel_rows(),
-            [
-                {
-                    "topic": "Previously published topic",
-                    "script": "A previous workspace script with distinct content " * 5,
-                }
-            ],
-        ]
+        client.select.side_effect = [[{"role": "owner"}], [], self.channel_rows(), [{"topic": "Previously published topic", "script": "A previous workspace script with distinct content " * 5}]]
         generated = [{"topic": f"Original generated angle {index}", "title": f"Unique title {index}", "script": "S" * 220} for index in range(21)]
-        expected = {
-            "batch": {"batch_id": "66666666-6666-4666-8666-666666666666", "job_count": 21, "variant_count": 30},
-            "plan": {"daily_target": 30},
-            "execution_status": "queued_for_render",
-            "publishing_status": "requires_human_approval",
-        }
+        expected = {"batch": {"batch_id": "66666666-6666-4666-8666-666666666666", "job_count": 21, "variant_count": 30}, "plan": {"daily_target": 30}, "execution_status": "queued_for_render", "publishing_status": "requires_human_approval"}
         with (
             patch.object(self.api, "_hosted_rest_client", return_value=client),
             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-            patch(
-                "hosted_trend_store.read_shared_trends",
-                return_value={"items": [{"topic": "current trend", "region": "KR"}]},
-            ),
+            patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend", "region": "KR"}]}),
             patch("local_ollama.generate_short_content_batch", return_value=generated) as generator,
             patch.object(self.api, "hosted_create_production_batch", return_value=expected) as enqueue,
         ):
-            req = self.api.HostedProductionAutoBatchReq(
-                idempotency_key="auto-batch-20261130",
-                platform_ids=["youtube", "tiktok"],
-            )
+            req = self.api.HostedProductionAutoBatchReq(idempotency_key="auto-batch-20261130", platform_ids=["youtube", "tiktok"])
             result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
 
         self.assertEqual(result["batch"]["job_count"], 21)
@@ -342,10 +223,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(generator.call_args.kwargs["count"], 21)
         self.assertEqual(generator.call_args.kwargs["language"], "ko-KR")
         self.assertEqual(generator.call_args.kwargs["exclude_topics"], ["Previously published topic"])
-        self.assertEqual(
-            generator.call_args.kwargs["exclude_scripts"],
-            ["A previous workspace script with distinct content " * 5],
-        )
+        self.assertEqual(generator.call_args.kwargs["exclude_scripts"], ["A previous workspace script with distinct content " * 5])
         enqueue.assert_called_once()
         batch_req = enqueue.call_args.args[1]
         self.assertEqual(len(batch_req.jobs), 21)
@@ -355,28 +233,9 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_auto_batch_idempotent_replay_skips_local_generation(self):
         client = Mock()
-        client.select.side_effect = [
-            [{"role": "owner"}],
-            [
-                {
-                    "batch_id": "77777777-7777-4777-8777-777777777777",
-                    "job_ids": [YOUTUBE_CHANNEL],
-                    "job_count": 1,
-                    "variant_count": 2,
-                    "status": "queued_for_render",
-                    "plan": {"daily_target": 2},
-                }
-            ],
-        ]
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-            patch("local_ollama.generate_short_content_batch") as generator,
-        ):
-            req = self.api.HostedProductionAutoBatchReq(
-                idempotency_key="auto-batch-replay",
-                platform_ids=["youtube", "tiktok"],
-            )
+        client.select.side_effect = [[{"role": "owner"}], [{"batch_id": "77777777-7777-4777-8777-777777777777", "job_ids": [YOUTUBE_CHANNEL], "job_count": 1, "variant_count": 2, "status": "queued_for_render", "plan": {"daily_target": 2}}]]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), patch("local_ollama.generate_short_content_batch") as generator:
+            req = self.api.HostedProductionAutoBatchReq(idempotency_key="auto-batch-replay", platform_ids=["youtube", "tiktok"])
             result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
         self.assertTrue(result["batch"]["idempotent_replay"])
         self.assertEqual(result["generation"]["provider"], "existing_batch")
@@ -385,22 +244,14 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_auto_batch_fails_closed_when_local_ollama_is_unavailable(self):
         client = Mock()
-        client.select.side_effect = [
-            [{"role": "owner"}],
-            [],
-            self.channel_rows(),
-            [],
-        ]
+        client.select.side_effect = [[{"role": "owner"}], [], self.channel_rows(), []]
         with (
             patch.object(self.api, "_hosted_rest_client", return_value=client),
             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}),
             patch("local_ollama.generate_short_content_batch", side_effect=RuntimeError("local_ollama_not_configured")),
         ):
-            req = self.api.HostedProductionAutoBatchReq(
-                idempotency_key="auto-batch-no-ollama",
-                platform_ids=["youtube", "tiktok"],
-            )
+            req = self.api.HostedProductionAutoBatchReq(idempotency_key="auto-batch-no-ollama", platform_ids=["youtube", "tiktok"])
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 503)
@@ -408,18 +259,8 @@ class HostedProductionBatchApiTests(unittest.TestCase):
     def test_rejects_batch_with_incomplete_platform_allocations(self):
         client = Mock()
         client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
-        jobs = [
-            self.api.HostedProductionBatchJobReq(
-                channel_id=YOUTUBE_CHANNEL,
-                topic=f"Topic {index}",
-                platform_ids=["tiktok"],
-            )
-            for index in range(21)
-        ]
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()),
-        ):
+        jobs = [self.api.HostedProductionBatchJobReq(channel_id=YOUTUBE_CHANNEL, topic=f"Topic {index}", platform_ids=["tiktok"]) for index in range(21)]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(jobs=jobs), self.request())
         self.assertEqual(raised.exception.status_code, 422)

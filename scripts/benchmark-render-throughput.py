@@ -38,14 +38,7 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", en
     if not 10 <= timeout <= 1800:
         raise ValueError("timeout must be between 10 and 1800 seconds")
     if not execute:
-        return {
-            "mode": "dry-run",
-            "target_outputs": count,
-            "clip_duration_seconds": duration,
-            "encoder_requested": encoder,
-            "execution_required": True,
-            "command": f"python scripts/benchmark-render-throughput.py --execute --count {count}",
-        }
+        return {"mode": "dry-run", "target_outputs": count, "clip_duration_seconds": duration, "encoder_requested": encoder, "execution_required": True, "command": f"python scripts/benchmark-render-throughput.py --execute --count {count}"}
 
     ffmpeg = None
     try:
@@ -105,16 +98,7 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", en
         ok = not error and qa.get("ok", False)
         if ok:
             timings.append(elapsed)
-        records.append(
-            {
-                "index": index + 1,
-                "ok": ok,
-                "elapsed_seconds": round(elapsed, 3),
-                "size_bytes": output.stat().st_size if output.exists() else 0,
-                "qa_errors": qa.get("errors", []),
-                "metadata": qa.get("metadata", {}),
-            }
-        )
+        records.append({"index": index + 1, "ok": ok, "elapsed_seconds": round(elapsed, 3), "size_bytes": output.stat().st_size if output.exists() else 0, "qa_errors": qa.get("errors", []), "metadata": qa.get("metadata", {})})
         if not ok:
             error = error or ",".join(qa.get("errors", []))
             records[-1]["error"] = error
@@ -130,12 +114,7 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", en
         "clip_duration_seconds": duration,
         "total_wall_seconds": round(wall, 3),
         "outputs_per_hour_at_observed_rate": round(successful * 3600 / wall, 2) if wall else None,
-        "latency_seconds": {
-            "mean": round(statistics.mean(timings), 3) if timings else None,
-            "p50": percentile(timings, 0.50),
-            "p95": percentile(timings, 0.95),
-            "max": round(max(timings), 3) if timings else None,
-        },
+        "latency_seconds": {"mean": round(statistics.mean(timings), 3) if timings else None, "p50": percentile(timings, 0.50), "p95": percentile(timings, 0.95), "max": round(max(timings), 3) if timings else None},
         "records": records,
         "note": "Synthetic render benchmark only; excludes Ollama, TTS, asset generation, platform adaptation, and upload.",
     }

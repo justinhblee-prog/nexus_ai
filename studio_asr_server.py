@@ -14,21 +14,11 @@ from studio_asr import StudioASRError, transcribe_with_whisperx
 
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".m4v", ".webm", ".mp3", ".wav", ".m4a", ".aac", ".flac"}
-DEFAULT_ORIGINS = {
-    "http://127.0.0.1:8502",
-    "http://localhost:8502",
-    "http://127.0.0.1:28502",
-    "http://localhost:28502",
-}
+DEFAULT_ORIGINS = {"http://127.0.0.1:8502", "http://localhost:8502", "http://127.0.0.1:28502", "http://localhost:28502"}
 ALLOWED_ORIGINS = DEFAULT_ORIGINS | {item.strip().rstrip("/") for item in os.getenv("NEXUS_ASR_ALLOWED_ORIGINS", "").split(",") if item.strip().startswith("https://")}
 
 app = FastAPI(title="NEXUS Local ASR", docs_url=None, redoc_url=None)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=sorted(ALLOWED_ORIGINS),
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
-)
+app.add_middleware(CORSMiddleware, allow_origins=sorted(ALLOWED_ORIGINS), allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type"])
 
 
 @app.middleware("http")
@@ -51,12 +41,7 @@ def health():
 
 
 @app.post("/transcribe")
-async def transcribe(
-    file: UploadFile = File(...),
-    language: str = Form("ko"),
-    model_size: str = Form("base"),
-    device: str = Form("auto"),
-):
+async def transcribe(file: UploadFile = File(...), language: str = Form("ko"), model_size: str = Form("base"), device: str = Form("auto")):
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=415, detail="Unsupported audio/video file extension")

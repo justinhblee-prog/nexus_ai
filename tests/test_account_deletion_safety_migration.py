@@ -75,19 +75,10 @@ class AccountDeletionSafetyMigrationTests(unittest.TestCase):
         self.assertIn("create or replace function public.delete_account_deletion_private_user_rows", self.sql)
         self.assertIn("create or replace function public.count_account_deletion_private_user_rows", self.sql)
         self.assertIn("grant execute on function public.enqueue_account_deletion(uuid,jsonb) to service_role", self.sql)
-        self.assertIn(
-            "grant execute on function public.claim_next_account_deletion_request(text,integer) to service_role",
-            self.sql,
-        )
+        self.assertIn("grant execute on function public.claim_next_account_deletion_request(text,integer) to service_role", self.sql)
         self.assertIn("grant execute on function public.mark_account_deletion_sessions_revoked(uuid) to service_role", self.sql)
-        self.assertIn(
-            "grant execute on function public.heartbeat_account_deletion_request(uuid,text,integer) to service_role",
-            self.sql,
-        )
-        self.assertIn(
-            "grant execute on function public.update_account_deletion_request(uuid,text,text,text,text,integer) to service_role",
-            self.sql,
-        )
+        self.assertIn("grant execute on function public.heartbeat_account_deletion_request(uuid,text,integer) to service_role", self.sql)
+        self.assertIn("grant execute on function public.update_account_deletion_request(uuid,text,text,text,text,integer) to service_role", self.sql)
 
     def test_worker_claim_redefinition_uses_unambiguous_conflict_constraint(self):
         render_start = self.sql.index("create or replace function public.claim_next_shorts_job")

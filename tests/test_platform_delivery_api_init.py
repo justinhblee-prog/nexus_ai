@@ -14,11 +14,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         global api_server
-        stubs = {
-            "video_maker": types.ModuleType("video_maker"),
-            "yt_uploader": types.ModuleType("yt_uploader"),
-            "trend_radar": types.ModuleType("trend_radar"),
-        }
+        stubs = {"video_maker": types.ModuleType("video_maker"), "yt_uploader": types.ModuleType("yt_uploader"), "trend_radar": types.ModuleType("trend_radar")}
         cls.module_patch = patch.dict(sys.modules, stubs)
         cls.module_patch.start()
         sys.modules.pop("api_server", None)
@@ -46,17 +42,11 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     connection.execute("PRAGMA foreign_keys=ON")
                     return connection
 
-                with (
-                    patch.object(api_server, "get_db", side_effect=connect_database),
-                    patch.object(api_server, "record_event"),
-                ):
+                with patch.object(api_server, "get_db", side_effect=connect_database), patch.object(api_server, "record_event"):
                     api_server.init_app_db()
                     db = connect_database()
                     try:
-                        db.execute(
-                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
-                            ("Test Channel", "Test", "Script", media_path, "최종컨펌 대기", "2026-12-01"),
-                        )
+                        db.execute("INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)", ("Test Channel", "Test", "Script", media_path, "최종컨펌 대기", "2026-12-01"))
                         db.commit()
                     finally:
                         db.close()
@@ -100,10 +90,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     api_server.init_app_db()
                     db = connect_database()
                     try:
-                        db.execute(
-                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
-                            ("Test Channel", "Test", "Script", media_path, "업로드 완료", "2026-12-01"),
-                        )
+                        db.execute("INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)", ("Test Channel", "Test", "Script", media_path, "업로드 완료", "2026-12-01"))
                         db.commit()
                     finally:
                         db.close()
@@ -120,10 +107,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
             os.chdir(directory)
             try:
                 os.makedirs("output", exist_ok=True)
-                media_paths = [
-                    os.path.join("output", "valid.mp4"),
-                    os.path.join("output", "changed.mp4"),
-                ]
+                media_paths = [os.path.join("output", "valid.mp4"), os.path.join("output", "changed.mp4")]
                 for path in media_paths:
                     with open(path, "wb") as media:
                         media.write(b"original-video-bytes")
@@ -135,18 +119,12 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     connection.execute("PRAGMA foreign_keys=ON")
                     return connection
 
-                with (
-                    patch.object(api_server, "get_db", side_effect=connect_database),
-                    patch.object(api_server, "record_event"),
-                ):
+                with patch.object(api_server, "get_db", side_effect=connect_database), patch.object(api_server, "record_event"):
                     api_server.init_app_db()
                     db = connect_database()
                     try:
                         for index, path in enumerate(media_paths, start=1):
-                            db.execute(
-                                "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
-                                ("Test Channel", f"Test {index}", "Script", path, "최종컨펌 대기", "2026-12-01"),
-                            )
+                            db.execute("INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)", ("Test Channel", f"Test {index}", "Script", path, "최종컨펌 대기", "2026-12-01"))
                         db.commit()
                     finally:
                         db.close()
@@ -184,29 +162,17 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     connection.execute("PRAGMA foreign_keys=ON")
                     return connection
 
-                with (
-                    patch.object(api_server, "get_db", side_effect=connect_database),
-                    patch.object(api_server, "record_event"),
-                ):
+                with patch.object(api_server, "get_db", side_effect=connect_database), patch.object(api_server, "record_event"):
                     api_server.init_app_db()
                     db = connect_database()
                     try:
-                        db.execute(
-                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
-                            ("Test Channel", "Many plans", "Script", media_path, "최종컨펌 대기", "2026-12-01"),
-                        )
+                        db.execute("INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)", ("Test Channel", "Many plans", "Script", media_path, "최종컨펌 대기", "2026-12-01"))
                         db.commit()
                     finally:
                         db.close()
 
                     for index in range(105):
-                        api_server.create_platform_delivery_session(
-                            api_server.DeliverySessionCreateReq(
-                                job_id=1,
-                                platform="YouTube Shorts",
-                                destination_id=f"test-channel-{index}",
-                            )
-                        )
+                        api_server.create_platform_delivery_session(api_server.DeliverySessionCreateReq(job_id=1, platform="YouTube Shorts", destination_id=f"test-channel-{index}"))
                     with open(media_path, "wb") as media:
                         media.write(b"replaced-video-bytes")
 
@@ -234,17 +200,11 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     connection.row_factory = sqlite3.Row
                     return connection
 
-                with (
-                    patch.object(api_server, "get_db", side_effect=connect_database),
-                    patch.object(api_server, "record_event"),
-                ):
+                with patch.object(api_server, "get_db", side_effect=connect_database), patch.object(api_server, "record_event"):
                     api_server.init_app_db()
                     db = connect_database()
                     try:
-                        db.execute(
-                            "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
-                            ("Test", "Queue", "Script", media_path, "최종컨펌 대기", "2026-12-01"),
-                        )
+                        db.execute("INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)", ("Test", "Queue", "Script", media_path, "최종컨펌 대기", "2026-12-01"))
                         db.commit()
                     finally:
                         db.close()
@@ -265,10 +225,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     next_page = api_server.list_platform_delivery_sessions(state="planned", limit=1, cursor=response["next_cursor"])
                     self.assertEqual(next_page["count"], 1)
                     self.assertIsNone(next_page["next_cursor"])
-                    self.assertNotEqual(
-                        response["items"][0]["idempotency_key"],
-                        next_page["items"][0]["idempotency_key"],
-                    )
+                    self.assertNotEqual(response["items"][0]["idempotency_key"], next_page["items"][0]["idempotency_key"])
                     with self.assertRaises(api_server.HTTPException) as invalid_cursor:
                         api_server.list_platform_delivery_sessions(state="planned", limit=1, cursor="not-a-valid-cursor")
                     self.assertEqual(invalid_cursor.exception.status_code, 400)
@@ -298,19 +255,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
             reopened = sqlite3.connect(database_path)
             try:
                 columns = {row[1] for row in reopened.execute("PRAGMA table_info(platform_delivery_sessions)").fetchall()}
-                self.assertTrue(
-                    {
-                        "idempotency_key",
-                        "job_id",
-                        "platform",
-                        "destination_id",
-                        "media_sha256",
-                        "state",
-                        "session_json",
-                        "created_at",
-                        "updated_at",
-                    }.issubset(columns)
-                )
+                self.assertTrue({"idempotency_key", "job_id", "platform", "destination_id", "media_sha256", "state", "session_json", "created_at", "updated_at"}.issubset(columns))
                 indexes = {row[1] for row in reopened.execute("PRAGMA index_list(platform_delivery_sessions)").fetchall()}
                 self.assertIn("sqlite_autoindex_platform_delivery_sessions_1", indexes)
                 self.assertIn("idx_delivery_sessions_job", indexes)

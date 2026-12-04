@@ -33,16 +33,7 @@ def _sha256(path):
 
 
 def _probe_duration(path, ffprobe_bin="ffprobe", timeout=30):
-    command = [
-        ffprobe_bin,
-        "-v",
-        "error",
-        "-show_entries",
-        "format=duration",
-        "-of",
-        "json",
-        str(path),
-    ]
+    command = [ffprobe_bin, "-v", "error", "-show_entries", "format=duration", "-of", "json", str(path)]
     try:
         probe = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     except FileNotFoundError as exc:
@@ -78,53 +69,24 @@ def _analyze_frame_continuity(frame_paths, image_module=None):
                 for column in range(8):
                     offset = row * 9 + column
                     bits = (bits << 1) | int(pixels[offset] > pixels[offset + 1])
-            samples.append(
-                {
-                    "sample_index": index,
-                    "dhash": f"{bits:016x}",
-                    "mean_luminance": round(ImageStat.Stat(gray).mean[0], 2),
-                    "size": list(frame.size),
-                }
-            )
+            samples.append({"sample_index": index, "dhash": f"{bits:016x}", "mean_luminance": round(ImageStat.Stat(gray).mean[0], 2), "size": list(frame.size)})
 
     transitions = []
     warnings = []
     for previous, current in zip(samples, samples[1:]):
         distance = (int(previous["dhash"], 16) ^ int(current["dhash"], 16)).bit_count()
         luminance_delta = round(abs(current["mean_luminance"] - previous["mean_luminance"]), 2)
-        transition = {
-            "from_sample": previous["sample_index"],
-            "to_sample": current["sample_index"],
-            "dhash_distance": distance,
-            "mean_luminance_delta": luminance_delta,
-        }
+        transition = {"from_sample": previous["sample_index"], "to_sample": current["sample_index"], "dhash_distance": distance, "mean_luminance_delta": luminance_delta}
         transitions.append(transition)
         if distance <= 1 and luminance_delta <= 5.0:
             warnings.append("adjacent_samples_visually_near_identical_review_freeze")
         elif distance >= 40 or luminance_delta >= 40.0:
             warnings.append("large_adjacent_visual_change_review_transition")
 
-    return {
-        "method": "64-bit_difference_hash_and_mean_grayscale_luminance",
-        "sample_count": len(samples),
-        "samples": samples,
-        "transitions": transitions,
-        "warnings": sorted(set(warnings)),
-        "scope": "Advisory sampled-frame comparison; not semantic continuity or freeze approval.",
-    }
+    return {"method": "64-bit_difference_hash_and_mean_grayscale_luminance", "sample_count": len(samples), "samples": samples, "transitions": transitions, "warnings": sorted(set(warnings)), "scope": "Advisory sampled-frame comparison; not semantic continuity or freeze approval."}
 
 
-def generate_contact_sheet(
-    video_path,
-    output_path,
-    sample_count=9,
-    columns=3,
-    frame_width=360,
-    frame_height=640,
-    ffmpeg_bin=None,
-    ffprobe_bin="ffprobe",
-    timeout=30,
-):
+def generate_contact_sheet(video_path, output_path, sample_count=9, columns=3, frame_width=360, frame_height=640, ffmpeg_bin=None, ffprobe_bin="ffprobe", timeout=30):
     """Extract evenly spaced frames and write a PNG sheet plus provenance JSON."""
     source = Path(video_path)
     destination = Path(output_path)
@@ -158,22 +120,7 @@ def generate_contact_sheet(
         frame_paths = []
         for index, timestamp in enumerate(timestamps):
             frame_path = Path(temp_dir) / f"frame-{index:02d}.png"
-            command = [
-                binary,
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-y",
-                "-ss",
-                str(timestamp),
-                "-i",
-                str(source),
-                "-frames:v",
-                "1",
-                "-vf",
-                f"scale={frame_width}:{frame_height}:force_original_aspect_ratio=decrease,pad={frame_width}:{frame_height}:(ow-iw)/2:(oh-ih)/2",
-                str(frame_path),
-            ]
+            command = [binary, "-hide_banner", "-loglevel", "error", "-y", "-ss", str(timestamp), "-i", str(source), "-frames:v", "1", "-vf", f"scale={frame_width}:{frame_height}:force_original_aspect_ratio=decrease,pad={frame_width}:{frame_height}:(ow-iw)/2:(oh-ih)/2", str(frame_path)]
             try:
                 result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
             except subprocess.TimeoutExpired as exc:
@@ -225,12 +172,7 @@ def generate_contact_sheet(
         for temporary in (temporary_png, temporary_manifest):
             if temporary.exists():
                 temporary.unlink()
-    return {
-        "ok": True,
-        "contact_sheet": str(destination),
-        "manifest": str(temporary_json),
-        **manifest,
-    }
+    return {"ok": True, "contact_sheet": str(destination), "manifest": str(temporary_json), **manifest}
 
 
 def main():
@@ -245,15 +187,7 @@ def main():
     args = parser.parse_args()
     output = args.output or str(Path("output/visual-review") / f"{Path(args.video).stem}-contact-sheet.png")
     try:
-        result = generate_contact_sheet(
-            args.video,
-            output,
-            sample_count=args.samples,
-            columns=args.columns,
-            ffmpeg_bin=args.ffmpeg,
-            ffprobe_bin=args.ffprobe,
-            timeout=args.timeout,
-        )
+        result = generate_contact_sheet(args.video, output, sample_count=args.samples, columns=args.columns, ffmpeg_bin=args.ffmpeg, ffprobe_bin=args.ffprobe, timeout=args.timeout)
     except (OSError, ValueError, RuntimeError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
         return 2

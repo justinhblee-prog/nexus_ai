@@ -12,14 +12,7 @@ class ShortsWorkspaceDomainMigrationTests(unittest.TestCase):
         cls.sql = MIGRATION.read_text(encoding="utf-8").lower()
 
     def test_shorts_domain_tables_are_workspace_scoped(self):
-        for table in (
-            "youtube_connections",
-            "shorts_channels",
-            "shorts_jobs",
-            "shorts_job_events",
-            "shorts_analytics_snapshots",
-            "shorts_assets",
-        ):
+        for table in ("youtube_connections", "shorts_channels", "shorts_jobs", "shorts_job_events", "shorts_analytics_snapshots", "shorts_assets"):
             self.assertIn(f"create table if not exists public.{table}", self.sql)
             self.assertIn(f"alter table public.{table} enable row level security", self.sql)
         self.assertIn("foreign key (workspace_id, channel_id)", self.sql)
@@ -35,10 +28,7 @@ class ShortsWorkspaceDomainMigrationTests(unittest.TestCase):
         self.assertIn("create table if not exists private.youtube_oauth_states", self.sql)
         self.assertIn("alter table private.youtube_oauth_credentials enable row level security", self.sql)
         self.assertIn("alter table private.youtube_oauth_states enable row level security", self.sql)
-        self.assertIn(
-            "revoke all on table private.youtube_oauth_credentials, private.youtube_oauth_states from public, anon, authenticated",
-            self.sql,
-        )
+        self.assertIn("revoke all on table private.youtube_oauth_credentials, private.youtube_oauth_states from public, anon, authenticated", self.sql)
 
     def test_job_approval_is_owner_admin_only_and_private_by_default(self):
         self.assertIn("privacy_status text not null default 'private'", self.sql)
@@ -86,12 +76,7 @@ class ShortsWorkspaceDomainMigrationTests(unittest.TestCase):
         self.assertNotIn("auth.jwt()", helper)
 
     def test_workspace_update_policies_prevent_cross_workspace_row_reassignment(self):
-        for policy_name in (
-            "youtube_connections_admin_update",
-            "shorts_channels_editor_update",
-            "shorts_jobs_editor_update",
-            "shorts_assets_editor_update",
-        ):
+        for policy_name in ("youtube_connections_admin_update", "shorts_channels_editor_update", "shorts_jobs_editor_update", "shorts_assets_editor_update"):
             start = self.sql.index(f"create policy {policy_name}")
             end = self.sql.index(";", start)
             policy = self.sql[start:end]

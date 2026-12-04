@@ -6,16 +6,7 @@ from unittest.mock import Mock, patch
 from hosted_worker import RenderQualityError, _safe_render_failure_code, voice_settings_for_locale, process_one_job
 
 
-JOB = {
-    "job_id": "22222222-2222-4222-8222-222222222222",
-    "workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
-    "lease_token": "lease-token",
-    "topic": "AI creator workflow",
-    "title": "",
-    "script": "",
-    "channel_name": "NEXUS Channel",
-    "persona": "전문가 톤",
-}
+JOB = {"job_id": "22222222-2222-4222-8222-222222222222", "workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "lease_token": "lease-token", "topic": "AI creator workflow", "title": "", "script": "", "channel_name": "NEXUS Channel", "persona": "전문가 톤"}
 
 
 class HostedWorkerTests(unittest.TestCase):
@@ -66,13 +57,7 @@ class HostedWorkerTests(unittest.TestCase):
     def test_studio_settings_are_loaded_and_passed_to_renderer(self):
         admin = Mock()
         admin.claim_next_shorts_job.return_value = {**JOB, "script": "첫 문장. 둘째 문장. 셋째 문장. 넷째 문장."}
-        admin.get_job_studio_settings.return_value = {
-            "voice_profile": "ko-KR-InJoonNeural",
-            "voice_rate": 8,
-            "voice_pitch": -2,
-            "caption_style": "minimal",
-            "scene_plan": ["opening"],
-        }
+        admin.get_job_studio_settings.return_value = {"voice_profile": "ko-KR-InJoonNeural", "voice_rate": 8, "voice_pitch": -2, "caption_style": "minimal", "scene_plan": ["opening"]}
         admin.list_job_platform_variants.return_value = []
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
         admin.create_asset.return_value = [{"asset_id": "asset-1"}]
@@ -102,29 +87,9 @@ class HostedWorkerTests(unittest.TestCase):
             "revision": 1,
             "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
             "duration_ms": 5000,
-            "tracks": [
-                {
-                    "id": "video-1",
-                    "kind": "video",
-                    "order": 0,
-                    "clips": [
-                        {
-                            "id": "clip-1",
-                            "asset_id": "asset-video-1",
-                            "source_in_ms": 0,
-                            "source_out_ms": 5000,
-                            "timeline_start_ms": 0,
-                            "rate": 1.0,
-                        }
-                    ],
-                }
-            ],
+            "tracks": [{"id": "video-1", "kind": "video", "order": 0, "clips": [{"id": "clip-1", "asset_id": "asset-video-1", "source_in_ms": 0, "source_out_ms": 5000, "timeline_start_ms": 0, "rate": 1.0}]}],
         }
-        admin.get_studio_asset.return_value = {
-            "asset_id": "asset-video-1",
-            "media_type": "video/mp4",
-            "content": b"private-source-video",
-        }
+        admin.get_studio_asset.return_value = {"asset_id": "asset-video-1", "media_type": "video/mp4", "content": b"private-source-video"}
         admin.create_asset.return_value = [{"asset_id": "rendered-asset"}]
         admin.finish_shorts_job.return_value = "review_pending"
         with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
@@ -140,14 +105,7 @@ class HostedWorkerTests(unittest.TestCase):
             return output_path, "Timeline title", "Timeline script"
 
         try:
-            self.assertTrue(
-                process_one_job(
-                    admin,
-                    "worker-test",
-                    renderer=renderer,
-                    validator=Mock(return_value={"ok": True, "errors": []}),
-                )
-            )
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=Mock(return_value={"ok": True, "errors": []})))
         finally:
             if os.path.exists(output_path):
                 os.remove(output_path)
@@ -257,31 +215,14 @@ class HostedWorkerTests(unittest.TestCase):
             handle.write(b"x" * 2048)
             path = handle.name
         renderer = Mock(return_value=(path, "Generated title", "Generated script"))
-        validator = Mock(
-            return_value={
-                "ok": True,
-                "errors": [],
-                "checks": {"h264_video": True, "aac_audio": True, "vertical": True},
-            }
-        )
+        validator = Mock(return_value={"ok": True, "errors": [], "checks": {"h264_video": True, "aac_audio": True, "vertical": True}})
         try:
             self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=validator))
         finally:
             if os.path.exists(path):
                 os.remove(path)
-        self.assertEqual(
-            [call.args[2] for call in admin.create_job_event.call_args_list],
-            ["render.started", "render.phase", "render.phase", "render.qa_passed", "render.phase"],
-        )
-        self.assertEqual(
-            admin.create_job_event.call_args_list[3].args[3],
-            {
-                "qa_status": "passed",
-                "qa_passed_count": 3,
-                "qa_failed_count": 0,
-                "qa_error_codes": [],
-            },
-        )
+        self.assertEqual([call.args[2] for call in admin.create_job_event.call_args_list], ["render.started", "render.phase", "render.phase", "render.qa_passed", "render.phase"])
+        self.assertEqual(admin.create_job_event.call_args_list[3].args[3], {"qa_status": "passed", "qa_passed_count": 3, "qa_failed_count": 0, "qa_error_codes": []})
         admin.finish_shorts_job.assert_called_once()
 
     def test_failed_qa_records_safe_error_codes_and_never_uploads(self):
@@ -291,31 +232,14 @@ class HostedWorkerTests(unittest.TestCase):
             handle.write(b"x" * 2048)
             path = handle.name
         renderer = Mock(return_value=(path, "Title", "Script"))
-        validator = Mock(
-            return_value={
-                "ok": False,
-                "errors": ["h264_video", "audio_stream_missing"],
-                "checks": {"h264_video": False, "aac_audio": False},
-            }
-        )
+        validator = Mock(return_value={"ok": False, "errors": ["h264_video", "audio_stream_missing"], "checks": {"h264_video": False, "aac_audio": False}})
         try:
             self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=validator))
         finally:
             if os.path.exists(path):
                 os.remove(path)
-        self.assertEqual(
-            [call.args[2] for call in admin.create_job_event.call_args_list],
-            ["render.started", "render.phase", "render.phase", "render.qa_failed"],
-        )
-        self.assertEqual(
-            admin.create_job_event.call_args_list[-1].args[3],
-            {
-                "qa_status": "failed",
-                "qa_passed_count": 0,
-                "qa_failed_count": 2,
-                "qa_error_codes": ["h264_video", "audio_stream_missing"],
-            },
-        )
+        self.assertEqual([call.args[2] for call in admin.create_job_event.call_args_list], ["render.started", "render.phase", "render.phase", "render.qa_failed"])
+        self.assertEqual(admin.create_job_event.call_args_list[-1].args[3], {"qa_status": "failed", "qa_passed_count": 0, "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_stream_missing"]})
         admin.upload_storage_object.assert_not_called()
 
     def test_qa_event_persistence_failure_does_not_fail_a_valid_render(self):
@@ -337,15 +261,7 @@ class HostedWorkerTests(unittest.TestCase):
             if os.path.exists(path):
                 os.remove(path)
         admin.upload_storage_object.assert_called_once()
-        admin.finish_shorts_job.assert_called_once_with(
-            JOB["job_id"],
-            JOB["lease_token"],
-            True,
-            output_storage_key=admin.finish_shorts_job.call_args.kwargs["output_storage_key"],
-            title="Generated title",
-            script="Generated script",
-            max_attempts=3,
-        )
+        admin.finish_shorts_job.assert_called_once_with(JOB["job_id"], JOB["lease_token"], True, output_storage_key=admin.finish_shorts_job.call_args.kwargs["output_storage_key"], title="Generated title", script="Generated script", max_attempts=3)
 
     def test_quality_failure_codes_are_safe_and_arbitrary_exception_text_is_hidden(self):
         self.assertEqual(_safe_render_failure_code(RenderQualityError("h264_video,missing_audio")), "h264_video,missing_audio")
@@ -372,50 +288,24 @@ class HostedWorkerTests(unittest.TestCase):
     def test_platform_variant_is_rendered_qa_checked_and_saved_for_review(self):
         admin = Mock()
         admin.claim_next_shorts_job.return_value = JOB
-        admin.list_job_platform_variants.return_value = [
-            {
-                "variant_id": "55555555-5555-4555-8555-555555555555",
-                "platform_id": "youtube",
-                "locale": "en-US",
-                "metadata": {"output_role": "original"},
-            }
-        ]
+        admin.list_job_platform_variants.return_value = [{"variant_id": "55555555-5555-4555-8555-555555555555", "platform_id": "youtube", "locale": "en-US", "metadata": {"output_role": "original"}}]
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
-        admin.create_asset.side_effect = [
-            [{"asset_id": "master-asset"}],
-            [{"asset_id": "variant-asset"}],
-        ]
+        admin.create_asset.side_effect = [[{"asset_id": "master-asset"}], [{"asset_id": "variant-asset"}]]
         admin.update_job_platform_variant.return_value = [{"variant_id": "variant-1"}]
         admin.finish_shorts_job.return_value = "review_pending"
         with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
             handle.write(b"m" * 2048)
             master_path = handle.name
         renderer = Mock(return_value=(master_path, "Generated title", "Generated script"))
-        validator = Mock(
-            return_value={
-                "ok": True,
-                "errors": [],
-                "checks": {"platform_dimensions": True},
-                "metadata": {"width": 1080, "height": 1920},
-            }
-        )
+        validator = Mock(return_value={"ok": True, "errors": [], "checks": {"platform_dimensions": True}, "metadata": {"width": 1080, "height": 1920}})
 
         def render_variant(_source, output, platform_id):
             with open(output, "wb") as handle:
                 handle.write(b"v" * 2048)
-            return {
-                "platform_id": platform_id,
-                "width": 1080,
-                "height": 1920,
-                "video_codec": "h264",
-                "audio_codec": "aac",
-            }
+            return {"platform_id": platform_id, "width": 1080, "height": 1920, "video_codec": "h264", "audio_codec": "aac"}
 
         try:
-            with (
-                patch.dict(os.environ, {"NEXUS_OLLAMA_BASE_URL": ""}),
-                patch("platform_adaptation.render_platform_variant", side_effect=render_variant),
-            ):
+            with patch.dict(os.environ, {"NEXUS_OLLAMA_BASE_URL": ""}), patch("platform_adaptation.render_platform_variant", side_effect=render_variant):
                 processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator)
         finally:
             if os.path.exists(master_path):
@@ -437,19 +327,9 @@ class HostedWorkerTests(unittest.TestCase):
     def test_cross_platform_variant_requires_local_creative_rewrite_and_renders_new_script(self):
         admin = Mock()
         admin.claim_next_shorts_job.return_value = JOB
-        admin.list_job_platform_variants.return_value = [
-            {
-                "variant_id": "55555555-5555-4555-8555-555555555555",
-                "platform_id": "tiktok",
-                "locale": "ko-KR",
-                "metadata": {"output_role": "adaptation"},
-            }
-        ]
+        admin.list_job_platform_variants.return_value = [{"variant_id": "55555555-5555-4555-8555-555555555555", "platform_id": "tiktok", "locale": "ko-KR", "metadata": {"output_role": "adaptation"}}]
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
-        admin.create_asset.side_effect = [
-            [{"asset_id": "master-asset"}],
-            [{"asset_id": "variant-asset"}],
-        ]
+        admin.create_asset.side_effect = [[{"asset_id": "master-asset"}], [{"asset_id": "variant-asset"}]]
         admin.update_job_platform_variant.return_value = [{"variant_id": "variant-1"}]
         admin.finish_shorts_job.return_value = "review_pending"
         with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
@@ -458,20 +338,8 @@ class HostedWorkerTests(unittest.TestCase):
         with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
             handle.write(b"a" * 2048)
             adapted_path = handle.name
-        renderer = Mock(
-            side_effect=[
-                (master_path, "Master title", "M" * 220),
-                (adapted_path, "Adapted title", "A" * 220),
-            ]
-        )
-        validator = Mock(
-            return_value={
-                "ok": True,
-                "errors": [],
-                "checks": {"platform_dimensions": True},
-                "metadata": {"width": 1080, "height": 1920},
-            }
-        )
+        renderer = Mock(side_effect=[(master_path, "Master title", "M" * 220), (adapted_path, "Adapted title", "A" * 220)])
+        validator = Mock(return_value={"ok": True, "errors": [], "checks": {"platform_dimensions": True}, "metadata": {"width": 1080, "height": 1920}})
         adaptation = {
             "title": "Adapted title",
             "hook": "A new hook for TikTok",
@@ -489,13 +357,7 @@ class HostedWorkerTests(unittest.TestCase):
             self.assertEqual(source, adapted_path)
             with open(output, "wb") as handle:
                 handle.write(b"v" * 2048)
-            return {
-                "platform_id": platform_id,
-                "width": 1080,
-                "height": 1920,
-                "video_codec": "h264",
-                "audio_codec": "aac",
-            }
+            return {"platform_id": platform_id, "width": 1080, "height": 1920, "video_codec": "h264", "audio_codec": "aac"}
 
         try:
             with patch("local_ollama.adapt_short_content_for_platform", return_value=adaptation) as adapt:
@@ -517,13 +379,7 @@ class HostedWorkerTests(unittest.TestCase):
     def test_failed_platform_variant_is_isolated_from_master_review(self):
         admin = Mock()
         admin.claim_next_shorts_job.return_value = JOB
-        admin.list_job_platform_variants.return_value = [
-            {
-                "variant_id": "55555555-5555-4555-8555-555555555555",
-                "platform_id": "tiktok",
-                "metadata": {"output_role": "original"},
-            }
-        ]
+        admin.list_job_platform_variants.return_value = [{"variant_id": "55555555-5555-4555-8555-555555555555", "platform_id": "tiktok", "metadata": {"output_role": "original"}}]
         admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
         admin.create_asset.return_value = [{"asset_id": "master-asset"}]
         admin.update_job_platform_variant.return_value = [{"variant_id": "variant-1"}]

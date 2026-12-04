@@ -2,10 +2,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import Mock
 
-from tiktok_hosted_credentials import (
-    TikTokHostedCredentialError,
-    resolve_tiktok_inbox_access_token,
-)
+from tiktok_hosted_credentials import TikTokHostedCredentialError, resolve_tiktok_inbox_access_token
 
 
 CONNECTION = "8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22"
@@ -15,40 +12,14 @@ WORKSPACE = "wsp_11111111-1111-4111-8111-111111111111"
 class TikTokHostedCredentialTests(unittest.TestCase):
     def setUp(self):
         self.admin = Mock()
-        self.admin.get_credential.return_value = {
-            "workspace_id": WORKSPACE,
-            "encrypted_refresh_token_hex": "ciphertext",
-            "encryption_key_version": "v1",
-            "encryption_provider": "tiktok",
-            "scopes": ["user.info.basic", "video.upload"],
-        }
+        self.admin.get_credential.return_value = {"workspace_id": WORKSPACE, "encrypted_refresh_token_hex": "ciphertext", "encryption_key_version": "v1", "encryption_provider": "tiktok", "scopes": ["user.info.basic", "video.upload"]}
         self.oauth = Mock()
-        self.oauth.refresh_access_token.return_value = {
-            "access_token": "ephemeral-access",
-            "refresh_token": "rotated-refresh",
-            "scope": "user.info.basic,video.upload",
-            "expires_in": 86400,
-            "refresh_expires_in": 15552000,
-        }
+        self.oauth.refresh_access_token.return_value = {"access_token": "ephemeral-access", "refresh_token": "rotated-refresh", "scope": "user.info.basic,video.upload", "expires_in": 86400, "refresh_expires_in": 15552000}
         self.decrypt = Mock(return_value="old-refresh")
-        self.encrypt = Mock(
-            return_value={
-                "ciphertext_hex": "new-ciphertext",
-                "key_version": "v2",
-            }
-        )
+        self.encrypt = Mock(return_value={"ciphertext_hex": "new-ciphertext", "key_version": "v2"})
 
     def resolve(self, **kwargs):
-        return resolve_tiktok_inbox_access_token(
-            self.admin,
-            CONNECTION,
-            WORKSPACE,
-            self.oauth,
-            decrypt_token=self.decrypt,
-            encrypt_token=self.encrypt,
-            now=datetime(2026, 11, 30, tzinfo=timezone.utc),
-            **kwargs,
-        )
+        return resolve_tiktok_inbox_access_token(self.admin, CONNECTION, WORKSPACE, self.oauth, decrypt_token=self.decrypt, encrypt_token=self.encrypt, now=datetime(2026, 11, 30, tzinfo=timezone.utc), **kwargs)
 
     def test_refresh_persists_rotation_before_returning_ephemeral_access_token(self):
         result = self.resolve()
@@ -94,10 +65,7 @@ class TikTokHostedCredentialTests(unittest.TestCase):
         with self.assertRaisesRegex(TikTokHostedCredentialError, "no longer available"):
             self.resolve()
         self.admin.upsert_credential.assert_called_once()
-        self.assertEqual(
-            self.admin.upsert_credential.call_args.args[4],
-            ["user.info.basic"],
-        )
+        self.assertEqual(self.admin.upsert_credential.call_args.args[4], ["user.info.basic"])
 
     def test_persistence_failure_never_returns_access_token(self):
         self.admin.upsert_credential.return_value = False
@@ -119,10 +87,7 @@ class TikTokHostedCredentialTests(unittest.TestCase):
         self.admin.update_connection.assert_called_once_with(CONNECTION, WORKSPACE, {"status": "reauth_required"})
 
     def test_malformed_refresh_response_marks_connection_for_reauthorization(self):
-        self.oauth.refresh_access_token.return_value = {
-            "refresh_token": "rotated-without-access-token",
-            "scope": "user.info.basic,video.upload",
-        }
+        self.oauth.refresh_access_token.return_value = {"refresh_token": "rotated-without-access-token", "scope": "user.info.basic,video.upload"}
         with self.assertRaisesRegex(TikTokHostedCredentialError, "reauthorization is required"):
             self.resolve()
         self.admin.update_connection.assert_called_once_with(CONNECTION, WORKSPACE, {"status": "reauth_required"})

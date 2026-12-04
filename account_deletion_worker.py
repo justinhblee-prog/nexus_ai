@@ -100,15 +100,7 @@ def _inventory_storage(admin, user_id, deleting, shared):
     return objects
 
 
-def _cleanup_oauth(
-    admin,
-    user_id,
-    deleting,
-    oauth_config_factory,
-    decrypt_token,
-    tiktok_oauth_config_factory=None,
-    encrypt_token=encrypt_refresh_token,
-):
+def _cleanup_oauth(admin, user_id, deleting, oauth_config_factory, decrypt_token, tiktok_oauth_config_factory=None, encrypt_token=encrypt_refresh_token):
     if not deleting:
         return
     connections = admin.list_social_connections_for_workspaces(deleting)
@@ -158,11 +150,7 @@ def _cleanup_oauth(
                 decrypted = []
                 for connection, credential in credentials:
                     try:
-                        token = decrypt_token(
-                            credential["encrypted_refresh_token_hex"],
-                            credential["encryption_key_version"],
-                            provider=credential.get("encryption_provider") or provider,
-                        )
+                        token = decrypt_token(credential["encrypted_refresh_token_hex"], credential["encryption_key_version"], provider=credential.get("encryption_provider") or provider)
                         if token and all(existing[2] != token for existing in decrypted):
                             decrypted.append((connection, credential, token))
                     except TokenVaultError:
@@ -192,15 +180,7 @@ def _cleanup_oauth(
 
                         expires_at = (datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)).isoformat()
                         scopes = [scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()]
-                        admin.upsert_credential(
-                            str(connection["connection_id"]),
-                            connection["workspace_id"],
-                            encrypted["ciphertext_hex"],
-                            encrypted["key_version"],
-                            scopes,
-                            expires_at,
-                            provider=provider,
-                        )
+                        admin.upsert_credential(str(connection["connection_id"]), connection["workspace_id"], encrypted["ciphertext_hex"], encrypted["key_version"], scopes, expires_at, provider=provider)
                         oauth.revoke_access_token(token_data["access_token"])
                 recorded = admin.set_account_deletion_oauth_state(user_id, provider_hash, "revoked")
                 if recorded != "revoked":
@@ -222,16 +202,7 @@ def _remaining_storage_objects(admin, user_id, workspace_ids):
         offset += len(page)
 
 
-def process_one_account_deletion(
-    admin,
-    worker_id,
-    oauth_config_factory=None,
-    decrypt_token=decrypt_refresh_token,
-    tiktok_oauth_config_factory=None,
-    encrypt_token=encrypt_refresh_token,
-    lease_seconds=900,
-    retry_seconds=120,
-):
+def process_one_account_deletion(admin, worker_id, oauth_config_factory=None, decrypt_token=decrypt_refresh_token, tiktok_oauth_config_factory=None, encrypt_token=encrypt_refresh_token, lease_seconds=900, retry_seconds=120):
     admin.heartbeat_account_deletion_worker(worker_id)
     request = admin.claim_next_account_deletion_request(worker_id, lease_seconds)
     if not request:
@@ -278,15 +249,7 @@ def process_one_account_deletion(
 
         ensure_lease()
         phase = "oauth_cleanup"
-        _cleanup_oauth(
-            admin,
-            user_id,
-            deleting,
-            oauth_config_factory or GoogleOAuthConfig.from_env,
-            decrypt_token,
-            tiktok_oauth_config_factory=tiktok_oauth_config_factory,
-            encrypt_token=encrypt_token,
-        )
+        _cleanup_oauth(admin, user_id, deleting, oauth_config_factory or GoogleOAuthConfig.from_env, decrypt_token, tiktok_oauth_config_factory=tiktok_oauth_config_factory, encrypt_token=encrypt_token)
 
         ensure_lease()
         phase = "storage_cleanup"

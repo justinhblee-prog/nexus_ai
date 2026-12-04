@@ -10,13 +10,7 @@ from collections.abc import Iterable
 from math import sqrt
 
 
-def build_daily_production_plan(
-    site_ids: Iterable[str],
-    *,
-    total_target: int = 30,
-    minimum_per_site: int = 5,
-    original_share: float | None = None,
-) -> dict:
+def build_daily_production_plan(site_ids: Iterable[str], *, total_target: int = 30, minimum_per_site: int = 5, original_share: float | None = None) -> dict:
     """Return a deterministic daily target with original and adapted content.
 
     The total target expands when the configured site minimum requires it:

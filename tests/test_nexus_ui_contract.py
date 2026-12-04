@@ -60,15 +60,7 @@ class NexusUiContractTests(unittest.TestCase):
         self.assertIn("session.required && !session.authenticated", self.script)
 
     def test_seven_workspaces_are_declared(self):
-        for workspace in (
-            "dashboard",
-            "studio",
-            "discovery",
-            "review",
-            "publishing",
-            "analytics",
-            "operations",
-        ):
+        for workspace in ("dashboard", "studio", "discovery", "review", "publishing", "analytics", "operations"):
             with self.subTest(workspace=workspace):
                 self.assertIn(f'["{workspace}"', self.script)
 
@@ -88,13 +80,7 @@ class NexusUiContractTests(unittest.TestCase):
 
     def test_dashboard_uses_persisted_queue_and_upload_states(self):
         self.assertIn("queuePending = Number.isFinite(Number(d.queue_pending))", self.script)
-        for stage in (
-            "최종컨펌 대기",
-            "업로드 진행 중",
-            "업로드 완료(비공개)",
-            "업로드 상태 확인 필요",
-            "반려(수정 필요)",
-        ):
+        for stage in ("최종컨펌 대기", "업로드 진행 중", "업로드 완료(비공개)", "업로드 상태 확인 필요", "반려(수정 필요)"):
             with self.subTest(stage=stage):
                 self.assertIn(stage, self.script)
 
@@ -112,15 +98,7 @@ class NexusUiContractTests(unittest.TestCase):
     def test_analytics_uses_provider_metrics_and_explicit_refresh_without_estimating_revenue(self):
         self.assertIn('const url = "/api/analytics/summary"', self.script)
         self.assertIn('forceRefresh ? "?refresh=true" : ""', self.script)
-        for field in (
-            "metrics.subscriber_count",
-            "metrics.views_28d",
-            "metrics.watch_minutes_28d",
-            "metrics.average_view_duration_seconds",
-            "metrics.engagement_rate",
-            "metrics.subscribers_gained_28d",
-            "metrics.subscribers_lost_28d",
-        ):
+        for field in ("metrics.subscriber_count", "metrics.views_28d", "metrics.watch_minutes_28d", "metrics.average_view_duration_seconds", "metrics.engagement_rate", "metrics.subscribers_gained_28d", "metrics.subscribers_lost_28d"):
             with self.subTest(field=field):
                 self.assertIn(field, self.script)
         self.assertIn("id='nexus-analytics-platform-cards'", self.html)

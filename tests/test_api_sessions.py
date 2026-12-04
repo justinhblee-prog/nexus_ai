@@ -16,19 +16,9 @@ from unittest.mock import Mock, patch
 class SignedSessionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.env_patch = patch.dict(
-            os.environ,
-            {
-                "NEXUS_API_PASSWORD": "unit-test-password-12",
-                "NEXUS_SESSION_SECRET": "s" * 48,
-            },
-        )
+        cls.env_patch = patch.dict(os.environ, {"NEXUS_API_PASSWORD": "unit-test-password-12", "NEXUS_SESSION_SECRET": "s" * 48})
         cls.env_patch.start()
-        stubs = {
-            "video_maker": types.ModuleType("video_maker"),
-            "yt_uploader": types.ModuleType("yt_uploader"),
-            "trend_radar": types.ModuleType("trend_radar"),
-        }
+        stubs = {"video_maker": types.ModuleType("video_maker"), "yt_uploader": types.ModuleType("yt_uploader"), "trend_radar": types.ModuleType("trend_radar")}
         cls.module_patch = patch.dict(sys.modules, stubs)
         cls.module_patch.start()
         sys.modules.pop("api_server", None)
@@ -55,42 +45,13 @@ class SignedSessionTests(unittest.TestCase):
         async def next_response(_request):
             return Response(status_code=204)
 
-        with patch.dict(
-            os.environ,
-            {
-                "NEXUS_HOSTED_AUTH_ENABLED": "true",
-                "NEXUS_HOSTED_APP_URL": "https://nexus-stable.vercel.app",
-            },
-        ):
-            response = asyncio.run(
-                self.api.enforce_local_origin_and_session(
-                    self._request(
-                        "/signup",
-                        host="nexus-unique.vercel.app",
-                        scheme="https",
-                        query_string=b"youtube=connected",
-                    ),
-                    next_response,
-                )
-            )
-            canonical_response = asyncio.run(
-                self.api.enforce_local_origin_and_session(
-                    self._request("/signup", host="nexus-stable.vercel.app", scheme="https"),
-                    next_response,
-                )
-            )
-            callback_response = asyncio.run(
-                self.api.enforce_local_origin_and_session(
-                    self._request("/api/hosted/youtube/callback", host="nexus-unique.vercel.app", scheme="https"),
-                    next_response,
-                )
-            )
+        with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true", "NEXUS_HOSTED_APP_URL": "https://nexus-stable.vercel.app"}):
+            response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/signup", host="nexus-unique.vercel.app", scheme="https", query_string=b"youtube=connected"), next_response))
+            canonical_response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/signup", host="nexus-stable.vercel.app", scheme="https"), next_response))
+            callback_response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/hosted/youtube/callback", host="nexus-unique.vercel.app", scheme="https"), next_response))
 
         self.assertEqual(response.status_code, 307)
-        self.assertEqual(
-            response.headers["location"],
-            "https://nexus-stable.vercel.app/signup?youtube=connected",
-        )
+        self.assertEqual(response.headers["location"], "https://nexus-stable.vercel.app/signup?youtube=connected")
         self.assertEqual(canonical_response.status_code, 204)
         self.assertEqual(callback_response.status_code, 204)
 
@@ -99,19 +60,8 @@ class SignedSessionTests(unittest.TestCase):
             return Response(status_code=204)
 
         for canonical in ("http://nexus-stable.vercel.app", "https://nexus-stable.vercel.app/path"):
-            with patch.dict(
-                os.environ,
-                {
-                    "NEXUS_HOSTED_AUTH_ENABLED": "true",
-                    "NEXUS_HOSTED_APP_URL": canonical,
-                },
-            ):
-                response = asyncio.run(
-                    self.api.enforce_local_origin_and_session(
-                        self._request("/signup", host="nexus-unique.vercel.app", scheme="https"),
-                        next_response,
-                    )
-                )
+            with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true", "NEXUS_HOSTED_APP_URL": canonical}):
+                response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/signup", host="nexus-unique.vercel.app", scheme="https"), next_response))
                 self.assertEqual(response.status_code, 204)
 
     def test_signed_cookie_round_trip_and_expiry(self):
@@ -127,17 +77,7 @@ class SignedSessionTests(unittest.TestCase):
         self.assertFalse(self.api.verify_session_cookie("not-a-session", now=now))
         self.assertFalse(self.api.verify_session_cookie(None, now=now))
 
-    def _request(
-        self,
-        path,
-        method="GET",
-        cookie=None,
-        origin=None,
-        authorization=None,
-        host="testserver",
-        scheme="http",
-        query_string=b"",
-    ):
+    def _request(self, path, method="GET", cookie=None, origin=None, authorization=None, host="testserver", scheme="http", query_string=b""):
         headers = []
         if cookie:
             headers.append((b"cookie", f"nexus_session={cookie}".encode("ascii")))
@@ -214,25 +154,10 @@ class SignedSessionTests(unittest.TestCase):
         foreign = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/queue", method="POST", origin="https://attacker.example"), next_response))
         cookie = self.api.create_session_cookie(now=1_800_000_000)
         with patch.object(self.api.time, "time", return_value=1_800_000_001):
-            retired_local_port = asyncio.run(
-                self.api.enforce_local_origin_and_session(
-                    self._request("/api/queue", method="POST", origin="http://127.0.0.1:28503", cookie=cookie),
-                    next_response,
-                )
-            )
-            retired_streamlit_port = asyncio.run(
-                self.api.enforce_local_origin_and_session(
-                    self._request("/api/queue", method="POST", origin="http://localhost:28502", cookie=cookie),
-                    next_response,
-                )
-            )
+            retired_local_port = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/queue", method="POST", origin="http://127.0.0.1:28503", cookie=cookie), next_response))
+            retired_streamlit_port = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/queue", method="POST", origin="http://localhost:28502", cookie=cookie), next_response))
             with patch.object(self.api, "ALLOWED_UI_ORIGINS", {"https://nexus-preview.example"}):
-                configured_preview = asyncio.run(
-                    self.api.enforce_local_origin_and_session(
-                        self._request("/api/queue", method="POST", origin="https://nexus-preview.example", cookie=cookie),
-                        next_response,
-                    )
-                )
+                configured_preview = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/queue", method="POST", origin="https://nexus-preview.example", cookie=cookie), next_response))
         self.assertEqual(status.status_code, 204)
         self.assertEqual(foreign.status_code, 403)
         self.assertEqual(retired_local_port.status_code, 403)
@@ -254,32 +179,11 @@ class SignedSessionTests(unittest.TestCase):
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
             blocked = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response))
             blocked_media = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/output/video.mp4"), next_response))
-            with (
-                patch.object(
-                    self.api,
-                    "verify_access_token",
-                    return_value={
-                        "user_id": "11111111-1111-4111-8111-111111111111",
-                        "email": "member@example.test",
-                        "role": "authenticated",
-                    },
-                ),
-                patch.object(self.api, "SupabaseRestClient") as rest_client,
-            ):
+            with patch.object(self.api, "verify_access_token", return_value={"user_id": "11111111-1111-4111-8111-111111111111", "email": "member@example.test", "role": "authenticated"}), patch.object(self.api, "SupabaseRestClient") as rest_client:
                 rest_client.return_value.rpc.return_value = False
-                allowed = asyncio.run(
-                    self.api.enforce_local_origin_and_session(
-                        self._request("/api/hosted/session", authorization="Bearer valid.jwt.token"),
-                        next_response,
-                    )
-                )
+                allowed = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/hosted/session", authorization="Bearer valid.jwt.token"), next_response))
             with patch.object(self.api, "verify_access_token", side_effect=self.api.HostedAuthError("invalid")):
-                denied = asyncio.run(
-                    self.api.enforce_local_origin_and_session(
-                        self._request("/api/hosted/session", authorization="Bearer invalid.jwt.token"),
-                        next_response,
-                    )
-                )
+                denied = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/hosted/session", authorization="Bearer invalid.jwt.token"), next_response))
         self.assertEqual(blocked.status_code, 503)
         self.assertEqual(blocked_media.status_code, 503)
         self.assertEqual(allowed.status_code, 204)
@@ -290,25 +194,9 @@ class SignedSessionTests(unittest.TestCase):
         async def next_response(_request):
             return Response(status_code=204)
 
-        with (
-            patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}),
-            patch.object(
-                self.api,
-                "verify_access_token",
-                return_value={
-                    "user_id": "11111111-1111-4111-8111-111111111111",
-                    "role": "authenticated",
-                },
-            ),
-            patch.object(self.api, "SupabaseRestClient") as rest_client,
-        ):
+        with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}), patch.object(self.api, "verify_access_token", return_value={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"}), patch.object(self.api, "SupabaseRestClient") as rest_client:
             rest_client.return_value.rpc.return_value = True
-            response = asyncio.run(
-                self.api.enforce_local_origin_and_session(
-                    self._request("/api/hosted/session", authorization="Bearer valid.jwt.token"),
-                    next_response,
-                )
-            )
+            response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/hosted/session", authorization="Bearer valid.jwt.token"), next_response))
         self.assertEqual(response.status_code, 401)
 
     def test_recent_password_amr_is_required_for_account_deletion(self):
@@ -320,31 +208,10 @@ class SignedSessionTests(unittest.TestCase):
         async def next_response(_request):
             return Response(status_code=204)
 
-        with (
-            patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}),
-            patch.object(
-                self.api,
-                "verify_access_token",
-                return_value={
-                    "user_id": "11111111-1111-4111-8111-111111111111",
-                    "role": "authenticated",
-                },
-            ),
-            patch.object(self.api, "SupabaseRestClient") as rest_client,
-        ):
+        with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}), patch.object(self.api, "verify_access_token", return_value={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"}), patch.object(self.api, "SupabaseRestClient") as rest_client:
             rest_client.return_value.rpc.return_value = True
-            retry = asyncio.run(
-                self.api.enforce_local_origin_and_session(
-                    self._request("/api/hosted/account/deletion/request", method="POST", authorization="Bearer valid.jwt.token"),
-                    next_response,
-                )
-            )
-            denied = asyncio.run(
-                self.api.enforce_local_origin_and_session(
-                    self._request("/api/hosted/account/deletion/preflight", method="GET", authorization="Bearer valid.jwt.token"),
-                    next_response,
-                )
-            )
+            retry = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/hosted/account/deletion/request", method="POST", authorization="Bearer valid.jwt.token"), next_response))
+            denied = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/hosted/account/deletion/preflight", method="GET", authorization="Bearer valid.jwt.token"), next_response))
         self.assertEqual(retry.status_code, 204)
         self.assertEqual(denied.status_code, 401)
 
@@ -352,25 +219,9 @@ class SignedSessionTests(unittest.TestCase):
         async def next_response(_request):
             return Response(status_code=204)
 
-        with (
-            patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}),
-            patch.object(
-                self.api,
-                "verify_access_token",
-                return_value={
-                    "user_id": "11111111-1111-4111-8111-111111111111",
-                    "role": "authenticated",
-                },
-            ),
-            patch.object(self.api, "SupabaseRestClient") as rest_client,
-        ):
+        with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}), patch.object(self.api, "verify_access_token", return_value={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"}), patch.object(self.api, "SupabaseRestClient") as rest_client:
             rest_client.return_value.rpc.side_effect = self.api.SupabaseRestError(503, "unavailable")
-            response = asyncio.run(
-                self.api.enforce_local_origin_and_session(
-                    self._request("/api/hosted/session", authorization="Bearer valid.jwt.token"),
-                    next_response,
-                )
-            )
+            response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/hosted/session", authorization="Bearer valid.jwt.token"), next_response))
         self.assertEqual(response.status_code, 503)
 
     def test_hosted_auth_config_is_public_but_legacy_auth_is_not_reused(self):
@@ -389,44 +240,22 @@ class SignedSessionTests(unittest.TestCase):
         self.assertTrue(response.media_type.startswith("text/html"))
 
     def test_hosted_workspace_routes_use_verified_user_jwt_and_workspace_filters(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"}, hosted_access_token="verified.user.jwt"))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
-            client_type.return_value.select.side_effect = [
-                [{"workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "workspace_name": "Personal"}],
-                [{"workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "role": "owner"}],
-                [{"role": "owner"}],
-                [{"job_id": "job-1"}],
-            ]
+            client_type.return_value.select.side_effect = [[{"workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "workspace_name": "Personal"}], [{"workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "role": "owner"}], [{"role": "owner"}], [{"job_id": "job-1"}]]
             result = self.api.hosted_workspaces(request)
             self.assertEqual(result["items"][0]["workspace_id"], "wsp_11111111-1111-4111-8111-111111111111")
             self.assertEqual(result["items"][0]["member_role"], "owner")
             self.assertEqual(client_type.call_args.args[0], "verified.user.jwt")
             jobs = self.api.hosted_workspace_jobs("wsp_11111111-1111-4111-8111-111111111111", request)
             self.assertEqual(jobs["items"][0]["job_id"], "job-1")
-            self.assertEqual(
-                client_type.return_value.select.call_args.args[1]["workspace_id"],
-                "eq.wsp_11111111-1111-4111-8111-111111111111",
-            )
+            self.assertEqual(client_type.return_value.select.call_args.args[1]["workspace_id"], "eq.wsp_11111111-1111-4111-8111-111111111111")
 
     def test_hosted_workspace_channels_and_overview_are_scoped_to_user_jwt_and_workspace(self):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "role": "authenticated"},
-                hosted_access_token="user-a.verified.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "role": "authenticated"}, hosted_access_token="user-a.verified.jwt"))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
-            client_type.return_value.select.side_effect = [
-                [{"role": "owner"}],
-                [{"channel_id": "channel-a"}],
-                [{"role": "owner"}],
-            ]
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], [{"channel_id": "channel-a"}], [{"role": "owner"}]]
             client_type.return_value.count.side_effect = [1, 1, 1, 1, 1, 1]
             channels = self.api.hosted_workspace_channels(workspace_id, request)
             overview = self.api.hosted_workspace_overview(workspace_id, request)
@@ -440,19 +269,8 @@ class SignedSessionTests(unittest.TestCase):
         self.assertTrue(all(item["workspace_id"] == f"eq.{workspace_id}" for item in filters))
 
     def test_hosted_job_creation_uses_verified_identity_and_server_defaults(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
-        payload = self.api.HostedJobCreateReq(
-            channel_id="22222222-2222-4222-8222-222222222222",
-            idempotency_key="session-job-create-key-0001",
-            topic="New topic",
-            title="Draft title",
-            script="Draft script",
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"}, hosted_access_token="verified.user.jwt"))
+        payload = self.api.HostedJobCreateReq(channel_id="22222222-2222-4222-8222-222222222222", idempotency_key="session-job-create-key-0001", topic="New topic", title="Draft title", script="Draft script")
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.return_value = [{"role": "owner"}]
             client_type.return_value.rpc.return_value = {"job_id": "job-1", "privacy_status": "private"}
@@ -471,29 +289,10 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(result["job"]["privacy_status"], "private")
 
     def test_hosted_trends_are_public_signals_scoped_to_verified_workspace_membership(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         signals = [
-            {
-                "region": "KR",
-                "rank_no": 1,
-                "topic": "AI 업무 자동화",
-                "source_name": "News",
-                "source_url": "https://example.com/story",
-                "viral_score": None,
-            },
-            {
-                "region": "US",
-                "rank_no": 2,
-                "topic": " ai   업무 자동화 ",
-                "source_name": "HN",
-                "source_url": "javascript:alert(1)",
-                "viral_score": None,
-            },
+            {"region": "KR", "rank_no": 1, "topic": "AI 업무 자동화", "source_name": "News", "source_url": "https://example.com/story", "viral_score": None},
+            {"region": "US", "rank_no": 2, "topic": " ai   업무 자동화 ", "source_name": "HN", "source_url": "javascript:alert(1)", "viral_score": None},
         ]
         scan = [{"status": "partial", "completed_at": "2026-11-28T00:00:00Z", "item_count": 2}]
         with patch.object(self.api, "SupabaseRestClient") as client_type:
@@ -512,12 +311,7 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(calls[2].args[0], "public_trend_scans")
 
     def test_hosted_trends_reject_non_members(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.return_value = []
             with self.assertRaises(self.api.HTTPException) as denied:
@@ -525,29 +319,13 @@ class SignedSessionTests(unittest.TestCase):
             self.assertEqual(denied.exception.status_code, 404)
 
     def test_hosted_job_approval_is_attributed_to_verified_workspace_admin(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"}, hosted_access_token="verified.user.jwt"))
         job_id = self.api.UUID("22222222-2222-4222-8222-222222222222")
         with patch.object(self.api, "SupabaseRestClient") as client_type:
-            client_type.return_value.rpc.return_value = {
-                "job": {"job_id": str(job_id), "approval_status": "approved"},
-                "decision": "approve",
-                "variant_count": 2,
-                "variant_status_sync": "complete",
-            }
+            client_type.return_value.rpc.return_value = {"job": {"job_id": str(job_id), "approval_status": "approved"}, "decision": "approve", "variant_count": 2, "variant_status_sync": "complete"}
             result = self.api.hosted_approve_job(job_id, request)
         self.assertEqual(client_type.call_args.args[0], "verified.user.jwt")
-        client_type.return_value.rpc.assert_called_once_with(
-            "review_hosted_shorts_job",
-            {
-                "p_job_id": str(job_id),
-                "p_decision": "approve",
-            },
-        )
+        client_type.return_value.rpc.assert_called_once_with("review_hosted_shorts_job", {"p_job_id": str(job_id), "p_decision": "approve"})
         self.assertEqual(result["job"]["approval_status"], "approved")
         self.assertEqual(result["variant_count"], 2)
         client_type.return_value.update.assert_not_called()
@@ -555,12 +333,7 @@ class SignedSessionTests(unittest.TestCase):
     def test_hosted_job_approval_rejects_non_admin_and_non_review_jobs(self):
         from supabase_rest import SupabaseRestError
 
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"}, hosted_access_token="verified.user.jwt"))
         job_id = self.api.UUID("22222222-2222-4222-8222-222222222222")
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.rpc.side_effect = SupabaseRestError(403, "Workspace access denied by Supabase RLS")
@@ -575,12 +348,7 @@ class SignedSessionTests(unittest.TestCase):
             self.assertEqual(wrong_stage.exception.status_code, 409)
 
     def test_hosted_job_approval_rejects_state_race(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"}, hosted_access_token="verified.user.jwt"))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.rpc.return_value = {"error": "not_reviewable"}
             with self.assertRaises(self.api.HTTPException) as raced:
@@ -588,12 +356,7 @@ class SignedSessionTests(unittest.TestCase):
             self.assertEqual(raced.exception.status_code, 409)
 
     def test_hosted_workspace_ids_are_validated_before_data_access(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         with self.assertRaises(self.api.HTTPException) as raised:
             self.api.hosted_workspace_jobs("not-a-workspace", request)
         self.assertEqual(raised.exception.status_code, 404)
@@ -603,55 +366,16 @@ class SignedSessionTests(unittest.TestCase):
             return Response(status_code=204)
 
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
-            with (
-                patch.object(
-                    self.api,
-                    "verify_access_token",
-                    return_value={
-                        "user_id": "11111111-1111-4111-8111-111111111111",
-                        "role": "authenticated",
-                    },
-                ),
-                patch.object(self.api, "SupabaseRestClient") as rest_client,
-            ):
+            with patch.object(self.api, "verify_access_token", return_value={"user_id": "11111111-1111-4111-8111-111111111111", "role": "authenticated"}), patch.object(self.api, "SupabaseRestClient") as rest_client:
                 rest_client.return_value.rpc.return_value = False
-                same_origin = asyncio.run(
-                    self.api.enforce_local_origin_and_session(
-                        self._request(
-                            "/api/hosted/workspaces",
-                            method="POST",
-                            origin="http://testserver",
-                            authorization="Bearer valid.jwt.token",
-                        ),
-                        next_response,
-                    )
-                )
-                foreign = asyncio.run(
-                    self.api.enforce_local_origin_and_session(
-                        self._request(
-                            "/api/hosted/workspaces",
-                            method="POST",
-                            origin="https://attacker.example",
-                            authorization="Bearer valid.jwt.token",
-                        ),
-                        next_response,
-                    )
-                )
+                same_origin = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/hosted/workspaces", method="POST", origin="http://testserver", authorization="Bearer valid.jwt.token"), next_response))
+                foreign = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/hosted/workspaces", method="POST", origin="https://attacker.example", authorization="Bearer valid.jwt.token"), next_response))
         self.assertEqual(same_origin.status_code, 204)
         self.assertEqual(foreign.status_code, 403)
 
     def test_youtube_connect_requires_workspace_admin_and_stores_one_time_pkce_state(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
-        config = types.SimpleNamespace(
-            redirect_uri="https://api.example.test/api/hosted/youtube/callback",
-            app_url="https://app.example.test",
-            authorization_url=Mock(return_value="https://accounts.google.com/oauth"),
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
+        config = types.SimpleNamespace(redirect_uri="https://api.example.test/api/hosted/youtube/callback", app_url="https://app.example.test", authorization_url=Mock(return_value="https://accounts.google.com/oauth"))
         with (
             patch.object(self.api, "SupabaseRestClient") as client_type,
             patch.object(self.api, "SupabaseAdminRestClient") as admin_type,
@@ -669,12 +393,7 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(stored[5], "verifier-value")
 
     def test_youtube_connect_rejects_editor_role(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.return_value = [{"role": "editor"}]
             with self.assertRaises(self.api.HTTPException) as raised:
@@ -693,27 +412,11 @@ class SignedSessionTests(unittest.TestCase):
         config = types.SimpleNamespace(
             redirect_uri=admin_state["redirect_uri"],
             app_url="https://app.example.test",
-            exchange_code=Mock(
-                return_value={
-                    "access_token": "temporary-access",
-                    "refresh_token": "refresh-secret",
-                    "scope": "youtube.upload youtube.readonly",
-                    "expires_in": 3600,
-                }
-            ),
+            exchange_code=Mock(return_value={"access_token": "temporary-access", "refresh_token": "refresh-secret", "scope": "youtube.upload youtube.readonly", "expires_in": 3600}),
             fetch_account=Mock(return_value={"account_id": "google-account-123", "email": "owner@example.test", "name": "Owner"}),
-            fetch_channels=Mock(
-                return_value=[
-                    {"channel_id": "UC123", "title": "NEXUS"},
-                    {"channel_id": "UC456", "title": "Second"},
-                ]
-            ),
+            fetch_channels=Mock(return_value=[{"channel_id": "UC123", "title": "NEXUS"}, {"channel_id": "UC456", "title": "Second"}]),
         )
-        with (
-            patch.object(self.api, "SupabaseAdminRestClient") as admin_type,
-            patch.object(self.api.GoogleOAuthConfig, "from_env", return_value=config),
-            patch.object(self.api, "encrypt_refresh_token", return_value={"ciphertext_hex": "aabb", "key_version": "v1"}),
-        ):
+        with patch.object(self.api, "SupabaseAdminRestClient") as admin_type, patch.object(self.api.GoogleOAuthConfig, "from_env", return_value=config), patch.object(self.api, "encrypt_refresh_token", return_value={"ciphertext_hex": "aabb", "key_version": "v1"}):
             admin_type.return_value.consume_oauth_state.return_value = admin_state
             admin_type.return_value.list_account_user_memberships.return_value = [{"workspace_id": admin_state["workspace_id"], "role": "owner"}]
             admin_type.return_value.upsert_connection.return_value = [{"connection_id": "33333333-3333-4333-8333-333333333333"}]
@@ -733,15 +436,8 @@ class SignedSessionTests(unittest.TestCase):
             "return_uri": "https://app.example.test/signup",
             "code_verifier": "pkce-verifier",
         }
-        config = types.SimpleNamespace(
-            redirect_uri=admin_state["redirect_uri"],
-            app_url="https://app.example.test",
-            exchange_code=Mock(),
-        )
-        with (
-            patch.object(self.api, "SupabaseAdminRestClient") as admin_type,
-            patch.object(self.api.GoogleOAuthConfig, "from_env", return_value=config),
-        ):
+        config = types.SimpleNamespace(redirect_uri=admin_state["redirect_uri"], app_url="https://app.example.test", exchange_code=Mock())
+        with patch.object(self.api, "SupabaseAdminRestClient") as admin_type, patch.object(self.api.GoogleOAuthConfig, "from_env", return_value=config):
             admin_type.return_value.consume_oauth_state.return_value = admin_state
             admin_type.return_value.list_account_user_memberships.return_value = [{"workspace_id": admin_state["workspace_id"], "role": "editor"}]
             with self.assertRaises(self.api.HTTPException) as raised:
@@ -762,27 +458,13 @@ class SignedSessionTests(unittest.TestCase):
         config = types.SimpleNamespace(
             redirect_uri=admin_state["redirect_uri"],
             app_url="https://app.example.test",
-            exchange_code=Mock(
-                return_value={
-                    "access_token": "temporary-access",
-                    "refresh_token": "refresh-secret",
-                    "scope": "youtube.upload",
-                    "expires_in": 3600,
-                }
-            ),
+            exchange_code=Mock(return_value={"access_token": "temporary-access", "refresh_token": "refresh-secret", "scope": "youtube.upload", "expires_in": 3600}),
             fetch_account=Mock(return_value={"account_id": "google-account-123"}),
             fetch_channels=Mock(return_value=[{"channel_id": "UC123", "title": "NEXUS"}]),
         )
-        with (
-            patch.object(self.api, "SupabaseAdminRestClient") as admin_type,
-            patch.object(self.api.GoogleOAuthConfig, "from_env", return_value=config),
-            patch.object(self.api, "encrypt_refresh_token", return_value={"ciphertext_hex": "aabb", "key_version": "v1"}),
-        ):
+        with patch.object(self.api, "SupabaseAdminRestClient") as admin_type, patch.object(self.api.GoogleOAuthConfig, "from_env", return_value=config), patch.object(self.api, "encrypt_refresh_token", return_value={"ciphertext_hex": "aabb", "key_version": "v1"}):
             admin_type.return_value.consume_oauth_state.return_value = admin_state
-            admin_type.return_value.list_account_user_memberships.side_effect = [
-                [{"workspace_id": admin_state["workspace_id"], "role": "owner"}],
-                [{"workspace_id": admin_state["workspace_id"], "role": "editor"}],
-            ]
+            admin_type.return_value.list_account_user_memberships.side_effect = [[{"workspace_id": admin_state["workspace_id"], "role": "owner"}], [{"workspace_id": admin_state["workspace_id"], "role": "editor"}]]
             with self.assertRaises(self.api.HTTPException) as raised:
                 self.api.hosted_youtube_callback(types.SimpleNamespace(headers={}), code="google-code", state="raw-state")
         self.assertEqual(raised.exception.status_code, 403)
@@ -798,42 +480,16 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 400)
 
     def test_youtube_disconnect_revokes_provider_token_before_deleting_credential(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         config = types.SimpleNamespace(revoke_refresh_token=Mock())
-        with (
-            patch.object(self.api, "SupabaseRestClient") as client_type,
-            patch.object(self.api, "SupabaseAdminRestClient") as admin_type,
-            patch.object(self.api.GoogleOAuthConfig, "from_env", return_value=config),
-            patch.object(self.api, "decrypt_refresh_token", return_value="refresh-secret"),
-        ):
-            client_type.return_value.select.side_effect = [
-                [{"role": "owner"}],
-                [
-                    {
-                        "connection_id": "33333333-3333-4333-8333-333333333333",
-                        "status": "connected",
-                        "provider_account_id": "google-account-123",
-                    }
-                ],
-            ]
-            admin_type.return_value.get_credential.return_value = {
-                "encrypted_refresh_token_hex": "aabb",
-                "encryption_key_version": "v1",
-            }
+        with patch.object(self.api, "SupabaseRestClient") as client_type, patch.object(self.api, "SupabaseAdminRestClient") as admin_type, patch.object(self.api.GoogleOAuthConfig, "from_env", return_value=config), patch.object(self.api, "decrypt_refresh_token", return_value="refresh-secret"):
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], [{"connection_id": "33333333-3333-4333-8333-333333333333", "status": "connected", "provider_account_id": "google-account-123"}]]
+            admin_type.return_value.get_credential.return_value = {"encrypted_refresh_token_hex": "aabb", "encryption_key_version": "v1"}
             admin_type.return_value.has_other_active_connections.return_value = False
             admin_type.return_value.get_youtube_disconnect_state.return_value = None
             admin_type.return_value.set_youtube_disconnect_state.side_effect = lambda _connection_id, state: state
             admin_type.return_value.update_connection.return_value = [{"status": "disconnected"}]
-            result = self.api.hosted_youtube_disconnect(
-                "wsp_11111111-1111-4111-8111-111111111111",
-                self.api.UUID("33333333-3333-4333-8333-333333333333"),
-                request,
-            )
+            result = self.api.hosted_youtube_disconnect("wsp_11111111-1111-4111-8111-111111111111", self.api.UUID("33333333-3333-4333-8333-333333333333"), request)
         config.revoke_refresh_token.assert_called_once_with("refresh-secret")
         admin_type.return_value.delete_credential.assert_called_once()
         self.assertEqual(result["status"], "disconnected")
@@ -850,118 +506,52 @@ class SignedSessionTests(unittest.TestCase):
     def test_social_oauth_callback_access_logs_redact_query_parameters(self):
         filter_instance = self.api.OAuthCallbackLogFilter()
         for provider in ("youtube", "tiktok"):
-            record = logging.LogRecord(
-                "uvicorn.access",
-                logging.INFO,
-                __file__,
-                1,
-                "%s - %s %s %s %s",
-                ("127.0.0.1", "GET", f"/api/hosted/{provider}/callback?code=code123&state=state123", "1.1", 200),
-                None,
-            )
+            record = logging.LogRecord("uvicorn.access", logging.INFO, __file__, 1, "%s - %s %s %s %s", ("127.0.0.1", "GET", f"/api/hosted/{provider}/callback?code=code123&state=state123", "1.1", 200), None)
             self.assertTrue(filter_instance.filter(record))
             self.assertEqual(record.args[2], f"/api/hosted/{provider}/callback?[REDACTED]")
             self.assertNotIn("code123", str(record.args))
             self.assertNotIn("state123", str(record.args))
 
     def test_youtube_disconnect_does_not_revoke_google_grant_shared_by_another_workspace(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
-        with (
-            patch.object(self.api, "SupabaseRestClient") as client_type,
-            patch.object(self.api, "SupabaseAdminRestClient") as admin_type,
-            patch.object(self.api.GoogleOAuthConfig, "from_env") as config_factory,
-        ):
-            client_type.return_value.select.side_effect = [
-                [{"role": "owner"}],
-                [
-                    {
-                        "connection_id": "33333333-3333-4333-8333-333333333333",
-                        "status": "connected",
-                        "provider_account_id": "google-account-123",
-                    }
-                ],
-            ]
-            admin_type.return_value.get_credential.return_value = {
-                "encrypted_refresh_token_hex": "aabb",
-                "encryption_key_version": "v1",
-            }
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
+        with patch.object(self.api, "SupabaseRestClient") as client_type, patch.object(self.api, "SupabaseAdminRestClient") as admin_type, patch.object(self.api.GoogleOAuthConfig, "from_env") as config_factory:
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], [{"connection_id": "33333333-3333-4333-8333-333333333333", "status": "connected", "provider_account_id": "google-account-123"}]]
+            admin_type.return_value.get_credential.return_value = {"encrypted_refresh_token_hex": "aabb", "encryption_key_version": "v1"}
             admin_type.return_value.has_other_active_connections.return_value = True
             admin_type.return_value.get_youtube_disconnect_state.return_value = None
             admin_type.return_value.set_youtube_disconnect_state.side_effect = lambda _connection_id, state: state
             admin_type.return_value.update_connection.return_value = [{"status": "disconnected"}]
-            result = self.api.hosted_youtube_disconnect(
-                "wsp_11111111-1111-4111-8111-111111111111",
-                self.api.UUID("33333333-3333-4333-8333-333333333333"),
-                request,
-            )
+            result = self.api.hosted_youtube_disconnect("wsp_11111111-1111-4111-8111-111111111111", self.api.UUID("33333333-3333-4333-8333-333333333333"), request)
         config_factory.assert_not_called()
         admin_type.return_value.update_channels.assert_called_once()
         admin_type.return_value.delete_credential.assert_called_once()
         self.assertEqual(result["status"], "disconnected")
 
     def test_hosted_mode_disables_legacy_sqlite_workers_and_scheduler(self):
-        with (
-            patch.object(self.api, "is_hosted_auth_enabled", return_value=True),
-            patch.object(self.api, "init_app_db") as init_db,
-            patch.object(self.api.threading, "Thread") as thread,
-        ):
+        with patch.object(self.api, "is_hosted_auth_enabled", return_value=True), patch.object(self.api, "init_app_db") as init_db, patch.object(self.api.threading, "Thread") as thread:
             self.api.startup_event()
         init_db.assert_not_called()
         thread.assert_not_called()
 
     def test_hosted_job_preview_requires_rls_visible_job_and_returns_short_lived_signed_url(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
-        with (
-            patch.object(self.api, "SupabaseRestClient") as client_type,
-            patch.object(self.api, "SupabaseAdminRestClient") as admin_type,
-        ):
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
+        with patch.object(self.api, "SupabaseRestClient") as client_type, patch.object(self.api, "SupabaseAdminRestClient") as admin_type:
             client_type.return_value.select.side_effect = [
-                [
-                    {
-                        "job_id": "22222222-2222-4222-8222-222222222222",
-                        "workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
-                        "output_storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/render.mp4",
-                    }
-                ],
+                [{"job_id": "22222222-2222-4222-8222-222222222222", "workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "output_storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/render.mp4"}],
                 [{"role": "owner"}],
             ]
             admin_type.return_value.create_signed_url.return_value = "https://storage.example.test/signed"
             result = self.api.hosted_job_preview(self.api.UUID("22222222-2222-4222-8222-222222222222"), request)
         self.assertEqual(client_type.call_args.args[0], "verified.user.jwt")
-        self.assertEqual(
-            client_type.return_value.select.call_args_list[0].args[1],
-            {
-                "select": "job_id,workspace_id,output_storage_key",
-                "job_id": "eq.22222222-2222-4222-8222-222222222222",
-                "limit": "1",
-            },
-        )
+        self.assertEqual(client_type.return_value.select.call_args_list[0].args[1], {"select": "job_id,workspace_id,output_storage_key", "job_id": "eq.22222222-2222-4222-8222-222222222222", "limit": "1"})
         self.assertEqual(client_type.return_value.select.call_args_list[1].args[0], "workspace_members")
         self.assertEqual(result["signed_url"], "https://storage.example.test/signed")
         self.assertEqual(result["expires_in"], 300)
         admin_type.return_value.create_signed_url.assert_called_once()
 
     def test_hosted_job_preview_never_signs_storage_for_an_rls_invisible_job(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
-        with (
-            patch.object(self.api, "SupabaseRestClient") as client_type,
-            patch.object(self.api, "SupabaseAdminRestClient") as admin_type,
-        ):
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
+        with patch.object(self.api, "SupabaseRestClient") as client_type, patch.object(self.api, "SupabaseAdminRestClient") as admin_type:
             client_type.return_value.select.return_value = []
             with self.assertRaises(self.api.HTTPException) as raised:
                 self.api.hosted_job_preview(self.api.UUID("33333333-3333-4333-8333-333333333333"), request)
@@ -970,34 +560,16 @@ class SignedSessionTests(unittest.TestCase):
         admin_type.return_value.create_signed_url.assert_not_called()
 
     def test_hosted_trends_reads_shared_supabase_store_without_local_sqlite(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
-        with (
-            patch.object(self.api, "SupabaseRestClient") as client_type,
-            patch.object(self.api.sqlite3, "connect", side_effect=AssertionError("hosted trend API must not read SQLite")),
-        ):
-            client_type.return_value.select.side_effect = [
-                [{"role": "owner"}],
-                [{"topic": "AI topic", "source_url": "https://example.test/story", "rank_no": 1}],
-                [{"status": "success", "completed_at": "2026-11-28T00:01:00Z", "item_count": 1}],
-                [],
-            ]
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
+        with patch.object(self.api, "SupabaseRestClient") as client_type, patch.object(self.api.sqlite3, "connect", side_effect=AssertionError("hosted trend API must not read SQLite")):
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], [{"topic": "AI topic", "source_url": "https://example.test/story", "rank_no": 1}], [{"status": "success", "completed_at": "2026-11-28T00:01:00Z", "item_count": 1}], []]
             result = self.api.hosted_workspace_trends("wsp_11111111-1111-4111-8111-111111111111", request)
         self.assertTrue(result["available"])
         self.assertEqual(result["items"][0]["topic"], "AI topic")
         self.assertEqual(result["scan"]["status"], "success")
 
     def test_hosted_trends_returns_empty_state_when_shared_store_has_no_rows(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.side_effect = [[{"role": "owner"}], [], [], []]
             result = self.api.hosted_workspace_trends("wsp_11111111-1111-4111-8111-111111111111", request)
@@ -1006,21 +578,9 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(result["scan"]["status"], "not_scanned")
 
     def test_hosted_trends_uses_read_only_on_demand_snapshot_when_store_is_empty(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
-        snapshot = {
-            "items": [{"region": "KR", "topic": "Live Google Trends", "source_name": "Google Trends KR"}],
-            "scope": "on_demand_public_feeds",
-        }
-        with (
-            patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}),
-            patch.object(self.api, "SupabaseRestClient") as client_type,
-            patch.object(self.api.trend_radar, "fetch_public_trend_snapshot", return_value=snapshot, create=True) as fetch_snapshot,
-        ):
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
+        snapshot = {"items": [{"region": "KR", "topic": "Live Google Trends", "source_name": "Google Trends KR"}], "scope": "on_demand_public_feeds"}
+        with patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "true"}), patch.object(self.api, "SupabaseRestClient") as client_type, patch.object(self.api.trend_radar, "fetch_public_trend_snapshot", return_value=snapshot, create=True) as fetch_snapshot:
             client_type.return_value.select.side_effect = [[{"role": "owner"}], [], [], []]
             result = self.api.hosted_workspace_trends("wsp_11111111-1111-4111-8111-111111111111", request, period="daily")
         self.assertEqual(result["scope"], "on_demand_public_feeds")
@@ -1028,18 +588,9 @@ class SignedSessionTests(unittest.TestCase):
         fetch_snapshot.assert_called_once_with(period_type="daily")
 
     def test_hosted_jobs_uses_workspace_scoped_lookahead_pagination(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         workspace_id = "wsp_11111111-1111-4111-8111-111111111111"
-        rows = [
-            {"job_id": "job-1", "output_storage_key": None},
-            {"job_id": "job-2", "output_storage_key": "private/job-2.mp4"},
-            {"job_id": "job-3", "output_storage_key": "private/job-3.mp4"},
-        ]
+        rows = [{"job_id": "job-1", "output_storage_key": None}, {"job_id": "job-2", "output_storage_key": "private/job-2.mp4"}, {"job_id": "job-3", "output_storage_key": "private/job-3.mp4"}]
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.side_effect = [[{"role": "owner"}], rows]
             result = self.api.hosted_workspace_jobs(workspace_id, request, limit=2, offset=4)
@@ -1055,34 +606,18 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(result["next_offset"], 6)
 
     def test_hosted_jobs_marks_last_page_without_next_offset(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
-            client_type.return_value.select.side_effect = [
-                [{"role": "owner"}],
-                [{"job_id": "job-1", "output_storage_key": None}],
-            ]
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], [{"job_id": "job-1", "output_storage_key": None}]]
             result = self.api.hosted_workspace_jobs("wsp_11111111-1111-4111-8111-111111111111", request, limit=50, offset=0)
         self.assertFalse(result["has_more"])
         self.assertIsNone(result["next_offset"])
 
     def test_hosted_topic_queue_list_is_scoped_to_user_and_workspace(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         with patch.object(self.api, "SupabaseRestClient") as client_type:
-            client_type.return_value.select.side_effect = [
-                [{"role": "owner"}],
-                [{"topic_id": "22222222-2222-4222-8222-222222222222", "topic": "AI"}],
-            ]
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], [{"topic_id": "22222222-2222-4222-8222-222222222222", "topic": "AI"}]]
             result = self.api.hosted_topic_queue_list(workspace_id, request)
         params = client_type.return_value.select.call_args.args[1]
         self.assertEqual(client_type.return_value.select.call_args.args[0], "shorts_topic_queue")
@@ -1092,19 +627,8 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(len(result["items"]), 1)
 
     def test_hosted_topic_queue_add_normalizes_and_validates_https_source(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
-        req = self.api.HostedTopicQueueCreateReq(
-            topic="  AI   workflow  ",
-            source="trend_radar",
-            region="KR",
-            source_name="Example",
-            source_url="https://example.test/story",
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
+        req = self.api.HostedTopicQueueCreateReq(topic="  AI   workflow  ", source="trend_radar", region="KR", source_name="Example", source_url="https://example.test/story")
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.return_value = [{"role": "owner"}]
             client_type.return_value.insert.return_value = [{"topic_id": "33333333-3333-4333-8333-333333333333", "topic": "AI workflow"}]
@@ -1117,12 +641,7 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(result["storage"], "server")
 
     def test_hosted_topic_queue_rejects_non_https_sources_before_database_write(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         req = self.api.HostedTopicQueueCreateReq(topic="AI", source_url="http://example.test")
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             with self.assertRaises(self.api.HTTPException) as raised:
@@ -1131,29 +650,16 @@ class SignedSessionTests(unittest.TestCase):
         client_type.assert_not_called()
 
     def test_hosted_topic_queue_maps_missing_migration_to_safe_pending_state(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         with patch.object(self.api, "SupabaseRestClient") as client_type:
-            client_type.return_value.select.side_effect = [
-                [{"role": "owner"}],
-                self.api.SupabaseRestError(404, "Requested workspace data was not found"),
-            ]
+            client_type.return_value.select.side_effect = [[{"role": "owner"}], self.api.SupabaseRestError(404, "Requested workspace data was not found")]
             with self.assertRaises(self.api.HTTPException) as raised:
                 self.api.hosted_topic_queue_list("wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", request)
         self.assertEqual(raised.exception.status_code, 503)
         self.assertIn("마이그레이션", raised.exception.detail)
 
     def test_hosted_topic_queue_delete_filters_user_workspace_and_topic(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         topic_id = self.api.UUID("22222222-2222-4222-8222-222222222222")
         with patch.object(self.api, "SupabaseRestClient") as client_type:
@@ -1166,12 +672,7 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(params["user_id"], "eq.11111111-1111-4111-8111-111111111111")
 
     def test_hosted_topic_queue_maps_unique_topic_conflict_to_duplicate_message(self):
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"},
-                hosted_access_token="verified.user.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": "11111111-1111-4111-8111-111111111111"}, hosted_access_token="verified.user.jwt"))
         req = self.api.HostedTopicQueueCreateReq(topic="AI workflow")
         with patch.object(self.api, "SupabaseRestClient") as client_type:
             client_type.return_value.select.return_value = [{"role": "owner"}]
@@ -1189,13 +690,7 @@ class SignedSessionTests(unittest.TestCase):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         connection_id = "22222222-2222-4222-8222-222222222222"
         request = types.SimpleNamespace(headers={"x-vercel-id": "vercel-request-safe-id"})
-        state_data = {
-            "user_id": "11111111-1111-4111-8111-111111111111",
-            "workspace_id": workspace_id,
-            "redirect_uri": "https://api.example.test/api/hosted/youtube/callback",
-            "return_uri": "https://app.example.test/signup",
-            "code_verifier": "PKCE_VERIFIER_SENTINEL",
-        }
+        state_data = {"user_id": "11111111-1111-4111-8111-111111111111", "workspace_id": workspace_id, "redirect_uri": "https://api.example.test/api/hosted/youtube/callback", "return_uri": "https://app.example.test/signup", "code_verifier": "PKCE_VERIFIER_SENTINEL"}
         admin = Mock()
         admin.consume_oauth_state.return_value = state_data
         admin.list_account_user_memberships.return_value = [{"workspace_id": workspace_id, "role": "owner"}]
@@ -1203,26 +698,14 @@ class SignedSessionTests(unittest.TestCase):
         config = Mock()
         config.app_url = "https://app.example.test"
         config.redirect_uri = state_data["redirect_uri"]
-        config.exchange_code.return_value = {
-            "access_token": "ACCESS_TOKEN_SENTINEL",
-            "refresh_token": "REFRESH_TOKEN_SENTINEL",
-            "scope": "https://www.googleapis.com/auth/youtube.upload",
-            "expires_in": 3600,
-        }
-        config.fetch_account.return_value = {
-            "account_id": "GOOGLE_ACCOUNT_SENTINEL",
-            "email": "private@example.test",
-        }
+        config.exchange_code.return_value = {"access_token": "ACCESS_TOKEN_SENTINEL", "refresh_token": "REFRESH_TOKEN_SENTINEL", "scope": "https://www.googleapis.com/auth/youtube.upload", "expires_in": 3600}
+        config.fetch_account.return_value = {"account_id": "GOOGLE_ACCOUNT_SENTINEL", "email": "private@example.test"}
         config.fetch_channels.return_value = [{"channel_id": "YOUTUBE_CHANNEL_SENTINEL", "title": "Private Test Channel"}]
 
         with (
             patch.object(self.api, "SupabaseAdminRestClient", return_value=admin),
             patch.object(self.api, "GoogleOAuthConfig") as config_type,
-            patch.object(
-                self.api,
-                "encrypt_refresh_token",
-                return_value={"ciphertext_hex": "encrypted-ciphertext", "key_version": "v1"},
-            ),
+            patch.object(self.api, "encrypt_refresh_token", return_value={"ciphertext_hex": "encrypted-ciphertext", "key_version": "v1"}),
             self.assertLogs("nexus.api", level="INFO") as captured,
         ):
             config_type.from_env.return_value = config
@@ -1234,28 +717,13 @@ class SignedSessionTests(unittest.TestCase):
         self.assertIn("stage=complete", log_text)
         self.assertIn("channel_count=1", log_text)
         self.assertIn("request_id=vercel-request-safe-id", log_text)
-        for secret in (
-            "AUTH_CODE_SENTINEL",
-            "OAUTH_STATE_SENTINEL",
-            "PKCE_VERIFIER_SENTINEL",
-            "ACCESS_TOKEN_SENTINEL",
-            "REFRESH_TOKEN_SENTINEL",
-            "GOOGLE_ACCOUNT_SENTINEL",
-            "YOUTUBE_CHANNEL_SENTINEL",
-            "private@example.test",
-        ):
+        for secret in ("AUTH_CODE_SENTINEL", "OAUTH_STATE_SENTINEL", "PKCE_VERIFIER_SENTINEL", "ACCESS_TOKEN_SENTINEL", "REFRESH_TOKEN_SENTINEL", "GOOGLE_ACCOUNT_SENTINEL", "YOUTUBE_CHANNEL_SENTINEL", "private@example.test"):
             self.assertNotIn(secret, log_text)
 
     def test_youtube_oauth_callback_logs_failure_stage_without_exception_details(self):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         request = types.SimpleNamespace(headers={"x-vercel-id": "vercel-request-failed-id"})
-        state_data = {
-            "user_id": "11111111-1111-4111-8111-111111111111",
-            "workspace_id": workspace_id,
-            "redirect_uri": "https://api.example.test/api/hosted/youtube/callback",
-            "return_uri": "https://app.example.test/signup",
-            "code_verifier": "PKCE_VERIFIER_SENTINEL",
-        }
+        state_data = {"user_id": "11111111-1111-4111-8111-111111111111", "workspace_id": workspace_id, "redirect_uri": "https://api.example.test/api/hosted/youtube/callback", "return_uri": "https://app.example.test/signup", "code_verifier": "PKCE_VERIFIER_SENTINEL"}
         admin = Mock()
         admin.consume_oauth_state.return_value = state_data
         admin.list_account_user_memberships.return_value = [{"workspace_id": workspace_id, "role": "owner"}]
@@ -1264,11 +732,7 @@ class SignedSessionTests(unittest.TestCase):
         config.redirect_uri = state_data["redirect_uri"]
         config.exchange_code.side_effect = self.api.GoogleOAuthError("AUTH_CODE_SENTINEL REFRESH_TOKEN_SENTINEL")
 
-        with (
-            patch.object(self.api, "SupabaseAdminRestClient", return_value=admin),
-            patch.object(self.api, "GoogleOAuthConfig") as config_type,
-            self.assertLogs("nexus.api", level="WARNING") as captured,
-        ):
+        with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), patch.object(self.api, "GoogleOAuthConfig") as config_type, self.assertLogs("nexus.api", level="WARNING") as captured:
             config_type.from_env.return_value = config
             response = self.api.hosted_youtube_callback(request, code="AUTH_CODE_SENTINEL", state="OAUTH_STATE_SENTINEL")
 
@@ -1278,12 +742,7 @@ class SignedSessionTests(unittest.TestCase):
         self.assertIn("stage=exchange_google_code", log_text)
         self.assertIn("exception_type=GoogleOAuthError", log_text)
         self.assertIn("request_id=vercel-request-failed-id", log_text)
-        for secret in (
-            "AUTH_CODE_SENTINEL",
-            "OAUTH_STATE_SENTINEL",
-            "PKCE_VERIFIER_SENTINEL",
-            "REFRESH_TOKEN_SENTINEL",
-        ):
+        for secret in ("AUTH_CODE_SENTINEL", "OAUTH_STATE_SENTINEL", "PKCE_VERIFIER_SENTINEL", "REFRESH_TOKEN_SENTINEL"):
             self.assertNotIn(secret, log_text)
 
     def test_hosted_analytics_denies_non_member_before_reading_connections_or_snapshots(self):
@@ -1297,15 +756,7 @@ class SignedSessionTests(unittest.TestCase):
             with self.assertRaises(self.api.HTTPException) as denied:
                 self.api.hosted_workspace_analytics(workspace_id, request, refresh=False)
         self.assertEqual(denied.exception.status_code, 404)
-        client.select.assert_called_once_with(
-            "workspace_members",
-            {
-                "select": "role",
-                "workspace_id": "eq." + workspace_id,
-                "user_id": "eq.11111111-1111-4111-8111-111111111111",
-                "limit": "1",
-            },
-        )
+        client.select.assert_called_once_with("workspace_members", {"select": "role", "workspace_id": "eq." + workspace_id, "user_id": "eq.11111111-1111-4111-8111-111111111111", "limit": "1"})
 
     def test_hosted_analytics_reads_recent_workspace_scoped_snapshot_without_provider_refresh(self):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -1314,62 +765,26 @@ class SignedSessionTests(unittest.TestCase):
         request = self._request("/api/hosted/workspaces/" + workspace_id + "/analytics")
         request.state.hosted_user = {"user_id": "11111111-1111-4111-8111-111111111111"}
         request.state.hosted_access_token = "verified-user-token"
-        metrics = {
-            "views": 120,
-            "watch_minutes": 34.5,
-            "average_view_duration_seconds": 17.25,
-            "likes": 8,
-            "comments": 2,
-            "shares": 1,
-            "subscribers_gained": 3,
-            "subscribers_lost": 1,
-            "subscriber_count": 900,
-            "period_start": "2026-10-01",
-            "period_end": "2026-10-28",
-            "provider_channel_id": "UC_TEST",
-        }
+        metrics = {"views": 120, "watch_minutes": 34.5, "average_view_duration_seconds": 17.25, "likes": 8, "comments": 2, "shares": 1, "subscribers_gained": 3, "subscribers_lost": 1, "subscriber_count": 900, "period_start": "2026-10-01", "period_end": "2026-10-28", "provider_channel_id": "UC_TEST"}
         client = Mock()
 
         def select(table, params):
             if table == "workspace_members":
                 return [{"role": "owner"}]
             if table == "youtube_connections":
-                return [
-                    {
-                        "connection_id": connection_id,
-                        "display_name": "NEXUS YouTube",
-                        "status": "connected",
-                        "scopes": [],
-                    }
-                ]
+                return [{"connection_id": connection_id, "display_name": "NEXUS YouTube", "status": "connected", "scopes": []}]
             if table == "shorts_channels":
                 self.assertEqual(params["workspace_id"], "eq." + workspace_id)
-                return [
-                    {
-                        "channel_id": channel_id,
-                        "connection_id": connection_id,
-                        "provider_channel_id": "UC_TEST",
-                        "display_name": "NEXUS Test Channel",
-                    }
-                ]
+                return [{"channel_id": channel_id, "connection_id": connection_id, "provider_channel_id": "UC_TEST", "display_name": "NEXUS Test Channel"}]
             if table == "shorts_analytics_snapshots":
                 self.assertEqual(params["workspace_id"], "eq." + workspace_id)
                 self.assertEqual(params["channel_id"], "in.(" + channel_id + ")")
                 self.assertEqual(params["period"], "eq.month")
-                return [
-                    {
-                        "channel_id": channel_id,
-                        "metrics": metrics,
-                        "fetched_at": "2026-11-29T08:00:00+00:00",
-                    }
-                ]
+                return [{"channel_id": channel_id, "metrics": metrics, "fetched_at": "2026-11-29T08:00:00+00:00"}]
             raise AssertionError("Unexpected table read: " + table)
 
         client.select.side_effect = select
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(self.api, "SupabaseAdminRestClient") as admin_factory,
-        ):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "SupabaseAdminRestClient") as admin_factory:
             result = self.api.hosted_workspace_analytics(workspace_id, request, refresh=False)
         self.assertEqual(result["status"], "connected")
         self.assertEqual(result["views"], 120)
@@ -1385,53 +800,18 @@ class SignedSessionTests(unittest.TestCase):
     def test_workspace_routes_reject_non_members_before_resource_access(self):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         user_id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-        request = types.SimpleNamespace(
-            state=types.SimpleNamespace(
-                hosted_user={"user_id": user_id, "role": "authenticated"},
-                hosted_access_token="user-b.jwt",
-            )
-        )
+        request = types.SimpleNamespace(state=types.SimpleNamespace(hosted_user={"user_id": user_id, "role": "authenticated"}, hosted_access_token="user-b.jwt"))
         job_id = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
         topic_id = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
-        preference_request = types.SimpleNamespace(
-            dict=lambda: {
-                "layout": "intelligence",
-                "theme": "navy",
-                "accent": "#4d8dff",
-                "card": "rounded",
-                "density": "comfortable",
-                "font": "pretendard",
-                "chart": "expanded",
-            }
-        )
-        topic_request = types.SimpleNamespace(
-            topic="A test topic",
-            source_url=None,
-            source="manual",
-            region="US",
-            source_name="Manual",
-        )
-        job_request = types.SimpleNamespace(
-            channel_id="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
-            idempotency_key="membership-job-create-key-0001",
-            topic="A test topic",
-            title="A test title",
-            script="A test script",
-            platform_ids=None,
-            platform_locales=None,
-        )
+        preference_request = types.SimpleNamespace(dict=lambda: {"layout": "intelligence", "theme": "navy", "accent": "#4d8dff", "card": "rounded", "density": "comfortable", "font": "pretendard", "chart": "expanded"})
+        topic_request = types.SimpleNamespace(topic="A test topic", source_url=None, source="manual", region="US", source_name="Manual")
+        job_request = types.SimpleNamespace(channel_id="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", idempotency_key="membership-job-create-key-0001", topic="A test topic", title="A test title", script="A test script", platform_ids=None, platform_locales=None)
 
         def select(table, params):
             if table == "shorts_jobs" and params.get("job_id") == f"eq.{job_id}":
                 # Simulate a row being returned so the explicit membership guard
                 # must run before the service-role signed-URL operation.
-                return [
-                    {
-                        "job_id": job_id,
-                        "workspace_id": workspace_id,
-                        "output_storage_key": "private/test.mp4",
-                    }
-                ]
+                return [{"job_id": job_id, "workspace_id": workspace_id, "output_storage_key": "private/test.mp4"}]
             if table == "workspace_members":
                 self.assertEqual(params["workspace_id"], f"eq.{workspace_id}")
                 self.assertEqual(params["user_id"], f"eq.{user_id}")
@@ -1443,25 +823,16 @@ class SignedSessionTests(unittest.TestCase):
             ("jobs", lambda: self.api.hosted_workspace_jobs(workspace_id, request)),
             ("topic list", lambda: self.api.hosted_topic_queue_list(workspace_id, request)),
             ("topic create", lambda: self.api.hosted_topic_queue_add(workspace_id, topic_request, request)),
-            (
-                "topic delete",
-                lambda: self.api.hosted_topic_queue_delete(workspace_id, __import__("uuid").UUID(topic_id), request),
-            ),
+            ("topic delete", lambda: self.api.hosted_topic_queue_delete(workspace_id, __import__("uuid").UUID(topic_id), request)),
             ("preferences read", lambda: self.api.hosted_workspace_preferences_get(workspace_id, request)),
-            (
-                "preferences write",
-                lambda: self.api.hosted_workspace_preferences_put(workspace_id, preference_request, request),
-            ),
+            ("preferences write", lambda: self.api.hosted_workspace_preferences_put(workspace_id, preference_request, request)),
             ("overview", lambda: self.api.hosted_workspace_overview(workspace_id, request)),
             ("job create", lambda: self.api.hosted_create_job(workspace_id, job_request, request)),
             ("YouTube connections", lambda: self.api.hosted_youtube_connections(workspace_id, request)),
             ("rendered preview", lambda: self.api.hosted_job_preview(__import__("uuid").UUID(job_id), request)),
         ]
 
-        with (
-            patch.object(self.api, "SupabaseRestClient") as client_type,
-            patch.object(self.api, "SupabaseAdminRestClient") as admin_type,
-        ):
+        with patch.object(self.api, "SupabaseRestClient") as client_type, patch.object(self.api, "SupabaseAdminRestClient") as admin_type:
             client_type.return_value.select.side_effect = select
             for name, invoke in cases:
                 with self.subTest(route=name):
@@ -1469,10 +840,7 @@ class SignedSessionTests(unittest.TestCase):
                     with self.assertRaises(self.api.HTTPException) as raised:
                         invoke()
                     self.assertEqual(raised.exception.status_code, 404)
-                    self.assertEqual(
-                        client_type.return_value.select.call_args_list[-1].args[0],
-                        "workspace_members",
-                    )
+                    self.assertEqual(client_type.return_value.select.call_args_list[-1].args[0], "workspace_members")
             admin_type.assert_not_called()
             client_type.return_value.insert.assert_not_called()
             client_type.return_value.update.assert_not_called()

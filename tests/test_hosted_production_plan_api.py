@@ -15,22 +15,9 @@ WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
 class HostedProductionPlanApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.env_patch = patch.dict(
-            os.environ,
-            {
-                "NEXUS_API_PASSWORD": "unit-test-password-12",
-                "NEXUS_SESSION_SECRET": "s" * 48,
-                "NEXUS_HOSTED_AUTH_ENABLED": "true",
-                "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
-                "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key",
-            },
-        )
+        cls.env_patch = patch.dict(os.environ, {"NEXUS_API_PASSWORD": "unit-test-password-12", "NEXUS_SESSION_SECRET": "s" * 48, "NEXUS_HOSTED_AUTH_ENABLED": "true", "NEXUS_SUPABASE_URL": "https://example-project.supabase.co", "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key"})
         cls.env_patch.start()
-        cls.stubs = {
-            "video_maker": types.ModuleType("video_maker"),
-            "yt_uploader": types.ModuleType("yt_uploader"),
-            "trend_radar": types.ModuleType("trend_radar"),
-        }
+        cls.stubs = {"video_maker": types.ModuleType("video_maker"), "yt_uploader": types.ModuleType("yt_uploader"), "trend_radar": types.ModuleType("trend_radar")}
         cls.module_patch = patch.dict(sys.modules, cls.stubs)
         cls.module_patch.start()
         sys.modules.pop("api_server", None)
@@ -56,19 +43,14 @@ class HostedProductionPlanApiTests(unittest.TestCase):
                 "headers": [],
                 "server": ("testserver", 443),
                 "client": ("127.0.0.1", 12345),
-                "state": {
-                    "hosted_user": {"user_id": USER_ID, "role": "owner"},
-                    "hosted_access_token": "verified.user.jwt",
-                },
+                "state": {"hosted_user": {"user_id": USER_ID, "role": "owner"}, "hosted_access_token": "verified.user.jwt"},
             }
         )
 
     def test_calculates_hybrid_plan_for_selected_sites_without_writing_jobs(self):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
-        req = self.api.HostedProductionPlanReq(
-            platform_ids=["youtube", "tiktok", "instagram", "facebook", "linkedin", "x"],
-        )
+        req = self.api.HostedProductionPlanReq(platform_ids=["youtube", "tiktok", "instagram", "facebook", "linkedin", "x"])
         # Unknown platforms are rejected before a plan can be returned.
         with (
             patch.object(self.api, "_hosted_rest_client", return_value=client),
@@ -76,41 +58,11 @@ class HostedProductionPlanApiTests(unittest.TestCase):
                 self.api,
                 "get_social_platform_catalog",
                 return_value=[
-                    {
-                        "id": "youtube",
-                        "label": "YouTube",
-                        "adapter_ready": True,
-                        "connectable": True,
-                        "status": "ready",
-                    },
-                    {
-                        "id": "tiktok",
-                        "label": "TikTok",
-                        "adapter_ready": True,
-                        "connectable": False,
-                        "status": "setup_required",
-                    },
-                    {
-                        "id": "instagram",
-                        "label": "Instagram",
-                        "adapter_ready": False,
-                        "connectable": False,
-                        "status": "coming_soon",
-                    },
-                    {
-                        "id": "facebook",
-                        "label": "Facebook",
-                        "adapter_ready": False,
-                        "connectable": False,
-                        "status": "coming_soon",
-                    },
-                    {
-                        "id": "linkedin",
-                        "label": "LinkedIn",
-                        "adapter_ready": False,
-                        "connectable": False,
-                        "status": "coming_soon",
-                    },
+                    {"id": "youtube", "label": "YouTube", "adapter_ready": True, "connectable": True, "status": "ready"},
+                    {"id": "tiktok", "label": "TikTok", "adapter_ready": True, "connectable": False, "status": "setup_required"},
+                    {"id": "instagram", "label": "Instagram", "adapter_ready": False, "connectable": False, "status": "coming_soon"},
+                    {"id": "facebook", "label": "Facebook", "adapter_ready": False, "connectable": False, "status": "coming_soon"},
+                    {"id": "linkedin", "label": "LinkedIn", "adapter_ready": False, "connectable": False, "status": "coming_soon"},
                 ],
             ),
         ):
@@ -119,50 +71,18 @@ class HostedProductionPlanApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 422)
         client.insert.assert_not_called()
 
-        req = self.api.HostedProductionPlanReq(
-            platform_ids=["youtube", "tiktok", "instagram", "facebook", "linkedin"],
-        )
+        req = self.api.HostedProductionPlanReq(platform_ids=["youtube", "tiktok", "instagram", "facebook", "linkedin"])
         with (
             patch.object(self.api, "_hosted_rest_client", return_value=client),
             patch.object(
                 self.api,
                 "get_social_platform_catalog",
                 return_value=[
-                    {
-                        "id": "youtube",
-                        "label": "YouTube",
-                        "adapter_ready": True,
-                        "connectable": True,
-                        "status": "ready",
-                    },
-                    {
-                        "id": "tiktok",
-                        "label": "TikTok",
-                        "adapter_ready": True,
-                        "connectable": False,
-                        "status": "setup_required",
-                    },
-                    {
-                        "id": "instagram",
-                        "label": "Instagram",
-                        "adapter_ready": False,
-                        "connectable": False,
-                        "status": "coming_soon",
-                    },
-                    {
-                        "id": "facebook",
-                        "label": "Facebook",
-                        "adapter_ready": False,
-                        "connectable": False,
-                        "status": "coming_soon",
-                    },
-                    {
-                        "id": "linkedin",
-                        "label": "LinkedIn",
-                        "adapter_ready": False,
-                        "connectable": False,
-                        "status": "coming_soon",
-                    },
+                    {"id": "youtube", "label": "YouTube", "adapter_ready": True, "connectable": True, "status": "ready"},
+                    {"id": "tiktok", "label": "TikTok", "adapter_ready": True, "connectable": False, "status": "setup_required"},
+                    {"id": "instagram", "label": "Instagram", "adapter_ready": False, "connectable": False, "status": "coming_soon"},
+                    {"id": "facebook", "label": "Facebook", "adapter_ready": False, "connectable": False, "status": "coming_soon"},
+                    {"id": "linkedin", "label": "LinkedIn", "adapter_ready": False, "connectable": False, "status": "coming_soon"},
                 ],
             ),
         ):
@@ -183,22 +103,7 @@ class HostedProductionPlanApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = [{"role": "owner"}]
         req = self.api.HostedProductionPlanReq(platform_ids=["youtube", "youtube"])
-        with (
-            patch.object(self.api, "_hosted_rest_client", return_value=client),
-            patch.object(
-                self.api,
-                "get_social_platform_catalog",
-                return_value=[
-                    {
-                        "id": "youtube",
-                        "label": "YouTube",
-                        "adapter_ready": True,
-                        "connectable": True,
-                        "status": "ready",
-                    },
-                ],
-            ),
-        ):
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "get_social_platform_catalog", return_value=[{"id": "youtube", "label": "YouTube", "adapter_ready": True, "connectable": True, "status": "ready"}]):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_production_plan(WORKSPACE_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 422)

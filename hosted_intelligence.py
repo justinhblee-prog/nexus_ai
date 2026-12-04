@@ -88,9 +88,4 @@ def build_intelligence_snapshot(rows: Iterable[dict[str, Any]], *, limit: int = 
     country_counts = Counter(item["country_code"] or "GLOBAL" for item in trends)
     region_counts = [{"country_code": country, "trend_count": count} for country, count in sorted(country_counts.items(), key=lambda pair: (-pair[1], pair[0]))]
     observed = [item["observed_at"] for item in trends if item["observed_at"]]
-    return {
-        "as_of": max(observed) if observed else None,
-        "total": len(trends),
-        "regions": region_counts,
-        "trends": trends,
-    }
+    return {"as_of": max(observed) if observed else None, "total": len(trends), "regions": region_counts, "trends": trends}

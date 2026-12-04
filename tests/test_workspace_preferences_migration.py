@@ -19,24 +19,7 @@ class WorkspacePreferencesMigrationTests(unittest.TestCase):
         self.assertIn("ENABLE ROW LEVEL SECURITY", self.sql)
 
     def test_only_allowlisted_appearance_values_are_stored(self):
-        for allowed in (
-            "intelligence",
-            "creator",
-            "global",
-            "operations",
-            "charcoal",
-            "navy",
-            "light",
-            "flat",
-            "rounded",
-            "glass",
-            "comfortable",
-            "compact",
-            "pretendard",
-            "malgun",
-            "system",
-            "expanded",
-        ):
+        for allowed in ("intelligence", "creator", "global", "operations", "charcoal", "navy", "light", "flat", "rounded", "glass", "comfortable", "compact", "pretendard", "malgun", "system", "expanded"):
             self.assertIn(allowed, self.sql)
         self.assertIn("accent ~ '^#[0-9A-Fa-f]{6}$'", self.sql)
 

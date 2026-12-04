@@ -7,17 +7,10 @@ from script_generation import generate_local_script
 
 class LocalScriptGenerationTests(unittest.TestCase):
     def test_posts_json_contract_to_local_ollama_without_credentials(self):
-        generated = {
-            "title": "AI 반도체 핵심 정리",
-            "image_prompt": "반도체 칩의 추상적 배경",
-            "sentences": ["첫 문장입니다.", "둘째 문장입니다.", "셋째 문장입니다.", "넷째 문장입니다."],
-        }
+        generated = {"title": "AI 반도체 핵심 정리", "image_prompt": "반도체 칩의 추상적 배경", "sentences": ["첫 문장입니다.", "둘째 문장입니다.", "셋째 문장입니다.", "넷째 문장입니다."]}
         response = MagicMock()
         response.__enter__.return_value = response
-        response.read.return_value = json.dumps(
-            {"message": {"content": json.dumps(generated, ensure_ascii=False)}},
-            ensure_ascii=False,
-        ).encode("utf-8")
+        response.read.return_value = json.dumps({"message": {"content": json.dumps(generated, ensure_ascii=False)}}, ensure_ascii=False).encode("utf-8")
         opener = Mock(return_value=response)
 
         with patch.dict("os.environ", {"NEXUS_OLLAMA_MODEL": "qwen2.5:7b"}, clear=False):
@@ -45,30 +38,13 @@ class LocalScriptGenerationTests(unittest.TestCase):
                 return False
 
             def read(self):
-                return json.dumps(
-                    {
-                        "message": {
-                            "content": json.dumps(
-                                {
-                                    "title": "원문 기반 제목",
-                                    "image_prompt": "",
-                                    "sentences": ["원문에서 확인된 사실입니다." for _ in range(4)],
-                                },
-                                ensure_ascii=False,
-                            )
-                        }
-                    }
-                ).encode("utf-8")
+                return json.dumps({"message": {"content": json.dumps({"title": "원문 기반 제목", "image_prompt": "", "sentences": ["원문에서 확인된 사실입니다." for _ in range(4)]}, ensure_ascii=False)}}).encode("utf-8")
 
         def opener(request, timeout):
             captured["payload"] = json.loads(request.data.decode("utf-8"))
             return Response()
 
-        source = {
-            "title": "공식 자료",
-            "url": "https://example.com/report",
-            "excerpt": "원문에 실제로 포함된 핵심 설명과 검증 가능한 맥락입니다.",
-        }
+        source = {"title": "공식 자료", "url": "https://example.com/report", "excerpt": "원문에 실제로 포함된 핵심 설명과 검증 가능한 맥락입니다."}
         generate_local_script("Future Leak", "전문가", "주제", opener=opener, source_context=source)
         user_content = captured["payload"]["messages"][1]["content"]
         self.assertIn("공식 자료", user_content)

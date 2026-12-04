@@ -67,15 +67,7 @@ def import_subtitles(source: str, *, language: str = "ko", format: str = "auto")
         if not cue_text:
             raise SubtitleFormatError("subtitle_cue_text_required")
         cue_index = len(cues) + 1
-        cues.append(
-            {
-                "id": f"import-{cue_index:06d}",
-                "language": language,
-                "start_ms": start,
-                "end_ms": end,
-                "text": cue_text,
-            }
-        )
+        cues.append({"id": f"import-{cue_index:06d}", "language": language, "start_ms": start, "end_ms": end, "text": cue_text})
     return cues
 
 

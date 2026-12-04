@@ -23,13 +23,7 @@ class PlatformVideoProfile:
     audio_loudness_i: int = -16
 
 
-PROFILES = {
-    "youtube": PlatformVideoProfile(1080, 1920),
-    "tiktok": PlatformVideoProfile(1080, 1920),
-    "instagram": PlatformVideoProfile(1080, 1920),
-    "facebook": PlatformVideoProfile(1080, 1920),
-    "linkedin": PlatformVideoProfile(1080, 1350),
-}
+PROFILES = {"youtube": PlatformVideoProfile(1080, 1920), "tiktok": PlatformVideoProfile(1080, 1920), "instagram": PlatformVideoProfile(1080, 1920), "facebook": PlatformVideoProfile(1080, 1920), "linkedin": PlatformVideoProfile(1080, 1350)}
 
 
 # Conservative NEXUS editorial targets, not claims about provider hard limits.
@@ -53,15 +47,7 @@ def _truncate_editorial_text(value: str, limit: int) -> tuple[str, bool]:
     return clipped.rstrip(" ,;:-") + "…", True
 
 
-def build_platform_metadata(
-    platform_id: str,
-    *,
-    title: str,
-    description: str = "",
-    hashtags: list[str] | None = None,
-    locale: str | None = None,
-    translator=None,
-) -> dict:
+def build_platform_metadata(platform_id: str, *, title: str, description: str = "", hashtags: list[str] | None = None, locale: str | None = None, translator=None) -> dict:
     """Build conservative platform copy; never invent claims or silently claim translation."""
     if platform_id not in PROFILES:
         raise ValueError("unsupported platform_id")
@@ -78,12 +64,7 @@ def build_platform_metadata(
         localization_status = "translation_unavailable_source_preserved"
     elif requested_locale and callable(translator):
         try:
-            translated = translator(
-                title=source_title,
-                description=source_description,
-                target_locale=requested_locale,
-                platform_id=platform_id,
-            )
+            translated = translator(title=source_title, description=source_description, target_locale=requested_locale, platform_id=platform_id)
             if not isinstance(translated, dict):
                 raise ValueError("translator_result_invalid")
             translated_title = str(translated.get("title") or "").strip()
@@ -120,12 +101,7 @@ def build_platform_metadata(
         "source_description": source_description,
         "requested_locale": requested_locale,
         "localization_status": localization_status,
-        "editorial": {
-            "title_truncated": title_truncated,
-            "body_truncated": body_truncated,
-            "hashtag_limit": EDITORIAL_LIMITS[platform_id]["hashtags"],
-            "uses_conservative_internal_limits": True,
-        },
+        "editorial": {"title_truncated": title_truncated, "body_truncated": body_truncated, "hashtag_limit": EDITORIAL_LIMITS[platform_id]["hashtags"], "uses_conservative_internal_limits": True},
         "requires_human_review": True,
     }
 
@@ -154,32 +130,7 @@ def _platform_render_command(binary, source, target, scale_crop, profile, encode
         video_options = ["-c:v", "h264_nvenc", "-preset", "p4", "-cq", "22", "-b:v", "0"]
     else:
         video_options = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "22"]
-    return [
-        binary,
-        "-hide_banner",
-        "-nostdin",
-        "-n",
-        "-i",
-        source,
-        "-map",
-        "0:v:0",
-        "-map",
-        "0:a?",
-        "-vf",
-        scale_crop,
-        *video_options,
-        "-pix_fmt",
-        "yuv420p",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "128k",
-        "-af",
-        f"loudnorm=I={profile.audio_loudness_i}:TP=-1.5:LRA=11",
-        "-movflags",
-        "+faststart",
-        target,
-    ]
+    return [binary, "-hide_banner", "-nostdin", "-n", "-i", source, "-map", "0:v:0", "-map", "0:a?", "-vf", scale_crop, *video_options, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-af", f"loudnorm=I={profile.audio_loudness_i}:TP=-1.5:LRA=11", "-movflags", "+faststart", target]
 
 
 def render_platform_variant(source_path: str, output_path: str, platform_id: str, *, ffmpeg_bin: str | None = None, timeout: int = 900) -> dict:
@@ -221,18 +172,7 @@ def render_platform_variant(source_path: str, output_path: str, platform_id: str
     if not os.path.isfile(target) or os.path.getsize(target) <= 1024:
         raise RuntimeError("variant_output_missing_or_empty")
     logging.getLogger("nexus.video").info("platform_variant_encoder=%s platform=%s", encoder, platform_id)
-    return {
-        "platform_id": platform_id,
-        "source_path": source,
-        "output_path": target,
-        "width": profile.width,
-        "height": profile.height,
-        "video_codec": encoder,
-        "audio_codec": "aac",
-        "requires_video_qa": True,
-        "requires_human_review": True,
-        "upload_status": "not_uploaded",
-    }
+    return {"platform_id": platform_id, "source_path": source, "output_path": target, "width": profile.width, "height": profile.height, "video_codec": encoder, "audio_codec": "aac", "requires_video_qa": True, "requires_human_review": True, "upload_status": "not_uploaded"}
 
 
 def render_platform_variants(source_path: str, output_dir: str, platform_ids: list[str], *, ffmpeg_bin: str | None = None, timeout: int = 900) -> dict:
@@ -249,26 +189,7 @@ def render_platform_variants(source_path: str, output_dir: str, platform_ids: li
             continue
         output_path = os.path.join(output_dir, f"{platform_id}.mp4")
         try:
-            results[platform_id] = {
-                "status": "ready",
-                **render_platform_variant(
-                    source_path,
-                    output_path,
-                    platform_id,
-                    ffmpeg_bin=ffmpeg_bin,
-                    timeout=timeout,
-                ),
-            }
+            results[platform_id] = {"status": "ready", **render_platform_variant(source_path, output_path, platform_id, ffmpeg_bin=ffmpeg_bin, timeout=timeout)}
         except Exception as exc:
-            results[platform_id] = {
-                "status": "failed",
-                "error": str(exc)[:200],
-            }
-    return {
-        "source_path": os.path.realpath(source_path),
-        "variants": results,
-        "ready_count": sum(item["status"] == "ready" for item in results.values()),
-        "failed_count": sum(item["status"] == "failed" for item in results.values()),
-        "upload_status": "not_uploaded",
-        "requires_human_review": True,
-    }
+            results[platform_id] = {"status": "failed", "error": str(exc)[:200]}
+    return {"source_path": os.path.realpath(source_path), "variants": results, "ready_count": sum(item["status"] == "ready" for item in results.values()), "failed_count": sum(item["status"] == "failed" for item in results.values()), "upload_status": "not_uploaded", "requires_human_review": True}

@@ -7,12 +7,7 @@ import requests
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
 
 
-ENV = {
-    "NEXUS_TIKTOK_CLIENT_KEY": "tiktok-client-key",
-    "NEXUS_TIKTOK_CLIENT_SECRET": "tiktok-client-secret",
-    "NEXUS_TIKTOK_OAUTH_REDIRECT_URI": "https://api.example.test/api/hosted/tiktok/callback",
-    "NEXUS_HOSTED_APP_URL": "https://app.example.test",
-}
+ENV = {"NEXUS_TIKTOK_CLIENT_KEY": "tiktok-client-key", "NEXUS_TIKTOK_CLIENT_SECRET": "tiktok-client-secret", "NEXUS_TIKTOK_OAUTH_REDIRECT_URI": "https://api.example.test/api/hosted/tiktok/callback", "NEXUS_HOSTED_APP_URL": "https://app.example.test"}
 
 
 class TikTokOAuthTests(unittest.TestCase):
@@ -37,14 +32,7 @@ class TikTokOAuthTests(unittest.TestCase):
 
     def test_code_exchange_uses_form_encoded_v2_endpoint_and_exact_redirect(self):
         http = Mock(return_value=Mock(status_code=200))
-        http.return_value.json.return_value = {
-            "access_token": "access",
-            "refresh_token": "refresh",
-            "open_id": "open-id",
-            "expires_in": 7200,
-            "refresh_expires_in": 15552000,
-            "scope": "user.info.basic",
-        }
+        http.return_value.json.return_value = {"access_token": "access", "refresh_token": "refresh", "open_id": "open-id", "expires_in": 7200, "refresh_expires_in": 15552000, "scope": "user.info.basic"}
         result = TikTokOAuthConfig.from_env(ENV).exchange_code("auth-code", http_post=http)
         self.assertEqual(result["open_id"], "open-id")
         self.assertEqual(http.call_args.args[0], "https://open.tiktokapis.com/v2/oauth/token/")
@@ -53,16 +41,7 @@ class TikTokOAuthTests(unittest.TestCase):
 
     def test_profile_identity_comes_from_tiktok_api_not_browser_input(self):
         http = Mock(return_value=Mock(status_code=200))
-        http.return_value.json.return_value = {
-            "data": {
-                "user": {
-                    "open_id": "open-id",
-                    "display_name": "Nexus Creator",
-                    "avatar_url": "https://example.test/avatar.png",
-                }
-            },
-            "error": {"code": "ok", "message": ""},
-        }
+        http.return_value.json.return_value = {"data": {"user": {"open_id": "open-id", "display_name": "Nexus Creator", "avatar_url": "https://example.test/avatar.png"}}, "error": {"code": "ok", "message": ""}}
         result = TikTokOAuthConfig.from_env(ENV).fetch_account("access-token", http_get=http)
         self.assertEqual(result["account_id"], "open-id")
         self.assertEqual(result["display_name"], "Nexus Creator")
@@ -86,17 +65,9 @@ class TikTokOAuthTests(unittest.TestCase):
     def test_video_upload_scope_is_opt_in_and_not_requested_by_default(self):
         default_url = TikTokOAuthConfig.from_env(ENV).authorization_url("state")
         self.assertEqual(parse_qs(urlparse(default_url).query)["scope"], ["user.info.basic"])
-        enabled = TikTokOAuthConfig.from_env(
-            {
-                **ENV,
-                "NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED": "true",
-            }
-        )
+        enabled = TikTokOAuthConfig.from_env({**ENV, "NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED": "true"})
         enabled_url = enabled.authorization_url("state")
-        self.assertEqual(
-            parse_qs(urlparse(enabled_url).query)["scope"],
-            ["user.info.basic,video.upload"],
-        )
+        self.assertEqual(parse_qs(urlparse(enabled_url).query)["scope"], ["user.info.basic,video.upload"])
 
 
 if __name__ == "__main__":

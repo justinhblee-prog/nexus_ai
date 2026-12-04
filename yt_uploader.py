@@ -18,33 +18,12 @@ def _token_path(channel_name):
 def get_channel_token_status(channel_name):
     token_file = _token_path(channel_name)
     if not os.path.exists(token_file):
-        return {
-            "exists": False,
-            "upload": False,
-            "analytics": False,
-            "expired": False,
-            "refreshable": False,
-            "error": None,
-        }
+        return {"exists": False, "upload": False, "analytics": False, "expired": False, "refreshable": False, "error": None}
     try:
         creds = Credentials.from_authorized_user_file(token_file)
-        return {
-            "exists": True,
-            "upload": creds.has_scopes(UPLOAD_SCOPES),
-            "analytics": creds.has_scopes(ANALYTICS_SCOPES),
-            "expired": bool(creds.expired),
-            "refreshable": bool(creds.refresh_token),
-            "error": None,
-        }
+        return {"exists": True, "upload": creds.has_scopes(UPLOAD_SCOPES), "analytics": creds.has_scopes(ANALYTICS_SCOPES), "expired": bool(creds.expired), "refreshable": bool(creds.refresh_token), "error": None}
     except Exception as exc:
-        return {
-            "exists": True,
-            "upload": False,
-            "analytics": False,
-            "expired": False,
-            "refreshable": False,
-            "error": type(exc).__name__,
-        }
+        return {"exists": True, "upload": False, "analytics": False, "expired": False, "refreshable": False, "error": type(exc).__name__}
 
 
 def get_auth_url(channel_name):
@@ -92,12 +71,7 @@ def upload_to_youtube(channel_name, video_path, title, description="AI 자동 �
                 token_file_handle.write(creds.to_json())
         youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
         body = {
-            "snippet": {
-                "title": title[:100],
-                "description": description,
-                "tags": ["Shorts", "AI"],
-                "categoryId": "22",
-            },
+            "snippet": {"title": title[:100], "description": description, "tags": ["Shorts", "AI"], "categoryId": "22"},
             "status": {
                 # Uploads remain private; a separate human action is required to publish.
                 "privacyStatus": "private",

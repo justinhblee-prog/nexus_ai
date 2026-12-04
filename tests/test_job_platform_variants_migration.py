@@ -36,10 +36,7 @@ class JobPlatformVariantMigrationTests(unittest.TestCase):
 
     def test_review_pending_variant_requires_private_asset_reference(self):
         sql = Path("supabase/migrations/20261130030000_nexus_job_platform_variant_inventory.sql").read_text(encoding="utf-8")
-        self.assertIn(
-            "(status = 'review_pending' AND asset_id IS NOT NULL AND storage_key IS NOT NULL)",
-            sql,
-        )
+        self.assertIn("(status = 'review_pending' AND asset_id IS NOT NULL AND storage_key IS NOT NULL)", sql)
         self.assertIn("exactly one active connected channel is required", sql)
 
 

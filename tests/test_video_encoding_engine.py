@@ -16,16 +16,10 @@ def runner_for(output, returncode=0):
 class VideoEncodingTests(unittest.TestCase):
     def test_auto_selects_nvenc_when_ffmpeg_exposes_encoder(self):
         output = " V..... h264_nvenc NVIDIA NVENC H.264 encoder\n V..... libx264 libx264 H.264 encoder"
-        self.assertEqual(
-            select_video_encoder("auto", ffmpeg_binary="ffmpeg", runner=runner_for(output)),
-            "h264_nvenc",
-        )
+        self.assertEqual(select_video_encoder("auto", ffmpeg_binary="ffmpeg", runner=runner_for(output)), "h264_nvenc")
 
     def test_auto_falls_back_to_cpu_when_nvenc_is_not_exposed(self):
-        self.assertEqual(
-            select_video_encoder("auto", ffmpeg_binary="ffmpeg", runner=runner_for(" V..... libx264 encoder")),
-            "libx264",
-        )
+        self.assertEqual(select_video_encoder("auto", ffmpeg_binary="ffmpeg", runner=runner_for(" V..... libx264 encoder")), "libx264")
 
     def test_explicit_nvenc_fails_closed_when_encoder_is_missing(self):
         with self.assertRaisesRegex(RuntimeError, "does not expose h264_nvenc"):
@@ -58,18 +52,12 @@ class VideoEncodingTests(unittest.TestCase):
             raise FileNotFoundError("ffmpeg missing")
 
         with patch("video_encoding.resolve_ffmpeg_binary", return_value="missing-ffmpeg"):
-            self.assertEqual(
-                select_video_encoder("auto", runner=missing),
-                "libx264",
-            )
+            self.assertEqual(select_video_encoder("auto", runner=missing), "libx264")
 
     def test_uses_moviepy_bundled_ffmpeg_when_system_ffmpeg_is_not_on_path(self):
         fake_ffmpeg = Mock(return_value="bundled-ffmpeg")
         fake_module = SimpleNamespace(get_ffmpeg_exe=fake_ffmpeg)
-        with (
-            patch("video_encoding.shutil.which", return_value=None),
-            patch.dict(sys.modules, {"imageio_ffmpeg": fake_module}),
-        ):
+        with patch("video_encoding.shutil.which", return_value=None), patch.dict(sys.modules, {"imageio_ffmpeg": fake_module}):
             result = select_video_encoder("auto", runner=runner_for(" V..... h264_nvenc NVIDIA NVENC encoder"))
         self.assertEqual(result, "h264_nvenc")
         fake_ffmpeg.assert_called_once_with()

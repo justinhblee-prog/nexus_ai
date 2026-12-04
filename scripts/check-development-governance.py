@@ -10,34 +10,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-REQUIRED_FILES = (
-    "docs/DEVELOPMENT_OPERATING_PROCESS.md",
-    "docs/DEVELOPMENT_WORK_LEDGER.md",
-    "docs/BUILD_STATUS.md",
-    "docs/PROJECT_HANDOVER_CURRENT.md",
-)
-REQUIRED_PROCESS_MARKERS = (
-    "inspect before answering or acting",
-    "source-of-truth hierarchy",
-    "dependency analysis and parallel execution",
-    "integration and final verification",
-    "safety and user authorization boundaries",
-    "session-start checklist",
-)
-REQUIRED_LEDGER_MARKERS = (
-    "acceptance criteria",
-    "dependencies",
-    "exact branch + commit sha",
-    "exact github actions run ids",
-    "blocker and next safe action",
-)
-DISABLED_DEFAULTS = (
-    "NEXUS_HOSTED_WORKER_ENABLED=false",
-    "NEXUS_HOSTED_UPLOAD_ENABLED=false",
-    "NEXUS_TREND_WORKER_ENABLED=false",
-    "NEXUS_TREND_ON_DEMAND_ENABLED=false",
-    "NEXUS_ACCOUNT_DELETION_WORKER_ENABLED=false",
-)
+REQUIRED_FILES = ("docs/DEVELOPMENT_OPERATING_PROCESS.md", "docs/DEVELOPMENT_WORK_LEDGER.md", "docs/BUILD_STATUS.md", "docs/PROJECT_HANDOVER_CURRENT.md")
+REQUIRED_PROCESS_MARKERS = ("inspect before answering or acting", "source-of-truth hierarchy", "dependency analysis and parallel execution", "integration and final verification", "safety and user authorization boundaries", "session-start checklist")
+REQUIRED_LEDGER_MARKERS = ("acceptance criteria", "dependencies", "exact branch + commit sha", "exact github actions run ids", "blocker and next safe action")
+DISABLED_DEFAULTS = ("NEXUS_HOSTED_WORKER_ENABLED=false", "NEXUS_HOSTED_UPLOAD_ENABLED=false", "NEXUS_TREND_WORKER_ENABLED=false", "NEXUS_TREND_ON_DEMAND_ENABLED=false", "NEXUS_ACCOUNT_DELETION_WORKER_ENABLED=false")
 
 
 def fail(message: str) -> None:
@@ -54,26 +30,14 @@ def verify_pull_request_checkout() -> None:
         if len(sha) != 40 or any(char not in "0123456789abcdef" for char in sha):
             fail(f"PR {label} SHA from the GitHub event is malformed")
 
-    checkout = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    checkout = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False)
     if checkout.returncode != 0:
         fail("could not inspect the checked-out pull request commit")
     if checkout.stdout.strip().lower() == expected_head:
         # actions/checkout can check out the PR head directly for same-repository PRs.
         return
 
-    commit_object = subprocess.run(
-        ["git", "cat-file", "-p", "HEAD"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    commit_object = subprocess.run(["git", "cat-file", "-p", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False)
     if commit_object.returncode != 0:
         fail("could not inspect the checked-out pull request merge commit")
     parent_shas = [line.split()[1].lower() for line in commit_object.stdout.splitlines() if line.startswith("parent ") and len(line.split()) == 2]
@@ -86,13 +50,7 @@ def verify_pull_request_checkout() -> None:
     # merge commit whose first parent has advanced from the event base, but
     # never accept a different PR head or an unrelated base history.
     if parent_shas[0] != expected_base:
-        ancestry = subprocess.run(
-            ["git", "merge-base", "--is-ancestor", expected_base, parent_shas[0]],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        ancestry = subprocess.run(["git", "merge-base", "--is-ancestor", expected_base, parent_shas[0]], cwd=ROOT, capture_output=True, text=True, check=False)
         if ancestry.returncode != 0:
             fail("CI checkout merge base is not the event base or its descendant")
 
@@ -142,13 +100,7 @@ def main() -> None:
 
     verify_pull_request_checkout()
 
-    tracked_env = subprocess.run(
-        ["git", "ls-files", "--error-unmatch", ".env"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    tracked_env = subprocess.run(["git", "ls-files", "--error-unmatch", ".env"], cwd=ROOT, capture_output=True, text=True, check=False)
     if tracked_env.returncode == 0:
         fail(".env is tracked by Git; remove secrets from version control")
 

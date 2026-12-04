@@ -3,12 +3,7 @@
 import re
 
 
-_HOOK_PATTERNS = (
-    ("question", re.compile(r"[?？]|왜\s|정말\s|어떻게\s")),
-    ("curiosity", re.compile(r"비밀|놀라운|의외|아무도\s모르|숨겨진|진짜\s이유")),
-    ("contrast", re.compile(r"하지만|반대로|반면|그런데|반전")),
-    ("urgency", re.compile(r"지금\s|오늘\s|주의|반드시")),
-)
+_HOOK_PATTERNS = (("question", re.compile(r"[?？]|왜\s|정말\s|어떻게\s")), ("curiosity", re.compile(r"비밀|놀라운|의외|아무도\s모르|숨겨진|진짜\s이유")), ("contrast", re.compile(r"하지만|반대로|반면|그런데|반전")), ("urgency", re.compile(r"지금\s|오늘\s|주의|반드시")))
 _CTA_PATTERN = re.compile(r"댓글|구독|저장|공유|확인해|살펴보|기억해|실천해|비교해")
 
 
@@ -92,14 +87,7 @@ def compare_script_similarity(records, threshold=0.72):
             union = left["grams"] | right["grams"]
             score = len(left["grams"] & right["grams"]) / len(union) if union else 0.0
             if score >= threshold:
-                comparisons.append(
-                    {
-                        "left_id": left["id"],
-                        "right_id": right["id"],
-                        "character_trigram_jaccard": round(score, 4),
-                        "review_required": True,
-                    }
-                )
+                comparisons.append({"left_id": left["id"], "right_id": right["id"], "character_trigram_jaccard": round(score, 4), "review_required": True})
     comparisons.sort(key=lambda item: (-item["character_trigram_jaccard"], item["left_id"], item["right_id"]))
     return {
         "method": "normalized_character_trigram_jaccard",

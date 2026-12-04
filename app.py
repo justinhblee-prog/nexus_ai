@@ -157,10 +157,7 @@ with st.sidebar:
     if st.button("⚡ 전 채널 1편씩 제작 큐 등록", type="primary", use_container_width=True):
         queued = 0
         for _, r in df.iterrows():
-            queued += enqueue_topic(
-                f"{r['name']} | 오늘의 글로벌 핵심 트렌드",
-                source="streamlit_create_all",
-            )
+            queued += enqueue_topic(f"{r['name']} | 오늘의 글로벌 핵심 트렌드", source="streamlit_create_all")
         st.success(f"{queued}건을 내구성 제작 큐에 등록했습니다.")
         st.rerun()
     st.markdown("")
@@ -172,25 +169,13 @@ with st.sidebar:
             conn.commit()
             st.success("저장 완료")
     with st.expander("➕ 채널 계정 일괄 추가"):
-        bulk = st.text_area(
-            "채널명 | 플랫폼 | 채널ID | AI말투",
-            height=95,
-            placeholder="Brain Glitch | YouTube | UC... | 심리 전문가 톤",
-        )
+        bulk = st.text_area("채널명 | 플랫폼 | 채널ID | AI말투", height=95, placeholder="Brain Glitch | YouTube | UC... | 심리 전문가 톤")
         if st.button("채널 등록 실행", use_container_width=True):
             for line in bulk.strip().split("\n"):
                 p = [x.strip() for x in line.split("|")]
                 if p and p:
                     try:
-                        conn.execute(
-                            "INSERT INTO channels (name, platform, yt_id, persona) VALUES (?, ?, ?, ?)",
-                            (
-                                p.pop(0),
-                                p.pop(0) if p else "YouTube",
-                                p.pop(0) if p else "",
-                                p.pop(0) if p else "전문가 톤",
-                            ),
-                        )
+                        conn.execute("INSERT INTO channels (name, platform, yt_id, persona) VALUES (?, ?, ?, ?)", (p.pop(0), p.pop(0) if p else "YouTube", p.pop(0) if p else "", p.pop(0) if p else "전문가 톤"))
                     except Exception:
                         pass
             conn.commit()
@@ -215,15 +200,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-t1, t2, t3, t4, t5 = st.tabs(
-    [
-        "📊 대시보드 & 채널 현황",
-        "🎬 스튜디오 & 자동 큐",
-        f"🛡️ 검수 & 유튜브 배포 ({pend})",
-        "🌐 브랜드 포트폴리오",
-        "📖 전체 메뉴 사용 설명서",
-    ]
-)
+t1, t2, t3, t4, t5 = st.tabs(["📊 대시보드 & 채널 현황", "🎬 스튜디오 & 자동 큐", f"🛡️ 검수 & 유튜브 배포 ({pend})", "🌐 브랜드 포트폴리오", "📖 전체 메뉴 사용 설명서"])
 
 with t1:
     c1, c2, c3, c4 = st.columns(4)
@@ -236,39 +213,14 @@ with t1:
         with st.container(border=True):
             st.markdown("**📈 최근 7일 채널별 조회수 성장 추이**")
             dates = [(datetime.now() - timedelta(days=i)).strftime("%m/%d") for i in range(6, -1, -1)]
-            cdf = pd.DataFrame(
-                {
-                    "날짜": dates * len(df),
-                    "채널": sum([[n] * 7 for n in df["name"]], []),
-                    "조회수": [int(v * (0.03 + (i % 3) * 0.01)) for v in df["views"] for i in range(7)],
-                }
-            )
-            fig = px.area(
-                cdf,
-                x="날짜",
-                y="조회수",
-                color="채널",
-                template="plotly_dark",
-                color_discrete_sequence=["#3B82F6", "#8B5CF6", "#10B981", "#F59E0B"],
-            )
-            fig.update_layout(
-                height=265,
-                margin=dict(l=0, r=0, t=10, b=0),
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-            )
+            cdf = pd.DataFrame({"날짜": dates * len(df), "채널": sum([[n] * 7 for n in df["name"]], []), "조회수": [int(v * (0.03 + (i % 3) * 0.01)) for v in df["views"] for i in range(7)]})
+            fig = px.area(cdf, x="날짜", y="조회수", color="채널", template="plotly_dark", color_discrete_sequence=["#3B82F6", "#8B5CF6", "#10B981", "#F59E0B"])
+            fig.update_layout(height=265, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(fig, use_container_width=True)
     with g2:
         with st.container(border=True):
             st.markdown("**🍩 채널별 트래픽 점유율**")
-            fig2 = px.pie(
-                df,
-                values="views",
-                names="name",
-                hole=0.65,
-                template="plotly_dark",
-                color_discrete_sequence=["#3B82F6", "#8B5CF6", "#10B981", "#F59E0B"],
-            )
+            fig2 = px.pie(df, values="views", names="name", hole=0.65, template="plotly_dark", color_discrete_sequence=["#3B82F6", "#8B5CF6", "#10B981", "#F59E0B"])
             fig2.update_layout(height=265, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(fig2, use_container_width=True)
     with st.container(border=True):
@@ -299,12 +251,7 @@ with t2:
             st.markdown("#### 📥 대량 자동 제작 큐 (`topics.txt` 실시간 연동)")
             st.caption("주제를 여러 줄 입력해 저장하면 백그라운드 워커가 15초마다 자동 감지해 순차 제작합니다.")
             cur_topics = open("topics.txt", "r", encoding="utf-8").read().strip() if os.path.exists("topics.txt") else ""
-            new_topics = st.text_area(
-                "주제 목록 (한 줄에 1개 / 특정 채널 지정 시 '채널명 | 주제')",
-                value=cur_topics,
-                height=175,
-                placeholder="2026년 연말정산 환급금 늘리는 핵심 팁\nFuture Leak | 지금 당장 써야 할 무료 AI 툴 3선",
-            )
+            new_topics = st.text_area("주제 목록 (한 줄에 1개 / 특정 채널 지정 시 '채널명 | 주제')", value=cur_topics, height=175, placeholder="2026년 연말정산 환급금 늘리는 핵심 팁\nFuture Leak | 지금 당장 써야 할 무료 AI 툴 3선")
             b1, b2, b3 = st.columns(3)
             with b1:
                 if st.button("📥 일괄 등록", type="primary", use_container_width=True):
@@ -331,11 +278,7 @@ with t3:
                 view_jobs = jobs[jobs["stage"] == "최종컨펌 대기"] if only_pend else jobs
                 if view_jobs.empty:
                     view_jobs = jobs
-                sid = st.radio(
-                    "검수할 영상 선택",
-                    view_jobs["id"].tolist(),
-                    format_func=lambda x: f"#{x} · {view_jobs.loc[view_jobs['id'] == x, 'channel_name'].item()} ({'대기' if '대기' in view_jobs.loc[view_jobs['id'] == x, 'stage'].item() else '완료'})",
-                )
+                sid = st.radio("검수할 영상 선택", view_jobs["id"].tolist(), format_func=lambda x: f"#{x} · {view_jobs.loc[view_jobs['id'] == x, 'channel_name'].item()} ({'대기' if '대기' in view_jobs.loc[view_jobs['id'] == x, 'stage'].item() else '완료'})")
         jb = jobs[jobs["id"] == sid].iloc[0]
         ch_n = jb["channel_name"]
         with w_mid:
@@ -346,20 +289,12 @@ with t3:
                 if st.button("💾 검수 내용 저장", use_container_width=True):
                     resubmitted = jb["stage"] == "반려(수정 필요)"
                     if resubmitted:
-                        conn.execute(
-                            "UPDATE pipeline_jobs SET title=?, script=?, stage='최종컨펌 대기' WHERE id=?",
-                            (et, edited_script, int(jb["id"])),
-                        )
+                        conn.execute("UPDATE pipeline_jobs SET title=?, script=?, stage='최종컨펌 대기' WHERE id=?", (et, edited_script, int(jb["id"])))
                     else:
                         conn.execute("UPDATE pipeline_jobs SET title=?, script=? WHERE id=?", (et, edited_script, int(jb["id"])))
                     conn.commit()
                     if resubmitted:
-                        record_event(
-                            "review.resubmitted",
-                            entity_type="pipeline_job",
-                            entity_id=int(jb["id"]),
-                            payload={"channel": ch_n, "source": "streamlit"},
-                        )
+                        record_event("review.resubmitted", entity_type="pipeline_job", entity_id=int(jb["id"]), payload={"channel": ch_n, "source": "streamlit"})
                     st.success("검수 내용이 저장되었습니다.")
                     st.rerun()
                 c1 = st.checkbox("AI 생성 콘텐츠 라벨 적용 및 1차 비공개(Private) 안전 업로드 동의", value=True)
@@ -370,11 +305,7 @@ with t3:
                     st.warning(f"⚠️ [{ch_n}] YouTube 업로드 인증이 필요합니다.")
                     if token_status.get("error"):
                         st.caption("기존 토큰을 읽지 못했습니다. 다시 인증해 주세요.")
-                    if st.button(
-                        "🔗 YouTube 업로드 + Analytics 읽기 권한 연결",
-                        key=f"oauth-link-{safe_channel}",
-                        use_container_width=True,
-                    ):
+                    if st.button("🔗 YouTube 업로드 + Analytics 읽기 권한 연결", key=f"oauth-link-{safe_channel}", use_container_width=True):
                         flow, url = yt_uploader.get_auth_url(ch_n)
                         if flow:
                             st.session_state["oauth_flow"] = flow
@@ -393,11 +324,7 @@ with t3:
                     st.caption(f"🟢 `{ch_n}` YouTube 업로드 토큰 연결됨")
                     if not token_status.get("analytics") or token_status.get("error") or (token_status.get("expired") and not token_status.get("refreshable")):
                         st.warning("YouTube Analytics 읽기 전용 권한이 없습니다. 실제 조회수/구독자/참여율을 보려면 다시 동의해 주세요.")
-                        if st.button(
-                            "🔐 Analytics 읽기 전용 권한 추가",
-                            key=f"analytics-oauth-link-{safe_channel}",
-                            use_container_width=True,
-                        ):
+                        if st.button("🔐 Analytics 읽기 전용 권한 추가", key=f"analytics-oauth-link-{safe_channel}", use_container_width=True):
                             flow, url = yt_uploader.get_auth_url(ch_n)
                             if flow:
                                 st.session_state["oauth_flow"] = flow
@@ -406,15 +333,7 @@ with t3:
                             else:
                                 st.error(url)
                         auth_code = st.text_input("Analytics 권한 리다이렉트 URL", key=f"analytics-oauth-code-{safe_channel}")
-                        if (
-                            st.button(
-                                "Analytics 권한 저장",
-                                key=f"analytics-oauth-save-{safe_channel}",
-                                use_container_width=True,
-                            )
-                            and auth_code
-                            and st.session_state.get("oauth_channel") == ch_n
-                        ):
+                        if st.button("Analytics 권한 저장", key=f"analytics-oauth-save-{safe_channel}", use_container_width=True) and auth_code and st.session_state.get("oauth_channel") == ch_n:
                             yt_uploader.save_auth_code(ch_n, st.session_state["oauth_flow"], auth_code)
                             st.session_state.pop("oauth_flow", None)
                             st.session_state.pop("oauth_channel", None)
@@ -424,12 +343,7 @@ with t3:
                         st.caption("🟢 YouTube Analytics 읽기 전용 권한 연결됨")
                     if jb["stage"] == "업로드 상태 확인 필요":
                         st.warning("YouTube 업로드는 생성됐지만 Private 상태를 확인하지 못했습니다. 중복 업로드를 막기 위해 재시도를 차단했습니다.")
-                    if st.button(
-                        "✅ 최종 컨펌 승인 및 유튜브 비공개 업로드",
-                        type="primary",
-                        use_container_width=True,
-                        disabled=jb["stage"] != "최종컨펌 대기",
-                    ):
+                    if st.button("✅ 최종 컨펌 승인 및 유튜브 비공개 업로드", type="primary", use_container_width=True, disabled=jb["stage"] != "최종컨펌 대기"):
                         if c1:
                             output_root = os.path.realpath("output")
                             video_path = os.path.realpath(jb["video_path"])
@@ -440,26 +354,13 @@ with t3:
                                 st.error("다른 요청에서 이미 검수 또는 업로드를 처리하고 있습니다.")
                                 st.rerun()
                             conn.commit()
-                            record_event(
-                                "review.approved",
-                                entity_type="pipeline_job",
-                                entity_id=int(jb["id"]),
-                                payload={"channel": ch_n, "approval_source": "streamlit"},
-                            )
+                            record_event("review.approved", entity_type="pipeline_job", entity_id=int(jb["id"]), payload={"channel": ch_n, "approval_source": "streamlit"})
                             with st.spinner("YouTube Studio로 영상 전송 중..."):
                                 ok, msg = yt_uploader.upload_to_youtube(ch_n, jb["video_path"], et, jb["script"])
                             privacy_unverified = msg.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:") or msg.startswith("UPLOAD_RESULT_UNCERTAIN:")
                             event_type = "upload.completed" if ok else ("upload.privacy_unverified" if privacy_unverified else "upload.failed")
-                            record_event(
-                                event_type,
-                                entity_type="pipeline_job",
-                                entity_id=int(jb["id"]),
-                                payload={"channel": ch_n, "privacy_status": "private" if ok else "unverified"},
-                            )
-                            conn.execute(
-                                "UPDATE pipeline_jobs SET title=?, stage=? WHERE id=?",
-                                (et, upload_result_stage(ok, privacy_unverified), int(jb["id"])),
-                            )
+                            record_event(event_type, entity_type="pipeline_job", entity_id=int(jb["id"]), payload={"channel": ch_n, "privacy_status": "private" if ok else "unverified"})
+                            conn.execute("UPDATE pipeline_jobs SET title=?, stage=? WHERE id=?", (et, upload_result_stage(ok, privacy_unverified), int(jb["id"])))
                             conn.commit()
                             if ok:
                                 st.success(msg)
@@ -470,20 +371,12 @@ with t3:
                                 st.error(f"업로드 실패: {msg}")
         reject_note = st.text_input("반려 사유 (선택)", max_chars=2000, key=f"reject-note-{int(jb['id'])}")
         if st.button("↩ 반려 및 수정 요청", use_container_width=True, disabled=jb["stage"] != "최종컨펌 대기"):
-            cur = conn.execute(
-                "UPDATE pipeline_jobs SET stage='반려(수정 필요)' WHERE id=? AND stage='최종컨펌 대기'",
-                (int(jb["id"]),),
-            )
+            cur = conn.execute("UPDATE pipeline_jobs SET stage='반려(수정 필요)' WHERE id=? AND stage='최종컨펌 대기'", (int(jb["id"]),))
             conn.commit()
             if cur.rowcount != 1:
                 st.error("다른 요청에서 이미 검수 또는 업로드를 처리하고 있습니다.")
                 st.rerun()
-            record_event(
-                "review.rejected",
-                entity_type="pipeline_job",
-                entity_id=int(jb["id"]),
-                payload={"channel": ch_n, "note": reject_note.strip(), "source": "streamlit"},
-            )
+            record_event("review.rejected", entity_type="pipeline_job", entity_id=int(jb["id"]), payload={"channel": ch_n, "note": reject_note.strip(), "source": "streamlit"})
             st.success("반려 및 수정 요청이 기록되었습니다.")
             st.rerun()
         with w_right:
@@ -496,12 +389,7 @@ with t3:
                 if st.button("🗑️ 현재 작업 삭제", use_container_width=True):
                     conn.execute("DELETE FROM pipeline_jobs WHERE id=?", (int(jb["id"]),))
                     conn.commit()
-                    record_event(
-                        "pipeline_job.deleted",
-                        entity_type="pipeline_job",
-                        entity_id=int(jb["id"]),
-                        payload={"channel": ch_n, "source": "streamlit"},
-                    )
+                    record_event("pipeline_job.deleted", entity_type="pipeline_job", entity_id=int(jb["id"]), payload={"channel": ch_n, "source": "streamlit"})
                     st.rerun()
 
 with t4:

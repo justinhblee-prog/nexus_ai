@@ -26,13 +26,7 @@ def _available_encoders(ffmpeg_binary=None, runner=subprocess.run):
     if not binary:
         return set()
     try:
-        result = runner(
-            [binary, "-hide_banner", "-encoders"],
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
+        result = runner([binary, "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=15, check=False)
     except (OSError, subprocess.SubprocessError):
         return set()
     if result.returncode != 0:
@@ -62,13 +56,7 @@ def select_video_encoder(mode=None, ffmpeg_binary=None, runner=subprocess.run):
 def write_video_with_fallback(video, output_path, fps=24, logger=None, mode=None):
     requested = (mode or os.getenv("NEXUS_VIDEO_ENCODER", "auto")).strip().lower()
     encoder = select_video_encoder(requested)
-    options = {
-        "fps": fps,
-        "codec": encoder,
-        "audio_codec": "aac",
-        "ffmpeg_params": ["-pix_fmt", "yuv420p"],
-        "logger": logger,
-    }
+    options = {"fps": fps, "codec": encoder, "audio_codec": "aac", "ffmpeg_params": ["-pix_fmt", "yuv420p"], "logger": logger}
     try:
         video.write_videofile(output_path, **options)
         return encoder

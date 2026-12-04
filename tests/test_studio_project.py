@@ -1,10 +1,6 @@
 import unittest
 
-from studio_project import (
-    ProjectValidationError,
-    apply_timeline_command,
-    validate_project_document,
-)
+from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 
 
 def sample_project():
@@ -15,28 +11,8 @@ def sample_project():
         "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
         "duration_ms": 12000,
         "tracks": [
-            {
-                "id": "video-1",
-                "kind": "video",
-                "order": 0,
-                "clips": [
-                    {
-                        "id": "clip-1",
-                        "asset_id": "workspace-asset-1",
-                        "source_in_ms": 1000,
-                        "source_out_ms": 6000,
-                        "timeline_start_ms": 0,
-                        "rate": 1.0,
-                    }
-                ],
-            },
-            {
-                "id": "caption-ko",
-                "kind": "caption",
-                "language": "ko",
-                "order": 1,
-                "cues": [{"id": "cue-1", "start_ms": 100, "end_ms": 900, "text": "안녕하세요"}],
-            },
+            {"id": "video-1", "kind": "video", "order": 0, "clips": [{"id": "clip-1", "asset_id": "workspace-asset-1", "source_in_ms": 1000, "source_out_ms": 6000, "timeline_start_ms": 0, "rate": 1.0}]},
+            {"id": "caption-ko", "kind": "caption", "language": "ko", "order": 1, "cues": [{"id": "cue-1", "start_ms": 100, "end_ms": 900, "text": "안녕하세요"}]},
         ],
         "language_variants": ["ko", "en", "ja"],
     }
@@ -69,29 +45,12 @@ class StudioProjectContractTests(unittest.TestCase):
 
     def test_move_command_does_not_mutate_input(self):
         original = sample_project()
-        updated = apply_timeline_command(
-            original,
-            {
-                "type": "move",
-                "track_id": "video-1",
-                "clip_id": "clip-1",
-                "timeline_start_ms": 500,
-            },
-        )
+        updated = apply_timeline_command(original, {"type": "move", "track_id": "video-1", "clip_id": "clip-1", "timeline_start_ms": 500})
         self.assertEqual(updated["tracks"][0]["clips"][0]["timeline_start_ms"], 500)
         self.assertEqual(original["tracks"][0]["clips"][0]["timeline_start_ms"], 0)
 
     def test_split_preserves_source_and_timeline_continuity(self):
-        updated = apply_timeline_command(
-            sample_project(),
-            {
-                "type": "split",
-                "track_id": "video-1",
-                "clip_id": "clip-1",
-                "source_at_ms": 3000,
-                "new_clip_id": "clip-2",
-            },
-        )
+        updated = apply_timeline_command(sample_project(), {"type": "split", "track_id": "video-1", "clip_id": "clip-1", "source_at_ms": 3000, "new_clip_id": "clip-2"})
         left, right = updated["tracks"][0]["clips"]
         self.assertEqual((left["source_in_ms"], left["source_out_ms"]), (1000, 3000))
         self.assertEqual((right["source_in_ms"], right["source_out_ms"]), (3000, 6000))
@@ -99,16 +58,7 @@ class StudioProjectContractTests(unittest.TestCase):
 
     def test_rejects_split_outside_clip(self):
         with self.assertRaisesRegex(ProjectValidationError, "split_point_outside_clip"):
-            apply_timeline_command(
-                sample_project(),
-                {
-                    "type": "split",
-                    "track_id": "video-1",
-                    "clip_id": "clip-1",
-                    "source_at_ms": 1000,
-                    "new_clip_id": "clip-2",
-                },
-            )
+            apply_timeline_command(sample_project(), {"type": "split", "track_id": "video-1", "clip_id": "clip-1", "source_at_ms": 1000, "new_clip_id": "clip-2"})
 
     def test_accepts_and_validates_explicit_render_language(self):
         project = sample_project()
@@ -120,15 +70,7 @@ class StudioProjectContractTests(unittest.TestCase):
 
     def test_rejects_unsupported_audio_track_language(self):
         project = sample_project()
-        project["tracks"].append(
-            {
-                "id": "audio-en",
-                "kind": "audio",
-                "language": "fr",
-                "order": 2,
-                "clips": [],
-            }
-        )
+        project["tracks"].append({"id": "audio-en", "kind": "audio", "language": "fr", "order": 2, "clips": []})
         with self.assertRaisesRegex(ProjectValidationError, "unsupported_audio_track_language"):
             validate_project_document(project)
 
@@ -152,17 +94,7 @@ class StudioProjectContractTests(unittest.TestCase):
 
     def test_rejects_too_many_media_clips(self):
         project = sample_project()
-        project["tracks"][0]["clips"] = [
-            {
-                "id": f"clip-{index}",
-                "asset_id": "workspace-asset-1",
-                "source_in_ms": 0,
-                "source_out_ms": 1000,
-                "timeline_start_ms": 0,
-                "rate": 1.0,
-            }
-            for index in range(129)
-        ]
+        project["tracks"][0]["clips"] = [{"id": f"clip-{index}", "asset_id": "workspace-asset-1", "source_in_ms": 0, "source_out_ms": 1000, "timeline_start_ms": 0, "rate": 1.0} for index in range(129)]
         with self.assertRaisesRegex(ProjectValidationError, "too_many_media_clips"):
             validate_project_document(project)
 
@@ -173,14 +105,7 @@ class StudioProjectContractTests(unittest.TestCase):
             validate_project_document(project)
 
     def test_delete_command(self):
-        updated = apply_timeline_command(
-            sample_project(),
-            {
-                "type": "delete",
-                "track_id": "video-1",
-                "clip_id": "clip-1",
-            },
-        )
+        updated = apply_timeline_command(sample_project(), {"type": "delete", "track_id": "video-1", "clip_id": "clip-1"})
         self.assertEqual(updated["tracks"][0]["clips"], [])
 
 

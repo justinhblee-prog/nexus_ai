@@ -61,21 +61,7 @@ def _is_sensitive_payload_key(key):
     normalized = "".join(char.lower() for char in str(key) if char.isalnum())
     if normalized in _SENSITIVE_PAYLOAD_KEYS:
         return True
-    return normalized.endswith(
-        (
-            "token",
-            "secret",
-            "secretkey",
-            "apikey",
-            "accesskey",
-            "accesskeyid",
-            "rolekey",
-            "cookie",
-            "password",
-            "credential",
-            "privatekey",
-        )
-    ) or normalized.startswith(("password", "credential", "privatekey", "secretkey", "secretvalue", "secretcredential", "secretaccesskey"))
+    return normalized.endswith(("token", "secret", "secretkey", "apikey", "accesskey", "accesskeyid", "rolekey", "cookie", "password", "credential", "privatekey")) or normalized.startswith(("password", "credential", "privatekey", "secretkey", "secretvalue", "secretcredential", "secretaccesskey"))
 
 
 def _redact_string_value(value):
@@ -83,16 +69,8 @@ def _redact_string_value(value):
     import re
 
     # Redact complete auth credentials before generic key/value matching.
-    value = re.sub(
-        r"(?i)(\b(?:Bearer|Basic)\s+)\S+",
-        r"\1[REDACTED]",
-        value,
-    )
-    value = re.sub(
-        r"""(?i)(\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|password|code[_-]?verifier|authorization)\b\s*[:=]\s*)(["']?)([^\s,;&"'<>]+)""",
-        lambda match: match.group(1) + match.group(2) + "[REDACTED]",
-        value,
-    )
+    value = re.sub(r"(?i)(\b(?:Bearer|Basic)\s+)\S+", r"\1[REDACTED]", value)
+    value = re.sub(r"""(?i)(\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|password|code[_-]?verifier|authorization)\b\s*[:=]\s*)(["']?)([^\s,;&"'<>]+)""", lambda match: match.group(1) + match.group(2) + "[REDACTED]", value)
     return value
 
 
@@ -113,15 +91,7 @@ def _redact_payload(value):
     return value
 
 
-def record_event(
-    event_type,
-    entity_type="system",
-    entity_id=None,
-    payload=None,
-    correlation_id=None,
-    db_path="data/studio_data.db",
-    occurred_at=None,
-):
+def record_event(event_type, entity_type="system", entity_id=None, payload=None, correlation_id=None, db_path="data/studio_data.db", occurred_at=None):
     """Persist one event. Callers must never pass passwords, tokens, or API keys."""
     if not isinstance(event_type, str) or not event_type.strip():
         raise ValueError("event_type is required")
@@ -133,15 +103,7 @@ def record_event(
             """INSERT INTO audit_events
                (event_id, event_type, entity_type, entity_id, occurred_at, correlation_id, payload_json)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (
-                str(uuid.uuid4()),
-                event_type.strip(),
-                entity_type or "system",
-                None if entity_id is None else str(entity_id),
-                occurred_at or datetime.now().isoformat(timespec="seconds"),
-                correlation_id,
-                encoded,
-            ),
+            (str(uuid.uuid4()), event_type.strip(), entity_type or "system", None if entity_id is None else str(entity_id), occurred_at or datetime.now().isoformat(timespec="seconds"), correlation_id, encoded),
         )
         conn.commit()
         return cursor.lastrowid
@@ -154,10 +116,7 @@ def list_events(db_path="data/studio_data.db", limit=50, event_type=None):
     conn = _connect(db_path)
     try:
         if event_type:
-            rows = conn.execute(
-                "SELECT * FROM audit_events WHERE event_type=? ORDER BY id DESC LIMIT ?",
-                (event_type, limit),
-            ).fetchall()
+            rows = conn.execute("SELECT * FROM audit_events WHERE event_type=? ORDER BY id DESC LIMIT ?", (event_type, limit)).fetchall()
         else:
             rows = conn.execute("SELECT * FROM audit_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         result = []

@@ -22,15 +22,7 @@ class ApiRuntimeIntegrationTests(unittest.TestCase):
                 port = listener.getsockname()[1]
 
             env = os.environ.copy()
-            env.update(
-                {
-                    "NEXUS_API_PASSWORD": "integration-test-password",
-                    "NEXUS_SESSION_SECRET": "test-session-secret-" + ("x" * 48),
-                    "NEXUS_AUTH_ENABLED": "true",
-                    "NEXUS_COOKIE_SECURE": "false",
-                    "PYTHONPATH": str(repo_root) + os.pathsep + env.get("PYTHONPATH", ""),
-                }
-            )
+            env.update({"NEXUS_API_PASSWORD": "integration-test-password", "NEXUS_SESSION_SECRET": "test-session-secret-" + ("x" * 48), "NEXUS_AUTH_ENABLED": "true", "NEXUS_COOKIE_SECURE": "false", "PYTHONPATH": str(repo_root) + os.pathsep + env.get("PYTHONPATH", "")})
             server_code = (
                 "import api_server; "
                 "api_server.watch_legacy_topics_loop = lambda: None; api_server.watch_topics_loop = lambda *args, **kwargs: None; "
@@ -38,14 +30,7 @@ class ApiRuntimeIntegrationTests(unittest.TestCase):
                 "import uvicorn; "
                 f"uvicorn.run(api_server.app, host='127.0.0.1', port={port}, log_level='error')"
             )
-            process = subprocess.Popen(
-                [sys.executable, "-c", server_code],
-                cwd=workspace,
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-            )
+            process = subprocess.Popen([sys.executable, "-c", server_code], cwd=workspace, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             base_url = f"http://127.0.0.1:{port}"
             session = requests.Session()
             try:
@@ -68,19 +53,11 @@ class ApiRuntimeIntegrationTests(unittest.TestCase):
                 self.assertEqual(session.get(base_url + "/api/overview", timeout=3).status_code, 401)
                 self.assertEqual(session.get(base_url + "/output/session-guard-check.mp4", timeout=3).status_code, 401)
 
-                wrong = session.post(
-                    base_url + "/api/session/login",
-                    json={"password": "incorrect-password"},
-                    timeout=3,
-                )
+                wrong = session.post(base_url + "/api/session/login", json={"password": "incorrect-password"}, timeout=3)
                 self.assertEqual(wrong.status_code, 401)
                 self.assertFalse(session.cookies.get("nexus_session"))
 
-                login = session.post(
-                    base_url + "/api/session/login",
-                    json={"password": "integration-test-password"},
-                    timeout=3,
-                )
+                login = session.post(base_url + "/api/session/login", json={"password": "integration-test-password"}, timeout=3)
                 self.assertEqual(login.status_code, 200)
                 cookie_header = login.headers.get("Set-Cookie", "")
                 self.assertIn("HttpOnly", cookie_header)

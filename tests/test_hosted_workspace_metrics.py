@@ -70,10 +70,7 @@ class HostedWorkspaceMetricsContractTests(unittest.TestCase):
         self.assertIn("ENABLE ROW LEVEL SECURITY", spec)
         self.assertIn("private.has_workspace_role", spec)
         self.assertIn("UNIQUE (workspace_id, user_id, normalized_topic)", spec)
-        self.assertNotIn(
-            "shorts_jobs",
-            spec.split("## SQL", 1)[1].split("## Lifecycle", 1)[0].split("CREATE TABLE", 1)[1].split(");", 1)[0],
-        )
+        self.assertNotIn("shorts_jobs", spec.split("## SQL", 1)[1].split("## Lifecycle", 1)[0].split("CREATE TABLE", 1)[1].split(");", 1)[0])
 
 
 if __name__ == "__main__":

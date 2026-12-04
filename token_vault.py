@@ -89,12 +89,7 @@ def encrypt_refresh_token(token: str, env: Mapping[str, str] | None = None, prov
     return {"ciphertext_hex": (nonce + ciphertext).hex(), "key_version": version}
 
 
-def decrypt_refresh_token(
-    ciphertext_hex: str,
-    key_version: str,
-    env: Mapping[str, str] | None = None,
-    provider: str = "youtube",
-) -> str:
+def decrypt_refresh_token(ciphertext_hex: str, key_version: str, env: Mapping[str, str] | None = None, provider: str = "youtube") -> str:
     values = os.environ if env is None else env
     _, keys = _keyring(values)
     key = keys.get(key_version)

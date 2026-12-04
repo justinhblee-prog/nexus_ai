@@ -38,10 +38,7 @@ def create_procedural_background(image_prompt: str) -> Image.Image:
         cx, cy = rng.randint(-160, 1360), rng.randint(120, 2050)
         radius = rng.randint(180, 620)
         color = glow if index % 2 == 0 else accent
-        light_draw.ellipse(
-            (cx - radius, cy - radius, cx + radius, cy + radius),
-            fill=(*color, rng.randint(24, 58)),
-        )
+        light_draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=(*color, rng.randint(24, 58)))
     light = light.filter(ImageFilter.GaussianBlur(radius=105))
     base = Image.alpha_composite(base.convert("RGBA"), light)
     draw = ImageDraw.Draw(base, "RGBA")
@@ -52,9 +49,5 @@ def create_procedural_background(image_prompt: str) -> Image.Image:
     for _ in range(4):
         cx, cy = rng.randint(80, 1120), rng.randint(180, 1950)
         radius = rng.randint(90, 420)
-        draw.ellipse(
-            (cx - radius, cy - radius, cx + radius, cy + radius),
-            outline=(*glow, 75),
-            width=rng.randint(3, 9),
-        )
+        draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), outline=(*glow, 75), width=rng.randint(3, 9))
     return base.convert("RGB")

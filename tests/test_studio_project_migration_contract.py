@@ -15,16 +15,7 @@ class StudioProjectMigrationContractTests(unittest.TestCase):
         self.assertNotIn("GRANT SELECT, INSERT, UPDATE, DELETE ON public.shorts_job_studio_project_revisions", self.sql)
 
     def test_save_rpc_enforces_revision_identity_and_job_edit_lock(self):
-        for marker in (
-            "p_expected_revision",
-            "Studio project revision conflict",
-            "Studio project identity cannot change",
-            "IF v_stage <> 'queued' THEN",
-            "shorts_job_studio_project_revisions",
-            "Studio project exceeds timeline complexity limits",
-            "v_width > 7680",
-            "v_duration > 600000",
-        ):
+        for marker in ("p_expected_revision", "Studio project revision conflict", "Studio project identity cannot change", "IF v_stage <> 'queued' THEN", "shorts_job_studio_project_revisions", "Studio project exceeds timeline complexity limits", "v_width > 7680", "v_duration > 600000"):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.sql)
 

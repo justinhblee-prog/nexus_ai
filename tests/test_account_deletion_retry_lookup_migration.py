@@ -24,10 +24,7 @@ class AccountDeletionRetryLookupMigrationTests(unittest.TestCase):
         self.assertIn("security definer", self.sql)
         self.assertIn("set search_path = ''", self.sql)
         self.assertIn("auth.jwt() ->> 'role'", self.sql)
-        self.assertIn(
-            "revoke all on function public.get_account_deletion_request(uuid) from public, anon, authenticated",
-            self.sql,
-        )
+        self.assertIn("revoke all on function public.get_account_deletion_request(uuid) from public, anon, authenticated", self.sql)
         self.assertIn("grant execute on function public.get_account_deletion_request(uuid) to service_role", self.sql)
 
 

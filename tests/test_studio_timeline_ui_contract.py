@@ -8,18 +8,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         cls.ui = pathlib.Path("workspace.html").read_text(encoding="utf-8")
 
     def test_versioned_project_and_multi_track_controls_are_present(self):
-        for marker in (
-            'id="studio-timeline-visual"',
-            'id="studio-caption-track"',
-            'id="studio-caption-track-add"',
-            'id="studio-media-file"',
-            'id="studio-media-upload"',
-            'id="studio-media-preview"',
-            'id="studio-cue-rows"',
-            'id="studio-project-save"',
-            "data-timeline-clip",
-            "data-clip-split",
-        ):
+        for marker in ('id="studio-timeline-visual"', 'id="studio-caption-track"', 'id="studio-caption-track-add"', 'id="studio-media-file"', 'id="studio-media-upload"', 'id="studio-media-preview"', 'id="studio-cue-rows"', 'id="studio-project-save"', "data-timeline-clip", "data-clip-split"):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.ui)
 
@@ -68,10 +57,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("저장 실패: '+error.message;return false", self.ui)
 
     def test_timeline_rerenders_after_clip_and_caption_saves(self):
-        self.assertIn(
-            "activeStudioProject=result.project;renderStudioTimelineVisual();renderStudioMediaTracks();renderStudioCues()",
-            self.ui,
-        )
+        self.assertIn("activeStudioProject=result.project;renderStudioTimelineVisual();renderStudioMediaTracks();renderStudioCues()", self.ui)
         self.assertIn("labels=Array.from({length:5},(_,i)=>Math.round(duration*i/4))", self.ui)
 
     def test_local_qwen_tts_is_optional_and_reuses_existing_private_asset_timeline_flow(self):

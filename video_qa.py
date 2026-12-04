@@ -30,20 +30,7 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
         return result
     filters = "blackdetect=d=2:pix_th=0.10,freezedetect=n=-50dB:d=5,fps=1,scdet=threshold=10,signalstats,metadata=print"
     audio_filters = "silencedetect=noise=-50dB:d=2,volumedetect"
-    command = [
-        binary,
-        "-hide_banner",
-        "-nostats",
-        "-i",
-        path,
-        "-vf",
-        filters,
-        "-af",
-        audio_filters,
-        "-f",
-        "null",
-        "-",
-    ]
+    command = [binary, "-hide_banner", "-nostats", "-i", path, "-vf", filters, "-af", audio_filters, "-f", "null", "-"]
     try:
         probe = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -124,13 +111,7 @@ def analyze_media_signals(path, duration, ffmpeg_bin=None, timeout=30):
 
 
 def _validate_video_snapshot(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_timeout=30):
-    result = {
-        "ok": False,
-        "path": path,
-        "checks": {},
-        "errors": [],
-        "metadata": {},
-    }
+    result = {"ok": False, "path": path, "checks": {}, "errors": [], "metadata": {}}
     if not isinstance(path, str) or not path.strip() or not os.path.isfile(path):
         result["errors"].append("video_file_missing")
         return result
@@ -143,16 +124,7 @@ def _validate_video_snapshot(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None
         return result
 
     binary = ffprobe_bin or shutil.which("ffprobe") or "ffprobe"
-    command = [
-        binary,
-        "-v",
-        "error",
-        "-show_entries",
-        "format=duration:stream=codec_type,codec_name,width,height,pix_fmt,sample_rate,channels",
-        "-of",
-        "json",
-        path,
-    ]
+    command = [binary, "-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,pix_fmt,sample_rate,channels", "-of", "json", path]
     try:
         probe = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     except FileNotFoundError:
@@ -200,26 +172,13 @@ def _validate_video_snapshot(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None
     }
     result["checks"].update(checks)
     result["metadata"].update(
-        {
-            "duration_seconds": duration,
-            "width": video.get("width"),
-            "height": video.get("height"),
-            "video_codec": video.get("codec_name"),
-            "audio_codec": audio.get("codec_name"),
-            "pixel_format": pixel_format,
-            "audio_sample_rate": audio_sample_rate,
-            "audio_channels": audio_channels,
-        }
+        {"duration_seconds": duration, "width": video.get("width"), "height": video.get("height"), "video_codec": video.get("codec_name"), "audio_codec": audio.get("codec_name"), "pixel_format": pixel_format, "audio_sample_rate": audio_sample_rate, "audio_channels": audio_channels}
     )
     result["errors"].extend(name for name, passed in checks.items() if not passed)
     # Heuristic picture/audio signals are advisory: black intros, intentional
     # pauses, and still-frame explainers can be valid editorial choices.
     if result["errors"]:
-        signals = {
-            "available": False,
-            "warnings": ["media_signal_analysis_skipped_structural_qa_failed"],
-            "metrics": {},
-        }
+        signals = {"available": False, "warnings": ["media_signal_analysis_skipped_structural_qa_failed"], "metrics": {}}
     else:
         signals = analyze_media_signals(path, duration, ffmpeg_bin=ffmpeg_bin, timeout=signal_timeout)
     result["signal_analysis"] = signals
@@ -232,33 +191,15 @@ def _validate_video_snapshot(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None
 def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_timeout=30):
     """Validate an immutable private snapshot and bind QA to the exact inspected bytes."""
     if not isinstance(path, str) or not path.strip() or not os.path.isfile(path):
-        return _validate_video_snapshot(
-            path,
-            ffprobe_bin=ffprobe_bin,
-            timeout=timeout,
-            ffmpeg_bin=ffmpeg_bin,
-            signal_timeout=signal_timeout,
-        )
+        return _validate_video_snapshot(path, ffprobe_bin=ffprobe_bin, timeout=timeout, ffmpeg_bin=ffmpeg_bin, signal_timeout=signal_timeout)
 
     original_path = path
     try:
         before = os.stat(original_path)
     except OSError:
-        return {
-            "ok": False,
-            "path": original_path,
-            "checks": {},
-            "errors": ["video_file_unreadable_before_qa"],
-            "metadata": {},
-        }
+        return {"ok": False, "path": original_path, "checks": {}, "errors": ["video_file_unreadable_before_qa"], "metadata": {}}
     if before.st_size <= 1024:
-        return _validate_video_snapshot(
-            original_path,
-            ffprobe_bin=ffprobe_bin,
-            timeout=timeout,
-            ffmpeg_bin=ffmpeg_bin,
-            signal_timeout=signal_timeout,
-        )
+        return _validate_video_snapshot(original_path, ffprobe_bin=ffprobe_bin, timeout=timeout, ffmpeg_bin=ffmpeg_bin, signal_timeout=signal_timeout)
 
     descriptor = None
     snapshot_path = None
@@ -273,21 +214,9 @@ def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_t
 
         after_copy = os.stat(original_path)
         if before.st_size != after_copy.st_size or before.st_mtime_ns != after_copy.st_mtime_ns or before.st_ino != after_copy.st_ino:
-            return {
-                "ok": False,
-                "path": original_path,
-                "checks": {},
-                "errors": ["video_file_changed_during_qa"],
-                "metadata": {},
-            }
+            return {"ok": False, "path": original_path, "checks": {}, "errors": ["video_file_changed_during_qa"], "metadata": {}}
 
-        result = _validate_video_snapshot(
-            snapshot_path,
-            ffprobe_bin=ffprobe_bin,
-            timeout=timeout,
-            ffmpeg_bin=ffmpeg_bin,
-            signal_timeout=signal_timeout,
-        )
+        result = _validate_video_snapshot(snapshot_path, ffprobe_bin=ffprobe_bin, timeout=timeout, ffmpeg_bin=ffmpeg_bin, signal_timeout=signal_timeout)
         after_qa = os.stat(original_path)
         if before.st_size != after_qa.st_size or before.st_mtime_ns != after_qa.st_mtime_ns or before.st_ino != after_qa.st_ino:
             result["errors"].append("video_file_changed_during_qa")
@@ -300,13 +229,7 @@ def validate_video(path, ffprobe_bin=None, timeout=30, ffmpeg_bin=None, signal_t
         result["ok"] = not result["errors"]
         return result
     except OSError:
-        return {
-            "ok": False,
-            "path": original_path,
-            "checks": {},
-            "errors": ["video_file_unreadable_after_qa"],
-            "metadata": {},
-        }
+        return {"ok": False, "path": original_path, "checks": {}, "errors": ["video_file_unreadable_after_qa"], "metadata": {}}
     finally:
         if descriptor is not None:
             try:

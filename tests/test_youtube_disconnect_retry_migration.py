@@ -13,10 +13,7 @@ class YouTubeDisconnectRetryMigrationTests(unittest.TestCase):
 
     def test_checkpoint_is_private_and_bound_to_connection(self):
         self.assertIn("create table if not exists private.youtube_oauth_disconnect_states", self.sql)
-        self.assertIn(
-            "connection_id uuid primary key references public.youtube_connections(connection_id) on delete cascade",
-            self.sql,
-        )
+        self.assertIn("connection_id uuid primary key references public.youtube_connections(connection_id) on delete cascade", self.sql)
         self.assertIn("alter table private.youtube_oauth_disconnect_states enable row level security", self.sql)
         self.assertIn("revoke all on table private.youtube_oauth_disconnect_states from public, anon, authenticated", self.sql)
 

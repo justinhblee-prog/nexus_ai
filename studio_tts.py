@@ -13,11 +13,7 @@ from typing import Any
 DEFAULT_MODEL_ID = "Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice"
 SUPPORTED_LANGUAGES = {"ko": "Korean", "en": "English", "ja": "Japanese"}
 DEFAULT_SPEAKERS = {"ko": "Sohee", "en": "Ryan", "ja": "Ono_Anna"}
-SUPPORTED_SPEAKERS = {
-    "ko": frozenset({"Sohee"}),
-    "en": frozenset({"Ryan", "Aiden"}),
-    "ja": frozenset({"Ono_Anna"}),
-}
+SUPPORTED_SPEAKERS = {"ko": frozenset({"Sohee"}), "en": frozenset({"Ryan", "Aiden"}), "ja": frozenset({"Ono_Anna"})}
 MAX_TEXT_CHARS = 450
 MAX_AUDIO_SECONDS = 60
 
@@ -72,11 +68,7 @@ def _load_qwen_model(model_id: str, requested_device: str):
         raise StudioTTSError("Qwen3-TTS is not installed in the optional local TTS environment.") from exc
     device, dtype = _resolve_device(torch, requested_device)
     try:
-        return Qwen3TTSModel.from_pretrained(
-            model_id,
-            device_map=device,
-            dtype=dtype,
-        )
+        return Qwen3TTSModel.from_pretrained(model_id, device_map=device, dtype=dtype)
     except Exception as exc:
         raise StudioTTSError(f"qwen_tts_model_load_failed:{type(exc).__name__}") from exc
 
@@ -126,15 +118,7 @@ def _wav_bytes(samples: Any, sample_rate: int) -> bytes:
     return output.getvalue()
 
 
-def synthesize_qwen3_tts(
-    text: str,
-    *,
-    language: str,
-    speaker: str | None = None,
-    device: str | None = None,
-    model_id: str | None = None,
-    model: Any = None,
-) -> dict[str, Any]:
+def synthesize_qwen3_tts(text: str, *, language: str, speaker: str | None = None, device: str | None = None, model_id: str | None = None, model: Any = None) -> dict[str, Any]:
     """Generate one bounded mono WAV segment using a built-in, non-cloned voice."""
     if language not in SUPPORTED_LANGUAGES:
         raise StudioTTSError("unsupported_tts_language")
@@ -147,11 +131,7 @@ def synthesize_qwen3_tts(
     selected_device = device or os.getenv("NEXUS_QWEN_TTS_DEVICE", "auto")
     engine = model if model is not None else _load_qwen_model(selected_model_id, selected_device)
     try:
-        wavs, sample_rate = engine.generate_custom_voice(
-            text=text,
-            language=SUPPORTED_LANGUAGES[language],
-            speaker=selected_speaker,
-        )
+        wavs, sample_rate = engine.generate_custom_voice(text=text, language=SUPPORTED_LANGUAGES[language], speaker=selected_speaker)
         if not isinstance(wavs, (list, tuple)) or not wavs:
             raise StudioTTSError("qwen_tts_returned_no_audio")
         audio = _wav_bytes(wavs[0], int(sample_rate))
@@ -159,14 +139,7 @@ def synthesize_qwen3_tts(
         raise
     except Exception as exc:
         raise StudioTTSError(f"qwen_tts_generation_failed:{type(exc).__name__}") from exc
-    return {
-        "audio": audio,
-        "content_type": "audio/wav",
-        "sample_rate": int(sample_rate),
-        "language": language,
-        "speaker": selected_speaker,
-        "model": selected_model_id,
-    }
+    return {"audio": audio, "content_type": "audio/wav", "sample_rate": int(sample_rate), "language": language, "speaker": selected_speaker, "model": selected_model_id}
 
 
 def qwen_model_loaded() -> bool:

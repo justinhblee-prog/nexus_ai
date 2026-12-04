@@ -89,22 +89,10 @@ def _validate_verified_media_url(video_url: str, verified_url_prefix: str) -> st
 
 
 TIKTOK_STATUS_FETCH_URL = "https://open.tiktokapis.com/v2/post/publish/status/fetch/"
-TIKTOK_INBOX_STATUSES = {
-    "PROCESSING_UPLOAD",
-    "PROCESSING_DOWNLOAD",
-    "SEND_TO_USER_INBOX",
-    "PUBLISH_COMPLETE",
-    "FAILED",
-}
+TIKTOK_INBOX_STATUSES = {"PROCESSING_UPLOAD", "PROCESSING_DOWNLOAD", "SEND_TO_USER_INBOX", "PUBLISH_COMPLETE", "FAILED"}
 
 
-def fetch_inbox_upload_status(
-    access_token: str,
-    publish_id: str,
-    *,
-    granted_scopes,
-    http_post=requests.post,
-) -> dict:
+def fetch_inbox_upload_status(access_token: str, publish_id: str, *, granted_scopes, http_post=requests.post) -> dict:
     """Fetch TikTok creator-inbox upload status without implying public publication."""
     if not isinstance(access_token, str) or not access_token.strip():
         raise TikTokPublishError("TikTok access token is required")
@@ -113,16 +101,7 @@ def fetch_inbox_upload_status(
     if not _has_video_upload_scope(granted_scopes):
         raise TikTokPublishError("TikTok video.upload scope is not granted")
     try:
-        response = http_post(
-            TIKTOK_STATUS_FETCH_URL,
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "Content-Type": "application/json; charset=UTF-8",
-            },
-            json={"publish_id": publish_id.strip()},
-            timeout=15,
-            allow_redirects=False,
-        )
+        response = http_post(TIKTOK_STATUS_FETCH_URL, headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json; charset=UTF-8"}, json={"publish_id": publish_id.strip()}, timeout=15, allow_redirects=False)
     except requests.RequestException as exc:
         raise TikTokPublishError("TikTok status fetch is temporarily unavailable") from exc
     data = _payload(response, "inbox status fetch").get("data") or {}
@@ -135,24 +114,10 @@ def fetch_inbox_upload_status(
     if not isinstance(post_ids, list):
         raise TikTokPublishError("TikTok returned invalid public post identity metadata")
     public_post_ids = [value.strip() for value in post_ids if isinstance(value, str) and value.strip()]
-    return {
-        "publish_id": publish_id.strip(),
-        "status": status,
-        "fail_reason": str(data.get("fail_reason") or "")[:120] or None,
-        "publicly_available_post_ids": public_post_ids,
-        "creator_action_required": status == "SEND_TO_USER_INBOX",
-        "publicly_published": bool(public_post_ids),
-    }
+    return {"publish_id": publish_id.strip(), "status": status, "fail_reason": str(data.get("fail_reason") or "")[:120] or None, "publicly_available_post_ids": public_post_ids, "creator_action_required": status == "SEND_TO_USER_INBOX", "publicly_published": bool(public_post_ids)}
 
 
-def upload_video_to_inbox_from_url(
-    access_token: str,
-    video_url: str,
-    *,
-    verified_url_prefix: str,
-    granted_scopes,
-    http_post=requests.post,
-) -> dict:
+def upload_video_to_inbox_from_url(access_token: str, video_url: str, *, verified_url_prefix: str, granted_scopes, http_post=requests.post) -> dict:
     """Initiate TikTok inbox delivery from hosted media under a verified URL prefix.
 
     This is only the PULL_FROM_URL initialization step. Callers must persist the
@@ -165,16 +130,7 @@ def upload_video_to_inbox_from_url(
         raise TikTokPublishError("TikTok video.upload scope is not granted")
     trusted_url = _validate_verified_media_url(video_url, verified_url_prefix)
     try:
-        response = http_post(
-            TIKTOK_INBOX_INIT_URL,
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "Content-Type": "application/json; charset=UTF-8",
-            },
-            json={"source_info": {"source": "PULL_FROM_URL", "video_url": trusted_url}},
-            timeout=15,
-            allow_redirects=False,
-        )
+        response = http_post(TIKTOK_INBOX_INIT_URL, headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json; charset=UTF-8"}, json={"source_info": {"source": "PULL_FROM_URL", "video_url": trusted_url}}, timeout=15, allow_redirects=False)
     except requests.RequestException as exc:
         raise TikTokPublishError("TikTok hosted-media initialization outcome is uncertain; reconcile before retrying") from exc
     data = _payload(response, "hosted-media inbox initialization").get("data") or {}
@@ -183,24 +139,10 @@ def upload_video_to_inbox_from_url(
     publish_id = str(data.get("publish_id") or "").strip()
     if not publish_id:
         raise TikTokPublishError("TikTok hosted-media initialization omitted publish_id")
-    return {
-        "publish_id": publish_id,
-        "status": "upload_initiated",
-        "source": "PULL_FROM_URL",
-        "requires_creator_action": True,
-        "publicly_published": False,
-    }
+    return {"publish_id": publish_id, "status": "upload_initiated", "source": "PULL_FROM_URL", "requires_creator_action": True, "publicly_published": False}
 
 
-def upload_video_to_inbox(
-    access_token: str,
-    video_path: str,
-    *,
-    granted_scopes,
-    http_post=requests.post,
-    http_put=requests.put,
-    chunk_size: int = MAX_CHUNK_BYTES,
-) -> dict:
+def upload_video_to_inbox(access_token: str, video_path: str, *, granted_scopes, http_post=requests.post, http_put=requests.put, chunk_size: int = MAX_CHUNK_BYTES) -> dict:
     """Upload one MP4 to TikTok inbox; the creator must finish posting in TikTok."""
     if not isinstance(access_token, str) or not access_token.strip():
         raise TikTokPublishError("TikTok access token is required")
@@ -232,18 +174,8 @@ def upload_video_to_inbox(
     try:
         response = http_post(
             TIKTOK_INBOX_INIT_URL,
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "Content-Type": "application/json; charset=UTF-8",
-            },
-            json={
-                "source_info": {
-                    "source": "FILE_UPLOAD",
-                    "video_size": size,
-                    "chunk_size": effective_chunk,
-                    "total_chunk_count": total_chunks,
-                }
-            },
+            headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json; charset=UTF-8"},
+            json={"source_info": {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": effective_chunk, "total_chunk_count": total_chunks}},
             timeout=15,
             allow_redirects=False,
         )
@@ -274,17 +206,7 @@ def upload_video_to_inbox(
                 first = uploaded_bytes
                 last = first + len(chunk) - 1
                 is_last = index == total_chunks - 1
-                result = http_put(
-                    upload_url,
-                    data=chunk,
-                    headers={
-                        "Content-Type": "video/mp4",
-                        "Content-Length": str(len(chunk)),
-                        "Content-Range": f"bytes {first}-{last}/{size}",
-                    },
-                    timeout=60,
-                    allow_redirects=False,
-                )
+                result = http_put(upload_url, data=chunk, headers={"Content-Type": "video/mp4", "Content-Length": str(len(chunk)), "Content-Range": f"bytes {first}-{last}/{size}"}, timeout=60, allow_redirects=False)
                 expected_status = 201 if is_last else 206
                 if result.status_code != expected_status:
                     raise TikTokPublishError(f"TikTok media transfer returned HTTP {result.status_code}")
@@ -294,10 +216,4 @@ def upload_video_to_inbox(
 
     if uploaded_bytes != size:
         raise TikTokPublishError("TikTok media transfer did not send the complete file")
-    return {
-        "publish_id": publish_id,
-        "status": "uploaded_to_inbox",
-        "uploaded_bytes": uploaded_bytes,
-        "requires_creator_action": True,
-        "publicly_published": False,
-    }
+    return {"publish_id": publish_id, "status": "uploaded_to_inbox", "uploaded_bytes": uploaded_bytes, "requires_creator_action": True, "publicly_published": False}

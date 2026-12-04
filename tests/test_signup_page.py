@@ -281,10 +281,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
     def test_connected_youtube_account_is_clearly_shown_in_workspace_ui(self):
         self.assertIn("const youtubeConnectedCount = Number(youtube?.connected_account_count || 0)", self.html)
         self.assertIn('"연결됨 " + String(connectedCount) + "개"', self.html)
-        self.assertIn(
-            '"연결 완료 · 계정 " + String(youtubeConnectedCount) + "개 · 활성 채널 " + String(youtubeChannelCount) + "개"',
-            self.html,
-        )
+        self.assertIn('"연결 완료 · 계정 " + String(youtubeConnectedCount) + "개 · 활성 채널 " + String(youtubeChannelCount) + "개"', self.html)
         self.assertIn('dashboardConnect.hidden = isYoutubeConnected || !["owner", "admin"].includes(requestedRole)', self.html)
         self.assertIn('id="dashboard-next-step"', self.html)
         self.assertIn('dashboardNext.classList.toggle("hidden", !isYoutubeConnected)', self.html)

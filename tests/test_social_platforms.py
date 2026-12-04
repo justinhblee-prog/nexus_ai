@@ -5,12 +5,7 @@ from social_platforms import get_social_platform_catalog
 
 class SocialPlatformCatalogTests(unittest.TestCase):
     def test_youtube_is_connectable_only_with_complete_server_oauth_configuration(self):
-        env = {
-            "NEXUS_GOOGLE_OAUTH_CLIENT_ID": "configured",
-            "NEXUS_GOOGLE_OAUTH_CLIENT_SECRET": "configured",
-            "NEXUS_GOOGLE_OAUTH_REDIRECT_URI": "https://example.test/api/hosted/youtube/callback",
-            "NEXUS_HOSTED_APP_URL": "https://example.test",
-        }
+        env = {"NEXUS_GOOGLE_OAUTH_CLIENT_ID": "configured", "NEXUS_GOOGLE_OAUTH_CLIENT_SECRET": "configured", "NEXUS_GOOGLE_OAUTH_REDIRECT_URI": "https://example.test/api/hosted/youtube/callback", "NEXUS_HOSTED_APP_URL": "https://example.test"}
         items = get_social_platform_catalog(env)
         youtube = next(item for item in items if item["id"] == "youtube")
         self.assertEqual(youtube["status"], "ready")
@@ -24,10 +19,7 @@ class SocialPlatformCatalogTests(unittest.TestCase):
 
     def test_platform_catalog_distinguishes_configured_and_future_connectors(self):
         items = get_social_platform_catalog({})
-        self.assertEqual(
-            {item["id"] for item in items},
-            {"youtube", "tiktok", "instagram", "facebook", "linkedin"},
-        )
+        self.assertEqual({item["id"] for item in items}, {"youtube", "tiktok", "instagram", "facebook", "linkedin"})
         for provider in items:
             self.assertTrue(provider["multiple_accounts"])
         tiktok = next(item for item in items if item["id"] == "tiktok")
@@ -60,12 +52,7 @@ class SocialPlatformCatalogTests(unittest.TestCase):
             self.assertFalse(providers[platform_id]["publish_adapter_ready"])
 
     def test_tiktok_is_connectable_after_server_credentials_are_configured(self):
-        env = {
-            "NEXUS_TIKTOK_CLIENT_KEY": "configured",
-            "NEXUS_TIKTOK_CLIENT_SECRET": "configured",
-            "NEXUS_TIKTOK_OAUTH_REDIRECT_URI": "https://example.test/api/hosted/tiktok/callback",
-            "NEXUS_HOSTED_APP_URL": "https://example.test",
-        }
+        env = {"NEXUS_TIKTOK_CLIENT_KEY": "configured", "NEXUS_TIKTOK_CLIENT_SECRET": "configured", "NEXUS_TIKTOK_OAUTH_REDIRECT_URI": "https://example.test/api/hosted/tiktok/callback", "NEXUS_HOSTED_APP_URL": "https://example.test"}
         tiktok = next(item for item in get_social_platform_catalog(env) if item["id"] == "tiktok")
         self.assertEqual(tiktok["status"], "ready")
         self.assertTrue(tiktok["connectable"])

@@ -38,13 +38,7 @@ def validate_source_record(source):
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("source_url_must_be_https_without_credentials")
     retrieved_at = _iso_timestamp(source.get("retrieved_at"), "source_retrieved_at")
-    result = {
-        "source_id": source_id,
-        "title": title.strip(),
-        "url": url,
-        "retrieved_at": retrieved_at,
-        "excerpt": excerpt.strip(),
-    }
+    result = {"source_id": source_id, "title": title.strip(), "url": url, "retrieved_at": retrieved_at, "excerpt": excerpt.strip()}
     source_name = source.get("source_name")
     if source_name is not None:
         if not isinstance(source_name, str) or not source_name.strip() or len(source_name) > 200:

@@ -87,12 +87,7 @@ def _verified_amr_entries(value):
     return entries
 
 
-def verify_access_token(
-    token: str,
-    env: Mapping[str, str] | None = None,
-    jwks_client=None,
-    jwt_module=None,
-) -> dict:
+def verify_access_token(token: str, env: Mapping[str, str] | None = None, jwks_client=None, jwt_module=None) -> dict:
     """Verify signature, issuer, audience, expiry, subject and authenticated role."""
     values = os.environ if env is None else env
     if not _enabled(values):
@@ -120,25 +115,13 @@ def verify_access_token(
         # Supabase's documented verification path: ask Auth /user to validate
         # the token with the browser-safe publishable key.
         try:
-            unverified_claims = jwt_module.decode(
-                token,
-                options={
-                    "verify_signature": False,
-                    "verify_exp": False,
-                    "verify_aud": False,
-                    "verify_iss": False,
-                },
-            )
+            unverified_claims = jwt_module.decode(token, options={"verify_signature": False, "verify_exp": False, "verify_aud": False, "verify_iss": False})
             publishable_key = values.get("NEXUS_SUPABASE_PUBLISHABLE_KEY", "").strip()
             if not publishable_key or _is_service_role_key(publishable_key):
                 raise HostedAuthConfigurationError("A safe Supabase publishable key is required for legacy token verification")
             import requests
 
-            response = requests.get(
-                f"{url}/auth/v1/user",
-                headers={"apikey": publishable_key, "Authorization": f"Bearer {token}"},
-                timeout=5,
-            )
+            response = requests.get(f"{url}/auth/v1/user", headers={"apikey": publishable_key, "Authorization": f"Bearer {token}"}, timeout=5)
             if response.status_code != 200:
                 raise HostedAuthError("Supabase Auth rejected the access token")
             user = response.json()
@@ -162,15 +145,7 @@ def verify_access_token(
     try:
         client = jwks_client or jwt_module.PyJWKClient(jwks_url, cache_keys=True)
         signing_key = client.get_signing_key_from_jwt(token)
-        claims = jwt_module.decode(
-            token,
-            signing_key.key,
-            algorithms=["ES256", "RS256"],
-            audience=audience,
-            issuer=issuer,
-            leeway=30,
-            options={"require": ["exp", "iat", "sub", "iss", "aud", "role"]},
-        )
+        claims = jwt_module.decode(token, signing_key.key, algorithms=["ES256", "RS256"], audience=audience, issuer=issuer, leeway=30, options={"require": ["exp", "iat", "sub", "iss", "aud", "role"]})
     except Exception as exc:
         raise HostedAuthError("Supabase access token validation failed") from exc
 

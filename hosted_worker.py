@@ -60,12 +60,7 @@ def _safe_qa_summary(qa):
     failed_count = sum(value is False for value in checks.values())
     passed_count = sum(value is True for value in checks.values())
     failed_count = max(failed_count, len(codes), 0 if qa.get("ok") else 1)
-    return {
-        "qa_status": "passed" if qa.get("ok") else "failed",
-        "qa_passed_count": passed_count,
-        "qa_failed_count": failed_count,
-        "qa_error_codes": codes[:20],
-    }
+    return {"qa_status": "passed" if qa.get("ok") else "failed", "qa_passed_count": passed_count, "qa_failed_count": failed_count, "qa_error_codes": codes[:20]}
 
 
 def _record_job_event(admin, job, event_type, details):
@@ -114,11 +109,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
     adapted_source_path = None
     master_title = str(job.get("_generated_title") or job.get("title") or job.get("topic") or "NEXUS")
     master_script = str(job.get("_generated_script") or job.get("script") or "")
-    creative_adaptation = {
-        "source_master_job_id": job_id,
-        "source_platform_id": str((variant.get("metadata") or {}).get("source_channel_platform_id") or ""),
-        "target_platform_id": platform_id,
-    }
+    creative_adaptation = {"source_master_job_id": job_id, "source_platform_id": str((variant.get("metadata") or {}).get("source_channel_platform_id") or ""), "target_platform_id": platform_id}
 
     with tempfile.TemporaryDirectory(prefix="nexus-platform-variant-") as folder:
         output_path = os.path.join(folder, f"{platform_id}.mp4")
@@ -130,22 +121,11 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                 render_source_path = job["_master_video_path"]
                 variant_title = master_title
                 variant_script = master_script
-                creative_adaptation.update(
-                    {
-                        "type": "original_master",
-                        "transformation_type": "source_original",
-                        "requires_creative_rewrite": False,
-                    }
-                )
+                creative_adaptation.update({"type": "original_master", "transformation_type": "source_original", "requires_creative_rewrite": False})
             else:
                 # A cross-platform output is not eligible merely because it was cropped.
                 # Require a genuinely distinct local-model script before rendering it.
-                adaptation = adapt_short_content_for_platform(
-                    title=master_title,
-                    script=master_script,
-                    platform_id=platform_id,
-                    target_locale=variant.get("locale"),
-                )
+                adaptation = adapt_short_content_for_platform(title=master_title, script=master_script, platform_id=platform_id, target_locale=variant.get("locale"))
                 variant_title = adaptation["title"]
                 variant_script = adaptation["script"]
                 creative_adaptation = {**creative_adaptation, **adaptation}
@@ -175,26 +155,12 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                 content = handle.read()
             storage_key = f"{workspace_id}/{job_id}/{uuid.uuid4().hex}.mp4"
             admin.upload_storage_object(storage_key, content, "video/mp4")
-            assets = admin.create_asset(
-                {
-                    "workspace_id": workspace_id,
-                    "created_by": creator_id,
-                    "asset_kind": "rendered_video",
-                    "storage_key": storage_key,
-                    "media_type": "video/mp4",
-                    "size_bytes": size_bytes,
-                    "checksum_sha256": hashlib.sha256(content).hexdigest(),
-                }
-            )
+            assets = admin.create_asset({"workspace_id": workspace_id, "created_by": creator_id, "asset_kind": "rendered_video", "storage_key": storage_key, "media_type": "video/mp4", "size_bytes": size_bytes, "checksum_sha256": hashlib.sha256(content).hexdigest()})
             if not assets or not assets[0].get("asset_id"):
                 raise SupabaseAdminError("Platform variant asset metadata could not be saved")
             asset_created = True
             platform_metadata = build_platform_metadata(
-                platform_id,
-                title=variant_title,
-                description=variant_script,
-                locale=variant.get("locale") if output_role == "original" else None,
-                translator=(translate_with_ollama if output_role == "original" and variant.get("locale") and os.getenv("NEXUS_OLLAMA_BASE_URL") else None),
+                platform_id, title=variant_title, description=variant_script, locale=variant.get("locale") if output_role == "original" else None, translator=(translate_with_ollama if output_role == "original" and variant.get("locale") and os.getenv("NEXUS_OLLAMA_BASE_URL") else None)
             )
             if output_role == "adaptation" and variant.get("locale"):
                 platform_metadata["requested_locale"] = variant.get("locale")
@@ -219,19 +185,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                 "upload_status": "not_uploaded",
             }
             persistence_attempted = True
-            rows = admin.update_job_platform_variant(
-                variant_id,
-                job_id,
-                workspace_id,
-                {
-                    "status": "review_pending",
-                    "asset_id": assets[0]["asset_id"],
-                    "storage_key": storage_key,
-                    "metadata": metadata,
-                    "failure_code": None,
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                },
-            )
+            rows = admin.update_job_platform_variant(variant_id, job_id, workspace_id, {"status": "review_pending", "asset_id": assets[0]["asset_id"], "storage_key": storage_key, "metadata": metadata, "failure_code": None, "updated_at": datetime.now(timezone.utc).isoformat()})
             if not rows:
                 raise SupabaseAdminError("Platform variant inventory update was not confirmed")
             return {"platform_id": platform_id, "status": "review_pending"}
@@ -248,18 +202,9 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                     except Exception:
                         logger.warning("Could not remove failed platform variant media for job %s", job_id)
             else:
-                logger.error(
-                    "Platform variant persistence outcome for job %s is uncertain; preserving private media (%s)",
-                    job_id,
-                    type(exc).__name__,
-                )
+                logger.error("Platform variant persistence outcome for job %s is uncertain; preserving private media (%s)", job_id, type(exc).__name__)
             try:
-                admin.update_job_platform_variant(
-                    variant_id,
-                    job_id,
-                    workspace_id,
-                    {"status": "failed", "failure_code": type(exc).__name__[:80]},
-                )
+                admin.update_job_platform_variant(variant_id, job_id, workspace_id, {"status": "failed", "failure_code": type(exc).__name__[:80]})
             except Exception as update_exc:
                 logger.warning("Could not record platform variant failure (%s)", type(update_exc).__name__)
             logger.warning("Platform variant %s failed for job %s (%s)", platform_id, job_id, type(exc).__name__)
@@ -272,14 +217,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                     logger.warning("Could not remove temporary creative variant source for job %s", job_id)
 
 
-def process_one_job(
-    admin,
-    worker_id,
-    renderer=None,
-    validator=None,
-    lease_seconds=DEFAULT_LEASE_SECONDS,
-    max_attempts=DEFAULT_MAX_ATTEMPTS,
-):
+def process_one_job(admin, worker_id, renderer=None, validator=None, lease_seconds=DEFAULT_LEASE_SECONDS, max_attempts=DEFAULT_MAX_ATTEMPTS):
     if renderer is None:
         # Import the full media stack only in the actual worker process.
         from video_maker import render_pro_short
@@ -305,11 +243,7 @@ def process_one_job(
             pass
         logger.warning("Hosted Shorts job %s lost its lease before rendering", job_id)
         return True
-    heartbeat = threading.Thread(
-        target=_heartbeat_loop,
-        args=(admin, job_id, lease_token, stop_event, lost_event, lease_seconds),
-        daemon=True,
-    )
+    heartbeat = threading.Thread(target=_heartbeat_loop, args=(admin, job_id, lease_token, stop_event, lost_event, lease_seconds), daemon=True)
     heartbeat.start()
 
     video_path = None
@@ -319,15 +253,7 @@ def process_one_job(
     asset_created = False
     finish_attempted = False
     try:
-        _record_job_event(
-            admin,
-            job,
-            "render.started",
-            {
-                "stage": "drafting",
-                "attempt": job.get("attempts"),
-            },
-        )
+        _record_job_event(admin, job, "render.started", {"stage": "drafting", "attempt": job.get("attempts")})
         _record_job_event(admin, job, "render.phase", {"phase": "generating"})
         # Settings are loaded through the server-only adapter; user JWTs never receive service credentials.
         settings_reader = getattr(admin, "get_job_studio_settings", None)
@@ -353,13 +279,7 @@ def process_one_job(
                 if not asset_id:
                     raise SupabaseAdminError("Studio timeline asset reference is invalid")
                 asset = admin.get_studio_asset(asset_id, workspace_id)
-                extension = {
-                    "video/mp4": ".mp4",
-                    "image/png": ".png",
-                    "image/jpeg": ".jpg",
-                    "audio/mpeg": ".mp3",
-                    "audio/wav": ".wav",
-                }.get(asset.get("media_type"))
+                extension = {"video/mp4": ".mp4", "image/png": ".png", "image/jpeg": ".jpg", "audio/mpeg": ".mp3", "audio/wav": ".wav"}.get(asset.get("media_type"))
                 if not extension:
                     raise SupabaseAdminError("Studio timeline media type is unsupported")
                 content = asset.get("content") or b""
@@ -373,23 +293,11 @@ def process_one_job(
         # Empty key is deliberate: hosted free tier must not trigger paid OpenAI/DALL-E calls.
         render_kwargs = {}
         if isinstance(job.get("_studio_settings"), dict):
-            render_kwargs = {
-                "voice_settings": job["_studio_settings"],
-                "scene_plan": job["_studio_settings"].get("scene_plan"),
-                "caption_style": job["_studio_settings"].get("caption_style", "nexus"),
-            }
+            render_kwargs = {"voice_settings": job["_studio_settings"], "scene_plan": job["_studio_settings"].get("scene_plan"), "caption_style": job["_studio_settings"].get("caption_style", "nexus")}
         if project_assets:
             render_kwargs["project_document"] = project_document
             render_kwargs["project_assets"] = project_assets
-        video_path, title, script = renderer(
-            job.get("channel_name") or "NEXUS",
-            job.get("persona") or "전문가 톤",
-            job["topic"],
-            openai_key="",
-            script_override=job.get("script") or None,
-            title_override=job.get("title") or None,
-            **render_kwargs,
-        )
+        video_path, title, script = renderer(job.get("channel_name") or "NEXUS", job.get("persona") or "전문가 톤", job["topic"], openai_key="", script_override=job.get("script") or None, title_override=job.get("title") or None, **render_kwargs)
         if lost_event.is_set():
             raise LeaseLostError("worker lease was lost during rendering")
         _record_job_event(admin, job, "render.phase", {"phase": "quality_check"})
@@ -413,17 +321,7 @@ def process_one_job(
         creator_id = admin.get_job_creator(job_id, workspace_id)
         if not creator_id:
             raise SupabaseAdminError("Shorts job owner could not be resolved")
-        asset_rows = admin.create_asset(
-            {
-                "workspace_id": workspace_id,
-                "created_by": creator_id,
-                "asset_kind": "rendered_video",
-                "storage_key": storage_key,
-                "media_type": "video/mp4",
-                "size_bytes": size_bytes,
-                "checksum_sha256": hashlib.sha256(content).hexdigest(),
-            }
-        )
+        asset_rows = admin.create_asset({"workspace_id": workspace_id, "created_by": creator_id, "asset_kind": "rendered_video", "storage_key": storage_key, "media_type": "video/mp4", "size_bytes": size_bytes, "checksum_sha256": hashlib.sha256(content).hexdigest()})
         if not asset_rows:
             raise SupabaseAdminError("Rendered media metadata could not be saved")
         asset_created = True
@@ -443,15 +341,7 @@ def process_one_job(
         # database may have committed review_pending even if its response was lost.
         # Preserve the referenced private media and asset for reconciliation.
         finish_attempted = True
-        result = admin.finish_shorts_job(
-            job_id,
-            lease_token,
-            True,
-            output_storage_key=storage_key,
-            title=str(title)[:200],
-            script=str(script)[:12000],
-            max_attempts=max_attempts,
-        )
+        result = admin.finish_shorts_job(job_id, lease_token, True, output_storage_key=storage_key, title=str(title)[:200], script=str(script)[:12000], max_attempts=max_attempts)
         if result not in ("review_pending", {"finish_shorts_job": "review_pending"}):
             raise SupabaseAdminError("Rendered job did not enter human review")
         logger.info("Hosted Shorts job %s rendered and queued for human review", job_id)
@@ -469,21 +359,11 @@ def process_one_job(
                 logger.warning("Could not remove orphan media for job %s", job_id)
         if not finish_attempted:
             try:
-                admin.finish_shorts_job(
-                    job_id,
-                    lease_token,
-                    False,
-                    error=_safe_render_failure_code(exc),
-                    max_attempts=max_attempts,
-                )
+                admin.finish_shorts_job(job_id, lease_token, False, error=_safe_render_failure_code(exc), max_attempts=max_attempts)
             except Exception as finish_exc:
                 logger.warning("Could not finalize failed job %s (%s)", job_id, type(finish_exc).__name__)
         else:
-            logger.error(
-                "Render completion outcome for job %s is uncertain; preserving private media for reconciliation (%s)",
-                job_id,
-                type(exc).__name__,
-            )
+            logger.error("Render completion outcome for job %s is uncertain; preserving private media for reconciliation (%s)", job_id, type(exc).__name__)
         logger.warning("Hosted Shorts job %s failed (%s)", job_id, type(exc).__name__)
         return True
     finally:

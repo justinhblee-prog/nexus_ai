@@ -40,10 +40,7 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("CREATE OR REPLACE FUNCTION public.revoke_workspace_approval_delegation", self.sql)
         self.assertIn("REVOKE ALL ON FUNCTION public.revoke_workspace_approval_delegation(uuid)", self.sql)
         self.assertIn("GRANT SELECT, INSERT ON public.workspace_approval_delegations TO authenticated", self.sql)
-        self.assertIn(
-            "REVOKE ALL ON FUNCTION private.has_workspace_approval_authority(text,jsonb) FROM PUBLIC, anon, authenticated",
-            self.sql,
-        )
+        self.assertIn("REVOKE ALL ON FUNCTION private.has_workspace_approval_authority(text,jsonb) FROM PUBLIC, anon, authenticated", self.sql)
 
     def test_api_and_ui_expose_policy_workflow(self):
         self.assertIn('@app.get("/api/hosted/workspaces/{workspace_id}/approval-policy")', self.api)
@@ -74,10 +71,7 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("v_mode <> 'delegated'", self.sql)
         self.assertIn("NOT private.has_workspace_approval_authority(v_job.workspace_id, to_jsonb(v_job))", self.sql)
         final_review = self.sql.index("CREATE OR REPLACE FUNCTION public.review_hosted_shorts_job")
-        self.assertLess(
-            self.sql.index(gate, final_review),
-            self.sql.index("INSERT INTO public.workspace_approval_events", final_review),
-        )
+        self.assertLess(self.sql.index(gate, final_review), self.sql.index("INSERT INTO public.workspace_approval_events", final_review))
 
     def test_trend_selection_requires_a_first_stage_approval(self):
         self.assertIn("CREATE TABLE IF NOT EXISTS public.workspace_trend_approvals", self.sql)
@@ -123,10 +117,7 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("topic_id,topic,source,region,category,source_name,source_url,created_at", self.api)
 
     def test_approved_trend_is_required_before_creator_can_start_production(self):
-        self.assertIn(
-            'if member_role not in ("owner", "admin") and production_mode == "required" and not trend_context_for_scope:',
-            self.api,
-        )
+        self.assertIn('if member_role not in ("owner", "admin") and production_mode == "required" and not trend_context_for_scope:', self.api)
         self.assertIn('approval_id = str(trend_context_for_scope.get("trend_approval_id") or "")', self.api)
         self.assertIn('"status": "eq.approved"', self.api)
         self.assertIn("승인된 트렌드와 제작 주제가 일치하지 않습니다.", self.api)
@@ -182,10 +173,7 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
     def test_production_approval_releases_worker_only_after_approval(self):
         sql = PRODUCTION_MIGRATION.read_text(encoding="utf-8")
         review = sql[sql.index("CREATE OR REPLACE FUNCTION public.review_workspace_production_approval") :]
-        self.assertLess(
-            review.index("IF v_approval.status <> 'pending'"),
-            review.index("UPDATE public.workspace_production_approvals"),
-        )
+        self.assertLess(review.index("IF v_approval.status <> 'pending'"), review.index("UPDATE public.workspace_production_approvals"))
         self.assertIn("stage=CASE WHEN p_decision='approve' THEN 'queued' ELSE 'cancelled' END", review)
         worker = (ROOT / "supabase/migrations/20261127093911_nexus_hosted_render_worker.sql").read_text(encoding="utf-8")
         self.assertIn("WHERE j.stage IN ('queued', 'drafting', 'rendering', 'quality_review')", worker)

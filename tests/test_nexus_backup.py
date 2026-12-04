@@ -59,21 +59,12 @@ class NexusBackupTests(unittest.TestCase):
             restore_result = restore_backup(backup, restored, PASSWORD)
             self.assertEqual(restore_result["file_count"], 5)
             self.assertFalse((restored / ".env").exists())
-            self.assertEqual(
-                (restored / "tokens" / "yt_token_BrainGlitch.json").read_text(encoding="utf-8"),
-                '{"refresh_token":"sensitive-refresh-token-for-backup"}',
-            )
-            self.assertEqual(
-                (restored / "output" / "studio-test.mp4").read_bytes(),
-                b"fake-mp4-content-for-backup-test",
-            )
+            self.assertEqual((restored / "tokens" / "yt_token_BrainGlitch.json").read_text(encoding="utf-8"), '{"refresh_token":"sensitive-refresh-token-for-backup"}')
+            self.assertEqual((restored / "output" / "studio-test.mp4").read_bytes(), b"fake-mp4-content-for-backup-test")
             if os.name != "nt":
                 self.assertEqual(stat.S_IMODE(restored.stat().st_mode), 0o700)
                 self.assertEqual(stat.S_IMODE((restored / "tokens").stat().st_mode), 0o700)
-                self.assertEqual(
-                    stat.S_IMODE((restored / "tokens" / "yt_token_BrainGlitch.json").stat().st_mode),
-                    0o600,
-                )
+                self.assertEqual(stat.S_IMODE((restored / "tokens" / "yt_token_BrainGlitch.json").stat().st_mode), 0o600)
             connection = sqlite3.connect(restored / "data" / "studio_data.db")
             try:
                 row = connection.execute("SELECT value FROM settings WHERE key='yt'").fetchone()
@@ -127,15 +118,7 @@ class NexusBackupTests(unittest.TestCase):
                 create_backup(root, root / "tokens" / "nested-backup.nxb", PASSWORD)
 
     def test_archive_paths_are_confined_to_expected_local_data_roots(self):
-        for unsafe in (
-            "../.env",
-            "/etc/passwd",
-            "tokens\\secret.json",
-            "other/file.txt",
-            "data//file.txt",
-            "data/./file.txt",
-            "data/C:/secrets.txt",
-        ):
+        for unsafe in ("../.env", "/etc/passwd", "tokens\\secret.json", "other/file.txt", "data//file.txt", "data/./file.txt", "data/C:/secrets.txt"):
             with self.subTest(path=unsafe):
                 with self.assertRaises(BackupError):
                     _safe_archive_path(unsafe)

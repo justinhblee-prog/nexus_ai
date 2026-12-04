@@ -100,13 +100,7 @@ def _stage_local_files(root: Path, staging: Path) -> list[dict[str, Any]]:
                 if before_copy.st_size != after_copy.st_size or before_copy.st_mtime_ns != after_copy.st_mtime_ns:
                     target.unlink(missing_ok=True)
                     raise BackupError(f"Source file changed during backup; retry after it is idle: {relative}")
-            copied.append(
-                {
-                    "path": relative,
-                    "size": target.stat().st_size,
-                    "sha256": _sha256_file(target),
-                }
-            )
+            copied.append({"path": relative, "size": target.stat().st_size, "sha256": _sha256_file(target)})
     if not copied:
         raise BackupError("No local NEXUS data found in data/, output/, export/, or tokens/")
     return copied
@@ -119,11 +113,7 @@ def _write_zip(staging: Path, manifest: dict[str, Any], zip_path: Path) -> None:
             suffix = path.suffix.lower()
             compression = zipfile.ZIP_STORED if suffix in {".mp4", ".mp3", ".png", ".jpg", ".jpeg", ".webp", ".wav"} else zipfile.ZIP_DEFLATED
             archive.write(path, arcname=entry["path"], compress_type=compression)
-        archive.writestr(
-            MANIFEST_NAME,
-            json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2),
-            compress_type=zipfile.ZIP_DEFLATED,
-        )
+        archive.writestr(MANIFEST_NAME, json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2), compress_type=zipfile.ZIP_DEFLATED)
 
 
 def _encrypt_file(source: Path, destination: Path, password: str) -> None:
@@ -152,11 +142,7 @@ def _encrypt_file(source: Path, destination: Path, password: str) -> None:
         try:
             # O_EXCL makes the final destination claim atomic: a file created
             # after the earlier existence checks is never replaced.
-            descriptor = os.open(
-                destination,
-                os.O_WRONLY | os.O_CREAT | os.O_EXCL,
-                0o600,
-            )
+            descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         except FileExistsError as exc:
             raise BackupError("Backup destination appeared during creation; refusing to overwrite it") from exc
         try:
@@ -272,11 +258,7 @@ def _validate_zip(zip_path: Path) -> dict[str, Any]:
         raise BackupError("Backup manifest could not be decoded") from exc
 
 
-def create_backup(
-    root: Path | str,
-    destination: Path | str,
-    password: str,
-) -> dict[str, Any]:
+def create_backup(root: Path | str, destination: Path | str, password: str) -> dict[str, Any]:
     root_path = Path(root).resolve()
     destination_path = Path(destination).expanduser().resolve()
     if not root_path.is_dir():
@@ -295,24 +277,11 @@ def create_backup(
         staging = temporary / "files"
         staging.mkdir()
         entries = _stage_local_files(root_path, staging)
-        manifest = {
-            "format": "nexus-local-backup",
-            "version": FORMAT_VERSION,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "included_roots": list(ALLOWED_ROOTS),
-            "files": entries,
-            "environment_file_included": False,
-        }
+        manifest = {"format": "nexus-local-backup", "version": FORMAT_VERSION, "created_at": datetime.now(timezone.utc).isoformat(), "included_roots": list(ALLOWED_ROOTS), "files": entries, "environment_file_included": False}
         zip_path = temporary / "nexus-backup.zip"
         _write_zip(staging, manifest, zip_path)
         _encrypt_file(zip_path, destination_path, password)
-    return {
-        "path": str(destination_path),
-        "file_count": len(entries),
-        "total_bytes": sum(item["size"] for item in entries),
-        "encrypted": True,
-        "environment_file_included": False,
-    }
+    return {"path": str(destination_path), "file_count": len(entries), "total_bytes": sum(item["size"] for item in entries), "encrypted": True, "environment_file_included": False}
 
 
 def _with_decrypted_archive(backup_path: Path | str, password: str, callback):
@@ -327,24 +296,10 @@ def _with_decrypted_archive(backup_path: Path | str, password: str, callback):
 
 
 def verify_backup(backup_path: Path | str, password: str) -> dict[str, Any]:
-    return _with_decrypted_archive(
-        backup_path,
-        password,
-        lambda _zip_path, manifest: {
-            "valid": True,
-            "created_at": manifest["created_at"],
-            "file_count": len(manifest["files"]),
-            "total_bytes": sum(item["size"] for item in manifest["files"]),
-            "environment_file_included": False,
-        },
-    )
+    return _with_decrypted_archive(backup_path, password, lambda _zip_path, manifest: {"valid": True, "created_at": manifest["created_at"], "file_count": len(manifest["files"]), "total_bytes": sum(item["size"] for item in manifest["files"]), "environment_file_included": False})
 
 
-def restore_backup(
-    backup_path: Path | str,
-    destination: Path | str,
-    password: str,
-) -> dict[str, Any]:
+def restore_backup(backup_path: Path | str, destination: Path | str, password: str) -> dict[str, Any]:
     raw_destination = Path(destination).expanduser()
     if raw_destination.is_symlink():
         raise BackupError("Restore destination must not be a symbolic link")
@@ -367,19 +322,10 @@ def restore_backup(
                     # Restored databases and OAuth credentials must not inherit
                     # world-readable defaults on POSIX hosts.
                     target.chmod(0o600)
-                for directory in sorted(
-                    (item for item in destination_path.rglob("*") if item.is_dir()),
-                    key=lambda item: len(item.parts),
-                    reverse=True,
-                ):
+                for directory in sorted((item for item in destination_path.rglob("*") if item.is_dir()), key=lambda item: len(item.parts), reverse=True):
                     directory.chmod(0o700)
                 destination_path.chmod(0o700)
-            return {
-                "destination": str(destination_path),
-                "file_count": len(manifest["files"]),
-                "restored_bytes": sum(item["size"] for item in manifest["files"]),
-                "environment_file_included": False,
-            }
+            return {"destination": str(destination_path), "file_count": len(manifest["files"]), "restored_bytes": sum(item["size"] for item in manifest["files"]), "environment_file_included": False}
         except Exception:
             if created_destination and destination_path.exists():
                 shutil.rmtree(destination_path, ignore_errors=True)

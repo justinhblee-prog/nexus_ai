@@ -92,14 +92,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_studio_exposes_script_storyboard_voice_and_caption_editing_workspace(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
-        for control in (
-            'id="studio-title"',
-            'id="studio-script"',
-            'id="studio-scenes"',
-            'id="studio-voice"',
-            'id="studio-caption"',
-            'id="studio-scene-timeline"',
-        ):
+        for control in ('id="studio-title"', 'id="studio-script"', 'id="studio-scenes"', 'id="studio-voice"', 'id="studio-caption"', 'id="studio-scene-timeline"'):
             self.assertIn(control, workspace)
         self.assertIn(".studio-editor>aside", self.css)
         self.assertIn(".studio-stage-phone", self.css)
@@ -111,13 +104,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(':root[data-layout="operations"] .sidebar{grid-column:2;grid-row:1', self.css)
 
     def test_dashboard_uses_one_intelligence_surface_without_legacy_duplicates(self):
-        for selector in (
-            "#view-dashboard > .nexus-global-banner",
-            "#view-dashboard > .market-hero",
-            "#view-dashboard > .global-analysis-grid",
-            "#view-dashboard > #metrics",
-            "#view-dashboard > #dashboard-main",
-        ):
+        for selector in ("#view-dashboard > .nexus-global-banner", "#view-dashboard > .market-hero", "#view-dashboard > .global-analysis-grid", "#view-dashboard > #metrics", "#view-dashboard > #dashboard-main"):
             self.assertIn(selector, self.css)
         self.assertIn("display: none !important", self.css)
         self.assertIn("#global-intelligence-root .ngi-shell", self.css)
@@ -217,17 +204,11 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("const market = (data.country_coverage || []).find", self.js)
 
     def test_global_map_can_render_explicit_demo_data_without_api_fetch(self):
-        self.assertIn(
-            "sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null",
-            (ROOT / "workspace.html").read_text(encoding="utf-8"),
-        )
+        self.assertIn("sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null", (ROOT / "workspace.html").read_text(encoding="utf-8"))
         self.assertIn("sampleData = null", self.js)
         self.assertIn('if (sampleData && typeof sampleData === "object")', self.js)
         self.assertIn("DEMO PREVIEW", (ROOT / "workspace.html").read_text(encoding="utf-8"))
-        self.assertIn(
-            "DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.",
-            (ROOT / "workspace.html").read_text(encoding="utf-8"),
-        )
+        self.assertIn("DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.", (ROOT / "workspace.html").read_text(encoding="utf-8"))
 
     def test_only_four_reference_themes_are_selectable_and_persisted(self):
         html = (ROOT / "workspace.html").read_text(encoding="utf-8")

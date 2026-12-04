@@ -8,16 +8,7 @@ import time
 from oauth_config import ANALYTICS_SCOPES, get_channel_token_path
 
 
-_METRICS = (
-    "views",
-    "estimatedMinutesWatched",
-    "averageViewDuration",
-    "likes",
-    "comments",
-    "shares",
-    "subscribersGained",
-    "subscribersLost",
-)
+_METRICS = ("views", "estimatedMinutesWatched", "averageViewDuration", "likes", "comments", "shares", "subscribersGained", "subscribersLost")
 _CACHE_TTL_SECONDS = 900
 _CACHE = {"key": None, "at": 0.0, "value": None}
 
@@ -70,16 +61,7 @@ def _query_channel(channel_name, start_date, end_date):
         _refresh_credentials(credentials, token_path)
 
     analytics, youtube = _build_clients(credentials)
-    report = (
-        analytics.reports()
-        .query(
-            ids="channel==MINE",
-            startDate=start_date,
-            endDate=end_date,
-            metrics=",".join(_METRICS),
-        )
-        .execute()
-    )
+    report = analytics.reports().query(ids="channel==MINE", startDate=start_date, endDate=end_date, metrics=",".join(_METRICS)).execute()
     headers = [column.get("name") for column in report.get("columnHeaders", [])]
     row = (report.get("rows") or [])[0] if report.get("rows") else []
     values = dict(zip(headers, row))
@@ -148,13 +130,7 @@ def get_platform_metrics(channel_names, force_refresh=False):
         try:
             channel_results.append(_query_channel(channel_name, start_text, end_text))
         except Exception as exc:
-            channel_results.append(
-                {
-                    "channel": channel_name,
-                    "status": "error",
-                    "error_type": type(exc).__name__,
-                }
-            )
+            channel_results.append({"channel": channel_name, "status": "error", "error_type": type(exc).__name__})
 
     connected = [item for item in channel_results if item["status"] == "connected"]
     missing_scope = any(item["status"] in ("scope_required", "reauth_required") for item in channel_results)
@@ -173,18 +149,7 @@ def get_platform_metrics(channel_names, force_refresh=False):
             note = "No channel OAuth tokens are connected. Platform metrics are not estimated."
         return _empty_result(status, channel_results, start_text, end_text, note)
 
-    totals = {
-        key: sum(_number(item.get(key)) for item in connected)
-        for key in (
-            "views_28d",
-            "watch_minutes_28d",
-            "likes_28d",
-            "comments_28d",
-            "shares_28d",
-            "subscribers_gained_28d",
-            "subscribers_lost_28d",
-        )
-    }
+    totals = {key: sum(_number(item.get(key)) for item in connected) for key in ("views_28d", "watch_minutes_28d", "likes_28d", "comments_28d", "shares_28d", "subscribers_gained_28d", "subscribers_lost_28d")}
     total_views = totals["views_28d"]
     average_duration = sum(_number(item.get("average_view_duration_seconds")) * _number(item.get("views_28d")) for item in connected) / total_views if total_views else 0.0
     subscriber_values = [item["subscriber_count"] for item in connected if item.get("subscriber_count") is not None]

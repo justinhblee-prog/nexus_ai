@@ -33,13 +33,7 @@ from factuality_evidence import build_claim_evidence_ledger
 
 CHANNEL = "Future Leak"
 PERSONA = "근거 중심의 한국어 테크·생활 분석가"
-PLATFORMS = (
-    "YouTube Shorts",
-    "TikTok",
-    "Instagram Reels",
-    "Facebook Reels",
-    "LinkedIn",
-)
+PLATFORMS = ("YouTube Shorts", "TikTok", "Instagram Reels", "Facebook Reels", "LinkedIn")
 TOPIC_SEEDS = (
     "일상에서 놓치기 쉬운 인공지능 기술의 작동 원리",
     "스마트폰 배터리 수명을 좌우하는 과학적 원리",
@@ -254,12 +248,7 @@ def run_batch(original_count=13, variant_count=17, output_dir="output/content-ba
     destination = Path(output_dir).resolve()
     destination.mkdir(parents=True, exist_ok=True)
     with _batch_execution_lock(destination):
-        return _run_batch_unlocked(
-            original_count=original_count,
-            variant_count=variant_count,
-            output_dir=str(destination),
-            resume=resume,
-        )
+        return _run_batch_unlocked(original_count=original_count, variant_count=variant_count, output_dir=str(destination), resume=resume)
 
 
 def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/content-batch-30", resume=False):
@@ -295,31 +284,13 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
     started_all = time.perf_counter()
 
     def persist_checkpoint():
-        payload = {
-            "schema_version": 1,
-            "output_dir": str(destination),
-            "target": {"originals": original_count, "platform_variants": variant_count},
-            "records": records,
-            "masters": masters,
-            "seen_fingerprints": sorted(seen),
-        }
+        payload = {"schema_version": 1, "output_dir": str(destination), "target": {"originals": original_count, "platform_variants": variant_count}, "records": records, "masters": masters, "seen_fingerprints": sorted(seen)}
         temporary_path = checkpoint_path.with_suffix(".tmp")
         temporary_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(temporary_path, checkpoint_path)
 
     def record_failure(item_id, kind, parent_id, platform, stage, started, exc):
-        records.append(
-            {
-                "id": item_id,
-                "kind": kind,
-                "parent_id": parent_id,
-                "platform": platform,
-                "ok": False,
-                "failed_stage": stage,
-                "stage_seconds": {stage: round(time.perf_counter() - started, 3)},
-                "error": f"{type(exc).__name__}: {exc}"[:1200],
-            }
-        )
+        records.append({"id": item_id, "kind": kind, "parent_id": parent_id, "platform": platform, "ok": False, "failed_stage": stage, "stage_seconds": {stage: round(time.perf_counter() - started, 3)}, "error": f"{type(exc).__name__}: {exc}"[:1200]})
         persist_checkpoint()
 
     def render_item(item_id, kind, parent_id, platform, title, sentences, image_prompt):
@@ -337,14 +308,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
             render_started = time.perf_counter()
             video_path = None
             try:
-                video_path, rendered_title, full_script = render_pro_short(
-                    CHANNEL,
-                    PERSONA,
-                    f"{platform or 'master'} {title}",
-                    "",
-                    script_override=" ".join(sentences),
-                    title_override=title,
-                )
+                video_path, rendered_title, full_script = render_pro_short(CHANNEL, PERSONA, f"{platform or 'master'} {title}", "", script_override=" ".join(sentences), title_override=title)
                 stage_times["render_and_tts"] = round(time.perf_counter() - render_started, 3)
                 qa_started = time.perf_counter()
                 qa = validate_video(video_path)
@@ -377,13 +341,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                     )
                     persist_checkpoint()
                     return
-                attempt_errors.append(
-                    {
-                        "attempt": attempt,
-                        "stage": "media_qa",
-                        "errors": list(qa.get("errors") or []),
-                    }
-                )
+                attempt_errors.append({"attempt": attempt, "stage": "media_qa", "errors": list(qa.get("errors") or [])})
                 if attempt == max_attempts:
                     records.append(
                         {
@@ -412,35 +370,17 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
                     try:
                         Path(video_path).unlink(missing_ok=True)
                     except OSError as cleanup_exc:
-                        attempt_errors.append(
-                            {
-                                "attempt": attempt,
-                                "stage": "artifact_cleanup",
-                                "error": f"{type(cleanup_exc).__name__}: {cleanup_exc}"[:1200],
-                            }
-                        )
+                        attempt_errors.append({"attempt": attempt, "stage": "artifact_cleanup", "error": f"{type(cleanup_exc).__name__}: {cleanup_exc}"[:1200]})
             except Exception as exc:
                 stage_times["render_and_tts"] = round(time.perf_counter() - render_started, 3)
                 accumulated_stage_seconds["render_and_tts"] = round(accumulated_stage_seconds.get("render_and_tts", 0.0) + stage_times["render_and_tts"], 3)
                 attempt_stage_seconds.append({"attempt": attempt, **stage_times})
-                attempt_errors.append(
-                    {
-                        "attempt": attempt,
-                        "stage": "render_and_tts",
-                        "error": f"{type(exc).__name__}: {exc}"[:1200],
-                    }
-                )
+                attempt_errors.append({"attempt": attempt, "stage": "render_and_tts", "error": f"{type(exc).__name__}: {exc}"[:1200]})
                 if video_path and attempt < max_attempts:
                     try:
                         Path(video_path).unlink(missing_ok=True)
                     except OSError as cleanup_exc:
-                        attempt_errors.append(
-                            {
-                                "attempt": attempt,
-                                "stage": "artifact_cleanup",
-                                "error": f"{type(cleanup_exc).__name__}: {cleanup_exc}"[:1200],
-                            }
-                        )
+                        attempt_errors.append({"attempt": attempt, "stage": "artifact_cleanup", "error": f"{type(cleanup_exc).__name__}: {cleanup_exc}"[:1200]})
                 if attempt == max_attempts:
                     records.append(
                         {
@@ -472,13 +412,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
             if master is None:
                 title, sentences, image_prompt = _strict_generate(seed, seen)
                 generation_seconds = round(time.perf_counter() - generation_started, 3)
-                master = {
-                    "id": item_id,
-                    "topic": seed,
-                    "title": title,
-                    "sentences": sentences,
-                    "image_prompt": image_prompt,
-                }
+                master = {"id": item_id, "topic": seed, "title": title, "sentences": sentences, "image_prompt": image_prompt}
                 masters.append(master)
                 persist_checkpoint()
             else:
@@ -501,15 +435,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
         platform = PLATFORMS[index % len(PLATFORMS)]
         generation_started = time.perf_counter()
         if parent is None:
-            record_failure(
-                item_id,
-                "variant",
-                None,
-                platform,
-                "parent_generation",
-                generation_started,
-                RuntimeError("no_successful_master_available"),
-            )
+            record_failure(item_id, "variant", None, platform, "parent_generation", generation_started, RuntimeError("no_successful_master_available"))
             continue
         adaptation_prompt = (
             f"플랫폼별 재편집 작업입니다. 대상 플랫폼: {platform}. "
@@ -536,19 +462,11 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
     kind_summary = {}
     for kind in ("original", "platform_variant"):
         subset = [item for item in records if item.get("kind") == kind]
-        kind_summary[kind] = {
-            "total": len(subset),
-            "successful": sum(1 for item in subset if item.get("ok")),
-            "failed": sum(1 for item in subset if not item.get("ok")),
-        }
+        kind_summary[kind] = {"total": len(subset), "successful": sum(1 for item in subset if item.get("ok")), "failed": sum(1 for item in subset if not item.get("ok"))}
     platform_summary = {}
     for platform in PLATFORMS:
         subset = [item for item in records if item.get("platform") == platform]
-        platform_summary[platform] = {
-            "total": len(subset),
-            "successful": sum(1 for item in subset if item.get("ok")),
-            "failed": sum(1 for item in subset if not item.get("ok")),
-        }
+        platform_summary[platform] = {"total": len(subset), "successful": sum(1 for item in subset if item.get("ok")), "failed": sum(1 for item in subset if not item.get("ok"))}
     qa_check_counts = {}
     qa_error_counts = {}
     qa_warning_counts = {}
@@ -567,16 +485,7 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
             qa_warning_counts[warning] = qa_warning_counts.get(warning, 0) + 1
         if (qa.get("signal_analysis") or {}).get("available"):
             signal_analysis_available += 1
-    stage_timing_summary = {
-        stage: {
-            "samples": len(values),
-            "total_seconds": round(sum(values), 3),
-            "mean_seconds": round(sum(values) / len(values), 3),
-            "max_seconds": round(max(values), 3),
-        }
-        for stage, values in stage_samples.items()
-        if values
-    }
+    stage_timing_summary = {stage: {"samples": len(values), "total_seconds": round(sum(values), 3), "mean_seconds": round(sum(values) / len(values), 3), "max_seconds": round(max(values), 3)} for stage, values in stage_samples.items() if values}
     output_paths = [item.get("video_path") for item in successful_records if item.get("video_path")]
     metadata_records = [item.get("platform_metadata") for item in successful_records if item.get("platform_metadata")]
     editorial_records = [item.get("editorial_review") for item in successful_records if item.get("editorial_review")]
@@ -659,30 +568,14 @@ def _run_batch_unlocked(original_count=13, variant_count=17, output_dir="output/
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--execute", action="store_true", help="run local Ollama generation, TTS, rendering and QA")
-    parser.add_argument(
-        "--allow-cloud-tts",
-        action="store_true",
-        help="acknowledge that Edge TTS/gTTS sends script text to their service",
-    )
+    parser.add_argument("--allow-cloud-tts", action="store_true", help="acknowledge that Edge TTS/gTTS sends script text to their service")
     parser.add_argument("--originals", type=int, default=13)
     parser.add_argument("--variants", type=int, default=17)
     parser.add_argument("--output-dir", default="output/content-batch-30", help="directory for video outputs, checkpoint, and report")
     parser.add_argument("--resume", action="store_true", help="resume an interrupted batch from its validated checkpoint")
     args = parser.parse_args()
     if not args.execute:
-        print(
-            json.dumps(
-                {
-                    "mode": "dry-run",
-                    "originals": args.originals,
-                    "platform_variants": args.variants,
-                    "total": args.originals + args.variants,
-                    "execute_required": True,
-                },
-                ensure_ascii=False,
-                indent=2,
-            )
-        )
+        print(json.dumps({"mode": "dry-run", "originals": args.originals, "platform_variants": args.variants, "total": args.originals + args.variants, "execute_required": True}, ensure_ascii=False, indent=2))
         return 0
     if not args.allow_cloud_tts:
         parser.error("execution requires --allow-cloud-tts because the current TTS adapters use external Edge TTS/gTTS services")

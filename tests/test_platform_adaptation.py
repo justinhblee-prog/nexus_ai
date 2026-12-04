@@ -3,22 +3,12 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from platform_adaptation import (
-    build_platform_metadata,
-    render_platform_variant,
-    render_platform_variants,
-    validate_platform_variant,
-)
+from platform_adaptation import build_platform_metadata, render_platform_variant, render_platform_variants, validate_platform_variant
 
 
 class PlatformAdaptationTests(unittest.TestCase):
     def test_metadata_is_platform_scoped_and_does_not_invent_claims(self):
-        result = build_platform_metadata(
-            "tiktok",
-            title="  A factual title  ",
-            description="Source-backed summary",
-            hashtags=["#news", "news", "#AI"],
-        )
+        result = build_platform_metadata("tiktok", title="  A factual title  ", description="Source-backed summary", hashtags=["#news", "news", "#AI"])
         self.assertEqual(result["title"], "A factual title")
         self.assertEqual(result["description"], "Source-backed summary")
         self.assertEqual(result["hashtags"], ["news", "AI"])
@@ -54,19 +44,8 @@ class PlatformAdaptationTests(unittest.TestCase):
         self.assertEqual(result["localization_status"], "translation_unavailable_source_preserved")
 
     def test_injected_local_translator_is_applied_and_still_requires_review(self):
-        translator = Mock(
-            return_value={
-                "title": "Translated title",
-                "description": "Translated description",
-            }
-        )
-        result = build_platform_metadata(
-            "youtube",
-            title="원문 제목",
-            description="원문 설명",
-            locale="en-US",
-            translator=translator,
-        )
+        translator = Mock(return_value={"title": "Translated title", "description": "Translated description"})
+        result = build_platform_metadata("youtube", title="원문 제목", description="원문 설명", locale="en-US", translator=translator)
         self.assertEqual(result["title"], "Translated title")
         self.assertEqual(result["copy_text"], "Translated description")
         self.assertEqual(result["localization_status"], "translated_requires_review")
@@ -75,25 +54,12 @@ class PlatformAdaptationTests(unittest.TestCase):
 
     def test_translator_failure_preserves_original_language_and_marks_pending(self):
         translator = Mock(side_effect=RuntimeError("local model unavailable"))
-        result = build_platform_metadata(
-            "tiktok",
-            title="원문 제목",
-            description="원문 설명",
-            locale="ja-JP",
-            translator=translator,
-        )
+        result = build_platform_metadata("tiktok", title="원문 제목", description="원문 설명", locale="ja-JP", translator=translator)
         self.assertEqual(result["title"], "원문 제목")
         self.assertEqual(result["localization_status"], "translation_failed_source_preserved")
 
     def test_linkedin_qa_accepts_its_own_1080x1350_profile(self):
-        validator = Mock(
-            return_value={
-                "ok": False,
-                "errors": ["vertical_1080x1920"],
-                "checks": {"vertical_1080x1920": False, "h264_video": True, "aac_audio": True},
-                "metadata": {"width": 1080, "height": 1350},
-            }
-        )
+        validator = Mock(return_value={"ok": False, "errors": ["vertical_1080x1920"], "checks": {"vertical_1080x1920": False, "h264_video": True, "aac_audio": True}, "metadata": {"width": 1080, "height": 1350}})
         result = validate_platform_variant("linkedin.mp4", "linkedin", validator)
         self.assertTrue(result["ok"])
         self.assertEqual(result["errors"], [])
@@ -101,14 +67,7 @@ class PlatformAdaptationTests(unittest.TestCase):
         self.assertNotIn("vertical_1080x1920", result["checks"])
 
     def test_platform_qa_rejects_dimensions_that_do_not_match_selected_profile(self):
-        validator = Mock(
-            return_value={
-                "ok": True,
-                "errors": [],
-                "checks": {"h264_video": True},
-                "metadata": {"width": 720, "height": 1280},
-            }
-        )
+        validator = Mock(return_value={"ok": True, "errors": [], "checks": {"h264_video": True}, "metadata": {"width": 720, "height": 1280}})
         result = validate_platform_variant("wrong.mp4", "linkedin", validator)
         self.assertFalse(result["ok"])
         self.assertIn("platform_dimensions", result["errors"])
@@ -127,11 +86,7 @@ class PlatformAdaptationTests(unittest.TestCase):
                 self.assertEqual(command[command.index("-i") + 1], source)
                 return type("Completed", (), {"returncode": 0, "stdout": "", "stderr": ""})()
 
-            with (
-                patch("platform_adaptation.resolve_ffmpeg_binary", return_value="ffmpeg"),
-                patch("platform_adaptation.select_video_encoder", return_value="libx264"),
-                patch("platform_adaptation.subprocess.run", side_effect=fake_run),
-            ):
+            with patch("platform_adaptation.resolve_ffmpeg_binary", return_value="ffmpeg"), patch("platform_adaptation.select_video_encoder", return_value="libx264"), patch("platform_adaptation.subprocess.run", side_effect=fake_run):
                 result = render_platform_variant(source, output, "linkedin")
             self.assertEqual(result["width"], 1080)
             self.assertEqual(result["height"], 1350)
@@ -192,22 +147,9 @@ class PlatformAdaptationTests(unittest.TestCase):
                 calls.append(command)
                 with open(output, "wb") as handle:
                     handle.write((b"partial" if len(calls) == 1 else b"complete") * 400)
-                return type(
-                    "Completed",
-                    (),
-                    {
-                        "returncode": 1 if len(calls) == 1 else 0,
-                        "stdout": "",
-                        "stderr": "no CUDA" if len(calls) == 1 else "",
-                    },
-                )()
+                return type("Completed", (), {"returncode": 1 if len(calls) == 1 else 0, "stdout": "", "stderr": "no CUDA" if len(calls) == 1 else ""})()
 
-            with (
-                patch.dict(os.environ, {"NEXUS_VIDEO_ENCODER": "auto"}),
-                patch("platform_adaptation.resolve_ffmpeg_binary", return_value="ffmpeg"),
-                patch("platform_adaptation.select_video_encoder", return_value="h264_nvenc"),
-                patch("platform_adaptation.subprocess.run", side_effect=fake_run),
-            ):
+            with patch.dict(os.environ, {"NEXUS_VIDEO_ENCODER": "auto"}), patch("platform_adaptation.resolve_ffmpeg_binary", return_value="ffmpeg"), patch("platform_adaptation.select_video_encoder", return_value="h264_nvenc"), patch("platform_adaptation.subprocess.run", side_effect=fake_run):
                 result = render_platform_variant(source, output, "youtube")
             self.assertEqual(len(calls), 2)
             self.assertIn("h264_nvenc", calls[0])

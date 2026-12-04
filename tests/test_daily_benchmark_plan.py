@@ -3,30 +3,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.benchmark_nexus_daily_batch import (
-    _completion_status,
-    _create_artifact_directory,
-    _mark_reserved_report_failed,
-    _reserve_report_file,
-    _write_reserved_report,
-    build_benchmark_plan,
-)
+from scripts.benchmark_nexus_daily_batch import _completion_status, _create_artifact_directory, _mark_reserved_report_failed, _reserve_report_file, _write_reserved_report, build_benchmark_plan
 
 
 class DailyBenchmarkPlanTests(unittest.TestCase):
     def test_five_platform_plan_allocates_thirty_outputs_and_five_minimum_each(self):
         bundle = build_benchmark_plan()
         self.assertEqual(bundle["output_count"], 30)
-        self.assertEqual(
-            bundle["per_platform"],
-            {
-                "youtube": 6,
-                "tiktok": 6,
-                "instagram": 6,
-                "facebook": 6,
-                "linkedin": 6,
-            },
-        )
+        self.assertEqual(bundle["per_platform"], {"youtube": 6, "tiktok": 6, "instagram": 6, "facebook": 6, "linkedin": 6})
         self.assertEqual(bundle["plan"]["original_content_count"] + bundle["plan"]["adapted_variant_count"], 30)
         self.assertTrue(bundle["plan"]["site_minimums_satisfied"])
 

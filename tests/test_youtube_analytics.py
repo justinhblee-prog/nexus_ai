@@ -56,10 +56,7 @@ class YouTubeAnalyticsTests(unittest.TestCase):
         youtube_analytics.clear_platform_metrics_cache()
 
     def test_missing_token_returns_null_metrics_without_estimating(self):
-        with (
-            patch.object(youtube_analytics, "get_channel_token_path", return_value="missing-token.json"),
-            patch.object(youtube_analytics.os.path, "isfile", return_value=False),
-        ):
+        with patch.object(youtube_analytics, "get_channel_token_path", return_value="missing-token.json"), patch.object(youtube_analytics.os.path, "isfile", return_value=False):
             result = youtube_analytics.get_platform_metrics(["Future Leak"], force_refresh=True)
 
         self.assertEqual(result["status"], "not_connected")
@@ -83,20 +80,8 @@ class YouTubeAnalyticsTests(unittest.TestCase):
         build_clients.assert_not_called()
 
     def test_connected_channel_aggregates_actual_provider_metrics(self):
-        headers = [
-            "views",
-            "estimatedMinutesWatched",
-            "averageViewDuration",
-            "likes",
-            "comments",
-            "shares",
-            "subscribersGained",
-            "subscribersLost",
-        ]
-        report = {
-            "columnHeaders": [{"name": name} for name in headers],
-            "rows": [[1000, 500, 30, 100, 20, 10, 15, 3]],
-        }
+        headers = ["views", "estimatedMinutesWatched", "averageViewDuration", "likes", "comments", "shares", "subscribersGained", "subscribersLost"]
+        report = {"columnHeaders": [{"name": name} for name in headers], "rows": [[1000, 500, 30, 100, 20, 10, 15, 3]]}
         analytics = FakeAnalytics(report)
         youtube = FakeYouTube()
         with (

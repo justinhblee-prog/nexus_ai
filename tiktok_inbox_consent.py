@@ -54,19 +54,6 @@ def build_tiktok_inbox_consent_snapshot(variant: dict, destination_connection_id
     if destination_connection_id is not None and (not isinstance(destination_connection_id, str) or not destination_connection_id.strip()):
         raise TikTokInboxConsentError("TikTok destination account identity is invalid")
 
-    snapshot = {
-        "variant_id": variant_id,
-        "destination_connection_id": destination_connection_id,
-        "platform_id": "tiktok",
-        "storage_key": storage_key,
-        "locale": variant.get("locale"),
-        "title": title.strip(),
-        "description": description.strip(),
-        "hashtags": clean_hashtags,
-    }
+    snapshot = {"variant_id": variant_id, "destination_connection_id": destination_connection_id, "platform_id": "tiktok", "storage_key": storage_key, "locale": variant.get("locale"), "title": title.strip(), "description": description.strip(), "hashtags": clean_hashtags}
     canonical = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    return {
-        **snapshot,
-        "content_sha256": hashlib.sha256(canonical).hexdigest(),
-        "consent_version": TIKTOK_INBOX_CONSENT_VERSION,
-    }
+    return {**snapshot, "content_sha256": hashlib.sha256(canonical).hexdigest(), "consent_version": TIKTOK_INBOX_CONSENT_VERSION}

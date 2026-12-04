@@ -46,22 +46,11 @@ class TikTokOAuthConfig:
         parsed_app = urlparse(app_url)
         if parsed_app.path or parsed_app.query or parsed_app.fragment:
             raise TikTokOAuthError("NEXUS_HOSTED_APP_URL must be an origin without a path")
-        inbox_upload_enabled = values.get("NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED", "false").strip().lower() in {
-            "1",
-            "true",
-            "yes",
-            "on",
-        }
+        inbox_upload_enabled = values.get("NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         return cls(client_key, client_secret, redirect_uri, app_url, inbox_upload_enabled)
 
     def authorization_url(self, state: str) -> str:
-        params = {
-            "client_key": self.client_key,
-            "response_type": "code",
-            "scope": ",".join(TIKTOK_SCOPES + (("video.upload",) if self.inbox_upload_enabled else ())),
-            "redirect_uri": self.redirect_uri,
-            "state": state,
-        }
+        params = {"client_key": self.client_key, "response_type": "code", "scope": ",".join(TIKTOK_SCOPES + (("video.upload",) if self.inbox_upload_enabled else ())), "redirect_uri": self.redirect_uri, "state": state}
         return "https://www.tiktok.com/v2/auth/authorize/?" + urlencode(params)
 
     @staticmethod
@@ -80,13 +69,7 @@ class TikTokOAuthConfig:
         try:
             response = http_post(
                 "https://open.tiktokapis.com/v2/oauth/token/",
-                data={
-                    "client_key": self.client_key,
-                    "client_secret": self.client_secret,
-                    "code": code,
-                    "grant_type": "authorization_code",
-                    "redirect_uri": self.redirect_uri,
-                },
+                data={"client_key": self.client_key, "client_secret": self.client_secret, "code": code, "grant_type": "authorization_code", "redirect_uri": self.redirect_uri},
                 headers={"Content-Type": "application/x-www-form-urlencoded", "Cache-Control": "no-cache"},
                 timeout=10,
             )
@@ -103,12 +86,7 @@ class TikTokOAuthConfig:
 
     def fetch_account(self, access_token: str, http_get: Callable = requests.get) -> dict:
         try:
-            response = http_get(
-                "https://open.tiktokapis.com/v2/user/info/",
-                params={"fields": "open_id,display_name,avatar_url"},
-                headers={"Authorization": f"Bearer {access_token}"},
-                timeout=10,
-            )
+            response = http_get("https://open.tiktokapis.com/v2/user/info/", params={"fields": "open_id,display_name,avatar_url"}, headers={"Authorization": f"Bearer {access_token}"}, timeout=10)
         except requests.RequestException as exc:
             raise TikTokOAuthError("TikTok user profile service is temporarily unavailable") from exc
         payload = self._json_response(response, "profile")
@@ -118,22 +96,13 @@ class TikTokOAuthConfig:
             raise TikTokOAuthError("TikTok account identity could not be verified")
         if not user.get("open_id"):
             raise TikTokOAuthError("TikTok account subject is missing")
-        return {
-            "account_id": user["open_id"],
-            "display_name": user.get("display_name") or "TikTok account",
-            "avatar_url": user.get("avatar_url") or "",
-        }
+        return {"account_id": user["open_id"], "display_name": user.get("display_name") or "TikTok account", "avatar_url": user.get("avatar_url") or ""}
 
     def refresh_access_token(self, refresh_token: str, http_post: Callable = requests.post) -> dict:
         try:
             response = http_post(
                 "https://open.tiktokapis.com/v2/oauth/token/",
-                data={
-                    "client_key": self.client_key,
-                    "client_secret": self.client_secret,
-                    "grant_type": "refresh_token",
-                    "refresh_token": refresh_token,
-                },
+                data={"client_key": self.client_key, "client_secret": self.client_secret, "grant_type": "refresh_token", "refresh_token": refresh_token},
                 headers={"Content-Type": "application/x-www-form-urlencoded", "Cache-Control": "no-cache"},
                 timeout=10,
             )
@@ -150,16 +119,7 @@ class TikTokOAuthConfig:
 
     def revoke_access_token(self, access_token: str, http_post: Callable = requests.post) -> None:
         try:
-            response = http_post(
-                "https://open.tiktokapis.com/v2/oauth/revoke/",
-                data={
-                    "client_key": self.client_key,
-                    "client_secret": self.client_secret,
-                    "token": access_token,
-                },
-                headers={"Content-Type": "application/x-www-form-urlencoded", "Cache-Control": "no-cache"},
-                timeout=10,
-            )
+            response = http_post("https://open.tiktokapis.com/v2/oauth/revoke/", data={"client_key": self.client_key, "client_secret": self.client_secret, "token": access_token}, headers={"Content-Type": "application/x-www-form-urlencoded", "Cache-Control": "no-cache"}, timeout=10)
         except requests.RequestException as exc:
             raise TikTokOAuthError("TikTok token revocation service is temporarily unavailable") from exc
         if response.status_code != 200:

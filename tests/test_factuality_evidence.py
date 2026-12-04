@@ -24,19 +24,7 @@ class FactualityEvidenceTests(unittest.TestCase):
         self.assertEqual(result["claims"][0]["evidence_sources"], [])
 
     def test_explicit_source_link_and_human_decision_are_required(self):
-        result = build_claim_evidence_ledger(
-            ["기술 문서의 설명입니다."],
-            sources=[SOURCE],
-            source_ids_by_claim={"1": ["official-1"]},
-            reviewer_decisions={
-                "1": {
-                    "decision": "verified",
-                    "reviewer": "editor",
-                    "reviewed_at": "2026-12-01T10:30:00+09:00",
-                    "note": "원문 문맥과 대조함",
-                }
-            },
-        )
+        result = build_claim_evidence_ledger(["기술 문서의 설명입니다."], sources=[SOURCE], source_ids_by_claim={"1": ["official-1"]}, reviewer_decisions={"1": {"decision": "verified", "reviewer": "editor", "reviewed_at": "2026-12-01T10:30:00+09:00", "note": "원문 문맥과 대조함"}})
         self.assertTrue(result["factuality_verified"])
         self.assertEqual(result["verified_claim_count"], 1)
         self.assertEqual(result["claims"][0]["evidence_sources"][0]["source_id"], "official-1")
@@ -48,18 +36,7 @@ class FactualityEvidenceTests(unittest.TestCase):
     def test_signed_reviewer_session_fingerprint_is_preserved_and_validated(self):
         fingerprint = "a" * 64
         result = build_claim_evidence_ledger(
-            ["검수된 주장입니다."],
-            sources=[SOURCE],
-            source_ids_by_claim={"1": ["official-1"]},
-            reviewer_decisions={
-                "1": {
-                    "decision": "verified",
-                    "reviewer": "editor",
-                    "reviewer_session_id": fingerprint,
-                    "reviewer_auth_method": "signed_session_cookie",
-                    "reviewed_at": "2026-12-01T10:30:00Z",
-                }
-            },
+            ["검수된 주장입니다."], sources=[SOURCE], source_ids_by_claim={"1": ["official-1"]}, reviewer_decisions={"1": {"decision": "verified", "reviewer": "editor", "reviewer_session_id": fingerprint, "reviewer_auth_method": "signed_session_cookie", "reviewed_at": "2026-12-01T10:30:00Z"}}
         )
         claim = result["claims"][0]
         self.assertEqual(claim["reviewer_session_id"], fingerprint)
@@ -68,32 +45,12 @@ class FactualityEvidenceTests(unittest.TestCase):
     def test_rejects_malformed_reviewer_session_fingerprint(self):
         with self.assertRaisesRegex(ValueError, "reviewer_session_id_invalid"):
             build_claim_evidence_ledger(
-                ["검수된 주장입니다."],
-                sources=[SOURCE],
-                source_ids_by_claim={"1": ["official-1"]},
-                reviewer_decisions={
-                    "1": {
-                        "decision": "verified",
-                        "reviewer": "editor",
-                        "reviewer_session_id": "not-a-hash",
-                        "reviewer_auth_method": "signed_session_cookie",
-                        "reviewed_at": "2026-12-01T10:30:00Z",
-                    }
-                },
+                ["검수된 주장입니다."], sources=[SOURCE], source_ids_by_claim={"1": ["official-1"]}, reviewer_decisions={"1": {"decision": "verified", "reviewer": "editor", "reviewer_session_id": "not-a-hash", "reviewer_auth_method": "signed_session_cookie", "reviewed_at": "2026-12-01T10:30:00Z"}}
             )
 
     def test_verified_decision_without_evidence_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "verified_requires_source_evidence"):
-            build_claim_evidence_ledger(
-                ["근거가 없는 주장입니다."],
-                reviewer_decisions={
-                    "1": {
-                        "decision": "verified",
-                        "reviewer": "editor",
-                        "reviewed_at": "2026-12-01T10:30:00+09:00",
-                    }
-                },
-            )
+            build_claim_evidence_ledger(["근거가 없는 주장입니다."], reviewer_decisions={"1": {"decision": "verified", "reviewer": "editor", "reviewed_at": "2026-12-01T10:30:00+09:00"}})
 
     def test_rejects_non_https_or_credentialed_source_urls(self):
         for url in ("http://example.com/a", "https://user:pass@example.com/a"):
@@ -109,13 +66,7 @@ class FactualityEvidenceTests(unittest.TestCase):
             validate_source_record(dict(SOURCE, retrieved_at="2026-12-01T10:00:00"))
 
     def test_unsupported_and_needs_review_are_not_verified(self):
-        result = build_claim_evidence_ledger(
-            ["첫 주장입니다.", "둘째 주장입니다."],
-            reviewer_decisions={
-                "1": {"decision": "unsupported", "reviewer": "editor", "reviewed_at": "2026-12-01T10:30:00Z"},
-                "2": {"decision": "needs_review", "reviewer": "editor", "reviewed_at": "2026-12-01T10:31:00Z"},
-            },
-        )
+        result = build_claim_evidence_ledger(["첫 주장입니다.", "둘째 주장입니다."], reviewer_decisions={"1": {"decision": "unsupported", "reviewer": "editor", "reviewed_at": "2026-12-01T10:30:00Z"}, "2": {"decision": "needs_review", "reviewer": "editor", "reviewed_at": "2026-12-01T10:31:00Z"}})
         self.assertFalse(result["factuality_verified"])
         self.assertEqual(result["unsupported_claim_count"], 1)
         self.assertEqual(result["needs_review_claim_count"], 1)

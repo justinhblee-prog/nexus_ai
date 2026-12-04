@@ -1,10 +1,6 @@
 import unittest
 
-from voice_profiles import (
-    SUPPORTED_EDGE_VOICES,
-    resolve_voice_settings,
-    voice_settings_for_locale,
-)
+from voice_profiles import SUPPORTED_EDGE_VOICES, resolve_voice_settings, voice_settings_for_locale
 
 
 class MultilingualVoiceTests(unittest.TestCase):
@@ -40,10 +36,7 @@ class MultilingualVoiceTests(unittest.TestCase):
         from pathlib import Path
 
         source = Path("video_maker.py").read_text(encoding="utf-8")
-        self.assertIn(
-            'selected_audio_locale = str(project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR")).split("-")[0].lower()',
-            source,
-        )
+        self.assertIn('selected_audio_locale = str(project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR")).split("-")[0].lower()', source)
         self.assertIn('and str(track.get("language") or "").split("-")[0].lower() == selected_audio_locale', source)
         self.assertIn("if full_script and not has_locale_dub else None", source)
 

@@ -20,38 +20,13 @@ class VideoRenderIntegrationTests(unittest.TestCase):
 
         def offline_audio(_text, _channel, output_path, voice_settings=None):
             audio_settings.append(voice_settings)
-            subprocess.run(
-                [
-                    "ffmpeg",
-                    "-hide_banner",
-                    "-loglevel",
-                    "error",
-                    "-y",
-                    "-f",
-                    "lavfi",
-                    "-i",
-                    "anullsrc=channel_layout=stereo:sample_rate=44100",
-                    "-t",
-                    "1.2",
-                    "-codec:a",
-                    "libmp3lame",
-                    "-q:a",
-                    "9",
-                    output_path,
-                ],
-                check=True,
-                capture_output=True,
-            )
+            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100", "-t", "1.2", "-codec:a", "libmp3lame", "-q:a", "9", output_path], check=True, capture_output=True)
 
         with tempfile.TemporaryDirectory() as workspace:
             previous = os.getcwd()
             os.chdir(workspace)
             try:
-                with (
-                    patch.object(video_maker, "create_cinematic_bg", return_value=Image.new("RGB", (1200, 2133), (12, 24, 42))),
-                    patch.object(video_maker, "generate_announcer_audio", side_effect=offline_audio),
-                    patch.object(video_maker, "get_korean_font", return_value=ImageFont.load_default()),
-                ):
+                with patch.object(video_maker, "create_cinematic_bg", return_value=Image.new("RGB", (1200, 2133), (12, 24, 42))), patch.object(video_maker, "generate_announcer_audio", side_effect=offline_audio), patch.object(video_maker, "get_korean_font", return_value=ImageFont.load_default()):
                     video_path, title, rendered_script = video_maker.render_pro_short(
                         "NEXUS Test",
                         "테스트",

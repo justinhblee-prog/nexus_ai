@@ -48,15 +48,7 @@ def _configured_daily_limit(raw_value=None):
         return DEFAULT_DAILY_LIMIT
 
 
-def process_one_upload(
-    admin,
-    worker_id,
-    oauth_config_factory=None,
-    decrypt_token=decrypt_refresh_token,
-    lease_seconds=DEFAULT_LEASE_SECONDS,
-    max_attempts=DEFAULT_MAX_ATTEMPTS,
-    daily_limit=DEFAULT_DAILY_LIMIT,
-):
+def process_one_upload(admin, worker_id, oauth_config_factory=None, decrypt_token=decrypt_refresh_token, lease_seconds=DEFAULT_LEASE_SECONDS, max_attempts=DEFAULT_MAX_ATTEMPTS, daily_limit=DEFAULT_DAILY_LIMIT):
     # Scheduled jobs are claimed only by the database function that enforces due time.
     # The immediate queue explicitly excludes every job with a schedule record.
     scheduled_claim = getattr(admin, "claim_next_due_scheduled_shorts_job", None)
@@ -81,11 +73,7 @@ def process_one_upload(
         logger.warning("Approved job %s lost upload lease before transfer", job_id)
         return True
 
-    heartbeat = threading.Thread(
-        target=_heartbeat_loop,
-        args=(admin, job_id, lease_token, stop_event, lost_event, lease_seconds),
-        daemon=True,
-    )
+    heartbeat = threading.Thread(target=_heartbeat_loop, args=(admin, job_id, lease_token, stop_event, lost_event, lease_seconds), daemon=True)
     heartbeat.start()
     upload_may_exist = False
     try:
@@ -94,10 +82,7 @@ def process_one_upload(
             credential = admin.get_credential(str(job["connection_id"]))
             if not credential:
                 raise SupabaseAdminError("YouTube refresh token is not available")
-            refresh_token = decrypt_token(
-                credential["encrypted_refresh_token_hex"],
-                credential["encryption_key_version"],
-            )
+            refresh_token = decrypt_token(credential["encrypted_refresh_token_hex"], credential["encryption_key_version"])
             config = (oauth_config_factory or GoogleOAuthConfig.from_env)()
             access_token = config.refresh_access_token(refresh_token)
             content = admin.download_storage_object(job["output_storage_key"])
@@ -108,23 +93,11 @@ def process_one_upload(
             # From this point onward, a timeout or lost response cannot prove
             # that YouTube did not create the video. Never automatically retry.
             upload_may_exist = True
-            uploaded = config.upload_private_video(
-                access_token,
-                content,
-                job.get("title") or "NEXUS Shorts",
-                job.get("script") or "",
-                job["provider_channel_id"],
-            )
+            uploaded = config.upload_private_video(access_token, content, job.get("title") or "NEXUS Shorts", job.get("script") or "", job["provider_channel_id"])
             if uploaded["privacy_status"] != "private" or uploaded["channel_id"] != job["provider_channel_id"]:
                 raise GoogleOAuthError("YouTube upload verification failed")
             video_id = uploaded["video_id"]
-            recorded = admin.record_shorts_upload_video_id(
-                job_id,
-                lease_token,
-                video_id,
-                uploaded["channel_id"],
-                uploaded["privacy_status"],
-            )
+            recorded = admin.record_shorts_upload_video_id(job_id, lease_token, video_id, uploaded["channel_id"], uploaded["privacy_status"])
             if recorded is not True:
                 raise SupabaseAdminError("YouTube upload identity could not be recorded")
         if lost_event.is_set():
@@ -136,17 +109,10 @@ def process_one_upload(
         return True
     except GoogleOAuthReauthRequired as exc:
         if upload_may_exist:
-            logger.error(
-                "YouTube upload outcome for job %s is uncertain; leaving lease to expire for quarantine",
-                job_id,
-            )
+            logger.error("YouTube upload outcome for job %s is uncertain; leaving lease to expire for quarantine", job_id)
             return True
         try:
-            admin.update_connection(
-                str(job["connection_id"]),
-                str(job["workspace_id"]),
-                {"status": "reauth_required"},
-            )
+            admin.update_connection(str(job["connection_id"]), str(job["workspace_id"]), {"status": "reauth_required"})
             admin.delete_credential(str(job["connection_id"]))
         except Exception as state_exc:
             logger.warning("Could not mark YouTube connection for reauthorization (%s)", type(state_exc).__name__)
@@ -160,11 +126,7 @@ def process_one_upload(
         if upload_may_exist:
             # Do not transition back to approved: that could duplicate a video
             # when YouTube accepted the request but persistence/verification failed.
-            logger.error(
-                "YouTube upload outcome for job %s is uncertain (%s); leaving lease to expire for quarantine",
-                job_id,
-                type(exc).__name__,
-            )
+            logger.error("YouTube upload outcome for job %s is uncertain (%s); leaving lease to expire for quarantine", job_id, type(exc).__name__)
             return True
         try:
             admin.finish_shorts_upload(job_id, lease_token, False, error=type(exc).__name__, max_attempts=max_attempts)

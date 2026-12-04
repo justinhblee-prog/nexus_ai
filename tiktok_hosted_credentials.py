@@ -21,17 +21,7 @@ def _scopes(value):
     return []
 
 
-def resolve_tiktok_inbox_access_token(
-    admin,
-    connection_id: str,
-    workspace_id: str,
-    oauth_config,
-    *,
-    decrypt_token,
-    encrypt_token,
-    now=None,
-    http_post=None,
-) -> dict:
+def resolve_tiktok_inbox_access_token(admin, connection_id: str, workspace_id: str, oauth_config, *, decrypt_token, encrypt_token, now=None, http_post=None) -> dict:
     """Refresh a TikTok grant, persist token rotation, and return an ephemeral token.
 
     Existing rows may use the historical YouTube AAD context. After successful
@@ -51,11 +41,7 @@ def resolve_tiktok_inbox_access_token(
         raise TikTokHostedCredentialError("TikTok video.upload authorization is required")
 
     try:
-        refresh_token = decrypt_token(
-            credential["encrypted_refresh_token_hex"],
-            credential["encryption_key_version"],
-            provider=encryption_provider,
-        )
+        refresh_token = decrypt_token(credential["encrypted_refresh_token_hex"], credential["encryption_key_version"], provider=encryption_provider)
         kwargs = {"http_post": http_post} if http_post is not None else {}
         try:
             token_data = oauth_config.refresh_access_token(refresh_token, **kwargs)
@@ -86,15 +72,7 @@ def resolve_tiktok_inbox_access_token(
             raise TikTokHostedCredentialError("TikTok refreshed credentials could not be safely persisted; reauthorization is required") from preparation_error
 
         try:
-            persisted = admin.upsert_credential(
-                str(connection_id),
-                workspace_id,
-                encrypted["ciphertext_hex"],
-                encrypted["key_version"],
-                effective_scopes,
-                expires_at,
-                provider="tiktok",
-            )
+            persisted = admin.upsert_credential(str(connection_id), workspace_id, encrypted["ciphertext_hex"], encrypted["key_version"], effective_scopes, expires_at, provider="tiktok")
         except Exception as persistence_error:
             try:
                 admin.update_connection(str(connection_id), workspace_id, {"status": "reauth_required"})
@@ -110,12 +88,7 @@ def resolve_tiktok_inbox_access_token(
         if "video.upload" not in effective_scopes:
             raise TikTokHostedCredentialError("TikTok video.upload authorization is no longer available")
 
-        return {
-            "access_token": access_token,
-            "granted_scopes": effective_scopes,
-            "access_token_expires_in": max(0, int(token_data.get("expires_in") or 0)),
-            "credential_provider": "tiktok",
-        }
+        return {"access_token": access_token, "granted_scopes": effective_scopes, "access_token_expires_in": max(0, int(token_data.get("expires_in") or 0)), "credential_provider": "tiktok"}
     except TikTokHostedCredentialError:
         raise
     except Exception as exc:

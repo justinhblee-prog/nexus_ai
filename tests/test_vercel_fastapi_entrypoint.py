@@ -64,15 +64,7 @@ assert "/signup" in main.app.openapi()["paths"]
 print("hosted FastAPI entrypoint import passed")
 """
         env = {**os.environ, "NEXUS_HOSTED_AUTH_ENABLED": "false"}
-        result = subprocess.run(
-            [sys.executable, "-c", script],
-            cwd=ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        )
+        result = subprocess.run([sys.executable, "-c", script], cwd=ROOT, env=env, capture_output=True, text=True, timeout=30, check=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("hosted FastAPI entrypoint import passed", result.stdout)
 

@@ -16,14 +16,7 @@ class AuditLogTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_event_is_persisted_and_payload_round_trips(self):
-        event_id = record_event(
-            "queue.enqueued",
-            entity_type="topic_queue",
-            entity_id=17,
-            payload={"source": "api", "count": 2},
-            db_path=self.db_path,
-            occurred_at="2026-11-26T12:00:00",
-        )
+        event_id = record_event("queue.enqueued", entity_type="topic_queue", entity_id=17, payload={"source": "api", "count": 2}, db_path=self.db_path, occurred_at="2026-11-26T12:00:00")
         self.assertGreater(event_id, 0)
         events = list_events(self.db_path)
         self.assertEqual(len(events), 1)
@@ -93,13 +86,7 @@ class AuditLogTests(unittest.TestCase):
             payload={
                 "error": "Authorization: Bearer inline-bearer-secret-value",
                 "request": "GET /callback?access_token=query-secret-value&state=public-state",
-                "details": [
-                    "refresh_token=refresh-secret-value",
-                    "api-key: api-secret-value",
-                    "Authorization: Bearer tiny",
-                    "Authorization: Basic dXNlcjpwYXNz",
-                    "ordinary status=completed",
-                ],
+                "details": ["refresh_token=refresh-secret-value", "api-key: api-secret-value", "Authorization: Bearer tiny", "Authorization: Basic dXNlcjpwYXNz", "ordinary status=completed"],
             },
             db_path=self.db_path,
         )
@@ -112,14 +99,7 @@ class AuditLogTests(unittest.TestCase):
         self.assertEqual(payload["details"][4], "ordinary status=completed")
         with open(self.db_path, "rb") as handle:
             raw_db = handle.read()
-        for secret in (
-            b"inline-bearer-secret-value",
-            b"query-secret-value",
-            b"refresh-secret-value",
-            b"api-secret-value",
-            b"tiny",
-            b"dXNlcjpwYXNz",
-        ):
+        for secret in (b"inline-bearer-secret-value", b"query-secret-value", b"refresh-secret-value", b"api-secret-value", b"tiny", b"dXNlcjpwYXNz"):
             self.assertNotIn(secret, raw_db)
 
     def test_invalid_event_type_is_rejected(self):
@@ -132,11 +112,7 @@ class AuditLogTests(unittest.TestCase):
             payload={
                 "job_id": "job-1",
                 "access_token": "access-secret",
-                "nested": {
-                    "refreshToken": "refresh-secret",
-                    "authorization": "Bearer secret",
-                    "safe_status": "ok",
-                },
+                "nested": {"refreshToken": "refresh-secret", "authorization": "Bearer secret", "safe_status": "ok"},
                 "items": [
                     {"api_key": "api-secret", "count": 2},
                     {"x-api-key": "header-api-secret", "bearer_token": "bearer-secret"},
@@ -169,16 +145,7 @@ class AuditLogTests(unittest.TestCase):
             raw_db = handle.read()
         self.assertNotIn(b"access-secret", raw_db)
         self.assertNotIn(b"refresh-secret", raw_db)
-        for secret in (
-            b"header-api-secret",
-            b"bearer-secret",
-            b"session-secret",
-            b"private-secret",
-            b"session-id-secret",
-            b"oauth-secret",
-            b"role-secret",
-            b"aws-secret",
-        ):
+        for secret in (b"header-api-secret", b"bearer-secret", b"session-secret", b"private-secret", b"session-id-secret", b"oauth-secret", b"role-secret", b"aws-secret"):
             self.assertNotIn(secret, raw_db)
 
 

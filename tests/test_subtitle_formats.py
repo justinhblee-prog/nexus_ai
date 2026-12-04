@@ -1,10 +1,6 @@
 import unittest
 
-from subtitle_formats import (
-    SubtitleFormatError,
-    export_subtitles,
-    import_subtitles,
-)
+from subtitle_formats import SubtitleFormatError, export_subtitles, import_subtitles
 
 
 class SubtitleFormatTests(unittest.TestCase):
@@ -36,10 +32,7 @@ class SubtitleFormatTests(unittest.TestCase):
             import_subtitles("1\n00:00:00,000 --> 00:00:01,000")
 
     def test_export_sorts_by_start_time(self):
-        cues = [
-            {"id": "b", "start_ms": 2000, "end_ms": 3000, "text": "B"},
-            {"id": "a", "start_ms": 0, "end_ms": 1000, "text": "A"},
-        ]
+        cues = [{"id": "b", "start_ms": 2000, "end_ms": 3000, "text": "B"}, {"id": "a", "start_ms": 0, "end_ms": 1000, "text": "A"}]
         output = export_subtitles(cues)
         self.assertLess(output.index("A"), output.index("B"))
 

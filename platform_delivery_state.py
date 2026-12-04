@@ -10,18 +10,7 @@ import hashlib
 import json
 
 
-STATES = (
-    "planned",
-    "permission_verified",
-    "destination_verified",
-    "upload_initialized",
-    "transferring",
-    "uploaded",
-    "finalized",
-    "published",
-    "failed",
-    "unknown",
-)
+STATES = ("planned", "permission_verified", "destination_verified", "upload_initialized", "transferring", "uploaded", "finalized", "published", "failed", "unknown")
 _FORWARD = {
     "planned": {"permission_verified", "failed"},
     "permission_verified": {"destination_verified", "failed"},
@@ -49,12 +38,7 @@ def build_idempotency_key(*, job_id, platform, destination_id, media_sha256):
 
 
 def new_delivery_session(*, job_id, platform, destination_id, media_sha256):
-    key = build_idempotency_key(
-        job_id=job_id,
-        platform=platform,
-        destination_id=destination_id,
-        media_sha256=media_sha256,
-    )
+    key = build_idempotency_key(job_id=job_id, platform=platform, destination_id=destination_id, media_sha256=media_sha256)
     return {
         "job_id": job_id,
         "platform": platform,

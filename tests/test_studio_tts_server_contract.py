@@ -34,14 +34,7 @@ class StudioTTSServerContractTests(unittest.TestCase):
         self.assertEqual(result["languages"], ["ko", "en", "ja"])
 
     def test_synthesis_endpoint_returns_wav_and_audio_metadata_headers(self):
-        payload = {
-            "audio": b"RIFF-test-wav",
-            "content_type": "audio/wav",
-            "sample_rate": 24000,
-            "language": "ko",
-            "speaker": "Sohee",
-            "model": "test-model",
-        }
+        payload = {"audio": b"RIFF-test-wav", "content_type": "audio/wav", "sample_rate": 24000, "language": "ko", "speaker": "Sohee", "model": "test-model"}
         request = server.SynthesizeRequest(text="NEXUS TTS test", language="ko", speaker="Sohee")
         with patch.object(server, "synthesize_qwen3_tts", return_value=payload):
             response = server.synthesize(request)
@@ -94,11 +87,7 @@ class StudioTTSServerContractTests(unittest.TestCase):
         from fastapi.testclient import TestClient
 
         with TestClient(server.app, base_url="http://127.0.0.1") as client:
-            response = client.post(
-                "/synthesize",
-                headers={"Origin": "https://attacker.example"},
-                json={"text": "hello", "language": "ko"},
-            )
+            response = client.post("/synthesize", headers={"Origin": "https://attacker.example"}, json={"text": "hello", "language": "ko"})
         self.assertEqual(response.status_code, 403)
 
 

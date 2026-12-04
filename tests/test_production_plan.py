@@ -40,12 +40,7 @@ class DailyProductionPlanTests(unittest.TestCase):
             build_daily_production_plan(["youtube", " "])
 
     def test_rejects_invalid_targets_and_mix(self):
-        for kwargs in (
-            {"total_target": 1},
-            {"minimum_per_site": 0},
-            {"original_share": 0},
-            {"original_share": 1},
-        ):
+        for kwargs in ({"total_target": 1}, {"minimum_per_site": 0}, {"original_share": 0}, {"original_share": 1}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 build_daily_production_plan(["youtube"], **kwargs)
 
@@ -57,10 +52,7 @@ class DailyProductionPlanTests(unittest.TestCase):
                 allocation = allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
                 self.assertEqual(len(allocation), plan["original_content_count"])
                 self.assertTrue(all(1 <= len(targets) <= site_count for targets in allocation))
-                self.assertEqual(
-                    {site: sum(site in targets for targets in allocation) for site in sites},
-                    plan["site_targets"],
-                )
+                self.assertEqual({site: sum(site in targets for targets in allocation) for site in sites}, plan["site_targets"])
                 self.assertTrue(all(len(targets) == len(set(targets)) for targets in allocation))
 
     def test_low_explicit_original_share_is_raised_to_feasible_master_count(self):

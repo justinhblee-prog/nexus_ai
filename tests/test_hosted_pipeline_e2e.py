@@ -65,15 +65,7 @@ class PipelineAdmin:
         if job_id != self.job["job_id"] or lease_token != self.job["render_lease"]:
             return "lease_lost"
         if success:
-            self.job.update(
-                {
-                    "stage": "review_pending",
-                    "approval_status": "pending",
-                    "output_storage_key": kwargs["output_storage_key"],
-                    "title": kwargs["title"],
-                    "script": kwargs["script"],
-                }
-            )
+            self.job.update({"stage": "review_pending", "approval_status": "pending", "output_storage_key": kwargs["output_storage_key"], "title": kwargs["title"], "script": kwargs["script"]})
             self.events.append(("rendered", "review_pending"))
             return "review_pending"
         self.job["stage"] = "failed"
@@ -115,13 +107,7 @@ class PipelineAdmin:
         if job_id != self.job["job_id"] or lease_token != self.job["upload_lease"]:
             return "lease_lost"
         if success:
-            self.job.update(
-                {
-                    "stage": "published",
-                    "provider_video_id": kwargs["video_id"],
-                    "privacy_status": "private",
-                }
-            )
+            self.job.update({"stage": "published", "provider_video_id": kwargs["video_id"], "privacy_status": "private"})
             self.events.append(("uploaded", "private"))
             return "published"
         self.job["stage"] = "approved"
@@ -139,13 +125,7 @@ class HostedPipelineEndToEndTests(unittest.TestCase):
         validator = Mock(return_value={"ok": True, "errors": []})
 
         try:
-            rendered = process_one_job(
-                admin,
-                "pipeline-render-test",
-                renderer=renderer,
-                validator=validator,
-                lease_seconds=60,
-            )
+            rendered = process_one_job(admin, "pipeline-render-test", renderer=renderer, validator=validator, lease_seconds=60)
         finally:
             if os.path.exists(rendered_path):
                 os.remove(rendered_path)
@@ -168,18 +148,8 @@ class HostedPipelineEndToEndTests(unittest.TestCase):
         admin.approve_for_test()
         config = Mock()
         config.refresh_access_token.return_value = "fresh-access-token"
-        config.upload_private_video.return_value = {
-            "video_id": "youtube-private-video-1",
-            "channel_id": "UC_NEXUS_TEST",
-            "privacy_status": "private",
-        }
-        uploaded = process_one_upload(
-            admin,
-            "pipeline-upload-test",
-            oauth_config_factory=lambda: config,
-            decrypt_token=lambda ciphertext, version: "decrypted-refresh-token",
-            lease_seconds=60,
-        )
+        config.upload_private_video.return_value = {"video_id": "youtube-private-video-1", "channel_id": "UC_NEXUS_TEST", "privacy_status": "private"}
+        uploaded = process_one_upload(admin, "pipeline-upload-test", oauth_config_factory=lambda: config, decrypt_token=lambda ciphertext, version: "decrypted-refresh-token", lease_seconds=60)
 
         self.assertTrue(uploaded)
         self.assertEqual(admin.job["stage"], "published")
@@ -189,16 +159,7 @@ class HostedPipelineEndToEndTests(unittest.TestCase):
         config.refresh_access_token.assert_called_once_with("decrypted-refresh-token")
         config.upload_private_video.assert_called_once()
         self.assertEqual(config.upload_private_video.call_args.args[4], "UC_NEXUS_TEST")
-        self.assertEqual(
-            admin.events,
-            [
-                ("rendered_storage_upload", "video/mp4"),
-                ("rendered", "review_pending"),
-                ("human_approved", "approved"),
-                ("provider_video_recorded", "youtube-private-video-1"),
-                ("uploaded", "private"),
-            ],
-        )
+        self.assertEqual(admin.events, [("rendered_storage_upload", "video/mp4"), ("rendered", "review_pending"), ("human_approved", "approved"), ("provider_video_recorded", "youtube-private-video-1"), ("uploaded", "private")])
 
 
 if __name__ == "__main__":

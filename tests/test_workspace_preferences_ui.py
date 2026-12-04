@@ -38,10 +38,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("D · 오른쪽 메뉴", self.html)
 
     def test_all_navigation_layouts_preserve_identical_content_hierarchy_and_brand_tokens(self):
-        self.assertIn(
-            "/* Layout-only enforcement: navigation presets preserve the selected brand theme and content hierarchy. */",
-            self.html,
-        )
+        self.assertIn("/* Layout-only enforcement: navigation presets preserve the selected brand theme and content hierarchy. */", self.html)
         self.assertIn(":root[data-layout] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
@@ -77,10 +74,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("settingsSaveRequestId++;", self.html)
 
     def test_switching_workspace_reloads_its_own_preferences(self):
-        self.assertIn(
-            "active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;",
-            self.html,
-        )
+        self.assertIn("active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;", self.html)
         self.assertIn("await loadWorkspaceSettings()", self.html)
         self.assertIn("await load()", self.html)
 
@@ -137,10 +131,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertIn("theme:themeNameFromStored(result.settings.theme)", self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
-        self.assertIn(
-            "theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')",
-            (ROOT / "supabase/migrations/20261203184500_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"),
-        )
+        self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261203184500_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
 
     def test_brand_themes_preserve_nexus_typography_and_selected_accent(self):
         self.assertIn("const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
@@ -155,14 +146,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_workspace_switch_clears_previous_tenant_snapshot_before_fetch(self):
         self.assertIn("workspaceSettingsRequestId=0", self.html)
-        self.assertIn(
-            "loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;",
-            self.html,
-        )
-        self.assertIn(
-            "lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null}",
-            self.html,
-        )
+        self.assertIn("loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;", self.html)
+        self.assertIn("lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null}", self.html)
         self.assertIn("이전 워크스페이스 데이터는 표시하지 않습니다.", self.html)
 
     def test_workspace_preferences_discard_out_of_order_responses(self):

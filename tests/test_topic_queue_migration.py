@@ -14,14 +14,8 @@ class HostedTopicQueueMigrationContractTests(unittest.TestCase):
 
     def test_table_is_scoped_to_workspace_and_auth_user(self):
         self.assertIn("create table if not exists public.shorts_topic_queue", self.normalized)
-        self.assertRegex(
-            self.normalized,
-            r"workspace_id text not null references public\.workspaces\(workspace_id\) on delete cascade",
-        )
-        self.assertRegex(
-            self.normalized,
-            r"user_id uuid not null references auth\.users\(id\) on delete cascade",
-        )
+        self.assertRegex(self.normalized, r"workspace_id text not null references public\.workspaces\(workspace_id\) on delete cascade")
+        self.assertRegex(self.normalized, r"user_id uuid not null references auth\.users\(id\) on delete cascade")
 
     def test_topic_normalization_and_input_constraints_are_present(self):
         self.assertIn("normalized_topic text generated always as", self.normalized)
@@ -32,10 +26,7 @@ class HostedTopicQueueMigrationContractTests(unittest.TestCase):
 
     def test_rls_is_enabled_and_all_policies_bind_user_and_workspace(self):
         self.assertIn("alter table public.shorts_topic_queue enable row level security", self.normalized)
-        policies = re.findall(
-            r"create policy shorts_topic_queue_member_(?:read|insert|delete).*?;",
-            self.normalized,
-        )
+        policies = re.findall(r"create policy shorts_topic_queue_member_(?:read|insert|delete).*?;", self.normalized)
         self.assertEqual(len(policies), 3)
         for policy in policies:
             self.assertIn("user_id = (select auth.uid())", policy)
@@ -47,18 +38,9 @@ class HostedTopicQueueMigrationContractTests(unittest.TestCase):
         self.assertIn("array['owner','admin','editor']", delete_policy)
 
     def test_client_privileges_are_minimal_and_no_update_is_granted(self):
-        self.assertIn(
-            "revoke all on table public.shorts_topic_queue from public, anon, authenticated",
-            self.normalized,
-        )
-        self.assertIn(
-            "grant select, insert, delete on table public.shorts_topic_queue to authenticated",
-            self.normalized,
-        )
-        self.assertNotRegex(
-            self.normalized,
-            r"grant\s+[^;]*\bupdate\b[^;]*on\s+(?:table\s+)?public\.shorts_topic_queue",
-        )
+        self.assertIn("revoke all on table public.shorts_topic_queue from public, anon, authenticated", self.normalized)
+        self.assertIn("grant select, insert, delete on table public.shorts_topic_queue to authenticated", self.normalized)
+        self.assertNotRegex(self.normalized, r"grant\s+[^;]*\bupdate\b[^;]*on\s+(?:table\s+)?public\.shorts_topic_queue")
         self.assertNotIn("to service_role", self.normalized)
 
 
