@@ -7,10 +7,10 @@ WORKSPACE = Path(__file__).resolve().parents[1] / "workspace.html"
 def test_four_brand_themes_are_selectable_and_visible():
     source = WORKSPACE.read_text(encoding="utf-8")
     for theme in ("spotify", "pinterest", "runwayml", "apple"):
-        assert f'data-visual-theme="{theme}"' in source
+        assert f'data-theme="{theme}"' in source
         assert f':root[data-theme="{theme}"]' in source
     assert ".appearance-customization{display:none!important;}" not in source
-    assert ".visual-theme-setting,:root[data-layout] .appearance-customization{display:none!important}" not in source
+    assert "data-visual-theme=" not in source
 
 
 def test_apply_settings_preserves_selected_theme_and_preferences():
