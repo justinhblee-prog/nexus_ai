@@ -146,6 +146,13 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(entry["history"][-1]["kind"], "keyboard-interrupt-checkpoint")
 
 
+    def test_powershell_launcher_treats_checkpointed_interrupt_as_normal_stop(self):
+        launcher = Path(__file__).resolve().parents[1] / "scripts" / "nexus_autopilot.ps1"
+        source = launcher.read_text(encoding="utf-8")
+        self.assertIn("$LASTEXITCODE -eq 130", source)
+        self.assertIn("unfinished jobs were checkpointed and can be resumed", source)
+        self.assertIn("$LASTEXITCODE -ne 0", source)
+
     def test_only_one_runner_can_hold_the_queue_lock(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
