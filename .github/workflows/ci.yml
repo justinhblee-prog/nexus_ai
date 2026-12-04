@@ -1,0 +1,98 @@
+name: Python quality gate
+
+on:
+  pull_request:
+    branches:
+      - feat/nexus-studio-gpu-guard-four-theme-20261204
+  push:
+    branches:
+      - feat/nexus-l0-l3-orchestration-20261204
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-quality:
+    name: Ruff, pytest, coverage, and dependency integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUNBUFFERED: "1"
+      NEXUS_AUTH_ENABLED: "true"
+      PYTHONPATH: "."
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install project and development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      - name: Verify dependency consistency
+        run: python -m pip check
+
+      - name: Ruff safe autofixes and lint
+        run: |
+          ruff check --config pyproject.toml --fix .
+          ruff check --config pyproject.toml --output-format=github .
+
+      - name: Ruff formatting
+        run: ruff format --config pyproject.toml --check .
+
+      - name: Install FFmpeg for renderer integration tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+
+      - name: Compile Python modules
+        run: python -m compileall -q .
+
+      - name: Set up Node for browser script syntax validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate workspace JavaScript syntax
+        run: |
+          python -c "from pathlib import Path; import re; html=Path('workspace.html').read_text(encoding='utf-8'); scripts=re.findall(r'<script>(.*?)</script>', html, re.S); assert scripts; Path('/tmp/nexus-workspace.js').write_text(scripts[-1], encoding='utf-8')"
+          node --check /tmp/nexus-workspace.js
+          node --check frontend/i18n.js
+          node --check frontend/global-intelligence.js
+
+      - name: Set up Go for secret scanning
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+          cache: false
+
+      - name: Install Gitleaks
+        run: go install github.com/zricethezav/gitleaks/v8@v8.25.1
+
+      - name: Scan repository files for secrets
+        run: |
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          gitleaks dir . --config .gitleaks.toml --redact --no-banner
+
+      - name: Run pytest with coverage
+        run: |
+          pytest -v --cov=api_server --cov=app --cov=hosted_intelligence --cov=supabase_rest --cov-report=term-missing --cov-report=xml
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-python-coverage
+          path: coverage.xml
+          if-no-files-found: ignore
+          retention-days: 7
