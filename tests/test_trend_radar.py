@@ -227,6 +227,53 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(items, [])
         self.assertIsNone(error)
 
+    def test_rss_fetch_retries_rate_limit_using_retry_after(self):
+        xml = b"<rss><channel><item><title>Recovered story</title></item></channel></rss>"
+
+        class Response:
+            def __init__(self, status_code, content=b"", headers=None):
+                self.status_code = status_code
+                self.content = content
+                self.headers = headers or {}
+
+            def raise_for_status(self):
+                if self.status_code >= 400:
+                    raise trend_radar.requests.HTTPError(
+                        f"{self.status_code} response", response=self
+                    )
+
+        limited = Response(429, headers={"Retry-After": "0.25"})
+        recovered = Response(200, content=xml)
+        with patch.object(trend_radar.requests, "get", side_effect=[limited, recovered]) as get, \
+             patch.object(trend_radar.time, "sleep") as sleep:
+            items, error = trend_radar._parse_rss_safe(
+                "KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR"
+            )
+
+        self.assertIsNone(error)
+        self.assertEqual([item[1] for item in items], ["Recovered story"])
+        self.assertEqual(get.call_count, 2)
+        sleep.assert_called_once_with(0.25)
+
+    def test_rss_fetch_does_not_retry_permanent_client_errors(self):
+        class Response:
+            status_code = 404
+            headers = {}
+
+            def raise_for_status(self):
+                raise trend_radar.requests.HTTPError("404 Client Error")
+
+        with patch.object(trend_radar.requests, "get", return_value=Response()) as get, \
+             patch.object(trend_radar.time, "sleep") as sleep:
+            items, error = trend_radar._parse_rss_safe(
+                "KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR"
+            )
+
+        self.assertEqual(items, [])
+        self.assertIn("404 Client Error", error)
+        get.assert_called_once()
+        sleep.assert_not_called()
+
     def test_rss_parser_rejects_credentialed_or_malformed_article_links(self):
         xml = b"""<rss><channel>
           <item><title>Safe story</title><link>https://example.test/safe</link></item>
