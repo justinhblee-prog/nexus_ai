@@ -4239,8 +4239,9 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
         selected_region = str(region or "").strip().upper()
         configured_regions = {str(item[0]).strip().upper() for item in getattr(trend_radar, "MARKET_REGIONS", ()) if item and str(item[0]).strip()}
-        if selected_region and selected_region not in configured_regions:
-            raise HTTPException(status_code=422, detail="region is not a configured market")
+        # GLOBAL is a source scope, not a country market; allow it for source-level signals.
+        if selected_region and selected_region not in (configured_regions | {"GLOBAL"}):
+            raise HTTPException(status_code=422, detail="region is not a configured market or GLOBAL scope")
         from hosted_intelligence import build_intelligence_snapshot
 
         # Use the same membership-checked trend reader as the workspace Trends
