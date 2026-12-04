@@ -70,9 +70,14 @@ print("hosted FastAPI entrypoint import passed")
 
     def test_hosted_startup_skips_local_sqlite_and_output_directory_writes(self):
         api = (ROOT / "api_server.py").read_text(encoding="utf-8")
-        startup_start = api.index('@app.on_event("startup")')
+        startup_start = api.index("def startup_event():")
         startup_end = api.index("\nclass LoginReq", startup_start)
         startup = api[startup_start:startup_end]
+        self.assertIn("app = FastAPI(title=\"NEXUS STUDIO PRO API\", lifespan=app_lifespan)", api)
+        lifespan_start = api.index("async def app_lifespan(")
+        lifespan_end = api.index("\n\napp = FastAPI", lifespan_start)
+        self.assertIn("startup_event()", api[lifespan_start:lifespan_end])
+        self.assertNotIn('@app.on_event("startup")', api)
         self.assertLess(startup.index("if is_hosted_auth_enabled():"), startup.index("init_app_db()"))
         self.assertIn("return", startup[startup.index("if is_hosted_auth_enabled():") :])
         output_start = api.index("# Local filesystem output is used only")
