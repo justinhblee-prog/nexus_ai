@@ -42,6 +42,44 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         self.assertIn("Do not add facts", kwargs["json"]["messages"][0]["content"])
         self.assertEqual(kwargs["timeout"], 180)
 
+    def test_translation_rejects_unsupported_locale_and_platform_before_network(self):
+        http = Mock()
+        for kwargs in (
+            {"target_locale": "fr-FR", "platform_id": "youtube"},
+            {"target_locale": "en-US", "platform_id": "unknown"},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                translate_with_ollama(
+                    title="Title", description="Body", env={"NEXUS_OLLAMA_BASE_URL": "http://ollama:11434"},
+                    http_request=http, **kwargs,
+                )
+        http.assert_not_called()
+
+    def test_translation_rejects_oversized_source_before_network(self):
+        http = Mock()
+        for title, description in (("T" * 201, ""), ("Title", "D" * 12001)):
+            with self.subTest(title_length=len(title), description_length=len(description)), self.assertRaises(ValueError):
+                translate_with_ollama(
+                    title=title, description=description, target_locale="en-US",
+                    platform_id="youtube", env={"NEXUS_OLLAMA_BASE_URL": "http://ollama:11434"},
+                    http_request=http,
+                )
+        http.assert_not_called()
+
+    def test_translation_rejects_oversized_model_output(self):
+        http = Mock()
+        response = Mock()
+        response.json.return_value = {
+            "message": {"content": json.dumps({"title": "T" * 201, "description": "Body"})}
+        }
+        http.return_value = response
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_translation_output_exceeds_limit"):
+            translate_with_ollama(
+                title="Title", description="Body", target_locale="en-US",
+                platform_id="youtube", env={"NEXUS_OLLAMA_BASE_URL": "http://ollama:11434"},
+                http_request=http,
+            )
+
     def test_translation_is_disabled_without_explicit_local_ollama_endpoint(self):
         http = Mock()
         with self.assertRaisesRegex(RuntimeError, "local_ollama_not_configured"):
