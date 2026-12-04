@@ -934,9 +934,13 @@ def hosted_topic_queue_add(workspace_id: str, req: HostedTopicQueueCreateReq, re
     topic = " ".join(req.topic.split())
     if not topic:
         raise HTTPException(status_code=422, detail="Topic is required")
-    source_url = req.source_url.strip() if req.source_url else None
-    if source_url and not source_url.startswith("https://"):
-        raise HTTPException(status_code=422, detail="Only HTTPS source URLs are accepted")
+    from hosted_intelligence import normalize_source_url
+
+    source_url = None
+    if req.source_url:
+        source_url = normalize_source_url(req.source_url)
+        if not source_url.startswith("https://"):
+            raise HTTPException(status_code=422, detail="source_url must be a valid HTTPS URL")
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     try:
@@ -1080,20 +1084,22 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
 @app.post("/api/hosted/workspaces/{workspace_id}/trend-approvals")
 def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq, request: Request):
     _validate_workspace_id(workspace_id)
-    client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
     topic = req.topic.strip()
     region = (req.region or "GLOBAL").strip().upper()
     category = req.category.strip()
     source_name = req.source_name.strip()
-    source_url = req.source_url.strip()
+    from hosted_intelligence import normalize_source_url
+
+    source_url = ""
+    if req.source_url:
+        source_url = normalize_source_url(req.source_url)
+        if not source_url.startswith("https://"):
+            raise HTTPException(status_code=422, detail="source_url must be a valid HTTPS URL")
     if not topic:
         raise HTTPException(status_code=422, detail="topic is required")
-    if source_url:
-        parsed = urlparse(source_url)
-        if parsed.scheme != "https" or not parsed.netloc:
-            raise HTTPException(status_code=422, detail="source_url must be an HTTPS URL")
     trend_key = hashlib.sha256("\x1f".join((topic.casefold(), region, category.casefold(), source_name.casefold(), source_url)).encode("utf-8")).hexdigest()
+    client = _hosted_rest_client(request)
     try:
         member_role = _require_workspace_member(client, workspace_id, user_id)
         if member_role not in ("owner", "admin", "editor"):
