@@ -1,9 +1,11 @@
+import ast
 import unittest
+from pathlib import Path
 from unittest.mock import Mock
 
 import requests
 
-from supabase_rest import SupabaseRestClient, SupabaseRestError
+from supabase_rest import SupabaseRestClient, SupabaseRestError, _ALLOWED_TABLES
 
 
 ENV = {
@@ -14,6 +16,25 @@ ENV = {
 
 
 class SupabaseRestClientTests(unittest.TestCase):
+    def test_every_literal_api_table_access_is_allowlisted(self):
+        api_path = Path(__file__).resolve().parents[1] / "api_server.py"
+        tree = ast.parse(api_path.read_text(encoding="utf-8"))
+        accessed = set()
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                continue
+            if node.func.attr not in {"select", "insert", "update", "delete", "count"} or not node.args:
+                continue
+            table_arg = node.args[0]
+            if isinstance(table_arg, ast.Constant) and isinstance(table_arg.value, str):
+                accessed.add(table_arg.value)
+        self.assertTrue(accessed, "Expected literal Supabase table accesses in api_server.py")
+        self.assertEqual(
+            accessed - _ALLOWED_TABLES,
+            set(),
+            "api_server.py references tables missing from the Supabase REST allowlist",
+        )
+
     def test_select_uses_user_jwt_and_publishable_key_not_service_role(self):
         http = Mock()
         response = Mock(status_code=200)
