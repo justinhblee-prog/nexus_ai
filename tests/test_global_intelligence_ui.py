@@ -155,15 +155,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f"{code}:[", self.js)
     def test_every_configured_market_has_a_world_map_marker(self):
         radar = (ROOT / "trend_radar.py").read_text(encoding="utf-8")
-        market_match = re.search(r"MARKET_REGIONS = \\(([\\s\\S]*?)\\n\\)", radar)
+        market_match = re.search(r"MARKET_REGIONS = \(([\s\S]*?)\n\)", radar)
         coordinate_match = re.search(
-            r"const NEXUS_MARKET_COORDINATES = \\{([\\s\\S]*?)\\n    \\};",
+            r"const NEXUS_MARKET_COORDINATES = \{([\s\S]*?)\n    \};",
             self.js,
         )
         self.assertIsNotNone(market_match)
         self.assertIsNotNone(coordinate_match)
-        configured = set(re.findall(r'\\("([A-Z]{2})",', market_match.group(1)))
-        mapped = set(re.findall(r"\\b([A-Z]{2}):\\[", coordinate_match.group(1)))
+        configured = set(re.findall(r'\("([A-Z]{2})",', market_match.group(1)))
+        mapped = set(re.findall(r"\b([A-Z]{2}):\[", coordinate_match.group(1)))
         self.assertEqual(len(configured), 46)
         self.assertEqual(mapped, configured)
 
