@@ -102,10 +102,7 @@ class NexusCompletionGateTests(unittest.TestCase):
                 acceptance = tasks[task_id].get("acceptance")
                 self.assertTrue(acceptance)
                 self.assertTrue(
-                    all(
-                        isinstance(item, str) and item.strip()
-                        for item in acceptance
-                    )
+                    all(isinstance(item, str) and item.strip() for item in acceptance)
                 )
 
 
