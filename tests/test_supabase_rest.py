@@ -175,6 +175,27 @@ class SupabaseRestClientTests(unittest.TestCase):
         })
         self.assertEqual(rows, [{"topic": "AI"}])
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+    def test_hosted_approval_tables_are_allowlisted_with_verified_user_jwt(self):
+        tables = (
+            "shorts_job_studio_settings",
+            "workspace_approval_delegations",
+            "workspace_approval_events",
+            "workspace_approval_policies",
+            "workspace_production_approvals",
+            "workspace_trend_approvals",
+        )
+        for table in tables:
+            with self.subTest(table=table):
+                http = Mock()
+                response = Mock(status_code=200)
+                response.json.return_value = []
+                http.return_value = response
+                client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+                self.assertEqual(client.select(table, {"select": "*", "workspace_id": "eq.wsp_1"}), [])
+                self.assertEqual(http.call_args.args[0], "GET")
+                self.assertTrue(http.call_args.args[1].endswith("/rest/v1/" + table))
+                self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+
     def test_workspace_preferences_are_accessible_only_through_verified_user_jwt(self):
         http = Mock()
         response = Mock(status_code=200)
