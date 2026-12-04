@@ -26,6 +26,14 @@ def translate_with_ollama(
     http_request=None,
 ) -> dict:
     values = os.environ if env is None else env
+    if target_locale not in {"en-US", "ja-JP"}:
+        raise ValueError("target_locale must be en-US or ja-JP")
+    if platform_id not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
+        raise ValueError("unsupported platform_id")
+    if not isinstance(title, str) or not title.strip() or len(title) > 200:
+        raise ValueError("title must contain 1-200 characters")
+    if not isinstance(description, str) or len(description) > 12000:
+        raise ValueError("description must contain at most 12000 characters")
     base_url = str(values.get("NEXUS_OLLAMA_BASE_URL", "")).strip().rstrip("/")
     parsed = urlparse(base_url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
@@ -88,6 +96,8 @@ def translate_with_ollama(
         raise RuntimeError("local_ollama_translation_title_missing")
     if not isinstance(translated_description, str):
         raise RuntimeError("local_ollama_translation_description_invalid")
+    if len(translated_title.strip()) > 200 or len(translated_description.strip()) > 12000:
+        raise RuntimeError("local_ollama_translation_output_exceeds_limit")
     return {
         "title": translated_title.strip(),
         "description": translated_description.strip(),
@@ -315,10 +325,12 @@ def adapt_short_content_for_platform(
         raise RuntimeError("local_ollama_endpoint_must_be_private")
     if platform_id not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
         raise ValueError("unsupported platform_id")
+    if target_locale is not None and target_locale not in {"ko-KR", "en-US", "ja-JP"}:
+        raise ValueError("target_locale must be ko-KR, en-US, or ja-JP")
     source_title = " ".join(str(title or "").split())
     source_script = " ".join(str(script or "").split())
-    if not source_title or not 180 <= len(source_script) <= 12000:
-        raise ValueError("source title and script are required")
+    if not 1 <= len(source_title) <= 200 or not 180 <= len(source_script) <= 12000:
+        raise ValueError("source title and script are outside supported limits")
     model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5:7b")).strip()
     if not model:
         raise RuntimeError("local_ollama_model_not_configured")

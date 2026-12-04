@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "description": "NEXUS product completion backlog. Agent jobs require explicit local --enable-agent; approval gates remain blocked until explicitly authorized.",
+  "tasks": [
+    {
+      "id": "baseline-validation",
+      "title": "Run baseline repository validation",
+      "kind": "command",
+      "priority": 1,
+      "command": [
+        "python",
+        "-m",
+        "compileall",
+        "-q",
+        "scripts",
+        "tests"
+      ],
+      "max_attempts": 2,
+      "acceptance": [
+        "Python scripts compile"
+      ]
+    },
+    {
+      "id": "frontend-world-map",
+      "title": "Complete global world-map dashboard",
+      "kind": "agent",
+      "priority": 10,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Inspect the current NEXUS repository and product requirements in AGENTS.md, DESIGN.md and relevant frontend docs. Implement the unfinished PC-first global intelligence dashboard: wide world map, country selection opens country trend details, selecting a trend starts the existing create workflow. Preserve the dark design tokens and existing API contracts. Do not invent fake live metrics; label demo data. Add/update tests and run relevant checks. Do not deploy or change production."
+    },
+    {
+      "id": "backend-trend-integration",
+      "title": "Complete trend-to-create backend integration",
+      "kind": "agent",
+      "priority": 11,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Inspect current backend APIs and frontend integration. Complete the global/country trend selection to content-job creation path with real existing backend contracts, validation, idempotency and tests. Do not add paid APIs or fake live data. Keep human approval before publishing."
+    },
+    {
+      "id": "oauth-account-flows",
+      "title": "Close OAuth and multi-account onboarding gaps",
+      "kind": "agent",
+      "priority": 12,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Audit signup/login, existing Google OAuth callback and multi-account connection flows against current implementation and tests. Fix broken navigation/state persistence and add regression tests. Do not ask to redo already completed Google consent. Do not expose secrets or alter production settings."
+    },
+    {
+      "id": "review-publishing-safety",
+      "title": "Verify review and private-by-default publishing",
+      "kind": "agent",
+      "priority": 13,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Audit review, approval, YouTube/TikTok publishing flows. Ensure explicit human approval is mandatory and YouTube uploads default to private. Add missing regression tests and fix defects. Do not publish or connect live accounts."
+    },
+    {
+      "id": "tts-local-acceptance",
+      "title": "Prepare local TTS acceptance without inference",
+      "kind": "agent",
+      "priority": 14,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Review local Qwen TTS implementation and Windows RTX 3070 Ti Laptop 8GB constraints. Improve setup, diagnostics and benchmark readiness only. Do not download model weights, execute inference/sampling, or claim quality acceptance."
+    },
+    {
+      "id": "analytics-localization",
+      "title": "Complete analytics and localization coverage",
+      "kind": "agent",
+      "priority": 15,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Audit real YouTube Analytics API integration and KO/EN/JA localization coverage. Implement missing read-model/UI wiring and tests. Do not substitute estimated analytics for API data and do not change live accounts."
+    },
+    {
+      "id": "integration-regression",
+      "title": "Run integration regression suite",
+      "kind": "command",
+      "priority": 90,
+      "depends_on": [
+        "frontend-world-map",
+        "oauth-account-flows",
+        "review-publishing-safety",
+        "tts-local-acceptance",
+        "analytics-localization",
+        "studio-editor-completion",
+        "global-trend-ingestion",
+        "product-localization",
+        "daily-throughput"
+      ],
+      "command": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "max_attempts": 2
+    },
+    {
+      "id": "preview-deployment-approval",
+      "title": "Preview deployment approval gate",
+      "kind": "approval",
+      "priority": 100,
+      "depends_on": [
+        "integration-regression"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit approval and available free Vercel Preview quota. Approval records the gate only; it does not deploy. Production deployment is prohibited."
+    },
+    {
+      "id": "studio-editor-completion",
+      "title": "Complete editor waveform, transitions and script translation",
+      "kind": "agent",
+      "priority": 16,
+      "depends_on": [
+        "frontend-world-map",
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Inspect the current Studio timeline implementation and ledger. Implement only unfinished editor outcomes: waveform visualization/UX, bounded transitions/keyframes, and optional KO/EN/JA script translation using already available local/free components. Do not add paid APIs or hosted dependencies. Add tests and run a passing check after the final edit."
+    },
+    {
+      "id": "global-trend-ingestion",
+      "title": "Complete code-side global trend ingestion and provenance",
+      "kind": "agent",
+      "priority": 17,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Inspect the existing trend collectors, source allowlists, observation schema and ledger. Complete remaining code-side collection, provenance, freshness, deduplication, country/category normalization, and failure handling. Keep collectors disabled unless existing authorization says otherwise; do not apply live migrations or activate workers. Add tests and run a passing check after the final edit."
+    },
+    {
+      "id": "product-localization",
+      "title": "Complete product-wide KO EN JA localization",
+      "kind": "agent",
+      "priority": 18,
+      "depends_on": [
+        "frontend-world-map",
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Audit product-wide KO/EN/JA localization across dashboard, discovery, studio, review, publishing, analytics and operations. Reuse existing locale infrastructure, complete missing user-visible strings and locale-aware formatting, and add regression coverage. Do not reopen verified locale work without evidence. Run a passing check after the final edit."
+    },
+    {
+      "id": "daily-throughput",
+      "title": "Complete safe multi-platform daily batch throughput",
+      "kind": "agent",
+      "priority": 19,
+      "depends_on": [
+        "backend-trend-integration",
+        "tts-local-acceptance"
+      ],
+      "max_attempts": 2,
+      "prompt": "Audit the existing engine throughput branch and current pipeline. Complete the safe daily batch workflow for original content plus platform-specific adaptations, bounded concurrency, retries, idempotency and per-platform policy checks. Preserve human approval and private-by-default YouTube uploads. Do not publish, activate hosted workers, or use paid APIs. Add tests and run a passing check after the final edit."
+    },
+    {
+      "id": "local-gpu-sampling-approval",
+      "title": "Owner approval for local TTS model download and GPU sampling",
+      "kind": "approval",
+      "priority": 96,
+      "depends_on": [
+        "tts-local-acceptance"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit user approval before any Qwen model download, GPU inference, sampling or audio-quality acceptance."
+    },
+    {
+      "id": "live-supabase-rollout-approval",
+      "title": "Owner approval for live Supabase migrations and worker activation",
+      "kind": "approval",
+      "priority": 97,
+      "depends_on": [
+        "global-trend-ingestion"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit user approval, backup and rollback plan before live migrations, ACL changes or worker activation."
+    },
+    {
+      "id": "provider-e2e-approval",
+      "title": "Owner approval for private YouTube and TikTok provider E2E",
+      "kind": "approval",
+      "priority": 98,
+      "depends_on": [
+        "review-publishing-safety"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit user approval for provider-side private upload and TikTok creator/app E2E. No upload or publication occurs automatically."
+    }
+  ]
+}
