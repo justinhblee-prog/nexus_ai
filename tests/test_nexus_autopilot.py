@@ -45,6 +45,25 @@ class AutopilotContractTests(unittest.TestCase):
         }
         self.assertEqual(set(tasks["l0-nexus-product-completion"]["depends_on"]), required)
 
+    def test_completion_gates_define_explicit_acceptance_criteria(self):
+        tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
+        required = {
+            "l1-frontend-track",
+            "l1-backend-track",
+            "l1-engine-track",
+            "l1-automation-track",
+            "l1-platform-track",
+            "l1-quality-track",
+            "l2-process-integration",
+            "l3-activity-task-validation",
+            "integration-regression",
+            "l0-nexus-product-completion",
+        }
+        for task_id in required:
+            with self.subTest(task=task_id):
+                self.assertTrue(tasks[task_id].get("acceptance"))
+                self.assertTrue(all(isinstance(item, str) and item.strip() for item in tasks[task_id]["acceptance"]))
+
 
     def test_cycle_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "cycle"):
