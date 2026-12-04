@@ -80,6 +80,37 @@ class StudioProjectContractTests(unittest.TestCase):
         self.assertEqual(clip["transition_in_ms"], 400)
         self.assertEqual(clip["transition_out_ms"], 600)
 
+    def test_visual_clip_keyframes_are_bounded_and_ordered(self):
+        project = sample_project()
+        project["tracks"][0]["clips"][0]["keyframes"] = [
+            {"time_ms": 0, "scale": 1.0, "x": 0.5, "y": 0.5},
+            {"time_ms": 5000, "scale": 1.2, "x": 0.4, "y": 0.6},
+        ]
+        self.assertEqual(len(validate_project_document(project)["tracks"][0]["clips"][0]["keyframes"]), 2)
+        project["tracks"][0]["clips"][0]["keyframes"][1]["scale"] = 1.6
+        with self.assertRaisesRegex(ProjectValidationError, "clip_keyframe_scale_out_of_range"):
+            validate_project_document(project)
+        project["tracks"][0]["clips"][0]["keyframes"][1]["scale"] = 1.2
+        project["tracks"][0]["clips"][0]["keyframes"][1]["time_ms"] = 0
+        with self.assertRaisesRegex(ProjectValidationError, "clip_keyframe_time_invalid"):
+            validate_project_document(project)
+        project["tracks"][0]["clips"][0]["keyframes"][1]["time_ms"] = 5000
+        project["tracks"][0]["clips"][0]["keyframes"][1]["x"] = 1.1
+        with self.assertRaisesRegex(ProjectValidationError, "clip_keyframe_position_out_of_range"):
+            validate_project_document(project)
+
+    def test_keyframe_command_persists_detached_keyframe_values(self):
+        keyframes = [
+            {"time_ms": 0, "scale": 1.0, "x": 0.5, "y": 0.5},
+            {"time_ms": 5000, "scale": 1.15, "x": 0.5, "y": 0.5},
+        ]
+        updated = apply_timeline_command(sample_project(), {
+            "type": "keyframes", "track_id": "video-1", "clip_id": "clip-1",
+            "keyframes": keyframes,
+        })
+        keyframes[1]["scale"] = 1.5
+        self.assertEqual(updated["tracks"][0]["clips"][0]["keyframes"][1]["scale"], 1.15)
+
     def test_move_command_does_not_mutate_input(self):
         original = sample_project()
         updated = apply_timeline_command(original, {

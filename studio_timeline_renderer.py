@@ -4,6 +4,7 @@ from __future__ import annotations
 import glob
 import math
 import os
+from itertools import pairwise
 
 from subtitle_layout import subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
 from video_encoding import write_video_with_fallback
@@ -28,6 +29,35 @@ def _apply_clip_transitions(clip, clip_doc: dict, *, audio: bool = False):
         if fade_out:
             effects.append(vfx.FadeOut(fade_out))
     return clip.with_effects(effects)
+
+
+def _apply_clip_keyframes(clip, keyframes: list[dict]):
+    """Apply a bounded linear scale/position animation to a visual clip."""
+    if not keyframes:
+        return clip
+    base_width, base_height = clip.w, clip.h
+
+    def value_at(seconds: float, field: str, default: float):
+        point_ms = max(0.0, seconds * 1000)
+        first = keyframes[0]
+        if point_ms <= first["time_ms"]:
+            return float(first.get(field, default))
+        for left, right in pairwise(keyframes):
+            if point_ms <= right["time_ms"]:
+                span = right["time_ms"] - left["time_ms"]
+                ratio = (point_ms - left["time_ms"]) / span
+                start = float(left.get(field, default))
+                end = float(right.get(field, default))
+                return start + (end - start) * ratio
+        return float(keyframes[-1].get(field, default))
+
+    resized = clip.resized(lambda seconds: value_at(seconds, "scale", 1.0))
+    return resized.with_position(
+        lambda seconds: (
+            int((base_width - base_width * value_at(seconds, "scale", 1.0)) * value_at(seconds, "x", 0.5)),
+            int((base_height - base_height * value_at(seconds, "scale", 1.0)) * value_at(seconds, "y", 0.5)),
+        )
+    )
 
 
 def _font(language: str, size: int):
@@ -179,7 +209,9 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                         audio_layers.append(audio.with_start(start))
                     clip = clip.without_audio()
                 clip = _apply_clip_transitions(clip, clip_doc)
-                clip = _cover(clip, width, height).with_start(start)
+                clip = _cover(clip, width, height)
+                clip = _apply_clip_keyframes(clip, clip_doc.get("keyframes") or [])
+                clip = clip.with_start(start)
                 video_layers.append(clip)
 
         # Narration is a separate mix layer: an explicitly declared music/SFX
