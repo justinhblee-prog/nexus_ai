@@ -69,14 +69,7 @@ jobs:
       - name: Scan repository files for secrets
         run: |
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-          gitleaks dir . --report-format json --report-path gitleaks-report.json --redact --no-banner || true
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          report = json.loads(Path("gitleaks-report.json").read_text(encoding="utf-8"))
-          for finding in report:
-              print(f"{finding.get('RuleID')}: {finding.get('File')}:{finding.get('StartLine')} — {finding.get('Description')}")
-          PY
+          gitleaks dir . --redact --no-banner
 
       - name: Run pytest with coverage
         run: |
