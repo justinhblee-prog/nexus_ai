@@ -1,0 +1,35 @@
+[project]
+name = "nexus-studio-pro"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115.0",
+  "requests>=2.32.0",
+  "PyJWT[crypto]>=2.10.1,<3.0.0",
+  "cryptography>=44.0.0,<47.0.0",
+  "google-auth>=2.29.0",
+  "google-auth-oauthlib>=1.2.1",
+  "google-api-python-client>=2.140.0",
+]
+
+[tool.vercel]
+entrypoint = "main:app"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 300
+extend-exclude = ["output", "artifacts", ".venv", ".venv-*", "venv", "venv-*"]
+
+[tool.ruff.format]
+skip-magic-trailing-comma = true
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+"app.py" = ["E402"]
+"scripts/*.py" = ["E402"]
+"tests/test_nexus_backup.py" = ["E402"]
+"studio_timeline_renderer.py" = ["F841"]
+"tests/test_topic_queue.py" = ["F841"]
+"vercel_entrypoint.py" = ["F401"]

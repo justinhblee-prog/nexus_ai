@@ -1,0 +1,157 @@
+import importlib
+import os
+import sys
+import types
+import unittest
+from unittest.mock import Mock, patch
+
+from fastapi import HTTPException
+from starlette.requests import Request
+
+
+USER_ID = "11111111-1111-4111-8111-111111111111"
+WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
+
+
+class HostedGlobalIntelligenceApiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.env_patch = patch.dict(os.environ, {"NEXUS_API_PASSWORD": "unit-test-password-12", "NEXUS_SESSION_SECRET": "s" * 48, "NEXUS_HOSTED_AUTH_ENABLED": "true", "NEXUS_SUPABASE_URL": "https://example-project.supabase.co", "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key"})
+        cls.env_patch.start()
+        cls.stubs = {"video_maker": types.ModuleType("video_maker"), "yt_uploader": types.ModuleType("yt_uploader"), "trend_radar": types.ModuleType("trend_radar")}
+        cls.stubs["trend_radar"].MARKET_REGIONS = tuple((code,) for code in ("KR", "US", "JP", "GB"))
+        cls.module_patch = patch.dict(sys.modules, cls.stubs)
+        cls.module_patch.start()
+        sys.modules.pop("api_server", None)
+        cls.api = importlib.import_module("api_server")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.module_patch.stop()
+        cls.env_patch.stop()
+        sys.modules.pop("api_server", None)
+
+    def request(self):
+        path = f"/api/hosted/workspaces/{WORKSPACE_ID}/intelligence"
+        return Request(
+            {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "GET",
+                "scheme": "https",
+                "path": path,
+                "raw_path": path.encode(),
+                "query_string": b"",
+                "headers": [],
+                "server": ("testserver", 443),
+                "client": ("127.0.0.1", 12345),
+                "state": {"hosted_user": {"user_id": USER_ID, "role": "authenticated"}, "hosted_access_token": "verified.user.jwt"},
+            }
+        )
+
+    def test_endpoint_requires_workspace_membership_and_returns_source_metrics(self):
+        client = Mock()
+        trend_data = {
+            "items": [{"topic": "AI agents", "region": "KR", "matched_channel": "Technology", "source_name": "Google News", "source_url": "https://example.test/story", "source_score": 0, "source_score_label": "Google Trends index", "source_rank": 2, "created_at": "2026-12-03T00:00:00Z"}],
+            "scan": {"status": "success", "item_count": 1},
+            "fallback_scan": {"status": "partial", "successful_sources": 7, "failed_sources": 2},
+            "fallback_scanned_regions": ["KR", "US"],
+            "fallback_regions": ["US"],
+            "global_timeseries": [{"date": "2026-12-03", "observation_count": 9, "market_count": 2, "source_count": 4}],
+            "market_timeseries": [{"date": "2026-12-03", "region": "KR", "observation_count": 5}],
+            "scope": "on_demand_public_feeds",
+        }
+        request = self.request()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="editor") as member_check, patch.object(self.api, "hosted_workspace_trends", return_value=trend_data) as read_trends:
+            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, request, limit=20)
+        member_check.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
+        read_trends.assert_called_once_with(WORKSPACE_ID, request, period="daily")
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["trends"][0]["country_code"], "KR")
+        self.assertEqual(result["trends"][0]["category"], "Technology")
+        self.assertEqual(result["trends"][0]["source_score"], 0)
+        self.assertEqual(result["trends"][0]["source_rank"], 2)
+        self.assertIsNone(result["trends"][0]["velocity_pct"])
+        self.assertEqual(result["scope"], "on_demand_public_feeds")
+        self.assertEqual(result["fallback_scan"]["status"], "partial")
+        self.assertEqual(result["fallback_scanned_regions"], ["KR", "US"])
+        self.assertEqual(result["fallback_regions"], ["US"])
+        self.assertEqual(result["global_timeseries"], trend_data["global_timeseries"])
+        self.assertEqual(result["market_timeseries"], trend_data["market_timeseries"])
+
+    def test_display_summary_includes_fallback_markets_without_overwriting_persisted_totals(self):
+        result = {
+            "global_summary": {"configured_market_count": 46, "observed_signal_count": 3, "observed_market_count": 1, "observed_source_count": 1, "coverage_pct": 2.2},
+            "market_summary": {"KR": {"signal_count": 3, "sources": ["Google News KR"]}, "US": {"signal_count": 2, "sources": ["Google Trends US", "Reddit US"]}, "JP": {"signal_count": 0, "sources": []}},
+        }
+        self.api._hosted_refresh_display_summary(result)
+        summary = result["global_summary"]
+        self.assertEqual(summary["observed_signal_count"], 3)
+        self.assertEqual(summary["observed_market_count"], 1)
+        self.assertEqual(summary["display_signal_count"], 5)
+        self.assertEqual(summary["display_market_count"], 2)
+        self.assertEqual(summary["display_source_count"], 3)
+        self.assertEqual(summary["display_coverage_pct"], 4.3)
+
+    def test_endpoint_does_not_use_scan_completion_as_missing_observation_time(self):
+        client = Mock()
+        trend_data = {"items": [{"topic": "Unstamped source row", "region": "KR", "source_name": "Example feed", "created_at": None}], "scan": {"status": "success", "completed_at": "2026-12-03T10:00:00Z"}, "scope": "shared_public_signals"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="editor"), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, self.request(), limit=20)
+        self.assertIsNone(result["as_of"])
+        self.assertEqual(result["trends"][0]["observed_at"], "")
+
+    def test_region_filter_limits_trends_but_preserves_global_market_aggregates(self):
+        client = Mock()
+        trend_data = {
+            "items": [{"topic": "KR topic", "region": "KR", "source_name": "Google News KR"}, {"topic": "US topic", "region": "US", "source_name": "Google Trends US"}],
+            "country_coverage": [{"region": "KR"}, {"region": "US"}],
+            "global_summary": {"configured_market_count": 4},
+            "global_timeseries": [{"date": "2026-12-03", "observation_count": 2}],
+            "scope": "shared_public_signals",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="editor"), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, self.request(), limit=20, region="kr")
+        self.assertEqual([item["topic"] for item in result["trends"]], ["KR topic"])
+        self.assertEqual(result["selected_region"], "KR")
+        self.assertEqual(result["country_coverage"], trend_data["country_coverage"])
+        self.assertEqual(result["global_timeseries"], trend_data["global_timeseries"])
+        self.assertEqual(result["global_summary"], trend_data["global_summary"])
+
+    def test_global_scope_filter_returns_global_source_signals(self):
+        client = Mock()
+        trend_data = {
+            "items": [{"topic": "Worldwide AI story", "region": "GLOBAL", "source_name": "Hacker News"}, {"topic": "Korea topic", "region": "KR", "source_name": "Google News KR"}],
+            "country_coverage": [{"region": "KR"}, {"region": "US"}],
+            "global_summary": {"configured_market_count": 4, "observed_market_count": 1},
+            "scope": "shared_public_signals",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, self.request(), limit=20, region="global")
+        self.assertEqual([item["topic"] for item in result["trends"]], ["Worldwide AI story"])
+        self.assertEqual(result["selected_region"], "GLOBAL")
+        self.assertEqual(result["country_coverage"], trend_data["country_coverage"])
+        self.assertEqual(result["global_summary"], trend_data["global_summary"])
+
+    def test_region_filter_rejects_unknown_market_after_workspace_authorization(self):
+        client = Mock()
+        request = self.request()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="viewer") as require_member, patch.object(self.api, "hosted_workspace_trends") as read_trends:
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, request, region="ZZ")
+        self.assertEqual(raised.exception.status_code, 422)
+        require_member.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
+        read_trends.assert_not_called()
+
+    def test_endpoint_rejects_out_of_range_limit_before_database_access(self):
+        for limit in (0, 501):
+            with self.subTest(limit=limit), patch.object(self.api, "_hosted_rest_client") as make_client:
+                with self.assertRaises(HTTPException) as raised:
+                    self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, self.request(), limit=limit)
+            self.assertEqual(raised.exception.status_code, 422)
+            make_client.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

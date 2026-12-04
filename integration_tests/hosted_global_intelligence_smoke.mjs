@@ -1,0 +1,272 @@
+import { chromium } from "playwright";
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
+const approvalRequests = [];
+const jobRequests = [];
+let intelligenceFetches = 0;
+let savedLocale = "ko";
+const preferenceWrites = [];
+const intelligence = {
+  as_of: "2026-12-03T00:00:00Z",
+  total: 2,
+  regions: [{ country_code: "KR", trend_count: 2 }],
+  country_coverage: [{ country_code: "KR", trend_count: 2 }],
+  cross_market_topics: [{
+    topic: "NEXUS Global Radar Signal",
+    market_count: 2,
+    source_count: 3,
+    regions: ["KR", "US"]
+  }],
+  trends: [
+    {
+      topic: "NEXUS Global Radar Signal",
+      country_code: "KR",
+      category: "technology",
+      source: "Google Trends KR",
+      source_url: "https://trends.google.com/trending?geo=KR",
+      source_score: 81,
+      source_score_label: "Google Trends index",
+      source_rank: 1,
+      velocity_pct: null,
+      observed_at: "2026-12-03T00:00:00Z"
+    },
+    {
+      topic: "Unsafe source must not become a link",
+      country_code: "US",
+      category: "finance",
+      source: "Untrusted provider",
+      source_url: "javascript:alert(1)",
+      source_score: null,
+      source_score_label: "Provider score",
+      source_rank: null,
+      velocity_pct: null
+    },
+    {
+      topic: "Credentialed source must not become a link",
+      country_code: "JP",
+      category: "technology",
+      source: "Credentialed provider",
+      source_url: "https://user:pass@example.com/story",
+      source_score: null,
+      source_score_label: "Provider score",
+      source_rank: null,
+      velocity_pct: null
+    }
+  ]
+};
+
+try {
+  await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: `window.supabase = { createClient: () => ({ auth: {
+        getSession: async () => ({ data: { session: { access_token: "mock-token", user: { id: "11111111-1111-4111-8111-111111111111", email: "owner@nexus.test" } } }, error: null }),
+        signOut: async () => ({ error: null })
+      } }) };`
+    })
+  );
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const json = value => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+    if (path === "/api/hosted/auth-config") return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
+    if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
+    if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS QA", member_role: "owner" }] });
+    if (path.endsWith("/preferences") && request.method() === "PUT") {
+      const payload = request.postDataJSON();
+      savedLocale = payload.locale;
+      preferenceWrites.push(payload);
+      return json({ saved: true, settings: payload, storage: "server" });
+    }
+    if (path.endsWith("/preferences")) return json({ configured: true, settings: {
+      locale: savedLocale, layout: "intelligence", theme: "navy", accent: "#1ed760",
+      card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded"
+    }, storage: "server" });
+    if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
+    if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS QA Channel", is_active: true }] });
+    if (path.endsWith("/jobs") && request.method() === "POST") {
+      jobRequests.push(request.postDataJSON());
+      return json({ job: { job_id: "unexpected-job" }, idempotent_replay: false });
+    }
+    if (path.endsWith("/jobs")) return json({ items: [] });
+    if (path.endsWith("/topic-queue")) return json({ items: [] });
+    if (path.endsWith("/trends")) return json({ items: [] });
+    if (path.endsWith("/intelligence")) { intelligenceFetches += 1; return json(intelligence); }
+    if (path.endsWith("/trend-approvals") && request.method() === "POST") {
+      approvalRequests.push(request.postDataJSON());
+      return json({ approval: {
+        approval_id: "55555555-5555-4555-8555-555555555555",
+        status: "approved",
+        region: "KR",
+        category: "technology",
+        source_name: "Google Trends KR",
+        source_url: "https://trends.google.com/trending?geo=KR"
+      }});
+    }
+    if (path.endsWith("/trend-approvals")) return json({ items: [] });
+    if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
+    if (path.endsWith("/schedules")) return json({ items: [] });
+    return json({});
+  });
+
+  await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
+  const radar = page.locator("#global-intelligence-root");
+  await radar.locator(".ngi-trend").first().waitFor({ state: "attached", timeout: 15000 });
+  if (!(await radar.innerText()).includes("NEXUS Global Radar Signal")) throw new Error("Global Intelligence API signal did not render");
+  if (!(await radar.innerText()).includes("81") || !(await radar.innerText()).includes("Google Trends index")) {
+    throw new Error("Source-local score and score label were not displayed");
+  }
+  if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
+  if (await radar.locator('a[href^="javascript:"], a[href*="@example.com"]').count()) throw new Error("Unsafe or credentialed source URL was rendered as a clickable link");
+
+  // Exercise the actual filter controls, including a valid zero-result combination.
+  await radar.locator('[data-filter="country"]').selectOption("KR");
+  await radar.locator('[data-filter="category"]').selectOption("finance");
+  await radar.locator(".ngi-filter-empty").waitFor({ state: "visible" });
+  if (!(await radar.locator(".ngi-filter-summary").innerText()).includes("0개 표시")) {
+    throw new Error("Zero-match filter feedback did not report zero visible trends");
+  }
+  await radar.locator("[data-reset]").click();
+  // Resetting the country filter also refreshes the global region API; wait for that response to rerender the cards.
+  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-trend:not([hidden])").length === 3, null, { timeout: 10000 });
+  if (await radar.locator(".ngi-filter-empty").isVisible()) throw new Error("Filter reset did not clear the no-match state");
+  if (await radar.locator(".ngi-trend:visible").count() !== 3) throw new Error("Filter reset did not restore all trend cards");
+
+  await radar.locator('[data-select="0"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
+  if (approvalRequests.length !== 1) throw new Error("Selecting a trend did not create exactly one first-stage approval request");
+  if (approvalRequests[0].topic !== "NEXUS Global Radar Signal" || approvalRequests[0].region !== "KR" ||
+      approvalRequests[0].source_name !== "Google Trends KR") throw new Error("Approval request lost trend provenance");
+  if (jobRequests.length) throw new Error("Trend selection bypassed approval and created a production job");
+  if (await page.locator("#topic").inputValue() !== "NEXUS Global Radar Signal") throw new Error("Approved trend topic was not handed to Studio");
+  const context = await page.locator("#studio-source-context").innerText();
+  if (!context.includes("KR") || !context.includes("Google Trends KR") || !context.includes("81")) {
+    throw new Error("Approved trend provenance was not preserved in the Studio brief");
+  }
+
+  await page.locator('.nav button[data-view="dashboard"]').click();
+  await radar.locator('[data-cross-topic="NEXUS Global Radar Signal"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
+  if (approvalRequests.length !== 2 || approvalRequests[1].topic !== "NEXUS Global Radar Signal") {
+    throw new Error("Cross-market topic did not use the first-stage approval handoff");
+  }
+  if (jobRequests.length) throw new Error("Cross-market trend selection bypassed approval and created a production job");
+
+  await page.locator('.nav button[data-view="dashboard"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
+  await page.locator("#sample-toggle").waitFor({ state: "visible", timeout: 10000 });
+
+  // DEMO preview must render from the local fixture, without API reads or approval actions.
+  const liveIntelligenceFetches = intelligenceFetches;
+  const approvalsBeforeDemo = approvalRequests.length;
+  const jobsBeforeDemo = jobRequests.length;
+  await page.locator("#sample-toggle").click();
+  await radar.getByText("AI 에이전트 업무 자동화").waitFor({ state: "visible", timeout: 10000 });
+  if (!(await radar.innerText()).includes("DEMO")) throw new Error("Demo provenance label was not displayed");
+  if (intelligenceFetches !== liveIntelligenceFetches) throw new Error("Demo preview unexpectedly fetched live intelligence");
+  const visibleApprovalActions = await radar.locator(".ngi-card-actions button, .ngi-overlap[data-cross-topic]").evaluateAll(nodes =>
+    nodes.filter(node => getComputedStyle(node).display !== "none" && node.getClientRects().length > 0).length
+  );
+  if (visibleApprovalActions) throw new Error("Demo preview exposed visible approval actions");
+  if (approvalRequests.length !== approvalsBeforeDemo || jobRequests.length !== jobsBeforeDemo) {
+    throw new Error("Demo preview mutated approval or production job state");
+  }
+  for (const theme of ["spotify", "pinterest", "runwayml", "apple"]) {
+    const themeSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+    await page.locator("#header-theme").selectOption(theme);
+    await themeSave;
+    if (await page.locator("#header-theme").inputValue() !== theme) {
+      throw new Error("Approved reference theme could not be selected: " + theme);
+    }
+  }
+
+  // Keep the selected market while switching the workspace language.
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="KR"]')?.getAttribute("aria-pressed") === "true");
+  await page.waitForSelector(".ngi-map-detail .ngi-country-panel");
+  const selectedCountryPanel = await page.locator(".ngi-map-detail .ngi-country-panel").innerText();
+  if (!selectedCountryPanel.includes("South Korea") && !selectedCountryPanel.includes("대한민국")) {
+    throw new Error("Selecting a country on the world map did not reveal its country intelligence panel");
+  }
+  // Verify Korean/English/Japanese switching and server persistence across a full reload.
+  const englishSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#header-locale").selectOption("en");
+  await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "Settings");
+  await englishSave;
+  await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="KR"] title')?.textContent.includes("South Korea"));
+  if (await page.locator('.ngi-country-shape[data-map-country="KR"]').getAttribute("aria-pressed") !== "true") {
+    throw new Error("Changing to English reset the selected country on the world map");
+  }
+  if (await page.locator(".ngi-map-legend").innerText().then(text => !text.includes("Signals observed"))) {
+    throw new Error("World map status legend was not localized to English");
+  }
+  if (await page.locator("#header-layout").getAttribute("aria-label") !== "Quick layout") {
+    throw new Error("English UI did not translate accessible layout labels");
+  }
+  if (!(await page.locator('label[for="studio-voice-rate"]').textContent()).includes("Voice speed")) {
+    throw new Error("English UI did not translate labels with surrounding whitespace");
+  }
+  const englishRegionOption = await page.locator("#trend-region-filter option").first().textContent();
+  const englishVoiceOption = await page.locator("#studio-voice option").first().textContent();
+  if (!englishRegionOption.includes("All countries") || !englishVoiceOption.toLowerCase().includes("female")) {
+    const localeState = await page.evaluate(() => ({ lang: document.documentElement.lang, locale: window.NEXUS_I18N?.getLocale() }));
+    throw new Error("English UI did not translate native select options: " + JSON.stringify({ englishRegionOption, englishVoiceOption, localeState }));
+  }
+  if (savedLocale !== "en" || !preferenceWrites.some(item => item.locale === "en")) {
+    throw new Error("English UI locale was not persisted to workspace preferences");
+  }
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#header-locale").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#header-locale")?.value === "en" &&
+    document.querySelector("#settings-shortcut")?.textContent === "Settings");
+  const japaneseSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#header-locale").selectOption("ja");
+  await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "設定");
+  await japaneseSave;
+  await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="US"] title')?.textContent.includes("アメリカ合衆国"));
+  if (await page.locator(".ngi-map-legend").innerText().then(text => !text.includes("シグナルあり"))) {
+    throw new Error("World map status legend was not localized to Japanese");
+  }
+  if (await page.locator("#header-layout").getAttribute("aria-label") !== "レイアウト切替") {
+    throw new Error("Japanese UI did not translate accessible layout labels");
+  }
+  if (!(await page.locator('label[for="studio-voice-rate"]').textContent()).includes("音声速度")) {
+    throw new Error("Japanese UI did not translate labels with surrounding whitespace");
+  }
+  const japaneseRegionOption = await page.locator("#trend-region-filter option").first().textContent();
+  const japaneseVoiceOption = await page.locator("#studio-voice option").first().textContent();
+  if (!japaneseRegionOption.includes("すべての国") || !japaneseVoiceOption.includes("女性")) {
+    const localeState = await page.evaluate(() => ({ lang: document.documentElement.lang, locale: window.NEXUS_I18N?.getLocale() }));
+    throw new Error("Japanese UI did not translate native select options: " + JSON.stringify({ japaneseRegionOption, japaneseVoiceOption, localeState }));
+  }
+  if (savedLocale !== "ja" || !preferenceWrites.some(item => item.locale === "ja")) {
+    throw new Error("Japanese UI locale was not persisted to workspace preferences");
+  }
+  const koreanSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#header-locale").selectOption("ko");
+  await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "화면 설정");
+  await koreanSave;
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  if (overflow) throw new Error("Global Intelligence workspace overflows the mobile viewport");
+
+  console.log(JSON.stringify({
+    result: "passed",
+    sourceBackedSignal: "passed",
+    unknownMetricHandling: "passed",
+    unsafeSourceUrlRejected: "passed",
+    firstStageApproval: "passed",
+    approvedTrendStudioHandoff: "passed",
+    productionNotStarted: "passed",
+    demoPreviewReadOnly: "passed",
+    fourApprovedThemesSelectable: "passed",
+    mobileViewport: "passed"
+  }, null, 2));
+} finally {
+  await browser.close();
+}
