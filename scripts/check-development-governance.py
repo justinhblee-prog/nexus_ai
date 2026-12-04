@@ -94,6 +94,8 @@ def main() -> None:
         "feat/nexus-demo-data-aurora-theme-20261203",
         # Explicit stack base for the six-track L0-L3 completion integration.
         "feat/nexus-studio-audio-waveform-20261204",
+        # Explicit follow-up base for the verified main-based product integration candidate.
+        "integration/nexus-main-product-stack-20261205",
     }
     # A dedicated main-based integration PR is permitted only while Draft.
     # This does not authorize direct pushes or merging; all existing approval gates remain.
