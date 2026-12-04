@@ -42,6 +42,12 @@ _ALLOWED_TABLES = {
     "public_trend_signals",
     "public_trend_scans",
     "public_trend_signal_observations",
+    "shorts_job_studio_settings",
+    "workspace_approval_delegations",
+    "workspace_approval_events",
+    "workspace_approval_policies",
+    "workspace_production_approvals",
+    "workspace_trend_approvals",
 }
 
 
