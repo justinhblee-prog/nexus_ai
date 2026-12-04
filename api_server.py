@@ -17,7 +17,7 @@ from fastapi import FastAPI, BackgroundTasks, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from hosted_auth import HostedAuthConfigurationError, HostedAuthError, extract_bearer_token, is_hosted_auth_enabled, public_auth_config, verify_access_token
 
 # Vercel's hosted ASGI runtime does not render local media or run the local
@@ -217,38 +217,33 @@ def hosted_session(request: Request):
 class HostedAccountDeletionReq(BaseModel):
     confirmation: str = Field(pattern="^DELETE MY ACCOUNT$")
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class WorkspaceMemberRoleUpdateReq(BaseModel):
     role: str = Field(pattern="^(admin|editor|viewer)$")
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedStudioTimelineCommandReq(BaseModel):
     expected_revision: int = Field(ge=1)
     command: dict
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedStudioProjectSaveReq(BaseModel):
     expected_revision: int = Field(ge=0)
     project: dict
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class WorkspaceOwnershipTransferReq(BaseModel):
     new_owner_id: UUID
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedTopicQueueCreateReq(BaseModel):
@@ -259,8 +254,7 @@ class HostedTopicQueueCreateReq(BaseModel):
     source_name: str = Field(default="", max_length=120)
     source_url: str | None = Field(default=None, max_length=2048)
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedTrendApprovalReq(BaseModel):
@@ -270,22 +264,19 @@ class HostedTrendApprovalReq(BaseModel):
     source_name: str = Field(default="", max_length=120)
     source_url: str = Field(default="", max_length=2048)
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedTrendApprovalReviewReq(BaseModel):
     decision: str = Field(pattern="^(approve|reject)$")
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedProductionApprovalReviewReq(BaseModel):
     decision: str = Field(pattern="^(approve|reject)$")
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedApprovalPolicyReq(BaseModel):
@@ -296,8 +287,7 @@ class HostedApprovalPolicyReq(BaseModel):
     allow_auto_publish: bool = False
     youtube_privacy_status: str = Field(default="private", pattern="^private$")
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedApprovalDelegationReq(BaseModel):
@@ -306,8 +296,7 @@ class HostedApprovalDelegationReq(BaseModel):
     expires_at: datetime
     note: str = Field(default="", max_length=500)
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedWorkspacePreferencesReq(BaseModel):
@@ -320,15 +309,13 @@ class HostedWorkspacePreferencesReq(BaseModel):
     font: str = Field(default="pretendard", pattern="^(pretendard|malgun|system)$")
     chart: str = Field(default="expanded", pattern="^(expanded|compact)$")
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedScheduleCreateReq(BaseModel):
     scheduled_at: datetime
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedTikTokInboxDeliveryReq(BaseModel):
@@ -339,15 +326,13 @@ class HostedTikTokInboxDeliveryReq(BaseModel):
     hashtags: list[str] = Field(default_factory=list, max_length=10)
     idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedScheduleUpdateReq(BaseModel):
     scheduled_at: datetime
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedJobCreateReq(BaseModel):
@@ -360,8 +345,7 @@ class HostedJobCreateReq(BaseModel):
     platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
     studio_settings: dict | None = None
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedVoicePreviewReq(BaseModel):
@@ -370,8 +354,7 @@ class HostedVoicePreviewReq(BaseModel):
     voice_rate: int = Field(default=12, ge=-20, le=30)
     voice_pitch: int = Field(default=2, ge=-10, le=10)
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedJobRevisionReq(BaseModel):
@@ -382,8 +365,7 @@ class HostedJobRevisionReq(BaseModel):
     platform_ids: list[str] | None = Field(default=None, max_length=5)
     platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedProductionPlanReq(BaseModel):
@@ -392,8 +374,7 @@ class HostedProductionPlanReq(BaseModel):
     minimum_per_platform: int = Field(default=5, ge=5, le=100)
     original_share: float | None = Field(default=None, gt=0, lt=1)
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedProductionBatchJobReq(BaseModel):
@@ -404,8 +385,7 @@ class HostedProductionBatchJobReq(BaseModel):
     platform_ids: list[str] = Field(min_length=1, max_length=5)
     platform_locales: dict[str, str] | None = Field(default=None, max_length=5)
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedProductionBatchReq(BaseModel):
@@ -416,8 +396,7 @@ class HostedProductionBatchReq(BaseModel):
     original_share: float | None = Field(default=None, gt=0, lt=1)
     jobs: list[HostedProductionBatchJobReq] = Field(min_length=1, max_length=100)
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class HostedProductionAutoBatchReq(BaseModel):
@@ -429,8 +408,7 @@ class HostedProductionAutoBatchReq(BaseModel):
     source_channel_id: UUID | None = None
     source_locale: str = Field(default="ko-KR", pattern="^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 def _hosted_rest_client(request: Request) -> SupabaseRestClient:
@@ -1008,7 +986,7 @@ def hosted_workspace_preferences_put(workspace_id: str, req: HostedWorkspacePref
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
-    settings = req.dict()
+    settings = req.model_dump()
     payload = {"workspace_id": workspace_id, "user_id": user_id, **settings, "updated_at": datetime.now(timezone.utc).isoformat()}
     filters = {"workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{user_id}"}
     try:
@@ -1307,7 +1285,7 @@ def hosted_approval_policy_put(workspace_id: str, req: HostedApprovalPolicyReq, 
             raise HTTPException(status_code=403, detail="워크스페이스 소유자 또는 관리자만 승인 정책을 변경할 수 있습니다.")
         if req.allow_auto_publish:
             raise HTTPException(status_code=422, detail="자동 공개 게시 기능은 안전 정책상 현재 활성화할 수 없습니다.")
-        settings = req.dict()
+        settings = req.model_dump()
         settings["youtube_privacy_status"] = "private"
         payload = {"workspace_id": workspace_id, **settings, "updated_by": user_id, "updated_at": datetime.now(timezone.utc).isoformat()}
         existing = client.select("workspace_approval_policies", {"select": "workspace_id", "workspace_id": f"eq.{workspace_id}", "limit": "1"}) or []
