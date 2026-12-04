@@ -64,7 +64,8 @@ class HostedApprovalApiTests(unittest.TestCase):
         payload = client.insert.call_args.args[1]
         self.assertEqual(payload["status"], "pending")
         self.assertEqual(payload["region"], "KR")
-        self.assertEqual(payload["category"], "Technology")\n        self.assertEqual(payload["source_url"], "https://example.test/trend")
+        self.assertEqual(payload["category"], "Technology")
+        self.assertEqual(payload["source_url"], "https://example.test/trend")
         self.assertEqual(len(payload["trend_key"]), 64)
 
     def test_source_url_canonicalization_stabilizes_trend_identity(self):
