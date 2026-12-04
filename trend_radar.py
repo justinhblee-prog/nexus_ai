@@ -430,7 +430,8 @@ def scan_global_trends(period_type="daily"):
                 source_results.append((geo, label, url, items, error))
 
         all_items = []
-        region_ranks = {region: 0 for region, *_ in MARKET_REGIONS}\n        region_ranks["GLOBAL"] = 0
+        region_ranks = {region: 0 for region, *_ in MARKET_REGIONS}
+        region_ranks["GLOBAL"] = 0
         seen = set()
         for geo, source_name, source_url, items, source_error in source_results:
             if source_error is not None or not items:
