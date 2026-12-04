@@ -1,3 +1,21 @@
+## NEXUS-SOURCE-URL-HARDENING-20261204 — final render job completion
+
+- Follow-up documentation commit records completion of the exact application HEAD `44acfdcc929988e6fa5816aa0fed8c0f981a7493` validation. The documentation-only ledger commit is `7ffc03b0a9abcc65ffc14be6cd2a525cc7ab312d`.
+- Exact-head PR validation run [47273529336](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47273529336): **SUCCESS**, frontend syntax and Python regression suite passed; `Ran 994 tests`.
+- Exact-head UI/runtime run [47273529288](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47273529288): **SUCCESS**, all three jobs completed successfully. The browser suites passed (four smoke suites; all eight workspace views; mobile no-overflow checks); screenshot artifact ID `15812631580` uploaded. Windows encrypted backup/isolated restore passed. Render integration passed all three real FFmpeg tests, including vertical MP4 rendering; NVENC fallback to libx264 was exercised successfully in hosted CI.
+- These are hosted Linux CI results, not evidence of execution on the user's Windows/NVIDIA machine. PR #63 remains open, Draft, and unmerged. Live ingestion, real account/provider verification, local GPU/TTS sampling, live Supabase changes, Preview/Production deployment, and publishing remain gated and were not performed.
+
+## NEXUS-SOURCE-URL-HARDENING-20261204 — exact-head CI and browser acceptance
+
+- **Status: CODE + FULL ISOLATED CI VERIFIED; live operations remain owner/device/provider gated.**
+- Source PR: [Draft PR #63](https://github.com/justinhblee-prog/nexus_ai/pull/63), branch `feat/nexus-source-url-hardening-integrated-20261204`, base `feat/nexus-demo-preview-safe-20261204` (the PR #62 candidate). Exact tested HEAD: `44acfdcc929988e6fa5816aa0fed8c0f981a7493`. PR remains **OPEN / DRAFT / UNMERGED**.
+- Backend approval now passes the original source URL through the strict shared URL normalizer before accepting it, rejecting padded, credential-bearing, malformed, and non-HTTPS source URLs. The normalized safe URL is used in the approval identity/hash. Frontend source-link handling and governance/UI regression tests are included in this slice.
+- Exact-head NEXUS validation [#47269633087](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47269633087) **SUCCESS**: 994 Python tests passed; frontend syntax passed; safe 30-output benchmark dry run passed.
+- Exact-head UI/runtime validation [#47269633294](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47269633294) **SUCCESS**: Playwright/Chromium installed; browser smoke, hosted OAuth-return smoke, workspace market/Studio smoke, and Global Intelligence smoke passed. Eight desktop workspace views and mobile layout checks passed; desktop/mobile screenshots were uploaded as artifact `nexus-workspace-ui-screenshots` (artifact ID `15810294456`).
+- The same run passed production-container MP4 render integration and Windows encrypted backup/isolated restore tests. The Python regression suite reported `Ran 994 tests in 6.771s`.
+- No live Supabase migration/data/ACL/Auth mutation, ingestion-worker activation, OAuth/credential change, provider upload/publication, paid upgrade, Production deployment, or PR merge was performed. Human approval remains required and YouTube publishing remains private-by-default. User-device Windows/Ollama/GPU acceptance and live provider/migration approvals remain separate gates.
+- This entry records isolated CI evidence only; it does not claim persistent live trend ingestion, live Preview acceptance, or local GPU/TTS execution.
+
 ## NEXUS-GLOBAL-INTELLIGENCE-INTEGRATION-20261204 — superseding exact-HEAD reconciliation
 
 - **Status: APPLICATION + TESTS + UI/RUNTIME VERIFIED IN ISOLATED CI; live operations and device/provider acceptance remain gated.**
