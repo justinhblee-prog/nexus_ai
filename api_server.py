@@ -74,6 +74,7 @@ class OAuthCallbackLogFilter(logging.Filter):
 
 logging.getLogger("uvicorn.access").addFilter(OAuthCallbackLogFilter())
 
+
 @asynccontextmanager
 async def app_lifespan(_app: FastAPI):
     startup_event()

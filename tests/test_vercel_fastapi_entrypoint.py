@@ -73,7 +73,7 @@ print("hosted FastAPI entrypoint import passed")
         startup_start = api.index("def startup_event():")
         startup_end = api.index("\nclass LoginReq", startup_start)
         startup = api[startup_start:startup_end]
-        self.assertIn("app = FastAPI(title=\"NEXUS STUDIO PRO API\", lifespan=app_lifespan)", api)
+        self.assertIn('app = FastAPI(title="NEXUS STUDIO PRO API", lifespan=app_lifespan)', api)
         lifespan_start = api.index("async def app_lifespan(")
         lifespan_end = api.index("\n\napp = FastAPI", lifespan_start)
         self.assertIn("startup_event()", api[lifespan_start:lifespan_end])
