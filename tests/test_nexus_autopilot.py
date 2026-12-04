@@ -22,6 +22,9 @@ class AutopilotContractTests(unittest.TestCase):
             "l1-quality-track",
         }
         self.assertTrue(l1.issubset(tasks))
+        self.assertIn("quality-preflight", tasks)
+        self.assertEqual(tasks["quality-preflight"]["depends_on"], ["baseline-validation"])
+        self.assertIn("quality-preflight", tasks["l1-quality-track"]["depends_on"])
         self.assertEqual(set(tasks["l2-process-integration"]["depends_on"]), l1)
         self.assertEqual(tasks["l3-activity-task-validation"]["depends_on"], ["l2-process-integration"])
         self.assertEqual(tasks["integration-regression"]["depends_on"], ["l3-activity-task-validation"])
