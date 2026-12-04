@@ -100,8 +100,8 @@ print("hosted FastAPI entrypoint import passed")
         self.assertNotIn("youtube_analytics", hosted_branch)
         self.assertNotIn("yt_uploader", hosted_branch)
         local_imports = api[local_import:]
-        self.assertRegex(local_imports, r"import .*\\byoutube_analytics\\b")
-        self.assertRegex(local_imports, r"import .*\\byt_uploader\\b")
+        self.assertRegex(local_imports, r"import .*\byoutube_analytics\b")
+        self.assertRegex(local_imports, r"import .*\byt_uploader\b")
 
 
 if __name__ == "__main__":
