@@ -218,7 +218,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_revision_api_creates_new_job_through_review_revision_rpc(self):
         self.assertIn("class HostedJobRevisionReq(BaseModel)", self.api)
         self.assertIn("def hosted_create_job_revision(", self.api)
-        self.assertIn('client.rpc("create_hosted_shorts_job_revision"', self.api)
+        revision_route = self.api.split("def hosted_create_job_revision(", 1)[1]
+        self.assertIn("client.rpc(", revision_route)
+        self.assertIn('"create_hosted_shorts_job_revision"', revision_route)
         self.assertIn('"p_parent_job_id": str(parent_job_id)', self.api)
         self.assertIn("Only rejected jobs can be revised", self.api)
 
