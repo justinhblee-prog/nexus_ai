@@ -1,5 +1,7 @@
 name: Python quality gate
 
+# Studio transition track quality gate; lint is scoped to the files changed by this PR.
+
 on:
   pull_request:
     branches:
