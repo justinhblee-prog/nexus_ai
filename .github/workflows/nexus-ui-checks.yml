@@ -18,6 +18,7 @@ on:
       - "integration/nexus-l1-frontend-backend-studio-20261204"
   push:
     branches:
+      - feat/nexus-studio-audio-waveform-20261204
       - "feat/nexus-workspace-ui-four-layouts"
       - "feat/nexus-frontend-intelligence-studio-20261202"
       - "feat/nexus-global-intelligence-e2e-20261203"
