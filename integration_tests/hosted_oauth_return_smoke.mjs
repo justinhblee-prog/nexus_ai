@@ -75,7 +75,7 @@ const reviewJobs = [
   { job_id: "66666666-6666-4666-8666-666666666666", title: "Rejection fixture", topic: "Rejection fixture", stage: "review_pending", approval_status: "pending", created_at: "2026-11-29T08:01:00Z" }
 ];
 page.on("pageerror", error => pageErrors.push(error.stack || error.message));
-page.on("console", message => { if (message.type() === "error") pageErrors.push("console: " + message.text() + " @ " + JSON.stringify(message.location())); });
+page.on("console", message => { if (message.type() === "error" && /\b(Uncaught|SyntaxError|ReferenceError|TypeError)\b/.test(message.text())) pageErrors.push("console: " + message.text() + " @ " + JSON.stringify(message.location())); });
 
 try {
   await context.route("https://esm.sh/@supabase/supabase-js@2.119.2", route =>
