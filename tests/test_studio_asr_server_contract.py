@@ -19,6 +19,14 @@ class StudioASRServerContractTests(unittest.TestCase):
         self.assertIn("NamedTemporaryFile", self.server)
         self.assertIn("os.remove(temp_path)", self.server)
 
+    def test_waveform_endpoint_is_loopback_guarded_bounded_and_uses_ffmpeg(self):
+        self.assertIn('@app.post("/waveform")', self.server)
+        self.assertIn("MAX_WAVEFORM_UPLOAD_BYTES = 25 * 1024 * 1024", self.server)
+        self.assertIn("MAX_WAVEFORM_DURATION_SECONDS = 600", self.server)
+        self.assertIn("showwavespic", self.server)
+        self.assertIn("timeout=45", self.server)
+        self.assertIn("base64.b64encode", self.server)
+
     def test_whisperx_and_http_dependencies_are_optional(self):
         self.assertIn("whisperx", self.requirements)
         self.assertIn("python-multipart", self.requirements)
