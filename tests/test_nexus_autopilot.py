@@ -31,14 +31,21 @@ class AutopilotContractTests(unittest.TestCase):
     def test_only_allowlisted_commands_are_runnable(self):
         self.assertTrue(autopilot.command_is_allowed(["python", "-m", "pytest"]))
         self.assertTrue(autopilot.command_is_allowed(["git", "diff", "--check"]))
-        self.assertFalse(autopilot.command_is_allowed(["python", "-c", "print('unsafe')"]))
-        self.assertFalse(autopilot.command_is_allowed(["powershell", "-Command", "Remove-Item"]))
+        self.assertFalse(
+            autopilot.command_is_allowed(["python", "-c", "print('unsafe')"])
+        )
+        self.assertFalse(
+            autopilot.command_is_allowed(["powershell", "-Command", "Remove-Item"])
+        )
 
     def test_state_is_atomic_and_recoverable(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "state.json"
-            state = {"version": 1, "tasks": {"job": {"status": "running", "attempts": 1}}}
+            state = {
+                "version": 1,
+                "tasks": {"job": {"status": "running", "attempts": 1}},
+            }
             autopilot.save_state(state, path)
             loaded = autopilot.load_state(path)
             self.assertEqual(loaded["tasks"]["job"]["status"], "pending")
@@ -60,17 +67,28 @@ class AutopilotContractTests(unittest.TestCase):
             self.assertEqual(entry["status"], "pending")
             self.assertEqual(entry["attempts"], 2)
             self.assertEqual(len(entry["history"]), 2)
-            self.assertEqual(entry["history"][-1]["kind"], "process-interruption-recovery")
+            self.assertEqual(
+                entry["history"][-1]["kind"], "process-interruption-recovery"
+            )
             self.assertEqual(entry["history"][-1]["attempt"], 2)
             self.assertIn("interrupted_at", entry)
 
     def test_dependencies_require_success(self):
         task = {"depends_on": ["first"]}
-        self.assertFalse(autopilot.dependencies_done(task, {"first": {"status": "failed"}}))
-        self.assertTrue(autopilot.dependencies_done(task, {"first": {"status": "succeeded"}}))
+        self.assertFalse(
+            autopilot.dependencies_done(task, {"first": {"status": "failed"}})
+        )
+        self.assertTrue(
+            autopilot.dependencies_done(task, {"first": {"status": "succeeded"}})
+        )
 
     def test_agent_path_guard_blocks_secrets_and_parent_traversal(self):
-        for unsafe in ("../outside.txt", ".env.production", "data/studio_data.db", "tokens/youtube.pickle"):
+        for unsafe in (
+            "../outside.txt",
+            ".env.production",
+            "data/studio_data.db",
+            "tokens/youtube.pickle",
+        ):
             with self.subTest(path=unsafe), self.assertRaises(ValueError):
                 autopilot._safe_repo_path(Path.cwd(), unsafe)
 
@@ -78,8 +96,17 @@ class AutopilotContractTests(unittest.TestCase):
     def test_completed_job_automatically_unlocks_next_job(self):
         import tempfile
         backlog = {"tasks": [
-            {"id": "first", "kind": "command", "command": ["python", "-m", "compileall"]},
-            {"id": "second", "kind": "command", "depends_on": ["first"], "command": ["python", "-m", "compileall"]},
+            {
+                "id": "first",
+                "kind": "command",
+                "command": ["python", "-m", "compileall"],
+            },
+            {
+                "id": "second",
+                "kind": "command",
+                "depends_on": ["first"],
+                "command": ["python", "-m", "compileall"],
+            },
             {"id": "approval", "kind": "approval", "depends_on": ["second"]},
         ]}
         state = {"version": 1, "tasks": {}}
@@ -94,11 +121,52 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(state["tasks"]["approval"]["status"], "blocked")
 
 
+    def test_independent_validation_tasks_run_in_parallel(self):
+        import tempfile
+        import threading
+
+        backlog = {"tasks": [
+            {
+                "id": "frontend-check",
+                "kind": "command",
+                "command": ["python", "-m", "compileall"],
+            },
+            {
+                "id": "backend-check",
+                "kind": "command",
+                "command": ["python", "-m", "compileall"],
+            },
+        ]}
+        state = {"version": 1, "tasks": {}}
+        barrier = threading.Barrier(2)
+
+        def parallel_check(*_args, **_kwargs):
+            barrier.wait(timeout=5)
+            return 0, "parallel validation passed"
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            autopilot, "run_command", side_effect=parallel_check
+        ):
+            result = autopilot.run(
+                backlog, state, max_jobs=2, workers=2,
+                state_path=Path(folder) / "state.json",
+            )
+
+        self.assertEqual(result, 0)
+        self.assertEqual(state["tasks"]["frontend-check"]["status"], "succeeded")
+        self.assertEqual(state["tasks"]["backend-check"]["status"], "succeeded")
+
     def test_failed_validation_invokes_local_repair_then_retests(self):
         task = {"id": "broken-check", "title": "Broken check", "kind": "command",
                 "command": ["python", "-m", "compileall"]}
-        with patch.object(autopilot, "run_command", side_effect=[(1, "syntax error"), (0, "passed")]) as command:
-            with patch.object(autopilot, "run_agent", return_value=(0, "fixed source")) as agent:
+        with patch.object(
+            autopilot,
+            "run_command",
+            side_effect=[(1, "syntax error"), (0, "passed")],
+        ) as command:
+            with patch.object(
+                autopilot, "run_agent", return_value=(0, "fixed source")
+            ) as agent:
                 code, output = autopilot.execute_task(task, Path.cwd(), True, 60)
         self.assertEqual(code, 0)
         self.assertIn("[retest]", output)
@@ -108,11 +176,18 @@ class AutopilotContractTests(unittest.TestCase):
     def test_failed_job_is_retried_before_queue_advances(self):
         import tempfile
         backlog = {"tasks": [
-            {"id": "retry", "kind": "command", "command": ["python", "-m", "compileall"], "max_attempts": 2}
+            {
+                "id": "retry",
+                "kind": "command",
+                "command": ["python", "-m", "compileall"],
+                "max_attempts": 2,
+            }
         ]}
         state = {"version": 1, "tasks": {}}
         with tempfile.TemporaryDirectory() as folder, patch.object(
-            autopilot, "run_command", side_effect=[(1, "first failure"), (0, "recovered")]
+            autopilot,
+            "run_command",
+            side_effect=[(1, "first failure"), (0, "recovered")],
         ):
             result = autopilot.run(backlog, state, max_jobs=5, workers=1,
                                    state_path=Path(folder) / "state.json")
@@ -147,10 +222,16 @@ class AutopilotContractTests(unittest.TestCase):
 
 
     def test_powershell_launcher_treats_checkpointed_interrupt_as_normal_stop(self):
-        launcher = Path(__file__).resolve().parents[1] / "scripts" / "nexus_autopilot.ps1"
+        launcher = (
+            Path(__file__).resolve().parents[1]
+            / "scripts"
+            / "nexus_autopilot.ps1"
+        )
         source = launcher.read_text(encoding="utf-8")
         self.assertIn("$LASTEXITCODE -eq 130", source)
-        self.assertIn("unfinished jobs were checkpointed and can be resumed", source.lower())
+        self.assertIn(
+            "unfinished jobs were checkpointed and can be resumed", source.lower()
+        )
         self.assertIn("$LASTEXITCODE -ne 0", source)
 
     def test_only_one_runner_can_hold_the_queue_lock(self):
@@ -167,17 +248,34 @@ class AutopilotContractTests(unittest.TestCase):
         backlog = autopilot.load_backlog()
         state = {"version": 1, "tasks": {}}
         autopilot.apply_approvals(backlog, state, ["local-gpu-sampling-approval"])
-        self.assertEqual(state["tasks"]["local-gpu-sampling-approval"]["status"], "succeeded")
-        self.assertEqual(state["tasks"]["local-gpu-sampling-approval"]["approval_source"], "explicit CLI flag")
+        self.assertEqual(
+            state["tasks"]["local-gpu-sampling-approval"]["status"], "succeeded"
+        )
+        self.assertEqual(
+            state["tasks"]["local-gpu-sampling-approval"]["approval_source"],
+            "explicit CLI flag",
+        )
         with self.assertRaisesRegex(ValueError, "not an approval task"):
             autopilot.apply_approvals(backlog, state, ["frontend-world-map"])
 
     def test_ollama_endpoint_must_be_exact_loopback(self):
-        self.assertTrue(autopilot._is_local_ollama_endpoint("http://127.0.0.1:11434/api/chat"))
-        self.assertTrue(autopilot._is_local_ollama_endpoint("http://localhost:11434/api/chat"))
-        self.assertFalse(autopilot._is_local_ollama_endpoint("https://127.0.0.1:11434/api/chat"))
-        self.assertFalse(autopilot._is_local_ollama_endpoint("http://127.0.0.1:11434@evil.example/api/chat"))
-        self.assertFalse(autopilot._is_local_ollama_endpoint("http://10.0.0.2:11434/api/chat"))
+        self.assertTrue(
+            autopilot._is_local_ollama_endpoint("http://127.0.0.1:11434/api/chat")
+        )
+        self.assertTrue(
+            autopilot._is_local_ollama_endpoint("http://localhost:11434/api/chat")
+        )
+        self.assertFalse(
+            autopilot._is_local_ollama_endpoint("https://127.0.0.1:11434/api/chat")
+        )
+        self.assertFalse(
+            autopilot._is_local_ollama_endpoint(
+                "http://127.0.0.1:11434@evil.example/api/chat"
+            )
+        )
+        self.assertFalse(
+            autopilot._is_local_ollama_endpoint("http://10.0.0.2:11434/api/chat")
+        )
 
 
     def test_extracts_qwen_json_tool_calls_and_rejects_unknown_shapes(self):
@@ -195,7 +293,9 @@ class AutopilotContractTests(unittest.TestCase):
     def test_run_agent_executes_text_tool_calls_and_requires_post_edit_check(self):
         class FakeResponse:
             def __init__(self, message):
-                self.payload = json.dumps({"message": {"content": message}}).encode("utf-8")
+                self.payload = json.dumps(
+                    {"message": {"content": message}}
+                ).encode("utf-8")
             def __enter__(self):
                 return self
             def __exit__(self, *args):
@@ -210,7 +310,8 @@ class AutopilotContractTests(unittest.TestCase):
         ]
         with patch.object(autopilot.urllib.request, "urlopen", side_effect=responses):
             with patch.object(autopilot, "_ollama_tool_call",
-                              side_effect=["repository guidance", "EXIT 0\\ncompile passed"]) as tool:
+                side_effect=["repository guidance", "EXIT 0\\ncompile passed"],
+            ) as tool:
                 code, output = autopilot.run_agent(
                     {"prompt": "Inspect the repository and validate."}, Path.cwd(), 60
                 )
@@ -244,7 +345,12 @@ class AutopilotContractTests(unittest.TestCase):
         backlog = {"tasks": [
             {"id": "validate", "kind": "command", "priority": 1,
              "command": ["python", "-m", "compileall"]},
-            {"id": "edit", "kind": "agent", "priority": 2, "prompt": "Make a safe change."},
+            {
+                "id": "edit",
+                "kind": "agent",
+                "priority": 2,
+                "prompt": "Make a safe change.",
+            },
         ]}
         state = {"version": 1, "tasks": {}}
         active = set()

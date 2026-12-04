@@ -7,10 +7,15 @@
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[c]);
-  const number = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value))
-    ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
+  const localeTag = () => ({ ko: "ko-KR", en: "en-US", ja: "ja-JP" })[currentLocale()];
+  const formatNumber = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value))
+    ? new Intl.NumberFormat(localeTag(), { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
     : "—";
-  const pct = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value)) ? `${Number(value) > 0 ? "+" : ""}${Number(value).toFixed(1)}%` : "—";
+  const formatPercent = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value))
+    ? `${Number(value) > 0 ? "+" : ""}${new Intl.NumberFormat(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Number(value))}%`
+    : "—";
+  const number = formatNumber;
+  const pct = formatPercent;
   // External source anchors must not expose credentials or ambiguous URL parsing.
   const safeUrl = (value) => {
     if (typeof value !== "string" || !value || value.trim() !== value || /[\s\\]/.test(value)) return "";
@@ -324,5 +329,5 @@
     document.addEventListener("nexus:localechange", root.__nexusLocaleHandler);
     return load("");
   }
-  window.NexusGlobalIntelligence = { mount, render };
+  window.NexusGlobalIntelligence = { mount, render, formatNumber, formatPercent };
 })();

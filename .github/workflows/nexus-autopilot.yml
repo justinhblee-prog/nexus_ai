@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - feat/nexus-continuous-autopilot-20261204
+      - feat/nexus-l0-l3-orchestration-20261204
   workflow_dispatch:
     inputs:
       max_jobs:
@@ -29,7 +30,7 @@ concurrency:
 
 jobs:
   validate-queue:
-    if: github.ref == 'refs/heads/feat/nexus-continuous-autopilot-20261204'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/nexus-continuous-autopilot-20261204' || github.ref == 'refs/heads/feat/nexus-l0-l3-orchestration-20261204'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -39,6 +40,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install encrypted-backup test dependency
+        run: python -m pip install "cryptography>=44.0.0,<47.0.0"
       - name: Validate backlog and runner
         run: |
           python -m compileall -q scripts/nexus_autopilot.py tests/test_nexus_autopilot.py
