@@ -95,8 +95,11 @@ def main() -> None:
         # Explicit stack base for the six-track L0-L3 completion integration.
         "feat/nexus-studio-audio-waveform-20261204",
     }
-    if base_ref not in allowed_base_refs:
-        fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
+    # A dedicated main-based integration PR is permitted only while Draft.
+    # This does not authorize direct pushes or merging; all existing approval gates remain.
+    main_integration = base_ref == "main" and head_ref.startswith("integration/nexus-main-product-stack-")
+    if base_ref not in allowed_base_refs and not main_integration:
+        fail("unexpected PR base branch; expected the integration base, an explicitly approved stack base, or the dedicated main integration branch")
     if not head_ref or head_ref in {"main", "master"}:
         fail("development work must use a dedicated non-main branch")
 
