@@ -248,14 +248,8 @@ class SupabaseRestClientTests(unittest.TestCase):
             client.rpc("save_hosted_studio_project", {"p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "p_job_id": "22222222-2222-4222-8222-222222222222", "p_expected_revision": 1, "p_document": {}})
         self.assertEqual(raised.exception.public_message, "Studio project revision conflict")
 
-
     def test_request_sanitizes_not_found_conflict_client_and_server_errors(self):
-        cases = [
-            (404, "not found"),
-            (409, "conflicts"),
-            (422, "rejected"),
-            (503, "temporarily unavailable"),
-        ]
+        cases = [(404, "not found"), (409, "conflicts"), (422, "rejected"), (503, "temporarily unavailable")]
         for status_code, expected in cases:
             with self.subTest(status_code=status_code):
                 http = Mock(return_value=Mock(status_code=status_code))
@@ -289,12 +283,7 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertNotIn("private host", raised.exception.public_message)
 
     def test_rpc_sanitizes_known_revision_and_workspace_error_codes(self):
-        cases = [
-            ("P0002", "Workspace job not found"),
-            ("42501", "Workspace access denied"),
-            ("55000", "locked after rendering"),
-            ("22023", "payload is invalid"),
-        ]
+        cases = [("P0002", "Workspace job not found"), ("42501", "Workspace access denied"), ("55000", "locked after rendering"), ("22023", "payload is invalid")]
         for code, expected in cases:
             with self.subTest(code=code):
                 response = Mock(status_code=400)
@@ -306,12 +295,7 @@ class SupabaseRestClientTests(unittest.TestCase):
                 self.assertNotIn("private database", raised.exception.public_message)
 
     def test_rpc_sanitizes_unrecognized_and_non_studio_error_payloads(self):
-        cases = [
-            ("save_hosted_studio_project", 404, "not found"),
-            ("save_hosted_studio_project", 409, "conflicts"),
-            ("create_hosted_shorts_job", 422, "rejected"),
-            ("create_hosted_shorts_job", 503, "temporarily unavailable"),
-        ]
+        cases = [("save_hosted_studio_project", 404, "not found"), ("save_hosted_studio_project", 409, "conflicts"), ("create_hosted_shorts_job", 422, "rejected"), ("create_hosted_shorts_job", 503, "temporarily unavailable")]
         for name, status_code, expected in cases:
             with self.subTest(name=name, status_code=status_code):
                 response = Mock(status_code=status_code)
