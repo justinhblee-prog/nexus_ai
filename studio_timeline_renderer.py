@@ -4,8 +4,8 @@ from __future__ import annotations
 import glob
 import math
 import os
-import textwrap
 
+from subtitle_layout import subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
 from video_encoding import write_video_with_fallback
 
 
@@ -59,30 +59,52 @@ def _cover(clip, width: int, height: int):
 
 
 def _caption_overlay(text: str, language: str, width: int, height: int, duration: float, start: float):
+    """Build pixel-wrapped captions inside a frame-scaled Shorts safe area."""
     import numpy as np
     from PIL import Image, ImageDraw
     from moviepy import ImageClip
+
     image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image, "RGBA")
-    font = _font(language, 58)
-    lines = textwrap.wrap(str(text or "").strip(), width=24, break_long_words=True)[:5]
+    font_size = max(16, min(58, round(height * 0.05)))
+    font = _font(language, font_size)
+    safe_top = max(0, round(height * 0.18))
+    safe_bottom = min(height, round(height * 0.82))
+    margin_x = max(12, round(width * 0.06))
+    padding_top = max(8, round(font_size * 0.42))
+    padding_bottom = max(8, round(font_size * 0.36))
+    line_height = max(font_size + 4, round(font_size * 1.3))
+    safe_height = max(1, safe_bottom - safe_top - padding_top - padding_bottom)
+    max_lines = max(1, min(5, safe_height // line_height))
+    lines, _truncated = wrap_subtitle_lines(
+        str(text or "").strip(), font, draw,
+        max_width=max(1, width - margin_x * 2), max_lines=max_lines,
+    )
     if not lines:
         return None
-    line_height = 76
-    block_height = len(lines) * line_height + 48
-    top = max(300, min(height - block_height - 300, int(height * 0.70)))
-    draw.rounded_rectangle(
-        (55, top, width - 55, top + block_height),
-        radius=24, fill=(5, 8, 18, 205),
+    geometry = subtitle_box_geometry(
+        len(lines), frame_height=height, line_height=line_height,
+        padding_top=padding_top, padding_bottom=padding_bottom,
+        safe_top=safe_top, safe_bottom=safe_bottom,
     )
-    y = top + 24
+    box_left, box_right = margin_x, width - margin_x
+    draw.rounded_rectangle(
+        (box_left, geometry["top"], box_right, geometry["bottom"]),
+        radius=max(8, round(font_size * 0.42)), fill=(5, 8, 18, 205),
+    )
+    y = geometry["top"] + padding_top
     for line in lines:
         bounds = draw.textbbox((0, 0), line, font=font, stroke_width=2)
         text_width = bounds[2] - bounds[0]
-        x = max(70, (width - text_width) // 2)
+        x = max(margin_x + 4, (width - text_width) // 2)
+        validate_text_bounds(
+            draw, line, font, (x, y),
+            (margin_x, safe_top, width - margin_x, safe_bottom),
+            "subtitle_outside_safe_area", stroke_width=2,
+        )
         draw.text(
             (x, y), line, font=font, fill=(255, 255, 255, 255),
-            stroke_width=3, stroke_fill=(0, 0, 0, 255),
+            stroke_width=2, stroke_fill=(0, 0, 0, 255),
         )
         y += line_height
     return ImageClip(np.asarray(image)).with_duration(duration).with_start(start)
@@ -160,8 +182,8 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                 clip = _cover(clip, width, height).with_start(start)
                 video_layers.append(clip)
 
-        # Narration is a separate mix layer: an explicit music/SFX track must
-        # never silently suppress the generated voice track.
+        # Narration is a separate mix layer: an explicitly declared music/SFX
+        # track must never silently suppress the generated voice track.
         if voice_audio_path and os.path.isfile(voice_audio_path):
             voice = AudioFileClip(voice_audio_path)
             opened.append(voice)
