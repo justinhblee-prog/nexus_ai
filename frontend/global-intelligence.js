@@ -16,7 +16,7 @@
     if (typeof value !== "string" || !value || value.trim() !== value || /[\s\\]/.test(value)) return "";
     try {
       const url = new URL(value);
-      if (!["https:", "http:"].includes(url.protocol) || !url.hostname
+      if (url.protocol !== "https:" || !url.hostname
         || url.username || url.password) return "";
       return url.href;
     } catch { return ""; }
