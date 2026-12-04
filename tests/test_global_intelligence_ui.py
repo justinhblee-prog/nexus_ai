@@ -153,6 +153,20 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_world_map_covers_all_nonstandard_configured_markets(self):
         for code in ("MY", "NO", "DK", "FI", "CH", "AT", "BE", "PT", "IL", "KE"):
             self.assertIn(f"{code}:[", self.js)
+    def test_every_configured_market_has_a_world_map_marker(self):
+        radar = (ROOT / "trend_radar.py").read_text(encoding="utf-8")
+        market_match = re.search(r"MARKET_REGIONS = \\(([\\s\\S]*?)\\n\\)", radar)
+        coordinate_match = re.search(
+            r"const NEXUS_MARKET_COORDINATES = \\{([\\s\\S]*?)\\n    \\};",
+            self.js,
+        )
+        self.assertIsNotNone(market_match)
+        self.assertIsNotNone(coordinate_match)
+        configured = set(re.findall(r'\\("([A-Z]{2})",', market_match.group(1)))
+        mapped = set(re.findall(r"\\b([A-Z]{2}):\\[", coordinate_match.group(1)))
+        self.assertEqual(len(configured), 46)
+        self.assertEqual(mapped, configured)
+
     def test_world_map_is_primary_and_country_selection_calls_region_api(self):
         self.assertIn("ngi-map-intelligence", self.js)
         self.assertIn("GLOBAL RISING SIGNALS", self.js)
