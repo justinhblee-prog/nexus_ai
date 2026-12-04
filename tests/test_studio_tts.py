@@ -21,6 +21,11 @@ class FakeQwenModel:
 
 
 class StudioTTSTests(unittest.TestCase):
+    def test_local_tts_smoke_cli_is_syntax_valid(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1] / "scripts" / "smoke_local_tts.py"
+        compile(source.read_text(encoding="utf-8"), str(source), "exec")
+
     def test_runtime_diagnostics_do_not_load_weights_or_run_inference(self):
         class FakeCuda:
             @staticmethod
