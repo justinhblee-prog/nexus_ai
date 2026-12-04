@@ -5397,8 +5397,11 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
             for item in getattr(trend_radar, "MARKET_REGIONS", ())
             if item and str(item[0]).strip()
         }
-        if selected_region and selected_region not in configured_regions:
-            raise HTTPException(status_code=422, detail="region is not a configured market")
+        # GLOBAL is a source scope (for example, Hacker News), not a country
+        # market. It is intentionally selectable in Discovery but excluded from
+        # configured-market coverage and country-map statistics.
+        if selected_region and selected_region not in (configured_regions | {"GLOBAL"}):
+            raise HTTPException(status_code=422, detail="region is not a configured market or GLOBAL scope")
         from hosted_intelligence import build_intelligence_snapshot
         # Use the same membership-checked trend reader as the workspace Trends
         # view so the global dashboard receives the opt-in public-feed fallback

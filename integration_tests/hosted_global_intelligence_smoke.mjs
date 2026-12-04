@@ -5,6 +5,7 @@ const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
 const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
 const approvalRequests = [];
 const jobRequests = [];
+let intelligenceFetches = 0;
 const intelligence = {
   as_of: "2026-12-03T00:00:00Z",
   total: 2,
@@ -82,7 +83,7 @@ try {
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({ items: [] });
-    if (path.endsWith("/intelligence")) return json(intelligence);
+    if (path.endsWith("/intelligence")) { intelligenceFetches += 1; return json(intelligence); }
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
       approvalRequests.push(request.postDataJSON());
       return json({ approval: {
@@ -144,6 +145,40 @@ try {
   if (jobRequests.length) throw new Error("Cross-market trend selection bypassed approval and created a production job");
 
   await page.locator('.nav button[data-view="dashboard"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
+  await page.locator("#sample-toggle").waitFor({ state: "visible", timeout: 10000 });
+
+  // DEMO preview must render from the local fixture, without API reads or approval actions.
+  const liveIntelligenceFetches = intelligenceFetches;
+  const approvalsBeforeDemo = approvalRequests.length;
+  const jobsBeforeDemo = jobRequests.length;
+  await page.locator("#sample-toggle").click();
+  await radar.getByText("AI 에이전트 업무 자동화").waitFor({ state: "visible", timeout: 10000 });
+  if (!(await radar.innerText()).includes("DEMO")) throw new Error("Demo provenance label was not displayed");
+  if (intelligenceFetches !== liveIntelligenceFetches) throw new Error("Demo preview unexpectedly fetched live intelligence");
+  const visibleApprovalActions = await radar.locator(".ngi-card-actions button, .ngi-overlap[data-cross-topic]").evaluateAll(nodes =>
+    nodes.filter(node => getComputedStyle(node).display !== "none" && node.getClientRects().length > 0).length
+  );
+  if (visibleApprovalActions) throw new Error("Demo preview exposed visible approval actions");
+  if (approvalRequests.length !== approvalsBeforeDemo || jobRequests.length !== jobsBeforeDemo) {
+    throw new Error("Demo preview mutated approval or production job state");
+  }
+  await page.locator('.nav button[data-view="discovery"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-discovery")?.classList.contains("active"));
+  const demoTopicActions = await page.locator("#topic-list [data-use-topic], #topic-list [data-delete-topic]").count();
+  const demoTopicFormDisabled = await page.locator("#topic-form input, #topic-form button").evaluateAll(nodes =>
+    nodes.length > 0 && nodes.every(node => node.disabled)
+  );
+  if (demoTopicActions || !demoTopicFormDisabled) throw new Error("Demo Discovery exposed live topic-queue actions");
+  if (await page.locator("#trends [data-request-trend], #trends [data-save-trend], #trends [data-start-trend]").count()) {
+    throw new Error("Demo Discovery exposed live trend actions");
+  }
+  if (approvalRequests.length !== approvalsBeforeDemo || jobRequests.length !== jobsBeforeDemo) {
+    throw new Error("Demo Discovery mutated approval or production job state");
+  }
+  await page.locator('.nav button[data-view="dashboard"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
+
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   if (overflow) throw new Error("Global Intelligence workspace overflows the mobile viewport");
@@ -156,6 +191,7 @@ try {
     firstStageApproval: "passed",
     approvedTrendStudioHandoff: "passed",
     productionNotStarted: "passed",
+    demoPreviewReadOnly: "passed",
     mobileViewport: "passed"
   }, null, 2));
 } finally {

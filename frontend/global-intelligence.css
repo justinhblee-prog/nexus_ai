@@ -531,6 +531,7 @@
 .ngi-map-legend .is-observed:before{background:#39d6a0}
 .ngi-map-legend .is-failed:before{background:#fb8295}
 .ngi-map-legend .is-idle:before{background:#7890ad}
+.ngi-map-legend .is-not-observed:before{background:#64748b;box-shadow:none}
 .ngi-pipeline-flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .ngi-pipeline-arrow{display:none}
 .ngi-pipeline-stage{
@@ -572,7 +573,7 @@
 #view-dashboard>.dashboard-toolbar>div:first-child{display:none}
 #view-dashboard>.dashboard-toolbar .toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 #view-dashboard>#global-intelligence-root{margin-top:0}
-#view-dashboard #sample-toggle{display:none!important}
+#view-dashboard #sample-toggle{display:inline-flex!important}
 #view-dashboard #workspace-choice{min-width:190px}
 @media(max-width:760px){
   #view-dashboard>.dashboard-toolbar{justify-content:stretch}
@@ -584,6 +585,8 @@
 }
 
 .ngi-map-point.is-not_observed .ngi-map-pulse{fill:#7890ad;stroke:#7890ad;opacity:.1}
+.ngi-map-point.is-not_configured .ngi-map-pulse{fill:#40516a;stroke:#40516a;opacity:.08}
+.ngi-map-point.is-not_configured .ngi-map-dot{fill:#40516a;stroke:#66768b;filter:none}
 .ngi-map-point.is-not_observed .ngi-map-dot{fill:#7890ad;stroke:#c3d0df;filter:none}
 .ngi-map-point.is-scanned_no_signals .ngi-map-pulse{fill:#e8b96a;stroke:#e8b96a;opacity:.12}
 
@@ -653,6 +656,7 @@
 .ngi-country-shape.is-scanned_no_signals{fill:#284965;stroke:#85a9ca;stroke-opacity:.68}
 .ngi-country-shape.is-source_failed{fill:#693746;stroke:#fda4af;stroke-opacity:.85}
 .ngi-country-shape.is-not_observed{fill:#1a3048;stroke:#6684a3;stroke-opacity:.42}
+.ngi-country-shape.is-not_configured{fill:#101a2a;stroke:#40516a;stroke-opacity:.24;stroke-dasharray:2 2}
 .ngi-country-shape:hover,.ngi-country-shape:focus-visible{fill:#28618a;stroke:#b9e7ff;stroke-opacity:1;stroke-width:1.8;outline:none}
 .ngi-country-shape.is-selected{fill:#7052ad;stroke:#e0d2ff;stroke-opacity:1;stroke-width:2;filter:drop-shadow(0 0 4px #a78bfa88)}
 .ngi-map-label{fill:#9bb8d6;opacity:.55;font-size:13px;font-weight:800;letter-spacing:3px;pointer-events:none}
