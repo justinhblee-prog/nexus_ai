@@ -10,7 +10,7 @@ def _alpha_bounds(mask_frame):
         (x, y)
         for y, row in enumerate(pixels)
         for x, alpha in enumerate(row)
-        if alpha > 0
+        if (alpha[0] if isinstance(alpha, list) else alpha) > 0
     ]
     if not points:
         return None
