@@ -309,7 +309,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         admin.create_signed_url.assert_called_once_with(variant["storage_key"], 900)
 
     def test_tiktok_inbox_delivery_requires_explicit_consent_before_any_side_effect(self):
-        req = self.api.HostedTikTokInboxDeliveryReq(consent_confirmed=False, preview_sha256="a" * 64, title="Creator workflow", description="A creator-first explanation.", hashtags=["AI", "Creator"], idempotency_key="nexus-delivery-key-0001")
+        req = self.api.HostedTikTokInboxDeliveryReq(consent_confirmed=False, preview_sha256="a" * 64, title="Creator workflow", description="A creator-first explanation.", hashtags=["AI", "Creator"], idempotency_key="fixture-idem-0001")
         with patch.object(self.api, "_hosted_rest_client") as client_factory:
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_tiktok_inbox_delivery(WORKSPACE_ID, "55555555-5555-4555-8555-555555555555", req, self.request())
@@ -319,7 +319,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
     def test_tiktok_inbox_delivery_rejects_stale_review_hash_before_token_refresh(self):
         variant = self._approved_tiktok_variant()
         connection = {"connection_id": "66666666-6666-4666-8666-666666666666", "display_name": "NEXUS Creator", "status": "connected", "scopes": ["user.info.basic", "video.upload"]}
-        req = self.api.HostedTikTokInboxDeliveryReq(consent_confirmed=True, preview_sha256="b" * 64, title="Creator workflow", description="A creator-first explanation.", hashtags=["AI", "Creator"], idempotency_key="nexus-delivery-key-0001")
+        req = self.api.HostedTikTokInboxDeliveryReq(consent_confirmed=True, preview_sha256="b" * 64, title="Creator workflow", description="A creator-first explanation.", hashtags=["AI", "Creator"], idempotency_key="fixture-idem-0001")
         with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), patch.object(self.api, "_hosted_tiktok_inbox_variant_context", return_value=(variant, connection)), patch.object(self.api, "resolve_tiktok_inbox_access_token") as resolve:
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_tiktok_inbox_delivery(WORKSPACE_ID, variant["variant_id"], req, self.request())
@@ -332,7 +332,7 @@ class HostedJobPlatformVariantApiTests(unittest.TestCase):
         variant = self._approved_tiktok_variant()
         connection = {"connection_id": "66666666-6666-4666-8666-666666666666", "display_name": "NEXUS Creator", "status": "connected", "scopes": ["user.info.basic", "video.upload"]}
         snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
-        req = self.api.HostedTikTokInboxDeliveryReq(consent_confirmed=True, preview_sha256=snapshot["content_sha256"], title="Edited creator title", description="Edited creator description.", hashtags=["NewTag"], idempotency_key="nexus-delivery-key-0001")
+        req = self.api.HostedTikTokInboxDeliveryReq(consent_confirmed=True, preview_sha256=snapshot["content_sha256"], title="Edited creator title", description="Edited creator description.", hashtags=["NewTag"], idempotency_key="fixture-idem-0001")
         admin = Mock()
         admin.create_signed_url.return_value = "https://project.supabase.co/storage/v1/object/sign/nexus-shorts/private.mp4?token=redacted"
         config = Mock(inbox_upload_enabled=True)
