@@ -250,19 +250,188 @@ class LocalOllamaTranslationTests(unittest.TestCase):
     def test_generation_rejects_duplicate_scripts_with_distinct_topics(self):
         http = Mock()
         response = Mock()
+        repeated_script = (
+            "A practical explanation of how everyday digital habits shape attention, "
+            "decision making, and the way people organize their work. "
+        ) * 3
         response.json.return_value = {
             "message": {"content": json.dumps({
                 "items": [
-                    {"topic": "unique angle one", "title": "First title", "script": "C" * 220},
-                    {"topic": "unique angle two", "title": "Second title", "script": "C" * 220},
+                    {"topic": "Distinct topic about digital habits", "title": "First distinct title", "script": repeated_script[:650]},
+                    {"topic": "Another separate topic angle", "title": "Second distinct title", "script": repeated_script[:650]},
                 ]
             })}
         }
         http.return_value = response
         with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
             generate_short_content_batch(
-                trend_seeds=[{"topic": "trend seed"}],
+                trend_seeds=[{"topic": "broad technology signals"}],
                 count=2,
                 env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
                 http_request=http,
             )
+
+    def test_generation_rejects_near_duplicate_scripts_with_distinct_topics(self):
+        http = Mock()
+        response = Mock()
+        first = (
+            "A practical explanation of how everyday digital habits shape attention, "
+            "decision making, and the way people organize their work. "
+        ) * 3
+        second = first[:-18] + "and the way teams organize their work."
+        response.json.return_value = {
+            "message": {"content": json.dumps({
+                "items": [
+                    {"topic": "Distinct topic about digital habits", "title": "First distinct title", "script": first[:650]},
+                    {"topic": "Another separate topic angle", "title": "Second distinct title", "script": second[:650]},
+                ]
+            })}
+        }
+        http.return_value = response
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
+            generate_short_content_batch(
+                trend_seeds=[{"topic": "broad technology signals"}],
+                count=2,
+                env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+                http_request=http,
+            )
+
+    def test_generation_rejects_expanded_copy_of_trend_seed(self):
+        http = Mock()
+        response = Mock()
+        response.json.return_value = {
+            "message": {"content": json.dumps({
+                "items": [
+                    {"topic": "Future work trends", "title": "A future work angle", "script": "F" * 220},
+                ]
+            })}
+        }
+        http.return_value = response
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
+            generate_short_content_batch(
+                trend_seeds=[{"topic": "future work"}],
+                count=1,
+                env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+                http_request=http,
+            )
+
+    def test_generation_rejects_expanded_copy_of_recently_used_topic(self):
+        http = Mock()
+        response = Mock()
+        response.json.return_value = {
+            "message": {"content": json.dumps({
+                "items": [
+                    {"topic": "Previously used topic ideas", "title": "A reused angle", "script": "P" * 220},
+                ]
+            })}
+        }
+        http.return_value = response
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
+            generate_short_content_batch(
+                trend_seeds=[{"topic": "new topic signal"}],
+                exclude_topics=["previously used topic"],
+                count=1,
+                env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+                http_request=http,
+            )
+
+    def test_generation_excludes_recently_used_topics(self):
+        http = Mock()
+        response = Mock()
+        response.json.return_value = {
+            "message": {"content": json.dumps({
+                "items": [
+                    {"topic": "A different and original angle", "title": "A different title", "script": "D" * 220},
+                ]
+            })}
+        }
+        http.return_value = response
+        result = generate_short_content_batch(
+            trend_seeds=[{"topic": "current trend"}],
+            exclude_topics=["Previously used topic"],
+            count=1,
+            env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+            http_request=http,
+        )
+        self.assertEqual(len(result), 1)
+        payload = json.loads(http.call_args.kwargs["json"]["messages"][1]["content"])
+        self.assertEqual(payload["excluded_topics"], ["Previously used topic"])
+
+    def test_generation_errors_fail_closed_without_partial_items(self):
+        http = Mock(side_effect=TimeoutError("private host detail"))
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_failed"):
+            generate_short_content_batch(
+                trend_seeds=[{"topic": "trend seed"}],
+                count=1,
+                env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+                http_request=http,
+            )
+
+    def test_platform_adaptation_rewrites_hook_structure_and_returns_lineage(self):
+        http = Mock()
+        response = Mock()
+        response.json.return_value = {"message": {"content": json.dumps({
+            "title": "A sharper creator angle",
+            "hook": "The detail everyone misses",
+            "script": "The detail everyone misses: " + " ".join(["A newly structured explanation with reordered reasoning and a distinct ending."] * 4),
+            "cta": "Save this useful breakdown",
+            "transformation_summary": "Changed the opening hook, reordered the explanation, and replaced the closing payoff.",
+        })}}
+        http.return_value = response
+        source = " ".join(["The original source explains a topic with a different opening and a simple sequence of factual details."] * 3)
+        result = adapt_short_content_for_platform(
+            title="Original title",
+            script=source,
+            platform_id="tiktok",
+            target_locale="ko-KR",
+            env={"NEXUS_OLLAMA_BASE_URL": "http://host.docker.internal:11434"},
+            http_request=http,
+        )
+        self.assertEqual(result["platform_id"], "tiktok")
+        self.assertEqual(result["transformation_type"], "creative_rewrite_hook_pacing_structure")
+        self.assertNotEqual(result["script"], source)
+        self.assertTrue(result["source_script_sha256"])
+        self.assertTrue(result["requires_human_review"])
+        payload = json.loads(http.call_args.kwargs["json"]["messages"][1]["content"])
+        self.assertIn("faster beats", payload["platform_guidance"])
+
+    def test_platform_adaptation_fails_closed_for_near_duplicate_script(self):
+        http = Mock()
+        response = Mock()
+        source = " ".join(["A source script with a clear explanation and a factual sequence."] * 5)
+        response.json.return_value = {"message": {"content": json.dumps({
+            "title": "A different title",
+            "hook": "A fresh opening hook",
+            "script": source,
+            "cta": "Save this for later",
+            "transformation_summary": "Changed only the title and kept the original script.",
+        })}}
+        http.return_value = response
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_adaptation_quality_gate_failed"):
+            adapt_short_content_for_platform(
+                title="Original title", script=source, platform_id="instagram",
+                env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+                http_request=http,
+            )
+
+    def test_platform_adaptation_requires_private_local_ollama(self):
+        http = Mock()
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_not_configured"):
+            adapt_short_content_for_platform(
+                title="Title", script="S" * 220, platform_id="youtube", env={}, http_request=http
+            )
+        http.assert_not_called()
+
+    def test_translation_errors_fail_closed_without_returning_partial_copy(self):
+        http = Mock(side_effect=TimeoutError("private host detail"))
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_translation_failed"):
+            translate_with_ollama(
+                title="Title", description="Body", target_locale="ja-JP",
+                platform_id="tiktok",
+                env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+                http_request=http,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
