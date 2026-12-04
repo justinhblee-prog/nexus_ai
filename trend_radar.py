@@ -190,7 +190,7 @@ def _fetch_hn():
             item = response.json()
             if item and item.get("title"):
                 url = normalize_source_url(item.get("url")) or f"https://news.ycombinator.com/item?id={story_id}"
-                return ("US", item["title"], "Hacker News", url, int(item.get("score") or 0))
+                return ("GLOBAL", item["title"], "Hacker News", url, int(item.get("score") or 0))
         except (requests.RequestException, ValueError, TypeError) as exc:
             print(f"Hacker News item {story_id} unavailable: {exc}")
         return None
@@ -421,7 +421,7 @@ def scan_global_trends(period_type="daily"):
     feeds = RSS_FEEDS
     hn_url = HN_TOP_STORIES_URL
     hn_items, hn_error = _fetch_hn()
-    source_results = [("US", "Hacker News", hn_url, hn_items, hn_error)]
+    source_results = [("GLOBAL", "Hacker News", hn_url, hn_items, hn_error)]
     try:
         with ThreadPoolExecutor(max_workers=min(12, len(feeds))) as executor:
             futures = [executor.submit(_parse_rss_safe, geo, label, url) for geo, label, url in feeds]
@@ -430,7 +430,7 @@ def scan_global_trends(period_type="daily"):
                 source_results.append((geo, label, url, items, error))
 
         all_items = []
-        region_ranks = {region: 0 for region, *_ in MARKET_REGIONS}
+        region_ranks = {region: 0 for region, *_ in MARKET_REGIONS}\n        region_ranks["GLOBAL"] = 0
         seen = set()
         for geo, source_name, source_url, items, source_error in source_results:
             if source_error is not None or not items:
