@@ -1,5 +1,14 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
-import base64, tempfile
+import os
+import time
+import sqlite3
+import threading
+import logging
+import hmac
+import hashlib
+import secrets
+import re
+import base64
+import tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
 from uuid import UUID
@@ -9,7 +18,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
-from types import SimpleNamespace
 from hosted_auth import HostedAuthConfigurationError, HostedAuthError, extract_bearer_token, is_hosted_auth_enabled, public_auth_config, verify_access_token
 
 # Vercel's hosted ASGI runtime does not render local media or run the local
@@ -22,7 +30,10 @@ if is_hosted_auth_enabled():
 
     trend_radar.DB_PATH = os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")
 else:
-    import video_maker, trend_radar, youtube_analytics, yt_uploader
+    import video_maker
+    import trend_radar
+    import youtube_analytics
+    import yt_uploader
 from audit_log import safe_record_event as record_event, list_events, get_ops_metrics
 from video_qa import validate_video
 from script_templates import split_manual_script
@@ -35,7 +46,7 @@ from hosted_trend_store import read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
-from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
+from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError
 from tiktok_hosted_credentials import TikTokHostedCredentialError, resolve_tiktok_inbox_access_token
 from tiktok_inbox_consent import TIKTOK_INBOX_CONSENT_VERSION, TikTokInboxConsentError, build_tiktok_inbox_consent_snapshot
 from tiktok_inbox_delivery import TikTokInboxDeliveryError, deliver_approved_variant_to_tiktok_inbox, reconcile_tiktok_inbox_delivery

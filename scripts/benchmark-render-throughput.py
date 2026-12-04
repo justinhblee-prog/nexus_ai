@@ -6,7 +6,6 @@ python scripts/benchmark-render-throughput.py --execute --count 30
 
 import argparse
 import json
-import os
 import shutil
 import statistics
 import subprocess
@@ -71,7 +70,7 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", en
             "-f",
             "lavfi",
             "-i",
-            f"anullsrc=channel_layout=stereo:sample_rate=44100",
+            "anullsrc=channel_layout=stereo:sample_rate=44100",
             "-t",
             str(duration),
             "-c:v",

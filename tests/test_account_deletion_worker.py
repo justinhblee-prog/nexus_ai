@@ -1,6 +1,6 @@
 import unittest
 import hashlib
-from unittest.mock import call, patch, Mock
+from unittest.mock import call, Mock
 
 from token_vault import TokenVaultError
 from supabase_admin import SupabaseAdminError

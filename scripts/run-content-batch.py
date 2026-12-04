@@ -25,7 +25,6 @@ if str(REPO_ROOT) not in __import__("sys").path:
     __import__("sys").path.insert(0, str(REPO_ROOT))
 
 from script_generation import generate_local_script
-from script_templates import fallback_script
 from video_qa import validate_video
 from platform_metadata import build_platform_metadata
 from script_quality import analyze_script_editorial, compare_script_similarity

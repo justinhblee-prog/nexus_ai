@@ -2,7 +2,6 @@ import unittest
 from unittest.mock import Mock
 from urllib.parse import parse_qs, urlparse
 
-import requests
 
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
 

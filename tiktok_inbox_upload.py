@@ -6,7 +6,6 @@ It never invokes Direct Post and never makes content public.
 
 from __future__ import annotations
 
-import math
 import os
 from urllib.parse import urlparse
 

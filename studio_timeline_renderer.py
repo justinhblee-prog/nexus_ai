@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import glob
-import math
 import os
 
 from subtitle_layout import subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines

@@ -2,7 +2,6 @@ import json
 import os
 import tempfile
 import unittest
-from datetime import datetime
 
 from audit_log import get_ops_metrics, list_events, record_event
 

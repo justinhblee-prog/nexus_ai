@@ -2,7 +2,6 @@ import unittest
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlparse
 
-import requests
 
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, GoogleOAuthReauthRequired, create_oauth_state, create_pkce_pair
 

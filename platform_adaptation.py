@@ -7,7 +7,6 @@ uploads, schedules, or approves content.
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 from dataclasses import dataclass
 import logging

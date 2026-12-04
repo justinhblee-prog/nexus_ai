@@ -3,8 +3,6 @@ import logging
 import asyncio
 import os
 import sys
-import sqlite3
-import tempfile
 import types
 import unittest
 from pathlib import Path
