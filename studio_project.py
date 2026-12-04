@@ -221,6 +221,8 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
         if any(item["id"] == right["id"] for item in clips):
             raise ProjectValidationError("duplicate_project_element_id")
         right["source_in_ms"] = split_at
+        right["transition_in_ms"] = 0
+        clip["transition_out_ms"] = 0
         right["timeline_start_ms"] = clip["timeline_start_ms"] + round(
             (split_at - clip["source_in_ms"]) / clip.get("rate", 1.0)
         )
