@@ -69,7 +69,7 @@ jobs:
       - name: Scan repository files for secrets
         run: |
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-          gitleaks dir . --redact --no-banner
+          gitleaks dir . --config .gitleaks.toml --redact --no-banner
 
       - name: Run pytest with coverage
         run: |
