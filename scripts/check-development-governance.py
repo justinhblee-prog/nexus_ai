@@ -92,6 +92,8 @@ def main() -> None:
         "feat/nexus-global-world-map-wide-20261203",
         # Explicit stack base for the core Studio editor/subtitle/dubbing implementation.
         "feat/nexus-demo-data-aurora-theme-20261203",
+        # Explicit stack base for the six-track L0-L3 completion integration.
+        "feat/nexus-studio-audio-waveform-20261204",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
