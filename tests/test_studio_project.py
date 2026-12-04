@@ -94,6 +94,10 @@ class StudioProjectContractTests(unittest.TestCase):
         project["tracks"][0]["clips"][0]["keyframes"][1]["time_ms"] = 0
         with self.assertRaisesRegex(ProjectValidationError, "clip_keyframe_time_invalid"):
             validate_project_document(project)
+        project["tracks"][0]["clips"][0]["keyframes"][1]["time_ms"] = 5000
+        project["tracks"][0]["clips"][0]["keyframes"][1]["x"] = 1.1
+        with self.assertRaisesRegex(ProjectValidationError, "clip_keyframe_position_out_of_range"):
+            validate_project_document(project)
 
     def test_keyframe_command_persists_detached_keyframe_values(self):
         keyframes = [
