@@ -298,10 +298,21 @@
         render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion));
         root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
         const detail = root.querySelector("[data-map-detail]");
+        const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
         if (region) renderCountryPanel(region, data, detail);
         root.querySelectorAll("[data-map-country]").forEach((point) => {
           const selectCountry = () => {
             const code = String(point.dataset.mapCountry || "").toUpperCase();
+            if (!configuredMarkets.has(code)) {
+              root.querySelectorAll(".ngi-country-shape").forEach((shape) => {
+                const selected = shape.dataset.mapCountry === code;
+                shape.classList.toggle("is-selected", selected);
+                shape.setAttribute("aria-pressed", String(selected));
+              });
+              root.querySelectorAll(".ngi-map-point").forEach((marker) => marker.classList.toggle("is-selected", marker.dataset.mapCountry === code));
+              renderCountryPanel(code, data, root.querySelector("[data-map-detail]"));
+              return;
+            }
             load(code);
           };
           point.addEventListener("click", selectCountry);
