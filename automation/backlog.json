@@ -232,7 +232,8 @@
       "priority": 31,
       "depends_on": [
         "backend-trend-integration",
-        "global-trend-ingestion"
+        "global-trend-ingestion",
+        "analytics-localization"
       ],
       "max_attempts": 2,
       "prompt": "Close the backend L1 track end-to-end. Verify trend/source ingestion, normalization, provenance, source-health, API contracts, tenant isolation, idempotent job creation, Supabase allowlists and hosted/local runtime separation. Fix remaining defects and add regression tests. Do not apply live migrations or activate collectors/workers."
@@ -347,4 +348,4 @@
       "prompt": "Start in parallel with the five product engineering tracks. Audit and improve independent quality infrastructure: test discovery, API/UI contract coverage, secret scanning, dependency checks, backup/restore verification, and exact-commit evidence capture. Do not wait for feature completion. Avoid rewriting unrelated legacy code or broad formatting churn. Add focused regression tests and run the checks that are available."
     }
   ]
-}
+}\n
