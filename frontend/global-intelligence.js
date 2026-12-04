@@ -267,7 +267,7 @@
       const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
       const rows = (Array.isArray(data.trends) ? data.trends : []).filter((item) => String(item.country_code || "").toUpperCase() === code);
       const name = countryName(code, market?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code);
-      const status = market ? coverageLabel(market.coverage_status || "not_observed") : (configuredMarkets.has(code) ? localized("수집 대기", "Awaiting observations", "収集待ち") : localized("수집 대상 아님", "Not configured", "収集対象外"));
+      const status = market ? coverageLabel(market.coverage_status || "not_observed") : (configuredMarkets.has(code) ? localized("수집 대기", "Awaiting observations", "収集待ち") : localized("현재 구성된 수집 대상 시장에 포함되지 않았습니다.", "This market is not among the currently configured collection markets.", "現在設定されている収集対象市場には含まれていません。"));
       const summary = market ? number(market.signal_count || rows.length) + " " + localized("개 신호", "signals", "signals") + " · " + localized("출처 ", "Sources ", "Sources ") + number(market.successful_source_count || 0) + "/" + number(market.configured_source_count || 0) + " · " + status : status + " · " + localized("실제 수집 신호를 추정하지 않습니다.", "No signals are inferred without collected evidence.", "収集データのないシグナルは推定しません。");
       const list = rows.length ? rows.slice(0, 12).map((item, index) => {
         const topic = esc(item.topic || localized("제목 없는 트렌드", "Untitled trend", "タイトルなし"));
