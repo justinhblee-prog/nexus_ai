@@ -12,6 +12,7 @@ on:
         default: false
   push:
     branches:
+      - main
       - feat/nexus-global-command-center-20261203
       - feat/nexus-global-intelligence-e2e-20261203
       - integration/nexus-global-intelligence-safe-rebase-20261203
