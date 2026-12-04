@@ -255,6 +255,34 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(get.call_count, 2)
         sleep.assert_called_once_with(0.25)
 
+    def test_rss_fetch_parses_http_date_retry_after(self):
+        xml = b"<rss><channel><item><title>Recovered after date header</title></item></channel></rss>"
+
+        class Response:
+            def __init__(self, status_code, content=b"", headers=None):
+                self.status_code = status_code
+                self.content = content
+                self.headers = headers or {}
+
+            def raise_for_status(self):
+                if self.status_code >= 400:
+                    raise trend_radar.requests.HTTPError(
+                        f"{self.status_code} response", response=self
+                    )
+
+        limited = Response(503, headers={"Retry-After": "Thu, 01 Jan 1970 00:00:00 GMT"})
+        recovered = Response(200, content=xml)
+        with patch.object(trend_radar.requests, "get", side_effect=[limited, recovered]) as get, \
+             patch.object(trend_radar.time, "sleep") as sleep:
+            items, error = trend_radar._parse_rss_safe(
+                "KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR"
+            )
+
+        self.assertIsNone(error)
+        self.assertEqual([item[1] for item in items], ["Recovered after date header"])
+        self.assertEqual(get.call_count, 2)
+        sleep.assert_called_once_with(0.0)
+
     def test_rss_fetch_does_not_retry_permanent_client_errors(self):
         class Response:
             status_code = 404
