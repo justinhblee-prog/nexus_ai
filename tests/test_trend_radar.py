@@ -241,7 +241,8 @@ class TrendRadarSmokeTests(unittest.TestCase):
         with patch.object(trend_radar.requests, "get", side_effect=fake_get):
             items, error = trend_radar._fetch_hn()
         self.assertIsNone(error)
-        self.assertEqual(items[0][0], "GLOBAL")\n        self.assertEqual(items[0][3], "https://news.ycombinator.com/item?id=123")
+        self.assertEqual(items[0][0], "GLOBAL")
+        self.assertEqual(items[0][3], "https://news.ycombinator.com/item?id=123")
 
     def test_source_scores_keep_native_units_and_never_create_global_viral_rank(self):
         with tempfile.TemporaryDirectory() as directory:
