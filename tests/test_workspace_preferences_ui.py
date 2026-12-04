@@ -303,6 +303,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("formatUiTime=value=>", self.html)
         self.assertIn("formatUiNumber=(value,options)=>", self.html)
         self.assertIn("formatUiNumber(v,{maximumFractionDigits:1})", self.html)
+        self.assertIn("formatUiDateTime(ctx.observed_at)", self.html)
+        self.assertIn("formatUiDateTime(point.observed_at)", self.html)
+        self.assertIn("formatUiDateTime(item.updated_at)", self.html)
         for formatter in ("toLocaleString('ko-KR'", "toLocaleDateString('ko-KR'", "toLocaleTimeString('ko-KR'"):
             with self.subTest(formatter=formatter):
                 self.assertNotIn(formatter, self.html)
