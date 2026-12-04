@@ -33,7 +33,7 @@ TRACK_TEST_PATTERNS = {
     ),
     "trends": ("test_*trend*.py", "test_*source*.py", "test_*topic*.py"),
     "analytics": ("test_youtube_analytics.py", "test_*analytics*.py", "test_youtube_oauth.py"),
-    "oauth": ("test_signup_page.py", "test_youtube_oauth.py"),
+    "oauth": ("test_*oauth*.py", "test_signup_page.py"),
     "publishing": (
         "test_*youtube*.py",
         "test_*publish*.py",
