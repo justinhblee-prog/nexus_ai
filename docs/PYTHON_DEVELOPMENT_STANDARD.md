@@ -38,7 +38,9 @@ pytest -v --cov=api_server --cov=app --cov=hosted_intelligence --cov=supabase_re
 ```
 
 The CI workflow runs the non-mutating lint/format checks, Python compilation,
-dependency consistency check, and test/coverage command. Formatting changes
+dependency consistency check, and test/coverage command. Pytest coverage is
+reported as an artifact; the initial complete pytest run measured 71% across
+the configured modules. Formatting changes
 are applied by a branch-scoped workflow and committed back to this PR branch;
 CI then checks the committed result.
 
