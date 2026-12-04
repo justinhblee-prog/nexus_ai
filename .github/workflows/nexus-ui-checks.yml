@@ -15,6 +15,7 @@ on:
       - "feat/nexus-demo-data-aurora-theme-20261203"
   push:
     branches:
+      - feat/nexus-studio-crossfade-transitions-20261204
       - "feat/nexus-workspace-ui-four-layouts"
       - "feat/nexus-frontend-intelligence-studio-20261202"
       - "feat/nexus-global-intelligence-e2e-20261203"
