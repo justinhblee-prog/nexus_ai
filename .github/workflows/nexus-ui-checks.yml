@@ -130,6 +130,17 @@ jobs:
           python -m pip install "cryptography>=44.0.0"
           if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed" }
 
+      - name: Parse Windows PowerShell autopilot launcher
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("scripts/nexus_autopilot.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors
+            exit 1
+          }
+
       - name: Run Windows backup, verification, and restore regression suite
         shell: pwsh
         run: |
