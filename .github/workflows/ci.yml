@@ -50,6 +50,11 @@ jobs:
       - name: Ruff formatting
         run: ruff format --config pyproject.toml --check .
 
+      - name: Install FFmpeg for renderer integration tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+
       - name: Compile Python modules
         run: python -m compileall -q .
 
