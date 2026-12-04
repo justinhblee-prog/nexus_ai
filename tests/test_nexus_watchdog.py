@@ -11,6 +11,8 @@ class NexusWatchdogContractTests(unittest.TestCase):
         self.assertIn("-EnableAgent -MaxJobs 3 -Workers $Workers", source)
         self.assertIn("Start-Sleep -Seconds $sleep", source)
         self.assertIn("watchdog-continuous-engineering", source)
+        self.assertIn("cross-process queue lock", source)
+        self.assertNotIn("Reset-AgentCycle", source)
         continuity = (root / "docs" / "NEXUS_SESSION_CONTINUITY.md").read_text(encoding="utf-8")
         self.assertIn("six parallel l1 tracks", continuity.lower())
         self.assertIn("new ChatGPT conversation", continuity)
