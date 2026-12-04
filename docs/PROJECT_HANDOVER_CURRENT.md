@@ -564,3 +564,17 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - PR [#88](https://github.com/justinhblee-prog/nexus_ai/pull/88), branch `feat/nexus-trend-rss-resilience-20261205`, base `integration/nexus-main-product-stack-20261205`, adds bounded retry for RSS 429/500/502/503/504, Retry-After handling, reduced RSS concurrency, and regression tests.
 - PR #88 exact initial HEAD `e1562161baa8d4f2d3476e2b99d44e68a7a7a3b0` is **IMPLEMENTED_UNVERIFIED**. No exact-head GitHub Actions check run was visible at the time of this update. Vercel status is rate-limited by the Free build quota; no upgrade was attempted.
 - No live Supabase write, migration, worker enablement, publishing, merge, or Production deployment was performed.
+
+## PR #88 exact-head verification update — 2026-12-05
+
+- Final code/test HEAD at this verification: `1af7d19ad90f8bc7ec835261ea8f028d1099611e`.
+- All six applicable PR workflows completed **SUCCESS** on this exact HEAD:
+  - NEXUS bounded autopilot [47401788935]
+  - NEXUS validation [47401788930]
+  - Python quality gate [47401788801] — **1,137 passed, 22 warnings, 263 subtests passed**; Ruff, dependency check, compile, JavaScript syntax, and secret scan passed.
+  - Supabase isolated migration validation [47401788789] — all migration replay, PKCE, tenant RLS, platform variants, Studio settings/history, scheduled-upload recovery, admin ACL, and schema lint steps passed in an isolated local database.
+  - NEXUS UI/runtime [47401788766] — regression tests, 30-output dry-run, Playwright browser interactions, and real production-container MP4 render passed. Desktop/mobile screenshot artifact [15876884355].
+  - Shorts runtime [47401788716] — Python checks and production-container MP4 render passed.
+- The exact base candidate PR #86 was also revalidated on head `2126e487bb91ea2d7bd1f92b21ad68a54d3658bf`; all seven applicable workflows passed: [47401559209], [47401559221], [47401559227], [47401559231], [47401559235], [47401559362], [47401559381].
+- Vercel Preview remains blocked by the Free build-rate quota for PR #88's current source. No upgrade or Production deployment was attempted; CI's static browser and render tests are not represented as a hosted Preview.
+- PR #88 remains **Draft / Open / Unmerged**. The collector's unattended six-hour scheduled event remains unverified; the latest read-only Actions query returned no schedule run. Live trend rows remain populated from the prior successful manual run, and no live database writes or migrations were performed during this follow-up.

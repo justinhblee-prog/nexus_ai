@@ -1427,3 +1427,10 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Acceptance: **NOT YET VERIFIED**. No exact-head GitHub Actions run/checks were visible at the time of this update. Do not claim tests passed or merge. Recheck exact-head CI after GitHub schedules the PR workflows.
 - Operational gap: no scheduled-event run was returned for the collector workflow on current main; unattended six-hour persistence remains unverified.
 - Safety: no live database writes/migrations, secret changes, worker activation, publishing, Production deployment, paid upgrade, or merge.
+
+## NEXUS-TREND-RSS-RESILIENCE-20261205 — EXACT-HEAD CI VERIFIED
+
+- Exact PR #88 head `1af7d19ad90f8bc7ec835261ea8f028d1099611e`; all six applicable workflows succeeded: NEXUS bounded autopilot [47401788935], NEXUS validation [47401788930], Python quality [47401788801], Supabase isolated migrations [47401788789], NEXUS UI/runtime [47401788766], and Shorts runtime [47401788716].
+- Python quality: **1,137 passed, 22 warnings, 263 subtests passed**. UI/runtime included Playwright browser interactions, 30-output dry-run, production-container MP4 rendering, and screenshot artifact [15876884355].
+- The main-based integration base PR #86 exact head `2126e487bb91ea2d7bd1f92b21ad68a54d3658bf` passed all seven workflows [47401559209, 47401559221, 47401559227, 47401559231, 47401559235, 47401559362, 47401559381].
+- Hosted Vercel Preview remains blocked by Free build-rate quota. Unattended trend collector schedule remains unverified. PR #88 remains Draft/Open/Unmerged; no live DB write/migration, worker activation, publishing, Production deployment, paid upgrade, or merge.
