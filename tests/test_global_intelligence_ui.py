@@ -221,6 +221,16 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('DEMO PREVIEW', (ROOT / "workspace.html").read_text(encoding="utf-8"))
         self.assertIn('DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.', (ROOT / "workspace.html").read_text(encoding="utf-8"))
 
+    def test_world_map_distinguishes_unconfigured_countries_from_unobserved_markets(self):
+        script = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+        self.assertIn('not_configured: "수집 대상 미설정"', script)
+        self.assertIn('country ? (country.coverage_status || "not_observed") : "not_configured"', script)
+        self.assertIn('market ? (market.coverage_status || "not_observed") : "not_configured"', script)
+        self.assertIn(".ngi-country-shape.is-not_configured", styles)
+        self.assertIn("수집 대상 미설정", script)
+        self.assertIn("수집 대상 · 아직 미관측", script)
+
     def test_demo_preview_topic_queue_and_save_form_are_read_only(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn("if(samplePreview){", workspace)
