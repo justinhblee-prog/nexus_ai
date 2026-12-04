@@ -10,6 +10,9 @@ on:
       - ".github/workflows/supabase-local-migrations.yml"
       - "scripts/check-development-governance.py"
       - "tests/test_development_governance.py"
+      - "docs/DEVELOPMENT_WORK_LEDGER.md"
+      - "docs/BUILD_STATUS.md"
+      - "docs/PROJECT_HANDOVER_CURRENT.md"
   workflow_dispatch:
 
 permissions:
