@@ -30,8 +30,7 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
     if not isinstance(value, str):
         return ""
     candidate = value.strip()
-    if (not candidate or len(candidate) > limit or candidate != value
-            or any(char.isspace() for char in candidate) or chr(92) in candidate):
+    if not candidate or len(candidate) > limit or candidate != value or any(char.isspace() for char in candidate) or chr(92) in candidate:
         return ""
     import ipaddress
     import re
@@ -54,10 +53,7 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
             except ipaddress.AddressValueError:
                 host = hostname.encode("idna").decode("ascii").lower().rstrip(".")
                 labels = host.split(".")
-                if (not host or len(host) > 253 or any(
-                    not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
-                    for label in labels
-                )):
+                if not host or len(host) > 253 or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels):
                     return ""
         if port is not None and port != (443 if scheme == "https" else 80):
             host = f"{host}:{port}"
