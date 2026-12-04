@@ -90,9 +90,19 @@ def load_state(path: Path = STATE_FILE) -> dict[str, Any]:
     if state.get("version") != 1 or not isinstance(state.get("tasks"), dict):
         raise ValueError("unsupported or corrupt autopilot state")
     # A process interruption must not strand a claimed job forever.
-    for item in state["tasks"].values():
-        if item.get("status") == "running":
-            item.update(status="pending", interrupted_at=now())
+    # Preserve the interrupted attempt in history before making it schedulable.
+    for task_id, item in state["tasks"].items():
+        if item.get("status") != "running":
+            continue
+        interrupted_at = now()
+        attempt = int(item.get("attempts", 0))
+        item.update(status="pending", interrupted_at=interrupted_at)
+        item.setdefault("history", []).append({
+            "attempt": attempt,
+            "status": "pending",
+            "kind": "process-interruption-recovery",
+            "at": interrupted_at,
+        })
     return state
 
 
