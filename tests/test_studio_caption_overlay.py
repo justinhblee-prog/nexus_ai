@@ -1,8 +1,24 @@
 import unittest
 
-import numpy as np
-
 from studio_timeline_renderer import _caption_overlay
+
+
+def _alpha_bounds(image):
+    pixels = image.tolist()
+    points = [
+        (x, y)
+        for y, row in enumerate(pixels)
+        for x, pixel in enumerate(row)
+        if pixel[3] > 0
+    ]
+    if not points:
+        return None
+    return (
+        min(point[0] for point in points),
+        min(point[1] for point in points),
+        max(point[0] for point in points),
+        max(point[1] for point in points),
+    )
 
 
 class StudioCaptionOverlayTests(unittest.TestCase):
@@ -11,13 +27,13 @@ class StudioCaptionOverlayTests(unittest.TestCase):
         overlay = _caption_overlay(text, "ja", 360, 640, 1.25, 0.2)
         self.assertIsNotNone(overlay)
         try:
-            alpha = np.asarray(overlay.img)[:, :, 3]
-            ys, xs = np.where(alpha > 0)
-            self.assertGreater(len(xs), 0)
-            self.assertGreaterEqual(int(xs.min()), 20)
-            self.assertLessEqual(int(xs.max()), 340)
-            self.assertGreaterEqual(int(ys.min()), 115)
-            self.assertLessEqual(int(ys.max()), 525)
+            bounds = _alpha_bounds(overlay.img)
+            self.assertIsNotNone(bounds)
+            left, top, right, bottom = bounds
+            self.assertGreaterEqual(left, 20)
+            self.assertLessEqual(right, 340)
+            self.assertGreaterEqual(top, 115)
+            self.assertLessEqual(bottom, 525)
             self.assertAlmostEqual(overlay.duration, 1.25)
             self.assertAlmostEqual(overlay.start, 0.2)
         finally:
@@ -32,13 +48,13 @@ class StudioCaptionOverlayTests(unittest.TestCase):
                 overlay = _caption_overlay(text, language, 1080, 1920, 2.0, 0.0)
                 self.assertIsNotNone(overlay)
                 try:
-                    alpha = np.asarray(overlay.img)[:, :, 3]
-                    ys, xs = np.where(alpha > 0)
-                    self.assertGreater(len(xs), 0)
-                    self.assertGreaterEqual(int(xs.min()), 64)
-                    self.assertLessEqual(int(xs.max()), 1016)
-                    self.assertGreaterEqual(int(ys.min()), 346)
-                    self.assertLessEqual(int(ys.max()), 1574)
+                    bounds = _alpha_bounds(overlay.img)
+                    self.assertIsNotNone(bounds)
+                    left, top, right, bottom = bounds
+                    self.assertGreaterEqual(left, 64)
+                    self.assertLessEqual(right, 1016)
+                    self.assertGreaterEqual(top, 346)
+                    self.assertLessEqual(bottom, 1574)
                 finally:
                     overlay.close()
 
