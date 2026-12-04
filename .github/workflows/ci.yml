@@ -58,6 +58,17 @@ jobs:
       - name: Compile Python modules
         run: python -m compileall -q .
 
+      - name: Set up Go for secret scanning
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+
+      - name: Install Gitleaks
+        run: go install github.com/gitleaks/gitleaks/v8@v8.25.1
+
+      - name: Scan repository files for secrets
+        run: "$(go env GOPATH)/bin/gitleaks" dir . --redact --no-banner
+
       - name: Run pytest with coverage
         run: |
           pytest -v --cov=api_server --cov=app --cov=hosted_intelligence --cov=supabase_rest --cov-report=term-missing --cov-report=xml
