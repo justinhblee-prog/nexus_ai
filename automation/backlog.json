@@ -315,6 +315,25 @@
       ],
       "max_attempts": 2,
       "prompt": "Only after L2 integration succeeds, validate the L3 activity/task/step flows across happy paths, invalid input, provider outage, empty source data, partial failures, retries, idempotent replay, workspace isolation, approval rejection/revision, private upload verification and analytics unavailability. Ensure every user-visible state is truthful, every failure is recoverable, and evidence maps to exact commits. Add missing tests; do not activate production or publish."
+    },
+    {
+      "id": "l0-nexus-product-completion",
+      "title": "L0 final acceptance — NEXUS STUDIO PRO product completion",
+      "kind": "agent",
+      "priority": 99,
+      "depends_on": [
+        "l1-frontend-track",
+        "l1-backend-track",
+        "l1-engine-track",
+        "l1-automation-track",
+        "l1-platform-track",
+        "l1-quality-track",
+        "l2-process-integration",
+        "l3-activity-task-validation",
+        "integration-regression"
+      ],
+      "max_attempts": 2,
+      "prompt": "This is the top-level L0 completion gate. Do not start until all six L1 tracks, L2 process integration, L3 activity/task/step validation and final integration regression have succeeded. Review the complete NEXUS product against AGENTS.md, user requirements and the work ledger. Verify the product workflow is coherent and usable end-to-end, evidence maps to exact commits, no critical known gaps remain, and all external/live actions remain behind explicit approval gates. Produce the final completion evidence only when the entire product is ready. Do not merge, deploy, publish, activate workers, change live data, or use paid services."
     }
   ]
 }
