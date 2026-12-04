@@ -154,6 +154,28 @@ class StudioProjectContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ProjectValidationError, "clip_transitions_exceed_clip_duration"):
             validate_project_document(project)
 
+    def test_transition_command_updates_clip_fades(self):
+        updated = apply_timeline_command(sample_project(), {
+            "type": "transition", "track_id": "video-1", "clip_id": "clip-1",
+            "transition_in_ms": 500, "transition_out_ms": 750,
+        })
+        clip = updated["tracks"][0]["clips"][0]
+        self.assertEqual(clip["transition_in_ms"], 500)
+        self.assertEqual(clip["transition_out_ms"], 750)
+
+    def test_split_preserves_outer_fades_without_duplicating_inner_fades(self):
+        project = sample_project()
+        clip = project["tracks"][0]["clips"][0]
+        clip["transition_in_ms"] = 500
+        clip["transition_out_ms"] = 600
+        updated = apply_timeline_command(project, {
+            "type": "split", "track_id": "video-1", "clip_id": "clip-1",
+            "source_at_ms": 3000, "new_clip_id": "clip-2",
+        })
+        left, right = updated["tracks"][0]["clips"]
+        self.assertEqual((left["transition_in_ms"], left["transition_out_ms"]), (500, 0))
+        self.assertEqual((right["transition_in_ms"], right["transition_out_ms"]), (0, 600))
+
     def test_delete_command(self):
         updated = apply_timeline_command(sample_project(), {
             "type": "delete", "track_id": "video-1", "clip_id": "clip-1",
