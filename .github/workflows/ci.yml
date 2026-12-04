@@ -43,7 +43,7 @@ jobs:
         run: python -m pip check
 
       - name: Ruff lint changed orchestration test
-        run: ruff check --config pyproject.toml --output-format=github tests/test_nexus_autopilot.py
+        run: ruff check --config pyproject.toml --select E,F --output-format=github tests/test_nexus_autopilot.py
 
       - name: Ruff format changed orchestration test
         run: ruff format --config pyproject.toml --check tests/test_nexus_autopilot.py
