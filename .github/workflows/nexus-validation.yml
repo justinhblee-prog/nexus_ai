@@ -16,6 +16,7 @@ on:
       - fix/nexus-backend-zero-source-rank-20261203
       - fix/nexus-hn-item-payload-resilience-20261204
       - integration/nexus-l1-frontend-backend-studio-20261204
+      - feat/nexus-studio-audio-waveform-20261204
   push:
     branches:
       - feat/nexus-qwen-tts-gpu-guard-20261204
@@ -29,6 +30,7 @@ on:
       - fix/nexus-backend-zero-source-rank-20261203
       - integration/nexus-l1-frontend-backend-studio-20261204
       - feat/nexus-studio-audio-waveform-20261204
+      - integration/nexus-l0-l3-finalization-20261204
 
 permissions:
   contents: read
