@@ -17,7 +17,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_global_intelligence_compact_numbers_follow_selected_locale(self):
         self.assertIn('const localeTag = () => ({ ko: "ko-KR", en: "en-US", ja: "ja-JP" })[currentLocale()];', self.js)
         self.assertIn('new Intl.NumberFormat(localeTag(), { notation: "compact", maximumFractionDigits: 1 })', self.js)
-        self.assertNotIn('new Intl.NumberFormat(undefined', self.js)
+        self.assertNotIn("new Intl.NumberFormat(undefined", self.js)
 
     def test_dashboard_renders_real_global_observation_timeline(self):
         self.assertIn("Array.isArray(data.global_timeseries)", self.js)
