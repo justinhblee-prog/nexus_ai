@@ -1,3 +1,24 @@
+## Authoritative status — 2026-12-04 — NEXUS L0-L3 exact-head acceptance
+
+- Canonical repository: `justinhblee-prog/nexus_ai`. Current candidate: PR [#81](https://github.com/justinhblee-prog/nexus_ai/pull/81), branch `integration/nexus-l0-l3-finalization-20261204`, exact application/test HEAD `59e06c6f96e2aed0420502433d0cb2f594fa1c72`, base `feat/nexus-studio-audio-waveform-20261204` at `1a8608cba8a91e7e3c6f385e137b37645fe91c96`.
+- PR #81 is **Draft / Open / Unmerged / mergeable**. The branch was synchronized with the current parent-stack head by merge commit `15c512027d747cda0b22d523731b097b3897377b`; no PR was merged, no force-push or history rewrite occurred.
+- Exact-head GitHub Actions on `59e06c6f96e2aed0420502433d0cb2f594fa1c72`:
+  - NEXUS bounded autopilot [#47335500303](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47335500303): **SUCCESS**. All six L1 gates, L2, L3, integration regression, and L0 acceptance succeeded. Checkpoint artifact: `15842385458`.
+  - NEXUS validation [#47335500265](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47335500265): **SUCCESS**, 1,146 tests and frontend syntax validation passed.
+  - NEXUS UI/runtime [#47335500261](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47335500261): **SUCCESS**. 1,146 regression tests, governance check, Docker Compose, browser JavaScript, safe 30-output dry run, Playwright desktop/mobile interactions, real MP4 render integration, and Windows encrypted backup/isolated restore passed. Screenshot artifact: `15840463105`.
+  - Python quality [#47335500279](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47335500279): **SUCCESS**. Ruff, dependency integrity, compile, JavaScript syntax, Gitleaks, and pytest/coverage passed: **1,155 passed, 22 warnings, 263 subtests passed, 72% coverage**.
+- L1 acceptance evidence: frontend 129 tests + localization 69; backend 152 + global trend ingestion 95; Studio 60 + TTS 25; automation 68 + throughput 71; OAuth 64 + publishing safety 79; quality preflight 44 + full regression suite 1,146. All six L1 gates returned success.
+- L2 process integration: **1,146 passed**. L3 activity/task validation: **85 passed**. Integration regression: **1,146 passed**. L0 product code-acceptance gate: **1,146 passed**.
+- Browser evidence: desktop and mobile Playwright interactions passed; all eight mobile views had no overflow; four menu positions, mobile Operations worker status, and market layout passed. Eight desktop view screenshots plus mobile screenshots were uploaded in artifact `15840463105`.
+- Preview/release gates remain separate: Vercel check on this HEAD reports **“Deployment rate limited — retry in 24 hours”**; the Preview deployment lookup returned no deployment for this branch. No paid upgrade or Production deployment was attempted.
+- Owner-approval gates remain **BLOCKED**: Preview deployment approval, local GPU sampling, live Supabase rollout, and provider E2E. The autopilot checkpoint records `explicit user approval required` for each. No live migration/data write, worker activation, provider upload, public publishing, or GPU sample was run.
+- Live Supabase was **not re-read in this execution**. The last 2026-12-02 migration inventory (27/48) is a stale snapshot and must not be treated as current until a new read-only audit is performed.
+- Safety preserved: no paid API/infra/upgrade, no live DB mutation, no worker activation, no account/credential change, no YouTube/TikTok upload or public publication, no Production deploy, no PR merge, no main write, no force-push, and no history rewrite.
+
+> Historical status snapshots below this entry are retained for traceability only. They are superseded by the 2026-12-04 exact-head evidence above and must not be treated as current.
+
+---
+
 ## Current authoritative handover — 2026-12-02 15:13 KST — PR #33 exact application/test head
 
 ### Repository and exact-head validation
