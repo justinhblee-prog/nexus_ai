@@ -5,7 +5,7 @@ declared runtime floor. Do not install the local GPU/TTS requirements into a
 different interpreter or replace the CUDA-matched PyTorch packages used by the
 local Qwen3-TTS environment.
 
-The formatter is configured with a 300-character line ceiling because several
+The formatter is configured with a 300-character line ceiling with magic-trailing-comma wrapping disabled because several
 existing source-contract tests assert long expressions directly. New code should
 still prefer concise lines and focused functions.
 
