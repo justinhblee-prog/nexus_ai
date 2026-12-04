@@ -3,12 +3,10 @@
 This module deliberately does not depend on a timeline UI package. Third-party
 editors must translate their gestures into these normalized documents/commands.
 """
-
 from __future__ import annotations
 
 from copy import deepcopy
 from typing import Any
-
 
 SCHEMA_VERSION = 1
 TRACK_KINDS = frozenset({"video", "image", "audio", "caption"})
@@ -17,6 +15,8 @@ MAX_TRACKS = 12
 MAX_MEDIA_CLIPS = 128
 MAX_CAPTION_CUES = 3000
 MAX_PROJECT_DURATION_MS = 600_000
+MAX_CLIP_TRANSITION_MS = 2_000
+MAX_CLIP_KEYFRAMES = 16
 MAX_FRAME_WIDTH = 7680
 MAX_FRAME_HEIGHT = 4320
 MAX_FPS = 120
@@ -135,9 +135,44 @@ def validate_project_document(document: Any) -> dict[str, Any]:
             rate = clip.get("rate", 1.0)
             if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0.05 <= rate <= 16:
                 raise ProjectValidationError("clip_rate_out_of_range")
-            timeline_end = timeline_start + round((source_out - source_in) / rate)
+            clip_duration_ms = round((source_out - source_in) / rate)
+            timeline_end = timeline_start + clip_duration_ms
             if duration and timeline_end > duration:
                 raise ProjectValidationError("clip_exceeds_project_duration")
+            transition_in = _integer(clip.get("transition_in_ms", 0), "transition_in_ms")
+            transition_out = _integer(clip.get("transition_out_ms", 0), "transition_out_ms")
+            if transition_in > MAX_CLIP_TRANSITION_MS or transition_out > MAX_CLIP_TRANSITION_MS:
+                raise ProjectValidationError("clip_transition_exceeds_limit")
+            if transition_in > clip_duration_ms or transition_out > clip_duration_ms:
+                raise ProjectValidationError("clip_transition_exceeds_clip_duration")
+            keyframes = clip.get("keyframes", [])
+            if not isinstance(keyframes, list) or len(keyframes) > MAX_CLIP_KEYFRAMES:
+                raise ProjectValidationError("clip_keyframes_exceed_limit")
+            if keyframes and kind not in {"video", "image"}:
+                raise ProjectValidationError("keyframes_only_supported_for_visual_clips")
+            previous_keyframe_ms = -1
+            for keyframe in keyframes:
+                if not isinstance(keyframe, dict):
+                    raise ProjectValidationError("clip_keyframe_must_be_object")
+                keyframe_ms = _integer(keyframe.get("time_ms"), "keyframe_time_ms")
+                if keyframe_ms > clip_duration_ms or keyframe_ms <= previous_keyframe_ms:
+                    raise ProjectValidationError("clip_keyframe_time_invalid")
+                previous_keyframe_ms = keyframe_ms
+                scale = keyframe.get("scale", 1.0)
+                if (
+                    isinstance(scale, bool)
+                    or not isinstance(scale, (int, float))
+                    or not 0.8 <= scale <= 1.5
+                ):
+                    raise ProjectValidationError("clip_keyframe_scale_out_of_range")
+                for axis in ("x", "y"):
+                    coordinate = keyframe.get(axis, 0.5)
+                    if (
+                        isinstance(coordinate, bool)
+                        or not isinstance(coordinate, (int, float))
+                        or not 0 <= coordinate <= 1
+                    ):
+                        raise ProjectValidationError("clip_keyframe_position_out_of_range")
 
     variants = document.get("language_variants", ["ko"])
     if not isinstance(variants, list) or any(not isinstance(item, str) or item not in SUPPORTED_LANGUAGES for item in variants) or len(set(variants)) != len(variants):
@@ -148,7 +183,9 @@ def validate_project_document(document: Any) -> dict[str, Any]:
 
     normalized = deepcopy(document)
     normalized["revision"] = revision
-    normalized["profile"] = {"width": width, "height": height, "fps_num": fps_num, "fps_den": fps_den}
+    normalized["profile"] = {
+        "width": width, "height": height, "fps_num": fps_num, "fps_den": fps_den
+    }
     return normalized
 
 
@@ -181,6 +218,20 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
         if source_out <= source_in:
             raise ProjectValidationError("clip_source_out_must_follow_in")
         clip["source_in_ms"], clip["source_out_ms"] = source_in, source_out
+    elif action == "transition":
+        clip["transition_in_ms"] = _integer(
+            command.get("transition_in_ms", clip.get("transition_in_ms", 0)),
+            "transition_in_ms",
+        )
+        clip["transition_out_ms"] = _integer(
+            command.get("transition_out_ms", clip.get("transition_out_ms", 0)),
+            "transition_out_ms",
+        )
+    elif action == "keyframes":
+        keyframes = command.get("keyframes")
+        if not isinstance(keyframes, list):
+            raise ProjectValidationError("clip_keyframes_must_be_array")
+        clip["keyframes"] = deepcopy(keyframes)
     elif action == "delete":
         clips.pop(clip_index)
     elif action == "split":
@@ -192,7 +243,9 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
         if any(item["id"] == right["id"] for item in clips):
             raise ProjectValidationError("duplicate_project_element_id")
         right["source_in_ms"] = split_at
-        right["timeline_start_ms"] = clip["timeline_start_ms"] + round((split_at - clip["source_in_ms"]) / clip.get("rate", 1.0))
+        right["timeline_start_ms"] = clip["timeline_start_ms"] + round(
+            (split_at - clip["source_in_ms"]) / clip.get("rate", 1.0)
+        )
         clip["source_out_ms"] = split_at
         clips.insert(clip_index + 1, right)
     else:
