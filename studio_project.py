@@ -5,7 +5,6 @@ editors must translate their gestures into these normalized documents/commands.
 """
 from __future__ import annotations
 
-import math
 from copy import deepcopy
 from typing import Any
 
@@ -164,7 +163,6 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                 if (
                     isinstance(scale, bool)
                     or not isinstance(scale, (int, float))
-                    or not math.isfinite(float(scale))
                     or not 0.8 <= scale <= 1.5
                 ):
                     raise ProjectValidationError("clip_keyframe_scale_out_of_range")
@@ -173,7 +171,6 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                     if (
                         isinstance(coordinate, bool)
                         or not isinstance(coordinate, (int, float))
-                        or not math.isfinite(float(coordinate))
                         or not 0 <= coordinate <= 1
                     ):
                         raise ProjectValidationError("clip_keyframe_position_out_of_range")
