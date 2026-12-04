@@ -52,10 +52,11 @@ TRACK_TEST_PATTERNS = {
         "test_studio_timeline_ui_contract.py",
         "test_local_ollama.py",
     ),
-    "automation": ("test_nexus_autopilot.py", "test_topic_queue.py"),
+    "automation": ("test_*autopilot*.py", "test_*queue*.py"),
     "throughput": (
-        "test_platform_adaptation.py",
-        "test_topic_queue.py",
+        "test_*throughput*.py",
+        "test_*adaptation*.py",
+        "test_*queue*.py",
         "test_tiktok_inbox_delivery.py",
     ),
     "quality-preflight": (
