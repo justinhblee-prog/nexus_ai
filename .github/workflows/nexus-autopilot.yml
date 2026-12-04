@@ -40,6 +40,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install encrypted-backup test dependency
+        run: python -m pip install "cryptography>=44.0.0,<47.0.0"
       - name: Validate backlog and runner
         run: |
           python -m compileall -q scripts/nexus_autopilot.py tests/test_nexus_autopilot.py
