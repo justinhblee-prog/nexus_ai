@@ -8,7 +8,7 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[c]);
   const number = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value))
-    ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
+    ? new Intl.NumberFormat(localeTag(), { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
     : "—";
   const pct = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value)) ? `${Number(value) > 0 ? "+" : ""}${Number(value).toFixed(1)}%` : "—";
   // External source anchors must not expose credentials or ambiguous URL parsing.
@@ -23,6 +23,7 @@
   };
   const currentLocale = () => ["ko", "en", "ja"].includes(window.NEXUS_I18N?.getLocale?.())
     ? window.NEXUS_I18N.getLocale() : "ko";
+  const localeTag = () => ({ ko: "ko-KR", en: "en-US", ja: "ja-JP" })[currentLocale()];
   const localized = (ko, en, ja) => ({ ko, en, ja })[currentLocale()];
   const countryName = (code, fallback) => {
     const region = String(code || "").toUpperCase();
