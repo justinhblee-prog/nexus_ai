@@ -1,3 +1,4 @@
+import importlib.util
 import unittest
 
 from studio_timeline_renderer import _caption_overlay
@@ -21,6 +22,10 @@ def _alpha_bounds(image):
     )
 
 
+@unittest.skipUnless(
+    importlib.util.find_spec("moviepy") and importlib.util.find_spec("numpy"),
+    "optional production rendering dependencies are installed in the render runtime",
+)
 class StudioCaptionOverlayTests(unittest.TestCase):
     def test_long_cjk_caption_stays_inside_scaled_shorts_safe_area(self):
         text = "これは長い日本語字幕です。単語の間に空白がない文章でも文字単位で折り返して画面からはみ出さないことを確認します。"
