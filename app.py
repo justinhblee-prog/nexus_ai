@@ -166,8 +166,8 @@ with st.sidebar:
     with st.expander("➕ 채널 계정 일괄 추가"):
         bulk = st.text_area("채널명 | 플랫폼 | 채널ID | AI말투", height=95, placeholder="Brain Glitch | YouTube | UC... | 심리 전문가 톤")
         if st.button("채널 등록 실행", use_container_width=True):
-            for l in bulk.strip().split("\n"):
-                p = [x.strip() for x in l.split("|")]
+            for line in bulk.strip().split("\n"):
+                p = [x.strip() for x in line.split("|")]
                 if p and p:
                     try:
                         conn.execute("INSERT INTO channels (name, platform, yt_id, persona) VALUES (?, ?, ?, ?)",
