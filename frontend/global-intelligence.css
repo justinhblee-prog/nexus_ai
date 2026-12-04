@@ -585,6 +585,8 @@
 
 .ngi-map-point.is-not_observed .ngi-map-pulse{fill:#7890ad;stroke:#7890ad;opacity:.1}
 .ngi-map-point.is-not_observed .ngi-map-dot{fill:#7890ad;stroke:#c3d0df;filter:none}
+.ngi-map-point.is-not_configured .ngi-map-pulse{fill:#40516a;stroke:#40516a;opacity:.08}
+.ngi-map-point.is-not_configured .ngi-map-dot{fill:#40516a;stroke:#66768b;filter:none}
 .ngi-map-point.is-scanned_no_signals .ngi-map-pulse{fill:#e8b96a;stroke:#e8b96a;opacity:.12}
 
 /* World-map command center: dominant map + cross-market intelligence rail. */
@@ -653,6 +655,7 @@
 .ngi-country-shape.is-scanned_no_signals{fill:#284965;stroke:#85a9ca;stroke-opacity:.68}
 .ngi-country-shape.is-source_failed{fill:#693746;stroke:#fda4af;stroke-opacity:.85}
 .ngi-country-shape.is-not_observed{fill:#1a3048;stroke:#6684a3;stroke-opacity:.42}
+.ngi-country-shape.is-not_configured{fill:#101a2a;stroke:#40516a;stroke-opacity:.24;stroke-dasharray:2 2}
 .ngi-country-shape:hover,.ngi-country-shape:focus-visible{fill:#28618a;stroke:#b9e7ff;stroke-opacity:1;stroke-width:1.8;outline:none}
 .ngi-country-shape.is-selected{fill:#7052ad;stroke:#e0d2ff;stroke-opacity:1;stroke-width:2;filter:drop-shadow(0 0 4px #a78bfa88)}
 .ngi-map-label{fill:#9bb8d6;opacity:.55;font-size:13px;font-weight:800;letter-spacing:3px;pointer-events:none}
@@ -670,6 +673,7 @@
 .ngi-map-legend .is-scanned:before{background:#284965;border-color:#85a9ca}
 .ngi-map-legend .is-failed:before{background:#693746;border-color:#fda4af}
 .ngi-map-legend .is-idle:before{background:#1a3048;border-color:#6684a3}
+.ngi-map-legend .is-not-observed:before{background:#64748b;border-color:#94a3b8;box-shadow:none}
 .ngi-map-point,.ngi-country-shape{touch-action:manipulation}
 @media(max-width:760px){.ngi-map-frame{padding:3px}.ngi-world-map{min-height:0}.ngi-map-legend{gap:8px 12px;font-size:9px}.ngi-map-label{font-size:10px;letter-spacing:2px}}
 @media(prefers-reduced-motion:reduce){.ngi-country-shape{transition:none}}

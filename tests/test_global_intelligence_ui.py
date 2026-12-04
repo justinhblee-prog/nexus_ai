@@ -79,7 +79,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("value.trim() !== value", self.js)
         self.assertIn("url.username || url.password", self.js)
         self.assertIn(r"/[\s\\]/.test(value)", self.js)
-        self.assertIn('["https:", "http:"]', self.js)
+        self.assertIn('url.protocol !== "https:"', self.js)
 
     def test_each_reference_theme_has_a_distinct_dashboard_composition(self):
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
@@ -139,6 +139,14 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(".ngi-map-gridline", self.css)
         self.assertIn(".ngi-map-point:hover text", self.css)
         self.assertIn(".ngi-map-point.is-not_observed .ngi-map-dot", self.css)
+
+    def test_world_map_distinguishes_unconfigured_and_unobserved_markets(self):
+        self.assertIn('not_configured: localized("수집 대상 미설정"', self.js)
+        self.assertIn('country ? (country.coverage_status || "not_observed") : "not_configured"', self.js)
+        self.assertIn('market ? (market.coverage_status || "not_observed") : "not_configured"', self.js)
+        self.assertIn(".ngi-country-shape.is-not_configured", self.css)
+        self.assertIn(".ngi-map-point.is-not_configured .ngi-map-dot", self.css)
+        self.assertIn("is-not-observed", self.js)
 
     def test_world_map_covers_all_nonstandard_configured_markets(self):
         for code in ("MY", "NO", "DK", "FI", "CH", "AT", "BE", "PT", "IL", "KE"):
