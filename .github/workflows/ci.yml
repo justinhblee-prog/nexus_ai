@@ -11,6 +11,7 @@ on:
       - feat/nexus-global-map-coverage-scope-20261204
       - feat/nexus-locale-aware-formatting-20261204
       - feat/nexus-i18n-dynamic-attributes-20261204
+      - fix/nexus-global-intelligence-locale-numbers-20261204
   workflow_dispatch:
 
 permissions:
