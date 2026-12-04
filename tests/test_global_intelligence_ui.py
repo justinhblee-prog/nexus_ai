@@ -172,11 +172,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(".ngi-pipeline-recent{", self.css)
         self.assertIn(".ngi-job-state.state-review_pending", self.css)
 
-    def test_dashboard_uses_single_title_and_hides_sample_preview_control(self):
+    def test_dashboard_uses_single_title_and_exposes_sample_preview_control(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn('class="view-head dashboard-toolbar"', workspace)
         self.assertIn("#view-dashboard>.dashboard-toolbar>div:first-child{display:none}", self.css)
-        self.assertIn("#view-dashboard #sample-toggle{display:none!important}", self.css)
+        self.assertIn("#view-dashboard #sample-toggle{display:inline-flex!important}", self.css)
+        self.assertIn('id="sample-toggle"', workspace)
 
     def test_dashboard_exposes_direct_navigation_to_approval_and_delegation_controls(self):
         self.assertIn('data-open-operations', self.js)
@@ -213,6 +214,19 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('url.searchParams.set("region", region)', self.js)
         self.assertIn("const market = (data.country_coverage || []).find", self.js)
 
+    def test_global_map_can_render_explicit_demo_data_without_api_fetch(self):
+        self.assertIn('sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn('sampleData = null', self.js)
+        self.assertIn('if (sampleData && typeof sampleData === "object")', self.js)
+        self.assertIn('DEMO PREVIEW', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn('DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+
+    def test_demo_preview_topic_queue_and_save_form_are_read_only(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn("if(samplePreview){", workspace)
+        self.assertIn("DEMO · 읽기 전용", workspace)
+        self.assertIn("form.querySelectorAll('input,button').forEach(control=>control.disabled=true)", workspace)
+        self.assertIn("DEMO 샘플 미리보기에서는 주제 저장이 비활성화됩니다.", workspace)
 
 
 if __name__ == "__main__":
