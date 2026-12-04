@@ -531,6 +531,7 @@
 .ngi-map-legend .is-observed:before{background:#39d6a0}
 .ngi-map-legend .is-failed:before{background:#fb8295}
 .ngi-map-legend .is-idle:before{background:#7890ad}
+.ngi-map-legend .is-not-observed:before{background:#64748b;box-shadow:none}
 .ngi-pipeline-flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .ngi-pipeline-arrow{display:none}
 .ngi-pipeline-stage{
