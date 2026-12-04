@@ -123,7 +123,19 @@ def save_state(state: dict[str, Any], path: Path = STATE_FILE) -> None:
 def command_is_allowed(command: list[str]) -> bool:
     if len(command) < 3:
         return False
-    return tuple(command[:3]) in ALLOWED_COMMANDS
+    if tuple(command[:3]) in ALLOWED_COMMANDS:
+        return True
+    return (
+        len(command) == 4
+        and command[0] in {"python", "python3"}
+        and command[1] == "scripts/nexus_track_acceptance.py"
+        and command[2] == "--track"
+        and command[3] in {
+            "frontend", "localization", "backend", "trends", "analytics", "oauth",
+            "publishing", "tts", "studio", "automation", "throughput",
+            "quality-preflight", "quality", "l2", "l3", "l0",
+        }
+    )
 
 
 def run_command(command: list[str], cwd: Path, timeout: int) -> tuple[int, str]:
