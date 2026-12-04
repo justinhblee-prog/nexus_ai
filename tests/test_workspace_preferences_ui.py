@@ -297,7 +297,6 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('"항상 비공개":"Always private"', self.i18n)
         self.assertIn('"항상 비공개":"常に非公開"', self.i18n)
 
-
     def test_dates_times_and_numbers_follow_the_selected_workspace_locale(self):
         self.assertIn("const uiLocaleTag=()=>({ko:'ko-KR',en:'en-US',ja:'ja-JP'}", self.html)
         self.assertIn("formatUiDateTime=value=>", self.html)
