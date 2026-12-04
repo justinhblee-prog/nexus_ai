@@ -433,23 +433,44 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
             entry["started_at"] = now()
         save_state(state, state_path)
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=len(batch)) as pool:
-            futures = [pool.submit(work, task) for task in batch]
-            for future in concurrent.futures.as_completed(futures):
-                task_id, code, output = future.result()
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(batch)) as pool:
+                futures = [pool.submit(work, task) for task in batch]
+                for future in concurrent.futures.as_completed(futures):
+                    task_id, code, output = future.result()
+                    entry = states[task_id]
+                    status = "succeeded" if code == 0 else ("blocked" if code == 125 else "failed")
+                    entry.update(status=status, finished_at=now(), exit_code=code)
+                    entry.setdefault("history", []).append({
+                        "attempt": entry["attempts"], "status": status,
+                        "exit_code": code, "output": output, "at": now(),
+                    })
+                    if status == "succeeded":
+                        completed_this_run += 1
+                    save_state(state, state_path)
+                    print(f"[{status.upper()}] {task_id}")
+                    if output:
+                        print(output)
+        except KeyboardInterrupt:
+            # The executor waits for already-running jobs before leaving its
+            # context. Preserve a resumable checkpoint rather than leaking a
+            # traceback or leaving claimed jobs permanently marked as running.
+            interrupted_at = now()
+            for task in batch:
+                task_id = task["id"]
                 entry = states[task_id]
-                status = "succeeded" if code == 0 else ("blocked" if code == 125 else "failed")
-                entry.update(status=status, finished_at=now(), exit_code=code)
+                if entry.get("status") != "running":
+                    continue
+                entry.update(status="pending", interrupted_at=interrupted_at)
                 entry.setdefault("history", []).append({
-                    "attempt": entry["attempts"], "status": status,
-                    "exit_code": code, "output": output, "at": now(),
+                    "attempt": entry["attempts"],
+                    "status": "pending",
+                    "kind": "keyboard-interrupt-checkpoint",
+                    "at": interrupted_at,
                 })
-                if status == "succeeded":
-                    completed_this_run += 1
-                save_state(state, state_path)
-                print(f"[{status.upper()}] {task_id}")
-                if output:
-                    print(output)
+            save_state(state, state_path)
+            print("Interrupted: unfinished jobs were checkpointed as pending and can be resumed.")
+            return 130
 
         # A blocked task or exhausted retries must not prevent independent work.
         if all(states[t["id"]]["status"] in {"blocked", "succeeded"} or
