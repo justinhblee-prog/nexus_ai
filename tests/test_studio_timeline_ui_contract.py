@@ -23,6 +23,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             "data-transition-out",
             "type:'transition'",
             "페이드 인·아웃",
+            "페이드 인(ms)",
+            "페이드 아웃(ms)",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.ui)
