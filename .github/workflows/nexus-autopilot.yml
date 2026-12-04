@@ -3,6 +3,7 @@ name: NEXUS bounded autopilot
 on:
   pull_request:
     branches:
+      - main
       - feat/nexus-continuous-autopilot-20261204
       - feat/nexus-studio-audio-waveform-20261204
   push:
