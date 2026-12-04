@@ -113,7 +113,7 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         self.assertIn("['구독자 수',fmt(an.subscriber_count)]", render)
         self.assertIn("const netSubscribers=an.subscribers_gained!=null&&an.subscribers_lost!=null?", render)
         self.assertIn("['구독자 순증',fmt(netSubscribers)]", render)
-        self.assertIn("const fmt=v=>v==null?'—':Number(v).toLocaleString('ko-KR'", render)
+        self.assertIn("const fmt=v=>v==null?'—':formatUiNumber(v,{maximumFractionDigits:1})", render)
         self.assertEqual(render.count("['구독자 수',fmt(an.subscriber_count)]"), 1)
         self.assertIn("analytics-status", render)
         self.assertIn("analytics-channels", render)
