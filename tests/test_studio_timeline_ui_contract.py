@@ -19,6 +19,10 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             'id="studio-project-save"',
             "data-timeline-clip",
             "data-clip-split",
+            "data-transition-in",
+            "data-transition-out",
+            "type:'transition'",
+            "페이드 인·아웃",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.ui)

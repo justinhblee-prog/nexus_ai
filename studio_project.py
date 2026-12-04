@@ -201,6 +201,15 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
         if source_out <= source_in:
             raise ProjectValidationError("clip_source_out_must_follow_in")
         clip["source_in_ms"], clip["source_out_ms"] = source_in, source_out
+    elif action == "transition":
+        clip["transition_in_ms"] = _integer(
+            command.get("transition_in_ms", clip.get("transition_in_ms", 0)),
+            "transition_in_ms",
+        )
+        clip["transition_out_ms"] = _integer(
+            command.get("transition_out_ms", clip.get("transition_out_ms", 0)),
+            "transition_out_ms",
+        )
     elif action == "delete":
         clips.pop(clip_index)
     elif action == "split":
