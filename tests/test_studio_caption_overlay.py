@@ -4,13 +4,13 @@ import unittest
 from studio_timeline_renderer import _caption_overlay
 
 
-def _alpha_bounds(image):
-    pixels = image.tolist()
+def _alpha_bounds(mask_frame):
+    pixels = mask_frame.tolist()
     points = [
         (x, y)
         for y, row in enumerate(pixels)
-        for x, pixel in enumerate(row)
-        if pixel[3] > 0
+        for x, alpha in enumerate(row)
+        if alpha > 0
     ]
     if not points:
         return None
@@ -32,7 +32,7 @@ class StudioCaptionOverlayTests(unittest.TestCase):
         overlay = _caption_overlay(text, "ja", 360, 640, 1.25, 0.2)
         self.assertIsNotNone(overlay)
         try:
-            bounds = _alpha_bounds(overlay.img)
+            bounds = _alpha_bounds(overlay.mask.get_frame(0))
             self.assertIsNotNone(bounds)
             left, top, right, bottom = bounds
             self.assertGreaterEqual(left, 20)
