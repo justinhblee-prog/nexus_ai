@@ -39,7 +39,8 @@ pytest -v --cov=api_server --cov=app --cov=hosted_intelligence --cov=supabase_re
 
 The CI workflow runs the non-mutating lint/format checks, Python compilation,
 dependency consistency check, and test/coverage command. Formatting changes
-must be committed; CI does not silently rewrite pull-request source files.
+are applied by a branch-scoped workflow and committed back to this PR branch;
+CI then checks the committed result.
 
 ## Scope and safety
 
