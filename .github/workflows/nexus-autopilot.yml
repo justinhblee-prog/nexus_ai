@@ -48,7 +48,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
-          python -m pip install httpx2 openai edge-tts
+          python -m pip install httpx2 openai edge-tts 'gTTS>=2.5.1'
       - name: Validate backlog and runner
         run: |
           python -m compileall -q scripts/nexus_autopilot.py scripts/nexus_track_acceptance.py tests/test_nexus_autopilot.py
