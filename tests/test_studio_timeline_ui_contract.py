@@ -22,6 +22,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("data-clip-waveform", self.ui)
         self.assertIn("http://127.0.0.1:8765/waveform", self.ui)
         self.assertIn("nexusStudioWaveforms", self.ui)
+        self.assertIn("readBoundedStudioAsset", self.ui)
         self.assertIn("Audio waveform", self.ui)
 
     def test_timeline_exposes_bounded_visual_keyframe_controls(self):
