@@ -15,6 +15,7 @@ on:
       - feat/nexus-global-command-center-20261203
       - feat/nexus-global-intelligence-e2e-20261203
       - integration/nexus-global-intelligence-safe-rebase-20261203
+      - fix/public-trend-collector-runtime-source-20261205
 
 permissions:
   contents: read
@@ -39,6 +40,15 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      # The default branch is intentionally a lightweight integration shell.
+      # Pin the complete collector runtime source so this workflow never imports
+      # a module that is absent from the workflow-dispatch branch.
+      - name: Check out trend collector runtime
+        uses: actions/checkout@v4
+        with:
+          ref: 7c163046ff00d874b681ac923f2f78d5dae6184f
+          path: collector-source
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -46,6 +56,10 @@ jobs:
 
       - name: Install lightweight collector dependency
         run: python -m pip install --disable-pip-version-check requests
+
+      - name: Validate collector runtime imports
+        working-directory: collector-source
+        run: python -c "import hosted_trend_worker; print('collector_import=ok')"
 
       - name: Check server credentials
         id: config
@@ -69,6 +83,7 @@ jobs:
 
       - name: Collect and publish daily and weekly public trends
         if: steps.config.outputs.configured == 'true'
+        working-directory: collector-source
         run: python -c "from hosted_trend_worker import run_once; print(run_once())"
 
       - name: Explain skipped collection
