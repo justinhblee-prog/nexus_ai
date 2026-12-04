@@ -72,16 +72,7 @@ class HostedTopicQueueApiTests(unittest.TestCase):
         client.insert.assert_called_once_with("shorts_topic_queue", {"workspace_id": WORKSPACE_ID, "user_id": USER_ID, "topic": "AI workflow", "source": "trend_radar", "region": "KR", "category": "Technology", "source_name": "Google News", "source_url": "https://example.test/story"})
 
     def test_add_rejects_unsafe_source_urls_before_database_access(self):
-        unsafe_urls = (
-            "http://example.test/story",
-            "https://user:pass@example.test/story",
-            "https://example.test\\\\@attacker.test/story",
-            " https://example.test/story",
-            "https://example.test/story ",
-            "https://example.test:99999/story",
-            "https://example.test:/story",
-            "javascript:alert(1)",
-        )
+        unsafe_urls = ("http://example.test/story", "https://user:pass@example.test/story", "https://example.test\\\\@attacker.test/story", " https://example.test/story", "https://example.test/story ", "https://example.test:99999/story", "https://example.test:/story", "javascript:alert(1)")
         for source_url in unsafe_urls:
             with self.subTest(source_url=source_url):
                 req = self.api.HostedTopicQueueCreateReq(topic="AI", source_url=source_url)
