@@ -57,15 +57,45 @@ class HostedApprovalApiTests(unittest.TestCase):
         client = Mock()
         client.select.return_value = []
         client.insert.return_value = [{"approval_id": str(APPROVAL_ID), "status": "pending"}]
-        body = self.api.HostedTrendApprovalReq(topic="AI agents", region="kr", category="Technology", source_name="Google News KR", source_url="https://example.test/trend")
+        body = self.api.HostedTrendApprovalReq(topic="AI agents", region="kr", category="Technology", source_name="Google News KR", source_url="HTTPS://EXAMPLE.TEST:443/trend#section")
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="editor"):
             result = self.api.hosted_trend_approval_request(WORKSPACE_ID, body, self.request())
         self.assertTrue(result["created"])
         payload = client.insert.call_args.args[1]
         self.assertEqual(payload["status"], "pending")
         self.assertEqual(payload["region"], "KR")
-        self.assertEqual(payload["category"], "Technology")
+        self.assertEqual(payload["category"], "Technology")\n        self.assertEqual(payload["source_url"], "https://example.test/trend")
         self.assertEqual(len(payload["trend_key"]), 64)
+
+    def test_source_url_canonicalization_stabilizes_trend_identity(self):
+        from hosted_intelligence import normalize_source_url
+
+        canonical = normalize_source_url("HTTPS://EXAMPLE.TEST:443/trend#section")
+        self.assertEqual(canonical, "https://example.test/trend")
+        self.assertEqual(canonical, normalize_source_url("https://example.test/trend"))
+        self.assertEqual(normalize_source_url("https://bücher.example/path"), "https://xn--bcher-kva.example/path")
+        self.assertEqual(normalize_source_url("https://[2001:0db8:0:0::1]:443"), "https://[2001:db8::1]/")
+
+    def test_trend_request_rejects_unsafe_source_urls_before_database_access(self):
+        unsafe_urls = (
+            "https://user:pass@example.test/story",
+            "https://example.test\\\\@attacker.test/story",
+            "https://example.test/story ",
+            "https://example.test:99999/story",
+            "https://example.test:/story",
+            "javascript:alert(1)",
+            "http://example.test/story",
+        )
+        for source_url in unsafe_urls:
+            with self.subTest(source_url=source_url):
+                body = self.api.HostedTrendApprovalReq(topic="AI agents", source_url=source_url)
+                with patch.object(self.api, "_hosted_rest_client") as make_client, patch.object(
+                    self.api, "_require_workspace_member", return_value="editor"
+                ):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_trend_approval_request(WORKSPACE_ID, body, self.request())
+                self.assertEqual(raised.exception.status_code, 422)
+                make_client.assert_not_called()
 
     def test_viewer_cannot_request_a_trend_approval(self):
         client = Mock()
