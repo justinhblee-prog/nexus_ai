@@ -553,8 +553,8 @@ try {
         })
       };
     });
-    if (mobileNavigation.count !== 8 || mobileNavigation.columns !== 4 || !mobileNavigation.allVisible) {
-      throw new Error("All eight workspace navigation items must remain visible on mobile for layout " + layout + ": " + JSON.stringify(mobileNavigation));
+    if (mobileNavigation.count !== 9 || mobileNavigation.columns !== 4 || !mobileNavigation.allVisible) {
+      throw new Error("All nine workspace navigation items must remain visible on mobile for layout " + layout + ": " + JSON.stringify(mobileNavigation));
     }
   }
   const mobileWidth = await page.evaluate(() => ({
