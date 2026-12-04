@@ -1,0 +1,350 @@
+{
+  "version": 1,
+  "description": "NEXUS product completion backlog. Agent jobs require explicit local --enable-agent; approval gates remain blocked until explicitly authorized.",
+  "tasks": [
+    {
+      "id": "baseline-validation",
+      "title": "Run baseline repository validation",
+      "kind": "command",
+      "priority": 1,
+      "command": [
+        "python",
+        "-m",
+        "compileall",
+        "-q",
+        "scripts",
+        "tests"
+      ],
+      "max_attempts": 2,
+      "acceptance": [
+        "Python scripts compile"
+      ]
+    },
+    {
+      "id": "frontend-world-map",
+      "title": "Complete global world-map dashboard",
+      "kind": "agent",
+      "priority": 10,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Inspect the current NEXUS repository and product requirements in AGENTS.md, DESIGN.md and relevant frontend docs. Implement the unfinished PC-first global intelligence dashboard: wide world map, country selection opens country trend details, selecting a trend starts the existing create workflow. Preserve the dark design tokens and existing API contracts. Do not invent fake live metrics; label demo data. Add/update tests and run relevant checks. Do not deploy or change production."
+    },
+    {
+      "id": "backend-trend-integration",
+      "title": "Complete trend-to-create backend integration",
+      "kind": "agent",
+      "priority": 11,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Inspect current backend APIs and frontend integration. Complete the global/country trend selection to content-job creation path with real existing backend contracts, validation, idempotency and tests. Do not add paid APIs or fake live data. Keep human approval before publishing."
+    },
+    {
+      "id": "oauth-account-flows",
+      "title": "Close OAuth and multi-account onboarding gaps",
+      "kind": "agent",
+      "priority": 12,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Audit signup/login, existing Google OAuth callback and multi-account connection flows against current implementation and tests. Fix broken navigation/state persistence and add regression tests. Do not ask to redo already completed Google consent. Do not expose secrets or alter production settings."
+    },
+    {
+      "id": "review-publishing-safety",
+      "title": "Verify review and private-by-default publishing",
+      "kind": "agent",
+      "priority": 13,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Audit review, approval, YouTube/TikTok publishing flows. Ensure explicit human approval is mandatory and YouTube uploads default to private. Add missing regression tests and fix defects. Do not publish or connect live accounts."
+    },
+    {
+      "id": "tts-local-acceptance",
+      "title": "Prepare local TTS acceptance without inference",
+      "kind": "agent",
+      "priority": 14,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Review local Qwen TTS implementation and Windows RTX 3070 Ti Laptop 8GB constraints. Improve setup, diagnostics and benchmark readiness only. Do not download model weights, execute inference/sampling, or claim quality acceptance."
+    },
+    {
+      "id": "analytics-localization",
+      "title": "Complete analytics and localization coverage",
+      "kind": "agent",
+      "priority": 15,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Read AGENTS.md, docs/DEVELOPMENT_OPERATING_PROCESS.md, and docs/DEVELOPMENT_WORK_LEDGER.md first. Do not reopen any VERIFIED item without new regression evidence. Audit real YouTube Analytics API integration and KO/EN/JA localization coverage. Implement missing read-model/UI wiring and tests. Do not substitute estimated analytics for API data and do not change live accounts."
+    },
+    {
+      "id": "integration-regression",
+      "title": "Run integration regression suite",
+      "kind": "command",
+      "priority": 90,
+      "depends_on": [
+        "l3-activity-task-validation"
+      ],
+      "command": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "max_attempts": 2
+    },
+    {
+      "id": "preview-deployment-approval",
+      "title": "Preview deployment approval gate",
+      "kind": "approval",
+      "priority": 100,
+      "depends_on": [
+        "integration-regression"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit approval and available free Vercel Preview quota. Approval records the gate only; it does not deploy. Production deployment is prohibited."
+    },
+    {
+      "id": "studio-editor-completion",
+      "title": "Complete editor waveform, transitions and script translation",
+      "kind": "agent",
+      "priority": 16,
+      "depends_on": [
+        "frontend-world-map",
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Inspect the current Studio timeline implementation and ledger. Per-clip bounded Fade In/Fade Out transitions and visual scale/position keyframes are now implemented in the Studio track; verify those contracts and do not duplicate them. Complete only remaining editor outcomes: safe waveform visualization/UX without browser-side full-file audio decoding, and optional KO/EN/JA script translation using already available local/free components. Add tests, update the UI, and run a passing check after the final edit. Do not add paid APIs, hosted dependencies, GPU-heavy browser work, or activate hosted rendering."
+    },
+    {
+      "id": "global-trend-ingestion",
+      "title": "Complete code-side global trend ingestion and provenance",
+      "kind": "agent",
+      "priority": 17,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Inspect the existing trend collectors, source allowlists, observation schema and ledger. Complete remaining code-side collection, provenance, freshness, deduplication, country/category normalization, and failure handling. Keep collectors disabled unless existing authorization says otherwise; do not apply live migrations or activate workers. Add tests and run a passing check after the final edit."
+    },
+    {
+      "id": "product-localization",
+      "title": "Complete product-wide KO EN JA localization",
+      "kind": "agent",
+      "priority": 18,
+      "depends_on": [
+        "frontend-world-map",
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Audit product-wide KO/EN/JA localization across dashboard, discovery, studio, review, publishing, analytics and operations. Reuse existing locale infrastructure, complete missing user-visible strings and locale-aware formatting, and add regression coverage. Do not reopen verified locale work without evidence. Run a passing check after the final edit."
+    },
+    {
+      "id": "daily-throughput",
+      "title": "Complete safe multi-platform daily batch throughput",
+      "kind": "agent",
+      "priority": 19,
+      "depends_on": [
+        "backend-trend-integration",
+        "tts-local-acceptance"
+      ],
+      "max_attempts": 2,
+      "prompt": "Audit the existing engine throughput branch and current pipeline. Complete the safe daily batch workflow for original content plus platform-specific adaptations, bounded concurrency, retries, idempotency and per-platform policy checks. Preserve human approval and private-by-default YouTube uploads. Do not publish, activate hosted workers, or use paid APIs. Add tests and run a passing check after the final edit."
+    },
+    {
+      "id": "local-gpu-sampling-approval",
+      "title": "Owner approval for local TTS model download and GPU sampling",
+      "kind": "approval",
+      "priority": 96,
+      "depends_on": [
+        "tts-local-acceptance"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit user approval before any Qwen model download, GPU inference, sampling or audio-quality acceptance."
+    },
+    {
+      "id": "live-supabase-rollout-approval",
+      "title": "Owner approval for live Supabase migrations and worker activation",
+      "kind": "approval",
+      "priority": 97,
+      "depends_on": [
+        "global-trend-ingestion"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit user approval, backup and rollback plan before live migrations, ACL changes or worker activation."
+    },
+    {
+      "id": "provider-e2e-approval",
+      "title": "Owner approval for private YouTube and TikTok provider E2E",
+      "kind": "approval",
+      "priority": 98,
+      "depends_on": [
+        "review-publishing-safety"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit user approval for provider-side private upload and TikTok creator/app E2E. No upload or publication occurs automatically."
+    },
+    {
+      "id": "automation-runner-completion",
+      "title": "Complete resumable orchestration and safe parallel scheduling",
+      "kind": "agent",
+      "priority": 20,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Inspect the current resumable DAG runner, queue state, atomic checkpoints, lock recovery, retry policy, worker scheduling and validation allowlist. Complete the automation-engine track for safe independent parallel work while serializing shared-worktree code edits. Ensure interruption recovery, no duplicate claims, bounded retries, explicit opt-in for code agents, and approval-gated actions. Add tests and run the relevant checks. Do not execute provider calls, deploy, publish, or activate production workers."
+    },
+    {
+      "id": "l1-frontend-track",
+      "title": "L1 completion gate — Frontend",
+      "kind": "agent",
+      "priority": 30,
+      "depends_on": [
+        "frontend-world-map",
+        "product-localization"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the frontend L1 track end-to-end. Verify global/country trend dashboard, map selection, trend-to-create interaction, workspace navigation, responsive behavior, KO/EN/JA UI and locale-aware attributes. Fix remaining defects, add browser/API contract tests, and record exact passing evidence. Do not invent live metrics or deploy."
+    },
+    {
+      "id": "l1-backend-track",
+      "title": "L1 completion gate — Backend",
+      "kind": "agent",
+      "priority": 31,
+      "depends_on": [
+        "backend-trend-integration",
+        "global-trend-ingestion"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the backend L1 track end-to-end. Verify trend/source ingestion, normalization, provenance, source-health, API contracts, tenant isolation, idempotent job creation, Supabase allowlists and hosted/local runtime separation. Fix remaining defects and add regression tests. Do not apply live migrations or activate collectors/workers."
+    },
+    {
+      "id": "l1-engine-track",
+      "title": "L1 completion gate — AI production engine",
+      "kind": "agent",
+      "priority": 32,
+      "depends_on": [
+        "studio-editor-completion",
+        "tts-local-acceptance"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the AI engine L1 track. Verify script/scene production, local Qwen TTS integration and fallback, subtitle/dubbing, timeline editing, FFmpeg/NVENC/CPU fallback, artifact QA and resource bounds. Implement remaining code-side gaps with tests. Do not download models, run GPU sampling, activate hosted rendering, or claim hardware acceptance without explicit approval."
+    },
+    {
+      "id": "l1-automation-track",
+      "title": "L1 completion gate — Automation and throughput",
+      "kind": "agent",
+      "priority": 33,
+      "depends_on": [
+        "automation-runner-completion",
+        "daily-throughput"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the automation L1 track. Verify dependency-aware DAG scheduling, resumable checkpoints, retries, idempotency, bounded concurrency, platform-specific adaptations and safe 30-output dry-run planning. Fix code-side gaps and add tests. Never publish, activate hosted workers, or bypass human approval."
+    },
+    {
+      "id": "l1-platform-track",
+      "title": "L1 completion gate — Platform and account integrations",
+      "kind": "agent",
+      "priority": 34,
+      "depends_on": [
+        "oauth-account-flows",
+        "review-publishing-safety"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the platform L1 track. Verify existing Google OAuth (do not redo consent), multi-account YouTube connection, private-by-default upload, real YouTube Analytics API, TikTok account capability and creator-inbox adapter safety. Keep TikTok upload disabled unless provider app approval, creator video.upload scope, verified URL ownership and explicit per-transfer owner consent are all present. No real provider E2E or upload without explicit approval."
+    },
+    {
+      "id": "l1-quality-track",
+      "title": "L1 completion gate — Quality, security and verification",
+      "kind": "agent",
+      "priority": 35,
+      "depends_on": [
+        "quality-preflight",
+        "l1-frontend-track",
+        "l1-backend-track",
+        "l1-engine-track",
+        "l1-automation-track",
+        "l1-platform-track"
+      ],
+      "max_attempts": 2,
+      "prompt": "Close the independent quality L1 track across all five engineering tracks. Run and extend Python, frontend syntax/browser, API contract, security/secret scanning, migration/RLS, render integration, backup/restore and regression gates. Record exact commit SHAs and results; reject stale or unrelated CI evidence. Do not deploy or mutate production."
+    },
+    {
+      "id": "l2-process-integration",
+      "title": "L2 completion — Integrate the complete NEXUS business workflow",
+      "kind": "agent",
+      "priority": 80,
+      "depends_on": [
+        "l1-frontend-track",
+        "l1-backend-track",
+        "l1-engine-track",
+        "l1-automation-track",
+        "l1-platform-track",
+        "l1-quality-track"
+      ],
+      "max_attempts": 2,
+      "prompt": "Only after every L1 track is complete, integrate the end-to-end business sub-process: global/country trend discovery → trend selection → content job creation → script/media/voice production → QA/policy review → human approval → private-by-default provider delivery → analytics/feedback. Verify real API/UI contracts and failure/retry/restart behavior. Resolve cross-track incompatibilities and add integration tests. Keep production workers, migrations, uploads and publishing disabled."
+    },
+    {
+      "id": "l3-activity-task-validation",
+      "title": "L3 completion — Validate every activity, task and execution step",
+      "kind": "agent",
+      "priority": 85,
+      "depends_on": [
+        "l2-process-integration"
+      ],
+      "max_attempts": 2,
+      "prompt": "Only after L2 integration succeeds, validate the L3 activity/task/step flows across happy paths, invalid input, provider outage, empty source data, partial failures, retries, idempotent replay, workspace isolation, approval rejection/revision, private upload verification and analytics unavailability. Ensure every user-visible state is truthful, every failure is recoverable, and evidence maps to exact commits. Add missing tests; do not activate production or publish."
+    },
+    {
+      "id": "l0-nexus-product-completion",
+      "title": "L0 final acceptance — NEXUS STUDIO PRO product completion",
+      "kind": "agent",
+      "priority": 99,
+      "depends_on": [
+        "l1-frontend-track",
+        "l1-backend-track",
+        "l1-engine-track",
+        "l1-automation-track",
+        "l1-platform-track",
+        "l1-quality-track",
+        "l2-process-integration",
+        "l3-activity-task-validation",
+        "integration-regression"
+      ],
+      "max_attempts": 2,
+      "prompt": "This is the top-level L0 completion gate. Do not start until all six L1 tracks, L2 process integration, L3 activity/task/step validation and final integration regression have succeeded. Review the complete NEXUS product against AGENTS.md, user requirements and the work ledger. Verify the product workflow is coherent and usable end-to-end, evidence maps to exact commits, no critical known gaps remain, and all external/live actions remain behind explicit approval gates. Produce the final completion evidence only when the entire product is ready. Do not merge, deploy, publish, activate workers, change live data, or use paid services."
+    },
+    {
+      "id": "quality-preflight",
+      "title": "Parallel quality preflight — test harness, security and evidence",
+      "kind": "agent",
+      "priority": 29,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "prompt": "Start in parallel with the five product engineering tracks. Audit and improve independent quality infrastructure: test discovery, API/UI contract coverage, secret scanning, dependency checks, backup/restore verification, and exact-commit evidence capture. Do not wait for feature completion. Avoid rewriting unrelated legacy code or broad formatting churn. Add focused regression tests and run the checks that are available."
+    }
+  ]
+}
