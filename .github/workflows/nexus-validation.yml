@@ -14,6 +14,7 @@ on:
       - feat/nexus-demo-data-aurora-theme-20261203
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
+      - fix/nexus-hn-item-payload-resilience-20261204
   push:
     branches:
       - feat/nexus-qwen-tts-gpu-guard-20261204
@@ -25,6 +26,7 @@ on:
       - feat/nexus-demo-data-aurora-theme-20261203
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
+      - integration/nexus-l1-frontend-backend-studio-20261204
 
 permissions:
   contents: read
