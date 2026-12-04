@@ -1,4 +1,5 @@
 """Local Ollama-first script generation for NEXUS Shorts (no API key required)."""
+
 import json
 import os
 from urllib.request import Request, urlopen
@@ -40,22 +41,8 @@ def generate_local_script(channel_name, persona, topic, opener=urlopen, strict=F
             "발췌로 확인되지 않는 수치·날짜·인과관계는 추가하지 말고 불확실하다고 표현하세요. "
             "원문이 뒷받침하지 않는 문장은 만들지 마세요."
         )
-    payload = {
-        "model": model,
-        "stream": False,
-        "format": "json",
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": (str(topic or "").strip()[:2000] + source_text)[:8000]},
-        ],
-        "options": {"temperature": 0.7},
-    }
-    request = Request(
-        f"{base_url}/api/chat",
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+    payload = {"model": model, "stream": False, "format": "json", "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": (str(topic or "").strip()[:2000] + source_text)[:8000]}], "options": {"temperature": 0.7}}
+    request = Request(f"{base_url}/api/chat", data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
     with opener(request, timeout=timeout) as response:
         result = json.loads(response.read().decode("utf-8"))
     message = result.get("message") or {}

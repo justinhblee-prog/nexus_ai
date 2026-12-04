@@ -1,7 +1,8 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-import sqlite3, os
+import sqlite3
+import os
 from streamlit_auth import auth_enabled, is_auth_configured, verify_streamlit_password
 from audit_log import safe_record_event as record_event
 from review_workflow import claim_upload, upload_result_stage
@@ -33,9 +34,11 @@ if auth_enabled():
 
 # Reuse the FastAPI-owned durable queue; do not render inside Streamlit callbacks.
 from api_server import enqueue_topic, init_app_db
+
 init_app_db()
 
-st.markdown("""
+st.markdown(
+    """
 <style>
     @import url('https://jsdelivr.net');
     html, body, [class*="css"] { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; }
@@ -93,7 +96,9 @@ st.markdown("""
     .b-card b { color: #F8FAFC; font-size: 14px; display: block; margin-bottom: 4px; }
     .b-card span { color: #38BDF8; font-size: 12px; }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 os.makedirs("data", exist_ok=True)
 os.makedirs("output", exist_ok=True)
@@ -124,12 +129,16 @@ conn.executescript("""
         created_at TEXT NOT NULL
     );
 """)
-conn.executescript("INSERT OR IGNORE INTO channels (name, platform, yt_id, persona) VALUES\n        ('Brain Glitch', 'YouTube', '', '심리 전문가 톤'),\n        ('Silent Signals', 'YouTube', '', '인간관계 전문가 톤'),\n        ('Unseen Truth', 'YouTube', '', '팩트체크 전문가 톤'),\n        ('Dark Files Global', 'YouTube', '', '미스터리 다큐 톤'),\n        ('99% Missed', 'YouTube', '', '생활 정보 전문가 톤'),\n        ('Money Glitch', 'YouTube', '', '경제 분석가 톤'),\n        ('Secret Vault 24', 'YouTube', '', '자산·습관 전문가 톤'),\n        ('Future Leak', 'YouTube', '', 'AI·기술 분석가 톤'),\n        ('30Sec Shift', 'YouTube', '', '건강 정보 전문가 톤'),\n        ('Why Nobody Tells', 'YouTube', '', '지식 큐레이터 톤');")
+conn.executescript(
+    "INSERT OR IGNORE INTO channels (name, platform, yt_id, persona) VALUES\n        ('Brain Glitch', 'YouTube', '', '심리 전문가 톤'),\n        ('Silent Signals', 'YouTube', '', '인간관계 전문가 톤'),\n        ('Unseen Truth', 'YouTube', '', '팩트체크 전문가 톤'),\n        ('Dark Files Global', 'YouTube', '', '미스터리 다큐 톤'),\n        ('99% Missed', 'YouTube', '', '생활 정보 전문가 톤'),\n        ('Money Glitch', 'YouTube', '', '경제 분석가 톤'),\n        ('Secret Vault 24', 'YouTube', '', '자산·습관 전문가 톤'),\n        ('Future Leak', 'YouTube', '', 'AI·기술 분석가 톤'),\n        ('30Sec Shift', 'YouTube', '', '건강 정보 전문가 톤'),\n        ('Why Nobody Tells', 'YouTube', '', '지식 큐레이터 톤');"
+)
 conn.commit()
+
 
 def get_set(k):
     r = conn.execute("SELECT value FROM settings WHERE key=?", (k,)).fetchone()
     return next(iter(r)) if r else ""
+
 
 # The FastAPI process is the single owner of topics.txt import and the durable
 # SQLite topic queue. Keeping a second Streamlit file watcher here could race
@@ -149,10 +158,7 @@ with st.sidebar:
     if st.button("⚡ 전 채널 1편씩 제작 큐 등록", type="primary", use_container_width=True):
         queued = 0
         for _, r in df.iterrows():
-            queued += enqueue_topic(
-                f"{r['name']} | 오늘의 글로벌 핵심 트렌드",
-                source="streamlit_create_all",
-            )
+            queued += enqueue_topic(f"{r['name']} | 오늘의 글로벌 핵심 트렌드", source="streamlit_create_all")
         st.success(f"{queued}건을 내구성 제작 큐에 등록했습니다.")
         st.rerun()
     st.markdown("")
@@ -166,18 +172,18 @@ with st.sidebar:
     with st.expander("➕ 채널 계정 일괄 추가"):
         bulk = st.text_area("채널명 | 플랫폼 | 채널ID | AI말투", height=95, placeholder="Brain Glitch | YouTube | UC... | 심리 전문가 톤")
         if st.button("채널 등록 실행", use_container_width=True):
-            for l in bulk.strip().split("\n"):
-                p = [x.strip() for x in l.split("|")]
+            for line in bulk.strip().split("\n"):
+                p = [x.strip() for x in line.split("|")]
                 if p and p:
                     try:
-                        conn.execute("INSERT INTO channels (name, platform, yt_id, persona) VALUES (?, ?, ?, ?)",
-                                     (p.pop(0), p.pop(0) if p else "YouTube", p.pop(0) if p else "", p.pop(0) if p else "전문가 톤"))
+                        conn.execute("INSERT INTO channels (name, platform, yt_id, persona) VALUES (?, ?, ?, ?)", (p.pop(0), p.pop(0) if p else "YouTube", p.pop(0) if p else "", p.pop(0) if p else "전문가 톤"))
                     except Exception:
                         pass
             conn.commit()
             st.rerun()
 
-st.markdown(f"""
+st.markdown(
+    f"""
 <div class="nexus-header">
     <div class="nh-brand">
         <div class="nh-logo">N</div>
@@ -191,36 +197,32 @@ st.markdown(f"""
         <span class="pill-live">● ENGINE ONLINE</span>
     </div>
 </div>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
-t1, t2, t3, t4, t5 = st.tabs([
-    "📊 대시보드 & 채널 현황",
-    "🎬 스튜디오 & 자동 큐",
-    f"🛡️ 검수 & 유튜브 배포 ({pend})",
-    "🌐 브랜드 포트폴리오",
-    "📖 전체 메뉴 사용 설명서"
-])
+t1, t2, t3, t4, t5 = st.tabs(["📊 대시보드 & 채널 현황", "🎬 스튜디오 & 자동 큐", f"🛡️ 검수 & 유튜브 배포 ({pend})", "🌐 브랜드 포트폴리오", "📖 전체 메뉴 사용 설명서"])
 
 with t1:
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("운영 중인 채널", f"{len(df)} 개")
     c2.metric("통합 구독자 수", f"{int(df['subs'].sum()):,} 명")
-    c3.metric("누적 조회수", f"{df['views'].sum()/10000:,.1f}만 회")
+    c3.metric("누적 조회수", f"{df['views'].sum() / 10000:,.1f}만 회")
     c4.metric("컨펌 대기 영상", f"{pend} 편")
     g1, g2 = st.columns([1.65, 1])
     with g1:
         with st.container(border=True):
             st.markdown("**📈 최근 7일 채널별 조회수 성장 추이**")
             dates = [(datetime.now() - timedelta(days=i)).strftime("%m/%d") for i in range(6, -1, -1)]
-            cdf = pd.DataFrame({"날짜": dates*len(df), "채널": sum([[n]*7 for n in df["name"]], []), "조회수": [int(v*(0.03+(i%3)*0.01)) for v in df["views"] for i in range(7)]})
+            cdf = pd.DataFrame({"날짜": dates * len(df), "채널": sum([[n] * 7 for n in df["name"]], []), "조회수": [int(v * (0.03 + (i % 3) * 0.01)) for v in df["views"] for i in range(7)]})
             fig = px.area(cdf, x="날짜", y="조회수", color="채널", template="plotly_dark", color_discrete_sequence=["#3B82F6", "#8B5CF6", "#10B981", "#F59E0B"])
-            fig.update_layout(height=265, margin=dict(l=0,r=0,t=10,b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+            fig.update_layout(height=265, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(fig, use_container_width=True)
     with g2:
         with st.container(border=True):
             st.markdown("**🍩 채널별 트래픽 점유율**")
             fig2 = px.pie(df, values="views", names="name", hole=0.65, template="plotly_dark", color_discrete_sequence=["#3B82F6", "#8B5CF6", "#10B981", "#F59E0B"])
-            fig2.update_layout(height=265, margin=dict(l=0,r=0,t=10,b=0), paper_bgcolor="rgba(0,0,0,0)")
+            fig2.update_layout(height=265, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(fig2, use_container_width=True)
     with st.container(border=True):
         st.markdown("**🎛️ 등록 채널 마스터 리스트**")
@@ -250,8 +252,7 @@ with t2:
             st.markdown("#### 📥 대량 자동 제작 큐 (`topics.txt` 실시간 연동)")
             st.caption("주제를 여러 줄 입력해 저장하면 백그라운드 워커가 15초마다 자동 감지해 순차 제작합니다.")
             cur_topics = open("topics.txt", "r", encoding="utf-8").read().strip() if os.path.exists("topics.txt") else ""
-            new_topics = st.text_area("주제 목록 (한 줄에 1개 / 특정 채널 지정 시 '채널명 | 주제')", value=cur_topics, height=175,
-                                      placeholder="2026년 연말정산 환급금 늘리는 핵심 팁\nFuture Leak | 지금 당장 써야 할 무료 AI 툴 3선")
+            new_topics = st.text_area("주제 목록 (한 줄에 1개 / 특정 채널 지정 시 '채널명 | 주제')", value=cur_topics, height=175, placeholder="2026년 연말정산 환급금 늘리는 핵심 팁\nFuture Leak | 지금 당장 써야 할 무료 AI 툴 3선")
             b1, b2, b3 = st.columns(3)
             with b1:
                 if st.button("📥 일괄 등록", type="primary", use_container_width=True):
@@ -278,11 +279,7 @@ with t3:
                 view_jobs = jobs[jobs["stage"] == "최종컨펌 대기"] if only_pend else jobs
                 if view_jobs.empty:
                     view_jobs = jobs
-                sid = st.radio(
-                    "검수할 영상 선택",
-                    view_jobs["id"].tolist(),
-                    format_func=lambda x: f"#{x} · {view_jobs.loc[view_jobs['id']==x, 'channel_name'].item()} ({'대기' if '대기' in view_jobs.loc[view_jobs['id']==x, 'stage'].item() else '완료'})"
-                )
+                sid = st.radio("검수할 영상 선택", view_jobs["id"].tolist(), format_func=lambda x: f"#{x} · {view_jobs.loc[view_jobs['id'] == x, 'channel_name'].item()} ({'대기' if '대기' in view_jobs.loc[view_jobs['id'] == x, 'stage'].item() else '완료'})")
         jb = jobs[jobs["id"] == sid].iloc[0]
         ch_n = jb["channel_name"]
         with w_mid:
@@ -293,15 +290,12 @@ with t3:
                 if st.button("💾 검수 내용 저장", use_container_width=True):
                     resubmitted = jb["stage"] == "반려(수정 필요)"
                     if resubmitted:
-                        conn.execute("UPDATE pipeline_jobs SET title=?, script=?, stage='최종컨펌 대기' WHERE id=?",
-                                     (et, edited_script, int(jb["id"])))
+                        conn.execute("UPDATE pipeline_jobs SET title=?, script=?, stage='최종컨펌 대기' WHERE id=?", (et, edited_script, int(jb["id"])))
                     else:
-                        conn.execute("UPDATE pipeline_jobs SET title=?, script=? WHERE id=?",
-                                     (et, edited_script, int(jb["id"])))
+                        conn.execute("UPDATE pipeline_jobs SET title=?, script=? WHERE id=?", (et, edited_script, int(jb["id"])))
                     conn.commit()
                     if resubmitted:
-                        record_event("review.resubmitted", entity_type="pipeline_job", entity_id=int(jb["id"]),
-                                     payload={"channel": ch_n, "source": "streamlit"})
+                        record_event("review.resubmitted", entity_type="pipeline_job", entity_id=int(jb["id"]), payload={"channel": ch_n, "source": "streamlit"})
                     st.success("검수 내용이 저장되었습니다.")
                     st.rerun()
                 c1 = st.checkbox("AI 생성 콘텐츠 라벨 적용 및 1차 비공개(Private) 안전 업로드 동의", value=True)
@@ -329,8 +323,7 @@ with t3:
                         st.rerun()
                 else:
                     st.caption(f"🟢 `{ch_n}` YouTube 업로드 토큰 연결됨")
-                    if (not token_status.get("analytics") or token_status.get("error") or
-                            (token_status.get("expired") and not token_status.get("refreshable"))):
+                    if not token_status.get("analytics") or token_status.get("error") or (token_status.get("expired") and not token_status.get("refreshable")):
                         st.warning("YouTube Analytics 읽기 전용 권한이 없습니다. 실제 조회수/구독자/참여율을 보려면 다시 동의해 주세요.")
                         if st.button("🔐 Analytics 읽기 전용 권한 추가", key=f"analytics-oauth-link-{safe_channel}", use_container_width=True):
                             flow, url = yt_uploader.get_auth_url(ch_n)
@@ -351,8 +344,7 @@ with t3:
                         st.caption("🟢 YouTube Analytics 읽기 전용 권한 연결됨")
                     if jb["stage"] == "업로드 상태 확인 필요":
                         st.warning("YouTube 업로드는 생성됐지만 Private 상태를 확인하지 못했습니다. 중복 업로드를 막기 위해 재시도를 차단했습니다.")
-                    if st.button("✅ 최종 컨펌 승인 및 유튜브 비공개 업로드", type="primary", use_container_width=True,
-                                 disabled=jb["stage"] != "최종컨펌 대기"):
+                    if st.button("✅ 최종 컨펌 승인 및 유튜브 비공개 업로드", type="primary", use_container_width=True, disabled=jb["stage"] != "최종컨펌 대기"):
                         if c1:
                             output_root = os.path.realpath("output")
                             video_path = os.path.realpath(jb["video_path"])
@@ -363,16 +355,13 @@ with t3:
                                 st.error("다른 요청에서 이미 검수 또는 업로드를 처리하고 있습니다.")
                                 st.rerun()
                             conn.commit()
-                            record_event("review.approved", entity_type="pipeline_job", entity_id=int(jb["id"]),
-                                         payload={"channel": ch_n, "approval_source": "streamlit"})
+                            record_event("review.approved", entity_type="pipeline_job", entity_id=int(jb["id"]), payload={"channel": ch_n, "approval_source": "streamlit"})
                             with st.spinner("YouTube Studio로 영상 전송 중..."):
                                 ok, msg = yt_uploader.upload_to_youtube(ch_n, jb["video_path"], et, jb["script"])
                             privacy_unverified = msg.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:") or msg.startswith("UPLOAD_RESULT_UNCERTAIN:")
                             event_type = "upload.completed" if ok else ("upload.privacy_unverified" if privacy_unverified else "upload.failed")
-                            record_event(event_type, entity_type="pipeline_job", entity_id=int(jb["id"]),
-                                         payload={"channel": ch_n, "privacy_status": "private" if ok else "unverified"})
-                            conn.execute("UPDATE pipeline_jobs SET title=?, stage=? WHERE id=?",
-                                         (et, upload_result_stage(ok, privacy_unverified), int(jb["id"])))
+                            record_event(event_type, entity_type="pipeline_job", entity_id=int(jb["id"]), payload={"channel": ch_n, "privacy_status": "private" if ok else "unverified"})
+                            conn.execute("UPDATE pipeline_jobs SET title=?, stage=? WHERE id=?", (et, upload_result_stage(ok, privacy_unverified), int(jb["id"])))
                             conn.commit()
                             if ok:
                                 st.success(msg)
@@ -382,15 +371,13 @@ with t3:
                             else:
                                 st.error(f"업로드 실패: {msg}")
         reject_note = st.text_input("반려 사유 (선택)", max_chars=2000, key=f"reject-note-{int(jb['id'])}")
-        if st.button("↩ 반려 및 수정 요청", use_container_width=True,
-                     disabled=jb["stage"] != "최종컨펌 대기"):
+        if st.button("↩ 반려 및 수정 요청", use_container_width=True, disabled=jb["stage"] != "최종컨펌 대기"):
             cur = conn.execute("UPDATE pipeline_jobs SET stage='반려(수정 필요)' WHERE id=? AND stage='최종컨펌 대기'", (int(jb["id"]),))
             conn.commit()
             if cur.rowcount != 1:
                 st.error("다른 요청에서 이미 검수 또는 업로드를 처리하고 있습니다.")
                 st.rerun()
-            record_event("review.rejected", entity_type="pipeline_job", entity_id=int(jb["id"]),
-                         payload={"channel": ch_n, "note": reject_note.strip(), "source": "streamlit"})
+            record_event("review.rejected", entity_type="pipeline_job", entity_id=int(jb["id"]), payload={"channel": ch_n, "note": reject_note.strip(), "source": "streamlit"})
             st.success("반려 및 수정 요청이 기록되었습니다.")
             st.rerun()
         with w_right:
@@ -403,13 +390,13 @@ with t3:
                 if st.button("🗑️ 현재 작업 삭제", use_container_width=True):
                     conn.execute("DELETE FROM pipeline_jobs WHERE id=?", (int(jb["id"]),))
                     conn.commit()
-                    record_event("pipeline_job.deleted", entity_type="pipeline_job", entity_id=int(jb["id"]),
-                                 payload={"channel": ch_n, "source": "streamlit"})
+                    record_event("pipeline_job.deleted", entity_type="pipeline_job", entity_id=int(jb["id"]), payload={"channel": ch_n, "source": "streamlit"})
                     st.rerun()
 
 with t4:
     st.markdown("### 🌐 글로벌 10대 추천 브랜드 포트폴리오")
-    st.markdown("""<div class="b-grid">
+    st.markdown(
+        """<div class="b-grid">
     <div class="b-card"><b>▶️ Brain Glitch</b><span>심리 · 뇌과학 트릭</span></div>
     <div class="b-card"><b>🎵 Silent Signals</b><span>인간관계 · 바디랭귀지</span></div>
     <div class="b-card"><b>🔍 Unseen Truth</b><span>사건의 숨은 이면</span></div>
@@ -420,7 +407,9 @@ with t4:
     <div class="b-card"><b>🚀 Future Leak</b><span>최신 AI · 미래 기술</span></div>
     <div class="b-card"><b>💓 30Sec Shift</b><span>30초 건강 · 저속노화</span></div>
     <div class="b-card"><b>🧠 Why Nobody</b><span>학교서 안알려주는 꿀팁</span></div>
-    </div>""", unsafe_allow_html=True)
+    </div>""",
+        unsafe_allow_html=True,
+    )
 
 with t5:
     st.markdown("### 📖 NEXUS STUDIO PRO — 전체 메뉴 상세 사용 설명서")
@@ -445,4 +434,3 @@ with t5:
         * **중앙 메타데이터 & 대본 검수**: 업로드 제목과 전체 내레이션 대본(320px 대형 창)을 확인하고, 최초 1회 구글 로그인 인증 후 **[✅ 최종 컨펌 승인 및 유튜브 비공개 업로드]**를 누르면 실제 YouTube Studio(`콘텐츠 → Shorts` 탭)에 비공개 상태로 업로드됩니다.
         * **우측 9:16 쇼츠 미리보기**: 실제 화면·자막·음성 싱크를 재생해 최종 확인하고 불필요한 작업은 삭제할 수 있습니다.
         """)
-

@@ -21,14 +21,7 @@ def get_channel_token_status(channel_name):
         return {"exists": False, "upload": False, "analytics": False, "expired": False, "refreshable": False, "error": None}
     try:
         creds = Credentials.from_authorized_user_file(token_file)
-        return {
-            "exists": True,
-            "upload": creds.has_scopes(UPLOAD_SCOPES),
-            "analytics": creds.has_scopes(ANALYTICS_SCOPES),
-            "expired": bool(creds.expired),
-            "refreshable": bool(creds.refresh_token),
-            "error": None,
-        }
+        return {"exists": True, "upload": creds.has_scopes(UPLOAD_SCOPES), "analytics": creds.has_scopes(ANALYTICS_SCOPES), "expired": bool(creds.expired), "refreshable": bool(creds.refresh_token), "error": None}
     except Exception as exc:
         return {"exists": True, "upload": False, "analytics": False, "expired": False, "refreshable": False, "error": type(exc).__name__}
 
@@ -72,17 +65,13 @@ def upload_to_youtube(channel_name, video_path, title, description="AI 자동 �
             if not creds.refresh_token:
                 return False, "NEED_AUTH"
             from google.auth.transport.requests import Request
+
             creds.refresh(Request())
             with open(token_file, "w", encoding="utf-8") as token_file_handle:
                 token_file_handle.write(creds.to_json())
         youtube = build("youtube", "v3", credentials=creds, cache_discovery=False)
         body = {
-            "snippet": {
-                "title": title[:100],
-                "description": description,
-                "tags": ["Shorts", "AI"],
-                "categoryId": "22",
-            },
+            "snippet": {"title": title[:100], "description": description, "tags": ["Shorts", "AI"], "categoryId": "22"},
             "status": {
                 # Uploads remain private; a separate human action is required to publish.
                 "privacyStatus": "private",

@@ -8,10 +8,7 @@ from studio_asr import StudioASRError, transcribe_with_whisperx
 
 class FakeWhisperModel:
     def transcribe(self, audio, batch_size, language):
-        return {
-            "language": language,
-            "segments": [{"start": 0.25, "end": 1.5, "text": " Hello world "}],
-        }
+        return {"language": language, "segments": [{"start": 0.25, "end": 1.5, "text": " Hello world "}]}
 
 
 class FakeWhisperX:
@@ -20,9 +17,7 @@ class FakeWhisperX:
         self.load_model = Mock(return_value=FakeWhisperModel())
         self.load_audio = Mock(return_value="decoded-audio")
         self.load_align_model = Mock(return_value=("align-model", {"language": "en"}))
-        self.align = Mock(return_value={
-            "segments": [{"start": 0.3, "end": 1.4, "text": "Hello world"}]
-        })
+        self.align = Mock(return_value={"segments": [{"start": 0.3, "end": 1.4, "text": "Hello world"}]})
 
     def load_audio(self, path):
         return self.load_audio_mock(path)
@@ -43,10 +38,7 @@ class StudioASRTests(unittest.TestCase):
     def test_transcription_returns_aligned_millisecond_cues(self):
         fake = FakeWhisperX()
         with tempfile.TemporaryDirectory() as directory:
-            result = transcribe_with_whisperx(
-                self.audio_file(directory), language="en", device="cpu",
-                compute_type="int8", whisperx_module=fake,
-            )
+            result = transcribe_with_whisperx(self.audio_file(directory), language="en", device="cpu", compute_type="int8", whisperx_module=fake)
         self.assertEqual(result["language"], "en")
         self.assertTrue(result["alignment_used"])
         self.assertEqual(result["cues"][0]["start_ms"], 300)
@@ -58,10 +50,7 @@ class StudioASRTests(unittest.TestCase):
         fake = FakeWhisperX()
         fake.load_align_model.side_effect = RuntimeError("aligner unavailable")
         with tempfile.TemporaryDirectory() as directory:
-            result = transcribe_with_whisperx(
-                self.audio_file(directory), language="ja", device="cpu",
-                whisperx_module=fake,
-            )
+            result = transcribe_with_whisperx(self.audio_file(directory), language="ja", device="cpu", whisperx_module=fake)
         self.assertFalse(result["alignment_used"])
         self.assertEqual(result["cues"][0]["start_ms"], 250)
         self.assertEqual(result["cues"][0]["end_ms"], 1500)

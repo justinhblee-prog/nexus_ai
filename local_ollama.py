@@ -3,6 +3,7 @@
 No hosted or paid model is called. The adapter is inert unless the operator
 explicitly configures NEXUS_OLLAMA_BASE_URL for a reachable local Ollama service.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -16,15 +17,7 @@ from urllib.parse import urlparse
 import requests
 
 
-def translate_with_ollama(
-    *,
-    title: str,
-    description: str,
-    target_locale: str,
-    platform_id: str,
-    env: Mapping[str, str] | None = None,
-    http_request=None,
-) -> dict:
+def translate_with_ollama(*, title: str, description: str, target_locale: str, platform_id: str, env: Mapping[str, str] | None = None, http_request=None) -> dict:
     values = os.environ if env is None else env
     base_url = str(values.get("NEXUS_OLLAMA_BASE_URL", "")).strip().rstrip("/")
     parsed = urlparse(base_url)
@@ -46,33 +39,11 @@ def translate_with_ollama(
     except (TypeError, ValueError):
         timeout = 120
 
-    system_prompt = (
-        "Translate the supplied creator copy into the requested locale. "
-        "Preserve every factual claim, number, named entity, warning, and uncertainty. "
-        "Do not add facts, calls to action, hashtags, or marketing claims. "
-        "Return only a JSON object with string keys title and description."
-    )
-    user_payload = {
-        "target_locale": target_locale,
-        "platform_id": platform_id,
-        "title": title,
-        "description": description,
-    }
+    system_prompt = "Translate the supplied creator copy into the requested locale. Preserve every factual claim, number, named entity, warning, and uncertainty. Do not add facts, calls to action, hashtags, or marketing claims. Return only a JSON object with string keys title and description."
+    user_payload = {"target_locale": target_locale, "platform_id": platform_id, "title": title, "description": description}
     request = http_request or requests.post
     try:
-        response = request(
-            f"{base_url}/api/chat",
-            json={
-                "model": model,
-                "stream": False,
-                "format": "json",
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
-                ],
-            },
-            timeout=timeout,
-        )
+        response = request(f"{base_url}/api/chat", json={"model": model, "stream": False, "format": "json", "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)}]}, timeout=timeout)
         response.raise_for_status()
         body = response.json()
         content = body.get("message", {}).get("content")
@@ -88,10 +59,7 @@ def translate_with_ollama(
         raise RuntimeError("local_ollama_translation_title_missing")
     if not isinstance(translated_description, str):
         raise RuntimeError("local_ollama_translation_description_invalid")
-    return {
-        "title": translated_title.strip(),
-        "description": translated_description.strip(),
-    }
+    return {"title": translated_title.strip(), "description": translated_description.strip()}
 
 
 def _is_near_existing_topic(topic: str, candidates: set[str]) -> bool:
@@ -101,11 +69,7 @@ def _is_near_existing_topic(topic: str, candidates: set[str]) -> bool:
         if SequenceMatcher(None, topic, candidate).ratio() >= 0.88:
             return True
         candidate_words = set(candidate.split())
-        if (
-            len(candidate_words) >= 2
-            and candidate_words.issubset(topic_words)
-            and len(topic_words) <= len(candidate_words) + 1
-        ):
+        if len(candidate_words) >= 2 and candidate_words.issubset(topic_words) and len(topic_words) <= len(candidate_words) + 1:
             return True
     return False
 
@@ -113,35 +77,15 @@ def _is_near_existing_topic(topic: str, candidates: set[str]) -> bool:
 def _is_near_duplicate_script(script: str, existing_scripts: set[str]) -> bool:
     """Reject repeated or near-identical scripts inside one generated batch."""
     normalized = " ".join(script.casefold().split())
-    return any(
-        normalized == previous
-        or SequenceMatcher(None, normalized, previous).ratio() >= 0.92
-        for previous in existing_scripts
-    )
+    return any(normalized == previous or SequenceMatcher(None, normalized, previous).ratio() >= 0.92 for previous in existing_scripts)
 
 
-def generate_short_content_batch(
-    *,
-    trend_seeds: list[dict],
-    count: int,
-    language: str = "ko-KR",
-    exclude_topics: list[str] | None = None,
-    exclude_scripts: list[str] | None = None,
-    env: Mapping[str, str] | None = None,
-    http_request=None,
-) -> list[dict]:
+def generate_short_content_batch(*, trend_seeds: list[dict], count: int, language: str = "ko-KR", exclude_topics: list[str] | None = None, exclude_scripts: list[str] | None = None, env: Mapping[str, str] | None = None, http_request=None) -> list[dict]:
     """Generate original short-form scripts with a private local Ollama model only."""
     values = os.environ if env is None else env
     base_url = str(values.get("NEXUS_OLLAMA_BASE_URL", "")).strip().rstrip("/")
     parsed = urlparse(base_url)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or not parsed.hostname
-        or parsed.username
-        or parsed.password
-        or parsed.query
-        or parsed.fragment
-    ):
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise RuntimeError("local_ollama_not_configured")
     host = parsed.hostname.casefold()
     is_private_ip = False
@@ -170,12 +114,7 @@ def generate_short_content_batch(
             topic = str(seed or "").strip()[:180]
             region, context, source = "", "", ""
         if topic:
-            safe_seeds.append({
-                "topic": topic,
-                "region": region,
-                "context": context,
-                "source": source,
-            })
+            safe_seeds.append({"topic": topic, "region": region, "context": context, "source": source})
     if not safe_seeds:
         raise ValueError("at least one usable trend seed is required")
     safe_exclusions = []
@@ -222,28 +161,11 @@ def generate_short_content_batch(
         "trend_seeds": safe_seeds,
         "excluded_topics": safe_exclusions,
         "excluded_scripts": safe_excluded_scripts,
-        "output_constraints": {
-            "topic_characters": "8-100",
-            "title_characters": "5-70",
-            "script_characters": "180-1000",
-            "unique_topics": True,
-        },
+        "output_constraints": {"topic_characters": "8-100", "title_characters": "5-70", "script_characters": "180-1000", "unique_topics": True},
     }
     request = http_request or requests.post
     try:
-        response = request(
-            f"{base_url}/api/chat",
-            json={
-                "model": model,
-                "stream": False,
-                "format": "json",
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
-                ],
-            },
-            timeout=timeout,
-        )
+        response = request(f"{base_url}/api/chat", json={"model": model, "stream": False, "format": "json", "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)}]}, timeout=timeout)
         response.raise_for_status()
         body = response.json()
         content = body.get("message", {}).get("content")
@@ -258,9 +180,7 @@ def generate_short_content_batch(
     normalized_topics = set()
     seed_topics = {" ".join(seed["topic"].casefold().split()) for seed in safe_seeds}
     seed_topics.update(" ".join(topic.casefold().split()) for topic in safe_exclusions)
-    normalized_scripts: set[str] = {
-        " ".join(script.casefold().split()) for script in safe_excluded_scripts
-    }
+    normalized_scripts: set[str] = {" ".join(script.casefold().split()) for script in safe_excluded_scripts}
     validated = []
     for item in items:
         if not isinstance(item, dict):
@@ -272,15 +192,7 @@ def generate_short_content_batch(
             raise RuntimeError("local_ollama_generation_fields_invalid")
         topic, title, script = topic.strip(), title.strip(), script.strip()
         normalized_topic = " ".join(topic.casefold().split())
-        if (
-            not 8 <= len(topic) <= 100
-            or not 5 <= len(title) <= 70
-            or not 180 <= len(script) <= 1000
-            or normalized_topic in normalized_topics
-            or normalized_topic in seed_topics
-            or _is_near_existing_topic(normalized_topic, seed_topics)
-            or _is_near_duplicate_script(script, normalized_scripts)
-        ):
+        if not 8 <= len(topic) <= 100 or not 5 <= len(title) <= 70 or not 180 <= len(script) <= 1000 or normalized_topic in normalized_topics or normalized_topic in seed_topics or _is_near_existing_topic(normalized_topic, seed_topics) or _is_near_duplicate_script(script, normalized_scripts):
             raise RuntimeError("local_ollama_generation_quality_gate_failed")
         normalized_topics.add(normalized_topic)
         normalized_scripts.add(" ".join(script.casefold().split()))
@@ -288,23 +200,12 @@ def generate_short_content_batch(
     return validated
 
 
-def adapt_short_content_for_platform(
-    *,
-    title: str,
-    script: str,
-    platform_id: str,
-    target_locale: str | None = None,
-    env: Mapping[str, str] | None = None,
-    http_request=None,
-) -> dict:
+def adapt_short_content_for_platform(*, title: str, script: str, platform_id: str, target_locale: str | None = None, env: Mapping[str, str] | None = None, http_request=None) -> dict:
     """Create a genuinely rewritten platform edition using only private local Ollama."""
     values = os.environ if env is None else env
     base_url = str(values.get("NEXUS_OLLAMA_BASE_URL", "")).strip().rstrip("/")
     parsed = urlparse(base_url)
-    if (
-        parsed.scheme not in {"http", "https"} or not parsed.hostname
-        or parsed.username or parsed.password or parsed.query or parsed.fragment
-    ):
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise RuntimeError("local_ollama_not_configured")
     host = parsed.hostname.casefold()
     try:
@@ -349,30 +250,11 @@ def adapt_short_content_for_platform(
         "target_locale": target_locale or "same_as_source",
         "source_title": source_title,
         "source_script": source_script,
-        "constraints": {
-            "title_characters": "5-70",
-            "hook_characters": "8-100",
-            "script_characters": "180-1000",
-            "cta_characters": "5-120",
-            "transformation_summary_characters": "10-200",
-            "must_be_creatively_distinct": True,
-        },
+        "constraints": {"title_characters": "5-70", "hook_characters": "8-100", "script_characters": "180-1000", "cta_characters": "5-120", "transformation_summary_characters": "10-200", "must_be_creatively_distinct": True},
     }
     request = http_request or requests.post
     try:
-        response = request(
-            f"{base_url}/api/chat",
-            json={
-                "model": model,
-                "stream": False,
-                "format": "json",
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-                ],
-            },
-            timeout=timeout,
-        )
+        response = request(f"{base_url}/api/chat", json={"model": model, "stream": False, "format": "json", "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}, timeout=timeout)
         response.raise_for_status()
         body = response.json()
         raw = body.get("message", {}).get("content")
@@ -395,12 +277,5 @@ def adapt_short_content_for_platform(
         or result["script"].casefold() == source_script.casefold()
     ):
         raise RuntimeError("local_ollama_adaptation_quality_gate_failed")
-    result.update({
-        "platform_id": platform_id,
-        "target_locale": target_locale,
-        "source_title": source_title,
-        "source_script_sha256": hashlib.sha256(source_script.encode("utf-8")).hexdigest(),
-        "transformation_type": "creative_rewrite_hook_pacing_structure",
-        "requires_human_review": True,
-    })
+    result.update({"platform_id": platform_id, "target_locale": target_locale, "source_title": source_title, "source_script_sha256": hashlib.sha256(source_script.encode("utf-8")).hexdigest(), "transformation_type": "creative_rewrite_hook_pacing_structure", "requires_human_review": True})
     return result

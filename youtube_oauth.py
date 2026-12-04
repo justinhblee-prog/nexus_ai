@@ -1,4 +1,5 @@
 """Google Web OAuth helpers for YouTube channel linking."""
+
 from __future__ import annotations
 
 import base64
@@ -12,13 +13,7 @@ from urllib.parse import urlencode, urlparse
 import requests
 
 
-YOUTUBE_SCOPES = (
-    "openid",
-    "email",
-    "https://www.googleapis.com/auth/youtube.upload",
-    "https://www.googleapis.com/auth/youtube.readonly",
-    "https://www.googleapis.com/auth/yt-analytics.readonly",
-)
+YOUTUBE_SCOPES = ("openid", "email", "https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/yt-analytics.readonly")
 
 
 class GoogleOAuthError(RuntimeError):
@@ -72,18 +67,7 @@ class GoogleOAuthConfig:
 
     def exchange_code(self, code: str, code_verifier: str, http_post: Callable = requests.post) -> dict:
         try:
-            response = http_post(
-                "https://oauth2.googleapis.com/token",
-                data={
-                    "client_id": self.client_id,
-                    "client_secret": self.client_secret,
-                    "code": code,
-                    "code_verifier": code_verifier,
-                    "redirect_uri": self.redirect_uri,
-                    "grant_type": "authorization_code",
-                },
-                timeout=10,
-            )
+            response = http_post("https://oauth2.googleapis.com/token", data={"client_id": self.client_id, "client_secret": self.client_secret, "code": code, "code_verifier": code_verifier, "redirect_uri": self.redirect_uri, "grant_type": "authorization_code"}, timeout=10)
         except requests.RequestException as exc:
             raise GoogleOAuthError("Google token service is temporarily unavailable") from exc
         if response.status_code != 200:
@@ -98,11 +82,7 @@ class GoogleOAuthConfig:
 
     def fetch_account(self, access_token: str, http_get: Callable = requests.get) -> dict:
         try:
-            response = http_get(
-                "https://openidconnect.googleapis.com/v1/userinfo",
-                headers={"Authorization": f"Bearer {access_token}"},
-                timeout=10,
-            )
+            response = http_get("https://openidconnect.googleapis.com/v1/userinfo", headers={"Authorization": f"Bearer {access_token}"}, timeout=10)
         except requests.RequestException as exc:
             raise GoogleOAuthError("Google account identity service is temporarily unavailable") from exc
         if response.status_code != 200:
@@ -117,12 +97,7 @@ class GoogleOAuthConfig:
 
     def fetch_channels(self, access_token: str, http_get: Callable = requests.get) -> list[dict]:
         try:
-            response = http_get(
-                "https://youtube.googleapis.com/youtube/v3/channels",
-                params={"part": "id,snippet", "mine": "true", "maxResults": "50"},
-                headers={"Authorization": f"Bearer {access_token}"},
-                timeout=10,
-            )
+            response = http_get("https://youtube.googleapis.com/youtube/v3/channels", params={"part": "id,snippet", "mine": "true", "maxResults": "50"}, headers={"Authorization": f"Bearer {access_token}"}, timeout=10)
         except requests.RequestException as exc:
             raise GoogleOAuthError("YouTube channel service is temporarily unavailable") from exc
         if response.status_code != 200:
@@ -143,16 +118,7 @@ class GoogleOAuthConfig:
 
     def refresh_access_token(self, refresh_token: str, http_post: Callable = requests.post) -> str:
         try:
-            response = http_post(
-                "https://oauth2.googleapis.com/token",
-                data={
-                    "client_id": self.client_id,
-                    "client_secret": self.client_secret,
-                    "refresh_token": refresh_token,
-                    "grant_type": "refresh_token",
-                },
-                timeout=10,
-            )
+            response = http_post("https://oauth2.googleapis.com/token", data={"client_id": self.client_id, "client_secret": self.client_secret, "refresh_token": refresh_token, "grant_type": "refresh_token"}, timeout=10)
         except requests.RequestException as exc:
             raise GoogleOAuthError("Google token refresh service is temporarily unavailable") from exc
         try:
@@ -168,50 +134,22 @@ class GoogleOAuthConfig:
             raise GoogleOAuthError("Google did not return a refreshed access token")
         return access_token
 
-    def upload_private_video(
-        self,
-        access_token: str,
-        content: bytes,
-        title: str,
-        description: str,
-        expected_channel_id: str,
-        http_post: Callable = requests.post,
-        http_put: Callable = requests.put,
-    ) -> dict:
+    def upload_private_video(self, access_token: str, content: bytes, title: str, description: str, expected_channel_id: str, http_post: Callable = requests.post, http_put: Callable = requests.put) -> dict:
         # The job is bound to a workspace channel selected from Google's verified
         # channel inventory. Multiple Brand/managed channels are safe when the exact
         # selected provider ID is present exactly once; never infer or substitute one.
         channels = self.fetch_channels(access_token)
-        matches = [
-            channel for channel in channels
-            if channel.get("channel_id") == expected_channel_id
-        ]
+        matches = [channel for channel in channels if channel.get("channel_id") == expected_channel_id]
         if not expected_channel_id or len(matches) != 1:
             raise GoogleOAuthError("The selected YouTube channel is not uniquely available to this Google account")
-        metadata = {
-            "snippet": {
-                "title": (title or "NEXUS Shorts")[:100],
-                "description": ((description or "")[:4500] + "\n\n#Shorts")[:5000],
-                "categoryId": "22",
-                "tags": ["Shorts", "NEXUSStudioPro"],
-            },
-            "status": {
-                "privacyStatus": "private",
-                "selfDeclaredMadeForKids": False,
-            },
-        }
+        metadata = {"snippet": {"title": (title or "NEXUS Shorts")[:100], "description": ((description or "")[:4500] + "\n\n#Shorts")[:5000], "categoryId": "22", "tags": ["Shorts", "NEXUSStudioPro"]}, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False}}
         init_url = "https://www.googleapis.com/upload/youtube/v3/videos"
         try:
             init_response = http_post(
                 init_url,
                 params={"uploadType": "resumable", "part": "snippet,status"},
                 json=metadata,
-                headers={
-                    "Authorization": f"Bearer {access_token}",
-                    "Content-Type": "application/json; charset=UTF-8",
-                    "X-Upload-Content-Length": str(len(content)),
-                    "X-Upload-Content-Type": "video/mp4",
-                },
+                headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Length": str(len(content)), "X-Upload-Content-Type": "video/mp4"},
                 timeout=15,
             )
         except requests.RequestException as exc:
@@ -222,16 +160,7 @@ class GoogleOAuthConfig:
         if not upload_url or not upload_url.startswith("https://"):
             raise GoogleOAuthError("YouTube did not return a valid resumable upload URL")
         try:
-            upload_response = http_put(
-                upload_url,
-                data=content,
-                headers={
-                    "Authorization": f"Bearer {access_token}",
-                    "Content-Type": "video/mp4",
-                    "Content-Length": str(len(content)),
-                },
-                timeout=120,
-            )
+            upload_response = http_put(upload_url, data=content, headers={"Authorization": f"Bearer {access_token}", "Content-Type": "video/mp4", "Content-Length": str(len(content))}, timeout=120)
         except requests.RequestException as exc:
             raise GoogleOAuthError("YouTube media transfer failed") from exc
         if upload_response.status_code not in (200, 201):
@@ -245,19 +174,11 @@ class GoogleOAuthConfig:
         privacy_status = (uploaded.get("status") or {}).get("privacyStatus")
         if not video_id or channel_id != expected_channel_id or privacy_status != "private":
             raise GoogleOAuthError("YouTube upload channel or private visibility verification failed")
-        return {
-            "video_id": video_id,
-            "channel_id": channel_id,
-            "privacy_status": privacy_status,
-        }
+        return {"video_id": video_id, "channel_id": channel_id, "privacy_status": privacy_status}
 
     def revoke_refresh_token(self, refresh_token: str, http_post: Callable = requests.post):
         try:
-            response = http_post(
-                "https://oauth2.googleapis.com/revoke",
-                params={"token": refresh_token},
-                timeout=10,
-            )
+            response = http_post("https://oauth2.googleapis.com/revoke", params={"token": refresh_token}, timeout=10)
         except requests.RequestException as exc:
             raise GoogleOAuthError("Google token revocation service is temporarily unavailable") from exc
         if response.status_code != 200:

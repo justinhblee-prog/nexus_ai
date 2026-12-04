@@ -8,18 +8,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         cls.ui = pathlib.Path("workspace.html").read_text(encoding="utf-8")
 
     def test_versioned_project_and_multi_track_controls_are_present(self):
-        for marker in (
-            'id="studio-timeline-visual"',
-            'id="studio-caption-track"',
-            'id="studio-caption-track-add"',
-            'id="studio-media-file"',
-            'id="studio-media-upload"',
-            'id="studio-media-preview"',
-            'id="studio-cue-rows"',
-            'id="studio-project-save"',
-            "data-timeline-clip",
-            "data-clip-split",
-        ):
+        for marker in ('id="studio-timeline-visual"', 'id="studio-caption-track"', 'id="studio-caption-track-add"', 'id="studio-media-file"', 'id="studio-media-upload"', 'id="studio-media-preview"', 'id="studio-cue-rows"', 'id="studio-project-save"', "data-timeline-clip", "data-clip-split"):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.ui)
 
@@ -48,7 +37,6 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("ja-JP-NanamiNeural", self.ui)
         self.assertIn("en-US-JennyNeural", self.ui)
 
-
     def test_multilingual_dubbing_tracks_are_saved_and_render_locale_selected(self):
         self.assertIn('id="studio-dub-language"', self.ui)
         self.assertIn('id="studio-dub-voice"', self.ui)
@@ -71,7 +59,6 @@ class StudioTimelineUiContractTests(unittest.TestCase):
     def test_timeline_rerenders_after_clip_and_caption_saves(self):
         self.assertIn("activeStudioProject=result.project;renderStudioTimelineVisual();renderStudioMediaTracks();renderStudioCues()", self.ui)
         self.assertIn("labels=Array.from({length:5},(_,i)=>Math.round(duration*i/4))", self.ui)
-
 
     def test_local_qwen_tts_is_optional_and_reuses_existing_private_asset_timeline_flow(self):
         self.assertIn('id="studio-dub-engine"', self.ui)

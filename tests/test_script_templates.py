@@ -13,10 +13,7 @@ class ScriptTemplateTests(unittest.TestCase):
         self.assertTrue(any("확인" in sentence for sentence in sentences))
 
     def test_invalid_model_payload_uses_safe_fallback(self):
-        self.assertEqual(
-            normalize_script_payload({"title": "", "sentences": []}, "Future Leak", "양자 컴퓨팅"),
-            fallback_script("Future Leak", "양자 컴퓨팅"),
-        )
+        self.assertEqual(normalize_script_payload({"title": "", "sentences": []}, "Future Leak", "양자 컴퓨팅"), fallback_script("Future Leak", "양자 컴퓨팅"))
 
     def test_manual_script_is_split_into_four_to_eight_sentences(self):
         script = "첫째 문장입니다. 둘째 문장입니다. 셋째 문장입니다. 넷째 문장입니다."
@@ -30,10 +27,7 @@ class ScriptTemplateTests(unittest.TestCase):
 
     def test_valid_model_payload_is_bounded_and_normalized(self):
         data = {"title": "  Topic title  ", "sentences": [" one ", "two", "three", "four"], "image_prompt": " scene "}
-        self.assertEqual(
-            normalize_script_payload(data, "Future Leak", "topic"),
-            ("Topic title", ["one。", "two。", "three。", "four。"], "scene"),
-        )
+        self.assertEqual(normalize_script_payload(data, "Future Leak", "topic"), ("Topic title", ["one。", "two。", "three。", "four。"], "scene"))
 
 
 if __name__ == "__main__":

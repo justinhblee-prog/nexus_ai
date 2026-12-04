@@ -66,12 +66,7 @@ MARKET_REGIONS = (
 
 # Independent Google News and Google Trends feeds per configured market.
 RSS_FEEDS = tuple(
-    feed
-    for code, name, language, geo, trends_language in MARKET_REGIONS
-    for feed in (
-        (code, f"Google News {code}", f"https://news.google.com/rss?hl={language}&gl={geo}&ceid={geo}:{trends_language}"),
-        (code, f"Google Trends {code}", f"https://trends.google.com/trending/rss?geo={geo}"),
-    )
+    feed for code, name, language, geo, trends_language in MARKET_REGIONS for feed in ((code, f"Google News {code}", f"https://news.google.com/rss?hl={language}&gl={geo}&ceid={geo}:{trends_language}"), (code, f"Google Trends {code}", f"https://trends.google.com/trending/rss?geo={geo}"))
 ) + (("GB", "BBC News", "https://feeds.bbci.co.uk/news/rss.xml"),)
 
 
@@ -101,11 +96,7 @@ def init_radar_db():
         failed_sources INTEGER NOT NULL DEFAULT 0, source_summary_json TEXT NOT NULL DEFAULT '{}'
     )""")
     recommendation_columns = {row[1] for row in conn.execute("PRAGMA table_info(trend_recommendations)")}
-    for column, definition in (
-        ("source_rank", "INTEGER"),
-        ("source_score", "INTEGER"),
-        ("source_score_label", "TEXT"),
-    ):
+    for column, definition in (("source_rank", "INTEGER"), ("source_score", "INTEGER"), ("source_score_label", "TEXT")):
         if column not in recommendation_columns:
             conn.execute(f"ALTER TABLE trend_recommendations ADD COLUMN {column} {definition}")
     conn.commit()
@@ -151,6 +142,7 @@ def _parse_rss_safe(geo, label, url):
                     link = (child.attrib.get("href") or "".join(child.itertext())).strip()
                 elif name in {"approx_traffic", "traffic"}:
                     import re
+
                     match = re.search(r"([0-9][0-9,.]*)\s*([KMB]?)", "".join(child.itertext()), re.IGNORECASE)
                     if match:
                         multiplier = {"": 1, "K": 1_000, "M": 1_000_000, "B": 1_000_000_000}[match.group(2).upper()]
@@ -168,10 +160,7 @@ def _parse_rss_safe(geo, label, url):
 
 def record_source_health(conn, region, source_name, source_url, success, item_count, error=None, now=None):
     stamp = now or datetime.now().isoformat(timespec="seconds")
-    previous = conn.execute(
-        "SELECT last_success_at, consecutive_failures FROM source_health WHERE source_name=?",
-        (source_name,),
-    ).fetchone()
+    previous = conn.execute("SELECT last_success_at, consecutive_failures FROM source_health WHERE source_name=?", (source_name,)).fetchone()
     last_success = stamp if success else (previous[0] if previous else None)
     failures = 0 if success else ((previous[1] if previous else 0) + 1)
     conn.execute(
@@ -179,9 +168,7 @@ def record_source_health(conn, region, source_name, source_url, success, item_co
            (source_name, region, source_url, last_attempt_at, last_success_at, last_status,
             item_count, consecutive_failures, last_error)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (source_name, region, source_url, stamp, last_success,
-         "success" if success else "failed", int(item_count), failures,
-         None if success else (str(error or "no_items")[:500])),
+        (source_name, region, source_url, stamp, last_success, "success" if success else "failed", int(item_count), failures, None if success else (str(error or "no_items")[:500])),
     )
 
 
@@ -217,11 +204,14 @@ def get_source_health():
     conn = init_radar_db()
     conn.row_factory = sqlite3.Row
     try:
-        sources = [dict(row) for row in conn.execute(
-            """SELECT source_name, region, source_url, last_attempt_at, last_success_at,
+        sources = [
+            dict(row)
+            for row in conn.execute(
+                """SELECT source_name, region, source_url, last_attempt_at, last_success_at,
                       last_status, item_count, consecutive_failures, last_error
                FROM source_health ORDER BY region, source_name"""
-        ).fetchall()]
+            ).fetchall()
+        ]
         for source in sources:
             if source.get("last_error") is not None:
                 source["last_error"] = _redact_string_value(str(source["last_error"]))
@@ -236,10 +226,7 @@ def get_scan_status(period_type="daily"):
     conn = init_radar_db()
     conn.row_factory = sqlite3.Row
     try:
-        row = conn.execute(
-            "SELECT * FROM radar_scans WHERE period_type=? ORDER BY id DESC LIMIT 1",
-            (period_type,),
-        ).fetchone()
+        row = conn.execute("SELECT * FROM radar_scans WHERE period_type=? ORDER BY id DESC LIMIT 1", (period_type,)).fetchone()
         if not row:
             return None
         result = dict(row)
@@ -287,31 +274,46 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             hn_items, hn_error = [], f"{type(exc).__name__}: {exc}"
     for (geo, label, url), (rows, error) in zip(RSS_FEEDS, feed_results):
         succeeded = error is None
-        source_summary[label] = {
-            "status": "success" if succeeded else "failed",
-            "region": geo,
-            "source_url": url,
-            "item_count": len(rows),
-            "error": None if succeeded else (str(error or "no_items")[:300]),
-        }
+        source_summary[label] = {"status": "success" if succeeded else "failed", "region": geo, "source_url": url, "item_count": len(rows), "error": None if succeeded else (str(error or "no_items")[:300])}
         if not succeeded:
             continue
         for rank, row in enumerate(rows[:30], start=1):
             row_region, topic, source_name, source_url, source_score = row
-            score_label = (
-                "Google Trends approximate search traffic" if source_name.startswith("Google Trends") and source_score is not None
-                else "Hacker News points" if source_name == "Hacker News" and source_score is not None
-                else None
+            score_label = "Google Trends approximate search traffic" if source_name.startswith("Google Trends") and source_score is not None else "Hacker News points" if source_name == "Hacker News" and source_score is not None else None
+            items.append(
+                {
+                    "region": row_region,
+                    "rank_no": rank,
+                    "source_rank": rank,
+                    "topic": topic,
+                    "source_name": source_name,
+                    "source_url": normalize_source_url(source_url) or None,
+                    "source_score": source_score,
+                    "source_score_label": score_label,
+                    "growth_pct": None,
+                    "viral_score": None,
+                    "ai_reason": "실시간 공개 피드 신호 · 비교 가능한 과거 관측이 없어 성장률은 표시하지 않습니다.",
+                    "source_status": "success",
+                    "stale": False,
+                    "history": [],
+                    "created_at": now.isoformat(),
+                }
             )
-            items.append({
-                "region": row_region,
+
+    hn_succeeded = hn_error is None
+    source_summary["Hacker News"] = {"status": "success" if hn_succeeded else "failed", "region": "GLOBAL", "source_url": "https://news.ycombinator.com/", "item_count": len(hn_items), "error": None if hn_succeeded else (str(hn_error or "no_items")[:300])}
+    for rank, row in enumerate(hn_items, start=1):
+        _region, topic, source_name, source_url, source_score = row
+        items.append(
+            {
+                "region": "GLOBAL",
                 "rank_no": rank,
                 "source_rank": rank,
                 "topic": topic,
                 "source_name": source_name,
                 "source_url": normalize_source_url(source_url) or None,
                 "source_score": source_score,
-                "source_score_label": score_label,
+                "source_score_label": "Hacker News points",
                 "growth_pct": None,
                 "viral_score": None,
                 "ai_reason": "실시간 공개 피드 신호 · 비교 가능한 과거 관측이 없어 성장률은 표시하지 않습니다.",
@@ -319,35 +321,8 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
                 "stale": False,
                 "history": [],
                 "created_at": now.isoformat(),
-            })
-
-    hn_succeeded = hn_error is None
-    source_summary["Hacker News"] = {
-        "status": "success" if hn_succeeded else "failed",
-        "region": "GLOBAL",
-        "source_url": "https://news.ycombinator.com/",
-        "item_count": len(hn_items),
-        "error": None if hn_succeeded else (str(hn_error or "no_items")[:300]),
-    }
-    for rank, row in enumerate(hn_items, start=1):
-        _region, topic, source_name, source_url, source_score = row
-        items.append({
-            "region": "GLOBAL",
-            "rank_no": rank,
-            "source_rank": rank,
-            "topic": topic,
-            "source_name": source_name,
-            "source_url": normalize_source_url(source_url) or None,
-            "source_score": source_score,
-            "source_score_label": "Hacker News points",
-            "growth_pct": None,
-            "viral_score": None,
-            "ai_reason": "실시간 공개 피드 신호 · 비교 가능한 과거 관측이 없어 성장률은 표시하지 않습니다.",
-            "source_status": "success",
-            "stale": False,
-            "history": [],
-            "created_at": now.isoformat(),
-        })
+            }
+        )
 
     successful = sum(source.get("status") == "success" for source in source_summary.values())
     failed = len(source_summary) - successful
@@ -356,16 +331,10 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
     for region, *_ in MARKET_REGIONS:
         market_items = [item for item in items if item["region"] == region]
         sources = sorted({item["source_name"] for item in market_items})
-        region_health = [details for details in source_summary.values()
-                         if details.get("region") == region]
+        region_health = [details for details in source_summary.values() if details.get("region") == region]
         successful_source_count = sum(details.get("status") == "success" for details in region_health)
         failed_source_count = sum(details.get("status") == "failed" for details in region_health)
-        coverage_status = (
-            "observed" if market_items else
-            "scanned_no_signals" if successful_source_count else
-            "source_failed" if failed_source_count else
-            "not_observed"
-        )
+        coverage_status = "observed" if market_items else "scanned_no_signals" if successful_source_count else "source_failed" if failed_source_count else "not_observed"
         market_summary[region] = {
             "signal_count": len(market_items),
             "fresh_signal_count": len(market_items),
@@ -389,11 +358,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         bucket = topic_regions.setdefault(key, {"topic": item.get("topic", ""), "regions": set(), "sources": set()})
         bucket["regions"].add(item["region"])
         bucket["sources"].add(item["source_name"])
-    cross_market_topics = [
-        {"topic": bucket["topic"], "regions": sorted(bucket["regions"]),
-         "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"])}
-        for bucket in topic_regions.values() if len(bucket["regions"]) >= 2
-    ]
+    cross_market_topics = [{"topic": bucket["topic"], "regions": sorted(bucket["regions"]), "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"])} for bucket in topic_regions.values() if len(bucket["regions"]) >= 2]
     cross_market_topics.sort(key=lambda row: (-row["market_count"], -row["source_count"], row["topic"].casefold()))
     category_buckets = {}
     for item in items:
@@ -402,12 +367,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         bucket["signal_count"] += 1
         bucket["regions"].add(item["region"])
         bucket["sources"].add(item["source_name"])
-    category_summary = [
-        {"category": category, "signal_count": bucket["signal_count"],
-         "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]),
-         "regions": sorted(bucket["regions"])}
-        for category, bucket in category_buckets.items()
-    ]
+    category_summary = [{"category": category, "signal_count": bucket["signal_count"], "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]), "regions": sorted(bucket["regions"])} for category, bucket in category_buckets.items()]
     category_summary.sort(key=lambda row: (-row["signal_count"], -row["market_count"], row["category"].casefold()))
     global_summary = {
         "configured_market_count": len(MARKET_REGIONS),
@@ -421,21 +381,10 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         "coverage_status": "partial" if len(observed_regions) < len(MARKET_REGIONS) else "configured_markets_observed",
         "coverage_note": f"설정된 {len(MARKET_REGIONS)}개 시장 중 실제 데이터가 관측된 {len(observed_regions)}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
     }
-    country_coverage = [
-        {"region": region, "name": name, "coverage_status": market_summary[region]["coverage_status"], **market_summary[region]}
-        for region, name, *_ in MARKET_REGIONS
-    ]
+    country_coverage = [{"region": region, "name": name, "coverage_status": market_summary[region]["coverage_status"], **market_summary[region]} for region, name, *_ in MARKET_REGIONS]
     result = {
         "items": items,
-        "scan": {
-            "status": status,
-            "completed_at": now.isoformat(),
-            "updated_at": now.isoformat(),
-            "item_count": len(items),
-            "successful_sources": successful,
-            "failed_sources": failed,
-            "source_summary": source_summary,
-        },
+        "scan": {"status": status, "completed_at": now.isoformat(), "updated_at": now.isoformat(), "item_count": len(items), "successful_sources": successful, "failed_sources": failed, "source_summary": source_summary},
         "market_summary": market_summary,
         "global_summary": global_summary,
         "country_coverage": country_coverage,
@@ -493,26 +442,24 @@ def scan_global_trends(period_type="daily"):
                     continue
                 seen.add(dedupe_key)
                 region_ranks[geo] += 1
-                all_items.append({
-                    "region": geo,
-                    "rank_no": source_rank,
-                    "source_rank": source_rank,
-                    "is_global_top10": 0,
-                    "topic": topic,
-                    "matched_channel": match_ch(topic),
-                    "source_name": source_name,
-                    "source_url": url or source_url,
-                    "source_score": source_score,
-                    "source_score_label": (
-                        "Hacker News points" if source_name == "Hacker News" and source_score is not None
-                        else "Google Trends approximate search traffic" if source_name.startswith("Google Trends") and source_score is not None
-                        else None
-                    ),
-                    "est_views": None,
-                    "avg_cat_views": None,
-                    "growth_pct": None,
-                    "viral_score": None,
-                })
+                all_items.append(
+                    {
+                        "region": geo,
+                        "rank_no": source_rank,
+                        "source_rank": source_rank,
+                        "is_global_top10": 0,
+                        "topic": topic,
+                        "matched_channel": match_ch(topic),
+                        "source_name": source_name,
+                        "source_url": url or source_url,
+                        "source_score": source_score,
+                        "source_score_label": ("Hacker News points" if source_name == "Hacker News" and source_score is not None else "Google Trends approximate search traffic" if source_name.startswith("Google Trends") and source_score is not None else None),
+                        "est_views": None,
+                        "avg_cat_views": None,
+                        "growth_pct": None,
+                        "viral_score": None,
+                    }
+                )
 
         conn = init_radar_db()
         try:
@@ -525,16 +472,9 @@ def scan_global_trends(period_type="daily"):
                 # Keep "no signals" distinct from transport, HTTP, or parse errors.
                 success = error is None
                 health_error = error
-                record_source_health(conn, region, source_name, source_url,
-                                     success=success, item_count=len(items),
-                                     error=health_error, now=now)
+                record_source_health(conn, region, source_name, source_url, success=success, item_count=len(items), error=health_error, now=now)
                 status = "success" if success else "failed"
-                source_summary[source_name] = {
-                    "region": region,
-                    "status": status,
-                    "item_count": len(items),
-                    "error": health_error,
-                }
+                source_summary[source_name] = {"region": region, "status": status, "item_count": len(items), "error": health_error}
                 successful_sources += int(success)
                 failed_sources += int(not success)
 
@@ -542,10 +482,7 @@ def scan_global_trends(period_type="daily"):
             # feeds. Failed feeds retain their last good rows and are marked stale.
             for source_name, details in source_summary.items():
                 if details["status"] == "success":
-                    conn.execute(
-                        "DELETE FROM trend_recommendations WHERE period_type=? AND source_name=?",
-                        (period_type, source_name),
-                    )
+                    conn.execute("DELETE FROM trend_recommendations WHERE period_type=? AND source_name=?", (period_type, source_name))
             for item in all_items:
                 reason = f"[{item['region']}] {item['source_name']} source order #{item['source_rank']}"
                 conn.execute(
@@ -554,21 +491,32 @@ def scan_global_trends(period_type="daily"):
                      matched_channel, source_name, source_url, source_score, source_score_label,
                      est_views, avg_cat_views, growth_pct, viral_score, ai_reason, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (period_type, item["region"], item["rank_no"], item["source_rank"],
-                     item["is_global_top10"], item["topic"], item["matched_channel"],
-                     item["source_name"], item["source_url"], item["source_score"],
-                     item["source_score_label"], item["est_views"], item["avg_cat_views"],
-                     item["growth_pct"], item["viral_score"], reason, now),
+                    (
+                        period_type,
+                        item["region"],
+                        item["rank_no"],
+                        item["source_rank"],
+                        item["is_global_top10"],
+                        item["topic"],
+                        item["matched_channel"],
+                        item["source_name"],
+                        item["source_url"],
+                        item["source_score"],
+                        item["source_score_label"],
+                        item["est_views"],
+                        item["avg_cat_views"],
+                        item["growth_pct"],
+                        item["viral_score"],
+                        reason,
+                        now,
+                    ),
                 )
 
-            status = "success" if failed_sources == 0 else (
-                "partial" if successful_sources else "failed"
-            )
+            status = "success" if failed_sources == 0 else ("partial" if successful_sources else "failed")
             conn.execute(
                 """UPDATE radar_scans SET completed_at=?, status=?, item_count=?,
                    successful_sources=?, failed_sources=?, source_summary_json=? WHERE id=?""",
-                (now, status, len(all_items), successful_sources, failed_sources,
-                 json.dumps(source_summary, ensure_ascii=False, sort_keys=True), scan_id),
+                (now, status, len(all_items), successful_sources, failed_sources, json.dumps(source_summary, ensure_ascii=False, sort_keys=True), scan_id),
             )
             conn.commit()
         finally:

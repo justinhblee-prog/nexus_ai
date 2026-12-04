@@ -3,6 +3,7 @@
 Only providers with a complete server-side OAuth adapter are marked connectable.
 A provider being listed does not imply that its publishing API has been approved.
 """
+
 from __future__ import annotations
 
 import os
@@ -61,24 +62,8 @@ PLATFORM_DEFINITIONS = (
 def get_social_platform_catalog(env: Mapping[str, str] | None = None) -> list[dict]:
     """Return public capability metadata without exposing provider credentials."""
     values = os.environ if env is None else env
-    tiktok_ready = all(
-        values.get(key, "").strip()
-        for key in (
-            "NEXUS_TIKTOK_CLIENT_KEY",
-            "NEXUS_TIKTOK_CLIENT_SECRET",
-            "NEXUS_TIKTOK_OAUTH_REDIRECT_URI",
-            "NEXUS_HOSTED_APP_URL",
-        )
-    )
-    google_ready = all(
-        values.get(key, "").strip()
-        for key in (
-            "NEXUS_GOOGLE_OAUTH_CLIENT_ID",
-            "NEXUS_GOOGLE_OAUTH_CLIENT_SECRET",
-            "NEXUS_GOOGLE_OAUTH_REDIRECT_URI",
-            "NEXUS_HOSTED_APP_URL",
-        )
-    )
+    tiktok_ready = all(values.get(key, "").strip() for key in ("NEXUS_TIKTOK_CLIENT_KEY", "NEXUS_TIKTOK_CLIENT_SECRET", "NEXUS_TIKTOK_OAUTH_REDIRECT_URI", "NEXUS_HOSTED_APP_URL"))
+    google_ready = all(values.get(key, "").strip() for key in ("NEXUS_GOOGLE_OAUTH_CLIENT_ID", "NEXUS_GOOGLE_OAUTH_CLIENT_SECRET", "NEXUS_GOOGLE_OAUTH_REDIRECT_URI", "NEXUS_HOSTED_APP_URL"))
     result = []
     for definition in PLATFORM_DEFINITIONS:
         item = dict(definition)

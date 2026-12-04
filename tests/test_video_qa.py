@@ -19,25 +19,14 @@ class VideoQATests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_accepts_valid_vertical_h264_aac_short(self):
-        payload = {
-            "format": {"duration": "28.5"},
-            "streams": [
-                {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920, "pix_fmt": "yuv420p"},
-                {"codec_type": "audio", "codec_name": "aac", "sample_rate": "44100", "channels": 2},
-            ],
-        }
+        payload = {"format": {"duration": "28.5"}, "streams": [{"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920, "pix_fmt": "yuv420p"}, {"codec_type": "audio", "codec_name": "aac", "sample_rate": "44100", "channels": 2}]}
         with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))):
             result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertTrue(result["ok"])
         self.assertEqual(result["metadata"]["duration_seconds"], 28.5)
 
     def test_rejects_wrong_dimensions_missing_audio_and_long_duration(self):
-        payload = {
-            "format": {"duration": "240"},
-            "streams": [
-                {"codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080},
-            ],
-        }
+        payload = {"format": {"duration": "240"}, "streams": [{"codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080}]}
         with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))):
             result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertFalse(result["ok"])

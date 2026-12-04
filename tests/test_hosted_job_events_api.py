@@ -18,19 +18,9 @@ JOB_ID = UUID("33333333-3333-4333-8333-333333333333")
 class HostedJobEventsApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.env_patch = patch.dict(os.environ, {
-            "NEXUS_API_PASSWORD": "unit-test-password-12",
-            "NEXUS_SESSION_SECRET": "s" * 48,
-            "NEXUS_HOSTED_AUTH_ENABLED": "true",
-            "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
-            "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key",
-        })
+        cls.env_patch = patch.dict(os.environ, {"NEXUS_API_PASSWORD": "unit-test-password-12", "NEXUS_SESSION_SECRET": "s" * 48, "NEXUS_HOSTED_AUTH_ENABLED": "true", "NEXUS_SUPABASE_URL": "https://example-project.supabase.co", "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key"})
         cls.env_patch.start()
-        cls.stubs = {
-            "video_maker": types.ModuleType("video_maker"),
-            "yt_uploader": types.ModuleType("yt_uploader"),
-            "trend_radar": types.ModuleType("trend_radar"),
-        }
+        cls.stubs = {"video_maker": types.ModuleType("video_maker"), "yt_uploader": types.ModuleType("yt_uploader"), "trend_radar": types.ModuleType("trend_radar")}
         cls.module_patch = patch.dict(sys.modules, cls.stubs)
         cls.module_patch.start()
         sys.modules.pop("api_server", None)
@@ -44,49 +34,54 @@ class HostedJobEventsApiTests(unittest.TestCase):
 
     def request(self):
         path = f"/api/hosted/workspaces/{WORKSPACE_ID}/jobs/{JOB_ID}/events"
-        return Request({
-            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
-            "method": "GET", "scheme": "https", "path": path,
-            "raw_path": path.encode(), "query_string": b"",
-            "headers": [], "server": ("testserver", 443),
-            "client": ("127.0.0.1", 12345),
-            "state": {
-                "hosted_user": {"user_id": USER_ID, "role": "authenticated"},
-                "hosted_access_token": "verified.user.jwt",
-            },
-        })
+        return Request(
+            {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "GET",
+                "scheme": "https",
+                "path": path,
+                "raw_path": path.encode(),
+                "query_string": b"",
+                "headers": [],
+                "server": ("testserver", 443),
+                "client": ("127.0.0.1", 12345),
+                "state": {"hosted_user": {"user_id": USER_ID, "role": "authenticated"}, "hosted_access_token": "verified.user.jwt"},
+            }
+        )
 
     def client_with_job_and_events(self, events):
         client = Mock()
-        client.select.side_effect = [
-            [{"role": "editor"}],
-            [{"job_id": str(JOB_ID)}],
-            events,
-        ]
+        client.select.side_effect = [[{"role": "editor"}], [{"job_id": str(JOB_ID)}], events]
         return client
 
     def test_member_receives_job_events_with_only_safe_detail_fields(self):
-        client = self.client_with_job_and_events([{
-            "event_id": "event-1",
-            "event_type": "render.failed",
-            "details": {
-                "stage": "queued", "attempt": 2, "error_type": "RenderQualityError",
-                "progress": 35, "qa_status": "failed", "qa_passed_count": 4,
-                "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_missing", "Bearer secret"],
-                "access_token": "must-not-leak",
-                "authorization": "Bearer must-not-leak", "raw_error": "secret details",
-            },
-            "created_at": "2026-12-01T10:00:00Z",
-        }])
+        client = self.client_with_job_and_events(
+            [
+                {
+                    "event_id": "event-1",
+                    "event_type": "render.failed",
+                    "details": {
+                        "stage": "queued",
+                        "attempt": 2,
+                        "error_type": "RenderQualityError",
+                        "progress": 35,
+                        "qa_status": "failed",
+                        "qa_passed_count": 4,
+                        "qa_failed_count": 2,
+                        "qa_error_codes": ["h264_video", "audio_missing", "Bearer secret"],
+                        "access_token": "must-not-leak",
+                        "authorization": "Bearer must-not-leak",
+                        "raw_error": "secret details",
+                    },
+                    "created_at": "2026-12-01T10:00:00Z",
+                }
+            ]
+        )
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
-            result = self.api.hosted_workspace_job_events(
-                WORKSPACE_ID, JOB_ID, self.request(), limit=50, offset=0
-            )
-        self.assertEqual(result["items"][0]["details"], {
-            "stage": "queued", "attempt": 2, "error_type": "RenderQualityError",
-            "progress": 35, "qa_status": "failed", "qa_passed_count": 4,
-            "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_missing"],
-        })
+            result = self.api.hosted_workspace_job_events(WORKSPACE_ID, JOB_ID, self.request(), limit=50, offset=0)
+        self.assertEqual(result["items"][0]["details"], {"stage": "queued", "attempt": 2, "error_type": "RenderQualityError", "progress": 35, "qa_status": "failed", "qa_passed_count": 4, "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_missing"]})
         self.assertNotIn("access_token", str(result))
         self.assertNotIn("raw_error", str(result))
         self.assertFalse(result["has_more"])
@@ -98,16 +93,10 @@ class HostedJobEventsApiTests(unittest.TestCase):
         self.assertEqual(event_query.args[1]["job_id"], f"eq.{JOB_ID}")
 
     def test_event_history_uses_bounded_pagination(self):
-        events = [
-            {"event_id": f"event-{i}", "event_type": "render.progress",
-             "details": {"progress": i}, "created_at": "2026-12-01T10:00:00Z"}
-            for i in range(3)
-        ]
+        events = [{"event_id": f"event-{i}", "event_type": "render.progress", "details": {"progress": i}, "created_at": "2026-12-01T10:00:00Z"} for i in range(3)]
         client = self.client_with_job_and_events(events)
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
-            result = self.api.hosted_workspace_job_events(
-                WORKSPACE_ID, JOB_ID, self.request(), limit=2, offset=4
-            )
+            result = self.api.hosted_workspace_job_events(WORKSPACE_ID, JOB_ID, self.request(), limit=2, offset=4)
         query = client.select.call_args_list[2].args[1]
         self.assertEqual(query["limit"], "3")
         self.assertEqual(query["offset"], "4")
@@ -120,9 +109,7 @@ class HostedJobEventsApiTests(unittest.TestCase):
         client.select.side_effect = [[{"role": "editor"}], []]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_workspace_job_events(
-                    WORKSPACE_ID, JOB_ID, self.request()
-                )
+                self.api.hosted_workspace_job_events(WORKSPACE_ID, JOB_ID, self.request())
         self.assertEqual(raised.exception.status_code, 404)
         self.assertEqual(client.select.call_count, 2)
 
@@ -131,9 +118,7 @@ class HostedJobEventsApiTests(unittest.TestCase):
         client.select.return_value = []
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_workspace_job_events(
-                    WORKSPACE_ID, JOB_ID, self.request()
-                )
+                self.api.hosted_workspace_job_events(WORKSPACE_ID, JOB_ID, self.request())
         self.assertEqual(raised.exception.status_code, 404)
         self.assertEqual(client.select.call_count, 1)
 
@@ -155,9 +140,7 @@ class HostedJobEventsApiTests(unittest.TestCase):
         client = Mock()
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_workspace_job_events(
-                    WORKSPACE_ID, JOB_ID, self.request(), limit=101
-                )
+                self.api.hosted_workspace_job_events(WORKSPACE_ID, JOB_ID, self.request(), limit=101)
         self.assertEqual(raised.exception.status_code, 422)
         client.select.assert_not_called()
 

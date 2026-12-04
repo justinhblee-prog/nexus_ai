@@ -4,6 +4,7 @@ This module validates Supabase-issued access tokens using the project's JWKS.
 It never accepts caller-supplied user IDs as authorization context and never
 loads or exposes a service-role key.
 """
+
 from __future__ import annotations
 
 import base64
@@ -22,9 +23,7 @@ class HostedAuthConfigurationError(RuntimeError):
 
 
 def _enabled(env: Mapping[str, str]) -> bool:
-    return env.get("NEXUS_HOSTED_AUTH_ENABLED", "false").strip().lower() in {
-        "1", "true", "yes", "on"
-    }
+    return env.get("NEXUS_HOSTED_AUTH_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def is_hosted_auth_enabled() -> bool:
@@ -83,31 +82,19 @@ def _verified_amr_entries(value):
             continue
         method = item.get("method")
         timestamp = item.get("timestamp")
-        if (
-            isinstance(method, str)
-            and 1 <= len(method) <= 64
-            and isinstance(timestamp, (int, float))
-            and not isinstance(timestamp, bool)
-        ):
+        if isinstance(method, str) and 1 <= len(method) <= 64 and isinstance(timestamp, (int, float)) and not isinstance(timestamp, bool):
             entries.append({"method": method, "timestamp": int(timestamp)})
     return entries
 
 
-def verify_access_token(
-    token: str,
-    env: Mapping[str, str] | None = None,
-    jwks_client=None,
-    jwt_module=None,
-) -> dict:
+def verify_access_token(token: str, env: Mapping[str, str] | None = None, jwks_client=None, jwt_module=None) -> dict:
     """Verify signature, issuer, audience, expiry, subject and authenticated role."""
     values = os.environ if env is None else env
     if not _enabled(values):
         raise HostedAuthConfigurationError("Hosted authentication is disabled")
     url = _supabase_url(values)
     issuer = values.get("NEXUS_SUPABASE_JWT_ISSUER", f"{url}/auth/v1").strip().rstrip("/")
-    jwks_url = values.get(
-        "NEXUS_SUPABASE_JWKS_URL", f"{issuer}/.well-known/jwks.json"
-    ).strip()
+    jwks_url = values.get("NEXUS_SUPABASE_JWKS_URL", f"{issuer}/.well-known/jwks.json").strip()
     audience = values.get("NEXUS_SUPABASE_JWT_AUDIENCE", "authenticated").strip()
     if not issuer.startswith("https://") or not jwks_url.startswith("https://") or not audience:
         raise HostedAuthConfigurationError("Supabase issuer, JWKS URL, and audience must be configured safely")
@@ -128,36 +115,20 @@ def verify_access_token(
         # Supabase's documented verification path: ask Auth /user to validate
         # the token with the browser-safe publishable key.
         try:
-            unverified_claims = jwt_module.decode(
-                token,
-                options={
-                    "verify_signature": False,
-                    "verify_exp": False,
-                    "verify_aud": False,
-                    "verify_iss": False,
-                },
-            )
+            unverified_claims = jwt_module.decode(token, options={"verify_signature": False, "verify_exp": False, "verify_aud": False, "verify_iss": False})
             publishable_key = values.get("NEXUS_SUPABASE_PUBLISHABLE_KEY", "").strip()
             if not publishable_key or _is_service_role_key(publishable_key):
                 raise HostedAuthConfigurationError("A safe Supabase publishable key is required for legacy token verification")
             import requests
-            response = requests.get(
-                f"{url}/auth/v1/user",
-                headers={"apikey": publishable_key, "Authorization": f"Bearer {token}"},
-                timeout=5,
-            )
+
+            response = requests.get(f"{url}/auth/v1/user", headers={"apikey": publishable_key, "Authorization": f"Bearer {token}"}, timeout=5)
             if response.status_code != 200:
                 raise HostedAuthError("Supabase Auth rejected the access token")
             user = response.json()
             user_id = str(uuid.UUID(str(user.get("id", ""))))
             claim_user_id = str(uuid.UUID(str(unverified_claims.get("sub", ""))))
             aud = unverified_claims.get("aud")
-            if (
-                user_id != claim_user_id
-                or unverified_claims.get("role") != "authenticated"
-                or unverified_claims.get("iss", "").rstrip("/") != issuer
-                or not (audience in aud if isinstance(aud, list) else aud == audience)
-            ):
+            if user_id != claim_user_id or unverified_claims.get("role") != "authenticated" or unverified_claims.get("iss", "").rstrip("/") != issuer or not (audience in aud if isinstance(aud, list) else aud == audience):
                 raise HostedAuthError("Supabase access token claims do not match the verified user")
             verified_user = {"user_id": user_id, "email": user.get("email"), "role": "authenticated"}
             amr = _verified_amr_entries(unverified_claims.get("amr"))
@@ -174,15 +145,7 @@ def verify_access_token(
     try:
         client = jwks_client or jwt_module.PyJWKClient(jwks_url, cache_keys=True)
         signing_key = client.get_signing_key_from_jwt(token)
-        claims = jwt_module.decode(
-            token,
-            signing_key.key,
-            algorithms=["ES256", "RS256"],
-            audience=audience,
-            issuer=issuer,
-            leeway=30,
-            options={"require": ["exp", "iat", "sub", "iss", "aud", "role"]},
-        )
+        claims = jwt_module.decode(token, signing_key.key, algorithms=["ES256", "RS256"], audience=audience, issuer=issuer, leeway=30, options={"require": ["exp", "iat", "sub", "iss", "aud", "role"]})
     except Exception as exc:
         raise HostedAuthError("Supabase access token validation failed") from exc
 

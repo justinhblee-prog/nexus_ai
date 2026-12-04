@@ -3,6 +3,7 @@
 This script may download model weights on first use. Pass --allow-model-download
 only after reviewing the model size and choosing the local device.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -20,11 +21,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from studio_tts import DEFAULT_MODEL_ID, DEFAULT_SPEAKERS, _resolve_device, synthesize_qwen3_tts
 
-SAMPLES = {
-    "ko": "안녕하세요. 넥서스 스튜디오 로컬 음성 생성 품질을 확인합니다.",
-    "en": "Hello. This is a local NEXUS Studio speech generation quality check.",
-    "ja": "こんにちは。NEXUS Studioのローカル音声生成を確認しています。",
-}
+SAMPLES = {"ko": "안녕하세요. 넥서스 스튜디오 로컬 음성 생성 품질을 확인합니다.", "en": "Hello. This is a local NEXUS Studio speech generation quality check.", "ja": "こんにちは。NEXUS Studioのローカル音声生成を確認しています。"}
 
 
 def main() -> int:
@@ -46,6 +43,7 @@ def main() -> int:
     cuda_device_name = None
     try:
         import torch
+
         cuda_available = bool(torch.cuda.is_available())
         if cuda_available:
             selected_device, _selected_dtype = _resolve_device(torch, args.device)
@@ -57,22 +55,10 @@ def main() -> int:
     results = []
     for language in args.languages:
         started = time.perf_counter()
-        synthesize_qwen3_tts(
-            SAMPLES[language],
-            language=language,
-            speaker=DEFAULT_SPEAKERS[language],
-            device=args.device,
-            model_id=args.model,
-        )
+        synthesize_qwen3_tts(SAMPLES[language], language=language, speaker=DEFAULT_SPEAKERS[language], device=args.device, model_id=args.model)
         first_elapsed = time.perf_counter() - started
         started = time.perf_counter()
-        generated = synthesize_qwen3_tts(
-            SAMPLES[language],
-            language=language,
-            speaker=DEFAULT_SPEAKERS[language],
-            device=args.device,
-            model_id=args.model,
-        )
+        generated = synthesize_qwen3_tts(SAMPLES[language], language=language, speaker=DEFAULT_SPEAKERS[language], device=args.device, model_id=args.model)
         repeat_elapsed = time.perf_counter() - started
         output = args.output_dir / f"qwen3-tts-{language}.wav"
         output.write_bytes(generated["audio"])
@@ -84,20 +70,22 @@ def main() -> int:
         if channels != 1 or sample_width != 2 or frames <= 0 or sample_rate <= 0:
             raise RuntimeError(f"Invalid WAV output for {language}: {output}")
 
-        results.append({
-            "language": language,
-            "speaker": generated["speaker"],
-            "model": generated["model"],
-            "device_requested": args.device,
-            "first_generation_seconds": round(first_elapsed, 3),
-            "repeat_generation_seconds": round(repeat_elapsed, 3),
-            "sample_rate": sample_rate,
-            "duration_seconds": round(frames / sample_rate, 3),
-            "channels": channels,
-            "sample_width_bytes": sample_width,
-            "file": str(output),
-            "file_bytes": output.stat().st_size,
-        })
+        results.append(
+            {
+                "language": language,
+                "speaker": generated["speaker"],
+                "model": generated["model"],
+                "device_requested": args.device,
+                "first_generation_seconds": round(first_elapsed, 3),
+                "repeat_generation_seconds": round(repeat_elapsed, 3),
+                "sample_rate": sample_rate,
+                "duration_seconds": round(frames / sample_rate, 3),
+                "channels": channels,
+                "sample_width_bytes": sample_width,
+                "file": str(output),
+                "file_bytes": output.stat().st_size,
+            }
+        )
         print(f"{language}: first {first_elapsed:.2f}s / repeat {repeat_elapsed:.2f}s, {frames / sample_rate:.2f}s audio -> {output}")
 
     if cuda_available:
@@ -127,13 +115,7 @@ def main() -> int:
     else:
         results_meta = {"cuda_available": None, "device_selected": selected_device}
 
-    report = {
-        "engine": "Qwen3-TTS",
-        "model": args.model or os.getenv("NEXUS_QWEN_TTS_MODEL", DEFAULT_MODEL_ID),
-        "results": results,
-        "runtime": results_meta,
-        "note": "First generation includes model load time when weights were not cached; repeat generation measures a warm in-process call.",
-    }
+    report = {"engine": "Qwen3-TTS", "model": args.model or os.getenv("NEXUS_QWEN_TTS_MODEL", DEFAULT_MODEL_ID), "results": results, "runtime": results_meta, "note": "First generation includes model load time when weights were not cached; repeat generation measures a warm in-process call."}
     report_path = args.output_dir / "benchmark-report.json"
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Report: {report_path}")

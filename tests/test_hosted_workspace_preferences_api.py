@@ -1,7 +1,6 @@
 import importlib
 import os
 import sys
-import tempfile
 import types
 import unittest
 from unittest.mock import Mock, patch
@@ -17,19 +16,9 @@ WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
 class HostedWorkspacePreferencesApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.env_patch = patch.dict(os.environ, {
-            "NEXUS_API_PASSWORD": "unit-test-password-12",
-            "NEXUS_SESSION_SECRET": "s" * 48,
-            "NEXUS_HOSTED_AUTH_ENABLED": "true",
-            "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
-            "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key",
-        })
+        cls.env_patch = patch.dict(os.environ, {"NEXUS_API_PASSWORD": "unit-test-password-12", "NEXUS_SESSION_SECRET": "s" * 48, "NEXUS_HOSTED_AUTH_ENABLED": "true", "NEXUS_SUPABASE_URL": "https://example-project.supabase.co", "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key"})
         cls.env_patch.start()
-        cls.stubs = {
-            "video_maker": types.ModuleType("video_maker"),
-            "yt_uploader": types.ModuleType("yt_uploader"),
-            "trend_radar": types.ModuleType("trend_radar"),
-        }
+        cls.stubs = {"video_maker": types.ModuleType("video_maker"), "yt_uploader": types.ModuleType("yt_uploader"), "trend_radar": types.ModuleType("trend_radar")}
         cls.module_patch = patch.dict(sys.modules, cls.stubs)
         cls.module_patch.start()
         sys.modules.pop("api_server", None)
@@ -42,24 +31,25 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         sys.modules.pop("api_server", None)
 
     def request(self, role="authenticated"):
-        return Request({
-            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
-            "method": "GET", "scheme": "https",
-            "path": f"/api/hosted/workspaces/{WORKSPACE_ID}/preferences",
-            "raw_path": f"/api/hosted/workspaces/{WORKSPACE_ID}/preferences".encode(),
-            "query_string": b"", "headers": [], "server": ("testserver", 443),
-            "client": ("127.0.0.1", 12345),
-            "state": {
-                "hosted_user": {"user_id": USER_ID, "role": role},
-                "hosted_access_token": "verified.user.jwt",
-            },
-        })
+        return Request(
+            {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "GET",
+                "scheme": "https",
+                "path": f"/api/hosted/workspaces/{WORKSPACE_ID}/preferences",
+                "raw_path": f"/api/hosted/workspaces/{WORKSPACE_ID}/preferences".encode(),
+                "query_string": b"",
+                "headers": [],
+                "server": ("testserver", 443),
+                "client": ("127.0.0.1", 12345),
+                "state": {"hosted_user": {"user_id": USER_ID, "role": role}, "hosted_access_token": "verified.user.jwt"},
+            }
+        )
 
     def payload(self, locale="ko"):
-        return self.api.HostedWorkspacePreferencesReq(
-            locale=locale, layout="global", theme="charcoal", accent="#9b87f5",
-            card="glass", density="compact", font="system", chart="compact",
-        )
+        return self.api.HostedWorkspacePreferencesReq(locale=locale, layout="global", theme="charcoal", accent="#9b87f5", card="glass", density="compact", font="system", chart="compact")
 
     def test_get_returns_safe_defaults_when_no_saved_row_exists(self):
         client = Mock()
@@ -70,12 +60,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         self.assertFalse(result["configured"])
         self.assertEqual(result["settings"]["locale"], "ko")
         self.assertEqual(result["settings"]["layout"], "intelligence")
-        client.select.assert_called_with("workspace_preferences", {
-            "select": "locale,layout,theme,accent,card,density,font,chart,updated_at",
-            "workspace_id": f"eq.{WORKSPACE_ID}",
-            "user_id": f"eq.{USER_ID}",
-            "limit": "1",
-        })
+        client.select.assert_called_with("workspace_preferences", {"select": "locale,layout,theme,accent,card,density,font,chart,updated_at", "workspace_id": f"eq.{WORKSPACE_ID}", "user_id": f"eq.{USER_ID}", "limit": "1"})
 
     def test_put_inserts_for_verified_user_and_workspace(self):
         client = Mock()
@@ -100,10 +85,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
             result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, self.payload(), self.request())
         self.assertTrue(result["saved"])
         client.update.assert_called_once()
-        self.assertEqual(client.update.call_args.args[1], {
-            "workspace_id": f"eq.{WORKSPACE_ID}",
-            "user_id": f"eq.{USER_ID}",
-        })
+        self.assertEqual(client.update.call_args.args[1], {"workspace_id": f"eq.{WORKSPACE_ID}", "user_id": f"eq.{USER_ID}"})
 
     def test_put_rejects_invalid_accent_and_layout(self):
         with self.assertRaises(Exception):

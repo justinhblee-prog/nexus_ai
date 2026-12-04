@@ -5,10 +5,12 @@ Opaque secret keys are sent only in the apikey header; legacy JWT keys are
 also sent as Authorization: Bearer for backward compatibility. Never expose
 either key to browser code or return it from this module.
 """
+
 from __future__ import annotations
 
 import base64
 import json
+import logging
 from datetime import datetime, timezone
 import os
 import re
@@ -16,6 +18,9 @@ from typing import Mapping
 from urllib.parse import quote
 
 import requests
+
+
+logger = logging.getLogger(__name__)
 
 
 class SupabaseAdminError(RuntimeError):
@@ -86,29 +91,19 @@ def _is_supabase_secret_key(value: str) -> bool:
     return value.startswith("sb_secret_") and len(value) > len("sb_secret_")
 
 
-
-
-_STUDIO_STORAGE_KEY = re.compile(
-    r"^wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/(?:[0-9a-f]{32}|[0-9a-fA-F-]{36})(?:-[A-Za-z0-9._-]{1,100})?\.(?:mp4|png|jpg|jpeg|mp3|wav)$"
-)
+_STUDIO_STORAGE_KEY = re.compile(r"^wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/(?:[0-9a-f]{32}|[0-9a-fA-F-]{36})(?:-[A-Za-z0-9._-]{1,100})?\.(?:mp4|png|jpg|jpeg|mp3|wav)$")
 
 
 class SupabaseAdminRestClient:
     def __init__(self, env: Mapping[str, str] | None = None, http_request=None):
         values = os.environ if env is None else env
         self.base_url = values.get("NEXUS_SUPABASE_URL", "").strip().rstrip("/")
-        self.service_key = (
-            values.get("NEXUS_SUPABASE_SECRET_KEY", "").strip()
-            or values.get("NEXUS_SUPABASE_SERVICE_ROLE_KEY", "").strip()
-        )
+        self.service_key = values.get("NEXUS_SUPABASE_SECRET_KEY", "").strip() or values.get("NEXUS_SUPABASE_SERVICE_ROLE_KEY", "").strip()
         self.uses_opaque_secret_key = _is_supabase_secret_key(self.service_key)
         if not self.base_url.startswith("https://") or not self.service_key:
             raise SupabaseAdminError("Server-side Supabase admin configuration is missing", 503)
         if not self.uses_opaque_secret_key and not _is_service_role_jwt(self.service_key):
-            raise SupabaseAdminError(
-                "NEXUS_SUPABASE_SECRET_KEY must be an sb_secret_* key or a legacy service_role JWT",
-                503,
-            )
+            raise SupabaseAdminError("NEXUS_SUPABASE_SECRET_KEY must be an sb_secret_* key or a legacy service_role JWT", 503)
         self.http_request = http_request or requests.request
 
     def _authorization_header(self) -> dict[str, str]:
@@ -117,24 +112,13 @@ class SupabaseAdminRestClient:
         return {"Authorization": f"Bearer {self.service_key}"}
 
     def _call(self, method: str, path: str, params=None, payload=None, prefer=None):
-        headers = {
-            "apikey": self.service_key,
-            **self._authorization_header(),
-            "Accept": "application/json",
-        }
+        headers = {"apikey": self.service_key, **self._authorization_header(), "Accept": "application/json"}
         if payload is not None:
             headers["Content-Type"] = "application/json"
         if prefer:
             headers["Prefer"] = prefer
         try:
-            response = self.http_request(
-                method,
-                f"{self.base_url}/rest/v1/{path}",
-                params=params,
-                json=payload,
-                headers=headers,
-                timeout=8,
-            )
+            response = self.http_request(method, f"{self.base_url}/rest/v1/{path}", params=params, json=payload, headers=headers, timeout=8)
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase admin service is temporarily unavailable") from exc
         if response.status_code == 204:
@@ -154,38 +138,17 @@ class SupabaseAdminRestClient:
     def store_oauth_state(self, state_hash, user_id, workspace_id, redirect_uri, return_uri, code_verifier, expires_at, provider="youtube"):
         if provider not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
             raise ValueError("Unsupported social OAuth provider")
-        return self.rpc("store_youtube_oauth_state", {
-            "p_state_hash": state_hash,
-            "p_user_id": user_id,
-            "p_workspace_id": workspace_id,
-            "p_provider": provider,
-            "p_redirect_uri": redirect_uri,
-            "p_return_uri": return_uri,
-            "p_code_verifier": code_verifier,
-            "p_expires_at": expires_at,
-        })
+        return self.rpc("store_youtube_oauth_state", {"p_state_hash": state_hash, "p_user_id": user_id, "p_workspace_id": workspace_id, "p_provider": provider, "p_redirect_uri": redirect_uri, "p_return_uri": return_uri, "p_code_verifier": code_verifier, "p_expires_at": expires_at})
 
     def consume_oauth_state(self, state_hash):
         rows = self.rpc("consume_youtube_oauth_state", {"p_state_hash": state_hash}) or []
         return rows[0] if rows else None
 
     def upsert_connection(self, payload):
-        return self._call(
-            "POST",
-            "youtube_connections",
-            params={"on_conflict": "workspace_id,provider,provider_account_id"},
-            payload=payload,
-            prefer="resolution=merge-duplicates,return=representation",
-        ) or []
+        return self._call("POST", "youtube_connections", params={"on_conflict": "workspace_id,provider,provider_account_id"}, payload=payload, prefer="resolution=merge-duplicates,return=representation") or []
 
     def upsert_channel(self, payload):
-        return self._call(
-            "POST",
-            "shorts_channels",
-            params={"on_conflict": "workspace_id,platform,provider_channel_id"},
-            payload=payload,
-            prefer="resolution=merge-duplicates,return=representation",
-        ) or []
+        return self._call("POST", "shorts_channels", params={"on_conflict": "workspace_id,platform,provider_channel_id"}, payload=payload, prefer="resolution=merge-duplicates,return=representation") or []
 
     def save_analytics_snapshot(self, workspace_id, channel_id, metrics, period="month"):
         """Persist provider-fetched metrics for a workspace channel without exposing service credentials."""
@@ -197,30 +160,14 @@ class SupabaseAdminRestClient:
             raise ValueError("Analytics channel ID is invalid")
         if period not in {"day", "week", "month"} or not isinstance(metrics, dict):
             raise ValueError("Analytics snapshot payload is invalid")
-        return self._call(
-            "POST",
-            "shorts_analytics_snapshots",
-            payload={
-                "workspace_id": workspace,
-                "channel_id": channel,
-                "period": period,
-                "metrics": metrics,
-            },
-            prefer="return=minimal",
-        )
+        return self._call("POST", "shorts_analytics_snapshots", payload={"workspace_id": workspace, "channel_id": channel, "period": period, "metrics": metrics}, prefer="return=minimal")
 
     def upsert_public_trend_signals(self, rows):
         if not isinstance(rows, list) or not rows:
             return []
         if len(rows) > 100:
             raise ValueError("Public trend upsert batches may contain at most 100 rows")
-        return self._call(
-            "POST",
-            "public_trend_signals",
-            params={"on_conflict": "period_type,region,source_name,topic"},
-            payload=rows,
-            prefer="resolution=merge-duplicates,return=minimal",
-        ) or []
+        return self._call("POST", "public_trend_signals", params={"on_conflict": "period_type,region,source_name,topic"}, payload=rows, prefer="resolution=merge-duplicates,return=minimal") or []
 
     def delete_stale_public_trend_signals(self, period_type, source_name, created_before):
         if period_type not in ("daily", "weekly"):
@@ -229,57 +176,26 @@ class SupabaseAdminRestClient:
             raise ValueError("Public trend source name is invalid")
         if not isinstance(created_before, str) or not created_before.strip():
             raise ValueError("Public trend cutoff timestamp is invalid")
-        return self._call(
-            "DELETE",
-            "public_trend_signals",
-            params={
-                "period_type": f"eq.{period_type}",
-                "source_name": f"eq.{source_name.strip()}",
-                "created_at": f"lt.{created_before}",
-            },
-            prefer="return=minimal",
-        )
+        return self._call("DELETE", "public_trend_signals", params={"period_type": f"eq.{period_type}", "source_name": f"eq.{source_name.strip()}", "created_at": f"lt.{created_before}"}, prefer="return=minimal")
 
     def insert_public_trend_observations(self, rows):
         if not isinstance(rows, list) or not rows:
             return []
         if len(rows) > 100:
             raise ValueError("Trend observation batches may contain at most 100 rows")
-        return self._call(
-            "POST", "public_trend_signal_observations",
-            params={"on_conflict": "period_type,region,source_name,topic,observed_at"},
-            payload=rows,
-            prefer="resolution=ignore-duplicates,return=minimal",
-        ) or []
+        return self._call("POST", "public_trend_signal_observations", params={"on_conflict": "period_type,region,source_name,topic,observed_at"}, payload=rows, prefer="resolution=ignore-duplicates,return=minimal") or []
 
     def upsert_public_trend_scan(self, payload):
         if not isinstance(payload, dict) or payload.get("period_type") not in ("daily", "weekly"):
             raise ValueError("Public trend scan payload is invalid")
-        return self._call(
-            "POST",
-            "public_trend_scans",
-            params={"on_conflict": "period_type"},
-            payload=payload,
-            prefer="resolution=merge-duplicates,return=minimal",
-        )
+        return self._call("POST", "public_trend_scans", params={"on_conflict": "period_type"}, payload=payload, prefer="resolution=merge-duplicates,return=minimal")
 
     def update_channels(self, workspace_id, connection_id, payload):
-        return self._call(
-            "PATCH",
-            "shorts_channels",
-            params={"workspace_id": f"eq.{workspace_id}", "connection_id": f"eq.{connection_id}"},
-            payload=payload,
-            prefer="return=representation",
-        ) or []
+        return self._call("PATCH", "shorts_channels", params={"workspace_id": f"eq.{workspace_id}", "connection_id": f"eq.{connection_id}"}, payload=payload, prefer="return=representation") or []
 
     def claim_next_due_scheduled_shorts_job(self, worker_id, lease_seconds=600, max_attempts=2, daily_limit=30):
         self.rpc("quarantine_expired_shorts_uploads", {})
-        rows = self.rpc("claim_next_due_scheduled_shorts_job", {
-            "p_worker_id": worker_id,
-            "p_lease_seconds": lease_seconds,
-            "p_max_attempts": max_attempts,
-            "p_daily_limit": daily_limit,
-        }) or []
+        rows = self.rpc("claim_next_due_scheduled_shorts_job", {"p_worker_id": worker_id, "p_lease_seconds": lease_seconds, "p_max_attempts": max_attempts, "p_daily_limit": daily_limit}) or []
         return rows[0] if rows else None
 
     def claim_next_approved_shorts_job(self, worker_id, lease_seconds=600, max_attempts=2, daily_limit=30):
@@ -287,43 +203,19 @@ class SupabaseAdminRestClient:
         # may have accepted the upload before the worker lost its response.
         # Quarantine those jobs before claiming more work to prevent duplicates.
         self.rpc("quarantine_expired_shorts_uploads", {})
-        rows = self.rpc("claim_next_approved_shorts_job", {
-            "p_worker_id": worker_id,
-            "p_lease_seconds": lease_seconds,
-            "p_max_attempts": max_attempts,
-            "p_daily_limit": daily_limit,
-        }) or []
+        rows = self.rpc("claim_next_approved_shorts_job", {"p_worker_id": worker_id, "p_lease_seconds": lease_seconds, "p_max_attempts": max_attempts, "p_daily_limit": daily_limit}) or []
         return rows[0] if rows else None
 
     def heartbeat_shorts_upload_job(self, job_id, lease_token, lease_seconds=600):
-        return self.rpc("heartbeat_shorts_upload_job", {
-            "p_job_id": job_id,
-            "p_lease_token": lease_token,
-            "p_lease_seconds": lease_seconds,
-        })
+        return self.rpc("heartbeat_shorts_upload_job", {"p_job_id": job_id, "p_lease_token": lease_token, "p_lease_seconds": lease_seconds})
 
     def record_shorts_upload_video_id(self, job_id, lease_token, video_id, channel_id, privacy_status):
-        return self.rpc("record_shorts_upload_video_id", {
-            "p_job_id": job_id,
-            "p_lease_token": lease_token,
-            "p_provider_video_id": video_id,
-            "p_verified_channel_id": channel_id,
-            "p_privacy_status": privacy_status,
-        })
+        return self.rpc("record_shorts_upload_video_id", {"p_job_id": job_id, "p_lease_token": lease_token, "p_provider_video_id": video_id, "p_verified_channel_id": channel_id, "p_privacy_status": privacy_status})
 
     def finish_shorts_upload(self, job_id, lease_token, success, video_id=None, error=None, max_attempts=2):
-        return self.rpc("finish_shorts_upload", {
-            "p_job_id": job_id,
-            "p_lease_token": lease_token,
-            "p_success": success,
-            "p_provider_video_id": video_id,
-            "p_error": error,
-            "p_max_attempts": max_attempts,
-        })
+        return self.rpc("finish_shorts_upload", {"p_job_id": job_id, "p_lease_token": lease_token, "p_success": success, "p_provider_video_id": video_id, "p_error": error, "p_max_attempts": max_attempts})
 
-    def reserve_tiktok_inbox_init(
-        self, variant_id, idempotency_key, consent_user_id, consent_version, content_sha256
-    ):
+    def reserve_tiktok_inbox_init(self, variant_id, idempotency_key, consent_user_id, consent_version, content_sha256):
         uuid_pattern = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
         if not re.fullmatch(uuid_pattern, str(variant_id or "")):
             raise ValueError("TikTok variant ID is invalid")
@@ -335,13 +227,7 @@ class SupabaseAdminRestClient:
             raise ValueError("TikTok consent version is invalid")
         if not isinstance(content_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", content_sha256):
             raise ValueError("TikTok reviewed-content digest is invalid")
-        rows = self.rpc("reserve_tiktok_inbox_init_with_consent", {
-            "p_variant_id": variant_id,
-            "p_idempotency_key": idempotency_key,
-            "p_consent_user_id": consent_user_id,
-            "p_consent_version": consent_version,
-            "p_content_sha256": content_sha256,
-        })
+        rows = self.rpc("reserve_tiktok_inbox_init_with_consent", {"p_variant_id": variant_id, "p_idempotency_key": idempotency_key, "p_consent_user_id": consent_user_id, "p_consent_version": consent_version, "p_content_sha256": content_sha256})
         return rows if isinstance(rows, dict) else None
 
     def record_tiktok_inbox_init_result(self, delivery_id, publish_id):
@@ -349,28 +235,18 @@ class SupabaseAdminRestClient:
             raise ValueError("TikTok delivery ID is invalid")
         if not isinstance(publish_id, str) or not 1 <= len(publish_id.strip()) <= 64:
             raise ValueError("TikTok publish ID is invalid")
-        return self.rpc("record_tiktok_inbox_init_result", {
-            "p_delivery_id": delivery_id,
-            "p_publish_id": publish_id.strip(),
-        }) is True
+        return self.rpc("record_tiktok_inbox_init_result", {"p_delivery_id": delivery_id, "p_publish_id": publish_id.strip()}) is True
 
     def mark_tiktok_inbox_init_unknown(self, delivery_id, failure_code="transport_outcome_unknown"):
         if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(delivery_id or "")):
             raise ValueError("TikTok delivery ID is invalid")
         safe_code = str(failure_code or "transport_outcome_unknown")[:80]
-        return self.rpc("mark_tiktok_inbox_init_unknown", {
-            "p_delivery_id": delivery_id,
-            "p_failure_code": safe_code,
-        }) is True
+        return self.rpc("mark_tiktok_inbox_init_unknown", {"p_delivery_id": delivery_id, "p_failure_code": safe_code}) is True
 
     def reserve_tiktok_inbox_status_poll(self, delivery_id):
         if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(delivery_id or "")):
             raise ValueError("TikTok delivery ID is invalid")
-        return self.rpc("reserve_tiktok_inbox_status_poll", {
-            "p_delivery_id": delivery_id,
-        }) is True
-
-
+        return self.rpc("reserve_tiktok_inbox_status_poll", {"p_delivery_id": delivery_id}) is True
 
     def list_tiktok_inbox_deliveries(self, workspace_id):
         """List recent private TikTok delivery states for one workspace via service RPC."""
@@ -392,27 +268,15 @@ class SupabaseAdminRestClient:
             raise ValueError("TikTok delivery ID is invalid")
         if provider_status not in {"PROCESSING_UPLOAD", "PROCESSING_DOWNLOAD", "SEND_TO_USER_INBOX", "PUBLISH_COMPLETE", "FAILED"}:
             raise ValueError("TikTok provider status is invalid")
-        return self.rpc("record_tiktok_inbox_status", {
-            "p_delivery_id": delivery_id,
-            "p_provider_status": provider_status,
-            "p_failure_code": str(failure_code or "")[:80] or None,
-        }) is True
+        return self.rpc("record_tiktok_inbox_status", {"p_delivery_id": delivery_id, "p_provider_status": provider_status, "p_failure_code": str(failure_code or "")[:80] or None}) is True
 
     def download_storage_object(self, storage_key):
         if not _STUDIO_STORAGE_KEY.fullmatch(storage_key or ""):
             raise ValueError("Storage key is invalid")
         url_path = quote(storage_key, safe="/")
-        headers = {
-            "apikey": self.service_key,
-            **self._authorization_header(),
-        }
+        headers = {"apikey": self.service_key, **self._authorization_header()}
         try:
-            response = self.http_request(
-                "GET",
-                f"{self.base_url}/storage/v1/object/authenticated/nexus-shorts/{url_path}",
-                headers=headers,
-                timeout=60,
-            )
+            response = self.http_request("GET", f"{self.base_url}/storage/v1/object/authenticated/nexus-shorts/{url_path}", headers=headers, timeout=60)
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase private media download is temporarily unavailable") from exc
         if response.status_code != 200:
@@ -420,53 +284,22 @@ class SupabaseAdminRestClient:
         return response.content
 
     def claim_next_shorts_job(self, worker_id, lease_seconds=600, max_attempts=3):
-        rows = self.rpc("claim_next_shorts_job", {
-            "p_worker_id": worker_id,
-            "p_lease_seconds": lease_seconds,
-            "p_max_attempts": max_attempts,
-        }) or []
+        rows = self.rpc("claim_next_shorts_job", {"p_worker_id": worker_id, "p_lease_seconds": lease_seconds, "p_max_attempts": max_attempts}) or []
         return rows[0] if rows else None
 
     def heartbeat_shorts_job(self, job_id, lease_token, lease_seconds=600):
-        return self.rpc("heartbeat_shorts_job", {
-            "p_job_id": job_id,
-            "p_lease_token": lease_token,
-            "p_lease_seconds": lease_seconds,
-        })
+        return self.rpc("heartbeat_shorts_job", {"p_job_id": job_id, "p_lease_token": lease_token, "p_lease_seconds": lease_seconds})
 
-    def finish_shorts_job(
-        self, job_id, lease_token, success, output_storage_key=None,
-        title=None, script=None, error=None, max_attempts=3,
-    ):
-        return self.rpc("finish_shorts_job", {
-            "p_job_id": job_id,
-            "p_lease_token": lease_token,
-            "p_success": success,
-            "p_output_storage_key": output_storage_key,
-            "p_title": title,
-            "p_script": script,
-            "p_error": error,
-            "p_max_attempts": max_attempts,
-        })
+    def finish_shorts_job(self, job_id, lease_token, success, output_storage_key=None, title=None, script=None, error=None, max_attempts=3):
+        return self.rpc("finish_shorts_job", {"p_job_id": job_id, "p_lease_token": lease_token, "p_success": success, "p_output_storage_key": output_storage_key, "p_title": title, "p_script": script, "p_error": error, "p_max_attempts": max_attempts})
 
     def upload_storage_object(self, storage_key, content, content_type="video/mp4"):
         if not _STUDIO_STORAGE_KEY.fullmatch(storage_key or ""):
             raise ValueError("Storage key is invalid")
         url_path = quote(storage_key, safe="/")
-        headers = {
-            "apikey": self.service_key,
-            **self._authorization_header(),
-            "Content-Type": content_type,
-            "x-upsert": "true",
-        }
+        headers = {"apikey": self.service_key, **self._authorization_header(), "Content-Type": content_type, "x-upsert": "true"}
         try:
-            response = self.http_request(
-                "POST",
-                f"{self.base_url}/storage/v1/object/nexus-shorts/{url_path}",
-                data=content,
-                headers=headers,
-                timeout=60,
-            )
+            response = self.http_request("POST", f"{self.base_url}/storage/v1/object/nexus-shorts/{url_path}", data=content, headers=headers, timeout=60)
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase media storage is temporarily unavailable") from exc
         if response.status_code not in (200, 201):
@@ -474,31 +307,14 @@ class SupabaseAdminRestClient:
         return storage_key
 
     def get_job_studio_project(self, job_id, workspace_id):
-        rows = self._call(
-            "GET", "shorts_job_studio_projects",
-            params={
-                "select": "document,revision,project_id",
-                "job_id": f"eq.{job_id}",
-                "workspace_id": f"eq.{workspace_id}",
-                "limit": "1",
-            },
-        ) or []
+        rows = self._call("GET", "shorts_job_studio_projects", params={"select": "document,revision,project_id", "job_id": f"eq.{job_id}", "workspace_id": f"eq.{workspace_id}", "limit": "1"}) or []
         if not rows:
             return None
         document = rows[0].get("document")
         return document if isinstance(document, dict) else None
 
     def get_studio_asset(self, asset_id, workspace_id):
-        rows = self._call(
-            "GET", "shorts_assets",
-            params={
-                "select": "asset_id,storage_key,media_type,size_bytes",
-                "asset_id": f"eq.{asset_id}",
-                "workspace_id": f"eq.{workspace_id}",
-                "deleted_at": "is.null",
-                "limit": "1",
-            },
-        ) or []
+        rows = self._call("GET", "shorts_assets", params={"select": "asset_id,storage_key,media_type,size_bytes", "asset_id": f"eq.{asset_id}", "workspace_id": f"eq.{workspace_id}", "deleted_at": "is.null", "limit": "1"}) or []
         if not rows:
             raise SupabaseAdminError("Studio media asset is unavailable", 404)
         row = rows[0]
@@ -507,15 +323,7 @@ class SupabaseAdminRestClient:
 
     def get_job_studio_settings(self, job_id, workspace_id):
         try:
-            rows = self._call(
-                "GET", "shorts_job_studio_settings",
-                params={
-                    "select": "settings",
-                    "job_id": f"eq.{job_id}",
-                    "workspace_id": f"eq.{workspace_id}",
-                    "limit": "1",
-                },
-            ) or []
+            rows = self._call("GET", "shorts_job_studio_settings", params={"select": "settings", "job_id": f"eq.{job_id}", "workspace_id": f"eq.{workspace_id}", "limit": "1"}) or []
         except SupabaseAdminError as exc:
             # Older local databases may not have the optional settings migration yet.
             # Default rendering remains safe; explicit settings are applied only when read succeeds.
@@ -525,43 +333,19 @@ class SupabaseAdminRestClient:
         return settings if isinstance(settings, dict) else {}
 
     def get_job_creator(self, job_id, workspace_id):
-        rows = self._call(
-            "GET",
-            "shorts_jobs",
-            params={
-                "select": "created_by",
-                "job_id": f"eq.{job_id}",
-                "workspace_id": f"eq.{workspace_id}",
-                "limit": "1",
-            },
-        ) or []
+        rows = self._call("GET", "shorts_jobs", params={"select": "created_by", "job_id": f"eq.{job_id}", "workspace_id": f"eq.{workspace_id}", "limit": "1"}) or []
         return rows[0]["created_by"] if rows else None
 
     def delete_asset(self, storage_key):
-        return self._call(
-            "DELETE",
-            "shorts_assets",
-            params={"storage_key": f"eq.{storage_key}"},
-            prefer="return=minimal",
-        )
+        return self._call("DELETE", "shorts_assets", params={"storage_key": f"eq.{storage_key}"}, prefer="return=minimal")
 
     def create_signed_url(self, storage_key, expires_in=300):
         if not _STUDIO_STORAGE_KEY.fullmatch(storage_key or ""):
             raise ValueError("Storage key is invalid")
         path = quote(storage_key, safe="/")
-        headers = {
-            "apikey": self.service_key,
-            **self._authorization_header(),
-            "Content-Type": "application/json",
-        }
+        headers = {"apikey": self.service_key, **self._authorization_header(), "Content-Type": "application/json"}
         try:
-            response = self.http_request(
-                "POST",
-                f"{self.base_url}/storage/v1/object/sign/nexus-shorts/{path}",
-                json={"expiresIn": max(60, min(900, int(expires_in)))},
-                headers=headers,
-                timeout=8,
-            )
+            response = self.http_request("POST", f"{self.base_url}/storage/v1/object/sign/nexus-shorts/{path}", json={"expiresIn": max(60, min(900, int(expires_in)))}, headers=headers, timeout=8)
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase signed media service is temporarily unavailable") from exc
         if response.status_code not in (200, 201):
@@ -579,34 +363,21 @@ class SupabaseAdminRestClient:
     def delete_storage_object(self, storage_key):
         if not _STUDIO_STORAGE_KEY.fullmatch(storage_key or ""):
             raise ValueError("Storage key is invalid")
-        headers = {
-            "apikey": self.service_key,
-            **self._authorization_header(),
-            "Content-Type": "application/json",
-        }
+        headers = {"apikey": self.service_key, **self._authorization_header(), "Content-Type": "application/json"}
         try:
-            response = self.http_request(
-                "DELETE",
-                f"{self.base_url}/storage/v1/object/nexus-shorts",
-                json={"prefixes": [storage_key]},
-                headers=headers,
-                timeout=20,
-            )
+            response = self.http_request("DELETE", f"{self.base_url}/storage/v1/object/nexus-shorts", json={"prefixes": [storage_key]}, headers=headers, timeout=20)
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase media cleanup is temporarily unavailable") from exc
         if response.status_code not in (200, 204):
             raise SupabaseAdminError("Supabase media cleanup failed", response.status_code if 400 <= response.status_code < 500 else 502)
         return True
 
-
     def mark_account_deletion_tombstone(self, user_id):
         """Persist an identity tombstone before revoking sessions and deleting Auth."""
         value = str(user_id)
         if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value):
             raise ValueError("User ID is invalid")
-        return self.rpc("mark_account_deletion_tombstone", {
-            "p_user_id": value,
-        })
+        return self.rpc("mark_account_deletion_tombstone", {"p_user_id": value})
 
     def _account_user_id(self, user_id):
         value = str(user_id)
@@ -622,21 +393,15 @@ class SupabaseAdminRestClient:
 
     def list_account_user_memberships(self, user_id):
         value = self._account_user_id(user_id)
-        return self._call("GET", "workspace_members", params={
-            "select": "workspace_id,role", "user_id": f"eq.{value}", "order": "created_at.asc",
-        }) or []
+        return self._call("GET", "workspace_members", params={"select": "workspace_id,role", "user_id": f"eq.{value}", "order": "created_at.asc"}) or []
 
     def list_account_owned_workspaces(self, user_id):
         value = self._account_user_id(user_id)
-        return self._call("GET", "workspaces", params={
-            "select": "workspace_id,workspace_name,owner_id", "owner_id": f"eq.{value}", "order": "created_at.asc",
-        }) or []
+        return self._call("GET", "workspaces", params={"select": "workspace_id,workspace_name,owner_id", "owner_id": f"eq.{value}", "order": "created_at.asc"}) or []
 
     def list_account_workspace_members(self, workspace_id):
         ids = self._account_workspace_ids([workspace_id])
-        return self._call("GET", "workspace_members", params={
-            "select": "user_id,role", "workspace_id": f"eq.{ids[0]}", "order": "created_at.asc",
-        }) or []
+        return self._call("GET", "workspace_members", params={"select": "user_id,role", "workspace_id": f"eq.{ids[0]}", "order": "created_at.asc"}) or []
 
     def delete_account_profile(self, user_id):
         value = self._account_user_id(user_id)
@@ -651,26 +416,18 @@ class SupabaseAdminRestClient:
     def delete_account_workspace_membership(self, user_id, workspace_id):
         value = self._account_user_id(user_id)
         ids = self._account_workspace_ids([workspace_id])
-        self._call("DELETE", "workspace_members", params={
-            "user_id": f"eq.{value}", "workspace_id": f"eq.{ids[0]}",
-        }, prefer="return=minimal")
+        self._call("DELETE", "workspace_members", params={"user_id": f"eq.{value}", "workspace_id": f"eq.{ids[0]}"}, prefer="return=minimal")
         return True
 
     def delete_account_workspace_generation_jobs(self, workspace_ids):
         ids = self._account_workspace_ids(workspace_ids)
         if ids:
-            self._call("DELETE", "generation_jobs", params={
-                "workspace_id": "in.(" + ",".join(ids) + ")",
-            }, prefer="return=minimal")
+            self._call("DELETE", "generation_jobs", params={"workspace_id": "in.(" + ",".join(ids) + ")"}, prefer="return=minimal")
         return True
 
     def list_account_personal_gallery_images(self, user_id):
         value = self._account_user_id(user_id)
-        return self._call("GET", "gallery_images", params={
-            "select": "image_id,storage_key,thumbnail_key",
-            "owner_id": f"eq.{value}",
-            "order": "created_at.asc",
-        }) or []
+        return self._call("GET", "gallery_images", params={"select": "image_id,storage_key,thumbnail_key", "owner_id": f"eq.{value}", "order": "created_at.asc"}) or []
 
     def count_account_private_user_rows(self, user_id):
         value = self._account_user_id(user_id)
@@ -727,9 +484,7 @@ class SupabaseAdminRestClient:
         )
         counts = {}
         for table, column in checks:
-            rows = self._call("GET", table, params={
-                "select": column, column: f"eq.{value}", "limit": "1",
-            }) or []
+            rows = self._call("GET", table, params={"select": column, column: f"eq.{value}", "limit": "1"}) or []
             counts[table] = len(rows)
         return counts
 
@@ -740,10 +495,7 @@ class SupabaseAdminRestClient:
             raise ValueError("User ID is invalid")
         if not isinstance(preflight_snapshot, dict):
             raise ValueError("Account deletion snapshot must be an object")
-        rows = self.rpc("enqueue_account_deletion", {
-            "p_user_id": value,
-            "p_preflight_snapshot": preflight_snapshot,
-        }) or []
+        rows = self.rpc("enqueue_account_deletion", {"p_user_id": value, "p_preflight_snapshot": preflight_snapshot}) or []
         return rows[0] if rows else None
 
     def _youtube_connection_uuid(self, connection_id):
@@ -761,10 +513,7 @@ class SupabaseAdminRestClient:
         value = self._youtube_connection_uuid(connection_id)
         if state not in {"revocation_started", "revoked", "preserved", "not_required"}:
             raise ValueError("YouTube disconnect state is invalid")
-        rows = self.rpc("set_youtube_disconnect_state", {
-            "p_connection_id": value,
-            "p_state": state,
-        }) or []
+        rows = self.rpc("set_youtube_disconnect_state", {"p_connection_id": value, "p_state": state}) or []
         return rows[0].get("state") if rows else None
 
     def get_account_deletion_request(self, user_id):
@@ -776,10 +525,7 @@ class SupabaseAdminRestClient:
     def claim_next_account_deletion_request(self, worker_id, lease_seconds=180):
         if not isinstance(worker_id, str) or not 1 <= len(worker_id) <= 128:
             raise ValueError("Account deletion worker ID is invalid")
-        rows = self.rpc("claim_next_account_deletion_request", {
-            "p_worker_id": worker_id,
-            "p_lease_seconds": max(30, min(int(lease_seconds), 900)),
-        }) or []
+        rows = self.rpc("claim_next_account_deletion_request", {"p_worker_id": worker_id, "p_lease_seconds": max(30, min(int(lease_seconds), 900))}) or []
         return rows[0] if rows else None
 
     def heartbeat_account_deletion_worker(self, worker_id):
@@ -798,11 +544,7 @@ class SupabaseAdminRestClient:
         value = self._account_user_id(user_id)
         if not isinstance(worker_id, str) or not 1 <= len(worker_id) <= 128:
             raise ValueError("Account deletion worker ID is invalid")
-        return self.rpc("heartbeat_account_deletion_request", {
-            "p_user_id": value,
-            "p_worker_id": worker_id,
-            "p_lease_seconds": max(30, min(int(lease_seconds), 900)),
-        })
+        return self.rpc("heartbeat_account_deletion_request", {"p_user_id": value, "p_worker_id": worker_id, "p_lease_seconds": max(30, min(int(lease_seconds), 900))})
 
     def update_account_deletion_request(self, user_id, worker_id, status, phase, error_code=None, retry_seconds=60):
         value = str(user_id)
@@ -814,23 +556,13 @@ class SupabaseAdminRestClient:
             raise ValueError("Account deletion phase is invalid")
         if error_code is not None and (not isinstance(error_code, str) or not re.fullmatch(r"[a-zA-Z0-9_]{1,64}", error_code)):
             raise ValueError("Account deletion error code is invalid")
-        return self.rpc("update_account_deletion_request", {
-            "p_user_id": value,
-            "p_worker_id": worker_id,
-            "p_status": status,
-            "p_phase": phase,
-            "p_error_code": error_code,
-            "p_retry_seconds": max(5, min(int(retry_seconds), 86400)),
-        })
+        return self.rpc("update_account_deletion_request", {"p_user_id": value, "p_worker_id": worker_id, "p_status": status, "p_phase": phase, "p_error_code": error_code, "p_retry_seconds": max(5, min(int(retry_seconds), 86400))})
 
     def get_account_deletion_oauth_state(self, user_id, provider_account_hash):
         value = self._account_user_id(user_id)
         if not isinstance(provider_account_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", provider_account_hash):
             raise ValueError("OAuth provider account fingerprint is invalid")
-        rows = self.rpc("get_account_deletion_oauth_state", {
-            "p_user_id": value,
-            "p_provider_account_hash": provider_account_hash,
-        }) or []
+        rows = self.rpc("get_account_deletion_oauth_state", {"p_user_id": value, "p_provider_account_hash": provider_account_hash}) or []
         if not rows:
             return None
         row = rows[0]
@@ -842,11 +574,7 @@ class SupabaseAdminRestClient:
             raise ValueError("OAuth provider account fingerprint is invalid")
         if state not in {"revocation_started", "revoked", "preserved", "not_required"}:
             raise ValueError("OAuth deletion state is invalid")
-        rows = self.rpc("set_account_deletion_oauth_state", {
-            "p_user_id": value,
-            "p_provider_account_hash": provider_account_hash,
-            "p_state": state,
-        }) or []
+        rows = self.rpc("set_account_deletion_oauth_state", {"p_user_id": value, "p_provider_account_hash": provider_account_hash, "p_state": state}) or []
         if not rows:
             return None
         row = rows[0]
@@ -858,17 +586,9 @@ class SupabaseAdminRestClient:
         if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value):
             raise ValueError("User ID is invalid")
         workspace_values = [str(item) for item in (workspace_ids or [])]
-        if len(workspace_values) > 100 or any(
-            not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", item)
-            for item in workspace_values
-        ):
+        if len(workspace_values) > 100 or any(not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", item) for item in workspace_values):
             raise ValueError("Workspace Storage inventory request is invalid")
-        rows = self.rpc("list_account_deletion_storage_objects", {
-            "p_user_id": value,
-            "p_limit": max(1, min(int(limit), 1000)),
-            "p_offset": max(0, int(offset)),
-            "p_workspace_ids": workspace_values,
-        }) or []
+        rows = self.rpc("list_account_deletion_storage_objects", {"p_user_id": value, "p_limit": max(1, min(int(limit), 1000)), "p_offset": max(0, int(offset)), "p_workspace_ids": workspace_values}) or []
         return rows
 
     def list_account_deletion_active_leases(self, workspace_ids):
@@ -876,36 +596,17 @@ class SupabaseAdminRestClient:
         ids = [str(value) for value in workspace_ids]
         if len(ids) > 100 or any(not re.fullmatch(r"wsp_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value) for value in ids):
             raise ValueError("Workspace lease inventory request is invalid")
-        return self.rpc("list_account_deletion_active_leases", {
-            "p_workspace_ids": ids,
-        }) or []
+        return self.rpc("list_account_deletion_active_leases", {"p_workspace_ids": ids}) or []
 
     def delete_storage_object_in_bucket(self, bucket_id, object_name):
         """Delete one exact object through the Storage API, never storage.objects SQL."""
         if bucket_id not in {"acs-assets", "acs-gallery", "acs-outputs", "nexus-shorts"}:
             raise ValueError("Storage bucket is not an approved NEXUS bucket")
-        if (
-            not isinstance(object_name, str)
-            or not object_name
-            or len(object_name) > 1024
-            or object_name.startswith("/")
-            or any(part in {"", ".", ".."} for part in object_name.split("/"))
-            or chr(92) in object_name
-        ):
+        if not isinstance(object_name, str) or not object_name or len(object_name) > 1024 or object_name.startswith("/") or any(part in {"", ".", ".."} for part in object_name.split("/")) or chr(92) in object_name:
             raise ValueError("Storage object path is invalid")
-        headers = {
-            "apikey": self.service_key,
-            **self._authorization_header(),
-            "Content-Type": "application/json",
-        }
+        headers = {"apikey": self.service_key, **self._authorization_header(), "Content-Type": "application/json"}
         try:
-            response = self.http_request(
-                "DELETE",
-                f"{self.base_url}/storage/v1/object/{quote(bucket_id, safe='')}",
-                json={"prefixes": [object_name]},
-                headers=headers,
-                timeout=20,
-            )
+            response = self.http_request("DELETE", f"{self.base_url}/storage/v1/object/{quote(bucket_id, safe='')}", json={"prefixes": [object_name]}, headers=headers, timeout=20)
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase account media cleanup is temporarily unavailable") from exc
         if response.status_code not in (200, 204, 404):
@@ -917,16 +618,7 @@ class SupabaseAdminRestClient:
         if not isinstance(access_token, str) or not access_token.strip():
             raise ValueError("A verified user access token is required")
         try:
-            response = self.http_request(
-                "POST",
-                f"{self.base_url}/auth/v1/logout",
-                params={"scope": "global"},
-                headers={
-                    "apikey": self.service_key,
-                    "Authorization": f"Bearer {access_token.strip()}",
-                },
-                timeout=12,
-            )
+            response = self.http_request("POST", f"{self.base_url}/auth/v1/logout", params={"scope": "global"}, headers={"apikey": self.service_key, "Authorization": f"Bearer {access_token.strip()}"}, timeout=12)
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase session revocation is temporarily unavailable") from exc
         # Supabase documents 401/403/404 as successful global sign-out outcomes
@@ -941,16 +633,7 @@ class SupabaseAdminRestClient:
         if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value):
             raise ValueError("User ID is invalid")
         try:
-            response = self.http_request(
-                "DELETE",
-                f"{self.base_url}/auth/v1/admin/users/{quote(value, safe='')}",
-                headers={
-                    "apikey": self.service_key,
-                    **self._authorization_header(),
-                    "Accept": "application/json",
-                },
-                timeout=12,
-            )
+            response = self.http_request("DELETE", f"{self.base_url}/auth/v1/admin/users/{quote(value, safe='')}", headers={"apikey": self.service_key, **self._authorization_header(), "Accept": "application/json"}, timeout=12)
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase Auth account deletion is temporarily unavailable") from exc
         if response.status_code not in (200, 204, 404):
@@ -959,61 +642,20 @@ class SupabaseAdminRestClient:
 
     def list_job_platform_variants(self, job_id, workspace_id):
         """List only the target variants belonging to the claimed tenant job."""
-        return self._call(
-            "GET",
-            "shorts_job_platform_variants",
-            params={
-                "select": "variant_id,workspace_id,job_id,platform_id,target_channel_id,locale,status,metadata",
-                "job_id": f"eq.{job_id}",
-                "workspace_id": f"eq.{workspace_id}",
-                "status": "eq.queued",
-                "order": "created_at.asc",
-            },
-        ) or []
+        return self._call("GET", "shorts_job_platform_variants", params={"select": "variant_id,workspace_id,job_id,platform_id,target_channel_id,locale,status,metadata", "job_id": f"eq.{job_id}", "workspace_id": f"eq.{workspace_id}", "status": "eq.queued", "order": "created_at.asc"}) or []
 
     def update_job_platform_variant(self, variant_id, job_id, workspace_id, payload):
         """Persist a derivative state transition within the exact job and workspace."""
-        return self._call(
-            "PATCH",
-            "shorts_job_platform_variants",
-            params={
-                "variant_id": f"eq.{variant_id}",
-                "job_id": f"eq.{job_id}",
-                "workspace_id": f"eq.{workspace_id}",
-            },
-            payload=payload,
-            prefer="return=representation",
-        ) or []
+        return self._call("PATCH", "shorts_job_platform_variants", params={"variant_id": f"eq.{variant_id}", "job_id": f"eq.{job_id}", "workspace_id": f"eq.{workspace_id}"}, payload=payload, prefer="return=representation") or []
 
     def update_job_platform_variants_status(self, job_id, workspace_id, from_status, to_status):
         """Synchronize derivative review state after an owner/admin parent-job decision."""
-        if (from_status, to_status) not in {
-            ("review_pending", "approved"),
-            ("review_pending", "rejected"),
-        }:
+        if (from_status, to_status) not in {("review_pending", "approved"), ("review_pending", "rejected")}:
             raise ValueError("Platform variant status transition is invalid")
-        return self._call(
-            "PATCH",
-            "shorts_job_platform_variants",
-            params={
-                "job_id": f"eq.{job_id}",
-                "workspace_id": f"eq.{workspace_id}",
-                "status": f"eq.{from_status}",
-            },
-            payload={
-                "status": to_status,
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            },
-            prefer="return=representation",
-        ) or []
+        return self._call("PATCH", "shorts_job_platform_variants", params={"job_id": f"eq.{job_id}", "workspace_id": f"eq.{workspace_id}", "status": f"eq.{from_status}"}, payload={"status": to_status, "updated_at": datetime.now(timezone.utc).isoformat()}, prefer="return=representation") or []
 
     def create_asset(self, payload):
-        return self._call(
-            "POST",
-            "shorts_assets",
-            payload=payload,
-            prefer="return=representation",
-        ) or []
+        return self._call("POST", "shorts_assets", payload=payload, prefer="return=representation") or []
 
     def create_job_event(self, workspace_id, job_id, event_type, details):
         """Append one bounded operational event for a tenant-owned Shorts job."""
@@ -1025,17 +667,7 @@ class SupabaseAdminRestClient:
             raise ValueError("Job event type is invalid")
         if not isinstance(details, dict) or len(details) > 20:
             raise ValueError("Job event details must be a bounded object")
-        return self._call(
-            "POST",
-            "shorts_job_events",
-            payload={
-                "workspace_id": str(workspace_id),
-                "job_id": str(job_id),
-                "event_type": event_type,
-                "details": details,
-            },
-            prefer="return=representation",
-        ) or []
+        return self._call("POST", "shorts_job_events", payload={"workspace_id": str(workspace_id), "job_id": str(job_id), "event_type": event_type, "details": details}, prefer="return=representation") or []
 
     def list_youtube_connections_for_workspaces(self, workspace_ids):
         """List workspace-scoped YouTube connection metadata, never token material."""
@@ -1044,16 +676,7 @@ class SupabaseAdminRestClient:
             raise ValueError("Workspace connection inventory request is invalid")
         if not ids:
             return []
-        return self._call(
-            "GET",
-            "youtube_connections",
-            params={
-                "select": "connection_id,workspace_id,provider,provider_account_id,status",
-                "workspace_id": "in.(" + ",".join(ids) + ")",
-                "provider": "eq.youtube",
-                "order": "created_at.asc",
-            },
-        ) or []
+        return self._call("GET", "youtube_connections", params={"select": "connection_id,workspace_id,provider,provider_account_id,status", "workspace_id": "in.(" + ",".join(ids) + ")", "provider": "eq.youtube", "order": "created_at.asc"}) or []
 
     def list_social_connections_for_workspaces(self, workspace_ids):
         """List provider-neutral social connection metadata without token material."""
@@ -1062,15 +685,7 @@ class SupabaseAdminRestClient:
             raise ValueError("Workspace connection inventory request is invalid")
         if not ids:
             return []
-        return self._call(
-            "GET",
-            "youtube_connections",
-            params={
-                "select": "connection_id,workspace_id,provider,provider_account_id,status",
-                "workspace_id": "in.(" + ",".join(ids) + ")",
-                "order": "created_at.asc",
-            },
-        ) or []
+        return self._call("GET", "youtube_connections", params={"select": "connection_id,workspace_id,provider,provider_account_id,status", "workspace_id": "in.(" + ",".join(ids) + ")", "order": "created_at.asc"}) or []
 
     def has_active_connection_outside_workspaces(self, provider_account_id, workspace_ids, provider="youtube"):
         """Check whether a provider grant is still used outside workspaces being deleted."""
@@ -1081,13 +696,7 @@ class SupabaseAdminRestClient:
             raise ValueError("Workspace connection inventory request is invalid")
         if not provider_account_id:
             return False
-        params = {
-            "select": "connection_id",
-            "provider": f"eq.{provider}",
-            "provider_account_id": f"eq.{provider_account_id}",
-            "status": "eq.connected",
-            "limit": "1",
-        }
+        params = {"select": "connection_id", "provider": f"eq.{provider}", "provider_account_id": f"eq.{provider_account_id}", "status": "eq.connected", "limit": "1"}
         if ids:
             params["workspace_id"] = "not.in.(" + ",".join(ids) + ")"
         rows = self._call("GET", "youtube_connections", params=params) or []
@@ -1096,42 +705,14 @@ class SupabaseAdminRestClient:
     def has_other_active_connections(self, provider_account_id, connection_id, provider="youtube"):
         if provider not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
             raise ValueError("Unsupported social provider")
-        rows = self._call(
-            "GET",
-            "youtube_connections",
-            params={
-                "select": "connection_id",
-                "provider": f"eq.{provider}",
-                "provider_account_id": f"eq.{provider_account_id}",
-                "status": "eq.connected",
-                "connection_id": f"neq.{connection_id}",
-                "limit": "1",
-            },
-        ) or []
+        rows = self._call("GET", "youtube_connections", params={"select": "connection_id", "provider": f"eq.{provider}", "provider_account_id": f"eq.{provider_account_id}", "status": "eq.connected", "connection_id": f"neq.{connection_id}", "limit": "1"}) or []
         return bool(rows)
 
     def update_connection(self, connection_id, workspace_id, payload):
-        return self._call(
-            "PATCH",
-            "youtube_connections",
-            params={"connection_id": f"eq.{connection_id}", "workspace_id": f"eq.{workspace_id}"},
-            payload=payload,
-            prefer="return=representation",
-        ) or []
+        return self._call("PATCH", "youtube_connections", params={"connection_id": f"eq.{connection_id}", "workspace_id": f"eq.{workspace_id}"}, payload=payload, prefer="return=representation") or []
 
-    def upsert_credential(
-        self, connection_id, workspace_id, ciphertext_hex, key_version,
-        scopes, expires_at, provider="youtube",
-    ):
-        return self.rpc("upsert_social_oauth_credential", {
-            "p_connection_id": connection_id,
-            "p_workspace_id": workspace_id,
-            "p_provider": provider,
-            "p_encrypted_refresh_token": "\\x" + ciphertext_hex,
-            "p_encryption_key_version": key_version,
-            "p_scopes": scopes,
-            "p_token_expires_at": expires_at,
-        })
+    def upsert_credential(self, connection_id, workspace_id, ciphertext_hex, key_version, scopes, expires_at, provider="youtube"):
+        return self.rpc("upsert_social_oauth_credential", {"p_connection_id": connection_id, "p_workspace_id": workspace_id, "p_provider": provider, "p_encrypted_refresh_token": "\\x" + ciphertext_hex, "p_encryption_key_version": key_version, "p_scopes": scopes, "p_token_expires_at": expires_at})
 
     def get_credential(self, connection_id):
         rows = self.rpc("get_social_oauth_credential", {"p_connection_id": connection_id}) or []

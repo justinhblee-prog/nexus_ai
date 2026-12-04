@@ -18,7 +18,7 @@ class HostedRenderWorkerMigrationTests(unittest.TestCase):
         self.assertIn("revoke all on table private.shorts_worker_leases from public, anon, authenticated", self.sql)
         for function in ("claim_next_shorts_job", "heartbeat_shorts_job", "finish_shorts_job"):
             self.assertIn(f"public.{function}", self.sql)
-            self.assertIn(f"to service_role", self.sql)
+            self.assertIn("to service_role", self.sql)
         self.assertEqual(len(re.findall(r"language plpgsql\s+security definer", self.sql)), 3)
 
     def test_worker_uses_skip_locked_leases_and_fencing_tokens(self):

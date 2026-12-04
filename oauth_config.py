@@ -1,12 +1,7 @@
 """Least-privilege OAuth scopes and safe per-channel token paths."""
 
-UPLOAD_SCOPES = [
-    "https://www.googleapis.com/auth/youtube.upload",
-]
-ANALYTICS_SCOPES = [
-    "https://www.googleapis.com/auth/yt-analytics.readonly",
-    "https://www.googleapis.com/auth/youtube.readonly",
-]
+UPLOAD_SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+ANALYTICS_SCOPES = ["https://www.googleapis.com/auth/yt-analytics.readonly", "https://www.googleapis.com/auth/youtube.readonly"]
 SCOPES = UPLOAD_SCOPES + ANALYTICS_SCOPES
 
 

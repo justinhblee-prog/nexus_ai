@@ -1,4 +1,5 @@
 """Validated Korean scripts and sentence segmentation for Shorts production."""
+
 import re
 
 
@@ -32,6 +33,7 @@ def fallback_script(channel_name, topic):
 def normalize_script_payload(data, channel_name, topic, strict=False):
     """Accept only bounded, typed, non-repetitive model output; otherwise fail safe."""
     fallback = fallback_script(channel_name, topic)
+
     def invalid(reason):
         if strict:
             raise ValueError("invalid_ollama_script: " + reason)

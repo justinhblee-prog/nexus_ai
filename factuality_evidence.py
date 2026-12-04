@@ -1,4 +1,5 @@
 """Source-linked claim evidence ledger; human review is the only verification authority."""
+
 from datetime import datetime, timezone
 from hashlib import sha256
 import re
@@ -37,13 +38,7 @@ def validate_source_record(source):
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("source_url_must_be_https_without_credentials")
     retrieved_at = _iso_timestamp(source.get("retrieved_at"), "source_retrieved_at")
-    result = {
-        "source_id": source_id,
-        "title": title.strip(),
-        "url": url,
-        "retrieved_at": retrieved_at,
-        "excerpt": excerpt.strip(),
-    }
+    result = {"source_id": source_id, "title": title.strip(), "url": url, "retrieved_at": retrieved_at, "excerpt": excerpt.strip()}
     source_name = source.get("source_name")
     if source_name is not None:
         if not isinstance(source_name, str) or not source_name.strip() or len(source_name) > 200:
@@ -57,8 +52,7 @@ def validate_source_record(source):
     return result
 
 
-def build_claim_evidence_ledger(sentences, sources=None, source_ids_by_claim=None,
-                                reviewer_decisions=None):
+def build_claim_evidence_ledger(sentences, sources=None, source_ids_by_claim=None, reviewer_decisions=None):
     """Build per-sentence claim traceability; absent explicit human decisions stay unverified."""
     if not isinstance(sentences, (list, tuple)):
         raise ValueError("sentences_must_be_list")
@@ -116,18 +110,20 @@ def build_claim_evidence_ledger(sentences, sources=None, source_ids_by_claim=Non
                 raise ValueError(f"claim_{index}_verified_requires_source_evidence")
             status = choice
             decision_note = str(decision.get("note") or "").strip()[:1000] or None
-        claims.append({
-            "claim_id": digest,
-            "sentence_index": index,
-            "claim_text": claim_text,
-            "evidence_sources": evidence,
-            "status": status,
-            "reviewer": reviewer,
-            "reviewer_session_id": reviewer_session_id,
-            "reviewer_auth_method": reviewer_auth_method,
-            "reviewed_at": reviewed_at,
-            "review_note": decision_note,
-        })
+        claims.append(
+            {
+                "claim_id": digest,
+                "sentence_index": index,
+                "claim_text": claim_text,
+                "evidence_sources": evidence,
+                "status": status,
+                "reviewer": reviewer,
+                "reviewer_session_id": reviewer_session_id,
+                "reviewer_auth_method": reviewer_auth_method,
+                "reviewed_at": reviewed_at,
+                "review_note": decision_note,
+            }
+        )
 
     verified = sum(1 for item in claims if item["status"] == "verified")
     return {

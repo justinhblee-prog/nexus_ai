@@ -3,6 +3,7 @@
 This module deliberately does not depend on a timeline UI package. Third-party
 editors must translate their gestures into these normalized documents/commands.
 """
+
 from __future__ import annotations
 
 from copy import deepcopy
@@ -147,9 +148,7 @@ def validate_project_document(document: Any) -> dict[str, Any]:
 
     normalized = deepcopy(document)
     normalized["revision"] = revision
-    normalized["profile"] = {
-        "width": width, "height": height, "fps_num": fps_num, "fps_den": fps_den
-    }
+    normalized["profile"] = {"width": width, "height": height, "fps_num": fps_num, "fps_den": fps_den}
     return normalized
 
 
@@ -193,9 +192,7 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
         if any(item["id"] == right["id"] for item in clips):
             raise ProjectValidationError("duplicate_project_element_id")
         right["source_in_ms"] = split_at
-        right["timeline_start_ms"] = clip["timeline_start_ms"] + round(
-            (split_at - clip["source_in_ms"]) / clip.get("rate", 1.0)
-        )
+        right["timeline_start_ms"] = clip["timeline_start_ms"] + round((split_at - clip["source_in_ms"]) / clip.get("rate", 1.0))
         clip["source_out_ms"] = split_at
         clips.insert(clip_index + 1, right)
     else:

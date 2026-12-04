@@ -1,4 +1,5 @@
 """Append-only operational events and lightweight SQLite metrics for NEXUS."""
+
 import json
 import os
 import sqlite3
@@ -30,11 +31,29 @@ def _connect(db_path):
 
 
 _SENSITIVE_PAYLOAD_KEYS = {
-    "token", "accesstoken", "refreshtoken", "idtoken", "authorization",
-    "authorizationheader", "authheader", "password", "clientsecret", "secret",
-    "apikey", "encryptionkey", "cookie", "setcookie", "sessioncookie",
-    "sessionid", "codeverifier", "privatekey", "jwt", "signingkey",
-    "oauthstate", "oauthcode", "csrfsecret",
+    "token",
+    "accesstoken",
+    "refreshtoken",
+    "idtoken",
+    "authorization",
+    "authorizationheader",
+    "authheader",
+    "password",
+    "clientsecret",
+    "secret",
+    "apikey",
+    "encryptionkey",
+    "cookie",
+    "setcookie",
+    "sessioncookie",
+    "sessionid",
+    "codeverifier",
+    "privatekey",
+    "jwt",
+    "signingkey",
+    "oauthstate",
+    "oauthcode",
+    "csrfsecret",
 }
 
 
@@ -42,13 +61,7 @@ def _is_sensitive_payload_key(key):
     normalized = "".join(char.lower() for char in str(key) if char.isalnum())
     if normalized in _SENSITIVE_PAYLOAD_KEYS:
         return True
-    return normalized.endswith((
-        "token", "secret", "secretkey", "apikey", "accesskey", "accesskeyid",
-        "rolekey", "cookie", "password", "credential", "privatekey"
-    )) or normalized.startswith((
-        "password", "credential", "privatekey", "secretkey", "secretvalue",
-        "secretcredential", "secretaccesskey"
-    ))
+    return normalized.endswith(("token", "secret", "secretkey", "apikey", "accesskey", "accesskeyid", "rolekey", "cookie", "password", "credential", "privatekey")) or normalized.startswith(("password", "credential", "privatekey", "secretkey", "secretvalue", "secretcredential", "secretaccesskey"))
 
 
 def _redact_string_value(value):
@@ -56,16 +69,8 @@ def _redact_string_value(value):
     import re
 
     # Redact complete auth credentials before generic key/value matching.
-    value = re.sub(
-        r"(?i)(\b(?:Bearer|Basic)\s+)\S+",
-        r"\1[REDACTED]",
-        value,
-    )
-    value = re.sub(
-        r"""(?i)(\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|password|code[_-]?verifier|authorization)\b\s*[:=]\s*)(["']?)([^\s,;&"'<>]+)""",
-        lambda match: match.group(1) + match.group(2) + "[REDACTED]",
-        value,
-    )
+    value = re.sub(r"(?i)(\b(?:Bearer|Basic)\s+)\S+", r"\1[REDACTED]", value)
+    value = re.sub(r"""(?i)(\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|password|code[_-]?verifier|authorization)\b\s*[:=]\s*)(["']?)([^\s,;&"'<>]+)""", lambda match: match.group(1) + match.group(2) + "[REDACTED]", value)
     return value
 
 
@@ -86,8 +91,7 @@ def _redact_payload(value):
     return value
 
 
-def record_event(event_type, entity_type="system", entity_id=None, payload=None,
-                 correlation_id=None, db_path="data/studio_data.db", occurred_at=None):
+def record_event(event_type, entity_type="system", entity_id=None, payload=None, correlation_id=None, db_path="data/studio_data.db", occurred_at=None):
     """Persist one event. Callers must never pass passwords, tokens, or API keys."""
     if not isinstance(event_type, str) or not event_type.strip():
         raise ValueError("event_type is required")
@@ -99,10 +103,7 @@ def record_event(event_type, entity_type="system", entity_id=None, payload=None,
             """INSERT INTO audit_events
                (event_id, event_type, entity_type, entity_id, occurred_at, correlation_id, payload_json)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (str(uuid.uuid4()), event_type.strip(), entity_type or "system",
-             None if entity_id is None else str(entity_id),
-             occurred_at or datetime.now().isoformat(timespec="seconds"),
-             correlation_id, encoded),
+            (str(uuid.uuid4()), event_type.strip(), entity_type or "system", None if entity_id is None else str(entity_id), occurred_at or datetime.now().isoformat(timespec="seconds"), correlation_id, encoded),
         )
         conn.commit()
         return cursor.lastrowid
@@ -115,10 +116,7 @@ def list_events(db_path="data/studio_data.db", limit=50, event_type=None):
     conn = _connect(db_path)
     try:
         if event_type:
-            rows = conn.execute(
-                "SELECT * FROM audit_events WHERE event_type=? ORDER BY id DESC LIMIT ?",
-                (event_type, limit),
-            ).fetchall()
+            rows = conn.execute("SELECT * FROM audit_events WHERE event_type=? ORDER BY id DESC LIMIT ?", (event_type, limit)).fetchall()
         else:
             rows = conn.execute("SELECT * FROM audit_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         result = []
@@ -136,27 +134,26 @@ def get_ops_metrics(db_path="data/studio_data.db", now=None):
     conn = _connect(db_path)
     try:
         tables = {row["name"] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
         def grouped(table, column):
             if table not in tables:
                 return {}
-            return {row[0]: row[1] for row in conn.execute(
-                f"SELECT {column}, COUNT(*) FROM {table} GROUP BY {column}"
-            )}
+            return {row[0]: row[1] for row in conn.execute(f"SELECT {column}, COUNT(*) FROM {table} GROUP BY {column}")}
+
         current = now or datetime.now()
         cutoff = (current - timedelta(hours=24)).isoformat(timespec="seconds")
-        recent_events = conn.execute(
-            "SELECT COUNT(*) FROM audit_events WHERE occurred_at >= ?", (cutoff,)
-        ).fetchone()[0]
-        latest = conn.execute(
-            "SELECT event_type, occurred_at FROM audit_events ORDER BY id DESC LIMIT 1"
-        ).fetchone()
+        recent_events = conn.execute("SELECT COUNT(*) FROM audit_events WHERE occurred_at >= ?", (cutoff,)).fetchone()[0]
+        latest = conn.execute("SELECT event_type, occurred_at FROM audit_events ORDER BY id DESC LIMIT 1").fetchone()
         sources = []
         if "source_health" in tables:
-            sources = [dict(row) for row in conn.execute(
-                """SELECT source_name, region, last_attempt_at, last_success_at, last_status,
+            sources = [
+                dict(row)
+                for row in conn.execute(
+                    """SELECT source_name, region, last_attempt_at, last_success_at, last_status,
                           item_count, consecutive_failures, last_error
                    FROM source_health ORDER BY region, source_name"""
-            ).fetchall()]
+                ).fetchall()
+            ]
             # Source adapters may return provider exceptions containing inline
             # credentials or signed URLs. Metrics are exposed by the local ops API,
             # so sanitize diagnostic text at the read boundary as well as at audit write.
@@ -180,9 +177,7 @@ def get_ops_metrics(db_path="data/studio_data.db", now=None):
         if "topic_queue" in tables:
             queue_columns = {row[1] for row in conn.execute("PRAGMA table_info(topic_queue)")}
             if "created_at" in queue_columns:
-                row = conn.execute(
-                    "SELECT MIN(created_at) FROM topic_queue WHERE status='pending'"
-                ).fetchone()
+                row = conn.execute("SELECT MIN(created_at) FROM topic_queue WHERE status='pending'").fetchone()
                 oldest_pending = row[0] if row else None
         return {
             "queue_by_status": grouped("topic_queue", "status"),
@@ -202,6 +197,7 @@ def get_ops_metrics(db_path="data/studio_data.db", now=None):
 def safe_record_event(*args, **kwargs):
     """Audit failures must not change queue, render, scheduler, or upload outcomes."""
     import logging
+
     try:
         return record_event(*args, **kwargs)
     except Exception:

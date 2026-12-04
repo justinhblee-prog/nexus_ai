@@ -3,6 +3,7 @@
 No synthetic metrics are generated here. Missing or invalid source metrics remain None.
 The API layer can call build_intelligence_snapshot() after applying workspace authorization.
 """
+
 from __future__ import annotations
 
 from collections import Counter
@@ -29,10 +30,10 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
     if not isinstance(value, str):
         return ""
     candidate = value.strip()
-    if (not candidate or len(candidate) > limit or candidate != value
-            or any(char.isspace() for char in candidate) or chr(92) in candidate):
+    if not candidate or len(candidate) > limit or candidate != value or any(char.isspace() for char in candidate) or chr(92) in candidate:
         return ""
     from urllib.parse import urlsplit
+
     try:
         parsed = urlsplit(candidate)
         if parsed.scheme.lower() not in {"https", "http"} or not parsed.hostname:
@@ -85,14 +86,6 @@ def build_intelligence_snapshot(rows: Iterable[dict[str, Any]], *, limit: int = 
     safe_limit = max(1, min(int(limit), 500))
     trends = [item for row in rows if (item := normalize_trend(row)) is not None][:safe_limit]
     country_counts = Counter(item["country_code"] or "GLOBAL" for item in trends)
-    region_counts = [
-        {"country_code": country, "trend_count": count}
-        for country, count in sorted(country_counts.items(), key=lambda pair: (-pair[1], pair[0]))
-    ]
+    region_counts = [{"country_code": country, "trend_count": count} for country, count in sorted(country_counts.items(), key=lambda pair: (-pair[1], pair[0]))]
     observed = [item["observed_at"] for item in trends if item["observed_at"]]
-    return {
-        "as_of": max(observed) if observed else None,
-        "total": len(trends),
-        "regions": region_counts,
-        "trends": trends,
-    }
+    return {"as_of": max(observed) if observed else None, "total": len(trends), "regions": region_counts, "trends": trends}

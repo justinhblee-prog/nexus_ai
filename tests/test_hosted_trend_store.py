@@ -1,4 +1,5 @@
 """Tests for honest multi-market coverage aggregation."""
+
 from unittest.mock import Mock
 
 from hosted_trend_store import REGIONS, read_shared_trends
@@ -8,20 +9,19 @@ from supabase_rest import SupabaseRestError
 def test_reports_configured_and_observed_markets_without_fabricating_zero_trends():
     client = Mock()
     client.select.side_effect = [
+        [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1, "matched_channel": "Future Leak"}, {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1, "matched_channel": "Future Leak"}],
         [
-            {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1, "matched_channel": "Future Leak"},
-            {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1, "matched_channel": "Future Leak"},
+            {
+                "status": "success",
+                "completed_at": "2026-12-02T10:00:00+00:00",
+                "source_summary": {
+                    "Google News DE": {"region": "DE", "status": "success", "item_count": 0},
+                    "Google Trends KR": {"region": "KR", "status": "success", "item_count": 1},
+                    "Google Trends US": {"region": "US", "status": "success", "item_count": 1},
+                    "Google Trends DE": {"region": "DE", "status": "success", "item_count": 0},
+                },
+            }
         ],
-        [{
-            "status": "success",
-            "completed_at": "2026-12-02T10:00:00+00:00",
-            "source_summary": {
-                "Google News DE": {"region": "DE", "status": "success", "item_count": 0},
-                "Google Trends KR": {"region": "KR", "status": "success", "item_count": 1},
-                "Google Trends US": {"region": "US", "status": "success", "item_count": 1},
-                "Google Trends DE": {"region": "DE", "status": "success", "item_count": 0},
-            },
-        }],
         [
             {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 120, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00"},
             {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 90, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00"},
@@ -62,49 +62,21 @@ def test_preserves_historical_observations_when_current_scan_has_no_signals():
     client = Mock()
     client.select.side_effect = [
         [],
-        [{
-            "status": "success",
-            "completed_at": "2026-12-02T10:00:00+00:00",
-            "item_count": 0,
-            "source_summary": {"Google Trends KR": {"region": "KR", "status": "success", "item_count": 0}},
-        }],
-        [{
-            "region": "KR",
-            "topic": "AI agents",
-            "source_name": "Google Trends KR",
-            "source_score": 120,
-            "source_score_label": "traffic",
-            "source_rank": 1,
-            "observed_at": "2026-12-01T10:00:00+00:00",
-        }],
+        [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "item_count": 0, "source_summary": {"Google Trends KR": {"region": "KR", "status": "success", "item_count": 0}}}],
+        [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 120, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00"}],
     ]
 
     result = read_shared_trends(client, limit=30)
 
     assert result["items"] == []
-    assert result["global_timeseries"] == [{
-        "date": "2026-12-01",
-        "observation_count": 1,
-        "market_count": 1,
-        "source_count": 1,
-    }]
-    assert result["market_timeseries"] == [{
-        "date": "2026-12-01",
-        "region": "KR",
-        "observation_count": 1,
-        "unique_topic_count": 1,
-        "source_count": 1,
-    }]
+    assert result["global_timeseries"] == [{"date": "2026-12-01", "observation_count": 1, "market_count": 1, "source_count": 1}]
+    assert result["market_timeseries"] == [{"date": "2026-12-01", "region": "KR", "observation_count": 1, "unique_topic_count": 1, "source_count": 1}]
     assert client.select.call_count == 3
 
 
 def test_missing_observation_table_keeps_trend_read_model_available_during_rollout():
     client = Mock()
-    client.select.side_effect = [
-        [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1}],
-        [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}],
-        SupabaseRestError(404, "public_trend_signal_observations relation does not exist"),
-    ]
+    client.select.side_effect = [[{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1}], [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}], SupabaseRestError(404, "public_trend_signal_observations relation does not exist")]
 
     result = read_shared_trends(client)
 

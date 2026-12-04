@@ -3,11 +3,7 @@ import unittest
 import wave
 from unittest.mock import patch
 
-from studio_tts import (
-    DEFAULT_SPEAKERS,
-    StudioTTSError,
-    synthesize_qwen3_tts,
-)
+from studio_tts import DEFAULT_SPEAKERS, StudioTTSError, synthesize_qwen3_tts
 
 
 class FakeQwenModel:
@@ -23,11 +19,7 @@ class StudioTTSTests(unittest.TestCase):
     def test_generates_wav_with_default_korean_english_and_japanese_voices(self):
         for language, speaker in (("ko", "Sohee"), ("en", "Ryan"), ("ja", "Ono_Anna")):
             model = FakeQwenModel()
-            result = synthesize_qwen3_tts(
-                "NEXUS multilingual voice test",
-                language=language,
-                model=model,
-            )
+            result = synthesize_qwen3_tts("NEXUS multilingual voice test", language=language, model=model)
             self.assertEqual(result["speaker"], speaker)
             self.assertEqual(result["content_type"], "audio/wav")
             self.assertEqual(model.calls[0]["language"], {"ko": "Korean", "en": "English", "ja": "Japanese"}[language])
@@ -59,7 +51,6 @@ class StudioTTSTests(unittest.TestCase):
             with self.assertRaisesRegex(StudioTTSError, "qwen_tts_audio_exceeds_60_seconds"):
                 synthesize_qwen3_tts("hello", language="ko", model=model)
 
-
     def test_rejects_non_finite_audio_samples(self):
         for sample in (float("nan"), float("inf"), float("-inf")):
             model = FakeQwenModel()
@@ -68,13 +59,8 @@ class StudioTTSTests(unittest.TestCase):
                 with self.assertRaisesRegex(StudioTTSError, "qwen_tts_invalid_audio_samples"):
                     synthesize_qwen3_tts("hello", language="ko", model=model)
 
-
     def test_rejects_empty_audio_and_invalid_sample_rate(self):
-        cases = (
-            ([], 24000, "qwen_tts_returned_no_audio"),
-            ([[0.0]], 7999, "qwen_tts_invalid_sample_rate"),
-            ([[0.0]], 96001, "qwen_tts_invalid_sample_rate"),
-        )
+        cases = (([], 24000, "qwen_tts_returned_no_audio"), ([[0.0]], 7999, "qwen_tts_invalid_sample_rate"), ([[0.0]], 96001, "qwen_tts_invalid_sample_rate"))
         for samples, rate, expected in cases:
             model = FakeQwenModel()
             model.generate_custom_voice = lambda **kwargs: (samples, rate)

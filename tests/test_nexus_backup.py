@@ -30,15 +30,9 @@ class NexusBackupTests(unittest.TestCase):
         (root / "export").mkdir()
         (root / "export" / "captions.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nNEXUS\n", encoding="utf-8")
         (root / "tokens").mkdir()
-        (root / "tokens" / "yt_token_BrainGlitch.json").write_text(
-            '{"refresh_token":"sensitive-refresh-token-for-backup"}', encoding="utf-8"
-        )
-        (root / "tokens" / "client_secret.json").write_text(
-            '{"client_secret":"sensitive-google-client-secret"}', encoding="utf-8"
-        )
-        (root / ".env").write_text(
-            "NEXUS_API_PASSWORD=local-password-that-must-not-be-backed-up\n", encoding="utf-8"
-        )
+        (root / "tokens" / "yt_token_BrainGlitch.json").write_text('{"refresh_token":"sensitive-refresh-token-for-backup"}', encoding="utf-8")
+        (root / "tokens" / "client_secret.json").write_text('{"client_secret":"sensitive-google-client-secret"}', encoding="utf-8")
+        (root / ".env").write_text("NEXUS_API_PASSWORD=local-password-that-must-not-be-backed-up\n", encoding="utf-8")
 
     def test_encrypted_backup_round_trips_sqlite_media_and_oauth_tokens_without_env(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -65,21 +59,12 @@ class NexusBackupTests(unittest.TestCase):
             restore_result = restore_backup(backup, restored, PASSWORD)
             self.assertEqual(restore_result["file_count"], 5)
             self.assertFalse((restored / ".env").exists())
-            self.assertEqual(
-                (restored / "tokens" / "yt_token_BrainGlitch.json").read_text(encoding="utf-8"),
-                '{"refresh_token":"sensitive-refresh-token-for-backup"}',
-            )
-            self.assertEqual(
-                (restored / "output" / "studio-test.mp4").read_bytes(),
-                b"fake-mp4-content-for-backup-test",
-            )
+            self.assertEqual((restored / "tokens" / "yt_token_BrainGlitch.json").read_text(encoding="utf-8"), '{"refresh_token":"sensitive-refresh-token-for-backup"}')
+            self.assertEqual((restored / "output" / "studio-test.mp4").read_bytes(), b"fake-mp4-content-for-backup-test")
             if os.name != "nt":
                 self.assertEqual(stat.S_IMODE(restored.stat().st_mode), 0o700)
                 self.assertEqual(stat.S_IMODE((restored / "tokens").stat().st_mode), 0o700)
-                self.assertEqual(
-                    stat.S_IMODE((restored / "tokens" / "yt_token_BrainGlitch.json").stat().st_mode),
-                    0o600,
-                )
+                self.assertEqual(stat.S_IMODE((restored / "tokens" / "yt_token_BrainGlitch.json").stat().st_mode), 0o600)
             connection = sqlite3.connect(restored / "data" / "studio_data.db")
             try:
                 row = connection.execute("SELECT value FROM settings WHERE key='yt'").fetchone()

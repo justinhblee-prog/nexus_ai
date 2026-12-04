@@ -13,11 +13,7 @@ from fastapi import HTTPException
 class ApiReviewGuardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.stubs = {
-            "video_maker": types.ModuleType("video_maker"),
-            "yt_uploader": types.ModuleType("yt_uploader"),
-            "trend_radar": types.ModuleType("trend_radar"),
-        }
+        cls.stubs = {"video_maker": types.ModuleType("video_maker"), "yt_uploader": types.ModuleType("yt_uploader"), "trend_radar": types.ModuleType("trend_radar")}
         cls.module_patch = patch.dict(sys.modules, cls.stubs)
         cls.module_patch.start()
         sys.modules.pop("api_server", None)
@@ -88,9 +84,7 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertEqual(caught.exception.status_code, 409)
         db = self.api.get_db()
         try:
-            queued = db.execute(
-                "SELECT title_override, script_override, target_job_id, source FROM topic_queue ORDER BY id"
-            ).fetchall()
+            queued = db.execute("SELECT title_override, script_override, target_job_id, source FROM topic_queue ORDER BY id").fetchall()
             original = db.execute("SELECT title, script FROM pipeline_jobs WHERE id=1").fetchone()
         finally:
             db.close()
@@ -111,10 +105,7 @@ class ApiReviewGuardTests(unittest.TestCase):
 
     def test_edit_requires_four_to_eight_sentences(self):
         with self.assertRaises(HTTPException) as caught:
-            self.api.update_job(
-                1,
-                self.api.UpdateJobReq(title="Updated", script="Only one sentence."),
-            )
+            self.api.update_job(1, self.api.UpdateJobReq(title="Updated", script="Only one sentence."))
         self.assertEqual(caught.exception.status_code, 400)
         self.assertEqual(self._stage(1), "최종컨펌 대기")
 
@@ -136,10 +127,7 @@ class ApiReviewGuardTests(unittest.TestCase):
             except HTTPException as exc:
                 return exc.status_code
 
-        with patch.object(self.api, "validate_video",
-                          return_value={"ok": True, "checks": {}, "errors": []}), \
-             patch.object(self.api.yt_uploader, "upload_to_youtube",
-                          return_value=(True, "비공개 업로드 성공! 영상 ID: abc123 👉 https://www.youtube.com/watch?v=abc123"), create=True) as upload:
+        with patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}), patch.object(self.api.yt_uploader, "upload_to_youtube", return_value=(True, "비공개 업로드 성공! 영상 ID: abc123 👉 https://www.youtube.com/watch?v=abc123"), create=True) as upload:
             with ThreadPoolExecutor(max_workers=8) as pool:
                 results = list(pool.map(approve, range(8)))
         successes = [result for result in results if isinstance(result, dict) and result.get("ok")]
@@ -167,10 +155,7 @@ class ApiReviewGuardTests(unittest.TestCase):
             db.commit()
         finally:
             db.close()
-        with patch.object(self.api, "validate_video",
-                          return_value={"ok": True, "checks": {}, "errors": []}), \
-             patch.object(self.api.yt_uploader, "upload_to_youtube",
-                          return_value=(False, "UPLOAD_CREATED_PRIVACY_UNVERIFIED:video987:public"), create=True):
+        with patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}), patch.object(self.api.yt_uploader, "upload_to_youtube", return_value=(False, "UPLOAD_CREATED_PRIVACY_UNVERIFIED:video987:public"), create=True):
             result = self.api.approve_job(1)
         self.assertFalse(result["ok"])
         self.assertEqual(result["video_id"], "video987")
@@ -195,10 +180,7 @@ class ApiReviewGuardTests(unittest.TestCase):
             db.commit()
         finally:
             db.close()
-        with patch.object(self.api, "validate_video",
-                          return_value={"ok": True, "checks": {}, "errors": []}), \
-             patch.object(self.api.yt_uploader, "upload_to_youtube",
-                          return_value=(True, "upload succeeded"), create=True):
+        with patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}), patch.object(self.api.yt_uploader, "upload_to_youtube", return_value=(True, "upload succeeded"), create=True):
             result = self.api.approve_job(1)
         self.assertFalse(result["ok"])
         self.assertEqual(self._stage(1), "업로드 상태 확인 필요")
@@ -234,8 +216,7 @@ class ApiReviewGuardTests(unittest.TestCase):
             db.commit()
         finally:
             db.close()
-        with patch.object(self.api, "validate_video", return_value={"ok": False, "errors": ["h264_video"]}), \
-             patch.object(self.api.yt_uploader, "upload_to_youtube", create=True) as upload:
+        with patch.object(self.api, "validate_video", return_value={"ok": False, "errors": ["h264_video"]}), patch.object(self.api.yt_uploader, "upload_to_youtube", create=True) as upload:
             with self.assertRaises(HTTPException) as caught:
                 self.api.approve_job(1)
         self.assertEqual(caught.exception.status_code, 409)

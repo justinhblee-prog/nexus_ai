@@ -3,9 +3,9 @@
 This does not publish or upload media. Run on the target Windows/NVIDIA machine:
 python scripts/benchmark-render-throughput.py --execute --count 30
 """
+
 import argparse
 import json
-import os
 import shutil
 import statistics
 import subprocess
@@ -29,8 +29,7 @@ def percentile(values, fraction):
     return round(ordered[index], 3)
 
 
-def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark",
-                  encoder="auto", timeout=180, execute=False):
+def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", encoder="auto", timeout=180, execute=False):
     if not 1 <= count <= 100:
         raise ValueError("count must be between 1 and 100")
     if not 1 <= duration <= 30:
@@ -38,18 +37,12 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark",
     if not 10 <= timeout <= 1800:
         raise ValueError("timeout must be between 10 and 1800 seconds")
     if not execute:
-        return {
-            "mode": "dry-run",
-            "target_outputs": count,
-            "clip_duration_seconds": duration,
-            "encoder_requested": encoder,
-            "execution_required": True,
-            "command": f'python scripts/benchmark-render-throughput.py --execute --count {count}',
-        }
+        return {"mode": "dry-run", "target_outputs": count, "clip_duration_seconds": duration, "encoder_requested": encoder, "execution_required": True, "command": f"python scripts/benchmark-render-throughput.py --execute --count {count}"}
 
     ffmpeg = None
     try:
         import imageio_ffmpeg
+
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     except (ImportError, OSError, RuntimeError):
         ffmpeg = shutil.which("ffmpeg")
@@ -65,11 +58,31 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark",
         if output.exists():
             output.unlink()
         command = [
-            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-            "-f", "lavfi", "-i", f"testsrc2=size=1080x1920:rate=24:duration={duration}",
-            "-f", "lavfi", "-i", f"anullsrc=channel_layout=stereo:sample_rate=44100",
-            "-t", str(duration), "-c:v", selected, "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "128k", "-shortest", str(output),
+            ffmpeg,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"testsrc2=size=1080x1920:rate=24:duration={duration}",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=channel_layout=stereo:sample_rate=44100",
+            "-t",
+            str(duration),
+            "-c:v",
+            selected,
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-shortest",
+            str(output),
         ]
         started = time.perf_counter()
         error = ""
@@ -84,14 +97,7 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark",
         ok = not error and qa.get("ok", False)
         if ok:
             timings.append(elapsed)
-        records.append({
-            "index": index + 1,
-            "ok": ok,
-            "elapsed_seconds": round(elapsed, 3),
-            "size_bytes": output.stat().st_size if output.exists() else 0,
-            "qa_errors": qa.get("errors", []),
-            "metadata": qa.get("metadata", {}),
-        })
+        records.append({"index": index + 1, "ok": ok, "elapsed_seconds": round(elapsed, 3), "size_bytes": output.stat().st_size if output.exists() else 0, "qa_errors": qa.get("errors", []), "metadata": qa.get("metadata", {})})
         if not ok:
             error = error or ",".join(qa.get("errors", []))
             records[-1]["error"] = error
@@ -107,12 +113,7 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark",
         "clip_duration_seconds": duration,
         "total_wall_seconds": round(wall, 3),
         "outputs_per_hour_at_observed_rate": round(successful * 3600 / wall, 2) if wall else None,
-        "latency_seconds": {
-            "mean": round(statistics.mean(timings), 3) if timings else None,
-            "p50": percentile(timings, 0.50),
-            "p95": percentile(timings, 0.95),
-            "max": round(max(timings), 3) if timings else None,
-        },
+        "latency_seconds": {"mean": round(statistics.mean(timings), 3) if timings else None, "p50": percentile(timings, 0.50), "p95": percentile(timings, 0.95), "max": round(max(timings), 3) if timings else None},
         "records": records,
         "note": "Synthetic render benchmark only; excludes Ollama, TTS, asset generation, platform adaptation, and upload.",
     }
@@ -132,8 +133,7 @@ def main():
     parser.add_argument("--output-dir", default="output/engine-benchmark")
     args = parser.parse_args()
     try:
-        result = run_benchmark(args.count, args.duration, args.output_dir,
-                               args.encoder, args.timeout, args.execute)
+        result = run_benchmark(args.count, args.duration, args.output_dir, args.encoder, args.timeout, args.execute)
     except (ValueError, RuntimeError, OSError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
         return 2

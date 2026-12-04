@@ -21,14 +21,7 @@ class EngineBenchmarkTests(unittest.TestCase):
         self.assertEqual(result["clip_duration_seconds"], 5)
 
     def test_rejects_unsafe_count_duration_and_timeout(self):
-        for kwargs in (
-            {"count": 0},
-            {"count": 101},
-            {"duration": 0},
-            {"duration": 31},
-            {"timeout": 9},
-            {"timeout": 1801},
-        ):
+        for kwargs in ({"count": 0}, {"count": 101}, {"duration": 0}, {"duration": 31}, {"timeout": 9}, {"timeout": 1801}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 benchmark.run_benchmark(**kwargs)
 

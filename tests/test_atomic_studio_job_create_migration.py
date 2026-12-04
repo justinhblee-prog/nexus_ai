@@ -14,7 +14,7 @@ class AtomicStudioJobMigrationTests(unittest.TestCase):
 
     def test_api_uses_single_atomic_rpc_when_studio_settings_are_supplied(self):
         api = Path("api_server.py").read_text()
-        start = api.index('def hosted_create_job(')
+        start = api.index("def hosted_create_job(")
         end = api.index('@app.post("/api/hosted/workspaces/{workspace_id}/voice-preview")', start)
         handler = api[start:end]
         self.assertIn('"create_hosted_shorts_job_with_studio_settings"', handler)

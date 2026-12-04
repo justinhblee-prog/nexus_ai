@@ -12,14 +12,18 @@ class TrendRadarSmokeTests(unittest.TestCase):
     def test_on_demand_snapshot_uses_free_sources_and_caches_without_database_writes(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
         calls = []
+
         def fake_parse(geo, label, url):
             calls.append(label)
             score = 120000 if label.startswith("Google Trends") else None
             return ([(geo, label + " topic", label, "https://example.test/" + label.lower().replace(" ", "-"), score)], None)
+
         try:
-            with patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse), \
-                 patch.object(trend_radar, "_fetch_hn", return_value=([("US", "HN top story", "Hacker News", "https://news.ycombinator.com/item?id=1", 42)], None)), \
-                 patch.object(trend_radar, "init_radar_db", side_effect=AssertionError("on-demand snapshot must not write SQLite")):
+            with (
+                patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse),
+                patch.object(trend_radar, "_fetch_hn", return_value=([("US", "HN top story", "Hacker News", "https://news.ycombinator.com/item?id=1", 42)], None)),
+                patch.object(trend_radar, "init_radar_db", side_effect=AssertionError("on-demand snapshot must not write SQLite")),
+            ):
                 result = trend_radar.fetch_public_trend_snapshot("daily")
                 cached = trend_radar.fetch_public_trend_snapshot("daily")
         finally:
@@ -42,15 +46,10 @@ class TrendRadarSmokeTests(unittest.TestCase):
 
     def test_successful_empty_on_demand_feeds_are_not_reported_as_source_failures(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
-        feeds = (
-            ("KR", "Google News KR", "https://example.test/kr"),
-            ("US", "Google News US", "https://example.test/us"),
-        )
+        feeds = (("KR", "Google News KR", "https://example.test/kr"), ("US", "Google News US", "https://example.test/us"))
         parse_calls = []
         try:
-            with patch.object(trend_radar, "RSS_FEEDS", feeds), \
-                 patch.object(trend_radar, "_parse_rss_safe", side_effect=lambda *args: (parse_calls.append(args[1]) or ([], None))), \
-                 patch.object(trend_radar, "_fetch_hn", return_value=([], None)) as hn_fetch:
+            with patch.object(trend_radar, "RSS_FEEDS", feeds), patch.object(trend_radar, "_parse_rss_safe", side_effect=lambda *args: parse_calls.append(args[1]) or ([], None)), patch.object(trend_radar, "_fetch_hn", return_value=([], None)) as hn_fetch:
                 result = trend_radar.fetch_public_trend_snapshot("weekly")
                 cached = trend_radar.fetch_public_trend_snapshot("weekly")
         finally:
@@ -66,16 +65,12 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(result["market_summary"]["KR"]["coverage_status"], "scanned_no_signals")
         self.assertEqual(result["market_summary"]["US"]["coverage_status"], "scanned_no_signals")
         self.assertEqual(result["market_summary"]["KR"]["failed_source_count"], 0)
-        self.assertTrue(all(
-            source["status"] == "success"
-            for source in result["scan"]["source_summary"].values()
-        ))
+        self.assertTrue(all(source["status"] == "success" for source in result["scan"]["source_summary"].values()))
 
     def test_failed_on_demand_snapshot_is_not_cached(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
         try:
-            with patch.object(trend_radar, "_parse_rss_safe", return_value=([], "timeout")), \
-                 patch.object(trend_radar, "_fetch_hn", return_value=([], "timeout")):
+            with patch.object(trend_radar, "_parse_rss_safe", return_value=([], "timeout")), patch.object(trend_radar, "_fetch_hn", return_value=([], "timeout")):
                 result = trend_radar.fetch_public_trend_snapshot("weekly")
             self.assertEqual(result["scan"]["status"], "failed")
             self.assertFalse(result["available"])
@@ -90,12 +85,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
             try:
                 connection = trend_radar.init_radar_db()
                 try:
-                    tables = {
-                        row[0]
-                        for row in connection.execute(
-                            "SELECT name FROM sqlite_master WHERE type='table'"
-                        )
-                    }
+                    tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                     self.assertIn("trend_recommendations", tables)
                     self.assertIn("auto_produced_topics", tables)
                     self.assertIn("source_health", tables)
@@ -112,22 +102,10 @@ class TrendRadarSmokeTests(unittest.TestCase):
             try:
                 connection = trend_radar.init_radar_db()
                 try:
-                    trend_radar.record_source_health(
-                        connection, "KR", "Google News KR", "https://example.test/rss",
-                        success=True, item_count=5, now="2026-11-26T10:00:00",
-                    )
-                    trend_radar.record_source_health(
-                        connection, "KR", "Google News KR", "https://example.test/rss",
-                        success=False, item_count=0, error="timeout", now="2026-11-26T10:05:00",
-                    )
-                    trend_radar.record_source_health(
-                        connection, "KR", "Google News KR", "https://example.test/rss",
-                        success=False, item_count=0, error="timeout", now="2026-11-26T10:10:00",
-                    )
-                    row = connection.execute(
-                        "SELECT last_status, last_success_at, consecutive_failures, last_error FROM source_health WHERE source_name=?",
-                        ("Google News KR",),
-                    ).fetchone()
+                    trend_radar.record_source_health(connection, "KR", "Google News KR", "https://example.test/rss", success=True, item_count=5, now="2026-11-26T10:00:00")
+                    trend_radar.record_source_health(connection, "KR", "Google News KR", "https://example.test/rss", success=False, item_count=0, error="timeout", now="2026-11-26T10:05:00")
+                    trend_radar.record_source_health(connection, "KR", "Google News KR", "https://example.test/rss", success=False, item_count=0, error="timeout", now="2026-11-26T10:10:00")
+                    row = connection.execute("SELECT last_status, last_success_at, consecutive_failures, last_error FROM source_health WHERE source_name=?", ("Google News KR",)).fetchone()
                 finally:
                     connection.close()
             finally:
@@ -144,23 +122,13 @@ class TrendRadarSmokeTests(unittest.TestCase):
             try:
                 connection = trend_radar.init_radar_db()
                 try:
-                    secret_error = (
-                        "provider failed Authorization: Bearer source-health-secret "
-                        "access_token=scan-token-secret"
-                    )
-                    trend_radar.record_source_health(
-                        connection, "KR", "Google News KR", "https://example.test/rss",
-                        success=False, item_count=0, error=secret_error,
-                        now="2026-11-26T10:00:00",
-                    )
+                    secret_error = "provider failed Authorization: Bearer source-health-secret access_token=scan-token-secret"
+                    trend_radar.record_source_health(connection, "KR", "Google News KR", "https://example.test/rss", success=False, item_count=0, error=secret_error, now="2026-11-26T10:00:00")
                     connection.execute(
                         """INSERT INTO radar_scans
                            (period_type, started_at, status, source_summary_json)
                            VALUES (?, ?, ?, ?)""",
-                        (
-                            "daily", "2026-11-26T10:00:00", "partial",
-                            json.dumps({"Google News KR": {"status": "failed", "error": secret_error}}),
-                        ),
+                        ("daily", "2026-11-26T10:00:00", "partial", json.dumps({"Google News KR": {"status": "failed", "error": secret_error}})),
                     )
                     connection.commit()
                 finally:
@@ -178,35 +146,26 @@ class TrendRadarSmokeTests(unittest.TestCase):
 
     def test_channel_matching_is_deterministic(self):
         self.assertEqual(trend_radar.match_ch("an ordinary story"), "Brain Glitch")
-        self.assertEqual(
-            trend_radar.match_ch("AI chip breakthrough"),
-            trend_radar.match_ch("AI chip breakthrough"),
-        )
+        self.assertEqual(trend_radar.match_ch("AI chip breakthrough"), trend_radar.match_ch("AI chip breakthrough"))
 
     def test_scan_persists_per_source_health_even_when_one_feed_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH
             trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
             try:
+
                 def fake_parse(geo, label, url):
                     if label == "Google News JP":
                         return [], "timeout"
                     item = (geo, f"{label} headline", label, f"https://example.test/{geo.lower()}", None)
                     return [item], None
 
-                with patch.object(trend_radar, "_fetch_hn", return_value=(
-                    [("US", "HN headline", "Hacker News", "https://news.ycombinator.com/", 25)], None
-                )), patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse):
+                with patch.object(trend_radar, "_fetch_hn", return_value=([("US", "HN headline", "Hacker News", "https://news.ycombinator.com/", 25)], None)), patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse):
                     items = trend_radar.scan_global_trends("daily")
 
                 connection = trend_radar.init_radar_db()
                 try:
-                    health = {
-                        row[0]: (row[1], row[2], row[3])
-                        for row in connection.execute(
-                            "SELECT source_name, last_status, item_count, consecutive_failures FROM source_health"
-                        )
-                    }
+                    health = {row[0]: (row[1], row[2], row[3]) for row in connection.execute("SELECT source_name, last_status, item_count, consecutive_failures FROM source_health")}
                     scan = trend_radar.get_scan_status("daily")
                 finally:
                     connection.close()
@@ -226,11 +185,14 @@ class TrendRadarSmokeTests(unittest.TestCase):
             previous_path = trend_radar.DB_PATH
             trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
             try:
-                xml = b'''<rss xmlns:ht="https://trends.google.com/trending/rss"><channel><item><title>AI Agents</title><link>https://trends.google.com/trends/explore?q=AI</link><ht:approx_traffic>100K+</ht:approx_traffic></item></channel></rss>'''
+                xml = b"""<rss xmlns:ht="https://trends.google.com/trending/rss"><channel><item><title>AI Agents</title><link>https://trends.google.com/trends/explore?q=AI</link><ht:approx_traffic>100K+</ht:approx_traffic></item></channel></rss>"""
+
                 class Response:
                     content = xml
+
                     def raise_for_status(self):
                         return None
+
                 with patch.object(trend_radar.requests, "get", return_value=Response()):
                     items, error = trend_radar._parse_rss_safe("US", "Google Trends US", "https://trends.google.com/trending/rss?geo=US")
             finally:
@@ -245,14 +207,15 @@ class TrendRadarSmokeTests(unittest.TestCase):
           <item><title>Credentialed story</title><link>https://user:pass@example.test/story</link></item>
           <item><title>Malformed story</title><link>https://example.test:99999/story</link></item>
         </channel></rss>"""
+
         class Response:
             content = xml
+
             def raise_for_status(self):
                 return None
+
         with patch.object(trend_radar.requests, "get", return_value=Response()):
-            items, error = trend_radar._parse_rss_safe(
-                "KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR"
-            )
+            items, error = trend_radar._parse_rss_safe("KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR")
         self.assertIsNone(error)
         self.assertEqual([item[1] for item in items], ["Safe story", "Credentialed story", "Malformed story"])
         self.assertEqual(items[0][3], "https://example.test/safe")
@@ -263,18 +226,18 @@ class TrendRadarSmokeTests(unittest.TestCase):
         class Response:
             def __init__(self, payload):
                 self.payload = payload
+
             def raise_for_status(self):
                 return None
+
             def json(self):
                 return self.payload
+
         def fake_get(url, **kwargs):
             if url == trend_radar.HN_TOP_STORIES_URL:
                 return Response([123])
-            return Response({
-                "title": "Unsafe HN story",
-                "url": "https://user:pass@attacker.test/story",
-                "score": 17,
-            })
+            return Response({"title": "Unsafe HN story", "url": "https://user:pass@attacker.test/story", "score": 17})
+
         with patch.object(trend_radar.requests, "get", side_effect=fake_get):
             items, error = trend_radar._fetch_hn()
         self.assertIsNone(error)
@@ -285,20 +248,22 @@ class TrendRadarSmokeTests(unittest.TestCase):
             previous_path = trend_radar.DB_PATH
             trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
             try:
-                with patch.object(trend_radar, "_fetch_hn", return_value=(
-                    [("US", "HN story", "Hacker News", "https://news.ycombinator.com/item?id=1", 37)], None
-                )), patch.object(trend_radar, "_parse_rss_safe", return_value=(
-                    [("KR", "RSS story", "Google News KR", "https://example.test/rss", None)], None
-                )):
+                with (
+                    patch.object(trend_radar, "_fetch_hn", return_value=([("US", "HN story", "Hacker News", "https://news.ycombinator.com/item?id=1", 37)], None)),
+                    patch.object(trend_radar, "_parse_rss_safe", return_value=([("KR", "RSS story", "Google News KR", "https://example.test/rss", None)], None)),
+                ):
                     trend_radar.scan_global_trends("daily")
                 conn = trend_radar.init_radar_db()
                 conn.row_factory = sqlite3.Row
                 try:
-                    rows = [dict(row) for row in conn.execute(
-                        """SELECT source_name, source_score, source_score_label, viral_score,
+                    rows = [
+                        dict(row)
+                        for row in conn.execute(
+                            """SELECT source_name, source_score, source_score_label, viral_score,
                                   is_global_top10, source_rank
                            FROM trend_recommendations WHERE period_type='daily'"""
-                    )]
+                        )
+                    ]
                 finally:
                     conn.close()
             finally:
@@ -318,8 +283,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
             previous_path = trend_radar.DB_PATH
             trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
             try:
-                with patch.object(trend_radar, "_fetch_hn", return_value=([], None)), \
-                     patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)):
+                with patch.object(trend_radar, "_fetch_hn", return_value=([], None)), patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)):
                     result = trend_radar.scan_global_trends("daily")
                 scan = trend_radar.get_scan_status("daily")
                 health = trend_radar.get_source_health()
@@ -340,25 +304,21 @@ class TrendRadarSmokeTests(unittest.TestCase):
             previous_path = trend_radar.DB_PATH
             trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
             try:
+
                 def first_parse(geo, label, url):
                     if label == "Google News DE":
                         return [(geo, "Old DE topic", label, "https://example.test/old-de", None)], None
                     return [], None
 
-                with patch.object(trend_radar, "_fetch_hn", return_value=(
-                    [("US", "Old HN topic", "Hacker News", "https://news.ycombinator.com/item?id=9", 9)], None
-                )), patch.object(trend_radar, "_parse_rss_safe", side_effect=first_parse):
+                with patch.object(trend_radar, "_fetch_hn", return_value=([("US", "Old HN topic", "Hacker News", "https://news.ycombinator.com/item?id=9", 9)], None)), patch.object(trend_radar, "_parse_rss_safe", side_effect=first_parse):
                     trend_radar.scan_global_trends("daily")
 
-                with patch.object(trend_radar, "_fetch_hn", return_value=([], None)), \
-                     patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)):
+                with patch.object(trend_radar, "_fetch_hn", return_value=([], None)), patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)):
                     result = trend_radar.scan_global_trends("daily")
 
                 conn = trend_radar.init_radar_db()
                 try:
-                    remaining = conn.execute(
-                        "SELECT topic FROM trend_recommendations WHERE period_type='daily'"
-                    ).fetchall()
+                    remaining = conn.execute("SELECT topic FROM trend_recommendations WHERE period_type='daily'").fetchall()
                 finally:
                     conn.close()
                 scan = trend_radar.get_scan_status("daily")
@@ -375,18 +335,13 @@ class TrendRadarSmokeTests(unittest.TestCase):
             previous_path = trend_radar.DB_PATH
             trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
             try:
-                with patch.object(trend_radar, "_fetch_hn", return_value=(
-                    [("US", "Existing HN story", "Hacker News", "https://news.ycombinator.com/item?id=2", 12)], None
-                )), patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)):
+                with patch.object(trend_radar, "_fetch_hn", return_value=([("US", "Existing HN story", "Hacker News", "https://news.ycombinator.com/item?id=2", 12)], None)), patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)):
                     trend_radar.scan_global_trends("daily")
-                with patch.object(trend_radar, "_fetch_hn", return_value=([], "network unavailable")), \
-                     patch.object(trend_radar, "_parse_rss_safe", return_value=([], "feed unavailable")):
+                with patch.object(trend_radar, "_fetch_hn", return_value=([], "network unavailable")), patch.object(trend_radar, "_parse_rss_safe", return_value=([], "feed unavailable")):
                     result = trend_radar.scan_global_trends("daily")
                 conn = trend_radar.init_radar_db()
                 try:
-                    rows = conn.execute(
-                        "SELECT topic FROM trend_recommendations WHERE period_type='daily'"
-                    ).fetchall()
+                    rows = conn.execute("SELECT topic FROM trend_recommendations WHERE period_type='daily'").fetchall()
                 finally:
                     conn.close()
                 scan = trend_radar.get_scan_status("daily")
@@ -402,26 +357,22 @@ class TrendRadarSmokeTests(unittest.TestCase):
             previous_path = trend_radar.DB_PATH
             trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
             try:
-                with patch.object(trend_radar, "_fetch_hn", return_value=(
-                    [("US", "Old HN story", "Hacker News", "https://news.ycombinator.com/item?id=3", 10)], None
-                )), patch.object(trend_radar, "_parse_rss_safe", side_effect=lambda geo, label, url: (
-                    [(geo, f"Old {label}", label, f"https://example.test/{geo}", None)], None
-                )):
+                with (
+                    patch.object(trend_radar, "_fetch_hn", return_value=([("US", "Old HN story", "Hacker News", "https://news.ycombinator.com/item?id=3", 10)], None)),
+                    patch.object(trend_radar, "_parse_rss_safe", side_effect=lambda geo, label, url: ([(geo, f"Old {label}", label, f"https://example.test/{geo}", None)], None)),
+                ):
                     trend_radar.scan_global_trends("daily")
+
                 def second_parse(geo, label, url):
                     if label == "Google News KR":
                         return [(geo, "New KR story", label, "https://example.test/new-kr", None)], None
                     return [], "feed timeout"
-                with patch.object(trend_radar, "_fetch_hn", return_value=([], "HN timeout")), \
-                     patch.object(trend_radar, "_parse_rss_safe", side_effect=second_parse):
+
+                with patch.object(trend_radar, "_fetch_hn", return_value=([], "HN timeout")), patch.object(trend_radar, "_parse_rss_safe", side_effect=second_parse):
                     items = trend_radar.scan_global_trends("daily")
                 conn = trend_radar.init_radar_db()
                 try:
-                    topics = {
-                        row[0] for row in conn.execute(
-                            "SELECT topic FROM trend_recommendations WHERE period_type='daily'"
-                        )
-                    }
+                    topics = {row[0] for row in conn.execute("SELECT topic FROM trend_recommendations WHERE period_type='daily'")}
                 finally:
                     conn.close()
                 scan = trend_radar.get_scan_status("daily")
@@ -463,14 +414,14 @@ class TrendRadarSmokeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             trend_radar.scan_global_trends("monthly")
 
-
-
     def test_on_demand_snapshot_keeps_same_topic_from_distinct_sources(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+
         def fake_parse(geo, label, url):
             if label in {"Google News KR", "Google Trends KR"}:
                 return ([(geo, "Shared AI topic", label, f"https://example.test/{label}", None)], None)
             return ([], "no fixture data")
+
         try:
             with patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse):
                 with patch.object(trend_radar, "_fetch_hn", return_value=([], "no fixture data")):
@@ -483,6 +434,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual({item["source_name"] for item in kr_items}, {"Google News KR", "Google Trends KR"})
         self.assertEqual(result["market_summary"]["KR"]["signal_count"], 2)
         self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

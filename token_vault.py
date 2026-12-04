@@ -3,6 +3,7 @@
 Keys are supplied only through server-side environment configuration. The
 database stores ciphertext and a key version; no token or key is logged.
 """
+
 from __future__ import annotations
 
 import base64
@@ -77,9 +78,7 @@ def _refresh_token_aad(provider: str, key_version: str) -> bytes:
     return f"nexus:{provider}:refresh:{key_version}".encode("utf-8")
 
 
-def encrypt_refresh_token(
-    token: str, env: Mapping[str, str] | None = None, provider: str = "youtube"
-) -> dict[str, str]:
+def encrypt_refresh_token(token: str, env: Mapping[str, str] | None = None, provider: str = "youtube") -> dict[str, str]:
     values = os.environ if env is None else env
     if not isinstance(token, str) or not token.strip():
         raise TokenVaultError("Refresh token must be a non-empty string")
@@ -90,12 +89,7 @@ def encrypt_refresh_token(
     return {"ciphertext_hex": (nonce + ciphertext).hex(), "key_version": version}
 
 
-def decrypt_refresh_token(
-    ciphertext_hex: str,
-    key_version: str,
-    env: Mapping[str, str] | None = None,
-    provider: str = "youtube",
-) -> str:
+def decrypt_refresh_token(ciphertext_hex: str, key_version: str, env: Mapping[str, str] | None = None, provider: str = "youtube") -> str:
     values = os.environ if env is None else env
     _, keys = _keyring(values)
     key = keys.get(key_version)

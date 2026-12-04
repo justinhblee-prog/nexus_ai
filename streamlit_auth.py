@@ -1,4 +1,5 @@
 """Small, testable password gate for the Streamlit entry point."""
+
 import hmac
 import os
 

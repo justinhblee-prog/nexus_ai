@@ -22,24 +22,15 @@ class LocalSetupSecurityTests(unittest.TestCase):
     def test_setup_rejects_placeholder_password_and_replaces_existing_env_line(self):
         script = SETUP_SCRIPT.read_text(encoding="utf-8")
         self.assertIn("function Test-PlaceholderSecret([string]$Value)", script)
-        self.assertIn(
-            "replace[-_ ]with|change[-_ ]me|example|your[-_ ]|placeholder",
-            script,
-        )
-        self.assertIn(
-            'if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or (Test-PlaceholderSecret',
-            script,
-        )
+        self.assertIn("replace[-_ ]with|change[-_ ]me|example|your[-_ ]|placeholder", script)
+        self.assertIn('if (-not $Values.ContainsKey("NEXUS_API_PASSWORD") -or (Test-PlaceholderSecret', script)
         self.assertIn('Set-EnvSetting "NEXUS_API_PASSWORD" $Password', script)
         self.assertIn("Read-Host", script)
         self.assertIn("ZeroFreeBSTR", script)
 
     def test_setup_regenerates_missing_short_or_placeholder_session_secret(self):
         script = SETUP_SCRIPT.read_text(encoding="utf-8")
-        self.assertIn(
-            'or (Test-PlaceholderSecret ([string]$Values["NEXUS_SESSION_SECRET"]))',
-            script,
-        )
+        self.assertIn('or (Test-PlaceholderSecret ([string]$Values["NEXUS_SESSION_SECRET"]))', script)
         self.assertIn("secrets.token_urlsafe(48)", script)
         self.assertIn('Set-EnvSetting "NEXUS_SESSION_SECRET" $Secret', script)
 

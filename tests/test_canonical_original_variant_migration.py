@@ -4,9 +4,7 @@ import unittest
 
 class CanonicalOriginalVariantMigrationTests(unittest.TestCase):
     def test_first_requested_platform_is_marked_original_and_others_require_adaptation(self):
-        sql = Path(
-            "supabase/migrations/20261130070000_nexus_canonical_original_platform_variant.sql"
-        ).read_text(encoding="utf-8")
+        sql = Path("supabase/migrations/20261130070000_nexus_canonical_original_platform_variant.sql").read_text(encoding="utf-8")
         self.assertIn("CREATE OR REPLACE FUNCTION public.create_hosted_shorts_job", sql)
         self.assertIn("WITH ranked_variants AS", sql)
         self.assertIn("row_number() OVER", sql)

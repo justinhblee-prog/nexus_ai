@@ -1,24 +1,16 @@
 """Deterministic editorial diagnostics for Shorts scripts; signals require human review."""
+
 import re
 
 
-_HOOK_PATTERNS = (
-    ("question", re.compile(r"[?？]|왜\s|정말\s|어떻게\s")),
-    ("curiosity", re.compile(r"비밀|놀라운|의외|아무도\s모르|숨겨진|진짜\s이유")),
-    ("contrast", re.compile(r"하지만|반대로|반면|그런데|반전")),
-    ("urgency", re.compile(r"지금\s|오늘\s|주의|반드시")),
-)
+_HOOK_PATTERNS = (("question", re.compile(r"[?？]|왜\s|정말\s|어떻게\s")), ("curiosity", re.compile(r"비밀|놀라운|의외|아무도\s모르|숨겨진|진짜\s이유")), ("contrast", re.compile(r"하지만|반대로|반면|그런데|반전")), ("urgency", re.compile(r"지금\s|오늘\s|주의|반드시")))
 _CTA_PATTERN = re.compile(r"댓글|구독|저장|공유|확인해|살펴보|기억해|실천해|비교해")
 
 
 def analyze_script_editorial(title, sentences):
     """Return explainable hook/CTA/conciseness flags; never claims factual or semantic verification."""
     safe_title = title.strip() if isinstance(title, str) else ""
-    safe_sentences = [
-        re.sub(r"\s+", " ", value).strip()
-        for value in (sentences if isinstance(sentences, list) else [])
-        if isinstance(value, str) and value.strip()
-    ]
+    safe_sentences = [re.sub(r"\s+", " ", value).strip() for value in (sentences if isinstance(sentences, list) else []) if isinstance(value, str) and value.strip()]
     first = safe_sentences[0] if safe_sentences else ""
     last = safe_sentences[-1] if safe_sentences else ""
     hook_types = [name for name, pattern in _HOOK_PATTERNS if pattern.search(first)]
@@ -64,7 +56,6 @@ def analyze_script_editorial(title, sentences):
     }
 
 
-
 def compare_script_similarity(records, threshold=0.72):
     """Find high lexical overlap across non-parent scripts; advisory only.
 
@@ -83,23 +74,20 @@ def compare_script_similarity(records, threshold=0.72):
         compact = re.sub(r"[^\w가-힣]", "", re.sub(r"\s+", "", script.casefold()))
         if len(compact) < 3:
             continue
-        grams = {compact[index:index + 3] for index in range(len(compact) - 2)}
+        grams = {compact[index : index + 3] for index in range(len(compact) - 2)}
         candidates.append({"id": item_id, "parent_id": record.get("parent_id"), "grams": grams})
 
     comparisons = []
     compared_pairs = 0
     for index, left in enumerate(candidates):
-        for right in candidates[index + 1:]:
+        for right in candidates[index + 1 :]:
             if left["id"] == right["parent_id"] or right["id"] == left["parent_id"]:
                 continue
             compared_pairs += 1
             union = left["grams"] | right["grams"]
             score = len(left["grams"] & right["grams"]) / len(union) if union else 0.0
             if score >= threshold:
-                comparisons.append({
-                    "left_id": left["id"], "right_id": right["id"],
-                    "character_trigram_jaccard": round(score, 4), "review_required": True,
-                })
+                comparisons.append({"left_id": left["id"], "right_id": right["id"], "character_trigram_jaccard": round(score, 4), "review_required": True})
     comparisons.sort(key=lambda item: (-item["character_trigram_jaccard"], item["left_id"], item["right_id"]))
     return {
         "method": "normalized_character_trigram_jaccard",

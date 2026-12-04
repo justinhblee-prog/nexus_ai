@@ -32,13 +32,8 @@ class UploadUncertainOutcomeQuarantineTests(unittest.TestCase):
 
     def test_upload_worker_quarantines_expired_uncertain_leases_before_claim(self):
         self.assertIn('"quarantine_expired_shorts_uploads"', self.admin)
-        method = self.admin.split("def claim_next_approved_shorts_job", 1)[1].split(
-            "def heartbeat_shorts_upload_job", 1
-        )[0]
-        self.assertLess(
-            method.index('self.rpc("quarantine_expired_shorts_uploads"'),
-            method.index('self.rpc("claim_next_approved_shorts_job"'),
-        )
+        method = self.admin.split("def claim_next_approved_shorts_job", 1)[1].split("def heartbeat_shorts_upload_job", 1)[0]
+        self.assertLess(method.index('self.rpc("quarantine_expired_shorts_uploads"'), method.index('self.rpc("claim_next_approved_shorts_job"'))
 
 
 if __name__ == "__main__":

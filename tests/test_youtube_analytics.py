@@ -32,9 +32,7 @@ class FakeAnalytics:
 
 class FakeChannelList:
     def list(self, **kwargs):
-        return FakeRequest({
-            "items": [{"statistics": {"subscriberCount": "1500", "hiddenSubscriberCount": False}}]
-        })
+        return FakeRequest({"items": [{"statistics": {"subscriberCount": "1500", "hiddenSubscriberCount": False}}]})
 
 
 class FakeYouTube:
@@ -58,8 +56,7 @@ class YouTubeAnalyticsTests(unittest.TestCase):
         youtube_analytics.clear_platform_metrics_cache()
 
     def test_missing_token_returns_null_metrics_without_estimating(self):
-        with patch.object(youtube_analytics, "get_channel_token_path", return_value="missing-token.json"), \
-             patch.object(youtube_analytics.os.path, "isfile", return_value=False):
+        with patch.object(youtube_analytics, "get_channel_token_path", return_value="missing-token.json"), patch.object(youtube_analytics.os.path, "isfile", return_value=False):
             result = youtube_analytics.get_platform_metrics(["Future Leak"], force_refresh=True)
 
         self.assertEqual(result["status"], "not_connected")
@@ -70,10 +67,12 @@ class YouTubeAnalyticsTests(unittest.TestCase):
 
     def test_old_upload_only_token_requests_read_only_analytics_consent(self):
         credentials = FakeCredentials(scopes=False)
-        with patch.object(youtube_analytics, "get_channel_token_path", return_value="old-token.json"), \
-             patch.object(youtube_analytics.os.path, "isfile", return_value=True), \
-             patch.object(youtube_analytics, "_load_credentials", return_value=credentials), \
-             patch.object(youtube_analytics, "_build_clients") as build_clients:
+        with (
+            patch.object(youtube_analytics, "get_channel_token_path", return_value="old-token.json"),
+            patch.object(youtube_analytics.os.path, "isfile", return_value=True),
+            patch.object(youtube_analytics, "_load_credentials", return_value=credentials),
+            patch.object(youtube_analytics, "_build_clients") as build_clients,
+        ):
             result = youtube_analytics.get_platform_metrics(["Money Glitch"], force_refresh=True)
 
         self.assertEqual(result["status"], "scope_required")
@@ -81,20 +80,16 @@ class YouTubeAnalyticsTests(unittest.TestCase):
         build_clients.assert_not_called()
 
     def test_connected_channel_aggregates_actual_provider_metrics(self):
-        headers = [
-            "views", "estimatedMinutesWatched", "averageViewDuration",
-            "likes", "comments", "shares", "subscribersGained", "subscribersLost",
-        ]
-        report = {
-            "columnHeaders": [{"name": name} for name in headers],
-            "rows": [[1000, 500, 30, 100, 20, 10, 15, 3]],
-        }
+        headers = ["views", "estimatedMinutesWatched", "averageViewDuration", "likes", "comments", "shares", "subscribersGained", "subscribersLost"]
+        report = {"columnHeaders": [{"name": name} for name in headers], "rows": [[1000, 500, 30, 100, 20, 10, 15, 3]]}
         analytics = FakeAnalytics(report)
         youtube = FakeYouTube()
-        with patch.object(youtube_analytics, "get_channel_token_path", return_value="channel-token.json"), \
-             patch.object(youtube_analytics.os.path, "isfile", return_value=True), \
-             patch.object(youtube_analytics, "_load_credentials", return_value=FakeCredentials()), \
-             patch.object(youtube_analytics, "_build_clients", return_value=(analytics, youtube)):
+        with (
+            patch.object(youtube_analytics, "get_channel_token_path", return_value="channel-token.json"),
+            patch.object(youtube_analytics.os.path, "isfile", return_value=True),
+            patch.object(youtube_analytics, "_load_credentials", return_value=FakeCredentials()),
+            patch.object(youtube_analytics, "_build_clients", return_value=(analytics, youtube)),
+        ):
             result = youtube_analytics.get_platform_metrics(["Brain Glitch"], force_refresh=True)
 
         self.assertEqual(result["status"], "connected")
@@ -114,10 +109,12 @@ class YouTubeAnalyticsTests(unittest.TestCase):
         headers = [{"name": "views"}]
         analytics = FakeAnalytics({"columnHeaders": headers, "rows": [[42]]})
         youtube = FakeYouTube()
-        with patch.object(youtube_analytics, "get_channel_token_path", return_value="channel-token.json"), \
-             patch.object(youtube_analytics.os.path, "isfile", return_value=True), \
-             patch.object(youtube_analytics, "_load_credentials", return_value=FakeCredentials()), \
-             patch.object(youtube_analytics, "_build_clients", return_value=(analytics, youtube)) as build_clients:
+        with (
+            patch.object(youtube_analytics, "get_channel_token_path", return_value="channel-token.json"),
+            patch.object(youtube_analytics.os.path, "isfile", return_value=True),
+            patch.object(youtube_analytics, "_load_credentials", return_value=FakeCredentials()),
+            patch.object(youtube_analytics, "_build_clients", return_value=(analytics, youtube)) as build_clients,
+        ):
             first = youtube_analytics.get_platform_metrics(["Brain Glitch"], force_refresh=True)
             second = youtube_analytics.get_platform_metrics(["Brain Glitch"])
 

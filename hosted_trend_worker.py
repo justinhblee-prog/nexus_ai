@@ -1,4 +1,5 @@
 """Opt-in collector that publishes source-attributed public trends to Supabase."""
+
 from __future__ import annotations
 
 import logging
@@ -17,7 +18,7 @@ OBSERVATION_REGIONS = frozenset(region for region, *_ in trend_radar.MARKET_REGI
 
 def _chunks(items, size=BATCH_SIZE):
     for start in range(0, len(items), size):
-        yield items[start:start + size]
+        yield items[start : start + size]
 
 
 def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
@@ -27,14 +28,17 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
-        rows = [dict(row) for row in conn.execute(
-            """SELECT region, rank_no, topic, source_name, source_url,
+        rows = [
+            dict(row)
+            for row in conn.execute(
+                """SELECT region, rank_no, topic, source_name, source_url,
                       source_score, source_score_label, growth_pct, viral_score,
                       ai_reason, created_at
                FROM trend_recommendations WHERE period_type=?
                ORDER BY rank_no, region, source_name, created_at DESC LIMIT 500""",
-            (period_type,),
-        ).fetchall()]
+                (period_type,),
+            ).fetchall()
+        ]
         scan_row = conn.execute(
             """SELECT status, started_at, completed_at, item_count,
                       successful_sources, failed_sources, source_summary_json
@@ -47,15 +51,12 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
 
     try:
         import json
+
         source_summary = json.loads(scan_row["source_summary_json"] or "{}") if scan_row else {}
     except (TypeError, ValueError):
         source_summary = {}
-    successful_sources = {
-        name for name, details in source_summary.items()
-        if scan_row and scan_row["status"] in ("success", "partial")
-        and isinstance(details, dict) and details.get("status") == "success"
-    }
-    observed_at = (scan_row["completed_at"] if scan_row else None)
+    successful_sources = {name for name, details in source_summary.items() if scan_row and scan_row["status"] in ("success", "partial") and isinstance(details, dict) and details.get("status") == "success"}
+    observed_at = scan_row["completed_at"] if scan_row else None
 
     payload = []
     for row in rows:
@@ -64,20 +65,22 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
         if not topic or not source_name:
             continue
         source_url = normalize_source_url(str(row.get("source_url") or "")) or None
-        payload.append({
-            "period_type": period_type,
-            "region": str(row.get("region") or "UN"),
-            "rank_no": max(1, int(row.get("rank_no") or 1)),
-            "topic": topic[:500],
-            "source_name": source_name[:120],
-            "source_url": source_url,
-            "source_score": row.get("source_score"),
-            "source_score_label": row.get("source_score_label"),
-            "growth_pct": row.get("growth_pct"),
-            "viral_score": row.get("viral_score"),
-            "ai_reason": row.get("ai_reason"),
-            "created_at": row.get("created_at"),
-        })
+        payload.append(
+            {
+                "period_type": period_type,
+                "region": str(row.get("region") or "UN"),
+                "rank_no": max(1, int(row.get("rank_no") or 1)),
+                "topic": topic[:500],
+                "source_name": source_name[:120],
+                "source_url": source_url,
+                "source_score": row.get("source_score"),
+                "source_score_label": row.get("source_score_label"),
+                "growth_pct": row.get("growth_pct"),
+                "viral_score": row.get("viral_score"),
+                "ai_reason": row.get("ai_reason"),
+                "created_at": row.get("created_at"),
+            }
+        )
     for batch in _chunks(payload):
         admin.upsert_public_trend_signals(batch)
 
@@ -94,9 +97,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "observed_at": observed_at or item.get("created_at"),
         }
         for item in payload
-        if item["source_name"] in successful_sources
-        and item["region"] in OBSERVATION_REGIONS
-        and (observed_at or item.get("created_at"))
+        if item["source_name"] in successful_sources and item["region"] in OBSERVATION_REGIONS and (observed_at or item.get("created_at"))
     ]
     for batch in _chunks(observation_payload):
         try:
@@ -105,27 +106,25 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             # Current signals remain useful during a staged history-table rollout.
             if exc.status_code != 404:
                 raise
-            logger.warning(
-                "Trend observation table is unavailable; keeping current signals without fabricated history."
-            )
+            logger.warning("Trend observation table is unavailable; keeping current signals without fabricated history.")
             break
 
     if scan_row:
         if scan_row["status"] in ("success", "partial") and scan_row["started_at"]:
             for source_name in sorted(successful_sources):
-                admin.delete_stale_public_trend_signals(
-                    period_type, source_name, scan_row["started_at"]
-                )
-        admin.upsert_public_trend_scan({
-            "period_type": period_type,
-            "status": scan_row["status"],
-            "started_at": scan_row["started_at"],
-            "completed_at": scan_row["completed_at"],
-            "item_count": int(scan_row["item_count"] or 0),
-            "successful_sources": int(scan_row["successful_sources"] or 0),
-            "failed_sources": int(scan_row["failed_sources"] or 0),
-            "source_summary": source_summary,
-        })
+                admin.delete_stale_public_trend_signals(period_type, source_name, scan_row["started_at"])
+        admin.upsert_public_trend_scan(
+            {
+                "period_type": period_type,
+                "status": scan_row["status"],
+                "started_at": scan_row["started_at"],
+                "completed_at": scan_row["completed_at"],
+                "item_count": int(scan_row["item_count"] or 0),
+                "successful_sources": int(scan_row["successful_sources"] or 0),
+                "failed_sources": int(scan_row["failed_sources"] or 0),
+                "source_summary": source_summary,
+            }
+        )
     return len(payload)
 
 

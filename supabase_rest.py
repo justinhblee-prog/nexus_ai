@@ -3,6 +3,7 @@
 No service-role or secret key is loaded by this module. Database RLS remains the
 source of truth for workspace access and role permissions.
 """
+
 from __future__ import annotations
 
 import os
@@ -42,16 +43,17 @@ _ALLOWED_TABLES = {
     "public_trend_signals",
     "public_trend_scans",
     "public_trend_signal_observations",
+    "shorts_job_studio_settings",
+    "workspace_approval_delegations",
+    "workspace_approval_events",
+    "workspace_approval_policies",
+    "workspace_production_approvals",
+    "workspace_trend_approvals",
 }
 
 
 class SupabaseRestClient:
-    def __init__(
-        self,
-        access_token: str,
-        env: Mapping[str, str] | None = None,
-        http_request=None,
-    ):
+    def __init__(self, access_token: str, env: Mapping[str, str] | None = None, http_request=None):
         if not access_token or not access_token.strip():
             raise ValueError("A verified user access token is required")
         values = os.environ if env is None else env
@@ -65,23 +67,12 @@ class SupabaseRestClient:
         if table not in _ALLOWED_TABLES:
             raise ValueError("Unsupported Supabase table")
         url = f"{self.base_url}/rest/v1/{quote(table, safe='')}"
-        headers = {
-            "apikey": self.publishable_key,
-            "Authorization": f"Bearer {self.access_token}",
-            "Accept": "application/json",
-        }
+        headers = {"apikey": self.publishable_key, "Authorization": f"Bearer {self.access_token}", "Accept": "application/json"}
         if payload is not None:
             headers["Content-Type"] = "application/json"
             headers["Prefer"] = "return=representation"
         try:
-            response = self.http_request(
-                method,
-                url,
-                params=params,
-                json=payload,
-                headers=headers,
-                timeout=8,
-            )
+            response = self.http_request(method, url, params=params, json=payload, headers=headers, timeout=8)
         except requests.RequestException as exc:
             raise SupabaseRestError(502, "Supabase data service is temporarily unavailable") from exc
 
@@ -112,22 +103,9 @@ class SupabaseRestClient:
         if table not in _ALLOWED_TABLES:
             raise ValueError("Unsupported Supabase table")
         url = f"{self.base_url}/rest/v1/{quote(table, safe='')}"
-        headers = {
-            "apikey": self.publishable_key,
-            "Authorization": f"Bearer {self.access_token}",
-            "Accept": "application/json",
-            "Prefer": "count=exact",
-            "Range-Unit": "items",
-            "Range": "0-0",
-        }
+        headers = {"apikey": self.publishable_key, "Authorization": f"Bearer {self.access_token}", "Accept": "application/json", "Prefer": "count=exact", "Range-Unit": "items", "Range": "0-0"}
         try:
-            response = self.http_request(
-                "HEAD",
-                url,
-                params=params,
-                headers=headers,
-                timeout=8,
-            )
+            response = self.http_request("HEAD", url, params=params, headers=headers, timeout=8)
         except requests.RequestException as exc:
             raise SupabaseRestError(502, "Supabase data service is temporarily unavailable") from exc
         if not 200 <= response.status_code < 300:
@@ -155,25 +133,13 @@ class SupabaseRestClient:
     def update(self, table: str, params: dict, payload: dict):
         return self._request("PATCH", table, params=params, payload=payload)
 
-
     def rpc(self, name: str, payload: dict):
         if name not in _ALLOWED_RPCS:
             raise ValueError("Unsupported Supabase RPC")
         url = f"{self.base_url}/rest/v1/rpc/{quote(name, safe='')}"
-        headers = {
-            "apikey": self.publishable_key,
-            "Authorization": f"Bearer {self.access_token}",
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-        }
+        headers = {"apikey": self.publishable_key, "Authorization": f"Bearer {self.access_token}", "Accept": "application/json", "Content-Type": "application/json"}
         try:
-            response = self.http_request(
-                "POST",
-                url,
-                json=payload,
-                headers=headers,
-                timeout=8,
-            )
+            response = self.http_request("POST", url, json=payload, headers=headers, timeout=8)
         except requests.RequestException as exc:
             raise SupabaseRestError(502, "Supabase data service is temporarily unavailable") from exc
         if response.status_code == 204:

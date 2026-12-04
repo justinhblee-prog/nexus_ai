@@ -5,9 +5,4 @@ def trend_fallback_region_limits(regions, total_limit=100, per_market_limit=25):
         return {}
     base = min(per_market_limit, total_limit // len(ordered))
     extra = 0 if base >= per_market_limit else total_limit - base * len(ordered)
-    return {
-        region: base + (1 if index < extra else 0)
-        for index, region in enumerate(ordered)
-    }
-
-
+    return {region: base + (1 if index < extra else 0) for index, region in enumerate(ordered)}
