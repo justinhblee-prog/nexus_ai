@@ -21,7 +21,7 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
         result = deliver_approved_variant_to_tiktok_inbox(
             self.admin,
             variant_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
-            idempotency_key="nexus-delivery-key-0001",
+            idempotency_key="fixture-idem-0001",
             access_token="access-token",
             granted_scopes=["video.upload"],
             video_url="https://media.example.test/nexus/clip.mp4",
@@ -35,7 +35,7 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
         self.assertEqual(result["publish_id"], "v_inbox_file~v2.abc")
         self.assertTrue(result["requires_creator_action"])
         self.assertFalse(result["publicly_published"])
-        self.admin.reserve_tiktok_inbox_init.assert_called_once_with("8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22", "nexus-delivery-key-0001", "11111111-1111-4111-8111-111111111111", "tiktok-inbox-v1", "a" * 64)
+        self.admin.reserve_tiktok_inbox_init.assert_called_once_with("8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22", "fixture-idem-0001", "11111111-1111-4111-8111-111111111111", "tiktok-inbox-v1", "a" * 64)
         self.admin.record_tiktok_inbox_init_result.assert_called_once_with("8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22", "v_inbox_file~v2.abc")
         self.admin.mark_tiktok_inbox_init_unknown.assert_not_called()
 
@@ -45,7 +45,7 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
         result = deliver_approved_variant_to_tiktok_inbox(
             self.admin,
             variant_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
-            idempotency_key="nexus-delivery-key-0001",
+            idempotency_key="fixture-idem-0001",
             access_token="access-token",
             granted_scopes=["video.upload"],
             video_url="https://media.example.test/nexus/clip.mp4",
@@ -65,7 +65,7 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
         result = deliver_approved_variant_to_tiktok_inbox(
             self.admin,
             variant_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
-            idempotency_key="nexus-delivery-key-0001",
+            idempotency_key="fixture-idem-0001",
             access_token="access-token",
             granted_scopes=["video.upload"],
             video_url="https://media.example.test/nexus/clip.mp4",
@@ -85,7 +85,7 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
             deliver_approved_variant_to_tiktok_inbox(
                 self.admin,
                 variant_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
-                idempotency_key="nexus-delivery-key-0001",
+                idempotency_key="fixture-idem-0001",
                 access_token="access-token",
                 granted_scopes=["video.upload"],
                 video_url="https://media.example.test/nexus/clip.mp4",
@@ -107,7 +107,7 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
             deliver_approved_variant_to_tiktok_inbox(
                 self.admin,
                 variant_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
-                idempotency_key="nexus-delivery-key-0001",
+                idempotency_key="fixture-idem-0001",
                 access_token="access-token",
                 granted_scopes=["video.upload"],
                 video_url="https://media.example.test/nexus/clip.mp4",
