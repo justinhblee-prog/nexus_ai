@@ -29,7 +29,11 @@ SAMPLES = {
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--diagnose-only", action="store_true",\n                        help="inspect Python/PyTorch/CUDA/Qwen readiness without downloading weights or running inference")\n    parser.add_argument("--allow-model-download", action="store_true")
+    parser.add_argument(
+        "--diagnose-only", action="store_true",
+        help="inspect Python/PyTorch/CUDA/Qwen readiness without downloading weights or running inference",
+    )
+    parser.add_argument("--allow-model-download", action="store_true")
     parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
     parser.add_argument("--model", default=None)
     parser.add_argument("--output-dir", type=Path, default=Path("output/local-tts-smoke"))
