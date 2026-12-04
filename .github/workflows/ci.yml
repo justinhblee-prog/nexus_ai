@@ -10,6 +10,7 @@ on:
     branches:
       - feat/nexus-studio-crossfade-transitions-20261204
       - feat/nexus-studio-keyframe-motion-20261204
+      - feat/nexus-studio-local-script-translation-20261204
   workflow_dispatch:
 
 permissions:
