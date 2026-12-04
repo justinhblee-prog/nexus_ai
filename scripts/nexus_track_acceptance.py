@@ -33,6 +33,8 @@ TRACK_TEST_PATTERNS = {
     "analytics": ("test_youtube_analytics.py", "test_*analytics*.py", "test_youtube_oauth.py"),
     "oauth": ("test_signup_page.py", "test_youtube_oauth.py"),
     "publishing": (
+        "test_*youtube*.py",
+        "test_*publish*.py",
         "test_platform_delivery_state.py",
         "test_tiktok_inbox_consent.py",
         "test_tiktok_inbox_delivery.py",
