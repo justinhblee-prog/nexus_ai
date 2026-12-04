@@ -39,8 +39,13 @@ The coding agent uses only the local Ollama service at `127.0.0.1:11434` and def
 
 ## GitHub Actions
 
-The `NEXUS bounded autopilot` workflow is manually dispatched, restricted to this feature branch, read-only, and bounded by job count/time. It validates the queue and runs only safe validation jobs; it does not host the local coding model, access secrets, push commits, deploy, or merge.
+The `NEXUS bounded autopilot` workflow triggers on pull requests targeting the configured autopilot and Studio-waveform stack bases, and on pushes to the configured autopilot, L0-L3 orchestration, and L0-L3 integration branches. A manual `workflow_dispatch` entry is also declared, while the job-level ref guard limits execution to the explicitly listed feature/integration refs (pull-request events are admitted by the PR condition). The workflow is read-only and bounded by job count/time: it validates the DAG and runs safe acceptance commands only. GitHub Actions does not host the local Ollama coding model, enable agent editing, access secrets, push commits, deploy, or merge. The local `-EnableAgent` path remains opt-in and runs only against the user's already-installed local Ollama service.
 
 ## Boundaries
 
 No paid APIs or infrastructure, model downloads, GPU inference, live Supabase writes/migrations, worker activation, account changes, YouTube/TikTok uploads, public publishing, Vercel Production changes, PR merge, or main-branch writes are performed by the runner.
+
+
+## Current acceptance snapshot — 2026-12-04
+
+The six L1 tracks, L2 process integration, L3 activity/task validation, integration regression, and L0 code-acceptance gate all passed on `59e06c6f96e2aed0420502433d0cb2f594fa1c72` in [autopilot run 47335500303](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47335500303). Owner-gated Preview, local GPU sampling, live Supabase rollout, and provider E2E tasks remain blocked pending explicit approval. The Preview task is also constrained by the current Vercel Free deployment rate limit. See `docs/DEVELOPMENT_WORK_LEDGER.md` for the exact track counts and CI evidence.
