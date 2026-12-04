@@ -116,3 +116,17 @@ The groups above are a review classification, not an execution order. The comple
 - Keep the trend worker disabled until credentials, source health, schedule, rate limits, and alerting are explicitly configured. Verify a successful scan and nonzero KR/US/JP/GB inventory before declaring live trend intelligence operational.
 
 **Current disposition:** production migration, worker activation, external feed polling, and deployment remain unapproved and were not performed. This document records observed drift and required gates; it is not authorization to execute them.
+
+
+## Superseding live-project verification — 2026-12-05
+
+This section supersedes the historical drift snapshot above. The earlier 2026-12-02 counts are retained as historical evidence and must not be used as the current state.
+
+- Exact inspected integration commit: `c834b1f46ebd39b16da91afd9d9976d58a82a3b0`.
+- Repository migration files at that commit: **55**.
+- Live Supabase migration ledger: **55 applied entries**, from `20261106082748_acs_initial_app_schema` through `20261204142256_nexus_approval_rls_initplan_fix`.
+- Read-only live row counts: `public.public_trend_signals` = **0**, `public.public_trend_scans` = **0**, `public.public_trend_signal_observations` = **0**.
+- The schema is present, but no current public trend inventory or scan history is available in those shared tables. A READY Preview and passing isolated migration tests do not imply that the trend collector has populated live data.
+- The collector workflow remains opt-in and requires an explicit manual dispatch with `confirm_live_write=true` plus configured server credentials. No collector write, worker activation, or provider-side upload was performed during this verification.
+
+The current deployment and workflow evidence is recorded in PR #81. Re-run the read-only ledger and row-count queries before any future live rollout; do not infer that a prior count remains current.

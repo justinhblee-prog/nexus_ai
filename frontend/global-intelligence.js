@@ -261,6 +261,23 @@
       if (typeof onSelect === "function") onSelect(trend);
     };
     let activeRegion = "";
+    const renderCountryPanel = (code, data, detail) => {
+      if (!detail || !code) return;
+      const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === code);
+      const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
+      const rows = (Array.isArray(data.trends) ? data.trends : []).filter((item) => String(item.country_code || "").toUpperCase() === code);
+      const name = countryName(code, market?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code);
+      const status = market ? coverageLabel(market.coverage_status || "not_observed") : (configuredMarkets.has(code) ? localized("수집 대기", "Awaiting observations", "収集待ち") : localized("현재 구성된 수집 대상 시장에 포함되지 않았습니다.", "This market is not among the currently configured collection markets.", "現在設定されている収集対象市場には含まれていません。"));
+      const summary = market ? number(market.signal_count || rows.length) + " " + localized("개 신호", "signals", "signals") + " · " + localized("출처 ", "Sources ", "Sources ") + number(market.successful_source_count || 0) + "/" + number(market.configured_source_count || 0) + " · " + status : status + " · " + localized("실제 수집 신호를 추정하지 않습니다.", "No signals are inferred without collected evidence.", "収集データのないシグナルは推定しません。");
+      const list = rows.length ? rows.slice(0, 12).map((item, index) => {
+        const topic = esc(item.topic || localized("제목 없는 트렌드", "Untitled trend", "タイトルなし"));
+        const source = esc(item.source || "Unknown source");
+        const url = typeof item.source_url === "string" && /^https?:\/\//i.test(item.source_url) ? item.source_url : "";
+        return '<article class="ngi-country-trend"><div><b>' + topic + '</b><small>' + esc(item.category || "—") + ' · ' + source + (item.source_score_label ? ' · ' + esc(item.source_score_label) : '') + '</small></div><button type="button" class="ngi-country-start" data-country-trend="' + index + '">이 트렌드로 작업</button>' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">출처 ↗</a>' : '') + '</article>';
+      }).join("") : '<div class="ngi-country-empty">' + (market?.coverage_status === "scanned_no_signals" ? localized("수집을 완료했지만 현재 저장된 트렌드 신호가 없습니다.", "Collection completed, but no trend signals were stored.", "収集は完了しましたが、保存されたトレンドシグナルはありません。") : localized("이 국가에서 표시할 실제 트렌드 신호가 아직 없습니다.", "No collected trend signals are available for this country yet.", "この国で表示できる実際のトレンドシグナルはまだありません。")) + '</div>';
+      detail.innerHTML = '<div class="ngi-country-panel"><div class="ngi-country-panel-head"><div><span class="ngi-kicker">COUNTRY INTELLIGENCE</span><h4>' + esc(name) + '</h4><p>' + esc(summary) + '</p></div><span class="ngi-country-panel-count">' + number(rows.length) + ' ' + localized("표시", "shown", "件表示") + '</span></div><div class="ngi-country-trends">' + list + '</div></div>';
+      detail.querySelectorAll("[data-country-trend]").forEach((button) => button.addEventListener("click", () => selectTrend(rows[Number(button.dataset.countryTrend)])));
+    };
     const load = async (region = "") => {
       activeRegion = region;
       root.innerHTML = '<div class="ngi-loading" role="status">' + localized("글로벌 트렌드 데이터를 불러오는 중…", "Loading global trend data…", "グローバルトレンドデータを読み込み中…") + '</div>';
@@ -282,28 +299,18 @@
         root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
         const detail = root.querySelector("[data-map-detail]");
         const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
-        const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === region);
-        const selectedName = countryName(region, market?.name || region);
-        if (region && market && detail) {
-          detail.textContent = selectedName + " · " + number(market.signal_count || 0) + " " + localized("개 신호", "signals", "件のシグナル") + " · " + localized("소스 ", "Sources ", "ソース ") + number(market.successful_source_count || 0) + "/" + number(market.configured_source_count || 0) + " " + localized("성공", "successful", "成功") + " · " + coverageLabel(market.coverage_status || "not_observed");
-        } else if (region && detail && configuredMarkets.has(region)) {
-          detail.textContent = selectedName + " · " + localized("설정된 수집 대상 시장입니다. 아직 관측 데이터가 반환되지 않았습니다.", "This market is configured, but no observations have been returned yet.", "この市場は収集対象に設定されていますが、まだ観測データはありません。");
-        } else if (region && detail) {
-          detail.textContent = selectedName + " · " + localized("현재 구성된 수집 대상 시장에 포함되지 않았습니다. 지도에서 국가 위치는 확인할 수 있지만 수집 신호는 표시되지 않습니다.", "This market is not configured for collection. Its location is shown, but no signal data is inferred.", "現在の収集対象市場には含まれていません。国の位置のみ表示し、シグナルは推定しません。");
-        }
+        if (region) renderCountryPanel(region, data, detail);
         root.querySelectorAll("[data-map-country]").forEach((point) => {
           const selectCountry = () => {
             const code = String(point.dataset.mapCountry || "").toUpperCase();
             if (!configuredMarkets.has(code)) {
-              const country = NEXUS_WORLD_COUNTRIES.find((item) => item.code === code);
               root.querySelectorAll(".ngi-country-shape").forEach((shape) => {
                 const selected = shape.dataset.mapCountry === code;
                 shape.classList.toggle("is-selected", selected);
                 shape.setAttribute("aria-pressed", String(selected));
               });
               root.querySelectorAll(".ngi-map-point").forEach((marker) => marker.classList.toggle("is-selected", marker.dataset.mapCountry === code));
-              const mapDetail = root.querySelector("[data-map-detail]");
-              if (mapDetail) mapDetail.textContent = countryName(code, country?.name || code) + " · " + localized("현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.", "This market is not configured. Only its country boundary is shown; no signals are inferred.", "現在の収集対象市場ではありません。国境のみを表示し、シグナルは推定しません。");
+              renderCountryPanel(code, data, root.querySelector("[data-map-detail]"));
               return;
             }
             load(code);

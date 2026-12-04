@@ -96,25 +96,27 @@ class LocalOllamaTranslationTests(unittest.TestCase):
     def test_local_studio_script_translation_api_requires_local_ui_origin(self):
         import api_server
 
-        response = TestClient(api_server.app, base_url="http://127.0.0.1").post(
-            "/api/local/studio/translate",
-            headers={"Origin": "https://untrusted.example"},
-            json={"title": "Title", "script": "Script body", "target_locale": "en-US"},
-        )
+        with patch("api_server.auth_is_required", return_value=False):
+            response = TestClient(api_server.app, base_url="http://127.0.0.1").post(
+                "/api/local/studio/translate",
+                headers={"Origin": "https://untrusted.example"},
+                json={"title": "Title", "script": "Script body", "target_locale": "en-US"},
+            )
         self.assertEqual(response.status_code, 403)
 
     def test_local_studio_script_translation_api_calls_private_ollama(self):
         import api_server
 
-        with patch(
-            "local_ollama.translate_script_with_ollama",
-            return_value={"title": "Translated", "script": "Translated script"},
-        ) as translate:
-            response = TestClient(api_server.app, base_url="http://127.0.0.1").post(
-                "/api/local/studio/translate",
-                headers={"Origin": "http://127.0.0.1"},
-                json={"title": "Title", "script": "Script body", "target_locale": "ja-JP"},
-            )
+        with patch("api_server.auth_is_required", return_value=False):
+            with patch(
+                "local_ollama.translate_script_with_ollama",
+                return_value={"title": "Translated", "script": "Translated script"},
+            ) as translate:
+                response = TestClient(api_server.app, base_url="http://127.0.0.1").post(
+                    "/api/local/studio/translate",
+                    headers={"Origin": "http://127.0.0.1"},
+                    json={"title": "Title", "script": "Script body", "target_locale": "ja-JP"},
+                )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"title": "Translated", "script": "Translated script"})
         translate.assert_called_once_with(title="Title", script="Script body", target_locale="ja-JP")

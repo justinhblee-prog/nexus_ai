@@ -1,3 +1,56 @@
+# Live Supabase read-only reconciliation — 2026-12-04
+
+- Project: `ai_studio` / `lmdhgqfqvfyymfrovaty`, region `ap-northeast-2`, status `ACTIVE_HEALTHY`.
+- Source branch: `integration/nexus-l0-l3-finalization-20261204`; repository contains **54** migration files.
+- Live migration history: **27 applied**. All 27 live versions match files in the branch; **27 repository migrations remain unapplied**. Latest live version is `20261129050137_nexus_workspace_preferences`; repository migrations continue through `20261203210000_nexus_workspace_ui_locale`.
+- Pending migration range includes OAuth PKCE cleanup, private-only scheduling and worker claim functions, upload quota and platform variant controls, TikTok inbox consent/delivery, idempotent batch creation, Studio settings/trend observations, workspace approval policy, production-start approval, Aurora theme, versioned Studio projects, and workspace locale.
+- Confirmed live schema drift: `public.workspace_preferences.theme` still allows only `black/charcoal/navy/light`; repository migration `20261203184500_nexus_workspace_aurora_theme.sql` adds `aurora`. This can make the current Aurora preference flow fail against the live project until the migration is reviewed and applied.
+- Read-only security checks: all 11 flagged `private.*` tables deny SELECT and INSERT to both `anon` and `authenticated`; `anon` also lacks `private` schema USAGE. This explains the RLS-without-policy informational findings and is not evidence of public table exposure.
+- Two Supabase linter warnings identify authenticated EXECUTE on `public.is_account_deletion_tombstoned()` and `public.transfer_workspace_ownership(...)`. Direct catalog inspection confirms both are SECURITY DEFINER with empty search_path; both reject missing `auth.uid()`. Ownership transfer additionally verifies caller is current workspace owner and target is an existing admin. `anon` cannot execute either. These warnings require intentional-exposure review, not automatic privilege removal.
+- Supabase linter also reports leaked-password protection disabled (warning) and 32 unused indexes (informational; not grounds for removal without workload evidence).
+- No live schema/data/ACL/Auth/worker changes were made. No migrations were applied. Do not infer that 27 pending migrations are safe to batch-apply: several introduce scheduled/private upload paths and production batch logic. Require a reviewed migration order, backup, rollback, and explicit owner approval before rollout.
+- Evidence: Supabase MCP read-only `list_migrations`, `list_tables(verbose=true)`, `get_issues`, and catalog-only SQL queries on 2026-12-04; migration source listing from the exact integration branch.
+
+---
+
+# Current authoritative work ledger — 2026-12-04
+
+## NEXUS-L0L3-20261204 — six-track completion and process acceptance
+
+- **Overall code status: VERIFIED.** Live/provider/device/release gates are tracked separately as BLOCKED; this is not a claim of production rollout.
+- **Application/test source of truth:** repository `justinhblee-prog/nexus_ai`; branch `integration/nexus-l0-l3-finalization-20261204`; exact tested application/test HEAD `59e06c6f96e2aed0420502433d0cb2f594fa1c72`.
+- **PR:** [#81](https://github.com/justinhblee-prog/nexus_ai/pull/81), base `feat/nexus-studio-audio-waveform-20261204` @ `1a8608cba8a91e7e3c6f385e137b37645fe91c96`; Draft/Open/Unmerged/mergeable. The feature branch includes parent-stack merge commit `15c512027d747cda0b22d523731b097b3897377b`; no PR merge or force-push.
+- **Exact GitHub Actions evidence:** NEXUS bounded autopilot [47335500303](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47335500303), NEXUS validation [47335500265](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47335500265), NEXUS UI/runtime [47335500261](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47335500261), Python quality [47335500279](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47335500279). Each run's `head_sha` is `59e06c6f96e2aed0420502433d0cb2f594fa1c72`; all four completed SUCCESS.
+- **Touched paths for this work:** `.github/workflows/ci.yml`, `.github/workflows/nexus-autopilot.yml`, `.github/workflows/nexus-ui-checks.yml`, `.github/workflows/nexus-validation.yml`, `automation/backlog.json`, `docs/NEXUS_CONTINUOUS_AUTOPILOT.md`, `scripts/nexus_autopilot.py`, `scripts/nexus_track_acceptance.py`, `scripts/nexus_autopilot.ps1`, governance checker/tests, and the supporting regression contracts. The parent Studio waveform implementation is retained through the current stack base.
+- **Acceptance criteria and results:**
+  - `NEXUS-L1-FRONTEND-20261204` — VERIFIED; global country/market dashboard, trend discovery, localization, desktop/mobile navigation; 129 + 69 tests.
+  - `NEXUS-L1-BACKEND-20261204` — VERIFIED; trend/source integration and ingestion contracts; 152 + 95 tests.
+  - `NEXUS-L1-ENGINE-20261204` — VERIFIED; Studio editor and local TTS contracts; 60 + 25 tests.
+  - `NEXUS-L1-AUTOMATION-20261204` — VERIFIED; resumable DAG, retry/checkpoint/concurrency, throughput; 68 + 71 tests.
+  - `NEXUS-L1-PLATFORM-20261204` — VERIFIED; OAuth and human-approved/private publishing safety; 64 + 79 tests.
+  - `NEXUS-L1-QUALITY-20261204` — VERIFIED; quality preflight 44 tests and full 1,146-test regression suite.
+  - `NEXUS-L2-INTEGRATION-20261204` — VERIFIED; 1,146 tests.
+  - `NEXUS-L3-ACTIVITY-20261204` — VERIFIED; 85 tests.
+  - `NEXUS-INTEGRATION-REGRESSION-20261204` — VERIFIED; 1,146 tests.
+  - `NEXUS-L0-CODE-ACCEPTANCE-20261204` — VERIFIED; 1,146 tests after all L1, L2, and L3 gates.
+  - `NEXUS-UI-RUNTIME-20261204` — VERIFIED; Playwright desktop/mobile, eight desktop screenshots, mobile no-overflow checks, production-image MP4 render, and Windows encrypted backup/isolated restore passed. Screenshot artifact `15840463105`.
+  - `NEXUS-PYTHON-QUALITY-20261204` — VERIFIED; 1,155 pytest tests, 263 subtests, 22 warnings, 72% coverage; Ruff, dependency, compile, JS, and secret scan passed.
+- **Blocked owner gates:**
+  - `NEXUS-PREVIEW-APPROVAL-20261204` — BLOCKED; explicit approval remains required and Vercel reports “retry in 24 hours” for the later documentation head. A READY automatic Preview exists at [deployment `dpl_B46AJaNgaev2iaVfv9YDDMY4xZdS`](https://neural-network-aydj2z3it-justinhblee-9540.vercel.app), commit `f91fc568ce7e4f97f25298d170d673e499c8502e`; it is a documentation-only descendant of tested application HEAD `59e06c6f96e2aed0420502433d0cb2f594fa1c72`, so application code matches but the deployment is not the exact later documentation head.
+  - `NEXUS-GPU-SAMPLING-20261204` — BLOCKED; explicit approval required; no local GPU sampling was run.
+  - `NEXUS-LIVE-SUPABASE-ROLLOUT-20261204` — BLOCKED; explicit approval required; no live migration, data, ACL, Auth, or worker change was performed.
+  - `NEXUS-PROVIDER-E2E-20261204` — BLOCKED; explicit approval required; no YouTube/TikTok provider upload or publication was performed.
+  - `NEXUS-LIVE-SUPABASE-STATE-20261204` — BLOCKED / not revalidated in this execution. The 2026-12-02 27/48 migration snapshot is stale and must be re-read before any rollout decision.
+- **Dependencies:** six L1 tracks gate L2; L2 gates L3; L3 gates integration regression; L0 code acceptance requires all six L1 gates plus L2, L3, and integration regression. The checkpoint confirms each dependency chain succeeded.
+- **Next safe action:** keep PR #81 Draft/Open/Unmerged; wait for Preview quota reset and obtain explicit owner approval before any Preview, GPU, live Supabase, or provider E2E task. Continue only safe code/test work without reopening verified tracks.
+- **Safety:** free-only constraint preserved; no paid service/upgrade, Production deployment, live database mutation, worker activation, provider upload, public publishing, main write, force-push, or history rewrite.
+
+---
+
+> Entries below this line are historical snapshots. Their dates, branches, commits, and evidence remain valid only for the snapshots they explicitly identify; they do not supersede the 2026-12-04 work item above.
+
+---
+
 ## NEXUS-DEMO-AURORA-20261203 — sample intelligence preview + sixth theme
 
 - Frontend: added a browser-memory-only DEMO snapshot for eight illustrative markets, source-labelled sample trends, cross-market topics, category distribution, and a 14-day chart. The existing 178-country map renderer is reused; the DEMO state is explicitly labeled and is not presented as live observation.
