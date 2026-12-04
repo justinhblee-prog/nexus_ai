@@ -80,7 +80,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('value.trim() !== value', self.js)
         self.assertIn('url.username || url.password', self.js)
         self.assertIn(r'/[\s\\]/.test(value)', self.js)
-        self.assertIn('["https:", "http:"]', self.js)
+        self.assertIn('url.protocol !== "https:"', self.js)
 
     def test_each_reference_theme_has_a_distinct_dashboard_composition(self):
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
@@ -153,6 +153,20 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_world_map_covers_all_nonstandard_configured_markets(self):
         for code in ("MY", "NO", "DK", "FI", "CH", "AT", "BE", "PT", "IL", "KE"):
             self.assertIn(f"{code}:[", self.js)
+    def test_every_configured_market_has_a_world_map_marker(self):
+        radar = (ROOT / "trend_radar.py").read_text(encoding="utf-8")
+        market_match = re.search(r"MARKET_REGIONS = \(([\s\S]*?)\n\)", radar)
+        coordinate_match = re.search(
+            r"const NEXUS_MARKET_COORDINATES = \{([\s\S]*?)\n    \};",
+            self.js,
+        )
+        self.assertIsNotNone(market_match)
+        self.assertIsNotNone(coordinate_match)
+        configured = set(re.findall(r'\("([A-Z]{2})",', market_match.group(1)))
+        mapped = set(re.findall(r"\b([A-Z]{2}):\[", coordinate_match.group(1)))
+        self.assertEqual(len(configured), 46)
+        self.assertEqual(mapped, configured)
+
     def test_world_map_is_primary_and_country_selection_calls_region_api(self):
         self.assertIn("ngi-map-intelligence", self.js)
         self.assertIn("GLOBAL RISING SIGNALS", self.js)
@@ -172,11 +186,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(".ngi-pipeline-recent{", self.css)
         self.assertIn(".ngi-job-state.state-review_pending", self.css)
 
-    def test_dashboard_uses_single_title_and_hides_sample_preview_control(self):
+    def test_dashboard_uses_single_title_and_exposes_sample_preview_control(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn('class="view-head dashboard-toolbar"', workspace)
         self.assertIn("#view-dashboard>.dashboard-toolbar>div:first-child{display:none}", self.css)
-        self.assertIn("#view-dashboard #sample-toggle{display:none!important}", self.css)
+        self.assertIn("#view-dashboard #sample-toggle{display:inline-flex!important}", self.css)
+        self.assertIn('id="sample-toggle"', workspace)
 
     def test_dashboard_exposes_direct_navigation_to_approval_and_delegation_controls(self):
         self.assertIn('data-open-operations', self.js)
@@ -205,6 +220,50 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(".ngi-country-shape.is-selected", self.css)
 
 
+    def test_pc_dashboard_gives_world_map_full_width_and_keeps_country_selection_detail(self):
+        self.assertIn("#global-intelligence-root .ngi-map-intelligence {", self.css)
+        self.assertIn("grid-template-columns: minmax(0, 1fr) !important;", self.css)
+        self.assertIn("aspect-ratio: 2 / 1;", self.css)
+        self.assertIn('data-map-detail aria-live="polite"', self.js)
+        self.assertIn('url.searchParams.set("region", region)', self.js)
+        self.assertIn("const market = (data.country_coverage || []).find", self.js)
+
+    def test_global_map_can_render_explicit_demo_data_without_api_fetch(self):
+        self.assertIn('sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn('sampleData = null', self.js)
+        self.assertIn('if (sampleData && typeof sampleData === "object")', self.js)
+        self.assertIn('DEMO PREVIEW', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn('DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+
+    def test_world_map_distinguishes_unconfigured_countries_from_unobserved_markets(self):
+        script = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+        self.assertIn('not_configured: "수집 대상 미설정"', script)
+        self.assertIn('country ? (country.coverage_status || "not_observed") : "not_configured"', script)
+        self.assertIn('market ? (market.coverage_status || "not_observed") : "not_configured"', script)
+        self.assertIn(".ngi-country-shape.is-not_configured", styles)
+        self.assertIn("수집 대상 미설정", script)
+        self.assertIn("수집 대상 · 아직 미관측", script)
+
+    def test_demo_preview_topic_queue_and_save_form_are_read_only(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn("if(samplePreview){", workspace)
+        self.assertIn("DEMO · 읽기 전용", workspace)
+        self.assertIn("form.querySelectorAll('input,button').forEach(control=>control.disabled=true)", workspace)
+        self.assertIn("DEMO 샘플 미리보기에서는 주제 저장이 비활성화됩니다.", workspace)
+
+
+    def test_workspace_navigation_resets_scroll_and_exposes_only_four_approved_themes(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn("function go(name)", workspace)
+        self.assertIn("main.scrollTo({top:0,behavior:'auto'})", workspace)
+        self.assertIn("document.documentElement.scrollTo({top:0,behavior:'auto'})", workspace)
+        self.assertIn("window.scrollTo({top:0,behavior:'auto'})", workspace)
+        match = re.search(r'<select id="header-theme".*?</select>', workspace, re.S)
+        self.assertIsNotNone(match)
+        values = re.findall(r'<option value="([^"]+)"', match.group(0))
+        self.assertEqual(values, ["spotify", "pinterest", "runwayml", "apple"])
+        self.assertNotIn("aurora", workspace.lower())
 
 if __name__ == "__main__":
     unittest.main()

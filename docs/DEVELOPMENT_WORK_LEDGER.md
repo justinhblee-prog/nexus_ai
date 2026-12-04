@@ -1,3 +1,20 @@
+## NEXUS-GLOBAL-INTELLIGENCE-INTEGRATION-20261204 — superseding exact-HEAD reconciliation
+
+- **Status: APPLICATION + TESTS + UI/RUNTIME VERIFIED IN ISOLATED CI; live operations and device/provider acceptance remain gated.**
+- Canonical integration candidate: [Draft PR #62](https://github.com/justinhblee-prog/nexus_ai/pull/62), branch `feat/nexus-demo-preview-safe-20261204`, base `integration/nexus-global-intelligence-safe-rebase-20261203`. PR remains **OPEN / DRAFT / UNMERGED**, mergeable; no merge or deployment was performed.
+- Application/test source commit: `bc6ccb3ada64f94e6633389fb3e16eaa4613c369`. The latest full CI evidence listed below is from documentation-only PR HEAD `6ebec2ff5c595cd12abc4946153afe4872635d86`, with the application/test tree unchanged. A later ledger-only commit now advances the PR branch tip; no workflow run was returned for that documentation-only tip at reconciliation time, so do not describe that tip itself as CI-verified.
+- Frontend: PC-first full-width Natural Earth world map with 178 country/territory boundaries and markers for all 46 configured collection markets. Countries outside configured scope are distinguished from configured-but-unobserved markets. Singapore, Hong Kong and Taiwan remain represented by market markers where the simplified boundary dataset has no separate polygon.
+- DEMO: browser-memory-only sample data; read-only in Global Intelligence and Discovery. No live intelligence fetch, approval/job creation, topic queue mutation or topic-save submission. The four approved themes remain exactly Spotify, Pinterest, RunwayML and Apple; no Aurora theme was added.
+- Backend: Hacker News is attributed to `GLOBAL`, not US. The Global Intelligence API accepts `GLOBAL` as a Discovery source scope without counting it as a country market. Regression coverage verifies this scope and rejects unknown regions.
+- Latest exact-PR-HEAD NEXUS validation [#47262358439](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47262358439) **SUCCESS**: 992 Python tests passed; frontend syntax job passed.
+- Latest exact-PR-HEAD UI/runtime validation [#47262358430](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47262358430) **SUCCESS**: production-container render integration (3 tests), browser interaction checks, 8 desktop screenshots, mobile dashboard/operations/no-overflow checks, trend-to-Studio and approval handoff, DEMO read-only checks, and navigation scroll-to-top passed.
+- Latest exact-PR-HEAD Windows encrypted backup/isolated restore job passed (8 backup/restore tests); the Windows job is part of run [#47262358430](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47262358430). Screenshot artifact: [nexus-workspace-ui-screenshots, artifact 15807341857](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47262358430).
+- Configured collection markets = **46**. A regression test asserts every configured market has a corresponding map marker.
+- Live Supabase remains unmodified; no migrations, trend-ingestion worker activation, provider upload/publication, credential/OAuth changes, paid upgrade, Production deployment or PR merge. Persistent live trend ingestion, current Preview acceptance, and local Windows/Ollama/GPU sampling remain separate gates.
+- CI success is not evidence that the user's PC GPU/Ollama executed or that hosted live ingestion is active. Keep human approval required and YouTube private-by-default.
+
+---
+
 ## NEXUS-FINAL-APP-ACCEPTANCE-20261202 — latest integrated app/test head
 
 - **Status: APPLICATION + ISOLATED CI VERIFIED; operational acceptance remains owner/device/provider gated.**
@@ -1313,3 +1330,18 @@ This section supersedes older status entries above when they identify a differen
 - Live Supabase remains read-only: 27 applied / 48 repository migrations / 21 pending; no live migration or data mutation. Live trend tables remain unpopulated; hosted trend worker remains disabled. The 46-market migration was validated in isolated CI only.
 - Remaining owner-controlled acceptance: approved maintenance window + backup/rollback for 21 migrations; live trend ingestion and persistence; hosted two-user RLS E2E; user's Windows/Ollama and local MP4 verification; explicitly authorized private YouTube E2E; TikTok app/creator approval and provider E2E; fresh Preview after quota permits. Human approval remains mandatory before uploads.
 
+
+
+## Superseding reconciliation — 2026-12-03 (PC-first world-map dashboard, Draft PR #52)
+
+This entry supersedes older dashboard Preview and integration-candidate status above for the specific world-map presentation work. The broader live-data and owner-approval gates remain unchanged.
+
+- Canonical repository: `justinhblee-prog/nexus_ai`. Feature branch: `feat/nexus-global-world-map-wide-20261203`; exact application/test head: `f872a7a3bcc8ba83fa193d42c3e4f08b6530ee14`. Stacked base: `integration/nexus-global-intelligence-safe-rebase-20261203` (base head observed during this pass: `2cfa804f78f2960d117c3b26f69b0fbd9610ea7d`). Draft PR [#52](https://github.com/justinhblee-prog/nexus_ai/pull/52) is **OPEN / DRAFT / UNMERGED**, mergeable.
+- Frontend change: on PC widths above 1050px, the existing 178-country Natural Earth map now occupies the full Global Intelligence canvas; cross-market details flow below it. Existing configured-market markers, selected-country detail, region-query refresh, and country-filtered trend results are preserved. No new backend endpoint was added; the existing Global Intelligence API and workspace pipeline handoff are reused.
+- Exact-head NEXUS validation [#47075144878](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47074484171) **SUCCESS**: 986 Python tests, backend compilation, and frontend JavaScript syntax checks passed.
+- Exact-head NEXUS UI/runtime validation [#47075144740](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47074484165) **SUCCESS**: Playwright dashboard, country selection/filter, trend-to-Studio handoff, approval flow, mobile layout, 13 responsive viewport widths (344–1920px), desktop full-width map assertion, 20 screenshot artifacts, Windows encrypted backup/restore, production Docker image build, and 3 production-container integration tests including real MP4 rendering passed.
+- Screenshot artifact: [nexus-workspace-ui-screenshots](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47075144740/artifacts/15702349249), 20 PNGs, retained until 2026-12-10.
+- Regression stabilization: the hosted Global Intelligence browser smoke now waits for the asynchronous region API response after clearing the country/category filters before asserting that all trend cards return. This removes the prior timing race; it does not change production filtering behavior.
+- Vercel Preview is **READY** at [neural-network-fmr784g39-justinhblee-9540.vercel.app](https://neural-network-fmr784g39-justinhblee-9540.vercel.app), deployment `dpl_CRGQ7Jo2GbN1nyCNu7Yx1yxNYWbB`, built from app-source commit `4ff5020fdb85a3d45055ade78497d4f5c46c60a8`. The exact test head `f872a7a3...` adds a browser assertion and waits for the asynchronous global-region refresh after filter reset; no application source changed after the Preview source commit.
+- Backend/live-data boundary: existing hosted Global Intelligence API is reused. Live Supabase remains read-only; no live migrations, data writes, worker activation, or public publishing were performed. The persisted public trend tables remain unpopulated and live collector activation remains owner-gated; do not claim persistent live ingestion is complete.
+- No merge, main write, force-push, Production deployment, live Supabase mutation, worker activation, public upload, paid upgrade, or credential change.

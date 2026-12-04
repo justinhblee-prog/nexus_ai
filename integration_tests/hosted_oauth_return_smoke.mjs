@@ -429,11 +429,11 @@ try {
         landmassFill: getComputedStyle(document.querySelector("#global-intelligence-root .ngi-country-shape")).fill,
         pipelineStages: document.querySelectorAll("#global-intelligence-root .ngi-pipeline-stage").length,
         duplicateTitleHidden: getComputedStyle(document.querySelector("#view-dashboard>.dashboard-toolbar>div:first-child").parentElement.firstElementChild).display === "none",
-        sampleControlHidden: getComputedStyle(document.querySelector("#sample-toggle")).display === "none"
+        sampleControlVisible: getComputedStyle(document.querySelector("#sample-toggle")).display !== "none"
       }));
       if (dashboardCheck.mapMarkets !== 46 || dashboardCheck.countryShapes < 170 || dashboardCheck.pipelineStages !== 4 ||
           dashboardCheck.landmassFill === "rgb(0, 0, 0)" || !dashboardCheck.duplicateTitleHidden ||
-          !dashboardCheck.sampleControlHidden) {
+          !dashboardCheck.sampleControlVisible) {
         throw new Error("Global Intelligence dashboard visual contract failed: " + JSON.stringify(dashboardCheck));
       }
     }
@@ -589,7 +589,7 @@ try {
       JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
       !mobileFixedTheme.customAccentControlsHidden || !mobileFixedTheme.remainingAppearanceControlsVisible ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS mobile release must expose the four reference themes without overflow: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must expose four approved reference themes without overflow: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
