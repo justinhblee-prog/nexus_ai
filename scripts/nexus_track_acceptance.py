@@ -44,7 +44,7 @@ TRACK_TEST_PATTERNS = {
         "test_tiktok_hosted_credentials.py",
         "test_youtube_oauth.py",
     ),
-    "tts": ("test_studio_tts_device.py", "test_studio_tts_server_contract.py"),
+    "tts": ("test_*tts*.py",),
     "studio": (
         "test_studio_project.py",
         "test_studio_timeline_renderer.py",
