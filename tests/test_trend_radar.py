@@ -160,7 +160,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                     item = (geo, f"{label} headline", label, f"https://example.test/{geo.lower()}", None)
                     return [item], None
 
-                with patch.object(trend_radar, "_fetch_hn", return_value=([("US", "HN headline", "Hacker News", "https://news.ycombinator.com/", 25)], None)), patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse):
+                with patch.object(trend_radar, "_fetch_hn", return_value=([("GLOBAL", "HN headline", "Hacker News", "https://news.ycombinator.com/", 25)], None)), patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse):
                     items = trend_radar.scan_global_trends("daily")
 
                 connection = trend_radar.init_radar_db()
@@ -241,7 +241,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
         with patch.object(trend_radar.requests, "get", side_effect=fake_get):
             items, error = trend_radar._fetch_hn()
         self.assertIsNone(error)
-        self.assertEqual(items[0][3], "https://news.ycombinator.com/item?id=123")
+        self.assertEqual(items[0][0], "GLOBAL")\n        self.assertEqual(items[0][3], "https://news.ycombinator.com/item?id=123")
 
     def test_source_scores_keep_native_units_and_never_create_global_viral_rank(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -249,7 +249,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
             trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
             try:
                 with (
-                    patch.object(trend_radar, "_fetch_hn", return_value=([("US", "HN story", "Hacker News", "https://news.ycombinator.com/item?id=1", 37)], None)),
+                    patch.object(trend_radar, "_fetch_hn", return_value=([("GLOBAL", "HN story", "Hacker News", "https://news.ycombinator.com/item?id=1", 37)], None)),
                     patch.object(trend_radar, "_parse_rss_safe", return_value=([("KR", "RSS story", "Google News KR", "https://example.test/rss", None)], None)),
                 ):
                     trend_radar.scan_global_trends("daily")
@@ -259,7 +259,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                     rows = [
                         dict(row)
                         for row in conn.execute(
-                            """SELECT source_name, source_score, source_score_label, viral_score,
+                            """SELECT source_name, region, source_score, source_score_label, viral_score,
                                   is_global_top10, source_rank
                            FROM trend_recommendations WHERE period_type='daily'"""
                         )
@@ -270,7 +270,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                 trend_radar.DB_PATH = previous_path
         hn = next(row for row in rows if row["source_name"] == "Hacker News")
         rss = next(row for row in rows if row["source_name"] == "Google News KR")
-        self.assertEqual(hn["source_score"], 37)
+        self.assertEqual(hn["region"], "GLOBAL")\n        self.assertEqual(rss["region"], "KR")\n        self.assertEqual(hn["source_score"], 37)
         self.assertEqual(hn["source_score_label"], "Hacker News points")
         self.assertIsNone(hn["viral_score"])
         self.assertIsNone(rss["source_score"])
@@ -310,7 +310,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                         return [(geo, "Old DE topic", label, "https://example.test/old-de", None)], None
                     return [], None
 
-                with patch.object(trend_radar, "_fetch_hn", return_value=([("US", "Old HN topic", "Hacker News", "https://news.ycombinator.com/item?id=9", 9)], None)), patch.object(trend_radar, "_parse_rss_safe", side_effect=first_parse):
+                with patch.object(trend_radar, "_fetch_hn", return_value=([("GLOBAL", "Old HN topic", "Hacker News", "https://news.ycombinator.com/item?id=9", 9)], None)), patch.object(trend_radar, "_parse_rss_safe", side_effect=first_parse):
                     trend_radar.scan_global_trends("daily")
 
                 with patch.object(trend_radar, "_fetch_hn", return_value=([], None)), patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)):
@@ -335,7 +335,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
             previous_path = trend_radar.DB_PATH
             trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
             try:
-                with patch.object(trend_radar, "_fetch_hn", return_value=([("US", "Existing HN story", "Hacker News", "https://news.ycombinator.com/item?id=2", 12)], None)), patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)):
+                with patch.object(trend_radar, "_fetch_hn", return_value=([("GLOBAL", "Existing HN story", "Hacker News", "https://news.ycombinator.com/item?id=2", 12)], None)), patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)):
                     trend_radar.scan_global_trends("daily")
                 with patch.object(trend_radar, "_fetch_hn", return_value=([], "network unavailable")), patch.object(trend_radar, "_parse_rss_safe", return_value=([], "feed unavailable")):
                     result = trend_radar.scan_global_trends("daily")
@@ -358,7 +358,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
             trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
             try:
                 with (
-                    patch.object(trend_radar, "_fetch_hn", return_value=([("US", "Old HN story", "Hacker News", "https://news.ycombinator.com/item?id=3", 10)], None)),
+                    patch.object(trend_radar, "_fetch_hn", return_value=([("GLOBAL", "Old HN story", "Hacker News", "https://news.ycombinator.com/item?id=3", 10)], None)),
                     patch.object(trend_radar, "_parse_rss_safe", side_effect=lambda geo, label, url: ([(geo, f"Old {label}", label, f"https://example.test/{geo}", None)], None)),
                 ):
                     trend_radar.scan_global_trends("daily")
