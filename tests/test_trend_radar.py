@@ -201,6 +201,32 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(items[0][1], "AI Agents")
         self.assertEqual(items[0][4], 100000)
 
+    def test_rss_parser_rejects_non_feed_xml_payload(self):
+        class Response:
+            content = b"<html><body>upstream maintenance</body></html>"
+
+            def raise_for_status(self):
+                return None
+
+        with patch.object(trend_radar.requests, "get", return_value=Response()):
+            items, error = trend_radar._parse_rss_safe("KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR")
+
+        self.assertEqual(items, [])
+        self.assertEqual(error, "invalid_rss_payload")
+
+    def test_valid_empty_rss_document_remains_a_successful_observation(self):
+        class Response:
+            content = b"<rss><channel /></rss>"
+
+            def raise_for_status(self):
+                return None
+
+        with patch.object(trend_radar.requests, "get", return_value=Response()):
+            items, error = trend_radar._parse_rss_safe("KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR")
+
+        self.assertEqual(items, [])
+        self.assertIsNone(error)
+
     def test_rss_parser_rejects_credentialed_or_malformed_article_links(self):
         xml = b"""<rss><channel>
           <item><title>Safe story</title><link>https://example.test/safe</link></item>
