@@ -2249,9 +2249,10 @@ def hosted_generate_production_batch(workspace_id: str, req: HostedProductionAut
 @app.post("/api/local/studio/translate")
 def local_studio_script_translate(req: LocalStudioScriptTranslateReq, request: Request):
     """Translate Studio script text only from the same-origin local UI via private Ollama."""
-    origin = request.headers.get("origin", "")
-    if origin not in LOCAL_UI_ORIGINS:
-        raise HTTPException(status_code=403, detail="Local Studio translation is available only to the loopback UI")
+    origin = request.headers.get("origin", "").rstrip("/")
+    expected_origin = f"{request.url.scheme}://{request.headers.get('host', '')}".rstrip("/")
+    if not origin or origin != expected_origin:
+        raise HTTPException(status_code=403, detail="Local Studio translation requires a same-origin request")
     try:
         from local_ollama import translate_script_with_ollama
 
