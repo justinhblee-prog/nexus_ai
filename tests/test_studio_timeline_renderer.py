@@ -1,5 +1,4 @@
 import importlib.util
-import os
 import tempfile
 import unittest
 import wave
