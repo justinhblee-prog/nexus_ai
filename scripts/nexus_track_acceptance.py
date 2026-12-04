@@ -63,6 +63,8 @@ TRACK_TEST_PATTERNS = {
         "test_tiktok_inbox_delivery.py",
     ),
     "quality-preflight": (
+        "test_*security*.py",
+        "test_*secret*.py",
         "test_nexus_backup.py",
         "test_token_vault.py",
         "test_supabase_rest.py",
