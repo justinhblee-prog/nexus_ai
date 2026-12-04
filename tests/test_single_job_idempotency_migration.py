@@ -8,7 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 class SingleHostedJobIdempotencyMigrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.migration = (ROOT / "supabase/migrations/20261201010000_nexus_single_job_idempotency.sql").read_text(encoding="utf-8")
+        cls.migration = (ROOT / "supabase/migrations/20261201010000_nexus_single_job_idempotency.sql").read_text(
+            encoding="utf-8"
+        )
         cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
         cls.ui = (ROOT / "workspace.html").read_text(encoding="utf-8")
 
@@ -50,10 +52,10 @@ class SingleHostedJobIdempotencyMigrationTests(unittest.TestCase):
         self.assertLess(replay, variants)
 
     def test_api_requires_key_and_handles_payload_conflict(self):
-        self.assertIn('idempotency_key: str = Field(min_length=16, max_length=128', self.api)
+        self.assertIn("idempotency_key: str = Field(min_length=16, max_length=128", self.api)
         self.assertIn('"p_idempotency_key": req.idempotency_key', self.api)
         self.assertIn('job.get("error") == "idempotency_conflict"', self.api)
-        self.assertIn('HTTPException(status_code=409', self.api)
+        self.assertIn("HTTPException(status_code=409", self.api)
 
     def test_ui_reuses_key_after_uncertain_failure_and_rotates_after_payload_edit(self):
         self.assertIn("pendingCreateRequestKey=null,pendingCreateFingerprint=null", self.ui)

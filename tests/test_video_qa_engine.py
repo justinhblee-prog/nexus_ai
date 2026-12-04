@@ -27,7 +27,9 @@ class VideoQATests(unittest.TestCase):
                 {"codec_type": "audio", "codec_name": "aac", "sample_rate": "44100", "channels": 2},
             ],
         }
-        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))) as probe:
+        with patch(
+            "video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))
+        ) as probe:
             result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertTrue(result["ok"])
         self.assertEqual(result["path"], self.path)
@@ -64,7 +66,9 @@ class VideoQATests(unittest.TestCase):
                 {"codec_type": "audio", "codec_name": "aac", "sample_rate": "22050", "channels": 2},
             ],
         }
-        with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))) as probe:
+        with patch(
+            "video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload))
+        ) as probe:
             result = validate_video(self.path, ffprobe_bin="ffprobe")
         self.assertFalse(result["ok"])
         self.assertEqual(probe.call_count, 1)
@@ -74,6 +78,7 @@ class VideoQATests(unittest.TestCase):
     def test_ffmpeg_integration_detects_black_static_and_silent_media(self):
         try:
             import imageio_ffmpeg
+
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         except (ImportError, OSError, RuntimeError):
             self.skipTest("imageio-ffmpeg binary is unavailable")
@@ -81,11 +86,31 @@ class VideoQATests(unittest.TestCase):
             self.skipTest("imageio-ffmpeg binary is unavailable")
         output = os.path.join(self.temp.name, "signal-fixture.mp4")
         command = [
-            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-            "-f", "lavfi", "-i", "color=c=black:s=320x568:r=10:d=8",
-            "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
-            "-t", "8", "-shortest", "-c:v", "mpeg4", "-q:v", "5",
-            "-pix_fmt", "yuv420p", "-c:a", "aac", output,
+            ffmpeg,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=320x568:r=10:d=8",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=44100:cl=stereo",
+            "-t",
+            "8",
+            "-shortest",
+            "-c:v",
+            "mpeg4",
+            "-q:v",
+            "5",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            output,
         ]
         subprocess.run(command, check=True, capture_output=True, timeout=30)
         result = analyze_media_signals(output, 8, ffmpeg_bin=ffmpeg, timeout=30)
@@ -119,7 +144,6 @@ class VideoQATests(unittest.TestCase):
         self.assertIn("audio_mean_volume_too_low", result["warnings"])
         self.assertIn("audio_peak_clipping_risk", result["warnings"])
 
-
     def test_signal_analysis_reports_luminance_and_flags_extreme_exposure(self):
         log = """lavfi.signalstats.YAVG=8.0
 lavfi.signalstats.YAVG=10.0
@@ -131,7 +155,10 @@ max_volume: -3.0 dB
 """
         with patch("video_qa.subprocess.run", return_value=SimpleNamespace(returncode=0, stderr=log)) as probe:
             result = analyze_media_signals(self.path, 20, ffmpeg_bin="ffmpeg")
-        self.assertIn("fps=1,scdet=threshold=10,signalstats,metadata=print", probe.call_args.args[0][probe.call_args.args[0].index("-vf") + 1])
+        self.assertIn(
+            "fps=1,scdet=threshold=10,signalstats,metadata=print",
+            probe.call_args.args[0][probe.call_args.args[0].index("-vf") + 1],
+        )
         self.assertEqual(result["metrics"]["sampled_frame_count"], 2)
         self.assertEqual(result["metrics"]["mean_frame_luminance"], 9.0)
         self.assertEqual(result["metrics"]["frame_luminance_p10"], 8.0)

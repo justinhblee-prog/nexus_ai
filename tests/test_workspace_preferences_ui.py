@@ -30,31 +30,38 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(':root[data-layout="global"] .app{grid-template-columns:76px', self.html)
         self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.html)
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
-        self.assertIn(':root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr)', self.html)
-        self.assertIn(':root[data-layout] .card{background:var(--panel)', self.html)
+        self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr)", self.html)
+        self.assertIn(":root[data-layout] .card{background:var(--panel)", self.html)
         self.assertIn("A · 왼쪽 메뉴", self.html)
         self.assertIn("B · 상단 메뉴", self.html)
         self.assertIn("C · 아이콘 메뉴", self.html)
         self.assertIn("D · 오른쪽 메뉴", self.html)
 
     def test_all_navigation_layouts_preserve_identical_content_hierarchy_and_brand_tokens(self):
-        self.assertIn("/* Layout-only enforcement: navigation presets preserve the selected brand theme and content hierarchy. */", self.html)
+        self.assertIn(
+            "/* Layout-only enforcement: navigation presets preserve the selected brand theme and content hierarchy. */",
+            self.html,
+        )
         self.assertIn(":root[data-layout] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
-        self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
+        self.assertIn(
+            ":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html
+        )
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
-        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
+        self.assertIn(
+            "const defaultSettings={locale:'ko',layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html
+        )
 
     def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):
         self.assertIn('id="studio-source-context"', self.html)
-        self.assertIn('data-start-trend-region=', self.html)
-        self.assertIn('data-start-trend-source=', self.html)
-        self.assertIn('data-start-trend-score-label=', self.html)
-        self.assertIn('selectedTrendContext={trend_approval_id:b.dataset.trendApprovalId', self.html)
-        self.assertIn('function renderStudioTrendContext()', self.html)
-        self.assertIn('trend_context:selectedTrendContext', self.html)
-        self.assertIn('renderStudioTrendContext();go(\'studio\')', self.html)
+        self.assertIn("data-start-trend-region=", self.html)
+        self.assertIn("data-start-trend-source=", self.html)
+        self.assertIn("data-start-trend-score-label=", self.html)
+        self.assertIn("selectedTrendContext={trend_approval_id:b.dataset.trendApprovalId", self.html)
+        self.assertIn("function renderStudioTrendContext()", self.html)
+        self.assertIn("trend_context:selectedTrendContext", self.html)
+        self.assertIn("renderStudioTrendContext();go('studio')", self.html)
 
     def test_preferences_load_and_save_through_authenticated_workspace_api(self):
         self.assertIn("async function loadWorkspaceSettings()", self.html)
@@ -67,14 +74,21 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("서버 저장은 실패했습니다:", self.html)
 
     def test_settings_save_response_cannot_cross_workspace_boundary(self):
-        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings}", self.html)
+        self.assertIn(
+            "const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings}", self.html
+        )
         self.assertIn("encodeURIComponent(workspaceId)+'/preferences'", self.html)
         self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
-        self.assertGreaterEqual(self.html.count("requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id"), 2)
+        self.assertGreaterEqual(
+            self.html.count("requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id"), 2
+        )
         self.assertIn("settingsSaveRequestId++;", self.html)
 
     def test_switching_workspace_reloads_its_own_preferences(self):
-        self.assertIn("active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;", self.html)
+        self.assertIn(
+            "active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;",
+            self.html,
+        )
         self.assertIn("await loadWorkspaceSettings()", self.html)
         self.assertIn("await load()", self.html)
 
@@ -88,12 +102,13 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_frontend_modules_are_served_from_the_workspace_origin(self):
         self.assertIn('FRONTEND_ASSET_DIR = Path(__file__).resolve().parent / "frontend"', self.api)
-        self.assertIn('app.mount("/frontend", StaticFiles(directory=str(FRONTEND_ASSET_DIR)), name="frontend")', self.api)
+        self.assertIn(
+            'app.mount("/frontend", StaticFiles(directory=str(FRONTEND_ASSET_DIR)), name="frontend")', self.api
+        )
 
     def test_user_jwt_rest_allowlist_includes_only_public_preferences_table(self):
         self.assertIn('"workspace_preferences"', self.rest)
         self.assertNotIn('"private.workspace_preferences"', self.rest)
-
 
     def test_header_locale_switcher_loads_and_persists_ko_en_ja(self):
         self.assertIn('id="header-locale"', self.html)
@@ -130,15 +145,20 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
         self.assertIn("themeNameFromStored", self.html)
         self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
-        self.assertIn('theme:themeNameFromStored(result.settings.theme)', self.html)
+        self.assertIn("theme:themeNameFromStored(result.settings.theme)", self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
-        self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261203184500_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
+        self.assertIn(
+            "theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')",
+            (ROOT / "supabase/migrations/20261203184500_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"),
+        )
 
     def test_brand_themes_preserve_nexus_typography_and_selected_accent(self):
-        self.assertIn("const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
+        self.assertIn(
+            "const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html
+        )
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
         self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#1ed760')", self.html)
-        self.assertIn(':root[data-layout] .card{background:var(--panel)', self.html)
+        self.assertIn(":root[data-layout] .card{background:var(--panel)", self.html)
 
     def test_workspace_refresh_ignores_out_of_order_responses(self):
         self.assertIn("loadRequestId=0", self.html)
@@ -147,13 +167,21 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_workspace_switch_clears_previous_tenant_snapshot_before_fetch(self):
         self.assertIn("workspaceSettingsRequestId=0", self.html)
-        self.assertIn("loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;", self.html)
-        self.assertIn("lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null}", self.html)
+        self.assertIn(
+            "loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;",
+            self.html,
+        )
+        self.assertIn(
+            "lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null}",
+            self.html,
+        )
         self.assertIn("이전 워크스페이스 데이터는 표시하지 않습니다.", self.html)
 
     def test_workspace_preferences_discard_out_of_order_responses(self):
         self.assertIn("const requestId=++workspaceSettingsRequestId,workspaceId=active.workspace_id", self.html)
-        self.assertGreaterEqual(self.html.count("requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id"), 3)
+        self.assertGreaterEqual(
+            self.html.count("requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id"), 3
+        )
         self.assertIn("if(active.workspace_id===next.workspace_id)", self.html)
 
     def test_account_and_manual_analytics_requests_are_tenant_scoped(self):
@@ -167,7 +195,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_tiktok_inbox_responses_are_discarded_after_workspace_switch(self):
         self.assertIn("tiktokInboxRequestId=0", self.html)
         self.assertIn("const requestId=++tiktokInboxRequestId,workspaceId=active.workspace_id", self.html)
-        self.assertGreaterEqual(self.html.count("requestId!==tiktokInboxRequestId||workspaceId!==active.workspace_id"), 2)
+        self.assertGreaterEqual(
+            self.html.count("requestId!==tiktokInboxRequestId||workspaceId!==active.workspace_id"), 2
+        )
         self.assertIn("analyticsRefreshRequestId++;tiktokInboxRequestId++;", self.html)
 
     def test_failed_refresh_preserves_last_successful_data_and_reports_freshness(self):
@@ -183,7 +213,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_unqueried_trends_and_schedules_are_not_rendered_as_confirmed_empty(self):
         self.assertIn("trends:null", self.html)
-        self.assertIn("unavailable?'공개 트렌드 데이터를 불러오지 못했습니다.':'필터에 맞는 트렌드 신호가 없습니다.'", self.html)
+        self.assertIn(
+            "unavailable?'공개 트렌드 데이터를 불러오지 못했습니다.':'필터에 맞는 트렌드 신호가 없습니다.'", self.html
+        )
         self.assertIn("schedules:null", self.html)
         self.assertIn("data.schedules===null?'예약 목록을 불러오지 못했습니다.':'저장된 예약이 없습니다.'", self.html)
 
@@ -198,7 +230,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_manual_analytics_refresh_failure_keeps_last_successful_snapshot(self):
         self.assertIn("Analytics 새로고침 실패:", self.html)
         self.assertIn("기존에 확인된 분석 데이터는 유지됩니다.", self.html)
-        self.assertNotIn("data.analytics={status:'error',note:error.message||'Analytics 조회 실패',channels:[]}", self.html)
+        self.assertNotIn(
+            "data.analytics={status:'error',note:error.message||'Analytics 조회 실패',channels:[]}", self.html
+        )
 
     def test_refresh_discards_stale_workspace_success_and_failure_responses(self):
         start = self.html.index("async function load(){")
@@ -217,11 +251,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("원본 반려 기록은 보존됩니다.", self.html)
 
     def test_revision_api_creates_new_job_through_review_revision_rpc(self):
-        self.assertIn('class HostedJobRevisionReq(BaseModel)', self.api)
-        self.assertIn('def hosted_create_job_revision(', self.api)
+        self.assertIn("class HostedJobRevisionReq(BaseModel)", self.api)
+        self.assertIn("def hosted_create_job_revision(", self.api)
         self.assertIn('client.rpc("create_hosted_shorts_job_revision"', self.api)
         self.assertIn('"p_parent_job_id": str(parent_job_id)', self.api)
-        self.assertIn('Only rejected jobs can be revised', self.api)
+        self.assertIn("Only rejected jobs can be revised", self.api)
 
     def test_dashboard_never_coerces_uncollected_analytics_to_zero(self):
         self.assertIn("const netSubscribers=an.subscribers_gained!=null&&an.subscribers_lost!=null?", self.html)
@@ -230,24 +264,40 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
     def test_legacy_custom_accent_controls_are_hidden_and_header_theme_switcher_is_active(self):
-        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", self.html)
+        self.assertIn(
+            ":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", self.html
+        )
         for control in ("card-style", "density", "font-family", "chart-style"):
             self.assertIn('id="' + control + '"', self.html)
         self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
         self.assertNotIn('data-visual-theme="', self.html)
         self.assertIn('id="header-theme"', self.html)
-        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
-
+        self.assertIn(
+            "themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html
+        )
 
     def test_live_workspace_states_and_editor_controls_are_localized_in_english_and_japanese(self):
         for source in (
-            '"DEMO · 읽기 전용"', '"승인 완료"', '"업로드 대기"', '"비공개 업로드 중"',
-            '"게시 완료"', '"처리 대기"', '"접근 가능한 워크스페이스가 없습니다."',
-            '"국가 필터"', '"트렌드 키워드 검색"', '"장면 순서 타임라인"',
+            '"DEMO · 읽기 전용"',
+            '"승인 완료"',
+            '"업로드 대기"',
+            '"비공개 업로드 중"',
+            '"게시 완료"',
+            '"처리 대기"',
+            '"접근 가능한 워크스페이스가 없습니다."',
+            '"국가 필터"',
+            '"트렌드 키워드 검색"',
+            '"장면 순서 타임라인"',
             '"미리 들을 대사 일부를 입력하거나 비워 두면 현재 대본 앞부분을 사용합니다."',
-            '"시작(ms)"', '"종료(ms)"', '"자막 내용"', '"승인 권한이 없습니다"',
-            '"반려 권한이 없습니다"', '"위임 내역을 불러오는 중입니다."',
-            '"타임라인 편집"', '"영상 미리보기"', '"콘텐츠 렌더 워커"',
+            '"시작(ms)"',
+            '"종료(ms)"',
+            '"자막 내용"',
+            '"승인 권한이 없습니다"',
+            '"반려 권한이 없습니다"',
+            '"위임 내역을 불러오는 중입니다."',
+            '"타임라인 편집"',
+            '"영상 미리보기"',
+            '"콘텐츠 렌더 워커"',
         ):
             with self.subTest(source=source):
                 self.assertIn(source, self.i18n)
@@ -258,14 +308,22 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('"승인 권한이 없습니다":"You do not have approval permission"', self.i18n)
         self.assertIn('"승인 권한이 없습니다":"承認権限がありません"', self.i18n)
 
-
     def test_discovery_review_and_timeline_labels_have_english_and_japanese_copy(self):
         for source in (
-            '"최종 승인 후 게시 · 비공개 기본값"', '"Channel Performance · 최근 28일"',
-            '"트랙 / 클립"', '"타임라인 시작(ms)"', '"소스 시작(ms)"',
-            '"소스 종료(ms)"', '"항상 비공개"', '"차단 · 변경 불가"',
-            '"검토 권한 없음"', '"제작 승인"', '"일일 제작 목표"',
-            '"재편집 변형"', '"실제 프로세스 상태"', '"원본 출처 열기"',
+            '"최종 승인 후 게시 · 비공개 기본값"',
+            '"Channel Performance · 최근 28일"',
+            '"트랙 / 클립"',
+            '"타임라인 시작(ms)"',
+            '"소스 시작(ms)"',
+            '"소스 종료(ms)"',
+            '"항상 비공개"',
+            '"차단 · 변경 불가"',
+            '"검토 권한 없음"',
+            '"제작 승인"',
+            '"일일 제작 목표"',
+            '"재편집 변형"',
+            '"실제 프로세스 상태"',
+            '"원본 출처 열기"',
         ):
             with self.subTest(source=source):
                 self.assertIn(source, self.i18n)

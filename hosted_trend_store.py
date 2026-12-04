@@ -1,12 +1,107 @@
 """Read-only adapter for source-attributed public trend signals and history."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
 from hosted_intelligence import normalize_source_url
 
-REGIONS = ("KR", "US", "JP", "GB", "CA", "AU", "DE", "FR", "ES", "IT", "BR", "MX", "IN", "ID", "SG", "MY", "TH", "PH", "VN", "TR", "NL", "SE", "NO", "DK", "FI", "PL", "CH", "AT", "BE", "AR", "CL", "CO", "ZA", "NG", "EG", "AE", "SA", "NZ", "IE", "PT", "IL", "HK", "TW", "PK", "BD", "KE")
-REGION_NAMES = {"KR": "대한민국", "US": "미국", "JP": "일본", "GB": "영국", "CA": "캐나다", "AU": "호주", "DE": "독일", "FR": "프랑스", "ES": "스페인", "IT": "이탈리아", "BR": "브라질", "MX": "멕시코", "IN": "인도", "ID": "인도네시아", "SG": "싱가포르", "MY": "말레이시아", "TH": "태국", "PH": "필리핀", "VN": "베트남", "TR": "튀르키예", "NL": "네덜란드", "SE": "스웨덴", "NO": "노르웨이", "DK": "덴마크", "FI": "핀란드", "PL": "폴란드", "CH": "스위스", "AT": "오스트리아", "BE": "벨기에", "AR": "아르헨티나", "CL": "칠레", "CO": "콜롬비아", "ZA": "남아프리카공화국", "NG": "나이지리아", "EG": "이집트", "AE": "아랍에미리트", "SA": "사우디아라비아", "NZ": "뉴질랜드", "IE": "아일랜드", "PT": "포르투갈", "IL": "이스라엘", "HK": "홍콩", "TW": "대만", "PK": "파키스탄", "BD": "방글라데시", "KE": "케냐"}
+REGIONS = (
+    "KR",
+    "US",
+    "JP",
+    "GB",
+    "CA",
+    "AU",
+    "DE",
+    "FR",
+    "ES",
+    "IT",
+    "BR",
+    "MX",
+    "IN",
+    "ID",
+    "SG",
+    "MY",
+    "TH",
+    "PH",
+    "VN",
+    "TR",
+    "NL",
+    "SE",
+    "NO",
+    "DK",
+    "FI",
+    "PL",
+    "CH",
+    "AT",
+    "BE",
+    "AR",
+    "CL",
+    "CO",
+    "ZA",
+    "NG",
+    "EG",
+    "AE",
+    "SA",
+    "NZ",
+    "IE",
+    "PT",
+    "IL",
+    "HK",
+    "TW",
+    "PK",
+    "BD",
+    "KE",
+)
+REGION_NAMES = {
+    "KR": "대한민국",
+    "US": "미국",
+    "JP": "일본",
+    "GB": "영국",
+    "CA": "캐나다",
+    "AU": "호주",
+    "DE": "독일",
+    "FR": "프랑스",
+    "ES": "스페인",
+    "IT": "이탈리아",
+    "BR": "브라질",
+    "MX": "멕시코",
+    "IN": "인도",
+    "ID": "인도네시아",
+    "SG": "싱가포르",
+    "MY": "말레이시아",
+    "TH": "태국",
+    "PH": "필리핀",
+    "VN": "베트남",
+    "TR": "튀르키예",
+    "NL": "네덜란드",
+    "SE": "스웨덴",
+    "NO": "노르웨이",
+    "DK": "덴마크",
+    "FI": "핀란드",
+    "PL": "폴란드",
+    "CH": "스위스",
+    "AT": "오스트리아",
+    "BE": "벨기에",
+    "AR": "아르헨티나",
+    "CL": "칠레",
+    "CO": "콜롬비아",
+    "ZA": "남아프리카공화국",
+    "NG": "나이지리아",
+    "EG": "이집트",
+    "AE": "아랍에미리트",
+    "SA": "사우디아라비아",
+    "NZ": "뉴질랜드",
+    "IE": "아일랜드",
+    "PT": "포르투갈",
+    "IL": "이스라엘",
+    "HK": "홍콩",
+    "TW": "대만",
+    "PK": "파키스탄",
+    "BD": "방글라데시",
+    "KE": "케냐",
+}
 
 
 def _parse_timestamp(value):
@@ -24,12 +119,18 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     if period_type not in ("daily", "weekly"):
         raise ValueError("period_type must be daily or weekly")
     safe_limit = max(1, min(100, int(limit)))
-    rows = client.select("public_trend_signals", {
-        "select": "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
-        "period_type": f"eq.{period_type}",
-        "order": "rank_no.asc,created_at.desc",
-        "limit": str(max(1, min(500, safe_limit * 20))),
-    }) or []
+    rows = (
+        client.select(
+            "public_trend_signals",
+            {
+                "select": "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
+                "period_type": f"eq.{period_type}",
+                "order": "rank_no.asc,created_at.desc",
+                "limit": str(max(1, min(500, safe_limit * 20))),
+            },
+        )
+        or []
+    )
     all_items = []
     seen = set()
     for row in rows:
@@ -47,16 +148,31 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         item["source_url"] = normalize_source_url(source_url) or None
         all_items.append(item)
 
-    scans = client.select("public_trend_scans", {
-        "select": "status,completed_at,item_count,successful_sources,failed_sources,source_summary,updated_at",
-        "period_type": f"eq.{period_type}",
-        "order": "updated_at.desc",
-        "limit": "1",
-    }) or []
-    scan = scans[0] if scans else {
-        "status": "not_scanned", "completed_at": None, "item_count": 0,
-        "successful_sources": 0, "failed_sources": 0, "source_summary": {}, "updated_at": None,
-    }
+    scans = (
+        client.select(
+            "public_trend_scans",
+            {
+                "select": "status,completed_at,item_count,successful_sources,failed_sources,source_summary,updated_at",
+                "period_type": f"eq.{period_type}",
+                "order": "updated_at.desc",
+                "limit": "1",
+            },
+        )
+        or []
+    )
+    scan = (
+        scans[0]
+        if scans
+        else {
+            "status": "not_scanned",
+            "completed_at": None,
+            "item_count": 0,
+            "successful_sources": 0,
+            "failed_sources": 0,
+            "source_summary": {},
+            "updated_at": None,
+        }
+    )
     # A percentile is only meaningful inside the same market and source. It is
     # deliberately not a cross-platform/global popularity score.
     source_groups = {}
@@ -73,9 +189,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         )
         denominator = len(ranked) - 1
         for index, item in enumerate(ranked):
-            item["source_rank_percentile"] = (
-                round((1 - index / denominator) * 100, 1) if denominator > 0 else None
-            )
+            item["source_rank_percentile"] = round((1 - index / denominator) * 100, 1) if denominator > 0 else None
             item["rank_scope"] = "same_region_and_source"
 
     source_summary = scan.get("source_summary") if isinstance(scan.get("source_summary"), dict) else {}
@@ -84,12 +198,18 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     # scan may legitimately return zero current signals while prior observations
     # remain useful for timelines and must not disappear from the dashboard.
     try:
-        observations = client.select("public_trend_signal_observations", {
-            "select": "region,topic,source_name,source_score,source_score_label,source_rank,observed_at",
-            "period_type": f"eq.{period_type}",
-            "order": "observed_at.desc",
-            "limit": "2000",
-        }) or []
+        observations = (
+            client.select(
+                "public_trend_signal_observations",
+                {
+                    "select": "region,topic,source_name,source_score,source_score_label,source_rank,observed_at",
+                    "period_type": f"eq.{period_type}",
+                    "order": "observed_at.desc",
+                    "limit": "2000",
+                },
+            )
+            or []
+        )
         observation_store_available = True
     except Exception as exc:
         # Keep the dashboard readable during a staged rollout where the
@@ -110,17 +230,24 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         if not stamp or not region or not topic:
             continue
         day = stamp.date().isoformat()
-        bucket = timeseries_buckets.setdefault((day, region), {
-            "date": day, "region": region, "observation_count": 0,
-            "topics": set(), "sources": set(),
-        })
+        bucket = timeseries_buckets.setdefault(
+            (day, region),
+            {
+                "date": day,
+                "region": region,
+                "observation_count": 0,
+                "topics": set(),
+                "sources": set(),
+            },
+        )
         bucket["observation_count"] += 1
         bucket["topics"].add(topic)
         if source:
             bucket["sources"].add(source)
     market_timeseries = [
         {
-            "date": bucket["date"], "region": bucket["region"],
+            "date": bucket["date"],
+            "region": bucket["region"],
             "observation_count": bucket["observation_count"],
             "unique_topic_count": len(bucket["topics"]),
             "source_count": len(bucket["sources"]),
@@ -129,10 +256,15 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     ]
     global_timeseries_buckets = {}
     for point in market_timeseries:
-        bucket = global_timeseries_buckets.setdefault(point["date"], {
-            "date": point["date"], "observation_count": 0,
-            "regions": set(), "sources": set(),
-        })
+        bucket = global_timeseries_buckets.setdefault(
+            point["date"],
+            {
+                "date": point["date"],
+                "observation_count": 0,
+                "regions": set(),
+                "sources": set(),
+            },
+        )
         bucket["observation_count"] += point["observation_count"]
         bucket["regions"].add(point["region"])
         # Reuse the per-market/day source set built in the single observation pass.
@@ -141,8 +273,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         bucket["sources"].update(market_bucket["sources"])
     global_timeseries = [
         {
-            "date": bucket["date"], "observation_count": bucket["observation_count"],
-            "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]),
+            "date": bucket["date"],
+            "observation_count": bucket["observation_count"],
+            "market_count": len(bucket["regions"]),
+            "source_count": len(bucket["sources"]),
         }
         for _, bucket in sorted(global_timeseries_buckets.items())
     ]
@@ -167,12 +301,15 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         item["stale"] = status != "success"
         key = (item["region"], source_name, " ".join(str(item.get("topic") or "").casefold().split()))
         history = sorted(history_by_key.get(key, []), key=lambda pair: pair[0])[-7:]
-        item["history"] = [{
-            "observed_at": observation.get("observed_at"),
-            "source_score": observation.get("source_score"),
-            "source_score_label": observation.get("source_score_label"),
-            "source_rank": observation.get("source_rank"),
-        } for _, observation in history]
+        item["history"] = [
+            {
+                "observed_at": observation.get("observed_at"),
+                "source_score": observation.get("source_score"),
+                "source_score_label": observation.get("source_score_label"),
+                "source_rank": observation.get("source_rank"),
+            }
+            for _, observation in history
+        ]
         item["growth_pct"] = None
         if not item["stale"] and current_scan_at and len(history) >= 2:
             previous = next((obs for stamp, obs in reversed(history) if stamp < current_scan_at), None)
@@ -180,9 +317,15 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             previous_score = previous.get("source_score") if previous else None
             current_label = item.get("source_score_label")
             previous_label = previous.get("source_score_label") if previous else None
-            if (isinstance(current_score, (int, float)) and not isinstance(current_score, bool)
-                    and isinstance(previous_score, (int, float)) and not isinstance(previous_score, bool)
-                    and previous_score > 0 and current_label and current_label == previous_label):
+            if (
+                isinstance(current_score, (int, float))
+                and not isinstance(current_score, bool)
+                and isinstance(previous_score, (int, float))
+                and not isinstance(previous_score, bool)
+                and previous_score > 0
+                and current_label
+                and current_label == previous_label
+            ):
                 item["growth_pct"] = round(((current_score - previous_score) / previous_score) * 100, 1)
 
     market_summary = {}
@@ -190,16 +333,20 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         market_items = [item for item in all_items if item["region"] == region]
         sources = sorted({str(item.get("source_name")) for item in market_items if item.get("source_name")})
         region_health = [
-            details for details in source_summary.values()
+            details
+            for details in source_summary.values()
             if isinstance(details, dict) and str(details.get("region") or "").upper() == region
         ]
         successful_source_count = sum(details.get("status") == "success" for details in region_health)
         failed_source_count = sum(details.get("status") == "failed" for details in region_health)
         coverage_status = (
-            "observed" if market_items else
-            "scanned_no_signals" if successful_source_count else
-            "source_failed" if failed_source_count else
-            "not_observed"
+            "observed"
+            if market_items
+            else "scanned_no_signals"
+            if successful_source_count
+            else "source_failed"
+            if failed_source_count
+            else "not_observed"
         )
         market_summary[region] = {
             "signal_count": len(market_items),
@@ -213,7 +360,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "growth_signal_count": sum(item.get("growth_pct") is not None for item in market_items),
             "stale_signal_count": sum(bool(item.get("stale")) for item in market_items),
             "top_signal": market_items[0]["topic"] if market_items else None,
-            "best_source_rank": min((int(item.get("rank_no") or 0) for item in market_items if item.get("rank_no") is not None), default=None),
+            "best_source_rank": min(
+                (int(item.get("rank_no") or 0) for item in market_items if item.get("rank_no") is not None),
+                default=None,
+            ),
         }
     growth_available = any(item.get("growth_pct") is not None for item in all_items)
     # Cross-market overlap is an observed co-occurrence count, not a synthetic
@@ -223,11 +373,14 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         normalized = " ".join(str(item.get("topic") or "").casefold().split())
         if not normalized:
             continue
-        bucket = topic_markets.setdefault(normalized, {
-            "topic": str(item.get("topic") or "").strip(),
-            "regions": set(),
-            "sources": set(),
-        })
+        bucket = topic_markets.setdefault(
+            normalized,
+            {
+                "topic": str(item.get("topic") or "").strip(),
+                "regions": set(),
+                "sources": set(),
+            },
+        )
         bucket["regions"].add(item["region"])
         if item.get("source_name"):
             bucket["sources"].add(str(item["source_name"]))
@@ -241,7 +394,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         for bucket in topic_markets.values()
         if len(bucket["regions"]) >= 2
     ]
-    cross_market_topics.sort(key=lambda entry: (-entry["market_count"], -entry["source_count"], entry["topic"].casefold()))
+    cross_market_topics.sort(
+        key=lambda entry: (-entry["market_count"], -entry["source_count"], entry["topic"].casefold())
+    )
     category_buckets = {}
     for item in all_items:
         category = str(item.get("matched_channel") or "Unclassified")
@@ -251,13 +406,20 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         if item.get("source_name"):
             bucket["sources"].add(str(item["source_name"]))
     category_summary = [
-        {"category": category, "signal_count": bucket["signal_count"],
-         "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]),
-         "regions": sorted(bucket["regions"])}
+        {
+            "category": category,
+            "signal_count": bucket["signal_count"],
+            "market_count": len(bucket["regions"]),
+            "source_count": len(bucket["sources"]),
+            "regions": sorted(bucket["regions"]),
+        }
         for category, bucket in category_buckets.items()
     ]
     category_summary.sort(key=lambda row: (-row["signal_count"], -row["market_count"], row["category"].casefold()))
-    observed_regions = sorted({region for region, market in market_summary.items() if market.get("signal_count", 0) > 0} | {item["region"] for item in all_items})
+    observed_regions = sorted(
+        {region for region, market in market_summary.items() if market.get("signal_count", 0) > 0}
+        | {item["region"] for item in all_items}
+    )
     observed_signal_count = len(all_items)
     observed_source_count = len({str(item.get("source_name")) for item in all_items if item.get("source_name")})
     observed_market_count = sum(1 for region in REGIONS if market_summary.get(region, {}).get("signal_count", 0) > 0)

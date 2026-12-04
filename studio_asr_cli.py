@@ -1,4 +1,5 @@
 """Local-only CLI for optional WhisperX subtitle transcription."""
+
 from __future__ import annotations
 
 import argparse

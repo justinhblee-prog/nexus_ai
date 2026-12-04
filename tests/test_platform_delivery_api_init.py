@@ -46,7 +46,10 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     connection.execute("PRAGMA foreign_keys=ON")
                     return connection
 
-                with patch.object(api_server, "get_db", side_effect=connect_database), patch.object(api_server, "record_event"):
+                with (
+                    patch.object(api_server, "get_db", side_effect=connect_database),
+                    patch.object(api_server, "record_event"),
+                ):
                     api_server.init_app_db()
                     db = connect_database()
                     try:
@@ -138,8 +141,10 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     connection.execute("PRAGMA foreign_keys=ON")
                     return connection
 
-                with patch.object(api_server, "get_db", side_effect=connect_database), \
-                     patch.object(api_server, "record_event"):
+                with (
+                    patch.object(api_server, "get_db", side_effect=connect_database),
+                    patch.object(api_server, "record_event"),
+                ):
                     api_server.init_app_db()
                     db = connect_database()
                     try:
@@ -147,8 +152,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                             db.execute(
                                 "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) "
                                 "VALUES (?,?,?,?,?,?)",
-                                ("Test Channel", f"Test {index}", "Script", path,
-                                 "최종컨펌 대기", "2026-12-01"),
+                                ("Test Channel", f"Test {index}", "Script", path, "최종컨펌 대기", "2026-12-01"),
                             )
                         db.commit()
                     finally:
@@ -160,21 +164,15 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                         )
                     )["session"]
                     changed = api_server.create_platform_delivery_session(
-                        api_server.DeliverySessionCreateReq(
-                            job_id=2, platform="TikTok", destination_id="test-creator"
-                        )
+                        api_server.DeliverySessionCreateReq(job_id=2, platform="TikTok", destination_id="test-creator")
                     )["session"]
                     with open(media_paths[1], "wb") as media:
                         media.write(b"replaced-video-bytes")
 
                     result = api_server.reconcile_pending_delivery_sessions()
                     self.assertEqual(result, {"checked": 2, "invalidated": 1})
-                    valid_after = api_server.read_platform_delivery_session(
-                        valid["idempotency_key"]
-                    )["session"]
-                    changed_after = api_server.read_platform_delivery_session(
-                        changed["idempotency_key"]
-                    )["session"]
+                    valid_after = api_server.read_platform_delivery_session(valid["idempotency_key"])["session"]
+                    changed_after = api_server.read_platform_delivery_session(changed["idempotency_key"])["session"]
                     self.assertEqual(valid_after["state"], "planned")
                     self.assertEqual(changed_after["state"], "failed")
                     self.assertEqual(changed_after["last_error_code"], "media_missing_or_changed")
@@ -199,15 +197,17 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     connection.execute("PRAGMA foreign_keys=ON")
                     return connection
 
-                with patch.object(api_server, "get_db", side_effect=connect_database), patch.object(api_server, "record_event"):
+                with (
+                    patch.object(api_server, "get_db", side_effect=connect_database),
+                    patch.object(api_server, "record_event"),
+                ):
                     api_server.init_app_db()
                     db = connect_database()
                     try:
                         db.execute(
                             "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) "
                             "VALUES (?,?,?,?,?,?)",
-                            ("Test Channel", "Many plans", "Script", media_path,
-                             "최종컨펌 대기", "2026-12-01"),
+                            ("Test Channel", "Many plans", "Script", media_path, "최종컨펌 대기", "2026-12-01"),
                         )
                         db.commit()
                     finally:
@@ -216,7 +216,8 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     for index in range(105):
                         api_server.create_platform_delivery_session(
                             api_server.DeliverySessionCreateReq(
-                                job_id=1, platform="YouTube Shorts",
+                                job_id=1,
+                                platform="YouTube Shorts",
                                 destination_id=f"test-channel-{index}",
                             )
                         )
@@ -247,8 +248,10 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                     connection.row_factory = sqlite3.Row
                     return connection
 
-                with patch.object(api_server, "get_db", side_effect=connect_database), \
-                     patch.object(api_server, "record_event"):
+                with (
+                    patch.object(api_server, "get_db", side_effect=connect_database),
+                    patch.object(api_server, "record_event"),
+                ):
                     api_server.init_app_db()
                     db = connect_database()
                     try:
@@ -266,9 +269,7 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
                         )
                     )
                     api_server.create_platform_delivery_session(
-                        api_server.DeliverySessionCreateReq(
-                            job_id=1, platform="TikTok", destination_id="queue-creator"
-                        )
+                        api_server.DeliverySessionCreateReq(job_id=1, platform="TikTok", destination_id="queue-creator")
                     )
                     summary = api_server.summarize_platform_delivery_sessions()
                     self.assertEqual(summary["total"], 2)
@@ -322,20 +323,23 @@ class PlatformDeliveryApiSchemaTests(unittest.TestCase):
             reopened = sqlite3.connect(database_path)
             try:
                 columns = {
-                    row[1]
-                    for row in reopened.execute(
-                        "PRAGMA table_info(platform_delivery_sessions)"
-                    ).fetchall()
+                    row[1] for row in reopened.execute("PRAGMA table_info(platform_delivery_sessions)").fetchall()
                 }
-                self.assertTrue({
-                    "idempotency_key", "job_id", "platform", "destination_id",
-                    "media_sha256", "state", "session_json", "created_at", "updated_at",
-                }.issubset(columns))
+                self.assertTrue(
+                    {
+                        "idempotency_key",
+                        "job_id",
+                        "platform",
+                        "destination_id",
+                        "media_sha256",
+                        "state",
+                        "session_json",
+                        "created_at",
+                        "updated_at",
+                    }.issubset(columns)
+                )
                 indexes = {
-                    row[1]
-                    for row in reopened.execute(
-                        "PRAGMA index_list(platform_delivery_sessions)"
-                    ).fetchall()
+                    row[1] for row in reopened.execute("PRAGMA index_list(platform_delivery_sessions)").fetchall()
                 }
                 self.assertIn("sqlite_autoindex_platform_delivery_sessions_1", indexes)
                 self.assertIn("idx_delivery_sessions_job", indexes)

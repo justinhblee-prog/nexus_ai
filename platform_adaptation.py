@@ -3,6 +3,7 @@
 This layer only renders local media variants and metadata packages. It never
 uploads, schedules, or approves content.
 """
+
 from __future__ import annotations
 
 import os
@@ -46,7 +47,7 @@ def _truncate_editorial_text(value: str, limit: int) -> tuple[str, bool]:
     text = " ".join(str(value or "").split())
     if len(text) <= limit:
         return text, False
-    clipped = text[:max(1, limit - 1)]
+    clipped = text[: max(1, limit - 1)]
     if " " in clipped:
         clipped = clipped.rsplit(" ", 1)[0]
     return clipped.rstrip(" ,;:-") + "…", True
@@ -68,9 +69,7 @@ def build_platform_metadata(
     if not source_title:
         raise ValueError("title is required")
     source_description = str(description or "").strip()
-    clean_title, title_truncated = _truncate_editorial_text(
-        source_title, EDITORIAL_LIMITS[platform_id]["title"]
-    )
+    clean_title, title_truncated = _truncate_editorial_text(source_title, EDITORIAL_LIMITS[platform_id]["title"])
     clean_description, body_truncated = _truncate_editorial_text(
         source_description, EDITORIAL_LIMITS[platform_id]["body"]
     )
@@ -140,6 +139,7 @@ def build_platform_metadata(
         "requires_human_review": True,
     }
 
+
 def validate_platform_variant(path: str, platform_id: str, validator):
     """Apply common codec/audio/duration QA with the selected platform's dimensions."""
     if platform_id not in PROFILES:
@@ -165,19 +165,36 @@ def _platform_render_command(binary, source, target, scale_crop, profile, encode
     else:
         video_options = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "22"]
     return [
-        binary, "-hide_banner", "-nostdin", "-n", "-i", source,
-        "-map", "0:v:0", "-map", "0:a?",
-        "-vf", scale_crop,
+        binary,
+        "-hide_banner",
+        "-nostdin",
+        "-n",
+        "-i",
+        source,
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a?",
+        "-vf",
+        scale_crop,
         *video_options,
-        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
-        "-af", f"loudnorm=I={profile.audio_loudness_i}:TP=-1.5:LRA=11",
-        "-movflags", "+faststart", target,
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-af",
+        f"loudnorm=I={profile.audio_loudness_i}:TP=-1.5:LRA=11",
+        "-movflags",
+        "+faststart",
+        target,
     ]
 
 
-def render_platform_variant(source_path: str, output_path: str, platform_id: str,
-                            *, ffmpeg_bin: str | None = None,
-                            timeout: int = 900) -> dict:
+def render_platform_variant(
+    source_path: str, output_path: str, platform_id: str, *, ffmpeg_bin: str | None = None, timeout: int = 900
+) -> dict:
     """Transcode a master into the platform profile, using NVENC with safe CPU fallback."""
     if platform_id not in PROFILES:
         raise ValueError("unsupported platform_id")
@@ -203,9 +220,7 @@ def render_platform_variant(source_path: str, output_path: str, platform_id: str
     requested = os.getenv("NEXUS_VIDEO_ENCODER", "auto").strip().lower()
     encoder = select_video_encoder(requested, ffmpeg_binary=binary)
     command = _platform_render_command(binary, source, target, scale_crop, profile, encoder)
-    completed = subprocess.run(
-        command, capture_output=True, text=True, timeout=timeout, check=False
-    )
+    completed = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     if completed.returncode != 0 and requested == "auto" and encoder == "h264_nvenc":
         logging.getLogger("nexus.video").warning(
             "NVENC platform transcode failed; retrying with libx264 (%s)", platform_id
@@ -217,16 +232,12 @@ def render_platform_variant(source_path: str, output_path: str, platform_id: str
             pass
         encoder = "libx264"
         command = _platform_render_command(binary, source, target, scale_crop, profile, encoder)
-        completed = subprocess.run(
-            command, capture_output=True, text=True, timeout=timeout, check=False
-        )
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     if completed.returncode != 0:
         raise RuntimeError("ffmpeg_variant_failed")
     if not os.path.isfile(target) or os.path.getsize(target) <= 1024:
         raise RuntimeError("variant_output_missing_or_empty")
-    logging.getLogger("nexus.video").info(
-        "platform_variant_encoder=%s platform=%s", encoder, platform_id
-    )
+    logging.getLogger("nexus.video").info("platform_variant_encoder=%s platform=%s", encoder, platform_id)
     return {
         "platform_id": platform_id,
         "source_path": source,
@@ -241,9 +252,9 @@ def render_platform_variant(source_path: str, output_path: str, platform_id: str
     }
 
 
-def render_platform_variants(source_path: str, output_dir: str, platform_ids: list[str],
-                             *, ffmpeg_bin: str | None = None,
-                             timeout: int = 900) -> dict:
+def render_platform_variants(
+    source_path: str, output_dir: str, platform_ids: list[str], *, ffmpeg_bin: str | None = None, timeout: int = 900
+) -> dict:
     """Render each requested derivative independently; one failure won't hide others."""
     if not isinstance(platform_ids, list) or not platform_ids:
         raise ValueError("platform_ids must be a non-empty list")
@@ -260,8 +271,11 @@ def render_platform_variants(source_path: str, output_dir: str, platform_ids: li
             results[platform_id] = {
                 "status": "ready",
                 **render_platform_variant(
-                    source_path, output_path, platform_id,
-                    ffmpeg_bin=ffmpeg_bin, timeout=timeout,
+                    source_path,
+                    output_path,
+                    platform_id,
+                    ffmpeg_bin=ffmpeg_bin,
+                    timeout=timeout,
                 ),
             }
         except Exception as exc:

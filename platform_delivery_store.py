@@ -4,6 +4,7 @@ No provider calls or credential storage occur here. Callers own the connection a
 transaction lifecycle; transitions use compare-and-swap to prevent stale workers
 from overwriting a newer session state.
 """
+
 from __future__ import annotations
 
 import base64
@@ -62,9 +63,17 @@ def create_delivery_session(connection: sqlite3.Connection, session: dict) -> di
                (idempotency_key, job_id, platform, destination_id, media_sha256,
                 state, session_json, created_at, updated_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (session["idempotency_key"], session["job_id"], session["platform"],
-             session["destination_id"], session["media_sha256"], session["state"],
-             payload, now, now),
+            (
+                session["idempotency_key"],
+                session["job_id"],
+                session["platform"],
+                session["destination_id"],
+                session["media_sha256"],
+                session["state"],
+                payload,
+                now,
+                now,
+            ),
         )
         connection.commit()
     except sqlite3.IntegrityError:
@@ -94,7 +103,8 @@ def get_delivery_session(connection: sqlite3.Connection, idempotency_key: str) -
 def _encode_delivery_cursor(created_at: str, idempotency_key: str, state: str | None) -> str:
     payload = json.dumps(
         {"v": 1, "created_at": created_at, "idempotency_key": idempotency_key, "state": state},
-        sort_keys=True, separators=(",", ":"),
+        sort_keys=True,
+        separators=(",", ":"),
     ).encode("utf-8")
     return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
 
@@ -107,18 +117,22 @@ def _decode_delivery_cursor(cursor: str, state: str | None) -> tuple[str, str]:
         payload = json.loads(base64.b64decode(padded, altchars=b"-_", validate=True))
     except (ValueError, TypeError, binascii.Error, json.JSONDecodeError):
         raise ValueError("delivery_session_cursor_invalid") from None
-    if (not isinstance(payload, dict) or payload.get("v") != 1
-            or payload.get("state") != state
-            or not isinstance(payload.get("created_at"), str)
-            or not payload["created_at"]
-            or not isinstance(payload.get("idempotency_key"), str)
-            or not payload["idempotency_key"]):
+    if (
+        not isinstance(payload, dict)
+        or payload.get("v") != 1
+        or payload.get("state") != state
+        or not isinstance(payload.get("created_at"), str)
+        or not payload["created_at"]
+        or not isinstance(payload.get("idempotency_key"), str)
+        or not payload["idempotency_key"]
+    ):
         raise ValueError("delivery_session_cursor_invalid")
     return payload["created_at"], payload["idempotency_key"]
 
 
-def list_delivery_sessions(connection: sqlite3.Connection, *, state: str | None = None,
-                           limit: int = 50, cursor: str | None = None) -> dict:
+def list_delivery_sessions(
+    connection: sqlite3.Connection, *, state: str | None = None, limit: int = 50, cursor: str | None = None
+) -> dict:
     """Return one keyset-paginated page; cursor is bound to its optional state filter."""
     if state is not None and state not in STATES:
         raise ValueError("delivery_session_state_invalid")
@@ -136,15 +150,13 @@ def list_delivery_sessions(connection: sqlite3.Connection, *, state: str | None 
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     rows = connection.execute(
         "SELECT session_json, created_at, idempotency_key FROM platform_delivery_sessions"
-        + where + " ORDER BY created_at DESC, idempotency_key DESC LIMIT ?",
+        + where
+        + " ORDER BY created_at DESC, idempotency_key DESC LIMIT ?",
         (*params, limit + 1),
     ).fetchall()
     has_more = len(rows) > limit
     page = rows[:limit]
-    items = [
-        json.loads(row["session_json"] if isinstance(row, sqlite3.Row) else row[0])
-        for row in page
-    ]
+    items = [json.loads(row["session_json"] if isinstance(row, sqlite3.Row) else row[0]) for row in page]
     next_cursor = None
     if has_more and page:
         last = page[-1]
@@ -154,12 +166,10 @@ def list_delivery_sessions(connection: sqlite3.Connection, *, state: str | None 
     return {"items": items, "next_cursor": next_cursor}
 
 
-
 def count_delivery_sessions_by_state(connection: sqlite3.Connection) -> dict[str, int]:
     """Return a complete state-count snapshot using one read-only aggregate query."""
     rows = connection.execute(
-        "SELECT state, COUNT(*) AS session_count "
-        "FROM platform_delivery_sessions GROUP BY state"
+        "SELECT state, COUNT(*) AS session_count FROM platform_delivery_sessions GROUP BY state"
     ).fetchall()
     counts = {state: 0 for state in STATES}
     for row in rows:
@@ -170,8 +180,7 @@ def count_delivery_sessions_by_state(connection: sqlite3.Connection) -> dict[str
     return counts
 
 
-def update_delivery_session(connection: sqlite3.Connection, session: dict, *,
-                            expected_state: str) -> dict:
+def update_delivery_session(connection: sqlite3.Connection, session: dict, *, expected_state: str) -> dict:
     """Persist a transition only if stored state matches expected_state."""
     _validate_session(session)
     if expected_state not in STATES:

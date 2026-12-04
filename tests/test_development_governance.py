@@ -21,9 +21,7 @@ def current_pr_shas():
         check=True,
     ).stdout
     parents = [
-        line.split()[1]
-        for line in commit_object.splitlines()
-        if line.startswith("parent ") and len(line.split()) == 2
+        line.split()[1] for line in commit_object.splitlines() if line.startswith("parent ") and len(line.split()) == 2
     ]
     if len(parents) == 2:
         return parents[0], parents[1]
@@ -34,13 +32,15 @@ class DevelopmentGovernanceTests(unittest.TestCase):
     def test_governance_guard_accepts_the_required_draft_pr_and_safe_defaults(self):
         env = os.environ.copy()
         base_sha, head_sha = current_pr_shas()
-        env.update({
-            "PR_DRAFT": "true",
-            "PR_BASE_REF": "integration/nexus-full-stack-20261127",
-            "PR_HEAD_REF": "feat/nexus-user-onboarding-web-oauth-20261127",
-            "PR_BASE_SHA": base_sha,
-            "PR_HEAD_SHA": head_sha,
-        })
+        env.update(
+            {
+                "PR_DRAFT": "true",
+                "PR_BASE_REF": "integration/nexus-full-stack-20261127",
+                "PR_HEAD_REF": "feat/nexus-user-onboarding-web-oauth-20261127",
+                "PR_BASE_SHA": base_sha,
+                "PR_HEAD_SHA": head_sha,
+            }
+        )
         result = subprocess.run(
             [sys.executable, str(SCRIPT)],
             cwd=ROOT,
@@ -55,13 +55,15 @@ class DevelopmentGovernanceTests(unittest.TestCase):
     def test_governance_guard_rejects_a_stale_or_mismatched_head_sha(self):
         base_sha, head_sha = current_pr_shas()
         env = os.environ.copy()
-        env.update({
-            "PR_DRAFT": "true",
-            "PR_BASE_REF": "integration/nexus-full-stack-20261127",
-            "PR_HEAD_REF": "feat/nexus-user-onboarding-web-oauth-20261127",
-            "PR_BASE_SHA": base_sha,
-            "PR_HEAD_SHA": "0" * 40,
-        })
+        env.update(
+            {
+                "PR_DRAFT": "true",
+                "PR_BASE_REF": "integration/nexus-full-stack-20261127",
+                "PR_HEAD_REF": "feat/nexus-user-onboarding-web-oauth-20261127",
+                "PR_BASE_SHA": base_sha,
+                "PR_HEAD_SHA": "0" * 40,
+            }
+        )
         result = subprocess.run(
             [sys.executable, str(SCRIPT)],
             cwd=ROOT,
@@ -76,13 +78,15 @@ class DevelopmentGovernanceTests(unittest.TestCase):
     def test_governance_guard_accepts_the_explicit_onboarding_stack_base(self):
         env = os.environ.copy()
         base_sha, head_sha = current_pr_shas()
-        env.update({
-            "PR_DRAFT": "true",
-            "PR_BASE_REF": "feat/nexus-user-onboarding-web-oauth-20261127",
-            "PR_HEAD_REF": "fix/nexus-tiktok-scope-capability-copy-20261130",
-            "PR_BASE_SHA": base_sha,
-            "PR_HEAD_SHA": head_sha,
-        })
+        env.update(
+            {
+                "PR_DRAFT": "true",
+                "PR_BASE_REF": "feat/nexus-user-onboarding-web-oauth-20261127",
+                "PR_HEAD_REF": "fix/nexus-tiktok-scope-capability-copy-20261130",
+                "PR_BASE_SHA": base_sha,
+                "PR_HEAD_SHA": head_sha,
+            }
+        )
         result = subprocess.run(
             [sys.executable, str(SCRIPT)],
             cwd=ROOT,
@@ -97,13 +101,15 @@ class DevelopmentGovernanceTests(unittest.TestCase):
     def test_governance_guard_accepts_the_explicit_nexus_delivery_stack_base(self):
         env = os.environ.copy()
         base_sha, head_sha = current_pr_shas()
-        env.update({
-            "PR_DRAFT": "true",
-            "PR_BASE_REF": "feat/nexus-job-event-progress-20261201",
-            "PR_HEAD_REF": "feat/nexus-analytics-readmodels-20261201",
-            "PR_BASE_SHA": base_sha,
-            "PR_HEAD_SHA": head_sha,
-        })
+        env.update(
+            {
+                "PR_DRAFT": "true",
+                "PR_BASE_REF": "feat/nexus-job-event-progress-20261201",
+                "PR_HEAD_REF": "feat/nexus-analytics-readmodels-20261201",
+                "PR_BASE_SHA": base_sha,
+                "PR_HEAD_SHA": head_sha,
+            }
+        )
         result = subprocess.run(
             [sys.executable, str(SCRIPT)],
             cwd=ROOT,
@@ -118,13 +124,15 @@ class DevelopmentGovernanceTests(unittest.TestCase):
     def test_governance_guard_rejects_an_unapproved_stack_base(self):
         env = os.environ.copy()
         base_sha, head_sha = current_pr_shas()
-        env.update({
-            "PR_DRAFT": "true",
-            "PR_BASE_REF": "feature/unapproved-base",
-            "PR_HEAD_REF": "fix/nexus-tiktok-scope-capability-copy-20261130",
-            "PR_BASE_SHA": base_sha,
-            "PR_HEAD_SHA": head_sha,
-        })
+        env.update(
+            {
+                "PR_DRAFT": "true",
+                "PR_BASE_REF": "feature/unapproved-base",
+                "PR_HEAD_REF": "fix/nexus-tiktok-scope-capability-copy-20261130",
+                "PR_BASE_SHA": base_sha,
+                "PR_HEAD_SHA": head_sha,
+            }
+        )
         result = subprocess.run(
             [sys.executable, str(SCRIPT)],
             cwd=ROOT,
@@ -138,11 +146,13 @@ class DevelopmentGovernanceTests(unittest.TestCase):
 
     def test_governance_guard_rejects_non_draft_pull_requests(self):
         env = os.environ.copy()
-        env.update({
-            "PR_DRAFT": "false",
-            "PR_BASE_REF": "integration/nexus-full-stack-20261127",
-            "PR_HEAD_REF": "feat/nexus-user-onboarding-web-oauth-20261127",
-        })
+        env.update(
+            {
+                "PR_DRAFT": "false",
+                "PR_BASE_REF": "integration/nexus-full-stack-20261127",
+                "PR_HEAD_REF": "feat/nexus-user-onboarding-web-oauth-20261127",
+            }
+        )
         result = subprocess.run(
             [sys.executable, str(SCRIPT)],
             cwd=ROOT,
@@ -154,17 +164,18 @@ class DevelopmentGovernanceTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("must remain Draft", result.stderr)
 
-
     def test_governance_guard_accepts_the_explicit_world_map_stack_base(self):
         env = os.environ.copy()
         base_sha, head_sha = current_pr_shas()
-        env.update({
-            "PR_DRAFT": "true",
-            "PR_BASE_REF": "feat/nexus-global-world-map-wide-20261203",
-            "PR_HEAD_REF": "feat/nexus-demo-data-aurora-theme-20261203",
-            "PR_BASE_SHA": base_sha,
-            "PR_HEAD_SHA": head_sha,
-        })
+        env.update(
+            {
+                "PR_DRAFT": "true",
+                "PR_BASE_REF": "feat/nexus-global-world-map-wide-20261203",
+                "PR_HEAD_REF": "feat/nexus-demo-data-aurora-theme-20261203",
+                "PR_BASE_SHA": base_sha,
+                "PR_HEAD_SHA": head_sha,
+            }
+        )
         result = subprocess.run(
             [sys.executable, str(SCRIPT)],
             cwd=ROOT,
@@ -175,7 +186,6 @@ class DevelopmentGovernanceTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS:", result.stdout)
-
 
 
 if __name__ == "__main__":

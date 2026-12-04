@@ -4,6 +4,7 @@ The worker is disabled by default. It processes only service-queued requests
 whose user refresh sessions were revoked, and it never deletes shared workspace
 content. Any uncertain ownership or incomplete cleanup blocks/retries the job.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -72,20 +73,14 @@ def _inventory_storage(admin, user_id, deleting, shared):
     objects = []
     offset = 0
     while True:
-        page = admin.list_account_deletion_storage_objects(
-            user_id, limit=1000, offset=offset, workspace_ids=deleting
-        )
+        page = admin.list_account_deletion_storage_objects(user_id, limit=1000, offset=offset, workspace_ids=deleting)
         objects.extend(page)
         if len(page) < 1000:
             break
         offset += len(page)
 
     gallery = admin.list_account_personal_gallery_images(user_id)
-    gallery_keys = {
-        key for row in gallery
-        for key in (row.get("storage_key"), row.get("thumbnail_key"))
-        if key
-    }
+    gallery_keys = {key for row in gallery for key in (row.get("storage_key"), row.get("thumbnail_key")) if key}
     buckets_by_name = defaultdict(set)
     for item in objects:
         buckets_by_name[item.get("name") or ""].add(item.get("bucket_id"))
@@ -137,8 +132,10 @@ def _cleanup_oauth(
 
         if state not in {"revoked", "preserved", "not_required"}:
             active = [row for row in group if row.get("status") == "connected"]
-            if state is None and active and admin.has_active_connection_outside_workspaces(
-                provider_account_id, deleting, provider=provider
+            if (
+                state is None
+                and active
+                and admin.has_active_connection_outside_workspaces(provider_account_id, deleting, provider=provider)
             ):
                 recorded = admin.set_account_deletion_oauth_state(user_id, provider_hash, "preserved")
                 if recorded != "preserved":
@@ -198,8 +195,11 @@ def _cleanup_oauth(
                         encrypted = encrypt_token(rotated_refresh, provider=provider)
                         refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
                         from datetime import datetime, timedelta, timezone
+
                         expires_at = (datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)).isoformat()
-                        scopes = [scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()]
+                        scopes = [
+                            scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()
+                        ]
                         admin.upsert_credential(
                             str(connection["connection_id"]),
                             connection["workspace_id"],
@@ -217,6 +217,7 @@ def _cleanup_oauth(
         # Credentials are removed only after a durable terminal state.
         for connection in group:
             admin.delete_credential(str(connection["connection_id"]))
+
 
 def _remaining_storage_objects(admin, user_id, workspace_ids):
     objects = []
@@ -341,30 +342,22 @@ def process_one_account_deletion(
         if any(int(value or 0) for value in final_private_counts.values()) or final_storage:
             raise AccountDeletionRetry("final_verification", "private_or_storage_references_remain")
 
-        if not admin.update_account_deletion_request(
-            user_id, worker_id, "completed", "complete", None, retry_seconds
-        ):
+        if not admin.update_account_deletion_request(user_id, worker_id, "completed", "complete", None, retry_seconds):
             raise SupabaseAdminError("Account deletion queue lease was lost before completion")
         logger.info("Account deletion completed after final verification.")
         return True
     except AccountDeletionBlocked as exc:
-        admin.update_account_deletion_request(
-            user_id, worker_id, "blocked", exc.phase, exc.code, 86400
-        )
+        admin.update_account_deletion_request(user_id, worker_id, "blocked", exc.phase, exc.code, 86400)
         logger.warning("Account deletion blocked at %s (%s)", exc.phase, exc.code)
         return True
     except AccountDeletionRetry as exc:
-        admin.update_account_deletion_request(
-            user_id, worker_id, "retry", exc.phase, exc.code, retry_seconds
-        )
+        admin.update_account_deletion_request(user_id, worker_id, "retry", exc.phase, exc.code, retry_seconds)
         logger.warning("Account deletion will retry at %s (%s)", exc.phase, exc.code)
         return True
     except (SupabaseAdminError, GoogleOAuthError, TikTokOAuthError, TokenVaultError) as exc:
         code = type(exc).__name__.lower()
         try:
-            admin.update_account_deletion_request(
-                user_id, worker_id, "retry", phase, code, retry_seconds
-            )
+            admin.update_account_deletion_request(user_id, worker_id, "retry", phase, code, retry_seconds)
         except Exception:
             logger.exception("Could not persist retry state for account deletion")
         logger.warning("Account deletion failed safely at %s (%s)", phase, type(exc).__name__)
@@ -392,7 +385,10 @@ def run_worker():
     except SupabaseAdminError as exc:
         logger.error("Account deletion worker configuration is invalid (%s)", type(exc).__name__)
         return
-    worker_id = os.getenv("NEXUS_ACCOUNT_DELETION_WORKER_ID", "").strip() or f"{socket.gethostname()}-account-delete-{os.getpid()}"
+    worker_id = (
+        os.getenv("NEXUS_ACCOUNT_DELETION_WORKER_ID", "").strip()
+        or f"{socket.gethostname()}-account-delete-{os.getpid()}"
+    )
     try:
         poll_seconds = max(5, min(120, int(os.getenv("NEXUS_ACCOUNT_DELETION_POLL_SECONDS", "20"))))
     except ValueError:

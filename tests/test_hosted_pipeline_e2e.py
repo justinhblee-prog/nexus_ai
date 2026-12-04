@@ -42,7 +42,11 @@ class PipelineAdmin:
         return {**self.job, "lease_token": self.job["render_lease"]}
 
     def heartbeat_shorts_job(self, job_id, lease_token, lease_seconds):
-        return job_id == self.job["job_id"] and lease_token == self.job["render_lease"] and self.job["stage"] == "rendering"
+        return (
+            job_id == self.job["job_id"]
+            and lease_token == self.job["render_lease"]
+            and self.job["stage"] == "rendering"
+        )
 
     def list_job_platform_variants(self, job_id, workspace_id):
         # Legacy single-channel fixtures intentionally exercise the no-derivative path.
@@ -65,13 +69,15 @@ class PipelineAdmin:
         if job_id != self.job["job_id"] or lease_token != self.job["render_lease"]:
             return "lease_lost"
         if success:
-            self.job.update({
-                "stage": "review_pending",
-                "approval_status": "pending",
-                "output_storage_key": kwargs["output_storage_key"],
-                "title": kwargs["title"],
-                "script": kwargs["script"],
-            })
+            self.job.update(
+                {
+                    "stage": "review_pending",
+                    "approval_status": "pending",
+                    "output_storage_key": kwargs["output_storage_key"],
+                    "title": kwargs["title"],
+                    "script": kwargs["script"],
+                }
+            )
             self.events.append(("rendered", "review_pending"))
             return "review_pending"
         self.job["stage"] = "failed"
@@ -91,7 +97,11 @@ class PipelineAdmin:
         return {**self.job, "lease_token": self.job["upload_lease"]}
 
     def heartbeat_shorts_upload_job(self, job_id, lease_token, lease_seconds):
-        return job_id == self.job["job_id"] and lease_token == self.job["upload_lease"] and self.job["stage"] == "uploading"
+        return (
+            job_id == self.job["job_id"]
+            and lease_token == self.job["upload_lease"]
+            and self.job["stage"] == "uploading"
+        )
 
     def get_credential(self, connection_id):
         if connection_id != self.job["connection_id"]:
@@ -118,11 +128,13 @@ class PipelineAdmin:
         if job_id != self.job["job_id"] or lease_token != self.job["upload_lease"]:
             return "lease_lost"
         if success:
-            self.job.update({
-                "stage": "published",
-                "provider_video_id": kwargs["video_id"],
-                "privacy_status": "private",
-            })
+            self.job.update(
+                {
+                    "stage": "published",
+                    "provider_video_id": kwargs["video_id"],
+                    "privacy_status": "private",
+                }
+            )
             self.events.append(("uploaded", "private"))
             return "published"
         self.job["stage"] = "approved"
@@ -141,8 +153,11 @@ class HostedPipelineEndToEndTests(unittest.TestCase):
 
         try:
             rendered = process_one_job(
-                admin, "pipeline-render-test", renderer=renderer,
-                validator=validator, lease_seconds=60,
+                admin,
+                "pipeline-render-test",
+                renderer=renderer,
+                validator=validator,
+                lease_seconds=60,
             )
         finally:
             if os.path.exists(rendered_path):
@@ -187,13 +202,16 @@ class HostedPipelineEndToEndTests(unittest.TestCase):
         config.refresh_access_token.assert_called_once_with("decrypted-refresh-token")
         config.upload_private_video.assert_called_once()
         self.assertEqual(config.upload_private_video.call_args.args[4], "UC_NEXUS_TEST")
-        self.assertEqual(admin.events, [
-            ("rendered_storage_upload", "video/mp4"),
-            ("rendered", "review_pending"),
-            ("human_approved", "approved"),
-            ("provider_video_recorded", "youtube-private-video-1"),
-            ("uploaded", "private"),
-        ])
+        self.assertEqual(
+            admin.events,
+            [
+                ("rendered_storage_upload", "video/mp4"),
+                ("rendered", "review_pending"),
+                ("human_approved", "approved"),
+                ("provider_video_recorded", "youtube-private-video-1"),
+                ("uploaded", "private"),
+            ],
+        )
 
 
 if __name__ == "__main__":

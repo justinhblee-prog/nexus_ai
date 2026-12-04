@@ -3,6 +3,7 @@
 No hosted or paid model is called. The adapter is inert unless the operator
 explicitly configures NEXUS_OLLAMA_BASE_URL for a reachable local Ollama service.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -28,7 +29,14 @@ def translate_with_ollama(
     values = os.environ if env is None else env
     base_url = str(values.get("NEXUS_OLLAMA_BASE_URL", "")).strip().rstrip("/")
     parsed = urlparse(base_url)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
         raise RuntimeError("local_ollama_not_configured")
     host = parsed.hostname.casefold()
     is_private_ip = False
@@ -36,7 +44,11 @@ def translate_with_ollama(
         is_private_ip = ipaddress.ip_address(host).is_private
     except ValueError:
         pass
-    if host not in {"localhost", "host.docker.internal", "ollama"} and not is_private_ip and not host.endswith(".local"):
+    if (
+        host not in {"localhost", "host.docker.internal", "ollama"}
+        and not is_private_ip
+        and not host.endswith(".local")
+    ):
         raise RuntimeError("local_ollama_endpoint_must_be_private")
     model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5:7b")).strip()
     if not model:
@@ -114,8 +126,7 @@ def _is_near_duplicate_script(script: str, existing_scripts: set[str]) -> bool:
     """Reject repeated or near-identical scripts inside one generated batch."""
     normalized = " ".join(script.casefold().split())
     return any(
-        normalized == previous
-        or SequenceMatcher(None, normalized, previous).ratio() >= 0.92
+        normalized == previous or SequenceMatcher(None, normalized, previous).ratio() >= 0.92
         for previous in existing_scripts
     )
 
@@ -170,12 +181,14 @@ def generate_short_content_batch(
             topic = str(seed or "").strip()[:180]
             region, context, source = "", "", ""
         if topic:
-            safe_seeds.append({
-                "topic": topic,
-                "region": region,
-                "context": context,
-                "source": source,
-            })
+            safe_seeds.append(
+                {
+                    "topic": topic,
+                    "region": region,
+                    "context": context,
+                    "source": source,
+                }
+            )
     if not safe_seeds:
         raise ValueError("at least one usable trend seed is required")
     safe_exclusions = []
@@ -258,9 +271,7 @@ def generate_short_content_batch(
     normalized_topics = set()
     seed_topics = {" ".join(seed["topic"].casefold().split()) for seed in safe_seeds}
     seed_topics.update(" ".join(topic.casefold().split()) for topic in safe_exclusions)
-    normalized_scripts: set[str] = {
-        " ".join(script.casefold().split()) for script in safe_excluded_scripts
-    }
+    normalized_scripts: set[str] = {" ".join(script.casefold().split()) for script in safe_excluded_scripts}
     validated = []
     for item in items:
         if not isinstance(item, dict):
@@ -302,8 +313,12 @@ def adapt_short_content_for_platform(
     base_url = str(values.get("NEXUS_OLLAMA_BASE_URL", "")).strip().rstrip("/")
     parsed = urlparse(base_url)
     if (
-        parsed.scheme not in {"http", "https"} or not parsed.hostname
-        or parsed.username or parsed.password or parsed.query or parsed.fragment
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
     ):
         raise RuntimeError("local_ollama_not_configured")
     host = parsed.hostname.casefold()
@@ -395,12 +410,14 @@ def adapt_short_content_for_platform(
         or result["script"].casefold() == source_script.casefold()
     ):
         raise RuntimeError("local_ollama_adaptation_quality_gate_failed")
-    result.update({
-        "platform_id": platform_id,
-        "target_locale": target_locale,
-        "source_title": source_title,
-        "source_script_sha256": hashlib.sha256(source_script.encode("utf-8")).hexdigest(),
-        "transformation_type": "creative_rewrite_hook_pacing_structure",
-        "requires_human_review": True,
-    })
+    result.update(
+        {
+            "platform_id": platform_id,
+            "target_locale": target_locale,
+            "source_title": source_title,
+            "source_script_sha256": hashlib.sha256(source_script.encode("utf-8")).hexdigest(),
+            "transformation_type": "creative_rewrite_hook_pacing_structure",
+            "requires_human_review": True,
+        }
+    )
     return result

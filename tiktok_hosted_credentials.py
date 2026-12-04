@@ -3,6 +3,7 @@
 The helper refreshes on demand and never persists access tokens. Refresh-token
 rotation is persisted before an access token is returned to a caller.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -60,9 +61,7 @@ def resolve_tiktok_inbox_access_token(
             token_data = oauth_config.refresh_access_token(refresh_token, **kwargs)
         except Exception as refresh_error:
             try:
-                admin.update_connection(
-                    str(connection_id), workspace_id, {"status": "reauth_required"}
-                )
+                admin.update_connection(str(connection_id), workspace_id, {"status": "reauth_required"})
             except Exception:
                 pass
             raise TikTokHostedCredentialError(
@@ -83,9 +82,7 @@ def resolve_tiktok_inbox_access_token(
             expires_at = (current + timedelta(seconds=refresh_expires_in)).isoformat()
         except Exception as preparation_error:
             try:
-                admin.update_connection(
-                    str(connection_id), workspace_id, {"status": "reauth_required"}
-                )
+                admin.update_connection(str(connection_id), workspace_id, {"status": "reauth_required"})
             except Exception:
                 pass
             raise TikTokHostedCredentialError(
@@ -104,9 +101,7 @@ def resolve_tiktok_inbox_access_token(
             )
         except Exception as persistence_error:
             try:
-                admin.update_connection(
-                    str(connection_id), workspace_id, {"status": "reauth_required"}
-                )
+                admin.update_connection(str(connection_id), workspace_id, {"status": "reauth_required"})
             except Exception:
                 pass
             raise TikTokHostedCredentialError(
@@ -114,9 +109,7 @@ def resolve_tiktok_inbox_access_token(
             ) from persistence_error
         if persisted is False:
             try:
-                admin.update_connection(
-                    str(connection_id), workspace_id, {"status": "reauth_required"}
-                )
+                admin.update_connection(str(connection_id), workspace_id, {"status": "reauth_required"})
             except Exception:
                 pass
             raise TikTokHostedCredentialError(
@@ -135,6 +128,4 @@ def resolve_tiktok_inbox_access_token(
         raise
     except Exception as exc:
         # Never expose provider response bodies, credentials, or tokens in errors.
-        raise TikTokHostedCredentialError(
-            "TikTok credential refresh or durable rotation failed"
-        ) from exc
+        raise TikTokHostedCredentialError("TikTok credential refresh or durable rotation failed") from exc

@@ -16,7 +16,7 @@ class HostedScheduleUiContractTests(unittest.TestCase):
         self.assertIn('id="schedule-job"', self.html)
         self.assertIn('id="schedule-at"', self.html)
         self.assertIn('id="schedule-list"', self.html)
-        self.assertIn('/schedules', self.html)
+        self.assertIn("/schedules", self.html)
 
     def test_schedule_creation_only_offers_approved_private_jobs(self):
         self.assertIn("j.stage==='approved'&&j.approval_status==='approved'&&j.privacy_status==='private'", self.html)

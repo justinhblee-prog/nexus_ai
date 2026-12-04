@@ -155,16 +155,21 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
     def test_blank_delivery_id_is_rejected_before_budget_reservation(self):
         with self.assertRaisesRegex(TikTokInboxDeliveryError, "delivery identity"):
             reconcile_tiktok_inbox_delivery(
-                self.admin, delivery_id=" ", publish_id="v_inbox_file~v2.abc",
-                access_token="access-token", granted_scopes=["video.upload"],
+                self.admin,
+                delivery_id=" ",
+                publish_id="v_inbox_file~v2.abc",
+                access_token="access-token",
+                granted_scopes=["video.upload"],
             )
         self.admin.reserve_tiktok_inbox_status_poll.assert_not_called()
 
     def test_invalid_publish_id_is_rejected_before_budget_reservation(self):
         with self.assertRaisesRegex(TikTokInboxDeliveryError, "publish_id"):
             reconcile_tiktok_inbox_delivery(
-                self.admin, delivery_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
-                publish_id="x" * 65, access_token="access-token",
+                self.admin,
+                delivery_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
+                publish_id="x" * 65,
+                access_token="access-token",
                 granted_scopes=["video.upload"],
             )
         self.admin.reserve_tiktok_inbox_status_poll.assert_not_called()
@@ -172,8 +177,10 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
     def test_blank_access_token_is_rejected_before_budget_reservation(self):
         with self.assertRaisesRegex(TikTokInboxDeliveryError, "access token"):
             reconcile_tiktok_inbox_delivery(
-                self.admin, delivery_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
-                publish_id="v_inbox_file~v2.abc", access_token=" ",
+                self.admin,
+                delivery_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
+                publish_id="v_inbox_file~v2.abc",
+                access_token=" ",
                 granted_scopes=["video.upload"],
             )
         self.admin.reserve_tiktok_inbox_status_poll.assert_not_called()
@@ -181,8 +188,10 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
     def test_missing_video_upload_scope_is_rejected_before_budget_reservation(self):
         with self.assertRaisesRegex(TikTokInboxDeliveryError, "video.upload scope"):
             reconcile_tiktok_inbox_delivery(
-                self.admin, delivery_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
-                publish_id="v_inbox_file~v2.abc", access_token="access-token",
+                self.admin,
+                delivery_id="8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22",
+                publish_id="v_inbox_file~v2.abc",
+                access_token="access-token",
                 granted_scopes=["user.info.basic"],
             )
         self.admin.reserve_tiktok_inbox_status_poll.assert_not_called()
@@ -235,9 +244,7 @@ class TikTokInboxDeliveryOrchestrationTests(unittest.TestCase):
                 granted_scopes=["video.upload"],
                 http_post=post,
             )
-        self.admin.reserve_tiktok_inbox_status_poll.assert_called_once_with(
-            "8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22"
-        )
+        self.admin.reserve_tiktok_inbox_status_poll.assert_called_once_with("8d0b2d40-07a1-4b7d-a1c5-36c88a7a4c22")
         self.admin.record_tiktok_inbox_status.assert_not_called()
         self.admin.mark_tiktok_inbox_init_unknown.assert_not_called()
 

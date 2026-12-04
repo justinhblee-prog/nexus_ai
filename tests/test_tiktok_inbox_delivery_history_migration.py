@@ -4,9 +4,11 @@ import unittest
 
 class TikTokInboxDeliveryHistoryMigrationTests(unittest.TestCase):
     def test_history_rpc_is_workspace_scoped_and_service_only(self):
-        sql = pathlib.Path(
-            "supabase/migrations/20261130120000_nexus_tiktok_inbox_delivery_history.sql"
-        ).read_text(encoding="utf-8").lower()
+        sql = (
+            pathlib.Path("supabase/migrations/20261130120000_nexus_tiktok_inbox_delivery_history.sql")
+            .read_text(encoding="utf-8")
+            .lower()
+        )
         self.assertIn("create or replace function public.list_tiktok_inbox_deliveries(p_workspace_id text)", sql)
         self.assertIn("where d.workspace_id = p_workspace_id", sql)
         self.assertIn("order by d.updated_at desc", sql)

@@ -17,8 +17,11 @@ class AuditLogTests(unittest.TestCase):
 
     def test_event_is_persisted_and_payload_round_trips(self):
         event_id = record_event(
-            "queue.enqueued", entity_type="topic_queue", entity_id=17,
-            payload={"source": "api", "count": 2}, db_path=self.db_path,
+            "queue.enqueued",
+            entity_type="topic_queue",
+            entity_id=17,
+            payload={"source": "api", "count": 2},
+            db_path=self.db_path,
             occurred_at="2026-11-26T12:00:00",
         )
         self.assertGreater(event_id, 0)
@@ -37,6 +40,7 @@ class AuditLogTests(unittest.TestCase):
 
     def test_metrics_cover_existing_queue_scheduler_and_pipeline_tables(self):
         import sqlite3
+
         os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
         conn = sqlite3.connect(self.db_path)
         conn.executescript("""
@@ -109,16 +113,18 @@ class AuditLogTests(unittest.TestCase):
         with open(self.db_path, "rb") as handle:
             raw_db = handle.read()
         for secret in (
-            b"inline-bearer-secret-value", b"query-secret-value",
-            b"refresh-secret-value", b"api-secret-value",
-            b"tiny", b"dXNlcjpwYXNz",
+            b"inline-bearer-secret-value",
+            b"query-secret-value",
+            b"refresh-secret-value",
+            b"api-secret-value",
+            b"tiny",
+            b"dXNlcjpwYXNz",
         ):
             self.assertNotIn(secret, raw_db)
 
     def test_invalid_event_type_is_rejected(self):
         with self.assertRaises(ValueError):
             record_event("", db_path=self.db_path)
-
 
     def test_nested_credentials_are_redacted_before_persistence(self):
         record_event(
@@ -164,9 +170,14 @@ class AuditLogTests(unittest.TestCase):
         self.assertNotIn(b"access-secret", raw_db)
         self.assertNotIn(b"refresh-secret", raw_db)
         for secret in (
-            b"header-api-secret", b"bearer-secret", b"session-secret",
-            b"private-secret", b"session-id-secret", b"oauth-secret",
-            b"role-secret", b"aws-secret",
+            b"header-api-secret",
+            b"bearer-secret",
+            b"session-secret",
+            b"private-secret",
+            b"session-id-secret",
+            b"oauth-secret",
+            b"role-secret",
+            b"aws-secret",
         ):
             self.assertNotIn(secret, raw_db)
 

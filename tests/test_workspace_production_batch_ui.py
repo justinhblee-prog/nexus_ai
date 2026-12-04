@@ -18,7 +18,6 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("adaptationCount=Math.max(0,outputCount-masterCount)", html)
         self.assertIn("게시 전 최종 승인은 유지됩니다", html)
 
-
     def test_dashboard_is_market_first_and_batch_planner_lives_in_studio(self):
         html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
         dashboard = html.split('<section class="view active" id="view-dashboard">', 1)[1].split(
@@ -54,7 +53,6 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("NEXUS_OLLAMA_MODEL: ${NEXUS_OLLAMA_MODEL:-qwen2.5:7b}", api_service)
         self.assertIn("NEXUS_OLLAMA_TIMEOUT_SECONDS: ${NEXUS_OLLAMA_TIMEOUT_SECONDS:-180}", api_service)
 
-
     def test_market_freshness_identifies_mixed_shared_and_fallback_feeds(self):
         html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
         self.assertIn("저장 + 실시간 공개 피드", html)
@@ -62,6 +60,7 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("보충 ", html)
         self.assertIn("출처 상태 미확인", html)
         self.assertIn("t.source_status==='failed'", html)
+
 
 if __name__ == "__main__":
     unittest.main()

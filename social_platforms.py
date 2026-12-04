@@ -3,6 +3,7 @@
 Only providers with a complete server-side OAuth adapter are marked connectable.
 A provider being listed does not imply that its publishing API has been approved.
 """
+
 from __future__ import annotations
 
 import os

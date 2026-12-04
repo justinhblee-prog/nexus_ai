@@ -11,9 +11,14 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from types import SimpleNamespace
 from hosted_auth import (
-    HostedAuthConfigurationError, HostedAuthError, extract_bearer_token,
-    is_hosted_auth_enabled, public_auth_config, verify_access_token,
+    HostedAuthConfigurationError,
+    HostedAuthError,
+    extract_bearer_token,
+    is_hosted_auth_enabled,
+    public_auth_config,
+    verify_access_token,
 )
+
 # Vercel's hosted ASGI runtime does not render local media or run the local
 # analytics/radar workers. Avoid importing MoviePy, Google client libraries,
 # and local schedulers on every serverless cold start.
@@ -21,6 +26,7 @@ if is_hosted_auth_enabled():
     # Trend ingestion is read-only and lightweight; hosted requests may use it for a
     # cached public-feed fallback without loading the local video/analytics stack.
     import trend_radar
+
     trend_radar.DB_PATH = os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")
 else:
     import video_maker, trend_radar, youtube_analytics, yt_uploader
@@ -46,14 +52,17 @@ from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
 from tiktok_hosted_credentials import (
-    TikTokHostedCredentialError, resolve_tiktok_inbox_access_token,
+    TikTokHostedCredentialError,
+    resolve_tiktok_inbox_access_token,
 )
 from tiktok_inbox_consent import (
-    TIKTOK_INBOX_CONSENT_VERSION, TikTokInboxConsentError,
+    TIKTOK_INBOX_CONSENT_VERSION,
+    TikTokInboxConsentError,
     build_tiktok_inbox_consent_snapshot,
 )
 from tiktok_inbox_delivery import (
-    TikTokInboxDeliveryError, deliver_approved_variant_to_tiktok_inbox,
+    TikTokInboxDeliveryError,
+    deliver_approved_variant_to_tiktok_inbox,
     reconcile_tiktok_inbox_delivery,
 )
 from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVaultError
@@ -65,11 +74,14 @@ logger = logging.getLogger("nexus.api")
 
 class OAuthCallbackLogFilter(logging.Filter):
     """Redact authorization code and state query strings from access logs."""
+
     def filter(self, record):
         args = record.args
         if isinstance(args, tuple) and len(args) >= 3:
             target = args[2]
-            if isinstance(target, str) and target.startswith(("/api/hosted/youtube/callback", "/api/hosted/tiktok/callback")):
+            if isinstance(target, str) and target.startswith(
+                ("/api/hosted/youtube/callback", "/api/hosted/tiktok/callback")
+            ):
                 redacted = list(args)
                 redacted[2] = record.args[2].split("?", 1)[0] + "?[REDACTED]"
                 record.args = tuple(redacted)
@@ -84,10 +96,11 @@ FRONTEND_ASSET_DIR = Path(__file__).resolve().parent / "frontend"
 if FRONTEND_ASSET_DIR.is_dir():
     app.mount("/frontend", StaticFiles(directory=str(FRONTEND_ASSET_DIR)), name="frontend")
 # Browser sessions are signed server-side and stored in HttpOnly cookies.
-API_PASSWORD = os.getenv('NEXUS_API_PASSWORD', '')
-SESSION_SECRET = os.getenv('NEXUS_SESSION_SECRET', '')
-SESSION_COOKIE_NAME = 'nexus_session'
+API_PASSWORD = os.getenv("NEXUS_API_PASSWORD", "")
+SESSION_SECRET = os.getenv("NEXUS_SESSION_SECRET", "")
+SESSION_COOKIE_NAME = "nexus_session"
 SESSION_TTL_SECONDS = 12 * 60 * 60
+
 
 def auth_is_configured() -> bool:
     return len(API_PASSWORD) >= 12 and len(SESSION_SECRET) >= 32
@@ -98,37 +111,38 @@ def auth_is_required() -> bool:
     configured = os.getenv("NEXUS_AUTH_ENABLED", "false")
     return configured.strip().lower() in ("1", "true", "yes", "on")
 
+
 def create_session_cookie(now: int | None = None) -> str:
     if not auth_is_configured():
-        raise RuntimeError('API session secrets are not configured')
+        raise RuntimeError("API session secrets are not configured")
     issued = int(time.time() if now is None else now)
-    payload = f'{issued + SESSION_TTL_SECONDS}.{secrets.token_urlsafe(18)}'
-    signature = hmac.new(SESSION_SECRET.encode('utf-8'), payload.encode('utf-8'), hashlib.sha256).hexdigest()
-    return f'{payload}.{signature}'
+    payload = f"{issued + SESSION_TTL_SECONDS}.{secrets.token_urlsafe(18)}"
+    signature = hmac.new(SESSION_SECRET.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{payload}.{signature}"
+
 
 def verify_session_cookie(cookie: str | None, now: int | None = None) -> bool:
     if not auth_is_configured() or not cookie:
         return False
     try:
-        expires_text, nonce, signature = cookie.split('.', 2)
+        expires_text, nonce, signature = cookie.split(".", 2)
         expires = int(expires_text)
         current = int(time.time() if now is None else now)
         if expires <= current or expires > current + SESSION_TTL_SECONDS + 60 or not nonce:
             return False
-        payload = f'{expires_text}.{nonce}'
-        expected = hmac.new(SESSION_SECRET.encode('utf-8'), payload.encode('utf-8'), hashlib.sha256).hexdigest()
+        payload = f"{expires_text}.{nonce}"
+        expected = hmac.new(SESSION_SECRET.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
         return hmac.compare_digest(signature, expected)
     except (TypeError, ValueError):
         return False
+
 
 # The compose file binds host ports to loopback; CORS is limited to local UI origins.
 # Same-origin requests are accepted by the middleware below. Do not retain
 # obsolete Streamlit/Compose ports as implicit browser origins.
 LOCAL_UI_ORIGINS = set()
 HOSTED_UI_ORIGINS = {
-    item.strip().rstrip("/")
-    for item in os.getenv("NEXUS_CORS_ALLOWED_ORIGINS", "").split(",")
-    if item.strip()
+    item.strip().rstrip("/") for item in os.getenv("NEXUS_CORS_ALLOWED_ORIGINS", "").split(",") if item.strip()
 }
 configured_hosted_app_origin = os.getenv("NEXUS_HOSTED_APP_URL", "").strip().rstrip("/")
 if configured_hosted_app_origin.startswith("https://"):
@@ -141,11 +155,17 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
 )
 
+
 @app.middleware("http")
 async def enforce_local_origin_and_session(request, call_next):
     origin = request.headers.get("origin")
     request_origin = f"{request.url.scheme}://{request.url.netloc}"
-    if request.method not in ("GET", "HEAD", "OPTIONS") and origin and origin not in ALLOWED_UI_ORIGINS and origin != request_origin:
+    if (
+        request.method not in ("GET", "HEAD", "OPTIONS")
+        and origin
+        and origin not in ALLOWED_UI_ORIGINS
+        and origin != request_origin
+    ):
         return JSONResponse(status_code=403, content={"detail": "Cross-origin mutation rejected"})
     path = request.url.path
     # Supabase browser sessions use origin-scoped localStorage. Always move
@@ -201,16 +221,22 @@ async def enforce_local_origin_and_session(request, call_next):
                 content={"detail": "Hosted tenant-scoped API is not enabled for this route yet"},
             )
     public_paths = {
-        "/api/session/status", "/api/session/login", "/api/session/logout",
+        "/api/session/status",
+        "/api/session/login",
+        "/api/session/logout",
         "/api/hosted/auth-config",
     }
     protected = (path.startswith("/api/") and path not in public_paths) or path.startswith("/output/")
     if protected and auth_is_required():
         if not auth_is_configured():
-            return JSONResponse(status_code=503, content={"detail": "Set NEXUS_API_PASSWORD and NEXUS_SESSION_SECRET to enable API authentication."})
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "Set NEXUS_API_PASSWORD and NEXUS_SESSION_SECRET to enable API authentication."},
+            )
         if not verify_session_cookie(request.cookies.get(SESSION_COOKIE_NAME)):
             return JSONResponse(status_code=401, content={"detail": "Authentication required"})
     return await call_next(request)
+
 
 @app.get("/signup")
 def signup_page():
@@ -353,6 +379,7 @@ class HostedScheduleCreateReq(BaseModel):
     class Config:
         extra = "forbid"
 
+
 class HostedTikTokInboxDeliveryReq(BaseModel):
     consent_confirmed: bool
     preview_sha256: str = Field(pattern="^[0-9a-f]{64}$")
@@ -384,6 +411,7 @@ class HostedJobCreateReq(BaseModel):
 
     class Config:
         extra = "forbid"
+
 
 class HostedVoicePreviewReq(BaseModel):
     text: str = Field(min_length=1, max_length=500)
@@ -457,7 +485,6 @@ class HostedProductionAutoBatchReq(BaseModel):
         extra = "forbid"
 
 
-
 def _hosted_rest_client(request: Request) -> SupabaseRestClient:
     token = getattr(request.state, "hosted_access_token", None)
     user = getattr(request.state, "hosted_user", None)
@@ -472,12 +499,18 @@ def _hosted_rest_client(request: Request) -> SupabaseRestClient:
 def _require_workspace_member(client: SupabaseRestClient, workspace_id: str, user_id: str) -> str:
     """Verify membership before reading or mutating workspace-scoped resources."""
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
     if not memberships:
@@ -497,16 +530,14 @@ def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
         allowed = scope.get(key, [])
         if not isinstance(allowed, list):
             return False
-        if allowed and (not value or value not in [
-            str(item).casefold() if key == "categories" else str(item).upper()
-            for item in allowed
-        ]):
+        if allowed and (
+            not value
+            or value not in [str(item).casefold() if key == "categories" else str(item).upper() for item in allowed]
+        ):
             return False
     allowed_channels = scope.get("channels", [])
     job_channels = job.get("channel_ids")
-    if not isinstance(allowed_channels, list) or (
-        job_channels is not None and not isinstance(job_channels, list)
-    ):
+    if not isinstance(allowed_channels, list) or (job_channels is not None and not isinstance(job_channels, list)):
         return False
     if not job_channels:
         job_channels = [job.get("channel_id") or ""]
@@ -521,7 +552,12 @@ def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
     job_platforms = job.get("platform_ids", [])
     if not isinstance(allowed_platforms, list) or not isinstance(job_platforms, list):
         return False
-    if allowed_platforms and (not job_platforms or not set(map(lambda x: str(x).lower(), job_platforms)).issubset(set(map(lambda x: str(x).lower(), allowed_platforms)))):
+    if allowed_platforms and (
+        not job_platforms
+        or not set(map(lambda x: str(x).lower(), job_platforms)).issubset(
+            set(map(lambda x: str(x).lower(), allowed_platforms))
+        )
+    ):
         return False
     return True
 
@@ -529,35 +565,44 @@ def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
 def _hosted_user_has_delegated_authority(client, workspace_id: str, user_id: str, job: dict) -> bool:
     """Fail closed if the delegator no longer holds workspace owner/admin authority."""
     now = datetime.now(timezone.utc).isoformat()
-    rows = client.select("workspace_approval_delegations", {
-        "select": "scope,expires_at,delegator_user_id",
-        "workspace_id": f"eq.{workspace_id}",
-        "delegate_user_id": f"eq.{user_id}",
-        "revoked_at": "is.null",
-        "expires_at": f"gt.{now}",
-        "order": "created_at.desc",
-        "limit": "100",
-    }) or []
-    delegator_ids = sorted({
-        str(row.get("delegator_user_id") or "")
-        for row in rows
-        if row.get("delegator_user_id")
-    })
+    rows = (
+        client.select(
+            "workspace_approval_delegations",
+            {
+                "select": "scope,expires_at,delegator_user_id",
+                "workspace_id": f"eq.{workspace_id}",
+                "delegate_user_id": f"eq.{user_id}",
+                "revoked_at": "is.null",
+                "expires_at": f"gt.{now}",
+                "order": "created_at.desc",
+                "limit": "100",
+            },
+        )
+        or []
+    )
+    delegator_ids = sorted({str(row.get("delegator_user_id") or "") for row in rows if row.get("delegator_user_id")})
     if not delegator_ids:
         return False
-    active_admins = client.select("workspace_members", {
-        "select": "user_id,role",
-        "workspace_id": f"eq.{workspace_id}",
-        "user_id": "in.(" + ",".join(delegator_ids) + ")",
-        "role": "in.(owner,admin)",
-        "limit": "100",
-    }) or []
+    active_admins = (
+        client.select(
+            "workspace_members",
+            {
+                "select": "user_id,role",
+                "workspace_id": f"eq.{workspace_id}",
+                "user_id": "in.(" + ",".join(delegator_ids) + ")",
+                "role": "in.(owner,admin)",
+                "limit": "100",
+            },
+        )
+        or []
+    )
     active_admin_ids = {str(row.get("user_id") or "") for row in active_admins}
     return any(
         str(row.get("delegator_user_id") or "") in active_admin_ids
         and _hosted_delegation_scope_matches(row.get("scope") or {}, job)
         for row in rows
     )
+
 
 def _hosted_rest_error(exc: SupabaseRestError):
     status = exc.status_code if 400 <= exc.status_code < 500 else 502
@@ -573,14 +618,26 @@ def _validate_workspace_id(workspace_id: str):
 def hosted_workspaces(request: Request):
     client = _hosted_rest_client(request)
     try:
-        items = client.select("workspaces", {
-            "select": "workspace_id,workspace_name,owner_id,created_at",
-            "order": "created_at.asc",
-        }) or []
-        memberships = client.select("workspace_members", {
-            "select": "workspace_id,role",
-            "user_id": f"eq.{request.state.hosted_user['user_id']}",
-        }) or []
+        items = (
+            client.select(
+                "workspaces",
+                {
+                    "select": "workspace_id,workspace_name,owner_id,created_at",
+                    "order": "created_at.asc",
+                },
+            )
+            or []
+        )
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "workspace_id,role",
+                    "user_id": f"eq.{request.state.hosted_user['user_id']}",
+                },
+            )
+            or []
+        )
         roles = {item["workspace_id"]: item["role"] for item in memberships}
         for item in items:
             item["member_role"] = roles.get(item["workspace_id"])
@@ -606,18 +663,31 @@ def hosted_update_workspace_member_role(
         own_role = _require_workspace_member(client, workspace_id, user_id)
         if own_role not in ("owner", "admin"):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
-        target = client.select("workspace_members", {
-            "select": "user_id",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{member_id}",
-            "limit": "1",
-        }) or []
+        target = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "user_id",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{member_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not target:
             raise HTTPException(status_code=404, detail="Workspace member not found")
-        updated = client.update("workspace_members", {
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{member_id}",
-        }, {"role": req.role}) or []
+        updated = (
+            client.update(
+                "workspace_members",
+                {
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{member_id}",
+                },
+                {"role": req.role},
+            )
+            or []
+        )
         return {"updated": bool(updated), "user_id": str(member_id), "role": req.role}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
@@ -633,10 +703,13 @@ def hosted_transfer_workspace_ownership(
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
-        client.rpc("transfer_workspace_ownership", {
-            "p_workspace_id": workspace_id,
-            "p_new_owner_id": str(req.new_owner_id),
-        })
+        client.rpc(
+            "transfer_workspace_ownership",
+            {
+                "p_workspace_id": workspace_id,
+                "p_new_owner_id": str(req.new_owner_id),
+            },
+        )
         return {"transferred": True, "workspace_id": workspace_id}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
@@ -652,11 +725,17 @@ def hosted_workspace_members(workspace_id: str, request: Request):
         member_role = _require_workspace_member(client, workspace_id, user_id)
         if member_role not in {"owner", "admin"}:
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
-        items = client.select("workspace_members", {
-            "select": "user_id,role,created_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "order": "created_at.asc",
-        }) or []
+        items = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "user_id,role,created_at",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "order": "created_at.asc",
+                },
+            )
+            or []
+        )
         return {"items": items}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
@@ -694,21 +773,34 @@ def hosted_account_deletion_preflight(request: Request):
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
     try:
-        memberships = client.select("workspace_members", {
-            "select": "workspace_id,role",
-            "user_id": f"eq.{user_id}",
-            "order": "created_at.asc",
-        }) or []
-        owned_workspaces = client.select("workspaces", {
-            "select": "workspace_id,workspace_name,owner_id",
-            "owner_id": f"eq.{user_id}",
-            "order": "created_at.asc",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "workspace_id,role",
+                    "user_id": f"eq.{user_id}",
+                    "order": "created_at.asc",
+                },
+            )
+            or []
+        )
+        owned_workspaces = (
+            client.select(
+                "workspaces",
+                {
+                    "select": "workspace_id,workspace_name,owner_id",
+                    "owner_id": f"eq.{user_id}",
+                    "order": "created_at.asc",
+                },
+            )
+            or []
+        )
         membership_by_workspace = {row["workspace_id"]: row for row in memberships}
-        workspace_ids = list(dict.fromkeys(
-            [row["workspace_id"] for row in memberships]
-            + [row["workspace_id"] for row in owned_workspaces]
-        ))
+        workspace_ids = list(
+            dict.fromkeys(
+                [row["workspace_id"] for row in memberships] + [row["workspace_id"] for row in owned_workspaces]
+            )
+        )
         blockers = []
         summaries = []
         shared_workspace_ids = set()
@@ -722,40 +814,57 @@ def hosted_account_deletion_preflight(request: Request):
                 "active_worker_lease_count": 0,
                 "youtube_oauth": {},
                 "storage": {},
-                "blockers": [{"reason": "This account has more than 100 workspace memberships; support-assisted cleanup is required."}],
+                "blockers": [
+                    {
+                        "reason": "This account has more than 100 workspace memberships; support-assisted cleanup is required."
+                    }
+                ],
                 "account_deletion_enabled": False,
                 "account_deletion_worker_online": False,
                 "account_deletion_reason": "Workspace inventory exceeds the safe automated deletion limit.",
             }
         for wid in workspace_ids:
             membership = membership_by_workspace.get(wid, {"role": "owner"})
-            workspace_rows = client.select("workspaces", {
-                "select": "workspace_id,workspace_name,owner_id",
-                "workspace_id": f"eq.{wid}",
-                "limit": "1",
-            }) or []
+            workspace_rows = (
+                client.select(
+                    "workspaces",
+                    {
+                        "select": "workspace_id,workspace_name,owner_id",
+                        "workspace_id": f"eq.{wid}",
+                        "limit": "1",
+                    },
+                )
+                or []
+            )
             if not workspace_rows:
                 continue
             workspace = workspace_rows[0]
-            members = client.select("workspace_members", {
-                "select": "user_id,role",
-                "workspace_id": f"eq.{wid}",
-            }) or []
+            members = (
+                client.select(
+                    "workspace_members",
+                    {
+                        "select": "user_id,role",
+                        "workspace_id": f"eq.{wid}",
+                    },
+                )
+                or []
+            )
             others = [member for member in members if member.get("user_id") != user_id]
             is_owner = workspace.get("owner_id") == user_id
-            if is_owner and (
-                wid not in membership_by_workspace
-                or membership_by_workspace[wid].get("role") != "owner"
-            ):
-                blockers.append({
-                    "workspace_id": wid,
-                    "reason": "Workspace ownership and membership records do not match; resolve this before deletion.",
-                })
+            if is_owner and (wid not in membership_by_workspace or membership_by_workspace[wid].get("role") != "owner"):
+                blockers.append(
+                    {
+                        "workspace_id": wid,
+                        "reason": "Workspace ownership and membership records do not match; resolve this before deletion.",
+                    }
+                )
             if not is_owner and membership.get("role") == "owner":
-                blockers.append({
-                    "workspace_id": wid,
-                    "reason": "Workspace owner and membership records do not match; resolve this before deletion.",
-                })
+                blockers.append(
+                    {
+                        "workspace_id": wid,
+                        "reason": "Workspace owner and membership records do not match; resolve this before deletion.",
+                    }
+                )
             if others or not is_owner:
                 # Non-owners can only see their own membership row under RLS;
                 # treat those workspaces as shared rather than guessing member count.
@@ -771,40 +880,48 @@ def hosted_account_deletion_preflight(request: Request):
             summaries.append(summary)
             if is_owner and others:
                 if not summary["transfer_ready"]:
-                    blockers.append({
-                        "workspace_id": wid,
-                        "reason": "Promote another workspace member to admin before transferring ownership.",
-                    })
+                    blockers.append(
+                        {
+                            "workspace_id": wid,
+                            "reason": "Promote another workspace member to admin before transferring ownership.",
+                        }
+                    )
                 else:
-                    blockers.append({
-                        "workspace_id": wid,
-                        "reason": "Transfer workspace ownership to an existing admin before account deletion.",
-                    })
+                    blockers.append(
+                        {
+                            "workspace_id": wid,
+                            "reason": "Transfer workspace ownership to an existing admin before account deletion.",
+                        }
+                    )
 
         deletion_workspace_ids = [
-            item["workspace_id"] for item in summaries
-            if item["owned_by_current_user"] and item["member_count"] <= 1
+            item["workspace_id"] for item in summaries if item["owned_by_current_user"] and item["member_count"] <= 1
         ]
         admin = SupabaseAdminRestClient()
         worker_online = account_deletion_is_enabled() and admin.is_account_deletion_worker_online()
         active_leases = admin.list_account_deletion_active_leases(deletion_workspace_ids)
         if active_leases:
-            blockers.append({
-                "reason": "Wait for active render or upload workers to finish before deleting a workspace.",
-                "active_lease_count": len(active_leases),
-                "latest_lease_expiry": max(item["lease_until"] for item in active_leases),
-            })
+            blockers.append(
+                {
+                    "reason": "Wait for active render or upload workers to finish before deleting a workspace.",
+                    "active_lease_count": len(active_leases),
+                    "latest_lease_expiry": max(item["lease_until"] for item in active_leases),
+                }
+            )
         storage_objects = []
         offset = 0
         while True:
-            page = admin.list_account_deletion_storage_objects(user_id, limit=1000, offset=offset, workspace_ids=deletion_workspace_ids)
+            page = admin.list_account_deletion_storage_objects(
+                user_id, limit=1000, offset=offset, workspace_ids=deletion_workspace_ids
+            )
             storage_objects.extend(page)
             if len(page) < 1000:
                 break
             offset += len(page)
         personal_gallery_images = admin.list_account_personal_gallery_images(user_id)
         personal_gallery_keys = {
-            key for item in personal_gallery_images
+            key
+            for item in personal_gallery_images
             for key in (item.get("storage_key"), item.get("thumbnail_key"))
             if key
         }
@@ -831,10 +948,12 @@ def hosted_account_deletion_preflight(request: Request):
             else:
                 provider_grants_to_revoke += 1
                 if not admin.get_credential(str(connection.get("connection_id"))):
-                    blockers.append({
-                        "reason": f"A connected {provider} account has no stored refresh credential to revoke safely.",
-                        "connection_id": connection.get("connection_id"),
-                    })
+                    blockers.append(
+                        {
+                            "reason": f"A connected {provider} account has no stored refresh credential to revoke safely.",
+                            "connection_id": connection.get("connection_id"),
+                        }
+                    )
         bucket_counts = {}
         shared_storage_count = 0
         unclassified_storage_count = 0
@@ -845,12 +964,18 @@ def hosted_account_deletion_preflight(request: Request):
             object_name = obj.get("name") or ""
             buckets_by_name.setdefault(object_name, set()).add(obj.get("bucket_id"))
             if obj.get("bucket_id") not in allowed_storage_buckets:
-                blockers.append({
-                    "reason": "An account Storage object uses an unsupported bucket and requires safe mapping.",
-                    "bucket_id": obj.get("bucket_id") or "unknown",
-                })
+                blockers.append(
+                    {
+                        "reason": "An account Storage object uses an unsupported bucket and requires safe mapping.",
+                        "bucket_id": obj.get("bucket_id") or "unknown",
+                    }
+                )
         if any(len(values) > 1 for values in buckets_by_name.values()):
-            blockers.append({"reason": "Storage contains duplicate object paths across buckets; resolve the ambiguity before deletion."})
+            blockers.append(
+                {
+                    "reason": "Storage contains duplicate object paths across buckets; resolve the ambiguity before deletion."
+                }
+            )
         for obj in storage_objects:
             bucket = obj.get("bucket_id") or "unknown"
             bucket_counts[bucket] = bucket_counts.get(bucket, 0) + 1
@@ -862,15 +987,19 @@ def hosted_account_deletion_preflight(request: Request):
             elif workspace_prefix not in deletion_workspace_ids and obj.get("name") not in personal_gallery_keys:
                 unclassified_storage_count += 1
         if shared_storage_count:
-            blockers.append({
-                "reason": "Some Storage objects owned by this account belong to shared workspaces. Re-upload or safely transfer those files before deleting the account.",
-                "storage_object_count": shared_storage_count,
-            })
+            blockers.append(
+                {
+                    "reason": "Some Storage objects owned by this account belong to shared workspaces. Re-upload or safely transfer those files before deleting the account.",
+                    "storage_object_count": shared_storage_count,
+                }
+            )
         if unclassified_storage_count:
-            blockers.append({
-                "reason": "Some account-owned Storage objects cannot be mapped safely to a workspace. Map or remove them before account deletion.",
-                "storage_object_count": unclassified_storage_count,
-            })
+            blockers.append(
+                {
+                    "reason": "Some account-owned Storage objects cannot be mapped safely to a workspace. Map or remove them before account deletion.",
+                    "storage_object_count": unclassified_storage_count,
+                }
+            )
         return {
             "ownership_clear": not any(item.get("workspace_id") for item in blockers),
             "storage_clear": shared_storage_count == 0 and unclassified_storage_count == 0,
@@ -894,12 +1023,17 @@ def hosted_account_deletion_preflight(request: Request):
             "blockers": blockers,
             "account_deletion_enabled": worker_online,
             "account_deletion_worker_online": worker_online,
-            "account_deletion_reason": None if worker_online else "The hosted account deletion API and a live cleanup worker must both be enabled after the reviewed migration is applied and free-tier service configuration is verified.",
+            "account_deletion_reason": None
+            if worker_online
+            else "The hosted account deletion API and a live cleanup worker must both be enabled after the reviewed migration is applied and free-tier service configuration is verified.",
         }
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
     except SupabaseAdminError as exc:
-        raise HTTPException(status_code=503, detail="Account deletion preflight could not verify Storage ownership safely") from exc
+        raise HTTPException(
+            status_code=503, detail="Account deletion preflight could not verify Storage ownership safely"
+        ) from exc
+
 
 @app.post("/api/hosted/account/deletion/request")
 def hosted_account_deletion_request(req: HostedAccountDeletionReq, request: Request):
@@ -923,17 +1057,25 @@ def hosted_account_deletion_request(req: HostedAccountDeletionReq, request: Requ
         else:
             preflight = hosted_account_deletion_preflight(request)
             if not preflight.get("account_deletion_enabled"):
-                raise HTTPException(status_code=503, detail="The account deletion worker is not online; no deletion request was queued")
+                raise HTTPException(
+                    status_code=503, detail="The account deletion worker is not online; no deletion request was queued"
+                )
             if not preflight.get("preflight_clear"):
-                raise HTTPException(status_code=409, detail={
-                    "message": "Resolve account deletion blockers before confirming deletion",
-                    "blockers": preflight.get("blockers", []),
-                })
-            queued = admin.enqueue_account_deletion(user_id, {
-                "preflight_clear": True,
-                "workspace_ids": [item["workspace_id"] for item in preflight.get("workspaces", [])],
-                "requested_at": datetime.now(timezone.utc).isoformat(),
-            })
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "message": "Resolve account deletion blockers before confirming deletion",
+                        "blockers": preflight.get("blockers", []),
+                    },
+                )
+            queued = admin.enqueue_account_deletion(
+                user_id,
+                {
+                    "preflight_clear": True,
+                    "workspace_ids": [item["workspace_id"] for item in preflight.get("workspaces", [])],
+                    "requested_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
             if not queued:
                 raise SupabaseAdminError("Account deletion queue did not return a durable request")
         if not queued.get("sessions_revoked"):
@@ -958,11 +1100,14 @@ def hosted_workspace_channels(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-        items = client.select("shorts_channels", {
-            "select": "channel_id,platform,provider_channel_id,display_name,persona,is_active,created_at,updated_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "order": "created_at.desc",
-        })
+        items = client.select(
+            "shorts_channels",
+            {
+                "select": "channel_id,platform,provider_channel_id,display_name,persona,is_active,created_at,updated_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "order": "created_at.desc",
+            },
+        )
         return {"items": items or []}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
@@ -974,9 +1119,13 @@ def hosted_studio_project_get(workspace_id: str, job_id: UUID, request: Request)
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
-        project = client.rpc("load_hosted_studio_project", {
-            "p_workspace_id": workspace_id, "p_job_id": str(job_id),
-        })
+        project = client.rpc(
+            "load_hosted_studio_project",
+            {
+                "p_workspace_id": workspace_id,
+                "p_job_id": str(job_id),
+            },
+        )
         return {"project": project, "revision": project.get("revision", 0) if isinstance(project, dict) else 0}
     except SupabaseRestError as exc:
         if "Workspace job not found" in str(exc):
@@ -985,9 +1134,7 @@ def hosted_studio_project_get(workspace_id: str, job_id: UUID, request: Request)
 
 
 @app.put("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
-def hosted_studio_project_save(
-    workspace_id: str, job_id: UUID, req: HostedStudioProjectSaveReq, request: Request
-):
+def hosted_studio_project_save(workspace_id: str, job_id: UUID, req: HostedStudioProjectSaveReq, request: Request):
     """Validate and atomically persist a workspace-owned immutable project revision."""
     _validate_workspace_id(workspace_id)
     try:
@@ -998,12 +1145,15 @@ def hosted_studio_project_save(
         raise HTTPException(status_code=413, detail="Studio project exceeds the 2 MiB limit")
     client = _hosted_rest_client(request)
     try:
-        result = client.rpc("save_hosted_studio_project", {
-            "p_workspace_id": workspace_id,
-            "p_job_id": str(job_id),
-            "p_expected_revision": req.expected_revision,
-            "p_document": project,
-        })
+        result = client.rpc(
+            "save_hosted_studio_project",
+            {
+                "p_workspace_id": workspace_id,
+                "p_job_id": str(job_id),
+                "p_expected_revision": req.expected_revision,
+                "p_document": project,
+            },
+        )
         if not isinstance(result, dict) or result.get("saved") is not True:
             raise HTTPException(status_code=503, detail="Studio project save could not be confirmed")
         return result
@@ -1016,9 +1166,13 @@ def hosted_studio_project_save(
         if "workspace job not found" in message:
             raise HTTPException(status_code=404, detail="Workspace job not found") from exc
         if "unavailable workspace asset" in message:
-            raise HTTPException(status_code=403, detail="Studio project references an asset outside this workspace") from exc
+            raise HTTPException(
+                status_code=403, detail="Studio project references an asset outside this workspace"
+            ) from exc
         if "locked after approval or render handoff" in message:
-            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
+            raise HTTPException(
+                status_code=409, detail="Studio project is locked after approval or render handoff"
+            ) from exc
         _hosted_rest_error(exc)
 
 
@@ -1030,9 +1184,13 @@ def hosted_studio_project_command(
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
-        current = client.rpc("load_hosted_studio_project", {
-            "p_workspace_id": workspace_id, "p_job_id": str(job_id),
-        })
+        current = client.rpc(
+            "load_hosted_studio_project",
+            {
+                "p_workspace_id": workspace_id,
+                "p_job_id": str(job_id),
+            },
+        )
         if not isinstance(current, dict):
             raise HTTPException(status_code=409, detail="Initialize the Studio project before editing clips")
         if current.get("revision") != req.expected_revision:
@@ -1041,12 +1199,15 @@ def hosted_studio_project_command(
             updated = apply_timeline_command(current, req.command)
         except ProjectValidationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        result = client.rpc("save_hosted_studio_project", {
-            "p_workspace_id": workspace_id,
-            "p_job_id": str(job_id),
-            "p_expected_revision": req.expected_revision,
-            "p_document": updated,
-        })
+        result = client.rpc(
+            "save_hosted_studio_project",
+            {
+                "p_workspace_id": workspace_id,
+                "p_job_id": str(job_id),
+                "p_expected_revision": req.expected_revision,
+                "p_document": updated,
+            },
+        )
         if not isinstance(result, dict) or result.get("saved") is not True:
             raise HTTPException(status_code=503, detail="Studio timeline edit could not be confirmed")
         return result
@@ -1059,7 +1220,9 @@ def hosted_studio_project_command(
         if "workspace job not found" in message:
             raise HTTPException(status_code=404, detail="Workspace job not found") from exc
         if "locked after approval or render handoff" in message:
-            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
+            raise HTTPException(
+                status_code=409, detail="Studio project is locked after approval or render handoff"
+            ) from exc
         _hosted_rest_error(exc)
 
 
@@ -1078,13 +1241,19 @@ def hosted_workspace_jobs(
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
         # Fetch one extra row to determine whether another page exists without
         # requiring a separate count query or exposing rows outside this tenant.
-        rows = client.select("shorts_jobs", {
-            "select": "job_id,channel_id,topic,title,script,stage,approval_status,privacy_status,output_storage_key,created_at,updated_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "order": "created_at.desc,job_id.desc",
-            "limit": str(limit + 1),
-            "offset": str(offset),
-        }) or []
+        rows = (
+            client.select(
+                "shorts_jobs",
+                {
+                    "select": "job_id,channel_id,topic,title,script,stage,approval_status,privacy_status,output_storage_key,created_at,updated_at",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "order": "created_at.desc,job_id.desc",
+                    "limit": str(limit + 1),
+                    "offset": str(offset),
+                },
+            )
+            or []
+        )
         has_more = len(rows) > limit
         items = rows[:limit]
         for item in items:
@@ -1114,28 +1283,48 @@ def hosted_workspace_job_events(
     user_id = request.state.hosted_user["user_id"]
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        jobs = client.select("shorts_jobs", {
-            "select": "job_id",
-            "workspace_id": f"eq.{workspace_id}",
-            "job_id": f"eq.{job_id}",
-            "limit": "1",
-        }) or []
+        jobs = (
+            client.select(
+                "shorts_jobs",
+                {
+                    "select": "job_id",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "job_id": f"eq.{job_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not jobs:
             raise HTTPException(status_code=404, detail="Job not found")
-        rows = client.select("shorts_job_events", {
-            "select": "event_id,event_type,details,created_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "job_id": f"eq.{job_id}",
-            "order": "created_at.desc,event_id.desc",
-            "limit": str(limit + 1),
-            "offset": str(offset),
-        }) or []
+        rows = (
+            client.select(
+                "shorts_job_events",
+                {
+                    "select": "event_id,event_type,details,created_at",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "job_id": f"eq.{job_id}",
+                    "order": "created_at.desc,event_id.desc",
+                    "limit": str(limit + 1),
+                    "offset": str(offset),
+                },
+            )
+            or []
+        )
         has_more = len(rows) > limit
         items = []
         safe_detail_keys = {
-            "stage", "attempt", "error_type", "progress", "percent",
-            "phase", "retry_after_seconds", "qa_status",
-            "qa_passed_count", "qa_failed_count", "qa_error_codes",
+            "stage",
+            "attempt",
+            "error_type",
+            "progress",
+            "percent",
+            "phase",
+            "retry_after_seconds",
+            "qa_status",
+            "qa_passed_count",
+            "qa_failed_count",
+            "qa_error_codes",
         }
         for row in rows[:limit]:
             raw_details = row.get("details")
@@ -1148,8 +1337,10 @@ def hosted_workspace_job_events(
                     if key == "qa_error_codes":
                         if isinstance(value, list):
                             codes = [
-                                item[:40] for item in value[:20]
-                                if isinstance(item, str) and item
+                                item[:40]
+                                for item in value[:20]
+                                if isinstance(item, str)
+                                and item
                                 and len(item) <= 40
                                 and all(char.isascii() and (char.isalnum() or char in "._-") for char in item)
                             ]
@@ -1159,12 +1350,14 @@ def hosted_workspace_job_events(
                         if isinstance(value, str):
                             value = value[:120]
                         details[key] = value
-            items.append({
-                "event_id": row.get("event_id"),
-                "event_type": str(row.get("event_type") or "unknown")[:100],
-                "details": details,
-                "created_at": row.get("created_at"),
-            })
+            items.append(
+                {
+                    "event_id": row.get("event_id"),
+                    "event_type": str(row.get("event_type") or "unknown")[:100],
+                    "details": details,
+                    "created_at": row.get("created_at"),
+                }
+            )
         return {
             "items": items,
             "has_more": has_more,
@@ -1181,13 +1374,19 @@ def hosted_topic_queue_list(workspace_id: str, request: Request):
     user_id = request.state.hosted_user["user_id"]
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        items = client.select("shorts_topic_queue", {
-            "select": "topic_id,topic,source,region,category,source_name,source_url,created_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "order": "created_at.desc,topic_id.desc",
-            "limit": "50",
-        }) or []
+        items = (
+            client.select(
+                "shorts_topic_queue",
+                {
+                    "select": "topic_id,topic,source,region,category,source_name,source_url,created_at",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user_id}",
+                    "order": "created_at.desc,topic_id.desc",
+                    "limit": "50",
+                },
+            )
+            or []
+        )
         return {"items": items, "storage": "server"}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
@@ -1199,9 +1398,7 @@ def hosted_topic_queue_list(workspace_id: str, request: Request):
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/topic-queue")
-def hosted_topic_queue_add(
-    workspace_id: str, req: HostedTopicQueueCreateReq, request: Request
-):
+def hosted_topic_queue_add(workspace_id: str, req: HostedTopicQueueCreateReq, request: Request):
     _validate_workspace_id(workspace_id)
     topic = " ".join(req.topic.split())
     if not topic:
@@ -1213,16 +1410,22 @@ def hosted_topic_queue_add(
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        rows = client.insert("shorts_topic_queue", {
-            "workspace_id": workspace_id,
-            "user_id": user_id,
-            "topic": topic,
-            "source": req.source.strip() or "manual",
-            "region": req.region.strip(),
-            "category": req.category.strip(),
-            "source_name": req.source_name.strip(),
-            "source_url": source_url,
-        }) or []
+        rows = (
+            client.insert(
+                "shorts_topic_queue",
+                {
+                    "workspace_id": workspace_id,
+                    "user_id": user_id,
+                    "topic": topic,
+                    "source": req.source.strip() or "manual",
+                    "region": req.region.strip(),
+                    "category": req.category.strip(),
+                    "source_name": req.source_name.strip(),
+                    "source_url": source_url,
+                },
+            )
+            or []
+        )
         if not rows:
             raise HTTPException(status_code=403, detail="Workspace topic queue write was denied")
         return {"item": rows[0], "storage": "server"}
@@ -1244,11 +1447,14 @@ def hosted_topic_queue_delete(workspace_id: str, topic_id: UUID, request: Reques
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        client.delete("shorts_topic_queue", {
-            "topic_id": f"eq.{topic_id}",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-        })
+        client.delete(
+            "shorts_topic_queue",
+            {
+                "topic_id": f"eq.{topic_id}",
+                "workspace_id": f"eq.{workspace_id}",
+                "user_id": f"eq.{user_id}",
+            },
+        )
         return {"deleted": True}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
@@ -1266,18 +1472,29 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     defaults = {
-        "locale": "ko", "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
-        "card": "rounded", "density": "comfortable", "font": "pretendard",
+        "locale": "ko",
+        "layout": "intelligence",
+        "theme": "navy",
+        "accent": "#4d8dff",
+        "card": "rounded",
+        "density": "comfortable",
+        "font": "pretendard",
         "chart": "expanded",
     }
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        rows = client.select("workspace_preferences", {
-            "select": "locale,layout,theme,accent,card,density,font,chart,updated_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
+        rows = (
+            client.select(
+                "workspace_preferences",
+                {
+                    "select": "locale,layout,theme,accent,card,density,font,chart,updated_at",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not rows:
             return {"settings": defaults, "configured": False, "storage": "server"}
         settings = {key: rows[0][key] for key in defaults}
@@ -1297,9 +1514,7 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
 
 
 @app.put("/api/hosted/workspaces/{workspace_id}/preferences")
-def hosted_workspace_preferences_put(
-    workspace_id: str, req: HostedWorkspacePreferencesReq, request: Request
-):
+def hosted_workspace_preferences_put(workspace_id: str, req: HostedWorkspacePreferencesReq, request: Request):
     """Persist allowlisted appearance settings under the verified user/workspace pair."""
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
@@ -1317,15 +1532,29 @@ def hosted_workspace_preferences_put(
     }
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        existing = client.select("workspace_preferences", {
-            "select": "preference_id",
-            **filters,
-            "limit": "1",
-        }) or []
+        existing = (
+            client.select(
+                "workspace_preferences",
+                {
+                    "select": "preference_id",
+                    **filters,
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if existing:
-            rows = client.update("workspace_preferences", filters, {
-                **settings, "updated_at": payload["updated_at"],
-            }) or []
+            rows = (
+                client.update(
+                    "workspace_preferences",
+                    filters,
+                    {
+                        **settings,
+                        "updated_at": payload["updated_at"],
+                    },
+                )
+                or []
+            )
         else:
             try:
                 rows = client.insert("workspace_preferences", payload) or []
@@ -1333,9 +1562,17 @@ def hosted_workspace_preferences_put(
                 # Resolve a concurrent first-save race without widening the RLS scope.
                 if insert_error.status_code != 409:
                     raise
-                rows = client.update("workspace_preferences", filters, {
-                    **settings, "updated_at": payload["updated_at"],
-                }) or []
+                rows = (
+                    client.update(
+                        "workspace_preferences",
+                        filters,
+                        {
+                            **settings,
+                            "updated_at": payload["updated_at"],
+                        },
+                    )
+                    or []
+                )
         if not rows:
             raise HTTPException(status_code=403, detail="워크스페이스 설정 저장 권한이 없습니다.")
         return {
@@ -1370,27 +1607,45 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
         filters = {"workspace_id": f"eq.{workspace_id}", "order": "created_at.desc", "limit": "100"}
         if status != "all":
             filters["status"] = f"eq.{status}"
-        rows = client.select("workspace_trend_approvals", {
-            "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
-            **filters,
-        }) or []
+        rows = (
+            client.select(
+                "workspace_trend_approvals",
+                {
+                    "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+                    **filters,
+                },
+            )
+            or []
+        )
         can_review_all = member_role in ("owner", "admin")
-        policy_rows = client.select("workspace_approval_policies", {
-            "select": "trend_approval_mode",
-            "workspace_id": f"eq.{workspace_id}",
-            "limit": "1",
-        }) or []
+        policy_rows = (
+            client.select(
+                "workspace_approval_policies",
+                {
+                    "select": "trend_approval_mode",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         delegated_mode = bool(policy_rows and policy_rows[0].get("trend_approval_mode") == "delegated")
         delegations = []
         if not can_review_all and delegated_mode:
-            delegations = client.select("workspace_approval_delegations", {
-                "select": "scope,expires_at,revoked_at",
-                "workspace_id": f"eq.{workspace_id}",
-                "delegate_user_id": f"eq.{user_id}",
-                "revoked_at": "is.null",
-                "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
-                "limit": "100",
-            }) or []
+            delegations = (
+                client.select(
+                    "workspace_approval_delegations",
+                    {
+                        "select": "scope,expires_at,revoked_at",
+                        "workspace_id": f"eq.{workspace_id}",
+                        "delegate_user_id": f"eq.{user_id}",
+                        "revoked_at": "is.null",
+                        "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
+                        "limit": "100",
+                    },
+                )
+                or []
+            )
         now = datetime.now(timezone.utc)
         for item in rows:
             can_review = can_review_all
@@ -1410,7 +1665,9 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
                     if categories and (not category or category not in {str(value).casefold() for value in categories}):
                         continue
                     try:
-                        expires_at = datetime.fromisoformat(str(delegation.get("expires_at", "")).replace("Z", "+00:00"))
+                        expires_at = datetime.fromisoformat(
+                            str(delegation.get("expires_at", "")).replace("Z", "+00:00")
+                        )
                     except (TypeError, ValueError):
                         continue
                     if expires_at.tzinfo is None or expires_at <= now:
@@ -1441,47 +1698,65 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
         parsed = urlparse(source_url)
         if parsed.scheme != "https" or not parsed.netloc:
             raise HTTPException(status_code=422, detail="source_url must be an HTTPS URL")
-    trend_key = hashlib.sha256("\x1f".join((
-        topic.casefold(), region, category.casefold(), source_name.casefold(), source_url
-    )).encode("utf-8")).hexdigest()
+    trend_key = hashlib.sha256(
+        "\x1f".join((topic.casefold(), region, category.casefold(), source_name.casefold(), source_url)).encode("utf-8")
+    ).hexdigest()
     try:
         member_role = _require_workspace_member(client, workspace_id, user_id)
         if member_role not in ("owner", "admin", "editor"):
             raise HTTPException(status_code=403, detail="트렌드 승인 요청은 워크스페이스 편집 권한이 필요합니다.")
-        existing = client.select("workspace_trend_approvals", {
-            "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "trend_key": f"eq.{trend_key}",
-            "status": "in.(pending,approved)",
-            "limit": "1",
-        }) or []
+        existing = (
+            client.select(
+                "workspace_trend_approvals",
+                {
+                    "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "trend_key": f"eq.{trend_key}",
+                    "status": "in.(pending,approved)",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if existing:
             return {"created": False, "idempotent_replay": True, "approval": existing[0]}
         now = datetime.now(timezone.utc).isoformat()
         try:
-            rows = client.insert("workspace_trend_approvals", {
-                "workspace_id": workspace_id,
-                "trend_key": trend_key,
-                "topic": topic,
-                "region": region,
-                "category": category,
-                "source_name": source_name,
-                "source_url": source_url,
-                "requested_by": user_id,
-                "status": "pending",
-                "created_at": now,
-                "updated_at": now,
-            }) or []
+            rows = (
+                client.insert(
+                    "workspace_trend_approvals",
+                    {
+                        "workspace_id": workspace_id,
+                        "trend_key": trend_key,
+                        "topic": topic,
+                        "region": region,
+                        "category": category,
+                        "source_name": source_name,
+                        "source_url": source_url,
+                        "requested_by": user_id,
+                        "status": "pending",
+                        "created_at": now,
+                        "updated_at": now,
+                    },
+                )
+                or []
+            )
         except SupabaseRestError as insert_error:
             if insert_error.status_code != 409:
                 raise
-            rows = client.select("workspace_trend_approvals", {
-                "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
-                "workspace_id": f"eq.{workspace_id}",
-                "trend_key": f"eq.{trend_key}",
-                "status": "in.(pending,approved)",
-                "limit": "1",
-            }) or []
+            rows = (
+                client.select(
+                    "workspace_trend_approvals",
+                    {
+                        "select": "approval_id,trend_key,topic,region,category,source_name,source_url,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+                        "workspace_id": f"eq.{workspace_id}",
+                        "trend_key": f"eq.{trend_key}",
+                        "status": "in.(pending,approved)",
+                        "limit": "1",
+                    },
+                )
+                or []
+            )
             return {"created": False, "idempotent_replay": True, "approval": rows[0] if rows else None}
         if not rows:
             raise HTTPException(status_code=502, detail="트렌드 승인 요청 저장 결과를 확인할 수 없습니다.")
@@ -1502,10 +1777,13 @@ def hosted_trend_approval_review(
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-        result = client.rpc("review_workspace_trend_approval", {
-            "p_approval_id": str(approval_id),
-            "p_decision": req.decision,
-        })
+        result = client.rpc(
+            "review_workspace_trend_approval",
+            {
+                "p_approval_id": str(approval_id),
+                "p_decision": req.decision,
+            },
+        )
         if not isinstance(result, dict):
             raise HTTPException(status_code=502, detail="트렌드 승인 결과를 확인할 수 없습니다.")
         if result.get("error") == "not_found":
@@ -1532,35 +1810,75 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
         filters = {"workspace_id": f"eq.{workspace_id}", "order": "created_at.desc", "limit": "100"}
         if status != "all":
             filters["status"] = f"eq.{status}"
-        approvals = client.select("workspace_production_approvals", {
-            "select": "approval_id,job_id,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
-            **filters,
-        }) or []
+        approvals = (
+            client.select(
+                "workspace_production_approvals",
+                {
+                    "select": "approval_id,job_id,requested_by,status,reviewed_by,reviewed_at,created_at,updated_at",
+                    **filters,
+                },
+            )
+            or []
+        )
         job_ids = [str(item["job_id"]) for item in approvals]
-        jobs = client.select("shorts_jobs", {
-            "select": "job_id,channel_id,topic,title,stage,created_by",
-            "workspace_id": f"eq.{workspace_id}",
-            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
-            "limit": "100",
-        }) or []
-        settings = client.select("shorts_job_studio_settings", {
-            "select": "job_id,settings", "workspace_id": f"eq.{workspace_id}",
-            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
-            "limit": "100",
-        }) or []
-        variants = client.select("shorts_job_platform_variants", {
-            "select": "job_id,platform_id,target_channel_id", "workspace_id": f"eq.{workspace_id}",
-            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
-            "limit": "500",
-        }) or []
+        jobs = (
+            client.select(
+                "shorts_jobs",
+                {
+                    "select": "job_id,channel_id,topic,title,stage,created_by",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "job_id": "in.(" + ",".join(job_ids) + ")"
+                    if job_ids
+                    else "eq.00000000-0000-0000-0000-000000000000",
+                    "limit": "100",
+                },
+            )
+            or []
+        )
+        settings = (
+            client.select(
+                "shorts_job_studio_settings",
+                {
+                    "select": "job_id,settings",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "job_id": "in.(" + ",".join(job_ids) + ")"
+                    if job_ids
+                    else "eq.00000000-0000-0000-0000-000000000000",
+                    "limit": "100",
+                },
+            )
+            or []
+        )
+        variants = (
+            client.select(
+                "shorts_job_platform_variants",
+                {
+                    "select": "job_id,platform_id,target_channel_id",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "job_id": "in.(" + ",".join(job_ids) + ")"
+                    if job_ids
+                    else "eq.00000000-0000-0000-0000-000000000000",
+                    "limit": "500",
+                },
+            )
+            or []
+        )
         settings_by_job = {str(row["job_id"]): row.get("settings") or {} for row in settings}
         variants_by_job = {}
         for row in variants:
             variants_by_job.setdefault(str(row["job_id"]), []).append(row)
         jobs_by_id = {str(row["job_id"]): row for row in jobs}
-        policy_rows = client.select("workspace_approval_policies", {
-            "select": "production_approval_mode", "workspace_id": f"eq.{workspace_id}", "limit": "1",
-        }) or []
+        policy_rows = (
+            client.select(
+                "workspace_approval_policies",
+                {
+                    "select": "production_approval_mode",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
         items = []
         for approval in approvals:
@@ -1571,18 +1889,26 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             job_scope = {
                 "channel_id": str(job.get("channel_id") or ""),
                 "channel_ids": [
-                    str(row.get("target_channel_id") or "")
-                    for row in variants_by_job.get(str(approval["job_id"]), [])
+                    str(row.get("target_channel_id") or "") for row in variants_by_job.get(str(approval["job_id"]), [])
                 ],
-                "platform_ids": [str(row.get("platform_id")) for row in variants_by_job.get(str(approval["job_id"]), [])],
+                "platform_ids": [
+                    str(row.get("platform_id")) for row in variants_by_job.get(str(approval["job_id"]), [])
+                ],
                 "country_code": str(context.get("region") or "").upper(),
                 "category": str(context.get("category") or ""),
             }
             can_review = role in ("owner", "admin")
             if not can_review and mode == "delegated":
                 can_review = _hosted_user_has_delegated_authority(client, workspace_id, user_id, job_scope)
-            items.append({**approval, "job": job, "can_review": can_review and approval.get("status") == "pending"
-                          and str(approval.get("requested_by")) != str(user_id)})
+            items.append(
+                {
+                    **approval,
+                    "job": job,
+                    "can_review": can_review
+                    and approval.get("status") == "pending"
+                    and str(approval.get("requested_by")) != str(user_id),
+                }
+            )
         return {"items": items, "count": len(items), "approval_mode": mode}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
@@ -1599,9 +1925,13 @@ def hosted_production_approval_review(
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-        result = client.rpc("review_workspace_production_approval", {
-            "p_approval_id": str(approval_id), "p_decision": req.decision,
-        })
+        result = client.rpc(
+            "review_workspace_production_approval",
+            {
+                "p_approval_id": str(approval_id),
+                "p_decision": req.decision,
+            },
+        )
         if not isinstance(result, dict):
             raise HTTPException(status_code=502, detail="제작 시작 승인 결과를 확인할 수 없습니다.")
         if result.get("error") == "not_found":
@@ -1624,12 +1954,18 @@ def hosted_approval_events(workspace_id: str, request: Request, limit: int = 50)
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-        events = client.select("workspace_approval_events", {
-            "select": "event_id,workspace_id,job_id,trend_approval_id,actor_user_id,decision,stage,details,created_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "order": "created_at.desc",
-            "limit": str(limit),
-        }) or []
+        events = (
+            client.select(
+                "workspace_approval_events",
+                {
+                    "select": "event_id,workspace_id,job_id,trend_approval_id,actor_user_id,decision,stage,details,created_at",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "order": "created_at.desc",
+                    "limit": str(limit),
+                },
+            )
+            or []
+        )
         return {"items": events, "count": len(events)}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
@@ -1653,36 +1989,66 @@ def hosted_approval_policy_get(workspace_id: str, request: Request):
     }
     try:
         role = _require_workspace_member(client, workspace_id, user_id)
-        rows = client.select("workspace_approval_policies", {
-            "select": "trend_approval_mode,production_approval_mode,publishing_approval_mode,prevent_self_approval,allow_auto_publish,youtube_privacy_status,updated_at,updated_by",
-            "workspace_id": f"eq.{workspace_id}", "limit": "1",
-        }) or []
-        delegations = client.select("workspace_approval_delegations", {
-            "select": "delegation_id,delegate_user_id,scope,expires_at,revoked_at,note,created_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "order": "created_at.desc", "limit": "100",
-        }) or []
-        my_delegations = client.select("workspace_approval_delegations", {
-            "select": "delegation_id,delegator_user_id",
-            "workspace_id": f"eq.{workspace_id}",
-            "delegate_user_id": f"eq.{user_id}",
-            "revoked_at": "is.null",
-            "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
-            "limit": "100",
-        }) or []
-        delegator_ids = sorted({str(item.get("delegator_user_id") or "") for item in my_delegations if item.get("delegator_user_id")})
+        rows = (
+            client.select(
+                "workspace_approval_policies",
+                {
+                    "select": "trend_approval_mode,production_approval_mode,publishing_approval_mode,prevent_self_approval,allow_auto_publish,youtube_privacy_status,updated_at,updated_by",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
+        delegations = (
+            client.select(
+                "workspace_approval_delegations",
+                {
+                    "select": "delegation_id,delegate_user_id,scope,expires_at,revoked_at,note,created_at",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "order": "created_at.desc",
+                    "limit": "100",
+                },
+            )
+            or []
+        )
+        my_delegations = (
+            client.select(
+                "workspace_approval_delegations",
+                {
+                    "select": "delegation_id,delegator_user_id",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "delegate_user_id": f"eq.{user_id}",
+                    "revoked_at": "is.null",
+                    "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
+                    "limit": "100",
+                },
+            )
+            or []
+        )
+        delegator_ids = sorted(
+            {str(item.get("delegator_user_id") or "") for item in my_delegations if item.get("delegator_user_id")}
+        )
         active_delegator_ids = set()
         if delegator_ids:
-            active_delegators = client.select("workspace_members", {
-                "select": "user_id,role",
-                "workspace_id": f"eq.{workspace_id}",
-                "user_id": "in.(" + ",".join(delegator_ids) + ")",
-                "role": "in.(owner,admin)",
-                "limit": "100",
-            }) or []
+            active_delegators = (
+                client.select(
+                    "workspace_members",
+                    {
+                        "select": "user_id,role",
+                        "workspace_id": f"eq.{workspace_id}",
+                        "user_id": "in.(" + ",".join(delegator_ids) + ")",
+                        "role": "in.(owner,admin)",
+                        "limit": "100",
+                    },
+                )
+                or []
+            )
             active_delegator_ids = {str(item.get("user_id") or "") for item in active_delegators}
-        active_delegation = any(str(item.get("delegator_user_id") or "") in active_delegator_ids for item in my_delegations)
-        policy = ({**defaults, **rows[0]} if rows else defaults)
+        active_delegation = any(
+            str(item.get("delegator_user_id") or "") in active_delegator_ids for item in my_delegations
+        )
+        policy = {**defaults, **rows[0]} if rows else defaults
         return {
             "policy": policy,
             "configured": bool(rows),
@@ -1708,31 +2074,57 @@ def hosted_approval_policy_put(workspace_id: str, req: HostedApprovalPolicyReq, 
     try:
         role = _require_workspace_member(client, workspace_id, user_id)
         if role not in ("owner", "admin"):
-            raise HTTPException(status_code=403, detail="워크스페이스 소유자 또는 관리자만 승인 정책을 변경할 수 있습니다.")
+            raise HTTPException(
+                status_code=403, detail="워크스페이스 소유자 또는 관리자만 승인 정책을 변경할 수 있습니다."
+            )
         if req.allow_auto_publish:
             raise HTTPException(status_code=422, detail="자동 공개 게시 기능은 안전 정책상 현재 활성화할 수 없습니다.")
         settings = req.dict()
         settings["youtube_privacy_status"] = "private"
         payload = {
-            "workspace_id": workspace_id, **settings,
-            "updated_by": user_id, "updated_at": datetime.now(timezone.utc).isoformat(),
+            "workspace_id": workspace_id,
+            **settings,
+            "updated_by": user_id,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
         }
-        existing = client.select("workspace_approval_policies", {
-            "select": "workspace_id", "workspace_id": f"eq.{workspace_id}", "limit": "1",
-        }) or []
+        existing = (
+            client.select(
+                "workspace_approval_policies",
+                {
+                    "select": "workspace_id",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if existing:
-            rows = client.update("workspace_approval_policies", {
-                "workspace_id": f"eq.{workspace_id}",
-            }, payload) or []
+            rows = (
+                client.update(
+                    "workspace_approval_policies",
+                    {
+                        "workspace_id": f"eq.{workspace_id}",
+                    },
+                    payload,
+                )
+                or []
+            )
         else:
             try:
                 rows = client.insert("workspace_approval_policies", payload) or []
             except SupabaseRestError as insert_error:
                 if insert_error.status_code != 409:
                     raise
-                rows = client.update("workspace_approval_policies", {
-                    "workspace_id": f"eq.{workspace_id}",
-                }, payload) or []
+                rows = (
+                    client.update(
+                        "workspace_approval_policies",
+                        {
+                            "workspace_id": f"eq.{workspace_id}",
+                        },
+                        payload,
+                    )
+                    or []
+                )
         if not rows:
             raise HTTPException(status_code=403, detail="승인 정책을 저장하지 못했습니다.")
         return {"saved": True, "policy": settings, "updated_at": payload["updated_at"]}
@@ -1745,9 +2137,7 @@ def hosted_approval_policy_put(workspace_id: str, req: HostedApprovalPolicyReq, 
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/approval-delegations")
-def hosted_approval_delegation_create(
-    workspace_id: str, req: HostedApprovalDelegationReq, request: Request
-):
+def hosted_approval_delegation_create(workspace_id: str, req: HostedApprovalDelegationReq, request: Request):
     """Grant time-limited, scoped approval authority to an existing workspace member."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
@@ -1760,10 +2150,16 @@ def hosted_approval_delegation_create(
         raise HTTPException(status_code=422, detail="위임 만료는 현재 이후 365일 이내여야 합니다.")
     allowed_scope = {"countries", "platforms", "channels", "categories"}
     if set(req.scope) - allowed_scope:
-        raise HTTPException(status_code=422, detail="위임 범위에는 countries, platforms, channels, categories만 사용할 수 있습니다.")
+        raise HTTPException(
+            status_code=422, detail="위임 범위에는 countries, platforms, channels, categories만 사용할 수 있습니다."
+        )
     normalized_scope = {key: req.scope.get(key, []) for key in allowed_scope}
     for key, values in normalized_scope.items():
-        if not isinstance(values, list) or len(values) > 100 or any(not isinstance(v, str) or not v.strip() or len(v) > 128 for v in values):
+        if (
+            not isinstance(values, list)
+            or len(values) > 100
+            or any(not isinstance(v, str) or not v.strip() or len(v) > 128 for v in values)
+        ):
             raise HTTPException(status_code=422, detail=f"{key} 위임 범위 값이 올바르지 않습니다.")
     try:
         normalized_scope["countries"] = list(dict.fromkeys(v.strip().upper() for v in normalized_scope["countries"]))
@@ -1771,24 +2167,36 @@ def hosted_approval_delegation_create(
             raise ValueError("country code must be ISO alpha-2")
         normalized_scope["platforms"] = list(dict.fromkeys(v.strip().lower() for v in normalized_scope["platforms"]))
         normalized_scope["channels"] = list(dict.fromkeys(str(UUID(v.strip())) for v in normalized_scope["channels"]))
-        normalized_scope["categories"] = list(dict.fromkeys(v.strip().casefold() for v in normalized_scope["categories"]))
+        normalized_scope["categories"] = list(
+            dict.fromkeys(v.strip().casefold() for v in normalized_scope["categories"])
+        )
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail="위임 범위의 국가 코드 또는 채널 UUID가 올바르지 않습니다.") from exc
+        raise HTTPException(
+            status_code=422, detail="위임 범위의 국가 코드 또는 채널 UUID가 올바르지 않습니다."
+        ) from exc
     if str(req.delegate_user_id) == str(user_id):
         raise HTTPException(status_code=422, detail="본인에게 승인 권한을 위임할 수 없습니다.")
     try:
         role = _require_workspace_member(client, workspace_id, user_id)
         if role not in ("owner", "admin"):
-            raise HTTPException(status_code=403, detail="워크스페이스 소유자 또는 관리자만 승인 권한을 위임할 수 있습니다.")
+            raise HTTPException(
+                status_code=403, detail="워크스페이스 소유자 또는 관리자만 승인 권한을 위임할 수 있습니다."
+            )
         _require_workspace_member(client, workspace_id, str(req.delegate_user_id))
-        rows = client.insert("workspace_approval_delegations", {
-            "workspace_id": workspace_id,
-            "delegator_user_id": user_id,
-            "delegate_user_id": str(req.delegate_user_id),
-            "scope": normalized_scope,
-            "expires_at": expires.astimezone(timezone.utc).isoformat(),
-            "note": req.note.strip(),
-        }) or []
+        rows = (
+            client.insert(
+                "workspace_approval_delegations",
+                {
+                    "workspace_id": workspace_id,
+                    "delegator_user_id": user_id,
+                    "delegate_user_id": str(req.delegate_user_id),
+                    "scope": normalized_scope,
+                    "expires_at": expires.astimezone(timezone.utc).isoformat(),
+                    "note": req.note.strip(),
+                },
+            )
+            or []
+        )
         if not rows:
             raise HTTPException(status_code=502, detail="위임 권한 저장 결과를 확인할 수 없습니다.")
         return {"created": True, "delegation": rows[0]}
@@ -1838,23 +2246,18 @@ def hosted_workspace_overview(workspace_id: str, request: Request):
             # Exact counts are evaluated under the caller's JWT/RLS.
             # HEAD avoids downloading job rows and removes the previous 1,000-row cap.
             "channel_count": client.count("shorts_channels", workspace_filter),
-            "active_channel_count": client.count(
-                "shorts_channels", {**workspace_filter, "is_active": "eq.true"}
-            ),
+            "active_channel_count": client.count("shorts_channels", {**workspace_filter, "is_active": "eq.true"}),
             "job_count": client.count("shorts_jobs", workspace_filter),
-            "queued_count": client.count(
-                "shorts_jobs", {**workspace_filter, "stage": "eq.queued"}
-            ),
+            "queued_count": client.count("shorts_jobs", {**workspace_filter, "stage": "eq.queued"}),
             "review_pending_count": client.count(
-                "shorts_jobs", {
+                "shorts_jobs",
+                {
                     **workspace_filter,
                     "stage": "eq.review_pending",
                     "approval_status": "eq.pending",
-                }
+                },
             ),
-            "published_count": client.count(
-                "shorts_jobs", {**workspace_filter, "stage": "eq.published"}
-            ),
+            "published_count": client.count("shorts_jobs", {**workspace_filter, "stage": "eq.published"}),
             "worker_activation": {
                 "render": _hosted_worker_enabled("NEXUS_HOSTED_WORKER_ENABLED"),
                 "upload": _hosted_worker_enabled("NEXUS_HOSTED_UPLOAD_ENABLED"),
@@ -1888,13 +2291,16 @@ def _hosted_refresh_display_summary(result: dict) -> None:
         sources = market.get("sources") if isinstance(market.get("sources"), list) else []
         observed_sources.update(str(source).strip() for source in sources if str(source).strip())
     configured = max(0, int(summary.get("configured_market_count") or len(markets)))
-    summary.update({
-        "display_signal_count": signal_count,
-        "display_market_count": observed_markets,
-        "display_source_count": len(observed_sources),
-        "display_coverage_pct": round(observed_markets / configured * 100, 1) if configured else 0.0,
-    })
+    summary.update(
+        {
+            "display_signal_count": signal_count,
+            "display_market_count": observed_markets,
+            "display_source_count": len(observed_sources),
+            "display_coverage_pct": round(observed_markets / configured * 100, 1) if configured else 0.0,
+        }
+    )
     result["global_summary"] = summary
+
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
 def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
@@ -1904,17 +2310,28 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{request.state.hosted_user['user_id']}",
-            "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{request.state.hosted_user['user_id']}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
         result = read_shared_trends(client, limit=100, period_type=period)
         stored_items = result.get("items") or []
-        fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
         if not fallback_enabled:
             return result
 
@@ -1927,12 +2344,17 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             if item.get("region")
         ] or list(market_summary)
         fallback_regions = {
-            region for region in configured_regions
-            if int((market_summary.get(region) or {}).get(
-                "fresh_signal_count",
-                int((market_summary.get(region) or {}).get("signal_count") or 0)
-                - int((market_summary.get(region) or {}).get("stale_signal_count") or 0),
-            ) or 0) <= 0
+            region
+            for region in configured_regions
+            if int(
+                (market_summary.get(region) or {}).get(
+                    "fresh_signal_count",
+                    int((market_summary.get(region) or {}).get("signal_count") or 0)
+                    - int((market_summary.get(region) or {}).get("stale_signal_count") or 0),
+                )
+                or 0
+            )
+            <= 0
         }
         if not fallback_regions:
             return result
@@ -1948,18 +2370,19 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             for item in (snapshot.get("country_coverage") or [])
             if item.get("region")
         }
-        for coverage in (result.get("country_coverage") or []):
+        for coverage in result.get("country_coverage") or []:
             region = str(coverage.get("region") or "").upper()
             if region in fallback_regions and region in snapshot_market_summary:
                 coverage.update(snapshot_coverage.get(region) or snapshot_market_summary[region])
         result["fallback_scan"] = snapshot.get("scan")
         result["fallback_scanned_regions"] = sorted(
-            region for region in fallback_regions
+            region
+            for region in fallback_regions
             if (snapshot_market_summary.get(region) or {}).get("coverage_status") != "not_observed"
         )
 
         fallback_by_region = {}
-        for item in (snapshot.get("items") or []):
+        for item in snapshot.get("items") or []:
             region = str(item.get("region") or "").upper()
             if region not in fallback_regions:
                 continue
@@ -1974,8 +2397,7 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
                 key=lambda item: (int(item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()),
             )
             fallback_items.extend(
-                {**item, "scope": "on_demand_public_feeds"}
-                for item in ranked[:fallback_limits.get(region, 0)]
+                {**item, "scope": "on_demand_public_feeds"} for item in ranked[: fallback_limits.get(region, 0)]
             )
         if not fallback_items:
             return result
@@ -1999,54 +2421,91 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
     client = _hosted_rest_client(request)
     user = request.state.hosted_user
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user['user_id']}",
-            "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user['user_id']}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
 
-        connections = client.select("youtube_connections", {
-            "select": "connection_id,display_name,status,scopes",
-            "workspace_id": f"eq.{workspace_id}",
-            "provider": "eq.youtube",
-            "status": "in.(connected,reauth_required)",
-            "order": "created_at.asc",
-        }) or []
+        connections = (
+            client.select(
+                "youtube_connections",
+                {
+                    "select": "connection_id,display_name,status,scopes",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "provider": "eq.youtube",
+                    "status": "in.(connected,reauth_required)",
+                    "order": "created_at.asc",
+                },
+            )
+            or []
+        )
         today = date.today()
         end_date = today - timedelta(days=2)
         start_date = end_date - timedelta(days=27)
         start_text, end_text = start_date.isoformat(), end_date.isoformat()
         connection_ids = [str(item["connection_id"]) for item in connections]
-        channel_rows = client.select("shorts_channels", {
-            "select": "channel_id,connection_id,provider_channel_id,display_name",
-            "workspace_id": f"eq.{workspace_id}",
-            "connection_id": "in.(" + ",".join(connection_ids) + ")",
-            "platform": "eq.youtube",
-            "is_active": "eq.true",
-        }) or [] if connection_ids else []
-        if connections and all(item.get("status") == "connected" for item in connections) and channel_rows and not refresh:
+        channel_rows = (
+            client.select(
+                "shorts_channels",
+                {
+                    "select": "channel_id,connection_id,provider_channel_id,display_name",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "connection_id": "in.(" + ",".join(connection_ids) + ")",
+                    "platform": "eq.youtube",
+                    "is_active": "eq.true",
+                },
+            )
+            or []
+            if connection_ids
+            else []
+        )
+        if (
+            connections
+            and all(item.get("status") == "connected" for item in connections)
+            and channel_rows
+            and not refresh
+        ):
             cutoff = (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat(timespec="seconds")
             channel_ids = [str(item["channel_id"]) for item in channel_rows]
-            snapshots = client.select("shorts_analytics_snapshots", {
-                "select": "channel_id,metrics,fetched_at",
-                "workspace_id": f"eq.{workspace_id}",
-                "channel_id": "in.(" + ",".join(channel_ids) + ")",
-                "period": "eq.month",
-                "fetched_at": f"gte.{cutoff}",
-                "order": "fetched_at.desc",
-            }) or []
+            snapshots = (
+                client.select(
+                    "shorts_analytics_snapshots",
+                    {
+                        "select": "channel_id,metrics,fetched_at",
+                        "workspace_id": f"eq.{workspace_id}",
+                        "channel_id": "in.(" + ",".join(channel_ids) + ")",
+                        "period": "eq.month",
+                        "fetched_at": f"gte.{cutoff}",
+                        "order": "fetched_at.desc",
+                    },
+                )
+                or []
+            )
             latest = {}
             for snapshot in snapshots:
                 latest.setdefault(str(snapshot["channel_id"]), snapshot)
             if all(channel_id in latest for channel_id in channel_ids):
                 cached_channels = []
                 cached_metric_values = {
-                    key: [] for key in (
-                        "views", "watch_minutes", "likes", "comments", "shares",
-                        "subscribers_gained", "subscribers_lost",
+                    key: []
+                    for key in (
+                        "views",
+                        "watch_minutes",
+                        "likes",
+                        "comments",
+                        "shares",
+                        "subscribers_gained",
+                        "subscribers_lost",
                     )
                 }
                 cached_weighted_duration = 0.0
@@ -2070,16 +2529,27 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                         cached_views_for_duration += views
                         cached_weighted_duration += float(duration_value) * views
                     cached_subscribers.append(metric.get("subscriber_count"))
-                    cached_channels.append({
-                        "channel_id": str(channel["channel_id"]),
-                        "display_name": channel.get("display_name") or "YouTube",
-                        "status": "connected",
-                        **{key: metric.get(key) for key in (
-                            "views", "watch_minutes", "average_view_duration_seconds",
-                            "likes", "comments", "shares", "subscribers_gained",
-                            "subscribers_lost", "subscriber_count",
-                        )},
-                    })
+                    cached_channels.append(
+                        {
+                            "channel_id": str(channel["channel_id"]),
+                            "display_name": channel.get("display_name") or "YouTube",
+                            "status": "connected",
+                            **{
+                                key: metric.get(key)
+                                for key in (
+                                    "views",
+                                    "watch_minutes",
+                                    "average_view_duration_seconds",
+                                    "likes",
+                                    "comments",
+                                    "shares",
+                                    "subscribers_gained",
+                                    "subscribers_lost",
+                                    "subscriber_count",
+                                )
+                            },
+                        }
+                    )
                 cached_periods = {
                     (
                         str((latest[channel_id].get("metrics") or {}).get("period_start") or ""),
@@ -2100,14 +2570,18 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                         for key, values in cached_metric_values.items()
                     }
                     engagement_inputs = (
-                        cached_totals["views"], cached_totals["likes"],
-                        cached_totals["comments"], cached_totals["shares"],
+                        cached_totals["views"],
+                        cached_totals["likes"],
+                        cached_totals["comments"],
+                        cached_totals["shares"],
                     )
                     engagement = None
                     if all(value is not None for value in engagement_inputs) and cached_totals["views"] > 0:
                         engagement = (
-                            cached_totals["likes"] + cached_totals["comments"] + cached_totals["shares"]
-                        ) / cached_totals["views"] * 100
+                            (cached_totals["likes"] + cached_totals["comments"] + cached_totals["shares"])
+                            / cached_totals["views"]
+                            * 100
+                        )
                     subscriber_count = (
                         sum(int(value) for value in cached_subscribers)
                         if cached_subscribers and all(value is not None for value in cached_subscribers)
@@ -2134,13 +2608,23 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     }
         if not connections:
             return {
-                "status": "not_connected", "period_days": 28,
-                "period_start": start_text, "period_end": end_text,
-                "views": None, "watch_minutes": None, "average_view_duration_seconds": None,
-                "likes": None, "comments": None, "shares": None,
-                "subscribers_gained": None, "subscribers_lost": None,
-                "engagement_rate": None, "source": None, "updated_at": None,
-                "channels": [], "note": "YouTube 계정을 연결하면 실제 Analytics 지표가 표시됩니다.",
+                "status": "not_connected",
+                "period_days": 28,
+                "period_start": start_text,
+                "period_end": end_text,
+                "views": None,
+                "watch_minutes": None,
+                "average_view_duration_seconds": None,
+                "likes": None,
+                "comments": None,
+                "shares": None,
+                "subscribers_gained": None,
+                "subscribers_lost": None,
+                "engagement_rate": None,
+                "source": None,
+                "updated_at": None,
+                "channels": [],
+                "note": "YouTube 계정을 연결하면 실제 Analytics 지표가 표시됩니다.",
             }
 
         admin = SupabaseAdminRestClient()
@@ -2151,21 +2635,31 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
         from googleapiclient.discovery import build
 
         channel_results = []
-        totals = {key: 0.0 for key in (
-            "views", "watch_minutes", "likes", "comments", "shares",
-            "subscribers_gained", "subscribers_lost",
-        )}
+        totals = {
+            key: 0.0
+            for key in (
+                "views",
+                "watch_minutes",
+                "likes",
+                "comments",
+                "shares",
+                "subscribers_gained",
+                "subscribers_lost",
+            )
+        }
         weighted_duration = 0.0
         total_views = 0.0
         subscribers = []
         for connection in connections:
             connection_id = str(connection["connection_id"])
             if connection.get("status") == "reauth_required":
-                channel_results.append({
-                    "connection_id": connection_id,
-                    "display_name": connection.get("display_name") or "YouTube",
-                    "status": "reauth_required",
-                })
+                channel_results.append(
+                    {
+                        "connection_id": connection_id,
+                        "display_name": connection.get("display_name") or "YouTube",
+                        "status": "reauth_required",
+                    }
+                )
                 continue
             scopes = set(connection.get("scopes") or [])
             required_scopes = {
@@ -2173,20 +2667,24 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 "https://www.googleapis.com/auth/youtube.readonly",
             }
             if not required_scopes.issubset(scopes):
-                channel_results.append({
-                    "connection_id": connection_id,
-                    "display_name": connection.get("display_name") or "YouTube",
-                    "status": "scope_required",
-                })
+                channel_results.append(
+                    {
+                        "connection_id": connection_id,
+                        "display_name": connection.get("display_name") or "YouTube",
+                        "status": "scope_required",
+                    }
+                )
                 continue
             try:
                 credential = admin.get_credential(connection_id)
                 if not credential:
-                    channel_results.append({
-                        "connection_id": connection_id,
-                        "display_name": connection.get("display_name") or "YouTube",
-                        "status": "reauth_required",
-                    })
+                    channel_results.append(
+                        {
+                            "connection_id": connection_id,
+                            "display_name": connection.get("display_name") or "YouTube",
+                            "status": "reauth_required",
+                        }
+                    )
                     continue
                 refresh_token = decrypt_refresh_token(
                     credential["encrypted_refresh_token_hex"],
@@ -2218,12 +2716,16 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     )
                 analytics = build("youtubeAnalytics", "v2", credentials=credentials, cache_discovery=False)
                 youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
-                report = analytics.reports().query(
-                    ids="channel==MINE",
-                    startDate=start_text,
-                    endDate=end_text,
-                    metrics="views,estimatedMinutesWatched,averageViewDuration,likes,comments,shares,subscribersGained,subscribersLost",
-                ).execute()
+                report = (
+                    analytics.reports()
+                    .query(
+                        ids="channel==MINE",
+                        startDate=start_text,
+                        endDate=end_text,
+                        metrics="views,estimatedMinutesWatched,averageViewDuration,likes,comments,shares,subscribersGained,subscribersLost",
+                    )
+                    .execute()
+                )
                 headers = [item.get("name") for item in report.get("columnHeaders", [])]
                 row = (report.get("rows") or [[]])[0]
                 values = dict(zip(headers, row))
@@ -2241,13 +2743,16 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     "shares": int(float(values.get("shares") or 0)),
                     "subscribers_gained": int(float(values.get("subscribersGained") or 0)),
                     "subscribers_lost": int(float(values.get("subscribersLost") or 0)),
-                    "subscriber_count": None if stats.get("hiddenSubscriberCount", False) else int(stats.get("subscriberCount") or 0),
+                    "subscriber_count": None
+                    if stats.get("hiddenSubscriberCount", False)
+                    else int(stats.get("subscriberCount") or 0),
                     "period_start": start_text,
                     "period_end": end_text,
                     "provider_channel_id": provider_channel_id,
                 }
                 matched_channels = [
-                    item for item in channel_rows
+                    item
+                    for item in channel_rows
                     if item.get("provider_channel_id") == provider_channel_id
                     and str(item.get("connection_id") or "") == connection_id
                 ]
@@ -2255,11 +2760,13 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     # Never report a provider account's metrics as workspace
                     # analytics unless its verified provider channel is linked
                     # to an active channel row in this exact workspace.
-                    channel_results.append({
-                        "connection_id": connection_id,
-                        "display_name": connection.get("display_name") or "YouTube",
-                        "status": "channel_mismatch",
-                    })
+                    channel_results.append(
+                        {
+                            "connection_id": connection_id,
+                            "display_name": connection.get("display_name") or "YouTube",
+                            "status": "channel_mismatch",
+                        }
+                    )
                     continue
                 snapshot_persisted = True
                 for channel in matched_channels:
@@ -2282,22 +2789,23 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 total_views += metric["views"]
                 if metric["subscriber_count"] is not None:
                     subscribers.append(metric["subscriber_count"])
-                channel_results.append({
-                    "connection_id": connection_id,
-                    "display_name": connection.get("display_name") or "YouTube",
-                    "status": "connected",
-                    "channel_id": matched_channels[0]["channel_id"] if matched_channels else None,
-                    "snapshot_persisted": snapshot_persisted,
-                    **{key: value for key, value in metric.items() if key not in {"period_start", "period_end"}},
-                })
+                channel_results.append(
+                    {
+                        "connection_id": connection_id,
+                        "display_name": connection.get("display_name") or "YouTube",
+                        "status": "connected",
+                        "channel_id": matched_channels[0]["channel_id"] if matched_channels else None,
+                        "snapshot_persisted": snapshot_persisted,
+                        **{key: value for key, value in metric.items() if key not in {"period_start", "period_end"}},
+                    }
+                )
             except RefreshError as exc:
                 # Google auth wraps refresh-token invalid_grant responses in
                 # RefreshError. Distinguish revoked/expired credentials from
                 # transient provider failures without logging token material.
                 error_text = str(exc).lower()
-                reauth_required = (
-                    "invalid_grant" in error_text
-                    or ("refresh token" in error_text and ("expired" in error_text or "revoked" in error_text))
+                reauth_required = "invalid_grant" in error_text or (
+                    "refresh token" in error_text and ("expired" in error_text or "revoked" in error_text)
                 )
                 logger.warning(
                     "Hosted YouTube Analytics token refresh failed (%s)",
@@ -2315,40 +2823,61 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                             "Hosted YouTube connection status update failed (%s)",
                             type(status_exc).__name__,
                         )
-                channel_results.append({
-                    "connection_id": connection_id,
-                    "display_name": connection.get("display_name") or "YouTube",
-                    "status": "reauth_required" if reauth_required else "error",
-                    "error_type": type(exc).__name__,
-                })
+                channel_results.append(
+                    {
+                        "connection_id": connection_id,
+                        "display_name": connection.get("display_name") or "YouTube",
+                        "status": "reauth_required" if reauth_required else "error",
+                        "error_type": type(exc).__name__,
+                    }
+                )
             except Exception as exc:
                 logger.warning("Hosted YouTube Analytics query failed (%s)", type(exc).__name__)
-                channel_results.append({
-                    "connection_id": connection_id,
-                    "display_name": connection.get("display_name") or "YouTube",
-                    "status": "error",
-                    "error_type": type(exc).__name__,
-                })
+                channel_results.append(
+                    {
+                        "connection_id": connection_id,
+                        "display_name": connection.get("display_name") or "YouTube",
+                        "status": "error",
+                        "error_type": type(exc).__name__,
+                    }
+                )
 
         connected_count = sum(1 for item in channel_results if item["status"] == "connected")
         failed_count = len(channel_results) - connected_count
         snapshot_persistence_failed = any(
-            item.get("status") == "connected" and item.get("snapshot_persisted") is False
-            for item in channel_results
+            item.get("status") == "connected" and item.get("snapshot_persisted") is False for item in channel_results
         )
         if not connected_count:
-            status = ("scope_required" if any(x["status"] == "scope_required" for x in channel_results) else "reauth_required" if any(x["status"] == "reauth_required" for x in channel_results) else "error")
+            status = (
+                "scope_required"
+                if any(x["status"] == "scope_required" for x in channel_results)
+                else "reauth_required"
+                if any(x["status"] == "reauth_required" for x in channel_results)
+                else "error"
+            )
             return {
-                "status": status, "period_days": 28,
-                "period_start": start_text, "period_end": end_text,
-                "views": None, "watch_minutes": None, "average_view_duration_seconds": None,
-                "likes": None, "comments": None, "shares": None,
-                "subscribers_gained": None, "subscribers_lost": None,
-                "engagement_rate": None, "subscriber_count": None,
-                "source": None, "updated_at": None, "channels": channel_results,
+                "status": status,
+                "period_days": 28,
+                "period_start": start_text,
+                "period_end": end_text,
+                "views": None,
+                "watch_minutes": None,
+                "average_view_duration_seconds": None,
+                "likes": None,
+                "comments": None,
+                "shares": None,
+                "subscribers_gained": None,
+                "subscribers_lost": None,
+                "engagement_rate": None,
+                "subscriber_count": None,
+                "source": None,
+                "updated_at": None,
+                "channels": channel_results,
                 "note": "Analytics 권한을 확인하거나 YouTube 계정을 다시 연결해 주세요. 실제 수치는 추정하지 않습니다.",
             }
-        engagement = (totals["likes"] + totals["comments"] + totals["shares"]) / total_views * 100 if total_views else 0.0
+        engagement = (
+            (totals["likes"] + totals["comments"] + totals["shares"]) / total_views * 100 if total_views else 0.0
+        )
         return {
             "status": "partial" if failed_count or snapshot_persistence_failed else "connected",
             "snapshot_persistence": "partial" if snapshot_persistence_failed else "saved",
@@ -2364,7 +2893,11 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
             "channels": channel_results,
             "note": (
                 "실제 YouTube Analytics API의 최근 완료된 28일 데이터입니다. 예상치나 샘플 수치는 포함하지 않습니다."
-                + (" 일부 Analytics 스냅샷 저장에 실패해 최신 수치는 이번 응답에만 표시됩니다." if snapshot_persistence_failed else "")
+                + (
+                    " 일부 Analytics 스냅샷 저장에 실패해 최신 수치는 이번 응답에만 표시됩니다."
+                    if snapshot_persistence_failed
+                    else ""
+                )
             ),
         }
     except HTTPException:
@@ -2387,11 +2920,17 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
         raise HTTPException(status_code=422, detail="Topic is required")
     try:
         member_role = _require_workspace_member(client, workspace_id, user["user_id"])
-        policy_rows = client.select("workspace_approval_policies", {
-            "select": "production_approval_mode",
-            "workspace_id": f"eq.{workspace_id}",
-            "limit": "1",
-        }) or []
+        policy_rows = (
+            client.select(
+                "workspace_approval_policies",
+                {
+                    "select": "production_approval_mode",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         production_mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
         trend_context_for_scope = (req.studio_settings or {}).get("trend_context", {})
         if trend_context_for_scope is None:
@@ -2401,30 +2940,50 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
         # Delegation authorizes review, not request creation. Editors may submit
         # jobs; the SQL RPC holds them before rendering until a separate reviewer acts.
         if member_role not in ("owner", "admin") and production_mode == "required" and not trend_context_for_scope:
-            raise HTTPException(status_code=403, detail="수동 주제는 관리자 승인 또는 전결 권한이 필요합니다. Discovery에서 승인된 트렌드를 선택하세요.")
+            raise HTTPException(
+                status_code=403,
+                detail="수동 주제는 관리자 승인 또는 전결 권한이 필요합니다. Discovery에서 승인된 트렌드를 선택하세요.",
+            )
         if trend_context_for_scope:
             approval_id = str(trend_context_for_scope.get("trend_approval_id") or "")
             try:
                 approval_id = str(UUID(approval_id))
             except (ValueError, AttributeError):
-                raise HTTPException(status_code=403, detail="선택한 트렌드는 먼저 1차 승인을 받아야 제작할 수 있습니다.")
-            approved_trends = client.select("workspace_trend_approvals", {
-                "select": "approval_id,topic,region,category,source_name,source_url,status",
-                "workspace_id": f"eq.{workspace_id}",
-                "approval_id": f"eq.{approval_id}",
-                "status": "eq.approved",
-                "limit": "1",
-            }) or []
+                raise HTTPException(
+                    status_code=403, detail="선택한 트렌드는 먼저 1차 승인을 받아야 제작할 수 있습니다."
+                )
+            approved_trends = (
+                client.select(
+                    "workspace_trend_approvals",
+                    {
+                        "select": "approval_id,topic,region,category,source_name,source_url,status",
+                        "workspace_id": f"eq.{workspace_id}",
+                        "approval_id": f"eq.{approval_id}",
+                        "status": "eq.approved",
+                        "limit": "1",
+                    },
+                )
+                or []
+            )
             if not approved_trends:
                 raise HTTPException(status_code=403, detail="트렌드 1차 승인 상태를 확인할 수 없습니다.")
             approved_trend = approved_trends[0]
             if approved_trend.get("topic", "").casefold() != topic.casefold():
                 raise HTTPException(status_code=403, detail="승인된 트렌드와 제작 주제가 일치하지 않습니다.")
-            if str(approved_trend.get("region") or "GLOBAL").upper() != str(trend_context_for_scope.get("region") or "GLOBAL").upper():
+            if (
+                str(approved_trend.get("region") or "GLOBAL").upper()
+                != str(trend_context_for_scope.get("region") or "GLOBAL").upper()
+            ):
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 국가 정보가 일치하지 않습니다.")
-            if str(approved_trend.get("category") or "").casefold() != str(trend_context_for_scope.get("category") or "").casefold():
+            if (
+                str(approved_trend.get("category") or "").casefold()
+                != str(trend_context_for_scope.get("category") or "").casefold()
+            ):
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 카테고리 정보가 일치하지 않습니다.")
-            if str(approved_trend.get("source_name") or "").casefold() != str(trend_context_for_scope.get("source_name") or "").casefold():
+            if (
+                str(approved_trend.get("source_name") or "").casefold()
+                != str(trend_context_for_scope.get("source_name") or "").casefold()
+            ):
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 출처 정보가 일치하지 않습니다.")
             if str(approved_trend.get("source_url") or "") != str(trend_context_for_scope.get("source_url") or ""):
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 원본 URL이 일치하지 않습니다.")
@@ -2436,8 +2995,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if unknown:
                 raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
             unavailable = sorted(
-                platform_id for platform_id in req.platform_ids
-                if not catalog[platform_id]["adapter_ready"]
+                platform_id for platform_id in req.platform_ids if not catalog[platform_id]["adapter_ready"]
             )
             if unavailable:
                 raise HTTPException(
@@ -2452,11 +3010,27 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                     raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
         studio_settings = req.studio_settings
         if studio_settings is not None:
-            allowed_settings = {"voice_profile", "voice_rate", "voice_pitch", "caption_style", "caption_language", "scene_plan", "trend_context"}
+            allowed_settings = {
+                "voice_profile",
+                "voice_rate",
+                "voice_pitch",
+                "caption_style",
+                "caption_language",
+                "scene_plan",
+                "trend_context",
+            }
             if set(studio_settings) - allowed_settings:
                 raise HTTPException(status_code=422, detail="Unsupported Studio setting")
             voice_profile = studio_settings.get("voice_profile", "ko-KR-SunHiNeural")
-            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural", "en-US-JennyNeural", "en-US-GuyNeural", "ja-JP-NanamiNeural", "ja-JP-KeitaNeural"}:
+            if voice_profile not in {
+                "ko-KR-SunHiNeural",
+                "ko-KR-InJoonNeural",
+                "ko-KR-HyunsuMultilingualNeural",
+                "en-US-JennyNeural",
+                "en-US-GuyNeural",
+                "ja-JP-NanamiNeural",
+                "ja-JP-KeitaNeural",
+            }:
                 raise HTTPException(status_code=422, detail="Unsupported voice profile")
             voice_rate = studio_settings.get("voice_rate", 12)
             voice_pitch = studio_settings.get("voice_pitch", 2)
@@ -2471,20 +3045,36 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if caption_language not in {"ko-KR", "en-US", "ja-JP"}:
                 raise HTTPException(status_code=422, detail="Caption language must be Korean, English, or Japanese")
             scene_plan = studio_settings.get("scene_plan", [])
-            if not isinstance(scene_plan, list) or len(scene_plan) > 8 or any(
-                not isinstance(scene, str) or len(scene) > 500 for scene in scene_plan
+            if (
+                not isinstance(scene_plan, list)
+                or len(scene_plan) > 8
+                or any(not isinstance(scene, str) or len(scene) > 500 for scene in scene_plan)
             ):
-                raise HTTPException(status_code=422, detail="Scene plan must contain at most 8 text prompts of 500 characters")
+                raise HTTPException(
+                    status_code=422, detail="Scene plan must contain at most 8 text prompts of 500 characters"
+                )
             trend_context = studio_settings.get("trend_context")
             if trend_context is not None:
                 if not isinstance(trend_context, dict):
                     raise HTTPException(status_code=422, detail="Trend context must be an object")
-                allowed_context = {"trend_approval_id", "region", "category", "source_name", "source_url", "source_score", "source_score_label", "source_rank", "observed_at"}
+                allowed_context = {
+                    "trend_approval_id",
+                    "region",
+                    "category",
+                    "source_name",
+                    "source_url",
+                    "source_score",
+                    "source_score_label",
+                    "source_rank",
+                    "observed_at",
+                }
                 if set(trend_context) - allowed_context:
                     raise HTTPException(status_code=422, detail="Unsupported trend context field")
                 trend_approval_id = str(trend_context.get("trend_approval_id") or "").strip()
                 if not re.fullmatch(r"[0-9a-fA-F-]{36}", trend_approval_id):
-                    raise HTTPException(status_code=422, detail="Trend context must include an approved trend approval id")
+                    raise HTTPException(
+                        status_code=422, detail="Trend context must include an approved trend approval id"
+                    )
                 region = str(trend_context.get("region") or "").strip().upper()
                 configured_regions = {item[0] for item in trend_radar.MARKET_REGIONS}
                 if region not in configured_regions | {"GLOBAL"}:
@@ -2496,13 +3086,19 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 if len(source_name) > 120:
                     raise HTTPException(status_code=422, detail="Trend source name is too long")
                 source_url = str(trend_context.get("source_url") or "").strip()
-                if source_url and (len(source_url) > 2048 or urlparse(source_url).scheme != "https" or not urlparse(source_url).netloc):
+                if source_url and (
+                    len(source_url) > 2048 or urlparse(source_url).scheme != "https" or not urlparse(source_url).netloc
+                ):
                     raise HTTPException(status_code=422, detail="Trend source URL must be HTTPS")
                 source_score = trend_context.get("source_score")
-                if source_score is not None and (isinstance(source_score, bool) or not isinstance(source_score, (int, float))):
+                if source_score is not None and (
+                    isinstance(source_score, bool) or not isinstance(source_score, (int, float))
+                ):
                     raise HTTPException(status_code=422, detail="Trend source score must be numeric")
                 source_rank = trend_context.get("source_rank")
-                if source_rank is not None and (isinstance(source_rank, bool) or not isinstance(source_rank, int) or source_rank < 1):
+                if source_rank is not None and (
+                    isinstance(source_rank, bool) or not isinstance(source_rank, int) or source_rank < 1
+                ):
                     raise HTTPException(status_code=422, detail="Trend source rank must be a positive integer")
                 source_score_label = str(trend_context.get("source_score_label") or "").strip()
                 observed_at = str(trend_context.get("observed_at") or "").strip()
@@ -2544,7 +3140,9 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
         rpc_params["p_studio_settings"] = studio_settings if studio_settings is not None else {}
         job = client.rpc(rpc_name, rpc_params)
         if isinstance(job, dict) and job.get("error") == "idempotency_conflict":
-            raise HTTPException(status_code= 409, detail="This request key was already used for different job content or Studio settings")
+            raise HTTPException(
+                status_code=409, detail="This request key was already used for different job content or Studio settings"
+            )
         if not isinstance(job, dict) or not job.get("job_id"):
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
         if studio_settings is not None and job.get("studio_settings_saved") is not True:
@@ -2598,9 +3196,7 @@ async def hosted_voice_preview(workspace_id: str, req: HostedVoicePreviewReq, re
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{parent_job_id}/revision")
-def hosted_create_job_revision(
-    workspace_id: str, parent_job_id: UUID, req: HostedJobRevisionReq, request: Request
-):
+def hosted_create_job_revision(workspace_id: str, parent_job_id: UUID, req: HostedJobRevisionReq, request: Request):
     """Create a fresh render/QA job from a rejected item without reopening its approval."""
     _validate_workspace_id(workspace_id)
     topic = req.topic.strip()
@@ -2617,8 +3213,7 @@ def hosted_create_job_revision(
             if unknown:
                 raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
             unavailable = sorted(
-                platform_id for platform_id in req.platform_ids
-                if not catalog[platform_id]["adapter_ready"]
+                platform_id for platform_id in req.platform_ids if not catalog[platform_id]["adapter_ready"]
             )
             if unavailable:
                 raise HTTPException(
@@ -2631,16 +3226,19 @@ def hosted_create_job_revision(
                     raise HTTPException(status_code=422, detail="A platform locale must match a selected platform")
                 if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale or ""):
                     raise HTTPException(status_code=422, detail="Platform locale must use a BCP-47 language tag")
-        result = client.rpc("create_hosted_shorts_job_revision", {
-            "p_workspace_id": workspace_id,
-            "p_parent_job_id": str(parent_job_id),
-            "p_idempotency_key": req.idempotency_key,
-            "p_topic": topic,
-            "p_title": req.title.strip(),
-            "p_script": req.script.strip(),
-            "p_platform_ids": req.platform_ids,
-            "p_platform_locales": req.platform_locales or {},
-        })
+        result = client.rpc(
+            "create_hosted_shorts_job_revision",
+            {
+                "p_workspace_id": workspace_id,
+                "p_parent_job_id": str(parent_job_id),
+                "p_idempotency_key": req.idempotency_key,
+                "p_topic": topic,
+                "p_title": req.title.strip(),
+                "p_script": req.script.strip(),
+                "p_platform_ids": req.platform_ids,
+                "p_platform_locales": req.platform_locales or {},
+            },
+        )
         if not isinstance(result, dict):
             raise HTTPException(status_code=502, detail="Revision result could not be confirmed")
         if result.get("error") == "not_found":
@@ -2676,6 +3274,7 @@ def hosted_production_plan(workspace_id: str, req: HostedProductionPlanReq, requ
         if unknown:
             raise HTTPException(status_code=422, detail="Unsupported platform id: " + ", ".join(unknown))
         from production_plan import build_daily_production_plan
+
         plan = build_daily_production_plan(
             req.platform_ids,
             total_target=req.total_target,
@@ -2699,9 +3298,7 @@ def hosted_production_plan(workspace_id: str, req: HostedProductionPlanReq, requ
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/production-batches")
-def hosted_create_production_batch(
-    workspace_id: str, req: HostedProductionBatchReq, request: Request
-):
+def hosted_create_production_batch(workspace_id: str, req: HostedProductionBatchReq, request: Request):
     """Atomically enqueue a validated hybrid batch; rendering and publishing remain separate."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
@@ -2713,7 +3310,9 @@ def hosted_create_production_batch(
         if len(set(req.platform_ids)) != len(req.platform_ids):
             raise HTTPException(status_code=422, detail="platform_ids must be unique")
         if len(req.platform_ids) < 2:
-            raise HTTPException(status_code=422, detail="At least two ready platforms are required for hybrid adaptation")
+            raise HTTPException(
+                status_code=422, detail="At least two ready platforms are required for hybrid adaptation"
+            )
         catalog = {item["id"]: item for item in get_social_platform_catalog()}
         unknown = sorted(set(req.platform_ids) - set(catalog))
         if unknown:
@@ -2723,6 +3322,7 @@ def hosted_create_production_batch(
             raise HTTPException(status_code=422, detail="Platform adapters are not ready: " + ", ".join(unready))
 
         from production_plan import build_daily_production_plan
+
         plan = build_daily_production_plan(
             req.platform_ids,
             total_target=req.total_target,
@@ -2732,14 +3332,19 @@ def hosted_create_production_batch(
         if len(req.jobs) != plan["original_content_count"]:
             raise HTTPException(status_code=422, detail="Batch must contain one master job per planned original item")
 
-        channels = client.select("shorts_channels", {
-            "select": "channel_id,platform,is_active",
-            "workspace_id": f"eq.{workspace_id}",
-            "is_active": "eq.true",
-        }) or []
+        channels = (
+            client.select(
+                "shorts_channels",
+                {
+                    "select": "channel_id,platform,is_active",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "is_active": "eq.true",
+                },
+            )
+            or []
+        )
         active_channels = {
-            str(item["channel_id"]): item
-            for item in channels if item.get("channel_id") and item.get("platform")
+            str(item["channel_id"]): item for item in channels if item.get("channel_id") and item.get("platform")
         }
         channels_by_platform = {}
         for channel_item in active_channels.values():
@@ -2758,7 +3363,9 @@ def hosted_create_production_batch(
             if len(set(selected)) != len(selected):
                 raise HTTPException(status_code=422, detail="A job cannot target a platform more than once")
             if not set(selected).issubset(set(req.platform_ids)):
-                raise HTTPException(status_code=422, detail="Job targets must be included in the batch platform selection")
+                raise HTTPException(
+                    status_code=422, detail="Job targets must be included in the batch platform selection"
+                )
             channel_id = str(item.channel_id)
             channel = active_channels.get(channel_id)
             if not channel:
@@ -2778,28 +3385,35 @@ def hosted_create_production_batch(
             for platform_id in selected:
                 actual_site_targets[platform_id] += 1
             variant_count += len(selected)
-            rpc_jobs.append({
-                "channel_id": channel_id,
-                "topic": topic,
-                "title": item.title.strip(),
-                "script": item.script.strip(),
-                "platform_ids": selected,
-                "platform_locales": locales,
-            })
+            rpc_jobs.append(
+                {
+                    "channel_id": channel_id,
+                    "topic": topic,
+                    "title": item.title.strip(),
+                    "script": item.script.strip(),
+                    "platform_ids": selected,
+                    "platform_locales": locales,
+                }
+            )
 
         if variant_count != plan["daily_target"]:
             raise HTTPException(status_code=422, detail="Platform-variant count must equal the daily production target")
         if actual_site_targets != plan["site_targets"]:
             raise HTTPException(status_code=422, detail="Platform allocations must exactly match the plan")
         if variant_count - len(rpc_jobs) != plan["adapted_variant_count"]:
-            raise HTTPException(status_code=422, detail="Platform-specific adapted variant count does not match the plan")
+            raise HTTPException(
+                status_code=422, detail="Platform-specific adapted variant count does not match the plan"
+            )
 
-        result = client.rpc("create_hosted_shorts_job_batch", {
-            "p_workspace_id": workspace_id,
-            "p_idempotency_key": req.idempotency_key,
-            "p_plan": plan,
-            "p_jobs": rpc_jobs,
-        })
+        result = client.rpc(
+            "create_hosted_shorts_job_batch",
+            {
+                "p_workspace_id": workspace_id,
+                "p_idempotency_key": req.idempotency_key,
+                "p_plan": plan,
+                "p_jobs": rpc_jobs,
+            },
+        )
         if not isinstance(result, dict) or not result.get("batch_id"):
             if isinstance(result, dict) and result.get("error") == "idempotency_conflict":
                 raise HTTPException(status_code=409, detail="Idempotency key was already used for a different batch")
@@ -2817,9 +3431,7 @@ def hosted_create_production_batch(
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/production-batches/auto")
-def hosted_generate_production_batch(
-    workspace_id: str, req: HostedProductionAutoBatchReq, request: Request
-):
+def hosted_generate_production_batch(workspace_id: str, req: HostedProductionAutoBatchReq, request: Request):
     """Generate original scripts locally from trend seeds and atomically enqueue platform variants."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
@@ -2838,13 +3450,19 @@ def hosted_generate_production_batch(
         if unready:
             raise HTTPException(status_code=422, detail="Platform adapters are not ready: " + ", ".join(unready))
 
-        existing = client.select("shorts_production_batches", {
-            "select": "batch_id,job_ids,job_count,variant_count,status,plan",
-            "workspace_id": f"eq.{workspace_id}",
-            "created_by": f"eq.{user['user_id']}",
-            "idempotency_key": f"eq.{req.idempotency_key}",
-            "limit": "1",
-        }) or []
+        existing = (
+            client.select(
+                "shorts_production_batches",
+                {
+                    "select": "batch_id,job_ids,job_count,variant_count,status,plan",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "created_by": f"eq.{user['user_id']}",
+                    "idempotency_key": f"eq.{req.idempotency_key}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if existing:
             saved = existing[0]
             return {
@@ -2863,6 +3481,7 @@ def hosted_generate_production_batch(
             }
 
         from production_plan import allocate_platform_targets, build_daily_production_plan
+
         plan = build_daily_production_plan(
             req.platform_ids,
             total_target=req.total_target,
@@ -2870,14 +3489,22 @@ def hosted_generate_production_batch(
             original_share=req.original_share,
         )
         if plan["original_content_count"] > 100:
-            raise HTTPException(status_code=422, detail="This batch size exceeds the current 100-master-job transaction limit")
+            raise HTTPException(
+                status_code=422, detail="This batch size exceeds the current 100-master-job transaction limit"
+            )
 
-        channels = client.select("shorts_channels", {
-            "select": "channel_id,platform,is_active,created_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "is_active": "eq.true",
-            "order": "created_at.asc",
-        }) or []
+        channels = (
+            client.select(
+                "shorts_channels",
+                {
+                    "select": "channel_id,platform,is_active,created_at",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "is_active": "eq.true",
+                    "order": "created_at.asc",
+                },
+            )
+            or []
+        )
         channels_by_platform = {}
         active_channels = []
         for channel in channels:
@@ -2891,8 +3518,7 @@ def hosted_generate_production_batch(
             )
         else:
             preferred = [
-                item for platform_id in ("youtube", "tiktok")
-                for item in channels_by_platform.get(platform_id, [])
+                item for platform_id in ("youtube", "tiktok") for item in channels_by_platform.get(platform_id, [])
             ]
             source_channel = preferred[0] if preferred else (active_channels[0] if active_channels else None)
         if not source_channel:
@@ -2905,16 +3531,23 @@ def hosted_generate_production_batch(
                 )
 
         from hosted_trend_store import read_shared_trends
+
         trend_data = read_shared_trends(client, limit=60)
         trend_seeds = trend_data.get("items") or []
         generation_source = "public_trend_signals"
         if not trend_seeds:
-            saved_topics = client.select("shorts_topic_queue", {
-                "select": "topic,region,source_name",
-                "workspace_id": f"eq.{workspace_id}",
-                "order": "created_at.desc",
-                "limit": "100",
-            }) or []
+            saved_topics = (
+                client.select(
+                    "shorts_topic_queue",
+                    {
+                        "select": "topic,region,source_name",
+                        "workspace_id": f"eq.{workspace_id}",
+                        "order": "created_at.desc",
+                        "limit": "100",
+                    },
+                )
+                or []
+            )
             if saved_topics:
                 trend_seeds = saved_topics
                 generation_source = "saved_topic_queue"
@@ -2922,7 +3555,11 @@ def hosted_generate_production_batch(
                 trend_seeds = [
                     {"topic": "생성형 AI와 일상 업무 생산성", "region": "KR", "ai_reason": "evergreen seed"},
                     {"topic": "디지털 보안과 개인정보 보호 습관", "region": "Global", "ai_reason": "evergreen seed"},
-                    {"topic": "온라인 쇼핑에서 합리적으로 비교하는 방법", "region": "Global", "ai_reason": "evergreen seed"},
+                    {
+                        "topic": "온라인 쇼핑에서 합리적으로 비교하는 방법",
+                        "region": "Global",
+                        "ai_reason": "evergreen seed",
+                    },
                     {"topic": "원격 협업과 새로운 업무 방식", "region": "Global", "ai_reason": "evergreen seed"},
                     {"topic": "학습 습관과 기억을 돕는 기술", "region": "Global", "ai_reason": "evergreen seed"},
                     {"topic": "기후와 에너지 전환을 이해하는 기초", "region": "Global", "ai_reason": "evergreen seed"},
@@ -2933,16 +3570,23 @@ def hosted_generate_production_batch(
                 ]
                 generation_source = "curated_evergreen_fallback"
 
-        recent_jobs = client.select("shorts_jobs", {
-            "select": "topic,script",
-            "workspace_id": f"eq.{workspace_id}",
-            "order": "created_at.desc",
-            "limit": "200",
-        }) or []
+        recent_jobs = (
+            client.select(
+                "shorts_jobs",
+                {
+                    "select": "topic,script",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "order": "created_at.desc",
+                    "limit": "200",
+                },
+            )
+            or []
+        )
         exclude_topics = [str(item.get("topic") or "") for item in recent_jobs if item.get("topic")]
         exclude_scripts = [str(item.get("script") or "") for item in recent_jobs if item.get("script")]
 
         from local_ollama import generate_short_content_batch
+
         generated = generate_short_content_batch(
             trend_seeds=trend_seeds,
             exclude_topics=exclude_topics,
@@ -2950,9 +3594,7 @@ def hosted_generate_production_batch(
             count=plan["original_content_count"],
             language=req.source_locale,
         )
-        allocations = allocate_platform_targets(
-            plan["site_targets"], plan["original_content_count"]
-        )
+        allocations = allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
         batch_req = HostedProductionBatchReq(
             idempotency_key=req.idempotency_key,
             platform_ids=req.platform_ids,
@@ -2998,18 +3640,30 @@ def hosted_social_platforms(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        connections = client.select("youtube_connections", {
-            "select": "provider,status",
-            "workspace_id": f"eq.{workspace_id}",
-        }) or []
+        connections = (
+            client.select(
+                "youtube_connections",
+                {
+                    "select": "provider,status",
+                    "workspace_id": f"eq.{workspace_id}",
+                },
+            )
+            or []
+        )
         counts = {}
         for connection in connections:
             if connection.get("status") == "connected":
@@ -3030,19 +3684,28 @@ def hosted_social_connections(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        items = client.select("youtube_connections", {
-            "select": "connection_id,provider,provider_account_id,display_name,status,scopes,created_at,updated_at,disconnected_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "order": "created_at.desc",
-        })
+        items = client.select(
+            "youtube_connections",
+            {
+                "select": "connection_id,provider,provider_account_id,display_name,status,scopes,created_at,updated_at,disconnected_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "order": "created_at.desc",
+            },
+        )
         return {"items": items or []}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
@@ -3054,11 +3717,14 @@ def hosted_youtube_connections(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-        items = client.select("youtube_connections", {
-            "select": "connection_id,provider,provider_account_id,display_name,status,scopes,created_at,updated_at,disconnected_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "order": "created_at.desc",
-        })
+        items = client.select(
+            "youtube_connections",
+            {
+                "select": "connection_id,provider,provider_account_id,display_name,status,scopes,created_at,updated_at,disconnected_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "order": "created_at.desc",
+            },
+        )
         return {"items": items or []}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
@@ -3070,11 +3736,17 @@ def hosted_youtube_connect(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     user = request.state.hosted_user
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user['user_id']}",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user['user_id']}",
+                },
+            )
+            or []
+        )
         if not any(item.get("role") in {"owner", "admin"} for item in memberships):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
         config = GoogleOAuthConfig.from_env()
@@ -3084,8 +3756,13 @@ def hosted_youtube_connect(workspace_id: str, request: Request):
         expires_at = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
         admin = SupabaseAdminRestClient()
         admin.store_oauth_state(
-            state_hash, user["user_id"], workspace_id, config.redirect_uri,
-            return_uri, verifier, expires_at,
+            state_hash,
+            user["user_id"],
+            workspace_id,
+            config.redirect_uri,
+            return_uri,
+            verifier,
+            expires_at,
         )
         return {"authorization_url": config.authorization_url(state, challenge)}
     except SupabaseRestError as exc:
@@ -3101,12 +3778,18 @@ def hosted_tiktok_connect(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     user = request.state.hosted_user
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user['user_id']}",
-            "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user['user_id']}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not any(item.get("role") in {"owner", "admin"} for item in memberships):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
         config = TikTokOAuthConfig.from_env()
@@ -3115,8 +3798,14 @@ def hosted_tiktok_connect(workspace_id: str, request: Request):
         return_uri = f"{config.app_url}/signup"
         expires_at = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
         SupabaseAdminRestClient().store_oauth_state(
-            state_hash, user["user_id"], workspace_id, config.redirect_uri,
-            return_uri, verifier, expires_at, provider="tiktok",
+            state_hash,
+            user["user_id"],
+            workspace_id,
+            config.redirect_uri,
+            return_uri,
+            verifier,
+            expires_at,
+            provider="tiktok",
         )
         return {"authorization_url": config.authorization_url(state)}
     except SupabaseRestError as exc:
@@ -3152,8 +3841,7 @@ def hosted_tiktok_callback(
 
         memberships = admin.list_account_user_memberships(state_data["user_id"])
         if not any(
-            row.get("workspace_id") == state_data["workspace_id"]
-            and row.get("role") in {"owner", "admin"}
+            row.get("workspace_id") == state_data["workspace_id"] and row.get("role") in {"owner", "admin"}
             for row in memberships
         ):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
@@ -3168,49 +3856,59 @@ def hosted_tiktok_callback(
         encrypted = encrypt_refresh_token(refresh_token, provider="tiktok")
         scopes = [scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()]
         refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
-        token_expires_at = (
-            datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)
-        ).isoformat()
+        token_expires_at = (datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)).isoformat()
 
         memberships = admin.list_account_user_memberships(state_data["user_id"])
         if not any(
-            row.get("workspace_id") == state_data["workspace_id"]
-            and row.get("role") in {"owner", "admin"}
+            row.get("workspace_id") == state_data["workspace_id"] and row.get("role") in {"owner", "admin"}
             for row in memberships
         ):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
 
-        connections = admin.upsert_connection({
-            "workspace_id": state_data["workspace_id"],
-            "provider": "tiktok",
-            "provider_account_id": account["account_id"],
-            "display_name": account.get("display_name") or "TikTok account",
-            "status": "connected",
-            "scopes": scopes,
-            "connected_by": state_data["user_id"],
-            "disconnected_at": None,
-        })
+        connections = admin.upsert_connection(
+            {
+                "workspace_id": state_data["workspace_id"],
+                "provider": "tiktok",
+                "provider_account_id": account["account_id"],
+                "display_name": account.get("display_name") or "TikTok account",
+                "status": "connected",
+                "scopes": scopes,
+                "connected_by": state_data["user_id"],
+                "disconnected_at": None,
+            }
+        )
         if not connections:
             raise SupabaseAdminError("TikTok connection metadata could not be saved")
         connection_id = connections[0]["connection_id"]
         try:
             admin.upsert_credential(
-                connection_id, state_data["workspace_id"], encrypted["ciphertext_hex"],
-                encrypted["key_version"], scopes, token_expires_at, provider="tiktok",
+                connection_id,
+                state_data["workspace_id"],
+                encrypted["ciphertext_hex"],
+                encrypted["key_version"],
+                scopes,
+                token_expires_at,
+                provider="tiktok",
             )
-            admin.upsert_channel({
-                "workspace_id": state_data["workspace_id"],
-                "connection_id": connection_id,
-                "platform": "tiktok",
-                "provider_channel_id": account["account_id"],
-                "display_name": account.get("display_name") or "TikTok account",
-                "created_by": state_data["user_id"],
-            })
+            admin.upsert_channel(
+                {
+                    "workspace_id": state_data["workspace_id"],
+                    "connection_id": connection_id,
+                    "platform": "tiktok",
+                    "provider_channel_id": account["account_id"],
+                    "display_name": account.get("display_name") or "TikTok account",
+                    "created_by": state_data["user_id"],
+                }
+            )
         except SupabaseAdminError:
-            admin.update_connection(connection_id, state_data["workspace_id"], {
-                "status": "reauth_required",
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            })
+            admin.update_connection(
+                connection_id,
+                state_data["workspace_id"],
+                {
+                    "status": "reauth_required",
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
             raise
         return RedirectResponse(f"{expected_return_uri}?tiktok=connected", status_code=303)
     except HTTPException:
@@ -3231,20 +3929,32 @@ def hosted_tiktok_disconnect(workspace_id: str, connection_id: UUID, request: Re
     client = _hosted_rest_client(request)
     user = request.state.hosted_user
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user['user_id']}",
-            "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user['user_id']}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not any(item.get("role") in {"owner", "admin"} for item in memberships):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
-        connections = client.select("youtube_connections", {
-            "select": "connection_id,status,provider,provider_account_id",
-            "workspace_id": f"eq.{workspace_id}",
-            "connection_id": f"eq.{connection_id}",
-            "provider": "eq.tiktok",
-        }) or []
+        connections = (
+            client.select(
+                "youtube_connections",
+                {
+                    "select": "connection_id,status,provider,provider_account_id",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "connection_id": f"eq.{connection_id}",
+                    "provider": "eq.tiktok",
+                },
+            )
+            or []
+        )
         if not connections:
             raise HTTPException(status_code=404, detail="TikTok connection not found")
         admin = SupabaseAdminRestClient()
@@ -3274,8 +3984,11 @@ def hosted_tiktok_disconnect(workspace_id: str, connection_id: UUID, request: Re
                 encrypted = encrypt_refresh_token(rotated_refresh, provider="tiktok")
                 refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
                 admin.upsert_credential(
-                    connection_key, workspace_id, encrypted["ciphertext_hex"],
-                    encrypted["key_version"], token_data.get("scope", "").split(","),
+                    connection_key,
+                    workspace_id,
+                    encrypted["ciphertext_hex"],
+                    encrypted["key_version"],
+                    token_data.get("scope", "").split(","),
                     (datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)).isoformat(),
                     provider="tiktok",
                 )
@@ -3289,17 +4002,25 @@ def hosted_tiktok_disconnect(workspace_id: str, connection_id: UUID, request: Re
             saved = admin.set_youtube_disconnect_state(connection_key, "not_required")
             if saved != "not_required":
                 raise SupabaseAdminError("No-token disconnect state was not durably recorded")
-        updated = admin.update_connection(connection_key, workspace_id, {
-            "status": "disconnected",
-            "disconnected_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        })
+        updated = admin.update_connection(
+            connection_key,
+            workspace_id,
+            {
+                "status": "disconnected",
+                "disconnected_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
         if not updated:
             raise SupabaseAdminError("TikTok connection could not be updated")
-        admin.update_channels(workspace_id, connection_key, {
-            "is_active": False,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        })
+        admin.update_channels(
+            workspace_id,
+            connection_key,
+            {
+                "is_active": False,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
         admin.delete_credential(connection_key)
         return {"status": "disconnected", "connection_id": connection_key}
     except SupabaseRestError as exc:
@@ -3349,8 +4070,7 @@ def hosted_youtube_callback(
         # or role downgrade.
         memberships = admin.list_account_user_memberships(state_data["user_id"])
         if not any(
-            row.get("workspace_id") == state_data["workspace_id"]
-            and row.get("role") in {"owner", "admin"}
+            row.get("workspace_id") == state_data["workspace_id"] and row.get("role") in {"owner", "admin"}
             for row in memberships
         ):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
@@ -3375,47 +4095,58 @@ def hosted_youtube_callback(
         stage = "verify_membership_before_persist"
         memberships = admin.list_account_user_memberships(state_data["user_id"])
         if not any(
-            row.get("workspace_id") == state_data["workspace_id"]
-            and row.get("role") in {"owner", "admin"}
+            row.get("workspace_id") == state_data["workspace_id"] and row.get("role") in {"owner", "admin"}
             for row in memberships
         ):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
 
         stage = "persist_connection"
-        connections = admin.upsert_connection({
-            "workspace_id": state_data["workspace_id"],
-            "provider": "youtube",
-            "provider_account_id": account["account_id"],
-            "display_name": account.get("email") or account.get("name") or "Google account",
-            "status": "connected",
-            "scopes": scopes,
-            "connected_by": state_data["user_id"],
-            "disconnected_at": None,
-        })
+        connections = admin.upsert_connection(
+            {
+                "workspace_id": state_data["workspace_id"],
+                "provider": "youtube",
+                "provider_account_id": account["account_id"],
+                "display_name": account.get("email") or account.get("name") or "Google account",
+                "status": "connected",
+                "scopes": scopes,
+                "connected_by": state_data["user_id"],
+                "disconnected_at": None,
+            }
+        )
         if not connections:
             raise SupabaseAdminError("YouTube connection metadata could not be saved")
         connection_id = connections[0]["connection_id"]
         try:
             stage = "persist_refresh_credential"
             admin.upsert_credential(
-                connection_id, state_data["workspace_id"], encrypted["ciphertext_hex"],
-                encrypted["key_version"], scopes, token_expires_at,
+                connection_id,
+                state_data["workspace_id"],
+                encrypted["ciphertext_hex"],
+                encrypted["key_version"],
+                scopes,
+                token_expires_at,
             )
             stage = "persist_youtube_channels"
             for channel in channels:
-                admin.upsert_channel({
-                    "workspace_id": state_data["workspace_id"],
-                    "connection_id": connection_id,
-                    "platform": "youtube",
-                    "provider_channel_id": channel["channel_id"],
-                    "display_name": channel["title"],
-                    "created_by": state_data["user_id"],
-                })
+                admin.upsert_channel(
+                    {
+                        "workspace_id": state_data["workspace_id"],
+                        "connection_id": connection_id,
+                        "platform": "youtube",
+                        "provider_channel_id": channel["channel_id"],
+                        "display_name": channel["title"],
+                        "created_by": state_data["user_id"],
+                    }
+                )
         except SupabaseAdminError:
-            admin.update_connection(connection_id, state_data["workspace_id"], {
-                "status": "reauth_required",
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            })
+            admin.update_connection(
+                connection_id,
+                state_data["workspace_id"],
+                {
+                    "status": "reauth_required",
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
             raise
         logger.info(
             "YouTube OAuth callback completed stage=complete channel_count=%s request_id=%s",
@@ -3451,18 +4182,30 @@ def hosted_youtube_disconnect(workspace_id: str, connection_id: UUID, request: R
     client = _hosted_rest_client(request)
     user = request.state.hosted_user
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user['user_id']}",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user['user_id']}",
+                },
+            )
+            or []
+        )
         if not any(item.get("role") in {"owner", "admin"} for item in memberships):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
-        connections = client.select("youtube_connections", {
-            "select": "connection_id,status,provider_account_id",
-            "workspace_id": f"eq.{workspace_id}",
-            "connection_id": f"eq.{connection_id}",
-        }) or []
+        connections = (
+            client.select(
+                "youtube_connections",
+                {
+                    "select": "connection_id,status,provider_account_id",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "connection_id": f"eq.{connection_id}",
+                },
+            )
+            or []
+        )
         if not connections:
             raise HTTPException(status_code=404, detail="YouTube connection not found")
         admin = SupabaseAdminRestClient()
@@ -3470,9 +4213,7 @@ def hosted_youtube_disconnect(workspace_id: str, connection_id: UUID, request: R
         credential = admin.get_credential(connection_key)
         revocation_state = admin.get_youtube_disconnect_state(connection_key)
         if credential:
-            shared_grant = admin.has_other_active_connections(
-                connections[0]["provider_account_id"], connection_key
-            )
+            shared_grant = admin.has_other_active_connections(connections[0]["provider_account_id"], connection_key)
             target_state = "preserved" if shared_grant else revocation_state
             if shared_grant:
                 saved = admin.set_youtube_disconnect_state(connection_key, "preserved")
@@ -3496,17 +4237,25 @@ def hosted_youtube_disconnect(workspace_id: str, connection_id: UUID, request: R
             saved = admin.set_youtube_disconnect_state(connection_key, "not_required")
             if saved != "not_required":
                 raise SupabaseAdminError("No-token disconnect state was not durably recorded")
-        updated = admin.update_connection(str(connection_id), workspace_id, {
-            "status": "disconnected",
-            "disconnected_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        })
+        updated = admin.update_connection(
+            str(connection_id),
+            workspace_id,
+            {
+                "status": "disconnected",
+                "disconnected_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
         if not updated:
             raise SupabaseAdminError("YouTube connection could not be updated")
-        admin.update_channels(workspace_id, str(connection_id), {
-            "is_active": False,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        })
+        admin.update_channels(
+            workspace_id,
+            str(connection_id),
+            {
+                "is_active": False,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
         admin.delete_credential(str(connection_id))
         return {"status": "disconnected", "connection_id": str(connection_id)}
     except SupabaseRestError as exc:
@@ -3519,11 +4268,17 @@ def hosted_youtube_disconnect(workspace_id: str, connection_id: UUID, request: R
 def hosted_job_preview(job_id: UUID, request: Request):
     client = _hosted_rest_client(request)
     try:
-        rows = client.select("shorts_jobs", {
-            "select": "job_id,workspace_id,output_storage_key",
-            "job_id": f"eq.{job_id}",
-            "limit": "1",
-        }) or []
+        rows = (
+            client.select(
+                "shorts_jobs",
+                {
+                    "select": "job_id,workspace_id,output_storage_key",
+                    "job_id": f"eq.{job_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not rows or not rows[0].get("output_storage_key"):
             raise HTTPException(status_code=404, detail="Rendered preview is not available")
         _require_workspace_member(client, rows[0]["workspace_id"], request.state.hosted_user["user_id"])
@@ -3540,21 +4295,33 @@ def hosted_job_platform_variants(job_id: UUID, request: Request):
     """Return tenant-authorized derivative metadata and short-lived private preview URLs."""
     client = _hosted_rest_client(request)
     try:
-        jobs = client.select("shorts_jobs", {
-            "select": "job_id,workspace_id",
-            "job_id": f"eq.{job_id}",
-            "limit": "1",
-        }) or []
+        jobs = (
+            client.select(
+                "shorts_jobs",
+                {
+                    "select": "job_id,workspace_id",
+                    "job_id": f"eq.{job_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not jobs:
             raise HTTPException(status_code=404, detail="Job not found")
         workspace_id = jobs[0]["workspace_id"]
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-        rows = client.select("shorts_job_platform_variants", {
-            "select": "variant_id,platform_id,locale,status,metadata,failure_code,storage_key,created_at,updated_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "job_id": f"eq.{job_id}",
-            "order": "created_at.asc",
-        }) or []
+        rows = (
+            client.select(
+                "shorts_job_platform_variants",
+                {
+                    "select": "variant_id,platform_id,locale,status,metadata,failure_code,storage_key,created_at,updated_at",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "job_id": f"eq.{job_id}",
+                    "order": "created_at.asc",
+                },
+            )
+            or []
+        )
         admin = SupabaseAdminRestClient()
         items = []
         for row in rows:
@@ -3578,54 +4345,83 @@ def hosted_job_platform_variants(job_id: UUID, request: Request):
         raise HTTPException(status_code=502, detail="Platform variant previews are temporarily unavailable") from exc
 
 
-
 def _hosted_tiktok_inbox_variant_context(client, workspace_id, variant_id, user_id):
-    memberships = client.select("workspace_members", {
-        "select": "role",
-        "workspace_id": f"eq.{workspace_id}",
-        "user_id": f"eq.{user_id}",
-        "limit": "1",
-    }) or []
+    memberships = (
+        client.select(
+            "workspace_members",
+            {
+                "select": "role",
+                "workspace_id": f"eq.{workspace_id}",
+                "user_id": f"eq.{user_id}",
+                "limit": "1",
+            },
+        )
+        or []
+    )
     if not any(item.get("role") in {"owner", "admin"} for item in memberships):
         raise HTTPException(status_code=403, detail="Workspace owner or admin permission required for TikTok transfer")
 
-    variants = client.select("shorts_job_platform_variants", {
-        "select": "variant_id,workspace_id,job_id,platform_id,target_channel_id,status,metadata,storage_key,locale",
-        "workspace_id": f"eq.{workspace_id}",
-        "variant_id": f"eq.{variant_id}",
-        "limit": "1",
-    }) or []
+    variants = (
+        client.select(
+            "shorts_job_platform_variants",
+            {
+                "select": "variant_id,workspace_id,job_id,platform_id,target_channel_id,status,metadata,storage_key,locale",
+                "workspace_id": f"eq.{workspace_id}",
+                "variant_id": f"eq.{variant_id}",
+                "limit": "1",
+            },
+        )
+        or []
+    )
     if not variants:
         raise HTTPException(status_code=404, detail="TikTok platform variant not found")
     variant = variants[0]
     if variant.get("platform_id") != "tiktok" or variant.get("status") != "approved":
         raise HTTPException(status_code=409, detail="Only finally approved TikTok variants can be transferred")
 
-    jobs = client.select("shorts_jobs", {
-        "select": "job_id,approval_status",
-        "workspace_id": f"eq.{workspace_id}",
-        "job_id": f"eq.{variant['job_id']}",
-        "limit": "1",
-    }) or []
+    jobs = (
+        client.select(
+            "shorts_jobs",
+            {
+                "select": "job_id,approval_status",
+                "workspace_id": f"eq.{workspace_id}",
+                "job_id": f"eq.{variant['job_id']}",
+                "limit": "1",
+            },
+        )
+        or []
+    )
     if not jobs or jobs[0].get("approval_status") != "approved":
         raise HTTPException(status_code=409, detail="Parent content must have final human approval")
 
-    channels = client.select("shorts_channels", {
-        "select": "channel_id,connection_id",
-        "workspace_id": f"eq.{workspace_id}",
-        "channel_id": f"eq.{variant['target_channel_id']}",
-        "limit": "1",
-    }) or []
+    channels = (
+        client.select(
+            "shorts_channels",
+            {
+                "select": "channel_id,connection_id",
+                "workspace_id": f"eq.{workspace_id}",
+                "channel_id": f"eq.{variant['target_channel_id']}",
+                "limit": "1",
+            },
+        )
+        or []
+    )
     if not channels or not channels[0].get("connection_id"):
         raise HTTPException(status_code=409, detail="TikTok destination account is unavailable")
 
-    connections = client.select("youtube_connections", {
-        "select": "connection_id,provider,display_name,status,scopes",
-        "workspace_id": f"eq.{workspace_id}",
-        "connection_id": f"eq.{channels[0]['connection_id']}",
-        "provider": "eq.tiktok",
-        "limit": "1",
-    }) or []
+    connections = (
+        client.select(
+            "youtube_connections",
+            {
+                "select": "connection_id,provider,display_name,status,scopes",
+                "workspace_id": f"eq.{workspace_id}",
+                "connection_id": f"eq.{channels[0]['connection_id']}",
+                "provider": "eq.tiktok",
+                "limit": "1",
+            },
+        )
+        or []
+    )
     if not connections:
         raise HTTPException(status_code=409, detail="TikTok destination account is unavailable")
     connection = connections[0]
@@ -3647,7 +4443,6 @@ def _tiktok_verified_media_url_prefix():
     return expected
 
 
-
 @app.get("/api/hosted/workspaces/{workspace_id}/tiktok/approved-variants")
 def hosted_tiktok_approved_inbox_variants(workspace_id: str, request: Request):
     """List approved TikTok variants eligible for explicit creator-inbox review."""
@@ -3655,37 +4450,51 @@ def hosted_tiktok_approved_inbox_variants(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not any(item.get("role") in {"owner", "admin"} for item in memberships):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
-        rows = client.select("shorts_job_platform_variants", {
-            "select": "variant_id,job_id,platform_id,locale,status,metadata,storage_key",
-            "workspace_id": f"eq.{workspace_id}",
-            "platform_id": "eq.tiktok",
-            "status": "eq.approved",
-            "order": "updated_at.desc",
-            "limit": "100",
-        }) or []
+        rows = (
+            client.select(
+                "shorts_job_platform_variants",
+                {
+                    "select": "variant_id,job_id,platform_id,locale,status,metadata,storage_key",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "platform_id": "eq.tiktok",
+                    "status": "eq.approved",
+                    "order": "updated_at.desc",
+                    "limit": "100",
+                },
+            )
+            or []
+        )
         items = []
         for row in rows:
             try:
                 snapshot = build_tiktok_inbox_consent_snapshot(row)
             except TikTokInboxConsentError:
                 continue
-            items.append({
-                "variant_id": row["variant_id"],
-                "job_id": row["job_id"],
-                "locale": snapshot["locale"],
-                "title": snapshot["title"],
-                "description": snapshot["description"],
-                "hashtags": snapshot["hashtags"],
-                "content_sha256": snapshot["content_sha256"],
-            })
+            items.append(
+                {
+                    "variant_id": row["variant_id"],
+                    "job_id": row["job_id"],
+                    "locale": snapshot["locale"],
+                    "title": snapshot["title"],
+                    "description": snapshot["description"],
+                    "hashtags": snapshot["hashtags"],
+                    "content_sha256": snapshot["content_sha256"],
+                }
+            )
         enabled = os.getenv("NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         return {"items": items, "inbox_upload_enabled": enabled}
     except SupabaseRestError as exc:
@@ -3699,9 +4508,7 @@ def hosted_tiktok_inbox_preview(workspace_id: str, variant_id: UUID, request: Re
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
     try:
-        variant, connection = _hosted_tiktok_inbox_variant_context(
-            client, workspace_id, str(variant_id), user_id
-        )
+        variant, connection = _hosted_tiktok_inbox_variant_context(client, workspace_id, str(variant_id), user_id)
         snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
         admin = SupabaseAdminRestClient()
         signed_url = admin.create_signed_url(variant["storage_key"], 900)
@@ -3740,9 +4547,7 @@ def hosted_tiktok_inbox_delivery(
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
     try:
-        variant, connection = _hosted_tiktok_inbox_variant_context(
-            client, workspace_id, str(variant_id), user_id
-        )
+        variant, connection = _hosted_tiktok_inbox_variant_context(client, workspace_id, str(variant_id), user_id)
         preview_snapshot = build_tiktok_inbox_consent_snapshot(variant, connection["connection_id"])
         if req.preview_sha256 != preview_snapshot["content_sha256"]:
             raise HTTPException(
@@ -3804,15 +4609,14 @@ def hosted_tiktok_inbox_delivery(
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
     except (
-        TikTokOAuthError, TikTokHostedCredentialError, TikTokInboxDeliveryError,
-        SupabaseAdminError, ValueError,
+        TikTokOAuthError,
+        TikTokHostedCredentialError,
+        TikTokInboxDeliveryError,
+        SupabaseAdminError,
+        ValueError,
     ) as exc:
         logger.warning("TikTok inbox delivery stopped (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="TikTok inbox delivery could not be completed safely") from exc
-
-
-
-
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/tiktok/inbox-deliveries")
@@ -3822,12 +4626,18 @@ def hosted_tiktok_inbox_delivery_history(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not any(item.get("role") in {"owner", "admin"} for item in memberships):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
         rows = SupabaseAdminRestClient().list_tiktok_inbox_deliveries(workspace_id)
@@ -3856,20 +4666,24 @@ def hosted_tiktok_inbox_delivery_history(workspace_id: str, request: Request):
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/tiktok/inbox-deliveries/{delivery_id}/reconcile")
-def hosted_tiktok_inbox_delivery_reconcile(
-    workspace_id: str, delivery_id: UUID, request: Request
-):
+def hosted_tiktok_inbox_delivery_reconcile(workspace_id: str, delivery_id: UUID, request: Request):
     """Refresh and persist one authorized creator-inbox transfer status."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not any(item.get("role") in {"owner", "admin"} for item in memberships):
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
 
@@ -3885,13 +4699,19 @@ def hosted_tiktok_inbox_delivery_reconcile(
                 "status_persisted": False,
             }
 
-        connections = client.select("youtube_connections", {
-            "select": "connection_id,provider,status,scopes",
-            "workspace_id": f"eq.{workspace_id}",
-            "connection_id": f"eq.{delivery['connection_id']}",
-            "provider": "eq.tiktok",
-            "limit": "1",
-        }) or []
+        connections = (
+            client.select(
+                "youtube_connections",
+                {
+                    "select": "connection_id,provider,status,scopes",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "connection_id": f"eq.{delivery['connection_id']}",
+                    "provider": "eq.tiktok",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not connections:
             raise HTTPException(status_code=409, detail="TikTok destination account is unavailable")
         connection = connections[0]
@@ -3924,17 +4744,18 @@ def hosted_tiktok_inbox_delivery_reconcile(
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
     except (
-        TikTokOAuthError, TikTokHostedCredentialError, TikTokInboxDeliveryError,
-        SupabaseAdminError, ValueError,
+        TikTokOAuthError,
+        TikTokHostedCredentialError,
+        TikTokInboxDeliveryError,
+        SupabaseAdminError,
+        ValueError,
     ) as exc:
         logger.warning("TikTok inbox reconciliation stopped (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="TikTok inbox status could not be reconciled safely") from exc
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/variants/{variant_id}/retry")
-def hosted_retry_job_platform_variant(
-    workspace_id: str, job_id: UUID, variant_id: UUID, request: Request
-):
+def hosted_retry_job_platform_variant(workspace_id: str, job_id: UUID, variant_id: UUID, request: Request):
     """Requeue one failed derivative while preserving successful sibling variants."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
@@ -3943,11 +4764,14 @@ def hosted_retry_job_platform_variant(
         role = _require_workspace_member(client, workspace_id, user["user_id"])
         if role not in {"owner", "admin", "editor"}:
             raise HTTPException(status_code=403, detail="Workspace editor permission required")
-        result = client.rpc("retry_failed_shorts_job_platform_variant", {
-            "p_workspace_id": workspace_id,
-            "p_job_id": str(job_id),
-            "p_variant_id": str(variant_id),
-        })
+        result = client.rpc(
+            "retry_failed_shorts_job_platform_variant",
+            {
+                "p_workspace_id": workspace_id,
+                "p_job_id": str(job_id),
+                "p_variant_id": str(variant_id),
+            },
+        )
         if not isinstance(result, dict):
             raise HTTPException(status_code=502, detail="Variant retry result could not be confirmed")
         if result.get("error") == "not_found":
@@ -3968,10 +4792,13 @@ def hosted_approve_job(job_id: UUID, request: Request):
     """Atomically approve a review-pending job and all its pending platform variants."""
     client = _hosted_rest_client(request)
     try:
-        result = client.rpc("review_hosted_shorts_job", {
-            "p_job_id": str(job_id),
-            "p_decision": "approve",
-        })
+        result = client.rpc(
+            "review_hosted_shorts_job",
+            {
+                "p_job_id": str(job_id),
+                "p_decision": "approve",
+            },
+        )
         if not isinstance(result, dict):
             raise HTTPException(status_code=502, detail="Review result could not be confirmed")
         if result.get("error") == "not_found":
@@ -3994,10 +4821,13 @@ def hosted_reject_job(job_id: UUID, request: Request):
     """Atomically reject a review-pending job and all its pending platform variants."""
     client = _hosted_rest_client(request)
     try:
-        result = client.rpc("review_hosted_shorts_job", {
-            "p_job_id": str(job_id),
-            "p_decision": "reject",
-        })
+        result = client.rpc(
+            "review_hosted_shorts_job",
+            {
+                "p_job_id": str(job_id),
+                "p_decision": "reject",
+            },
+        )
         if not isinstance(result, dict):
             raise HTTPException(status_code=502, detail="Review result could not be confirmed")
         if result.get("error") == "not_found":
@@ -4022,21 +4852,25 @@ def hosted_workspace_schedules(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-        items = client.select("shorts_job_schedules", {
-            "select": "schedule_id,workspace_id,job_id,scheduled_at,status,execution_status,execution_started_at,execution_completed_at,execution_error,created_at,updated_at,cancelled_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "order": "scheduled_at.asc,schedule_id.asc",
-            "limit": "100",
-        }) or []
+        items = (
+            client.select(
+                "shorts_job_schedules",
+                {
+                    "select": "schedule_id,workspace_id,job_id,scheduled_at,status,execution_status,execution_started_at,execution_completed_at,execution_error,created_at,updated_at,cancelled_at",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "order": "scheduled_at.asc,schedule_id.asc",
+                    "limit": "100",
+                },
+            )
+            or []
+        )
         return {"items": items}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/schedule")
-def hosted_schedule_approved_job(
-    workspace_id: str, job_id: UUID, req: HostedScheduleCreateReq, request: Request
-):
+def hosted_schedule_approved_job(workspace_id: str, job_id: UUID, req: HostedScheduleCreateReq, request: Request):
     """Schedule an already-approved job; scheduling never approves or uploads it."""
     _validate_workspace_id(workspace_id)
     scheduled_at = req.scheduled_at
@@ -4050,12 +4884,18 @@ def hosted_schedule_approved_job(
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, user["user_id"])
-        jobs = client.select("shorts_jobs", {
-            "select": "job_id,workspace_id,stage,approval_status,privacy_status",
-            "job_id": f"eq.{job_id}",
-            "workspace_id": f"eq.{workspace_id}",
-            "limit": "1",
-        }) or []
+        jobs = (
+            client.select(
+                "shorts_jobs",
+                {
+                    "select": "job_id,workspace_id,stage,approval_status,privacy_status",
+                    "job_id": f"eq.{job_id}",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not jobs:
             raise HTTPException(status_code=404, detail="Job not found")
         job = jobs[0]
@@ -4063,20 +4903,32 @@ def hosted_schedule_approved_job(
             raise HTTPException(status_code=409, detail="Only explicitly approved jobs can be scheduled")
         if job.get("privacy_status") != "private":
             raise HTTPException(status_code=409, detail="Only private-visibility jobs can be scheduled")
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user['user_id']}",
-            "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user['user_id']}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not memberships or memberships[0].get("role") not in {"owner", "admin"}:
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
-        rows = client.insert("shorts_job_schedules", {
-            "workspace_id": workspace_id,
-            "job_id": str(job_id),
-            "scheduled_at": scheduled_at.isoformat(),
-            "created_by": user["user_id"],
-        }) or []
+        rows = (
+            client.insert(
+                "shorts_job_schedules",
+                {
+                    "workspace_id": workspace_id,
+                    "job_id": str(job_id),
+                    "scheduled_at": scheduled_at.isoformat(),
+                    "created_by": user["user_id"],
+                },
+            )
+            or []
+        )
         if not rows:
             raise HTTPException(status_code=409, detail="Schedule could not be created")
         return {"schedule": rows[0], "execution_enabled": False}
@@ -4085,9 +4937,7 @@ def hosted_schedule_approved_job(
 
 
 @app.patch("/api/hosted/workspaces/{workspace_id}/schedules/{schedule_id}")
-def hosted_reschedule_job(
-    workspace_id: str, schedule_id: UUID, req: HostedScheduleUpdateReq, request: Request
-):
+def hosted_reschedule_job(workspace_id: str, schedule_id: UUID, req: HostedScheduleUpdateReq, request: Request):
     """Move a pending schedule; no provider execution is performed by this endpoint."""
     _validate_workspace_id(workspace_id)
     scheduled_at = req.scheduled_at
@@ -4101,17 +4951,32 @@ def hosted_reschedule_job(
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, user["user_id"])
-        memberships = client.select("workspace_members", {
-            "select": "role", "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user['user_id']}", "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user['user_id']}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not memberships or memberships[0].get("role") not in {"owner", "admin"}:
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
-        rows = client.update("shorts_job_schedules", {
-            "schedule_id": f"eq.{schedule_id}",
-            "workspace_id": f"eq.{workspace_id}",
-            "status": "eq.scheduled",
-        }, {"scheduled_at": scheduled_at.isoformat()}) or []
+        rows = (
+            client.update(
+                "shorts_job_schedules",
+                {
+                    "schedule_id": f"eq.{schedule_id}",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "status": "eq.scheduled",
+                },
+                {"scheduled_at": scheduled_at.isoformat()},
+            )
+            or []
+        )
         if not rows:
             raise HTTPException(status_code=409, detail="Schedule is missing, cancelled, or already changed")
         return {"schedule": rows[0], "execution_enabled": False}
@@ -4127,20 +4992,35 @@ def hosted_cancel_job_schedule(workspace_id: str, schedule_id: UUID, request: Re
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, user["user_id"])
-        memberships = client.select("workspace_members", {
-            "select": "role", "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user['user_id']}", "limit": "1",
-        }) or []
+        memberships = (
+            client.select(
+                "workspace_members",
+                {
+                    "select": "role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": f"eq.{user['user_id']}",
+                    "limit": "1",
+                },
+            )
+            or []
+        )
         if not memberships or memberships[0].get("role") not in {"owner", "admin"}:
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
-        rows = client.update("shorts_job_schedules", {
-            "schedule_id": f"eq.{schedule_id}",
-            "workspace_id": f"eq.{workspace_id}",
-            "status": "eq.scheduled",
-        }, {
-            "status": "cancelled",
-            "cancelled_at": datetime.now(timezone.utc).isoformat(),
-        }) or []
+        rows = (
+            client.update(
+                "shorts_job_schedules",
+                {
+                    "schedule_id": f"eq.{schedule_id}",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "status": "eq.scheduled",
+                },
+                {
+                    "status": "cancelled",
+                    "cancelled_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
+            or []
+        )
         if not rows:
             raise HTTPException(status_code=409, detail="Schedule is missing, cancelled, or already changed")
         return {"schedule": rows[0], "execution_enabled": False}
@@ -4158,6 +5038,7 @@ if not is_hosted_auth_enabled():
 RADAR_INTERVAL_SEC = 300
 AUTO_PRODUCE_ENABLED = True
 
+
 def get_db():
     os.makedirs("data", exist_ok=True)
     conn = sqlite3.connect("data/studio_data.db", check_same_thread=False, timeout=30)
@@ -4165,6 +5046,7 @@ def get_db():
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA busy_timeout=30000")
     return conn
+
 
 def init_app_db():
     """Create the core application tables without overwriting existing user data."""
@@ -4249,10 +5131,13 @@ def init_app_db():
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN youtube_video_id TEXT")
     if "privacy_status" not in pipeline_columns:
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN privacy_status TEXT")
-    db.executescript("INSERT OR IGNORE INTO channels (name, platform, yt_id, persona) VALUES\n        ('Brain Glitch', 'YouTube', '', '심리 전문가 톤'),\n        ('Silent Signals', 'YouTube', '', '인간관계 전문가 톤'),\n        ('Unseen Truth', 'YouTube', '', '팩트체크 전문가 톤'),\n        ('Dark Files Global', 'YouTube', '', '미스터리 다큐 톤'),\n        ('99% Missed', 'YouTube', '', '생활 정보 전문가 톤'),\n        ('Money Glitch', 'YouTube', '', '경제 분석가 톤'),\n        ('Secret Vault 24', 'YouTube', '', '자산·습관 전문가 톤'),\n        ('Future Leak', 'YouTube', '', 'AI·기술 분석가 톤'),\n        ('30Sec Shift', 'YouTube', '', '건강 정보 전문가 톤'),\n        ('Why Nobody Tells', 'YouTube', '', '지식 큐레이터 톤');")
+    db.executescript(
+        "INSERT OR IGNORE INTO channels (name, platform, yt_id, persona) VALUES\n        ('Brain Glitch', 'YouTube', '', '심리 전문가 톤'),\n        ('Silent Signals', 'YouTube', '', '인간관계 전문가 톤'),\n        ('Unseen Truth', 'YouTube', '', '팩트체크 전문가 톤'),\n        ('Dark Files Global', 'YouTube', '', '미스터리 다큐 톤'),\n        ('99% Missed', 'YouTube', '', '생활 정보 전문가 톤'),\n        ('Money Glitch', 'YouTube', '', '경제 분석가 톤'),\n        ('Secret Vault 24', 'YouTube', '', '자산·습관 전문가 톤'),\n        ('Future Leak', 'YouTube', '', 'AI·기술 분석가 톤'),\n        ('30Sec Shift', 'YouTube', '', '건강 정보 전문가 톤'),\n        ('Why Nobody Tells', 'YouTube', '', '지식 큐레이터 톤');"
+    )
     initialize_delivery_session_schema(db)
     db.commit()
     db.close()
+
 
 def get_oa_key():
     db = get_db()
@@ -4262,9 +5147,17 @@ def get_oa_key():
     finally:
         db.close()
 
-def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None = None,
-                   lease_token: str | None = None, script_override: str | None = None,
-                   title_override: str | None = None, target_job_id: int | None = None):
+
+def run_make_video(
+    ch_name: str,
+    persona: str,
+    topic: str,
+    queue_id: int | None = None,
+    lease_token: str | None = None,
+    script_override: str | None = None,
+    title_override: str | None = None,
+    target_job_id: int | None = None,
+):
     if not topic or not topic.strip():
         raise ValueError("topic must not be empty")
     if target_job_id is not None and queue_id is None:
@@ -4276,12 +5169,19 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
             mp4, title, script = video_maker.render_pro_short(ch_name, persona, topic, get_oa_key())
         else:
             mp4, title, script = video_maker.render_pro_short(
-                ch_name, persona, topic, get_oa_key(),
-                script_override=script_override, title_override=title_override,
+                ch_name,
+                persona,
+                topic,
+                get_oa_key(),
+                script_override=script_override,
+                title_override=title_override,
             )
         qa = validate_video(mp4)
-        record_event("qa.passed" if qa["ok"] else "qa.failed", entity_type="render",
-                     payload={"channel": ch_name, "checks": qa["checks"], "errors": qa["errors"]})
+        record_event(
+            "qa.passed" if qa["ok"] else "qa.failed",
+            entity_type="render",
+            payload={"channel": ch_name, "checks": qa["checks"], "errors": qa["errors"]},
+        )
         if not qa["ok"]:
             raise RuntimeError("Video QA failed: " + ", ".join(qa["errors"]))
         db = get_db()
@@ -4316,8 +5216,10 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
                 if queue_id is not None and lease["target_job_id"] is not None:
                     db.rollback()
                     raise RuntimeError("Queued regeneration target was not supplied to the renderer")
-                cur = db.execute("INSERT INTO pipeline_jobs (channel_name, title, script, video_path, stage, created_at) VALUES (?,?,?,?,?,?)",
-                                 (ch_name, title, script, mp4, "최종컨펌 대기", datetime.now().strftime("%Y-%m-%d %H:%M")))
+                cur = db.execute(
+                    "INSERT INTO pipeline_jobs (channel_name, title, script, video_path, stage, created_at) VALUES (?,?,?,?,?,?)",
+                    (ch_name, title, script, mp4, "최종컨펌 대기", datetime.now().strftime("%Y-%m-%d %H:%M")),
+                )
                 job_id = cur.lastrowid
             if queue_id is not None:
                 finished = db.execute(
@@ -4337,17 +5239,32 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
             db.commit()
         finally:
             db.close()
-        record_event("render.completed", entity_type="pipeline_job", entity_id=job_id,
-                     payload={"channel": ch_name, "elapsed_seconds": round(time.monotonic() - started, 3)})
+        record_event(
+            "render.completed",
+            entity_type="pipeline_job",
+            entity_id=job_id,
+            payload={"channel": ch_name, "elapsed_seconds": round(time.monotonic() - started, 3)},
+        )
         if queue_id is not None:
-            record_event("queue.completed", entity_type="topic_queue", entity_id=queue_id,
-                         payload={"status": "completed", "pipeline_job_id": job_id})
+            record_event(
+                "queue.completed",
+                entity_type="topic_queue",
+                entity_id=queue_id,
+                payload={"status": "completed", "pipeline_job_id": job_id},
+            )
         return job_id
     except Exception as exc:
-        record_event("render.failed", entity_type="render",
-                     payload={"channel": ch_name, "error_type": type(exc).__name__,
-                              "elapsed_seconds": round(time.monotonic() - started, 3)})
+        record_event(
+            "render.failed",
+            entity_type="render",
+            payload={
+                "channel": ch_name,
+                "error_type": type(exc).__name__,
+                "elapsed_seconds": round(time.monotonic() - started, 3),
+            },
+        )
         raise
+
 
 def auto_produce_top_trends(count=3):
     """Queue fresh daily source-ranked picks durably; the queue worker performs the renders."""
@@ -4355,8 +5272,7 @@ def auto_produce_top_trends(count=3):
     if not daily_scan or daily_scan.get("status") == "failed":
         return 0
     fresh_sources = sorted(
-        name for name, details in (daily_scan.get("source_summary") or {}).items()
-        if details.get("status") == "success"
+        name for name, details in (daily_scan.get("source_summary") or {}).items() if details.get("status") == "success"
     )
     if not fresh_sources:
         return 0
@@ -4370,9 +5286,12 @@ def auto_produce_top_trends(count=3):
     db = get_db()
     try:
         produced = {row[0] for row in db.execute("SELECT topic FROM auto_produced_topics")}
-        queued = {row[0] for row in db.execute(
-            "SELECT topic FROM topic_queue WHERE source='daily_radar' AND status IN ('pending','running')"
-        )}
+        queued = {
+            row[0]
+            for row in db.execute(
+                "SELECT topic FROM topic_queue WHERE source='daily_radar' AND status IN ('pending','running')"
+            )
+        }
     finally:
         db.close()
 
@@ -4382,14 +5301,17 @@ def auto_produce_top_trends(count=3):
     radar_db.row_factory = sqlite3.Row
     try:
         placeholders = ",".join("?" for _ in fresh_sources)
-        top_rows = [dict(row) for row in radar_db.execute(
-            f"""SELECT * FROM trend_recommendations
+        top_rows = [
+            dict(row)
+            for row in radar_db.execute(
+                f"""SELECT * FROM trend_recommendations
                 WHERE period_type='daily' AND source_name IN ({placeholders})
                 ORDER BY source_rank ASC,
                   CASE region WHEN 'KR' THEN 0 WHEN 'US' THEN 1 WHEN 'JP' THEN 2 ELSE 3 END,
                   source_name ASC""",
-            fresh_sources,
-        ).fetchall()]
+                fresh_sources,
+            ).fetchall()
+        ]
     finally:
         radar_db.close()
 
@@ -4419,6 +5341,7 @@ def auto_produce_top_trends(count=3):
 def enqueue_topic(topic_line: str, source: str = "api", idempotency_key: str | None = None):
     """Persist one topic per channel so retries cannot duplicate earlier channel renders."""
     import uuid
+
     raw = topic_line.strip()
     if not raw:
         return 0
@@ -4462,11 +5385,13 @@ def enqueue_topic(topic_line: str, source: str = "api", idempotency_key: str | N
             added += max(0, cur.rowcount)
         db.commit()
         if added:
-            record_event("queue.enqueued", entity_type="topic_queue",
-                         payload={"source": source, "channel_count": added})
+            record_event(
+                "queue.enqueued", entity_type="topic_queue", payload={"source": source, "channel_count": added}
+            )
         return added
     finally:
         db.close()
+
 
 def claim_next_topic(lease_seconds: int = 900):
     """Atomically claim one pending or expired lease so concurrent workers cannot double-run it."""
@@ -4510,14 +5435,19 @@ def claim_next_topic(lease_seconds: int = 900):
         claimed["attempts"] += 1
         claimed["lease_token"] = lease_token
         db.commit()
-        record_event("queue.claimed", entity_type="topic_queue", entity_id=claimed["id"],
-                     payload={"channel": claimed["channel_name"], "attempt": claimed["attempts"]})
+        record_event(
+            "queue.claimed",
+            entity_type="topic_queue",
+            entity_id=claimed["id"],
+            payload={"channel": claimed["channel_name"], "attempt": claimed["attempts"]},
+        )
         return claimed
     except Exception:
         db.rollback()
         raise
     finally:
         db.close()
+
 
 def renew_topic_lease(queue_id: int, lease_token: str, lease_seconds: int = 900) -> bool:
     """Extend a running job only when the caller still owns an unexpired fencing token."""
@@ -4529,8 +5459,7 @@ def renew_topic_lease(queue_id: int, lease_token: str, lease_seconds: int = 900)
         cur = db.execute(
             """UPDATE topic_queue SET lease_until=?, updated_at=?
                WHERE id=? AND status='running' AND lease_token=? AND lease_until>?""",
-            (now + lease_seconds, datetime.now().isoformat(timespec="seconds"),
-             queue_id, lease_token, now),
+            (now + lease_seconds, datetime.now().isoformat(timespec="seconds"), queue_id, lease_token, now),
         )
         db.commit()
         return cur.rowcount == 1
@@ -4538,8 +5467,7 @@ def renew_topic_lease(queue_id: int, lease_token: str, lease_seconds: int = 900)
         db.close()
 
 
-def _topic_lease_heartbeat(queue_id: int, lease_token: str, stop_event: threading.Event,
-                           lease_seconds: int = 900):
+def _topic_lease_heartbeat(queue_id: int, lease_token: str, stop_event: threading.Event, lease_seconds: int = 900):
     interval = max(1, lease_seconds // 3)
     while not stop_event.wait(interval):
         try:
@@ -4605,12 +5533,16 @@ def finish_topic(queue_id: int, lease_token: str, error: str | None = None, max_
             payload = {"status": "pending", "attempt": row["attempts"]}
         record_event(event_type, entity_type="topic_queue", entity_id=queue_id, payload=payload)
         if error is not None and row["attempts"] >= max_attempts and row["target_job_id"] is not None:
-            record_event("review.regeneration_failed", entity_type="pipeline_job",
-                         entity_id=row["target_job_id"],
-                         payload={"queue_id": queue_id, "error_type": "render_error"})
+            record_event(
+                "review.regeneration_failed",
+                entity_type="pipeline_job",
+                entity_id=row["target_job_id"],
+                payload={"queue_id": queue_id, "error_type": "render_error"},
+            )
         return True
     finally:
         db.close()
+
 
 def import_legacy_topics_file():
     """Import the legacy OneDrive topics.txt without losing content on worker crashes."""
@@ -4623,6 +5555,7 @@ def import_legacy_topics_file():
     if not lines:
         return
     import hashlib
+
     digest = hashlib.sha256(snapshot.encode("utf-8")).hexdigest()
     db = get_db()
     try:
@@ -4632,7 +5565,7 @@ def import_legacy_topics_file():
         added = 0
         for index, line in enumerate(lines):
             key = hashlib.sha256(f"{digest}:{index}:{line}".encode("utf-8")).hexdigest()
-            channel_name, topic = (line.split("|", 1) if "|" in line else (None, line))
+            channel_name, topic = line.split("|", 1) if "|" in line else (None, line)
             channel_name = channel_name.strip() if channel_name else None
             topic = topic.strip()
             targets = [channel_name] if channel_name else channels
@@ -4648,8 +5581,9 @@ def import_legacy_topics_file():
                     added += max(0, cursor.rowcount)
         db.commit()
         if added:
-            record_event("queue.enqueued", entity_type="topic_queue",
-                         payload={"source": "topics.txt", "channel_count": added})
+            record_event(
+                "queue.enqueued", entity_type="topic_queue", payload={"source": "topics.txt", "channel_count": added}
+            )
     except Exception:
         db.rollback()
         raise
@@ -4661,6 +5595,7 @@ def import_legacy_topics_file():
     if current == snapshot:
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("")
+
 
 def configured_queue_worker_count():
     """Bound local render concurrency to protect CPU/memory while allowing parallel jobs."""
@@ -4702,11 +5637,16 @@ def watch_topics_loop(worker_id: int = 1):
                     )
                     heartbeat.start()
                     try:
-                        run_make_video(channel["name"], channel["persona"], item["topic"],
-                           queue_id=item["id"], lease_token=item["lease_token"],
-                           script_override=item.get("script_override"),
-                           title_override=item.get("title_override"),
-                           target_job_id=item.get("target_job_id"))
+                        run_make_video(
+                            channel["name"],
+                            channel["persona"],
+                            item["topic"],
+                            queue_id=item["id"],
+                            lease_token=item["lease_token"],
+                            script_override=item.get("script_override"),
+                            title_override=item.get("title_override"),
+                            target_job_id=item.get("target_job_id"),
+                        )
                     finally:
                         heartbeat_stop.set()
                         heartbeat.join(timeout=2)
@@ -4758,14 +5698,19 @@ def claim_daily_schedule(schedule_key: str, lease_seconds: int = 21600, max_atte
                 (schedule_key, now + lease_seconds, lease_token, stamp, stamp),
             )
         db.commit()
-        record_event("scheduler.started", entity_type="scheduler_run", entity_id=schedule_key,
-                     payload={"attempt": (row["attempts"] + 1) if row else 1})
+        record_event(
+            "scheduler.started",
+            entity_type="scheduler_run",
+            entity_id=schedule_key,
+            payload={"attempt": (row["attempts"] + 1) if row else 1},
+        )
         return lease_token
     except Exception:
         db.rollback()
         raise
     finally:
         db.close()
+
 
 def finish_daily_schedule(schedule_key: str, lease_token: str, error: str | None = None):
     """Finish only the currently leased scheduler attempt."""
@@ -4793,12 +5738,16 @@ def finish_daily_schedule(schedule_key: str, lease_token: str, error: str | None
                 (error[:2000], stamp, schedule_key, lease_token),
             )
         db.commit()
-        record_event("scheduler.failed" if error else "scheduler.completed",
-                     entity_type="scheduler_run", entity_id=schedule_key,
-                     payload={"error_type": "scheduler_error"} if error else {"status": "completed"})
+        record_event(
+            "scheduler.failed" if error else "scheduler.completed",
+            entity_type="scheduler_run",
+            entity_id=schedule_key,
+            payload={"error_type": "scheduler_error"} if error else {"status": "completed"},
+        )
         return True
     finally:
         db.close()
+
 
 def auto_radar_and_scheduler_loop():
     time.sleep(5)
@@ -4820,57 +5769,67 @@ def auto_radar_and_scheduler_loop():
             logger.exception("Radar scheduler failed")
         time.sleep(RADAR_INTERVAL_SEC)
 
+
 @app.on_event("startup")
 def startup_event():
     if is_hosted_auth_enabled():
-        logger.warning("Hosted auth is enabled; local SQLite initialization, queue workers, and radar scheduler are disabled.")
+        logger.warning(
+            "Hosted auth is enabled; local SQLite initialization, queue workers, and radar scheduler are disabled."
+        )
         return
     init_app_db()
     recovery = reconcile_pending_delivery_sessions()
     logger.info(
         "Delivery-session startup reconciliation checked=%s invalidated=%s",
-        recovery["checked"], recovery["invalidated"],
+        recovery["checked"],
+        recovery["invalidated"],
     )
     radar_db = trend_radar.init_radar_db()
     radar_db.close()
-    threading.Thread(
-        target=watch_legacy_topics_loop, daemon=True, name="nexus-legacy-topics-bridge"
-    ).start()
+    threading.Thread(target=watch_legacy_topics_loop, daemon=True, name="nexus-legacy-topics-bridge").start()
     worker_count = configured_queue_worker_count()
     for worker_id in range(1, worker_count + 1):
         threading.Thread(
-            target=watch_topics_loop, args=(worker_id,), daemon=True,
+            target=watch_topics_loop,
+            args=(worker_id,),
+            daemon=True,
             name=f"nexus-queue-worker-{worker_id}",
         ).start()
     logger.info("Started %s durable queue worker(s)", worker_count)
-    threading.Thread(
-        target=auto_radar_and_scheduler_loop, daemon=True, name="nexus-radar-scheduler"
-    ).start()
+    threading.Thread(target=auto_radar_and_scheduler_loop, daemon=True, name="nexus-radar-scheduler").start()
+
 
 class LoginReq(BaseModel):
     password: str
+
 
 class CreateReq(BaseModel):
     channel_name: str
     topic: str
 
+
 class QueueReq(BaseModel):
     topics_text: str
 
+
 class BulkDelReq(BaseModel):
     job_ids: list[int]
+
 
 class UpdateJobReq(BaseModel):
     title: str
     script: str
 
+
 class RejectReq(BaseModel):
     note: str = ""
+
 
 class DeliverySessionCreateReq(BaseModel):
     job_id: int = Field(gt=0)
     platform: str = Field(min_length=1, max_length=64)
     destination_id: str = Field(min_length=1, max_length=256)
+
 
 @app.get("/")
 def serve_home():
@@ -4890,11 +5849,13 @@ def serve_home():
         return FileResponse(str(legacy_page))
     return {"status": "OK"}
 
+
 @app.get("/api/session/status")
 def session_status(request: Request):
     required = auth_is_required()
     authenticated = (not required) or verify_session_cookie(request.cookies.get(SESSION_COOKIE_NAME))
     return {"configured": auth_is_configured(), "authenticated": authenticated, "required": required}
+
 
 def session_cookie_is_secure(request: Request) -> bool:
     """Use Secure cookies automatically on HTTPS while preserving local HTTP development."""
@@ -4907,23 +5868,40 @@ def session_cookie_is_secure(request: Request) -> bool:
 @app.post("/api/session/login")
 def session_login(req: LoginReq, request: Request):
     if not auth_is_configured():
-        raise HTTPException(status_code=503, detail="서버 설정에 NEXUS_API_PASSWORD(12자 이상)와 NEXUS_SESSION_SECRET(32자 이상)을 지정해야 합니다.")
+        raise HTTPException(
+            status_code=503,
+            detail="서버 설정에 NEXUS_API_PASSWORD(12자 이상)와 NEXUS_SESSION_SECRET(32자 이상)을 지정해야 합니다.",
+        )
     if not hmac.compare_digest(req.password, API_PASSWORD):
         raise HTTPException(status_code=401, detail="비밀번호가 올바르지 않습니다.")
     response = JSONResponse({"ok": True})
-    response.set_cookie(key=SESSION_COOKIE_NAME, value=create_session_cookie(), max_age=SESSION_TTL_SECONDS, httponly=True, secure=session_cookie_is_secure(request), samesite="strict", path="/")
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=create_session_cookie(),
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        secure=session_cookie_is_secure(request),
+        samesite="strict",
+        path="/",
+    )
     return response
+
 
 @app.post("/api/session/logout")
 def session_logout(request: Request):
     response = JSONResponse({"ok": True})
-    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/", httponly=True, secure=session_cookie_is_secure(request), samesite="strict")
+    response.delete_cookie(
+        key=SESSION_COOKIE_NAME, path="/", httponly=True, secure=session_cookie_is_secure(request), samesite="strict"
+    )
     return response
+
+
 @app.get("/api/events")
 def get_events(limit: int = 50, event_type: str | None = None):
     if limit < 1 or limit > 200:
         raise HTTPException(status_code=400, detail="limit must be between 1 and 200")
     return {"items": list_events(limit=limit, event_type=event_type)}
+
 
 @app.get("/api/analytics/summary")
 def analytics_summary(refresh: bool = False):
@@ -4932,12 +5910,11 @@ def analytics_summary(refresh: bool = False):
         total_jobs = db.execute("SELECT COUNT(*) FROM pipeline_jobs").fetchone()[0]
         channel_names = [row[0] for row in db.execute("SELECT name FROM channels ORDER BY name").fetchall()]
         by_stage = {
-            row[0]: row[1] for row in db.execute(
-                "SELECT stage, COUNT(*) FROM pipeline_jobs GROUP BY stage"
-            ).fetchall()
+            row[0]: row[1] for row in db.execute("SELECT stage, COUNT(*) FROM pipeline_jobs GROUP BY stage").fetchall()
         }
         by_channel = [
-            dict(row) for row in db.execute(
+            dict(row)
+            for row in db.execute(
                 """SELECT channel_name, COUNT(*) AS jobs_total,
                           SUM(CASE WHEN stage='최종컨펌 대기' THEN 1 ELSE 0 END) AS review_pending,
                           SUM(CASE WHEN stage='업로드 완료(비공개)' THEN 1 ELSE 0 END) AS uploaded_private,
@@ -4975,6 +5952,7 @@ def analytics_summary(refresh: bool = False):
 def ops_metrics():
     return get_ops_metrics()
 
+
 @app.get("/api/overview")
 def overview():
     db = get_db()
@@ -4990,12 +5968,15 @@ def overview():
         ).fetchall()
     finally:
         queue_db.close()
-    q_txt = "\\n".join(
-        (f"{row['channel_name']} | " if row["channel_name"] else "") + row["topic"]
-        for row in pending
-    )
-    return {"channels": chs, "jobs": jobs, "topics_text": q_txt, "auto_produce": AUTO_PRODUCE_ENABLED,
-            "queue_pending": len(pending)}
+    q_txt = "\\n".join((f"{row['channel_name']} | " if row["channel_name"] else "") + row["topic"] for row in pending)
+    return {
+        "channels": chs,
+        "jobs": jobs,
+        "topics_text": q_txt,
+        "auto_produce": AUTO_PRODUCE_ENABLED,
+        "queue_pending": len(pending),
+    }
+
 
 @app.get("/api/radar/{period}")
 def get_radar(period: str = "daily"):
@@ -5004,11 +5985,14 @@ def get_radar(period: str = "daily"):
     conn = trend_radar.init_radar_db()
     conn.row_factory = sqlite3.Row
     try:
-        rows = [dict(r) for r in conn.execute(
-            """SELECT * FROM trend_recommendations WHERE period_type=?
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                """SELECT * FROM trend_recommendations WHERE period_type=?
                ORDER BY region, source_name, source_rank""",
-            (period,),
-        ).fetchall()]
+                (period,),
+            ).fetchall()
+        ]
     finally:
         conn.close()
     scan = trend_radar.get_scan_status(period)
@@ -5019,8 +6003,10 @@ def get_radar(period: str = "daily"):
         row["source_status"] = source_state.get("status", "unknown")
         row["source_error"] = source_state.get("error")
         row["source_is_stale"] = row["source_status"] != "success"
-    data_status = "not_scanned" if not scan else (
-        "fresh" if scan["status"] == "success" else ("partial" if scan["status"] == "partial" else "stale")
+    data_status = (
+        "not_scanned"
+        if not scan
+        else ("fresh" if scan["status"] == "success" else ("partial" if scan["status"] == "partial" else "stale"))
     )
     return {
         "period": period,
@@ -5031,6 +6017,7 @@ def get_radar(period: str = "daily"):
         "global_ranking_available": False,
         "ranking_note": "Source-local order only; cross-source popularity is not comparable.",
     }
+
 
 @app.post("/api/radar/scan/{period}")
 def run_radar_scan(period: str = "daily"):
@@ -5045,16 +6032,19 @@ def run_radar_scan(period: str = "daily"):
         "msg": f"Discovery scan finished: {len(items)} source-attributed items",
     }
 
+
 @app.post("/api/radar/auto-produce-now")
 def trigger_auto_produce(bg: BackgroundTasks):
     bg.add_task(auto_produce_top_trends, 3)
     return {"ok": True, "msg": "지역별 원천 순위 후보 최대 3건을 제작 큐에 등록합니다."}
+
 
 @app.post("/api/radar/toggle-auto/{enabled}")
 def toggle_auto_produce(enabled: int):
     global AUTO_PRODUCE_ENABLED
     AUTO_PRODUCE_ENABLED = bool(enabled)
     return {"ok": True, "enabled": AUTO_PRODUCE_ENABLED, "msg": "자동 제작 설정 변경 완료"}
+
 
 @app.post("/api/radar/interval/{minutes}")
 def set_radar_interval(minutes: int):
@@ -5063,6 +6053,7 @@ def set_radar_interval(minutes: int):
         raise HTTPException(status_code=400, detail="minutes must be between 1 and 1440")
     RADAR_INTERVAL_SEC = minutes * 60
     return {"ok": True, "msg": f"자동 수집 주기가 {minutes}분으로 변경되었습니다."}
+
 
 @app.post("/api/create")
 def create_single(req: CreateReq):
@@ -5078,6 +6069,7 @@ def create_single(req: CreateReq):
     queued = enqueue_topic(f"{req.channel_name} | {req.topic}", source="api_create")
     return {"ok": True, "queued": queued, "msg": f"[{req.channel_name}] 제작 요청을 내구성 큐에 등록했습니다."}
 
+
 @app.post("/api/create-all")
 def create_all():
     db = get_db()
@@ -5092,6 +6084,7 @@ def create_all():
             source="api_create_all",
         )
     return {"ok": True, "queued": queued, "msg": f"전 채널 제작 요청 {queued}건을 내구성 큐에 등록했습니다."}
+
 
 @app.post("/api/queue")
 def save_queue(req: QueueReq):
@@ -5121,6 +6114,7 @@ def save_queue(req: QueueReq):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"ok": True, "queued": added, "msg": f"{added}건을 채널별 내구성 제작 큐에 등록했습니다."}
 
+
 def _upload_result_metadata(ok: bool, message: str):
     """Extract only the provider-confirmed video ID and privacy state from the upload adapter result."""
     if ok:
@@ -5136,7 +6130,6 @@ def _upload_result_metadata(ok: bool, message: str):
     if message.startswith("UPLOAD_RESULT_UNCERTAIN:"):
         return None, "unknown"
     return None, None
-
 
 
 def _sha256_file(path: str) -> str | None:
@@ -5166,31 +6159,30 @@ def reconcile_pending_delivery_sessions():
                     job_id = int(session["job_id"])
                 except (TypeError, ValueError):
                     job_id = -1
-                job = db.execute(
-                    "SELECT video_path FROM pipeline_jobs WHERE id=?", (job_id,)
-                ).fetchone() if job_id > 0 else None
+                job = (
+                    db.execute("SELECT video_path FROM pipeline_jobs WHERE id=?", (job_id,)).fetchone()
+                    if job_id > 0
+                    else None
+                )
                 media_path = os.path.realpath(job["video_path"]) if job else ""
                 try:
-                    inside_output = bool(media_path) and os.path.commonpath(
-                        [output_root, media_path]
-                    ) == output_root
+                    inside_output = bool(media_path) and os.path.commonpath([output_root, media_path]) == output_root
                 except ValueError:
                     inside_output = False
-                actual_sha256 = (
-                    _sha256_file(media_path)
-                    if inside_output and os.path.isfile(media_path) else None
-                )
+                actual_sha256 = _sha256_file(media_path) if inside_output and os.path.isfile(media_path) else None
                 if actual_sha256 and hmac.compare_digest(session["media_sha256"], actual_sha256):
                     continue
                 failed = advance_delivery_session(
-                    session, "failed",
+                    session,
+                    "failed",
                     evidence="startup_reconciliation_job_or_media_missing_or_changed",
                     error_code="media_missing_or_changed",
                 )
                 update_delivery_session(db, failed, expected_state="planned")
                 invalidated += 1
                 record_event(
-                    "delivery.plan_invalidated", entity_type="pipeline_job",
+                    "delivery.plan_invalidated",
+                    entity_type="pipeline_job",
                     entity_id=job_id if job_id > 0 else None,
                     payload={"reason": "media_missing_or_changed"},
                 )
@@ -5205,18 +6197,14 @@ def reconcile_pending_delivery_sessions():
 @app.post("/api/delivery-sessions")
 def create_platform_delivery_session(req: DeliverySessionCreateReq):
     """Create an immutable local delivery plan; never contact a provider."""
-    allowed_platforms = {
-        "YouTube Shorts", "TikTok", "Instagram Reels", "Facebook Reels", "LinkedIn"
-    }
+    allowed_platforms = {"YouTube Shorts", "TikTok", "Instagram Reels", "Facebook Reels", "LinkedIn"}
     platform = (req.platform or "").strip()
     destination_id = (req.destination_id or "").strip()
     if platform not in allowed_platforms or not destination_id:
         raise HTTPException(status_code=400, detail="지원하지 않는 플랫폼 또는 목적지 식별자입니다.")
     db = get_db()
     try:
-        job = db.execute(
-            "SELECT id, stage, video_path FROM pipeline_jobs WHERE id=?", (req.job_id,)
-        ).fetchone()
+        job = db.execute("SELECT id, stage, video_path FROM pipeline_jobs WHERE id=?", (req.job_id,)).fetchone()
         if not job:
             raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
         if job["stage"] != "최종컨펌 대기":
@@ -5233,30 +6221,34 @@ def create_platform_delivery_session(req: DeliverySessionCreateReq):
         if not media_sha256:
             raise HTTPException(status_code=409, detail="영상 파일 지문을 계산할 수 없어 전달 계획을 차단했습니다.")
         session = new_delivery_session(
-            job_id=str(req.job_id), platform=platform,
-            destination_id=destination_id, media_sha256=media_sha256,
+            job_id=str(req.job_id),
+            platform=platform,
+            destination_id=destination_id,
+            media_sha256=media_sha256,
         )
         try:
             stored = create_delivery_session(db, session)
         except DeliverySessionConflict as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         record_event(
-            "delivery.plan_created", entity_type="pipeline_job", entity_id=req.job_id,
+            "delivery.plan_created",
+            entity_type="pipeline_job",
+            entity_id=req.job_id,
             payload={"platform": platform, "state": stored["state"]},
         )
         return {
-            "ok": True, "session": stored,
+            "ok": True,
+            "session": stored,
             "network_request_performed": False,
-            "upload_authorized": False, "publish_authorized": False,
+            "upload_authorized": False,
+            "publish_authorized": False,
         }
     finally:
         db.close()
 
 
 @app.get("/api/delivery-sessions")
-def list_platform_delivery_sessions(
-    state: str | None = None, limit: int = 50, cursor: str | None = None
-):
+def list_platform_delivery_sessions(state: str | None = None, limit: int = 50, cursor: str | None = None):
     """Return one bounded, authenticated keyset-paginated page of local plans."""
     if limit < 1 or limit > 100:
         raise HTTPException(status_code=400, detail="limit은 1~100 범위여야 합니다.")
@@ -5265,15 +6257,16 @@ def list_platform_delivery_sessions(
         try:
             page = list_delivery_sessions(db, state=state, limit=limit, cursor=cursor)
         except ValueError as exc:
-            raise HTTPException(
-                status_code=400, detail="유효하지 않은 전달 세션 필터 또는 커서입니다."
-            ) from exc
+            raise HTTPException(status_code=400, detail="유효하지 않은 전달 세션 필터 또는 커서입니다.") from exc
         return {
-            "items": page["items"], "count": len(page["items"]),
-            "state_filter": state, "limit": limit,
+            "items": page["items"],
+            "count": len(page["items"]),
+            "state_filter": state,
+            "limit": limit,
             "next_cursor": page["next_cursor"],
             "network_request_performed": False,
-            "upload_authorized": False, "publish_authorized": False,
+            "upload_authorized": False,
+            "publish_authorized": False,
         }
     finally:
         db.close()
@@ -5286,9 +6279,11 @@ def summarize_platform_delivery_sessions():
     try:
         counts = count_delivery_sessions_by_state(db)
         return {
-            "counts_by_state": counts, "total": sum(counts.values()),
+            "counts_by_state": counts,
+            "total": sum(counts.values()),
             "network_request_performed": False,
-            "upload_authorized": False, "publish_authorized": False,
+            "upload_authorized": False,
+            "publish_authorized": False,
         }
     finally:
         db.close()
@@ -5296,9 +6291,7 @@ def summarize_platform_delivery_sessions():
 
 @app.get("/api/delivery-sessions/{idempotency_key}")
 def read_platform_delivery_session(idempotency_key: str):
-    if len(idempotency_key) != 64 or any(
-        char not in "0123456789abcdef" for char in idempotency_key.lower()
-    ):
+    if len(idempotency_key) != 64 or any(char not in "0123456789abcdef" for char in idempotency_key.lower()):
         raise HTTPException(status_code=400, detail="유효하지 않은 전달 세션 키입니다.")
     db = get_db()
     try:
@@ -5336,8 +6329,9 @@ def approve_job(job_id: int):
         raise HTTPException(status_code=400, detail="output 폴더 안의 실제 영상 파일만 업로드할 수 있습니다.")
     qa = validate_video(video_path)
     if not qa.get("ok"):
-        record_event("upload.blocked_qa", entity_type="pipeline_job", entity_id=job_id,
-                     payload={"errors": qa.get("errors", [])})
+        record_event(
+            "upload.blocked_qa", entity_type="pipeline_job", entity_id=job_id, payload={"errors": qa.get("errors", [])}
+        )
         raise HTTPException(status_code=409, detail="업로드 직전 영상 품질검사에 실패했습니다.")
     db = get_db()
     try:
@@ -5346,10 +6340,16 @@ def approve_job(job_id: int):
         db.commit()
     finally:
         db.close()
-    record_event("review.approved", entity_type="pipeline_job", entity_id=job_id,
-                 payload={"channel": jb["channel_name"], "approval_source": "api"})
+    record_event(
+        "review.approved",
+        entity_type="pipeline_job",
+        entity_id=job_id,
+        payload={"channel": jb["channel_name"], "approval_source": "api"},
+    )
     ok, msg = yt_uploader.upload_to_youtube(jb["channel_name"], video_path, jb["title"], jb["script"])
-    privacy_unverified = msg.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:") or msg.startswith("UPLOAD_RESULT_UNCERTAIN:")
+    privacy_unverified = msg.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:") or msg.startswith(
+        "UPLOAD_RESULT_UNCERTAIN:"
+    )
     video_id, privacy_status = _upload_result_metadata(ok, msg)
     if ok and (not video_id or privacy_status != "private"):
         ok = False
@@ -5357,9 +6357,12 @@ def approve_job(job_id: int):
         privacy_status = privacy_status or "unknown"
         msg = f"UPLOAD_CREATED_PRIVACY_UNVERIFIED:{video_id or 'unknown'}:{privacy_status}"
     event_type = "upload.completed" if ok else ("upload.privacy_unverified" if privacy_unverified else "upload.failed")
-    record_event(event_type, entity_type="pipeline_job", entity_id=job_id,
-                 payload={"channel": jb["channel_name"], "video_id": video_id,
-                          "privacy_status": privacy_status})
+    record_event(
+        event_type,
+        entity_type="pipeline_job",
+        entity_id=job_id,
+        payload={"channel": jb["channel_name"], "video_id": video_id, "privacy_status": privacy_status},
+    )
     db = get_db()
     try:
         db.execute(
@@ -5370,6 +6373,7 @@ def approve_job(job_id: int):
     finally:
         db.close()
     return {"ok": ok, "msg": msg, "video_id": video_id, "privacy_status": privacy_status}
+
 
 @app.post("/api/reject/{job_id}")
 def reject_job(job_id: int, req: RejectReq):
@@ -5383,15 +6387,22 @@ def reject_job(job_id: int, req: RejectReq):
             raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
         if job["stage"] != "최종컨펌 대기":
             raise HTTPException(status_code=409, detail="검수 대기 상태의 작업만 반려할 수 있습니다.")
-        cur = db.execute("UPDATE pipeline_jobs SET stage='반려(수정 필요)' WHERE id=? AND stage='최종컨펌 대기'", (job_id,))
+        cur = db.execute(
+            "UPDATE pipeline_jobs SET stage='반려(수정 필요)' WHERE id=? AND stage='최종컨펌 대기'", (job_id,)
+        )
         if cur.rowcount != 1:
             raise HTTPException(status_code=409, detail="다른 요청에서 이미 검수 또는 업로드를 처리하고 있습니다.")
         db.commit()
     finally:
         db.close()
-    record_event("review.rejected", entity_type="pipeline_job", entity_id=job_id,
-                 payload={"channel": job["channel_name"], "note": note, "source": "browser_studio"})
+    record_event(
+        "review.rejected",
+        entity_type="pipeline_job",
+        entity_id=job_id,
+        payload={"channel": job["channel_name"], "note": note, "source": "browser_studio"},
+    )
     return {"ok": True, "msg": "반려 및 수정 요청이 기록되었습니다."}
+
 
 def enqueue_job_regeneration(job_id: int, title: str, script: str):
     """Atomically move an editable review job to regeneration and enqueue its exact revision."""
@@ -5399,14 +6410,14 @@ def enqueue_job_regeneration(job_id: int, title: str, script: str):
     db = get_db()
     try:
         db.execute("BEGIN IMMEDIATE")
-        job = db.execute(
-            "SELECT stage, channel_name FROM pipeline_jobs WHERE id=?", (job_id,)
-        ).fetchone()
+        job = db.execute("SELECT stage, channel_name FROM pipeline_jobs WHERE id=?", (job_id,)).fetchone()
         if not job:
             raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
         allowed_stages = ("최종컨펌 대기", "반려(수정 필요)", "재제작 실패")
         if job["stage"] not in allowed_stages:
-            raise HTTPException(status_code=409, detail="검수 대기, 반려 또는 재제작 실패 상태의 작업만 수정할 수 있습니다.")
+            raise HTTPException(
+                status_code=409, detail="검수 대기, 반려 또는 재제작 실패 상태의 작업만 수정할 수 있습니다."
+            )
         cur = db.execute(
             "UPDATE pipeline_jobs SET stage='재제작 대기' WHERE id=? AND stage=?",
             (job_id, job["stage"]),
@@ -5420,14 +6431,16 @@ def enqueue_job_regeneration(job_id: int, title: str, script: str):
                (idempotency_key, channel_name, topic, source, status, attempts, available_at,
                 title_override, script_override, target_job_id, created_at, updated_at)
                VALUES (?, ?, ?, 'review_regeneration', 'pending', 0, ?, ?, ?, ?, ?, ?)""",
-            (queue_key, job["channel_name"], title, int(time.time()), title, script,
-             job_id, stamp, stamp),
+            (queue_key, job["channel_name"], title, int(time.time()), title, script, job_id, stamp, stamp),
         )
         queue_id = queued.lastrowid
         db.commit()
-        record_event("review.regeneration_queued", entity_type="pipeline_job", entity_id=job_id,
-                     payload={"channel": job["channel_name"], "queue_id": queue_id,
-                              "sentence_count": len(sentences)})
+        record_event(
+            "review.regeneration_queued",
+            entity_type="pipeline_job",
+            entity_id=job_id,
+            payload={"channel": job["channel_name"], "queue_id": queue_id, "sentence_count": len(sentences)},
+        )
         return queue_id
     except Exception:
         db.rollback()
@@ -5449,8 +6462,13 @@ def update_job(job_id: int, req: UpdateJobReq):
         queue_id = enqueue_job_regeneration(job_id, title, script)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"ok": True, "queued": True, "queue_id": queue_id,
-            "msg": "수정한 대본으로 재제작을 등록했습니다. 새 영상의 품질검수 후 다시 최종 승인을 요청합니다."}
+    return {
+        "ok": True,
+        "queued": True,
+        "queue_id": queue_id,
+        "msg": "수정한 대본으로 재제작을 등록했습니다. 새 영상의 품질검수 후 다시 최종 승인을 요청합니다.",
+    }
+
 
 @app.post("/api/jobs/bulk-delete")
 def bulk_delete_jobs(req: BulkDelReq):
@@ -5469,10 +6487,15 @@ def bulk_delete_jobs(req: BulkDelReq):
         db.commit()
         deleted = cur.rowcount
         skipped = len(job_ids) - deleted
-        return {"ok": True, "deleted": deleted, "skipped": skipped,
-                "msg": f"{deleted}건 삭제, 진행 중인 작업 {skipped}건은 보호했습니다."}
+        return {
+            "ok": True,
+            "deleted": deleted,
+            "skipped": skipped,
+            "msg": f"{deleted}건 삭제, 진행 중인 작업 {skipped}건은 보호했습니다.",
+        }
     finally:
         db.close()
+
 
 @app.delete("/api/jobs/{job_id}")
 def delete_job(job_id: int):
@@ -5483,13 +6506,16 @@ def delete_job(job_id: int):
             raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
         if job["stage"] in ("업로드 진행 중", "재제작 대기"):
             raise HTTPException(status_code=409, detail="업로드 또는 재제작이 진행 중인 작업은 삭제할 수 없습니다.")
-        cur = db.execute("DELETE FROM pipeline_jobs WHERE id=? AND stage NOT IN ('업로드 진행 중','재제작 대기')", (job_id,))
+        cur = db.execute(
+            "DELETE FROM pipeline_jobs WHERE id=? AND stage NOT IN ('업로드 진행 중','재제작 대기')", (job_id,)
+        )
         db.commit()
         if cur.rowcount != 1:
             raise HTTPException(status_code=409, detail="작업 상태가 변경되어 삭제하지 못했습니다.")
         return {"ok": True, "msg": "삭제 완료"}
     finally:
         db.close()
+
 
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
 def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
@@ -5509,18 +6535,23 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         if selected_region and selected_region not in configured_regions:
             raise HTTPException(status_code=422, detail="region is not a configured market")
         from hosted_intelligence import build_intelligence_snapshot
+
         # Use the same membership-checked trend reader as the workspace Trends
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
         trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
         items = trend_data.get("items") or []
-        rows = [{
-            **item,
-            "category": item.get("category") or item.get("matched_channel") or "",
-            "country_code": item.get("region"),
-            "velocity_pct": item.get("growth_pct"),
-            "observed_at": item.get("created_at"),
-        } for item in items if not selected_region or str(item.get("region") or "").strip().upper() == selected_region]
+        rows = [
+            {
+                **item,
+                "category": item.get("category") or item.get("matched_channel") or "",
+                "country_code": item.get("region"),
+                "velocity_pct": item.get("growth_pct"),
+                "observed_at": item.get("created_at"),
+            }
+            for item in items
+            if not selected_region or str(item.get("region") or "").strip().upper() == selected_region
+        ]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
         snapshot["selected_region"] = selected_region or None
         snapshot["scan"] = trend_data.get("scan") or {}

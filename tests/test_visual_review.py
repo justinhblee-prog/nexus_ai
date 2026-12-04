@@ -27,6 +27,7 @@ class VisualReviewTests(unittest.TestCase):
         try:
             import imageio_ffmpeg
             from PIL import Image
+
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         except (ImportError, OSError, RuntimeError):
             self.skipTest("imageio-ffmpeg or Pillow is unavailable")
@@ -34,18 +35,43 @@ class VisualReviewTests(unittest.TestCase):
             self.skipTest("imageio-ffmpeg binary is unavailable")
         video = self.root / "fixture.mp4"
         command = [
-            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-            "-f", "lavfi", "-i", "testsrc2=size=360x640:rate=12:duration=8",
-            "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
-            "-t", "8", "-c:v", "mpeg4", "-q:v", "5", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-shortest", str(video),
+            ffmpeg,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=360x640:rate=12:duration=8",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=44100:cl=stereo",
+            "-t",
+            "8",
+            "-c:v",
+            "mpeg4",
+            "-q:v",
+            "5",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-shortest",
+            str(video),
         ]
         subprocess.run(command, check=True, capture_output=True, timeout=30)
         output = self.root / "review" / "fixture.png"
         with patch("visual_review._probe_duration", return_value=8.0):
             result = generate_contact_sheet(
-                video, output, sample_count=9, columns=3,
-                ffmpeg_bin=ffmpeg, ffprobe_bin="ffprobe", timeout=30,
+                video,
+                output,
+                sample_count=9,
+                columns=3,
+                ffmpeg_bin=ffmpeg,
+                ffprobe_bin="ffprobe",
+                timeout=30,
             )
         self.assertTrue(result["ok"])
         self.assertTrue(output.is_file())
@@ -64,6 +90,7 @@ class VisualReviewTests(unittest.TestCase):
 
     def test_continuity_diagnostics_flag_near_identical_adjacent_samples(self):
         from PIL import Image
+
         first = self.root / "first.png"
         second = self.root / "second.png"
         Image.new("RGB", (64, 64), (30, 80, 140)).save(first)
@@ -78,6 +105,7 @@ class VisualReviewTests(unittest.TestCase):
 
     def test_continuity_diagnostics_flag_large_luminance_transition(self):
         from PIL import Image
+
         dark = self.root / "dark.png"
         bright = self.root / "bright.png"
         Image.new("RGB", (64, 64), (0, 0, 0)).save(dark)

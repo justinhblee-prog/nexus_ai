@@ -1,4 +1,5 @@
 """Deterministic editorial diagnostics for Shorts scripts; signals require human review."""
+
 import re
 
 
@@ -64,7 +65,6 @@ def analyze_script_editorial(title, sentences):
     }
 
 
-
 def compare_script_similarity(records, threshold=0.72):
     """Find high lexical overlap across non-parent scripts; advisory only.
 
@@ -83,23 +83,27 @@ def compare_script_similarity(records, threshold=0.72):
         compact = re.sub(r"[^\w가-힣]", "", re.sub(r"\s+", "", script.casefold()))
         if len(compact) < 3:
             continue
-        grams = {compact[index:index + 3] for index in range(len(compact) - 2)}
+        grams = {compact[index : index + 3] for index in range(len(compact) - 2)}
         candidates.append({"id": item_id, "parent_id": record.get("parent_id"), "grams": grams})
 
     comparisons = []
     compared_pairs = 0
     for index, left in enumerate(candidates):
-        for right in candidates[index + 1:]:
+        for right in candidates[index + 1 :]:
             if left["id"] == right["parent_id"] or right["id"] == left["parent_id"]:
                 continue
             compared_pairs += 1
             union = left["grams"] | right["grams"]
             score = len(left["grams"] & right["grams"]) / len(union) if union else 0.0
             if score >= threshold:
-                comparisons.append({
-                    "left_id": left["id"], "right_id": right["id"],
-                    "character_trigram_jaccard": round(score, 4), "review_required": True,
-                })
+                comparisons.append(
+                    {
+                        "left_id": left["id"],
+                        "right_id": right["id"],
+                        "character_trigram_jaccard": round(score, 4),
+                        "review_required": True,
+                    }
+                )
     comparisons.sort(key=lambda item: (-item["character_trigram_jaccard"], item["left_id"], item["right_id"]))
     return {
         "method": "normalized_character_trigram_jaccard",

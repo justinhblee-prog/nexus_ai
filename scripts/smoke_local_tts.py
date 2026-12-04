@@ -3,6 +3,7 @@
 This script may download model weights on first use. Pass --allow-model-download
 only after reviewing the model size and choosing the local device.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -46,6 +47,7 @@ def main() -> int:
     cuda_device_name = None
     try:
         import torch
+
         cuda_available = bool(torch.cuda.is_available())
         if cuda_available:
             selected_device, _selected_dtype = _resolve_device(torch, args.device)
@@ -84,21 +86,25 @@ def main() -> int:
         if channels != 1 or sample_width != 2 or frames <= 0 or sample_rate <= 0:
             raise RuntimeError(f"Invalid WAV output for {language}: {output}")
 
-        results.append({
-            "language": language,
-            "speaker": generated["speaker"],
-            "model": generated["model"],
-            "device_requested": args.device,
-            "first_generation_seconds": round(first_elapsed, 3),
-            "repeat_generation_seconds": round(repeat_elapsed, 3),
-            "sample_rate": sample_rate,
-            "duration_seconds": round(frames / sample_rate, 3),
-            "channels": channels,
-            "sample_width_bytes": sample_width,
-            "file": str(output),
-            "file_bytes": output.stat().st_size,
-        })
-        print(f"{language}: first {first_elapsed:.2f}s / repeat {repeat_elapsed:.2f}s, {frames / sample_rate:.2f}s audio -> {output}")
+        results.append(
+            {
+                "language": language,
+                "speaker": generated["speaker"],
+                "model": generated["model"],
+                "device_requested": args.device,
+                "first_generation_seconds": round(first_elapsed, 3),
+                "repeat_generation_seconds": round(repeat_elapsed, 3),
+                "sample_rate": sample_rate,
+                "duration_seconds": round(frames / sample_rate, 3),
+                "channels": channels,
+                "sample_width_bytes": sample_width,
+                "file": str(output),
+                "file_bytes": output.stat().st_size,
+            }
+        )
+        print(
+            f"{language}: first {first_elapsed:.2f}s / repeat {repeat_elapsed:.2f}s, {frames / sample_rate:.2f}s audio -> {output}"
+        )
 
     if cuda_available:
         try:

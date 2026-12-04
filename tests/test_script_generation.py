@@ -21,9 +21,7 @@ class LocalScriptGenerationTests(unittest.TestCase):
         opener = Mock(return_value=response)
 
         with patch.dict("os.environ", {"NEXUS_OLLAMA_MODEL": "qwen2.5:7b"}, clear=False):
-            title, sentences, image_prompt = generate_local_script(
-                "Future Leak", "분석가", "AI 반도체", opener=opener
-            )
+            title, sentences, image_prompt = generate_local_script("Future Leak", "분석가", "AI 반도체", opener=opener)
 
         self.assertEqual(title, generated["title"])
         self.assertEqual(sentences, generated["sentences"])
@@ -42,16 +40,25 @@ class LocalScriptGenerationTests(unittest.TestCase):
         class Response:
             def __enter__(self):
                 return self
+
             def __exit__(self, *args):
                 return False
+
             def read(self):
-                return json.dumps({
-                    "message": {"content": json.dumps({
-                        "title": "원문 기반 제목",
-                        "image_prompt": "",
-                        "sentences": ["원문에서 확인된 사실입니다." for _ in range(4)],
-                    }, ensure_ascii=False)}
-                }).encode("utf-8")
+                return json.dumps(
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "title": "원문 기반 제목",
+                                    "image_prompt": "",
+                                    "sentences": ["원문에서 확인된 사실입니다." for _ in range(4)],
+                                },
+                                ensure_ascii=False,
+                            )
+                        }
+                    }
+                ).encode("utf-8")
 
         def opener(request, timeout):
             captured["payload"] = json.loads(request.data.decode("utf-8"))

@@ -3,8 +3,11 @@ from pathlib import Path
 from unittest.mock import Mock
 
 from hosted_upload_worker import (
-    DEFAULT_DAILY_LIMIT, DEFAULT_MAX_ATTEMPTS, MAX_DAILY_LIMIT,
-    _configured_daily_limit, process_one_upload,
+    DEFAULT_DAILY_LIMIT,
+    DEFAULT_MAX_ATTEMPTS,
+    MAX_DAILY_LIMIT,
+    _configured_daily_limit,
+    process_one_upload,
 )
 from youtube_oauth import GoogleOAuthReauthRequired
 
@@ -18,7 +21,9 @@ JOB = {
     "topic": "NEXUS Shorts",
     "title": "Private upload test",
     "script": "A short script",
-    "output_storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/" + "a" * 32 + ".mp4",
+    "output_storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/"
+    + "a" * 32
+    + ".mp4",
     "lease_token": "upload-lease-token",
     "provider_video_id": None,
 }
@@ -49,9 +54,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
         admin.claim_next_due_scheduled_shorts_job.assert_called_once_with(
             "upload-worker", 600, DEFAULT_MAX_ATTEMPTS, 17
         )
-        admin.claim_next_approved_shorts_job.assert_called_once_with(
-            "upload-worker", 600, DEFAULT_MAX_ATTEMPTS, 17
-        )
+        admin.claim_next_approved_shorts_job.assert_called_once_with("upload-worker", 600, DEFAULT_MAX_ATTEMPTS, 17)
 
     def test_upload_heartbeat_interval_scales_down_for_short_leases(self):
         from hosted_upload_worker import _heartbeat_loop
@@ -107,7 +110,9 @@ class HostedUploadWorkerTests(unittest.TestCase):
             "privacy_status": "private",
         }
         result = process_one_upload(
-            admin, "upload-worker", oauth_config_factory=lambda: config,
+            admin,
+            "upload-worker",
+            oauth_config_factory=lambda: config,
             decrypt_token=lambda ciphertext, version: "refresh-token",
         )
         self.assertTrue(result)
@@ -131,7 +136,10 @@ class HostedUploadWorkerTests(unittest.TestCase):
         config_factory.assert_not_called()
         admin.download_storage_object.assert_not_called()
         admin.finish_shorts_upload.assert_called_once_with(
-            JOB["job_id"], JOB["lease_token"], True, video_id="video-123",
+            JOB["job_id"],
+            JOB["lease_token"],
+            True,
+            video_id="video-123",
             max_attempts=DEFAULT_MAX_ATTEMPTS,
         )
 
@@ -153,7 +161,9 @@ class HostedUploadWorkerTests(unittest.TestCase):
             "privacy_status": "private",
         }
         processed = process_one_upload(
-            admin, "upload-worker", oauth_config_factory=lambda: config,
+            admin,
+            "upload-worker",
+            oauth_config_factory=lambda: config,
             decrypt_token=lambda ciphertext, version: "refresh-token",
         )
         self.assertTrue(processed)
@@ -167,9 +177,7 @@ class HostedUploadWorkerTests(unittest.TestCase):
         admin.finish_shorts_upload.return_value = "published"
         config_factory = Mock()
 
-        processed = process_one_upload(
-            admin, "upload-worker", oauth_config_factory=config_factory
-        )
+        processed = process_one_upload(admin, "upload-worker", oauth_config_factory=config_factory)
 
         self.assertTrue(processed)
         admin.claim_next_due_scheduled_shorts_job.assert_called_once()
@@ -178,7 +186,9 @@ class HostedUploadWorkerTests(unittest.TestCase):
         admin.download_storage_object.assert_not_called()
         config_factory.assert_not_called()
         admin.finish_shorts_upload.assert_called_once_with(
-            JOB["job_id"], JOB["lease_token"], True,
+            JOB["job_id"],
+            JOB["lease_token"],
+            True,
             video_id="video-scheduled-recorded",
             max_attempts=DEFAULT_MAX_ATTEMPTS,
         )
@@ -204,14 +214,15 @@ class HostedUploadWorkerTests(unittest.TestCase):
         config.refresh_access_token.return_value = "fresh-access"
         config.upload_private_video.side_effect = RuntimeError("private upload rejected")
         result = process_one_upload(
-            admin, "upload-worker", oauth_config_factory=lambda: config,
+            admin,
+            "upload-worker",
+            oauth_config_factory=lambda: config,
             decrypt_token=lambda ciphertext, version: "refresh-token",
         )
         self.assertTrue(result)
         # Once the provider upload request starts, a timeout/rejection may still
         # mean YouTube created the video. Keep the lease for quarantine; do not requeue.
         admin.finish_shorts_upload.assert_not_called()
-
 
     def test_revoked_refresh_token_marks_connection_for_reauthorization(self):
         admin = Mock()
@@ -224,7 +235,9 @@ class HostedUploadWorkerTests(unittest.TestCase):
         config = Mock()
         config.refresh_access_token.side_effect = GoogleOAuthReauthRequired("revoked")
         processed = process_one_upload(
-            admin, "upload-worker", oauth_config_factory=lambda: config,
+            admin,
+            "upload-worker",
+            oauth_config_factory=lambda: config,
             decrypt_token=lambda ciphertext, version: "refresh-token",
         )
         self.assertTrue(processed)
@@ -233,7 +246,6 @@ class HostedUploadWorkerTests(unittest.TestCase):
         )
         admin.delete_credential.assert_called_once_with(JOB["connection_id"])
         admin.finish_shorts_upload.assert_called_once()
-
 
     def test_uncertain_provider_response_does_not_requeue_for_duplicate_upload(self):
         admin = Mock()
@@ -254,7 +266,9 @@ class HostedUploadWorkerTests(unittest.TestCase):
         admin.record_shorts_upload_video_id.return_value = False
 
         processed = process_one_upload(
-            admin, "upload-worker", oauth_config_factory=lambda: config,
+            admin,
+            "upload-worker",
+            oauth_config_factory=lambda: config,
             decrypt_token=lambda ciphertext, version: "refresh-token",
         )
 
@@ -277,7 +291,9 @@ class HostedUploadWorkerTests(unittest.TestCase):
         config.upload_private_video.side_effect = TimeoutError("response timed out")
 
         processed = process_one_upload(
-            admin, "upload-worker", oauth_config_factory=lambda: config,
+            admin,
+            "upload-worker",
+            oauth_config_factory=lambda: config,
             decrypt_token=lambda ciphertext, version: "refresh-token",
         )
 

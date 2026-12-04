@@ -3,6 +3,7 @@
 No synthetic metrics are generated here. Missing or invalid source metrics remain None.
 The API layer can call build_intelligence_snapshot() after applying workspace authorization.
 """
+
 from __future__ import annotations
 
 from collections import Counter
@@ -29,10 +30,16 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
     if not isinstance(value, str):
         return ""
     candidate = value.strip()
-    if (not candidate or len(candidate) > limit or candidate != value
-            or any(char.isspace() for char in candidate) or chr(92) in candidate):
+    if (
+        not candidate
+        or len(candidate) > limit
+        or candidate != value
+        or any(char.isspace() for char in candidate)
+        or chr(92) in candidate
+    ):
         return ""
     from urllib.parse import urlsplit
+
     try:
         parsed = urlsplit(candidate)
         if parsed.scheme.lower() not in {"https", "http"} or not parsed.hostname:
@@ -67,7 +74,9 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "language": _text(row.get("language"), 16),
         "source": _text(row.get("source") or row.get("source_name"), 80),
         "source_url": source_url,
-        "reach_estimate": _number(next((row[key] for key in ("reach_estimate", "views", "volume") if row.get(key) is not None), None)),
+        "reach_estimate": _number(
+            next((row[key] for key in ("reach_estimate", "views", "volume") if row.get(key) is not None), None)
+        ),
         "source_score": _number(row.get("source_score")),
         "source_score_label": _text(row.get("source_score_label"), 48),
         # Zero is a valid provider rank; fall back only when the primary field is absent.

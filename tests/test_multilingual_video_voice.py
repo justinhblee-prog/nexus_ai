@@ -15,16 +15,12 @@ class MultilingualVoiceTests(unittest.TestCase):
         self.assertEqual((voice, rate, pitch, fallback), ("ja-JP-NanamiNeural", "+5%", "-1Hz", "ja"))
 
     def test_english_voice_fallback_uses_english_language(self):
-        voice, _, _, fallback = resolve_voice_settings(
-            "NEXUS", {"voice_profile": "en-US-GuyNeural"}
-        )
+        voice, _, _, fallback = resolve_voice_settings("NEXUS", {"voice_profile": "en-US-GuyNeural"})
         self.assertEqual(voice, "en-US-GuyNeural")
         self.assertEqual(fallback, "en")
 
     def test_unsupported_voice_uses_safe_korean_default(self):
-        voice, _, _, fallback = resolve_voice_settings(
-            "NEXUS", {"voice_profile": "unsupported-voice"}
-        )
+        voice, _, _, fallback = resolve_voice_settings("NEXUS", {"voice_profile": "unsupported-voice"})
         self.assertEqual(voice, "ko-KR-SunHiNeural")
         self.assertEqual(fallback, "ko")
         self.assertNotIn("unsupported-voice", SUPPORTED_EDGE_VOICES)
@@ -46,9 +42,12 @@ class MultilingualVoiceTests(unittest.TestCase):
         from pathlib import Path
 
         source = Path("video_maker.py").read_text(encoding="utf-8")
-        self.assertIn('selected_audio_locale = str(project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR")).split("-")[0].lower()', source)
+        self.assertIn(
+            'selected_audio_locale = str(project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR")).split("-")[0].lower()',
+            source,
+        )
         self.assertIn('and str(track.get("language") or "").split("-")[0].lower() == selected_audio_locale', source)
-        self.assertIn('if full_script and not has_locale_dub else None', source)
+        self.assertIn("if full_script and not has_locale_dub else None", source)
 
     def test_platform_locale_preserves_matching_custom_voice(self):
         result = voice_settings_for_locale({"voice_profile": "ja-JP-KeitaNeural"}, "ja-JP")

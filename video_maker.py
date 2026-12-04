@@ -12,9 +12,11 @@ from video_encoding import write_video_with_fallback
 from voice_profiles import resolve_voice_settings
 from subtitle_layout import contrast_ratio, subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
 
+
 async def _synth_edge(text, voice, rate, pitch, out_path):
     communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
     await communicate.save(out_path)
+
 
 def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
     voice, rate, pitch, fallback_language = resolve_voice_settings(channel_name, voice_settings)
@@ -25,6 +27,7 @@ def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
     except Exception:
         pass
     gTTS(text=text, lang=fallback_language).save(out_path)
+
 
 def get_caption_font(language, size):
     language = str(language or "ko").split("-")[0].lower()
@@ -57,6 +60,7 @@ def get_korean_font(size):
             pass
     return ImageFont.load_default()
 
+
 def generate_script(channel_name, persona, topic, openai_key):
     if openai_key and os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true":
         try:
@@ -65,13 +69,14 @@ def generate_script(channel_name, persona, topic, openai_key):
             res = client.chat.completions.create(
                 model="gpt-4o-mini",
                 messages=[{"role": "system", "content": sys_p}, {"role": "user", "content": topic}],
-                response_format={"type": "json_object"}
+                response_format={"type": "json_object"},
             )
             data = json.loads(next(iter(res.choices)).message.content)
             return normalize_script_payload(data, channel_name, topic)
         except Exception:
             pass
     return fallback_script(channel_name, topic)
+
 
 def create_cinematic_bg(openai_key, image_prompt):
     # Paid image generation is disabled unless explicitly enabled by an operator.
@@ -88,9 +93,20 @@ def create_cinematic_bg(openai_key, image_prompt):
             pass
     return create_procedural_background(image_prompt)
 
-def render_pro_short(channel_name, persona, topic, openai_key="", script_override=None,
-                     title_override=None, voice_settings=None, scene_plan=None, caption_style="nexus",
-                     project_document=None, project_assets=None):
+
+def render_pro_short(
+    channel_name,
+    persona,
+    topic,
+    openai_key="",
+    script_override=None,
+    title_override=None,
+    voice_settings=None,
+    scene_plan=None,
+    caption_style="nexus",
+    project_document=None,
+    project_assets=None,
+):
     os.makedirs("output", exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:18]
     mp4_path = f"output/studio_{ts}.mp4"
@@ -102,15 +118,24 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     else:
         title, sentences, img_prompt = generate_script(channel_name, persona, topic, openai_key)
         full_script = " ".join(sentences)
-    has_timeline_media = isinstance(project_document, dict) and isinstance(project_assets, dict) and any(
-        track.get("kind") in {"video", "image", "audio"} and track.get("clips")
-        for track in project_document.get("tracks", [])
+    has_timeline_media = (
+        isinstance(project_document, dict)
+        and isinstance(project_assets, dict)
+        and any(
+            track.get("kind") in {"video", "image", "audio"} and track.get("clips")
+            for track in project_document.get("tracks", [])
+        )
     )
     if has_timeline_media:
         from studio_timeline_renderer import render_studio_timeline
+
         # Keep generated narration alongside untagged music/SFX, but do not
         # mix a default-language narration over an explicitly selected dub.
-        selected_audio_locale = str(project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR")).split("-")[0].lower()
+        selected_audio_locale = (
+            str(project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR"))
+            .split("-")[0]
+            .lower()
+        )
         has_locale_dub = any(
             track.get("kind") == "audio"
             and str(track.get("language") or "").split("-")[0].lower() == selected_audio_locale
@@ -125,11 +150,14 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                 narration = AudioFileClip(voice_path)
                 narration_ms = round(narration.duration * 1000)
                 narration.close()
-            locale = str(project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR"))
+            locale = str(
+                project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR")
+            )
             caption_code = "en" if locale.startswith("en") else "ja" if locale.startswith("ja") else "ko"
             caption_track = next(
                 (
-                    track for track in project_document.get("tracks", [])
+                    track
+                    for track in project_document.get("tracks", [])
                     if track.get("kind") == "caption" and track.get("language") == caption_code
                 ),
                 None,
@@ -152,12 +180,17 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                 media_end = max(
                     [
                         int(clip.get("timeline_start_ms", 0))
-                        + int((int(clip.get("source_out_ms", 0)) - int(clip.get("source_in_ms", 0))) / max(float(clip.get("rate") or 1), 0.01))
+                        + int(
+                            (int(clip.get("source_out_ms", 0)) - int(clip.get("source_in_ms", 0)))
+                            / max(float(clip.get("rate") or 1), 0.01)
+                        )
                         for track in project_document.get("tracks", [])
-                        if track.get("kind") != "audio" or not track.get("language")
+                        if track.get("kind") != "audio"
+                        or not track.get("language")
                         or str(track.get("language")).split("-")[0].lower() == caption_code
                         for clip in track.get("clips", [])
-                    ] or [0]
+                    ]
+                    or [0]
                 )
                 total_ms = max(narration_ms, media_end, 1000)
                 weights = [max(1, len(sentence)) for sentence in sentences_for_captions]
@@ -165,13 +198,26 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                 cursor = 0
                 cues = []
                 for index, (sentence, weight) in enumerate(zip(sentences_for_captions, weights)):
-                    end = total_ms if index == len(weights) - 1 else cursor + max(300, round(total_ms * weight / total_weight))
+                    end = (
+                        total_ms
+                        if index == len(weights) - 1
+                        else cursor + max(300, round(total_ms * weight / total_weight))
+                    )
                     end = min(total_ms, end)
                     if end > cursor:
-                        cues.append({"id": f"auto-caption-{index + 1}", "start_ms": cursor, "end_ms": end, "text": sentence})
+                        cues.append(
+                            {"id": f"auto-caption-{index + 1}", "start_ms": cursor, "end_ms": end, "text": sentence}
+                        )
                     cursor = end
                 caption_track["cues"] = cues
-            render_studio_timeline(project_document, project_assets, mp4_path, voice_audio_path=voice_path, caption_language=project_document.get("render_language") or (voice_settings or {}).get('caption_language', 'ko-KR'))
+            render_studio_timeline(
+                project_document,
+                project_assets,
+                mp4_path,
+                voice_audio_path=voice_path,
+                caption_language=project_document.get("render_language")
+                or (voice_settings or {}).get("caption_language", "ko-KR"),
+            )
             return mp4_path, title, full_script
         finally:
             if voice_path and os.path.isfile(voice_path):
@@ -183,7 +229,9 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     base_visual_prompt = img_prompt or f"{topic} {title}"
     master_bg = create_cinematic_bg(openai_key, base_visual_prompt) if paid_images_allowed else None
     caption_style = caption_style if caption_style in {"nexus", "minimal", "high_contrast"} else "nexus"
-    caption_language = (voice_settings or {}).get("caption_language", "ko-KR") if isinstance(voice_settings, dict) else "ko-KR"
+    caption_language = (
+        (voice_settings or {}).get("caption_language", "ko-KR") if isinstance(voice_settings, dict) else "ko-KR"
+    )
     font_sub = get_caption_font(caption_language, 54 if caption_style == "minimal" else 62)
     font_badge = get_caption_font(caption_language, 34)
     font_head = get_caption_font(caption_language, 42)
@@ -206,18 +254,32 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
             crop_w, crop_h = int(1080 / zoom), int(1920 / zoom)
             left = (1200 - crop_w) // 2
             top = (2133 - crop_h) // 2
-            scene_hint = scene_plan[idx] if isinstance(scene_plan, list) and idx < len(scene_plan) and scene_plan[idx] else sent
-            scene_bg = master_bg if paid_images_allowed else create_cinematic_bg("", f"{base_visual_prompt} {scene_hint} {sent} scene {idx}")
-            frame = scene_bg.crop((left, top, left + crop_w, top + crop_h)).resize((1080, 1920), Image.Resampling.LANCZOS)
+            scene_hint = (
+                scene_plan[idx] if isinstance(scene_plan, list) and idx < len(scene_plan) and scene_plan[idx] else sent
+            )
+            scene_bg = (
+                master_bg
+                if paid_images_allowed
+                else create_cinematic_bg("", f"{base_visual_prompt} {scene_hint} {sent} scene {idx}")
+            )
+            frame = scene_bg.crop((left, top, left + crop_w, top + crop_h)).resize(
+                (1080, 1920), Image.Resampling.LANCZOS
+            )
             draw = ImageDraw.Draw(frame, "RGBA")
-            draw.rounded_rectangle([(56, 120), (1024, 295)], radius=28, fill=(10, 15, 30, 210), outline=(56, 189, 248, 160), width=3)
+            draw.rounded_rectangle(
+                [(56, 120), (1024, 295)], radius=28, fill=(10, 15, 30, 210), outline=(56, 189, 248, 160), width=3
+            )
             draw.rounded_rectangle([(84, 145), (380, 192)], radius=12, fill=(37, 99, 235, 230))
             draw.text((102, 152), f"* {channel_name[:16]}", fill=(255, 255, 255), font=font_badge)
             clean_title = title.replace("#Shorts", "").strip()
             title_lines, _ = wrap_subtitle_lines(clean_title, font_head, draw, max_width=880, max_lines=1)
             title_text = title_lines[0] if title_lines else ""
             validate_text_bounds(
-                draw, title_text, font_head, (88, 212), (88, 200, 968, 295),
+                draw,
+                title_text,
+                font_head,
+                (88, 212),
+                (88, 200, 968, 295),
                 "title_outside_safe_area",
             )
             draw.text((88, 212), title_text, fill=(248, 250, 252), font=font_head)
@@ -231,15 +293,33 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
                 y_pos = box_top + 28 + (li * 90)
                 x1, y1, x2, y2 = draw.textbbox((0, 0), line_txt, font=font_sub)
                 x_pos = max(80, (1080 - (x2 - x1)) // 2)
-                t_color = (250, 204, 21) if idx == 0 else ((56, 189, 248) if idx == total_s - 1 and caption_style != "high_contrast" else (255, 255, 255))
+                t_color = (
+                    (250, 204, 21)
+                    if idx == 0
+                    else (
+                        (56, 189, 248) if idx == total_s - 1 and caption_style != "high_contrast" else (255, 255, 255)
+                    )
+                )
                 if contrast_ratio(t_color, (0, 0, 0)) < 4.5:
                     raise ValueError("subtitle_contrast_below_wcag_aa")
                 validate_text_bounds(
-                    draw, line_txt, font_sub, (x_pos, y_pos), (64, 340, 1016, 1540),
-                    "subtitle_outside_safe_area", stroke_width=6,
+                    draw,
+                    line_txt,
+                    font_sub,
+                    (x_pos, y_pos),
+                    (64, 340, 1016, 1540),
+                    "subtitle_outside_safe_area",
+                    stroke_width=6,
                 )
                 stroke_width = 8 if caption_style == "high_contrast" else (3 if caption_style == "minimal" else 6)
-                draw.text((x_pos, y_pos), line_txt, font=font_sub, fill=t_color, stroke_width=stroke_width, stroke_fill=(0, 0, 0))
+                draw.text(
+                    (x_pos, y_pos),
+                    line_txt,
+                    font=font_sub,
+                    fill=t_color,
+                    stroke_width=stroke_width,
+                    stroke_fill=(0, 0, 0),
+                )
             prog_w = int(960 * ((idx + 1) / total_s))
             draw.rounded_rectangle([(60, 1680), (1020, 1698)], radius=9, fill=(30, 41, 59, 200))
             draw.rounded_rectangle([(60, 1680), (60 + prog_w, 1698)], radius=9, fill=(56, 189, 248, 255))

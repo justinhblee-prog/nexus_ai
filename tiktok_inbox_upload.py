@@ -3,6 +3,7 @@
 This adapter uploads a reviewed video into the creator's TikTok inbox only.
 It never invokes Direct Post and never makes content public.
 """
+
 from __future__ import annotations
 
 import math
@@ -34,9 +35,7 @@ def _payload(response, action: str) -> dict:
     error = value.get("error") or {}
     if not isinstance(error, dict):
         raise TikTokPublishError(f"TikTok returned invalid {action} error data")
-    if response.status_code not in (200, 201, 206) or (
-        error and error.get("code") not in (None, "ok")
-    ):
+    if response.status_code not in (200, 201, 206) or (error and error.get("code") not in (None, "ok")):
         code = str(error.get("code") or response.status_code)[:80]
         raise TikTokPublishError(f"TikTok {action} failed: {code}")
     return value
@@ -66,10 +65,19 @@ def _validate_verified_media_url(video_url: str, verified_url_prefix: str) -> st
     except ValueError as exc:
         raise TikTokPublishError("TikTok media URL has an invalid port") from exc
     if (
-        prefix.scheme != "https" or not prefix.hostname or prefix.username or prefix.password
-        or prefix.query or prefix.fragment or prefix_port not in (None, 443)
-        or media.scheme != "https" or not media.hostname or media.username or media.password
-        or media.fragment or media_port not in (None, 443)
+        prefix.scheme != "https"
+        or not prefix.hostname
+        or prefix.username
+        or prefix.password
+        or prefix.query
+        or prefix.fragment
+        or prefix_port not in (None, 443)
+        or media.scheme != "https"
+        or not media.hostname
+        or media.username
+        or media.password
+        or media.fragment
+        or media_port not in (None, 443)
         or media.hostname.lower() != prefix.hostname.lower()
     ):
         raise TikTokPublishError("TikTok media URL is outside the verified HTTPS origin")
@@ -82,8 +90,11 @@ def _validate_verified_media_url(video_url: str, verified_url_prefix: str) -> st
 
 TIKTOK_STATUS_FETCH_URL = "https://open.tiktokapis.com/v2/post/publish/status/fetch/"
 TIKTOK_INBOX_STATUSES = {
-    "PROCESSING_UPLOAD", "PROCESSING_DOWNLOAD", "SEND_TO_USER_INBOX",
-    "PUBLISH_COMPLETE", "FAILED",
+    "PROCESSING_UPLOAD",
+    "PROCESSING_DOWNLOAD",
+    "SEND_TO_USER_INBOX",
+    "PUBLISH_COMPLETE",
+    "FAILED",
 }
 
 
@@ -123,10 +134,7 @@ def fetch_inbox_upload_status(
     post_ids = data.get("publicaly_available_post_id") or []
     if not isinstance(post_ids, list):
         raise TikTokPublishError("TikTok returned invalid public post identity metadata")
-    public_post_ids = [
-        value.strip() for value in post_ids
-        if isinstance(value, str) and value.strip()
-    ]
+    public_post_ids = [value.strip() for value in post_ids if isinstance(value, str) and value.strip()]
     return {
         "publish_id": publish_id.strip(),
         "status": status,
@@ -255,9 +263,15 @@ def upload_video_to_inbox(
         trusted_port = parsed.port in (None, 443)
     except ValueError:
         trusted_port = False
-    if (parsed.scheme != "https" or parsed.hostname != TIKTOK_UPLOAD_HOST
-            or parsed.username or parsed.password or parsed.fragment or not parsed.query
-            or not trusted_port):
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname != TIKTOK_UPLOAD_HOST
+        or parsed.username
+        or parsed.password
+        or parsed.fragment
+        or not parsed.query
+        or not trusted_port
+    ):
         raise TikTokPublishError("TikTok returned an untrusted upload URL")
 
     uploaded_bytes = 0
@@ -283,9 +297,7 @@ def upload_video_to_inbox(
                 )
                 expected_status = 201 if is_last else 206
                 if result.status_code != expected_status:
-                    raise TikTokPublishError(
-                        f"TikTok media transfer returned HTTP {result.status_code}"
-                    )
+                    raise TikTokPublishError(f"TikTok media transfer returned HTTP {result.status_code}")
                 uploaded_bytes += len(chunk)
     except requests.RequestException as exc:
         raise TikTokPublishError("TikTok media transfer is temporarily unavailable") from exc

@@ -20,13 +20,16 @@ SCHEDULE_ID = UUID("44444444-4444-4444-8444-444444444444")
 class HostedScheduleApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.env_patch = patch.dict(os.environ, {
-            "NEXUS_API_PASSWORD": "unit-test-password-12",
-            "NEXUS_SESSION_SECRET": "s" * 48,
-            "NEXUS_HOSTED_AUTH_ENABLED": "true",
-            "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
-            "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key",
-        })
+        cls.env_patch = patch.dict(
+            os.environ,
+            {
+                "NEXUS_API_PASSWORD": "unit-test-password-12",
+                "NEXUS_SESSION_SECRET": "s" * 48,
+                "NEXUS_HOSTED_AUTH_ENABLED": "true",
+                "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
+                "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key",
+            },
+        )
         cls.env_patch.start()
         cls.stubs = {
             "video_maker": types.ModuleType("video_maker"),
@@ -46,26 +49,39 @@ class HostedScheduleApiTests(unittest.TestCase):
 
     def request(self, method="POST", path=None):
         path = path or f"/api/hosted/workspaces/{WORKSPACE_ID}/jobs/{JOB_ID}/schedule"
-        return Request({
-            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
-            "method": method, "scheme": "https", "path": path,
-            "raw_path": path.encode(), "query_string": b"", "headers": [],
-            "server": ("testserver", 443), "client": ("127.0.0.1", 12345),
-            "state": {
-                "hosted_user": {"user_id": USER_ID, "role": "authenticated"},
-                "hosted_access_token": "verified.user.jwt",
-            },
-        })
+        return Request(
+            {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": method,
+                "scheme": "https",
+                "path": path,
+                "raw_path": path.encode(),
+                "query_string": b"",
+                "headers": [],
+                "server": ("testserver", 443),
+                "client": ("127.0.0.1", 12345),
+                "state": {
+                    "hosted_user": {"user_id": USER_ID, "role": "authenticated"},
+                    "hosted_access_token": "verified.user.jwt",
+                },
+            }
+        )
 
     def test_owner_can_schedule_only_approved_private_job(self):
         client = Mock()
         client.select.side_effect = [
             [{"role": "owner"}],
-            [{
-                "job_id": str(JOB_ID), "workspace_id": WORKSPACE_ID,
-                "stage": "approved", "approval_status": "approved",
-                "privacy_status": "private",
-            }],
+            [
+                {
+                    "job_id": str(JOB_ID),
+                    "workspace_id": WORKSPACE_ID,
+                    "stage": "approved",
+                    "approval_status": "approved",
+                    "privacy_status": "private",
+                }
+            ],
             [{"role": "owner"}],
         ]
         scheduled = {"schedule_id": str(SCHEDULE_ID), "status": "scheduled"}
@@ -73,9 +89,7 @@ class HostedScheduleApiTests(unittest.TestCase):
         requested_time = datetime.now(timezone.utc) + timedelta(days=2)
         req = self.api.HostedScheduleCreateReq(scheduled_at=requested_time)
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
-            result = self.api.hosted_schedule_approved_job(
-                WORKSPACE_ID, JOB_ID, req, self.request()
-            )
+            result = self.api.hosted_schedule_approved_job(WORKSPACE_ID, JOB_ID, req, self.request())
         self.assertEqual(result, {"schedule": scheduled, "execution_enabled": False})
         client.insert.assert_called_once()
         self.assertEqual(client.insert.call_args.args[0], "shorts_job_schedules")
@@ -85,15 +99,17 @@ class HostedScheduleApiTests(unittest.TestCase):
         client = Mock()
         client.select.side_effect = [
             [{"role": "owner"}],
-            [{
-                "job_id": str(JOB_ID), "workspace_id": WORKSPACE_ID,
-                "stage": "review_pending", "approval_status": "pending",
-                "privacy_status": "private",
-            }],
+            [
+                {
+                    "job_id": str(JOB_ID),
+                    "workspace_id": WORKSPACE_ID,
+                    "stage": "review_pending",
+                    "approval_status": "pending",
+                    "privacy_status": "private",
+                }
+            ],
         ]
-        req = self.api.HostedScheduleCreateReq(
-            scheduled_at=datetime.now(timezone.utc) + timedelta(days=1)
-        )
+        req = self.api.HostedScheduleCreateReq(scheduled_at=datetime.now(timezone.utc) + timedelta(days=1))
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_schedule_approved_job(WORKSPACE_ID, JOB_ID, req, self.request())
@@ -104,15 +120,17 @@ class HostedScheduleApiTests(unittest.TestCase):
         client = Mock()
         client.select.side_effect = [
             [{"role": "owner"}],
-            [{
-                "job_id": str(JOB_ID), "workspace_id": WORKSPACE_ID,
-                "stage": "approved", "approval_status": "approved",
-                "privacy_status": "public",
-            }],
+            [
+                {
+                    "job_id": str(JOB_ID),
+                    "workspace_id": WORKSPACE_ID,
+                    "stage": "approved",
+                    "approval_status": "approved",
+                    "privacy_status": "public",
+                }
+            ],
         ]
-        req = self.api.HostedScheduleCreateReq(
-            scheduled_at=datetime.now(timezone.utc) + timedelta(days=1)
-        )
+        req = self.api.HostedScheduleCreateReq(scheduled_at=datetime.now(timezone.utc) + timedelta(days=1))
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_schedule_approved_job(WORKSPACE_ID, JOB_ID, req, self.request())
@@ -133,16 +151,18 @@ class HostedScheduleApiTests(unittest.TestCase):
         client = Mock()
         client.select.side_effect = [
             [{"role": "editor"}],
-            [{
-                "job_id": str(JOB_ID), "workspace_id": WORKSPACE_ID,
-                "stage": "approved", "approval_status": "approved",
-                "privacy_status": "private",
-            }],
+            [
+                {
+                    "job_id": str(JOB_ID),
+                    "workspace_id": WORKSPACE_ID,
+                    "stage": "approved",
+                    "approval_status": "approved",
+                    "privacy_status": "private",
+                }
+            ],
             [{"role": "editor"}],
         ]
-        req = self.api.HostedScheduleCreateReq(
-            scheduled_at=datetime.now(timezone.utc) + timedelta(days=1)
-        )
+        req = self.api.HostedScheduleCreateReq(scheduled_at=datetime.now(timezone.utc) + timedelta(days=1))
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_schedule_approved_job(WORKSPACE_ID, JOB_ID, req, self.request())
@@ -154,9 +174,7 @@ class HostedScheduleApiTests(unittest.TestCase):
         client.select.return_value = [{"role": "owner"}]
         updated = {"schedule_id": str(SCHEDULE_ID), "status": "scheduled"}
         client.update.return_value = [updated]
-        req = self.api.HostedScheduleUpdateReq(
-            scheduled_at=datetime.now(timezone.utc) + timedelta(days=3)
-        )
+        req = self.api.HostedScheduleUpdateReq(scheduled_at=datetime.now(timezone.utc) + timedelta(days=3))
         path = f"/api/hosted/workspaces/{WORKSPACE_ID}/schedules/{SCHEDULE_ID}"
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_reschedule_job(WORKSPACE_ID, SCHEDULE_ID, req, self.request("PATCH", path))

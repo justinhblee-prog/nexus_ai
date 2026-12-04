@@ -3,6 +3,7 @@
 Only explicitly approved jobs are eligible. Upload requests always specify private
 visibility, verify the connected channel, and stop without public publishing.
 """
+
 from __future__ import annotations
 
 import logging
@@ -128,9 +129,7 @@ def process_one_upload(
                 raise SupabaseAdminError("YouTube upload identity could not be recorded")
         if lost_event.is_set():
             raise RuntimeError("upload lease was lost before completion")
-        result = admin.finish_shorts_upload(
-            job_id, lease_token, True, video_id=video_id, max_attempts=max_attempts
-        )
+        result = admin.finish_shorts_upload(job_id, lease_token, True, video_id=video_id, max_attempts=max_attempts)
         if result not in ("published", {"finish_shorts_upload": "published"}):
             raise SupabaseAdminError("Private YouTube upload did not finalize")
         logger.info("Approved Shorts job %s uploaded privately to YouTube", job_id)
@@ -152,9 +151,7 @@ def process_one_upload(
         except Exception as state_exc:
             logger.warning("Could not mark YouTube connection for reauthorization (%s)", type(state_exc).__name__)
         try:
-            admin.finish_shorts_upload(
-                job_id, lease_token, False, error=type(exc).__name__, max_attempts=max_attempts
-            )
+            admin.finish_shorts_upload(job_id, lease_token, False, error=type(exc).__name__, max_attempts=max_attempts)
         except Exception as finish_exc:
             logger.warning("Could not finalize reauthorization failure for %s (%s)", job_id, type(finish_exc).__name__)
         logger.warning("YouTube connection for job %s requires reauthorization", job_id)
@@ -170,9 +167,7 @@ def process_one_upload(
             )
             return True
         try:
-            admin.finish_shorts_upload(
-                job_id, lease_token, False, error=type(exc).__name__, max_attempts=max_attempts
-            )
+            admin.finish_shorts_upload(job_id, lease_token, False, error=type(exc).__name__, max_attempts=max_attempts)
         except Exception as finish_exc:
             logger.warning("Could not finalize YouTube upload failure for %s (%s)", job_id, type(finish_exc).__name__)
         logger.warning("YouTube upload for job %s failed (%s)", job_id, type(exc).__name__)
@@ -203,9 +198,7 @@ def run_worker():
     logger.info("Hosted private YouTube upload worker started (daily cap=%s).", daily_limit)
     while True:
         try:
-            claimed = process_one_upload(
-                admin, worker_id, max_attempts=max_attempts, daily_limit=daily_limit
-            )
+            claimed = process_one_upload(admin, worker_id, max_attempts=max_attempts, daily_limit=daily_limit)
             if not claimed:
                 time.sleep(poll_seconds)
         except KeyboardInterrupt:

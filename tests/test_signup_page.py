@@ -37,13 +37,18 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("/overview", self.html)
         self.assertIn('headers: { Authorization: "Bearer " + activeAccessToken }', self.html)
         self.assertIn("await loadWorkspaceOverview()", self.html)
+
     def test_hosted_workspace_supports_four_layouts_and_custom_accent(self):
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn('value="' + layout + '"', self.html)
         self.assertIn('id="studio-accent"', self.html)
         self.assertIn("function applyStudioAppearance(layout, accent, persist = true)", self.html)
-        self.assertIn('const layoutKey = activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout"', self.html)
-        self.assertIn('const accentKey = activeWorkspaceId ? "nexus-accent:" + activeWorkspaceId : "nexus-accent"', self.html)
+        self.assertIn(
+            'const layoutKey = activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout"', self.html
+        )
+        self.assertIn(
+            'const accentKey = activeWorkspaceId ? "nexus-accent:" + activeWorkspaceId : "nexus-accent"', self.html
+        )
         self.assertIn("localStorage.setItem(layoutKey, safeLayout)", self.html)
         self.assertIn("localStorage.setItem(accentKey, safeAccent)", self.html)
         self.assertIn('document.body.dataset.authenticated = "true"', self.html)
@@ -51,36 +56,38 @@ class HostedSignupPageContractTests(unittest.TestCase):
 
     def test_hosted_workspace_trend_radar_uses_authenticated_tenant_route(self):
         self.assertIn('id="trend-panel"', self.html)
-        self.assertIn('/trends', self.html)
+        self.assertIn("/trends", self.html)
         self.assertIn('id="refresh-trends"', self.html)
-        self.assertIn('detail.textContent = region + item.topic', self.html)
+        self.assertIn("detail.textContent = region + item.topic", self.html)
         self.assertIn('rel = "noopener noreferrer"', self.html)
         self.assertIn('useTopic.textContent = "큐에 저장"', self.html)
-        self.assertIn('loadWorkspaceTrends()', self.html)
-        self.assertIn('Promise.allSettled([', self.html)
+        self.assertIn("loadWorkspaceTrends()", self.html)
+        self.assertIn("Promise.allSettled([", self.html)
 
     def test_dashboard_metrics_load_independently_of_secondary_workspace_panels(self):
         self.assertIn("const panelLoads = await Promise.allSettled([", self.html)
         self.assertIn("void loadWorkspaceOverview();", self.html)
         self.assertIn("loadWorkspaceMembers(),", self.html)
         self.assertIn("loadJobs(),", self.html)
-        self.assertIn("const failedPanels = panelLoads.filter(result => result.status === \"rejected\")", self.html)
+        self.assertIn('const failedPanels = panelLoads.filter(result => result.status === "rejected")', self.html)
 
     def test_saved_topic_queue_is_scoped_to_user_and_workspace_with_deduplication(self):
         self.assertIn('id="saved-topic-queue"', self.html)
-        self.assertIn('function savedTopicQueueKey()', self.html)
+        self.assertIn("function savedTopicQueueKey()", self.html)
         self.assertIn('"nexus-topic-queue:" + currentUserId + ":" + activeWorkspaceId', self.html)
-        self.assertIn('async function saveTrendTopic(item)', self.html)
-        self.assertIn('이미 제작 주제 큐에 저장된 주제입니다.', self.html)
-        self.assertIn('최대 50개까지 저장할 수 있습니다.', self.html)
+        self.assertIn("async function saveTrendTopic(item)", self.html)
+        self.assertIn("이미 제작 주제 큐에 저장된 주제입니다.", self.html)
+        self.assertIn("최대 50개까지 저장할 수 있습니다.", self.html)
         self.assertIn('useTopic.textContent = "큐에 저장"', self.html)
         self.assertIn('textContent = "제작 입력"', self.html)
-        self.assertIn('renderSavedTopicQueue()', self.html)
-        self.assertIn('const remainingQueue = readSavedTopicQueue().filter(item => item.id !== queuedItem.id)', self.html)
+        self.assertIn("renderSavedTopicQueue()", self.html)
+        self.assertIn(
+            "const remainingQueue = readSavedTopicQueue().filter(item => item.id !== queuedItem.id)", self.html
+        )
         self.assertIn('savedTopicQueueMode === "server"', self.html)
-        self.assertIn('topic-queue/', self.html)
-        self.assertIn('서버 저장형 주제 큐', self.html)
-        self.assertIn('브라우저 임시 저장', self.html)
+        self.assertIn("topic-queue/", self.html)
+        self.assertIn("서버 저장형 주제 큐", self.html)
+        self.assertIn("브라우저 임시 저장", self.html)
 
     def test_hosted_job_cards_show_pipeline_stages_and_inline_private_preview(self):
         self.assertIn('queued: "제작 대기"', self.html)
@@ -88,12 +95,12 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('review_pending: "최종 검토 대기"', self.html)
         self.assertIn('new Intl.DateTimeFormat("ko-KR"', self.html)
         self.assertIn('document.createElement("video")', self.html)
-        self.assertIn('player.src = previewResult.signed_url', self.html)
+        self.assertIn("player.src = previewResult.signed_url", self.html)
         self.assertNotIn("window.location.assign(previewResult.signed_url)", self.html)
 
     def test_final_approval_refreshes_jobs_and_workspace_metrics(self):
         approval_start = self.html.index('"/api/hosted/jobs/" + encodeURIComponent(item.job_id) + "/approve"')
-        approval_end = self.html.index("showMessage(\"최종 승인되었습니다.", approval_start)
+        approval_end = self.html.index('showMessage("최종 승인되었습니다.', approval_start)
         approval_handler = self.html[approval_start:approval_end]
         self.assertIn("await loadJobs()", approval_handler)
         self.assertIn("await loadWorkspaceOverview()", approval_handler)
@@ -117,21 +124,19 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("message.textContent = text", self.html)
         self.assertNotIn("innerHTML =", self.html)
 
-
     def test_studio_header_links_to_hosted_account_access(self):
         index = INDEX.read_text(encoding="utf-8")
         self.assertIn('href="/signup"', index)
         self.assertIn("회원가입 / 로그인", index)
 
-
     def test_multi_workspace_selector_switches_active_tenant_and_refreshes_data(self):
         self.assertIn('id="workspace-select"', self.html)
         self.assertIn('id="workspace-picker"', self.html)
-        self.assertIn('workspaceSelect.appendChild(option)', self.html)
-        self.assertIn('activeWorkspaceId = workspace.workspace_id', self.html)
-        self.assertIn('activeWorkspaceRole = workspace.member_role', self.html)
-        self.assertIn('await loadConnections()', self.html)
-        self.assertIn('해당 워크스페이스의 채널과 작업만 표시됩니다.', self.html)
+        self.assertIn("workspaceSelect.appendChild(option)", self.html)
+        self.assertIn("activeWorkspaceId = workspace.workspace_id", self.html)
+        self.assertIn("activeWorkspaceRole = workspace.member_role", self.html)
+        self.assertIn("await loadConnections()", self.html)
+        self.assertIn("해당 워크스페이스의 채널과 작업만 표시됩니다.", self.html)
 
     def test_signout_and_auth_expiry_clear_cached_tenant_credentials_and_data(self):
         self.assertIn("function clearHostedSession()", self.html)
@@ -142,18 +147,22 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('document.getElementById("jobs").replaceChildren()', self.html)
         for tenant_node in ("trend-items", "workspace-members", "account-deletion-blockers"):
             self.assertIn('document.getElementById("' + tenant_node + '").replaceChildren()', self.html)
-        self.assertIn('for (const metricId of ["metric-channels", "metric-jobs", "metric-review", "metric-published"])', self.html)
+        self.assertIn(
+            'for (const metricId of ["metric-channels", "metric-jobs", "metric-review", "metric-published"])', self.html
+        )
         self.assertIn('document.getElementById(metricId).textContent = "—"', self.html)
         self.assertIn('document.getElementById("deletion-password").value = ""', self.html)
         self.assertIn("requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken", self.html)
-        self.assertIn("if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;", self.html)
+        self.assertIn(
+            "if (requestedWorkspaceId !== activeWorkspaceId || requestedToken !== activeAccessToken) return;", self.html
+        )
         self.assertIn("if (requestedToken !== activeAccessToken) return;", self.html)
         self.assertIn("const requestedRole = activeWorkspaceRole", self.html)
         self.assertIn("if (!session) clearHostedSession()", self.html)
 
     def test_workspace_switch_failure_restores_previous_selection(self):
         self.assertIn("const previousWorkspaceId = activeWorkspaceId", self.html)
-        self.assertIn("select.value = activeWorkspaceId || \"\"", self.html)
+        self.assertIn('select.value = activeWorkspaceId || ""', self.html)
         self.assertIn("finally {\n        select.disabled = false;", self.html)
 
     def test_account_deletion_ui_requires_preflight_password_reauth_and_exact_phrase(self):
@@ -161,8 +170,8 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('"/api/hosted/account/deletion/preflight"', self.html)
         self.assertIn('"/api/hosted/account/deletion/request"', self.html)
         self.assertIn('id="deletion-password"', self.html)
-        self.assertIn('supabase.auth.signInWithPassword', self.html)
-        self.assertIn('DELETE MY ACCOUNT', self.html)
+        self.assertIn("supabase.auth.signInWithPassword", self.html)
+        self.assertIn("DELETE MY ACCOUNT", self.html)
         self.assertIn('id="workspace-members-panel"', self.html)
         self.assertIn('"/api/hosted/workspaces/" + encodeURIComponent(requestedWorkspaceId) + "/members"', self.html)
         self.assertIn('"/transfer-ownership"', self.html)
@@ -186,7 +195,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('data-layout-preset="operations"', self.html)
         self.assertIn('document.querySelectorAll("[data-layout-preset]")', self.html)
         self.assertIn('data-studio-section="publishing"', self.html)
-        self.assertIn('Settings의 계정 및 채널 관리', self.html)
+        self.assertIn("Settings의 계정 및 채널 관리", self.html)
 
     def test_authenticated_appearance_cache_is_scoped_to_active_workspace(self):
         self.assertIn('activeWorkspaceId ? "nexus-layout:" + activeWorkspaceId : "nexus-layout"', self.html)
@@ -206,11 +215,11 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('id="social-account-hub"', self.html)
         self.assertIn('id="social-platforms"', self.html)
         self.assertIn('id="social-channels"', self.html)
-        self.assertIn('/social/platforms', self.html)
-        self.assertIn('/social/connections', self.html)
-        self.assertIn('연결 계정 ', self.html)
-        self.assertIn('YouTube 계정 추가', self.html)
-        self.assertIn('연동 준비 중', self.html)
+        self.assertIn("/social/platforms", self.html)
+        self.assertIn("/social/connections", self.html)
+        self.assertIn("연결 계정 ", self.html)
+        self.assertIn("YouTube 계정 추가", self.html)
+        self.assertIn("연동 준비 중", self.html)
         self.assertIn('["youtube", "tiktok"].includes(item.provider)', self.html)
         self.assertIn('item.platform === "youtube"', self.html)
 
@@ -219,8 +228,8 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('window.location.replace(query ? "/?" + query : "/")', self.html)
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertNotIn('href="/signup?manage=1"', workspace)
-        self.assertIn('data-open-account-management', workspace)
-        self.assertIn('go(\'settings\')', workspace)
+        self.assertIn("data-open-account-management", workspace)
+        self.assertIn("go('settings')", workspace)
 
     def test_account_access_uses_refreshed_premium_split_layout(self):
         self.assertIn("NEXUS 2026 account experience", self.html)
@@ -240,7 +249,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("Workspace Settings", workspace)
         self.assertIn("계정 및 채널 관리", workspace)
         self.assertNotIn('href="/signup?manage=1"', workspace)
-        self.assertIn('data-open-account-management', workspace)
+        self.assertIn("data-open-account-management", workspace)
         self.assertIn("Settings에서 계정 관리", workspace)
         self.assertIn('id="social-platforms"', workspace)
         self.assertIn('id="connections"', workspace)
@@ -249,7 +258,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("async function startSocialConnect(provider,button)", workspace)
         self.assertIn("/social/platforms", workspace)
         self.assertIn("/social/connections", workspace)
-        self.assertIn('data-open-account-management]', workspace)
+        self.assertIn("data-open-account-management]", workspace)
         self.assertIn('id="header-theme"', workspace)
         self.assertNotIn('data-visual-theme="', workspace)
         self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", workspace)
@@ -257,7 +266,9 @@ class HostedSignupPageContractTests(unittest.TestCase):
             self.assertIn('value="' + theme + '"', workspace)
         self.assertIn("#050811", workspace)
         self.assertIn("--panel:#0b101d", workspace)
-        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", workspace)
+        self.assertIn(
+            ":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", workspace
+        )
         for control in ("card-style", "density", "font-family", "chart-style"):
             self.assertIn('id="' + control + '"', workspace)
 
@@ -280,19 +291,26 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('data-goto="studio"', workspace)
 
     def test_connected_youtube_account_is_clearly_shown_in_workspace_ui(self):
-        self.assertIn('const youtubeConnectedCount = Number(youtube?.connected_account_count || 0)', self.html)
+        self.assertIn("const youtubeConnectedCount = Number(youtube?.connected_account_count || 0)", self.html)
         self.assertIn('"연결됨 " + String(connectedCount) + "개"', self.html)
-        self.assertIn('"연결 완료 · 계정 " + String(youtubeConnectedCount) + "개 · 활성 채널 " + String(youtubeChannelCount) + "개"', self.html)
-        self.assertIn('dashboardConnect.hidden = isYoutubeConnected || !["owner", "admin"].includes(requestedRole)', self.html)
+        self.assertIn(
+            '"연결 완료 · 계정 " + String(youtubeConnectedCount) + "개 · 활성 채널 " + String(youtubeChannelCount) + "개"',
+            self.html,
+        )
+        self.assertIn(
+            'dashboardConnect.hidden = isYoutubeConnected || !["owner", "admin"].includes(requestedRole)', self.html
+        )
         self.assertIn('id="dashboard-next-step"', self.html)
         self.assertIn('dashboardNext.classList.toggle("hidden", !isYoutubeConnected)', self.html)
-        self.assertIn('dashboardTitle.textContent = isYoutubeConnected ? "YouTube 연결 완료" : "소셜 계정 연결"', self.html)
+        self.assertIn(
+            'dashboardTitle.textContent = isYoutubeConnected ? "YouTube 연결 완료" : "소셜 계정 연결"', self.html
+        )
         self.assertIn('dashboard-next-step").addEventListener("click"', self.html)
-        self.assertIn('studioButton.click()', self.html)
+        self.assertIn("studioButton.click()", self.html)
         self.assertIn('document.getElementById("job-topic")?.focus()', self.html)
 
     def test_youtube_channel_connect_and_disconnect_controls_use_authenticated_api(self):
-        self.assertIn('/social/connections', self.html)
+        self.assertIn("/social/connections", self.html)
         self.assertIn('encodeURIComponent(provider) + "/connect"', self.html)
         self.assertIn('startSocialConnect("youtube"', self.html)
         self.assertIn('"/disconnect"', self.html)
@@ -304,9 +322,8 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("Shorts 제작 요청", self.html)
         self.assertIn("최종 승인", self.html)
 
-
     def test_youtube_oauth_return_is_forwarded_to_studio_instead_of_lost_at_signup_gateway(self):
-        self.assertIn('const callbackQuery = new URLSearchParams(window.location.search)', self.html)
+        self.assertIn("const callbackQuery = new URLSearchParams(window.location.search)", self.html)
         self.assertIn('destinationQuery.set("youtube", youtubeStatus)', self.html)
         self.assertIn('destinationQuery.set("view", nextView)', self.html)
         self.assertIn('window.location.replace(query ? "/?" + query : "/")', self.html)
@@ -317,7 +334,6 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("go('studio')", workspace)
         self.assertIn("window.history.replaceState({},'','/')", workspace)
 
-
     def test_oauth_return_status_survives_missing_workspace_session(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn("const returnParams=new URLSearchParams(window.location.search)", workspace)
@@ -326,14 +342,15 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("location.replace(query?'/signup?'+query:'/signup')", workspace)
         self.assertIn('if (youtubeStatus === "connected")', self.html)
         self.assertIn("NEXUS 로그인 세션이 복원되지 않았습니다.", self.html)
-        self.assertIn('showMessage(', self.html)
-
+        self.assertIn("showMessage(", self.html)
 
     def test_workspace_settings_keeps_navigation_layouts_independent_from_four_reference_themes(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
         self.assertIn('id="header-theme"', workspace)
-        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", workspace)
+        self.assertIn(
+            "themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", workspace
+        )
         for theme in ("spotify", "pinterest", "runwayml", "apple"):
             self.assertIn('value="' + theme + '"', workspace)
         for layout in ("intelligence", "creator", "global", "operations"):

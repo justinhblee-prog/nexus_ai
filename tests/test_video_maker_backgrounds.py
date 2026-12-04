@@ -22,6 +22,5 @@ class VideoMakerBackgroundTests(unittest.TestCase):
         self.assertIn("NEXUS_ALLOW_PAID_AI=false", env_example)
 
 
-
 if __name__ == "__main__":
     unittest.main()

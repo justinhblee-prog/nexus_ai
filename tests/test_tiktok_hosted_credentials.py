@@ -31,10 +31,12 @@ class TikTokHostedCredentialTests(unittest.TestCase):
             "refresh_expires_in": 15552000,
         }
         self.decrypt = Mock(return_value="old-refresh")
-        self.encrypt = Mock(return_value={
-            "ciphertext_hex": "new-ciphertext",
-            "key_version": "v2",
-        })
+        self.encrypt = Mock(
+            return_value={
+                "ciphertext_hex": "new-ciphertext",
+                "key_version": "v2",
+            }
+        )
 
     def resolve(self, **kwargs):
         return resolve_tiktok_inbox_access_token(
@@ -101,26 +103,20 @@ class TikTokHostedCredentialTests(unittest.TestCase):
         self.admin.upsert_credential.return_value = False
         with self.assertRaisesRegex(TikTokHostedCredentialError, "not persisted"):
             self.resolve()
-        self.admin.update_connection.assert_called_once_with(
-            CONNECTION, WORKSPACE, {"status": "reauth_required"}
-        )
+        self.admin.update_connection.assert_called_once_with(CONNECTION, WORKSPACE, {"status": "reauth_required"})
 
     def test_refresh_token_persistence_exception_marks_reauthorization_required(self):
         self.admin.upsert_credential.side_effect = RuntimeError("network timeout")
         with self.assertRaisesRegex(TikTokHostedCredentialError, "reauthorization is required"):
             self.resolve()
-        self.admin.update_connection.assert_called_once_with(
-            CONNECTION, WORKSPACE, {"status": "reauth_required"}
-        )
+        self.admin.update_connection.assert_called_once_with(CONNECTION, WORKSPACE, {"status": "reauth_required"})
 
     def test_refresh_failure_is_sanitized(self):
         self.oauth.refresh_access_token.side_effect = RuntimeError("secret token leaked")
         with self.assertRaisesRegex(TikTokHostedCredentialError, "refresh outcome is uncertain") as caught:
             self.resolve()
         self.assertNotIn("secret token leaked", str(caught.exception))
-        self.admin.update_connection.assert_called_once_with(
-            CONNECTION, WORKSPACE, {"status": "reauth_required"}
-        )
+        self.admin.update_connection.assert_called_once_with(CONNECTION, WORKSPACE, {"status": "reauth_required"})
 
     def test_malformed_refresh_response_marks_connection_for_reauthorization(self):
         self.oauth.refresh_access_token.return_value = {
@@ -129,9 +125,7 @@ class TikTokHostedCredentialTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(TikTokHostedCredentialError, "reauthorization is required"):
             self.resolve()
-        self.admin.update_connection.assert_called_once_with(
-            CONNECTION, WORKSPACE, {"status": "reauth_required"}
-        )
+        self.admin.update_connection.assert_called_once_with(CONNECTION, WORKSPACE, {"status": "reauth_required"})
         self.admin.upsert_credential.assert_not_called()
 
     def test_unsupported_encryption_context_fails_closed(self):

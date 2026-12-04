@@ -3,6 +3,7 @@
 This module models resumable adapter progress. It never uploads, publishes,
 reads credentials, or treats a local state transition as provider confirmation.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -49,8 +50,10 @@ def build_idempotency_key(*, job_id, platform, destination_id, media_sha256):
 
 def new_delivery_session(*, job_id, platform, destination_id, media_sha256):
     key = build_idempotency_key(
-        job_id=job_id, platform=platform,
-        destination_id=destination_id, media_sha256=media_sha256,
+        job_id=job_id,
+        platform=platform,
+        destination_id=destination_id,
+        media_sha256=media_sha256,
     )
     return {
         "job_id": job_id,
@@ -71,9 +74,9 @@ def new_delivery_session(*, job_id, platform, destination_id, media_sha256):
     }
 
 
-def advance_delivery_session(session, next_state, *, evidence,
-                             provider_session_id=None, provider_asset_id=None,
-                             error_code=None):
+def advance_delivery_session(
+    session, next_state, *, evidence, provider_session_id=None, provider_asset_id=None, error_code=None
+):
     """Validate a state transition; callers must supply independently verified evidence."""
     if not isinstance(session, dict) or session.get("state") not in STATES:
         raise ValueError("invalid_delivery_session")

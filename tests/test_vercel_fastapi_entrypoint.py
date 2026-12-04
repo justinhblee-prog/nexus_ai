@@ -82,7 +82,7 @@ print("hosted FastAPI entrypoint import passed")
         startup_end = api.index("\nclass LoginReq", startup_start)
         startup = api[startup_start:startup_end]
         self.assertLess(startup.index("if is_hosted_auth_enabled():"), startup.index("init_app_db()"))
-        self.assertIn("return", startup[startup.index("if is_hosted_auth_enabled():"):])
+        self.assertIn("return", startup[startup.index("if is_hosted_auth_enabled():") :])
         output_start = api.index("# Local filesystem output is used only")
         output_end = api.index("\nRADAR_INTERVAL_SEC", output_start)
         output_setup = api[output_start:output_end]
@@ -91,8 +91,8 @@ print("hosted FastAPI entrypoint import passed")
 
     def test_hosted_workers_remain_opt_in(self):
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-        self.assertIn('NEXUS_HOSTED_WORKER_ENABLED: ${NEXUS_HOSTED_WORKER_ENABLED:-false}', compose)
-        self.assertIn('NEXUS_HOSTED_UPLOAD_ENABLED: ${NEXUS_HOSTED_UPLOAD_ENABLED:-false}', compose)
+        self.assertIn("NEXUS_HOSTED_WORKER_ENABLED: ${NEXUS_HOSTED_WORKER_ENABLED:-false}", compose)
+        self.assertIn("NEXUS_HOSTED_UPLOAD_ENABLED: ${NEXUS_HOSTED_UPLOAD_ENABLED:-false}", compose)
 
     def test_hosted_runtime_skips_local_media_and_analytics_imports(self):
         api = (ROOT / "api_server.py").read_text(encoding="utf-8")
@@ -103,7 +103,9 @@ print("hosted FastAPI entrypoint import passed")
         hosted_branch = api[hosted_start:local_import]
         self.assertIn("import trend_radar", hosted_branch)
         self.assertIn("trend_radar.DB_PATH", hosted_branch)
-        self.assertIn('trend_radar.DB_PATH = os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")', hosted_branch)
+        self.assertIn(
+            'trend_radar.DB_PATH = os.getenv("NEXUS_TREND_RADAR_DB_PATH", "data/studio_data.db")', hosted_branch
+        )
         self.assertNotIn("video_maker", hosted_branch)
         self.assertNotIn("youtube_analytics", hosted_branch)
         self.assertNotIn("yt_uploader", hosted_branch)

@@ -1,4 +1,5 @@
 """Optional local Qwen3-TTS adapter. Kept outside hosted/serverless dependencies."""
+
 from __future__ import annotations
 
 import io
@@ -68,9 +69,7 @@ def _load_qwen_model(model_id: str, requested_device: str):
         import torch
         from qwen_tts import Qwen3TTSModel
     except ImportError as exc:
-        raise StudioTTSError(
-            "Qwen3-TTS is not installed in the optional local TTS environment."
-        ) from exc
+        raise StudioTTSError("Qwen3-TTS is not installed in the optional local TTS environment.") from exc
     device, dtype = _resolve_device(torch, requested_device)
     try:
         return Qwen3TTSModel.from_pretrained(

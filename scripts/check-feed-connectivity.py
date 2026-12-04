@@ -1,4 +1,5 @@
 """Read-only connectivity diagnostic for configured Discovery feeds."""
+
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor

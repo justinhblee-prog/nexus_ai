@@ -1,4 +1,5 @@
 """Google Web OAuth helpers for YouTube channel linking."""
+
 from __future__ import annotations
 
 import base64
@@ -182,10 +183,7 @@ class GoogleOAuthConfig:
         # channel inventory. Multiple Brand/managed channels are safe when the exact
         # selected provider ID is present exactly once; never infer or substitute one.
         channels = self.fetch_channels(access_token)
-        matches = [
-            channel for channel in channels
-            if channel.get("channel_id") == expected_channel_id
-        ]
+        matches = [channel for channel in channels if channel.get("channel_id") == expected_channel_id]
         if not expected_channel_id or len(matches) != 1:
             raise GoogleOAuthError("The selected YouTube channel is not uniquely available to this Google account")
         metadata = {

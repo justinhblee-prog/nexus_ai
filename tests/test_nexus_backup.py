@@ -36,9 +36,7 @@ class NexusBackupTests(unittest.TestCase):
         (root / "tokens" / "client_secret.json").write_text(
             '{"client_secret":"sensitive-google-client-secret"}', encoding="utf-8"
         )
-        (root / ".env").write_text(
-            "NEXUS_API_PASSWORD=local-password-that-must-not-be-backed-up\n", encoding="utf-8"
-        )
+        (root / ".env").write_text("NEXUS_API_PASSWORD=local-password-that-must-not-be-backed-up\n", encoding="utf-8")
 
     def test_encrypted_backup_round_trips_sqlite_media_and_oauth_tokens_without_env(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -133,7 +131,15 @@ class NexusBackupTests(unittest.TestCase):
                 create_backup(root, root / "tokens" / "nested-backup.nxb", PASSWORD)
 
     def test_archive_paths_are_confined_to_expected_local_data_roots(self):
-        for unsafe in ("../.env", "/etc/passwd", "tokens\\secret.json", "other/file.txt", "data//file.txt", "data/./file.txt", "data/C:/secrets.txt"):
+        for unsafe in (
+            "../.env",
+            "/etc/passwd",
+            "tokens\\secret.json",
+            "other/file.txt",
+            "data//file.txt",
+            "data/./file.txt",
+            "data/C:/secrets.txt",
+        ):
             with self.subTest(path=unsafe):
                 with self.assertRaises(BackupError):
                     _safe_archive_path(unsafe)

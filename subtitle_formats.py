@@ -1,13 +1,12 @@
 """Dependency-free SRT/WebVTT import and export for NEXUS caption cues."""
+
 from __future__ import annotations
 
 import re
 from typing import Any
 
 
-_TIMESTAMP = re.compile(
-    r"^(?P<h>\d{2,}):(?P<m>[0-5]\d):(?P<s>[0-5]\d)[,.](?P<ms>\d{3})$"
-)
+_TIMESTAMP = re.compile(r"^(?P<h>\d{2,}):(?P<m>[0-5]\d):(?P<s>[0-5]\d)[,.](?P<ms>\d{3})$")
 
 
 class SubtitleFormatError(ValueError):
@@ -64,17 +63,19 @@ def import_subtitles(source: str, *, language: str = "ko", format: str = "auto")
         start, end = _to_ms(timing[0]), _to_ms(timing[2])
         if end <= start:
             raise SubtitleFormatError("subtitle_end_must_follow_start")
-        cue_text = "\n".join(lines[timing_index + 1:]).strip()
+        cue_text = "\n".join(lines[timing_index + 1 :]).strip()
         if not cue_text:
             raise SubtitleFormatError("subtitle_cue_text_required")
         cue_index = len(cues) + 1
-        cues.append({
-            "id": f"import-{cue_index:06d}",
-            "language": language,
-            "start_ms": start,
-            "end_ms": end,
-            "text": cue_text,
-        })
+        cues.append(
+            {
+                "id": f"import-{cue_index:06d}",
+                "language": language,
+                "start_ms": start,
+                "end_ms": end,
+                "text": cue_text,
+            }
+        )
     return cues
 
 

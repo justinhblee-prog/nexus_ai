@@ -1,4 +1,5 @@
 """Loopback-only optional WhisperX HTTP bridge for the NEXUS Studio browser UI."""
+
 from __future__ import annotations
 
 import os
@@ -71,9 +72,7 @@ async def transcribe(
         with tempfile.NamedTemporaryFile(prefix="nexus-asr-", suffix=suffix, delete=False) as handle:
             handle.write(content)
             temp_path = handle.name
-        return transcribe_with_whisperx(
-            temp_path, language=language, model_size=model_size, device=device
-        )
+        return transcribe_with_whisperx(temp_path, language=language, model_size=model_size, device=device)
     except StudioASRError as exc:
         message = str(exc)
         status = 422 if message.startswith("unsupported_") else 503
@@ -88,4 +87,5 @@ async def transcribe(
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="127.0.0.1", port=int(os.getenv("NEXUS_ASR_PORT", "8765")))

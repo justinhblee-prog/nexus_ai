@@ -3,6 +3,7 @@
 This module plans production volume only. It does not enqueue, render, approve,
 or publish jobs; those side effects remain behind the existing workflow guards.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -43,10 +44,7 @@ def build_daily_production_plan(
     site_count = len(sites)
     daily_target = max(total_target, site_count * minimum_per_site)
     base, remainder = divmod(daily_target, site_count)
-    per_site = {
-        site_id: base + (1 if index < remainder else 0)
-        for index, site_id in enumerate(sites)
-    }
+    per_site = {site_id: base + (1 if index < remainder else 0) for index, site_id in enumerate(sites)}
     minimum_master_count = max(per_site.values())
     if site_count == 1:
         original_count = daily_target
@@ -64,7 +62,9 @@ def build_daily_production_plan(
         requested_count = round(daily_target * requested_share)
         original_count = max(minimum_master_count, requested_count)
         original_count = min(daily_target - 1, original_count)
-        mix_strategy = "explicit_share_adjusted_to_feasible_minimum" if original_count != requested_count else "explicit_share"
+        mix_strategy = (
+            "explicit_share_adjusted_to_feasible_minimum" if original_count != requested_count else "explicit_share"
+        )
     actual_share = original_count / daily_target
 
     return {
@@ -78,9 +78,7 @@ def build_daily_production_plan(
         "original_content_count": original_count,
         "adapted_variant_count": daily_target - original_count,
         "site_targets": per_site,
-        "site_minimums_satisfied": all(
-            count >= minimum_per_site for count in per_site.values()
-        ),
+        "site_minimums_satisfied": all(count >= minimum_per_site for count in per_site.values()),
         "execution_status": "plan_only",
         "publishing_status": "requires_human_approval",
     }

@@ -10,10 +10,14 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         http = Mock()
         response = Mock()
         response.json.return_value = {
-            "message": {"content": json.dumps({
-                "title": "Translated title",
-                "description": "Translated description",
-            })}
+            "message": {
+                "content": json.dumps(
+                    {
+                        "title": "Translated title",
+                        "description": "Translated description",
+                    }
+                )
+            }
         }
         http.return_value = response
         result = translate_with_ollama(
@@ -28,10 +32,13 @@ class LocalOllamaTranslationTests(unittest.TestCase):
             },
             http_request=http,
         )
-        self.assertEqual(result, {
-            "title": "Translated title",
-            "description": "Translated description",
-        })
+        self.assertEqual(
+            result,
+            {
+                "title": "Translated title",
+                "description": "Translated description",
+            },
+        )
         args, kwargs = http.call_args
         self.assertEqual(args[0], "http://ollama:11434/api/chat")
         self.assertEqual(kwargs["json"]["model"], "qwen2.5:7b")
@@ -46,8 +53,12 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         http = Mock()
         with self.assertRaisesRegex(RuntimeError, "local_ollama_not_configured"):
             translate_with_ollama(
-                title="Title", description="Body", target_locale="ja-JP",
-                platform_id="tiktok", env={}, http_request=http,
+                title="Title",
+                description="Body",
+                target_locale="ja-JP",
+                platform_id="tiktok",
+                env={},
+                http_request=http,
             )
         http.assert_not_called()
 
@@ -55,24 +66,37 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         http = Mock()
         with self.assertRaisesRegex(RuntimeError, "local_ollama_endpoint_must_be_private"):
             translate_with_ollama(
-                title="Title", description="Body", target_locale="en-US",
+                title="Title",
+                description="Body",
+                target_locale="en-US",
                 platform_id="youtube",
                 env={"NEXUS_OLLAMA_BASE_URL": "https://translate.example.com"},
                 http_request=http,
             )
         http.assert_not_called()
 
-
     def test_local_ollama_generates_exact_unique_original_scripts_from_trend_seeds(self):
         http = Mock()
         response = Mock()
         response.json.return_value = {
-            "message": {"content": json.dumps({
-                "items": [
-                    {"topic": "A fresh angle on future work", "title": "A new work pattern", "script": "S" * 220},
-                    {"topic": "How tiny habits reshape learning", "title": "Small habits, big change", "script": "L" * 220},
-                ]
-            })}
+            "message": {
+                "content": json.dumps(
+                    {
+                        "items": [
+                            {
+                                "topic": "A fresh angle on future work",
+                                "title": "A new work pattern",
+                                "script": "S" * 220,
+                            },
+                            {
+                                "topic": "How tiny habits reshape learning",
+                                "title": "Small habits, big change",
+                                "script": "L" * 220,
+                            },
+                        ]
+                    }
+                )
+            }
         }
         http.return_value = response
         result = generate_short_content_batch(
@@ -121,12 +145,16 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         http = Mock()
         response = Mock()
         response.json.return_value = {
-            "message": {"content": json.dumps({
-                "items": [
-                    {"topic": "same generated angle", "title": "First title", "script": "A" * 220},
-                    {"topic": "same generated angle", "title": "Second title", "script": "B" * 220},
-                ]
-            })}
+            "message": {
+                "content": json.dumps(
+                    {
+                        "items": [
+                            {"topic": "same generated angle", "title": "First title", "script": "A" * 220},
+                            {"topic": "same generated angle", "title": "Second title", "script": "B" * 220},
+                        ]
+                    }
+                )
+            }
         }
         http.return_value = response
         with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
@@ -137,7 +165,6 @@ class LocalOllamaTranslationTests(unittest.TestCase):
                 http_request=http,
             )
 
-
     def test_generation_rejects_script_matching_recent_workspace_content(self):
         http = Mock()
         response = Mock()
@@ -146,11 +173,19 @@ class LocalOllamaTranslationTests(unittest.TestCase):
             "notice misleading patterns, and make more deliberate everyday choices. "
         ) * 3
         response.json.return_value = {
-            "message": {"content": json.dumps({
-                "items": [
-                    {"topic": "A fresh and distinct topic angle", "title": "A new title angle", "script": previous_script[:650]},
-                ]
-            })}
+            "message": {
+                "content": json.dumps(
+                    {
+                        "items": [
+                            {
+                                "topic": "A fresh and distinct topic angle",
+                                "title": "A new title angle",
+                                "script": previous_script[:650],
+                            },
+                        ]
+                    }
+                )
+            }
         }
         http.return_value = response
         with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
@@ -172,12 +207,24 @@ class LocalOllamaTranslationTests(unittest.TestCase):
             "decision making, and the way people organize their work. "
         ) * 3
         response.json.return_value = {
-            "message": {"content": json.dumps({
-                "items": [
-                    {"topic": "Distinct topic about digital habits", "title": "First distinct title", "script": repeated_script[:650]},
-                    {"topic": "Another separate topic angle", "title": "Second distinct title", "script": repeated_script[:650]},
-                ]
-            })}
+            "message": {
+                "content": json.dumps(
+                    {
+                        "items": [
+                            {
+                                "topic": "Distinct topic about digital habits",
+                                "title": "First distinct title",
+                                "script": repeated_script[:650],
+                            },
+                            {
+                                "topic": "Another separate topic angle",
+                                "title": "Second distinct title",
+                                "script": repeated_script[:650],
+                            },
+                        ]
+                    }
+                )
+            }
         }
         http.return_value = response
         with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
@@ -197,12 +244,24 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         ) * 3
         second = first[:-18] + "and the way teams organize their work."
         response.json.return_value = {
-            "message": {"content": json.dumps({
-                "items": [
-                    {"topic": "Distinct topic about digital habits", "title": "First distinct title", "script": first[:650]},
-                    {"topic": "Another separate topic angle", "title": "Second distinct title", "script": second[:650]},
-                ]
-            })}
+            "message": {
+                "content": json.dumps(
+                    {
+                        "items": [
+                            {
+                                "topic": "Distinct topic about digital habits",
+                                "title": "First distinct title",
+                                "script": first[:650],
+                            },
+                            {
+                                "topic": "Another separate topic angle",
+                                "title": "Second distinct title",
+                                "script": second[:650],
+                            },
+                        ]
+                    }
+                )
+            }
         }
         http.return_value = response
         with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
@@ -217,11 +276,15 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         http = Mock()
         response = Mock()
         response.json.return_value = {
-            "message": {"content": json.dumps({
-                "items": [
-                    {"topic": "Future work trends", "title": "A future work angle", "script": "F" * 220},
-                ]
-            })}
+            "message": {
+                "content": json.dumps(
+                    {
+                        "items": [
+                            {"topic": "Future work trends", "title": "A future work angle", "script": "F" * 220},
+                        ]
+                    }
+                )
+            }
         }
         http.return_value = response
         with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
@@ -236,11 +299,15 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         http = Mock()
         response = Mock()
         response.json.return_value = {
-            "message": {"content": json.dumps({
-                "items": [
-                    {"topic": "Previously used topic ideas", "title": "A reused angle", "script": "P" * 220},
-                ]
-            })}
+            "message": {
+                "content": json.dumps(
+                    {
+                        "items": [
+                            {"topic": "Previously used topic ideas", "title": "A reused angle", "script": "P" * 220},
+                        ]
+                    }
+                )
+            }
         }
         http.return_value = response
         with self.assertRaisesRegex(RuntimeError, "local_ollama_generation_quality_gate_failed"):
@@ -256,11 +323,19 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         http = Mock()
         response = Mock()
         response.json.return_value = {
-            "message": {"content": json.dumps({
-                "items": [
-                    {"topic": "A different and original angle", "title": "A different title", "script": "D" * 220},
-                ]
-            })}
+            "message": {
+                "content": json.dumps(
+                    {
+                        "items": [
+                            {
+                                "topic": "A different and original angle",
+                                "title": "A different title",
+                                "script": "D" * 220,
+                            },
+                        ]
+                    }
+                )
+            }
         }
         http.return_value = response
         result = generate_short_content_batch(
@@ -287,15 +362,27 @@ class LocalOllamaTranslationTests(unittest.TestCase):
     def test_platform_adaptation_rewrites_hook_structure_and_returns_lineage(self):
         http = Mock()
         response = Mock()
-        response.json.return_value = {"message": {"content": json.dumps({
-            "title": "A sharper creator angle",
-            "hook": "The detail everyone misses",
-            "script": "The detail everyone misses: " + " ".join(["A newly structured explanation with reordered reasoning and a distinct ending."] * 4),
-            "cta": "Save this useful breakdown",
-            "transformation_summary": "Changed the opening hook, reordered the explanation, and replaced the closing payoff.",
-        })}}
+        response.json.return_value = {
+            "message": {
+                "content": json.dumps(
+                    {
+                        "title": "A sharper creator angle",
+                        "hook": "The detail everyone misses",
+                        "script": "The detail everyone misses: "
+                        + " ".join(
+                            ["A newly structured explanation with reordered reasoning and a distinct ending."] * 4
+                        ),
+                        "cta": "Save this useful breakdown",
+                        "transformation_summary": "Changed the opening hook, reordered the explanation, and replaced the closing payoff.",
+                    }
+                )
+            }
+        }
         http.return_value = response
-        source = " ".join(["The original source explains a topic with a different opening and a simple sequence of factual details."] * 3)
+        source = " ".join(
+            ["The original source explains a topic with a different opening and a simple sequence of factual details."]
+            * 3
+        )
         result = adapt_short_content_for_platform(
             title="Original title",
             script=source,
@@ -316,17 +403,25 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         http = Mock()
         response = Mock()
         source = " ".join(["A source script with a clear explanation and a factual sequence."] * 5)
-        response.json.return_value = {"message": {"content": json.dumps({
-            "title": "A different title",
-            "hook": "A fresh opening hook",
-            "script": source,
-            "cta": "Save this for later",
-            "transformation_summary": "Changed only the title and kept the original script.",
-        })}}
+        response.json.return_value = {
+            "message": {
+                "content": json.dumps(
+                    {
+                        "title": "A different title",
+                        "hook": "A fresh opening hook",
+                        "script": source,
+                        "cta": "Save this for later",
+                        "transformation_summary": "Changed only the title and kept the original script.",
+                    }
+                )
+            }
+        }
         http.return_value = response
         with self.assertRaisesRegex(RuntimeError, "local_ollama_adaptation_quality_gate_failed"):
             adapt_short_content_for_platform(
-                title="Original title", script=source, platform_id="instagram",
+                title="Original title",
+                script=source,
+                platform_id="instagram",
                 env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
                 http_request=http,
             )
@@ -343,7 +438,9 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         http = Mock(side_effect=TimeoutError("private host detail"))
         with self.assertRaisesRegex(RuntimeError, "local_ollama_translation_failed"):
             translate_with_ollama(
-                title="Title", description="Body", target_locale="ja-JP",
+                title="Title",
+                description="Body",
+                target_locale="ja-JP",
                 platform_id="tiktok",
                 env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
                 http_request=http,

@@ -12,16 +12,22 @@ class StopPolling(Exception):
 class HostedTrendWorkerRetryTests(unittest.TestCase):
     def test_transient_scan_failure_waits_then_retries_without_recreating_admin_client(self):
         admin = Mock()
-        with patch.dict(os.environ, {
-            "NEXUS_TREND_WORKER_ENABLED": "true",
-            "NEXUS_TREND_WORKER_POLL_SECONDS": "21600",
-        }), patch.object(worker, "SupabaseAdminRestClient", return_value=admin) as factory, \
-             patch.object(
-                 worker,
-                 "run_once",
-                 side_effect=[RuntimeError("temporary upstream failure"), {"daily": 4, "weekly": 2}],
-             ) as run_once, \
-             patch.object(worker.time, "sleep", side_effect=[None, StopPolling]) as sleep:
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "NEXUS_TREND_WORKER_ENABLED": "true",
+                    "NEXUS_TREND_WORKER_POLL_SECONDS": "21600",
+                },
+            ),
+            patch.object(worker, "SupabaseAdminRestClient", return_value=admin) as factory,
+            patch.object(
+                worker,
+                "run_once",
+                side_effect=[RuntimeError("temporary upstream failure"), {"daily": 4, "weekly": 2}],
+            ) as run_once,
+            patch.object(worker.time, "sleep", side_effect=[None, StopPolling]) as sleep,
+        ):
             with self.assertRaises(StopPolling):
                 worker.run_worker()
 

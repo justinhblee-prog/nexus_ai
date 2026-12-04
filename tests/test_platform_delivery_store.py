@@ -40,10 +40,13 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         create_delivery_session(self.db, self.session)
         failed = advance_delivery_session(
             new_delivery_session(
-                job_id="job-43", platform="TikTok", destination_id="creator-2",
+                job_id="job-43",
+                platform="TikTok",
+                destination_id="creator-2",
                 media_sha256="d" * 64,
             ),
-            "failed", evidence="local integrity check failed",
+            "failed",
+            evidence="local integrity check failed",
             error_code="media_changed",
         )
         create_delivery_session(self.db, failed)
@@ -67,7 +70,9 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
     def test_list_sessions_prioritizes_newest_created_rows(self):
         create_delivery_session(self.db, self.session)
         newer = new_delivery_session(
-            job_id="job-44", platform="Instagram Reels", destination_id="account-4",
+            job_id="job-44",
+            platform="Instagram Reels",
+            destination_id="account-4",
             media_sha256="e" * 64,
         )
         create_delivery_session(self.db, newer)
@@ -88,7 +93,9 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         sessions = []
         for index in range(5):
             session = new_delivery_session(
-                job_id=f"page-{index}", platform="YouTube", destination_id="channel",
+                job_id=f"page-{index}",
+                platform="YouTube",
+                destination_id="channel",
                 media_sha256=str(index) * 64,
             )
             create_delivery_session(self.db, session)
@@ -112,7 +119,9 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
     def test_cursor_rejects_tampering_and_filter_mismatch(self):
         for index in range(2):
             session = new_delivery_session(
-                job_id=f"filtered-{index}", platform="YouTube", destination_id="channel",
+                job_id=f"filtered-{index}",
+                platform="YouTube",
+                destination_id="channel",
                 media_sha256=str(index + 1) * 64,
             )
             create_delivery_session(self.db, session)
@@ -125,7 +134,9 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
     def test_state_filtered_list_prioritizes_newest_created_rows(self):
         older = self.session
         newer = new_delivery_session(
-            job_id="job-45", platform="TikTok", destination_id="creator-5",
+            job_id="job-45",
+            platform="TikTok",
+            destination_id="creator-5",
             media_sha256="f" * 64,
         )
         create_delivery_session(self.db, older)
@@ -149,10 +160,13 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         create_delivery_session(self.db, self.session)
         failed = advance_delivery_session(
             new_delivery_session(
-                job_id="job-43", platform="TikTok", destination_id="creator-2",
+                job_id="job-43",
+                platform="TikTok",
+                destination_id="creator-2",
                 media_sha256="d" * 64,
             ),
-            "failed", evidence="local integrity check failed",
+            "failed",
+            evidence="local integrity check failed",
             error_code="media_changed",
         )
         create_delivery_session(self.db, failed)
@@ -166,9 +180,7 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
         first = create_delivery_session(self.db, self.session)
         second = create_delivery_session(self.db, self.session)
         self.assertEqual(first, second)
-        count = self.db.execute(
-            "SELECT COUNT(*) FROM platform_delivery_sessions"
-        ).fetchone()[0]
+        count = self.db.execute("SELECT COUNT(*) FROM platform_delivery_sessions").fetchone()[0]
         self.assertEqual(count, 1)
 
     def test_duplicate_key_with_different_identity_is_rejected(self):
@@ -179,12 +191,8 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
 
     def test_compare_and_swap_prevents_stale_worker_overwrite(self):
         create_delivery_session(self.db, self.session)
-        advanced = advance_delivery_session(
-            self.session, "failed", evidence="preflight blocked", error_code="blocked"
-        )
-        stored = update_delivery_session(
-            self.db, advanced, expected_state="planned"
-        )
+        advanced = advance_delivery_session(self.session, "failed", evidence="preflight blocked", error_code="blocked")
+        stored = update_delivery_session(self.db, advanced, expected_state="planned")
         self.assertEqual(stored["state"], "failed")
         stale = dict(advanced, state="unknown")
         with self.assertRaisesRegex(DeliverySessionConflict, "state_conflict"):
@@ -215,9 +223,7 @@ class PlatformDeliveryStoreTests(unittest.TestCase):
 
             restarted_connection = sqlite3.connect(path)
             restarted_connection.row_factory = sqlite3.Row
-            restored = get_delivery_session(
-                restarted_connection, self.session["idempotency_key"]
-            )
+            restored = get_delivery_session(restarted_connection, self.session["idempotency_key"])
             self.assertEqual(restored["state"], "planned")
             self.assertEqual(restored["media_sha256"], "c" * 64)
             restarted_connection.close()

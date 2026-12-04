@@ -35,8 +35,15 @@ class SaaSIdentityMigrationContractTests(unittest.TestCase):
 
     def test_privileged_helpers_are_not_publicly_executable(self):
         self.assertIn("revoke all on function private.is_workspace_owner(text) from public, anon", self.sql)
-        self.assertIn("revoke all on function private.bootstrap_nexus_auth_user() from public, anon, authenticated", self.sql)
-        self.assertNotIn("security definer", self.sql.split("create or replace function public.", 1)[-1] if "create or replace function public." in self.sql else "")
+        self.assertIn(
+            "revoke all on function private.bootstrap_nexus_auth_user() from public, anon, authenticated", self.sql
+        )
+        self.assertNotIn(
+            "security definer",
+            self.sql.split("create or replace function public.", 1)[-1]
+            if "create or replace function public." in self.sql
+            else "",
+        )
 
     def test_no_user_supplied_identity_is_used_for_authorization(self):
         self.assertNotIn("user_metadata", self.sql)

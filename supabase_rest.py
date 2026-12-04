@@ -3,6 +3,7 @@
 No service-role or secret key is loaded by this module. Database RLS remains the
 source of truth for workspace access and role permissions.
 """
+
 from __future__ import annotations
 
 import os
@@ -22,7 +23,16 @@ class SupabaseRestError(RuntimeError):
         self.public_message = message
 
 
-_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings", "load_hosted_studio_project", "save_hosted_studio_project"}
+_ALLOWED_RPCS = {
+    "transfer_workspace_ownership",
+    "is_account_deletion_tombstoned",
+    "create_hosted_shorts_job",
+    "create_hosted_shorts_job_batch",
+    "review_hosted_shorts_job",
+    "save_hosted_shorts_job_studio_settings",
+    "load_hosted_studio_project",
+    "save_hosted_studio_project",
+}
 
 
 _ALLOWED_TABLES = {
@@ -160,7 +170,6 @@ class SupabaseRestClient:
 
     def update(self, table: str, params: dict, payload: dict):
         return self._request("PATCH", table, params=params, payload=payload)
-
 
     def rpc(self, name: str, payload: dict):
         if name not in _ALLOWED_RPCS:

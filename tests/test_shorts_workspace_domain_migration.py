@@ -13,8 +13,12 @@ class ShortsWorkspaceDomainMigrationTests(unittest.TestCase):
 
     def test_shorts_domain_tables_are_workspace_scoped(self):
         for table in (
-            "youtube_connections", "shorts_channels", "shorts_jobs",
-            "shorts_job_events", "shorts_analytics_snapshots", "shorts_assets",
+            "youtube_connections",
+            "shorts_channels",
+            "shorts_jobs",
+            "shorts_job_events",
+            "shorts_analytics_snapshots",
+            "shorts_assets",
         ):
             self.assertIn(f"create table if not exists public.{table}", self.sql)
             self.assertIn(f"alter table public.{table} enable row level security", self.sql)
@@ -31,7 +35,10 @@ class ShortsWorkspaceDomainMigrationTests(unittest.TestCase):
         self.assertIn("create table if not exists private.youtube_oauth_states", self.sql)
         self.assertIn("alter table private.youtube_oauth_credentials enable row level security", self.sql)
         self.assertIn("alter table private.youtube_oauth_states enable row level security", self.sql)
-        self.assertIn("revoke all on table private.youtube_oauth_credentials, private.youtube_oauth_states from public, anon, authenticated", self.sql)
+        self.assertIn(
+            "revoke all on table private.youtube_oauth_credentials, private.youtube_oauth_states from public, anon, authenticated",
+            self.sql,
+        )
 
     def test_job_approval_is_owner_admin_only_and_private_by_default(self):
         self.assertIn("privacy_status text not null default 'private'", self.sql)
@@ -44,7 +51,9 @@ class ShortsWorkspaceDomainMigrationTests(unittest.TestCase):
 
     def test_client_grants_prevent_tenant_and_pipeline_control_field_reassignment(self):
         self.assertIn("grant update (display_name, persona, is_active, updated_at)", self.sql)
-        self.assertIn("grant update (topic, title, script, updated_at, approval_status, approved_by, approved_at)", self.sql)
+        self.assertIn(
+            "grant update (topic, title, script, updated_at, approval_status, approved_by, approved_at)", self.sql
+        )
         self.assertNotIn("grant update on public.shorts_jobs", self.sql)
         self.assertNotIn("grant insert, update, delete on public.shorts_jobs", self.sql)
 
@@ -60,7 +69,7 @@ class ShortsWorkspaceDomainMigrationTests(unittest.TestCase):
         for table, policy_name in tables.items():
             self.assertIn(f"alter table public.{table} enable row level security", self.sql)
             policy_start = self.sql.index(f"create policy {policy_name}")
-            policy = self.sql[policy_start:self.sql.index(";", policy_start)]
+            policy = self.sql[policy_start : self.sql.index(";", policy_start)]
             self.assertIn("for select to authenticated", policy)
             self.assertIn("private.has_workspace_role", policy)
             self.assertNotIn("to anon", policy)

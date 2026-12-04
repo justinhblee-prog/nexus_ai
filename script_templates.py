@@ -1,4 +1,5 @@
 """Validated Korean scripts and sentence segmentation for Shorts production."""
+
 import re
 
 
@@ -32,6 +33,7 @@ def fallback_script(channel_name, topic):
 def normalize_script_payload(data, channel_name, topic, strict=False):
     """Accept only bounded, typed, non-repetitive model output; otherwise fail safe."""
     fallback = fallback_script(channel_name, topic)
+
     def invalid(reason):
         if strict:
             raise ValueError("invalid_ollama_script: " + reason)
@@ -53,7 +55,9 @@ def normalize_script_payload(data, channel_name, topic, strict=False):
     if len(set(fingerprints)) != len(fingerprints) or any(not item for item in fingerprints):
         return invalid("sentences must be unique and nonempty")
     # Ensure the renderer can split every generated sentence consistently.
-    cleaned = [sentence if sentence.endswith((".", "!", "?", "。", "！", "？")) else sentence + "。" for sentence in cleaned]
+    cleaned = [
+        sentence if sentence.endswith((".", "!", "?", "。", "！", "？")) else sentence + "。" for sentence in cleaned
+    ]
     image_prompt = data.get("image_prompt", "")
     if not isinstance(image_prompt, str):
         image_prompt = ""

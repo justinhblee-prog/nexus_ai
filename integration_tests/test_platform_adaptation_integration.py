@@ -18,20 +18,55 @@ class PlatformAdaptationIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="nexus-platform-adaptation-") as folder:
             source = os.path.join(folder, "master.mp4")
             output = os.path.join(folder, "linkedin.mp4")
-            subprocess.run([
-                ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-                "-f", "lavfi", "-i", "testsrc=size=720x1280:rate=25",
-                "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=44100",
-                "-t", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-shortest", source,
-            ], check=True, capture_output=True, timeout=60)
+            subprocess.run(
+                [
+                    ffmpeg,
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc=size=720x1280:rate=25",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=frequency=880:sample_rate=44100",
+                    "-t",
+                    "1",
+                    "-c:v",
+                    "libx264",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-c:a",
+                    "aac",
+                    "-shortest",
+                    source,
+                ],
+                check=True,
+                capture_output=True,
+                timeout=60,
+            )
 
             result = render_platform_variant(source, output, "linkedin", timeout=120)
             qa = validate_platform_variant(output, "linkedin", validate_video)
             self.assertTrue(qa["ok"], qa["errors"])
-            probe = subprocess.run([
-                ffprobe, "-v", "error", "-show_streams", "-of", "json", output,
-            ], check=True, capture_output=True, text=True, timeout=30)
+            probe = subprocess.run(
+                [
+                    ffprobe,
+                    "-v",
+                    "error",
+                    "-show_streams",
+                    "-of",
+                    "json",
+                    output,
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
             streams = json.loads(probe.stdout)["streams"]
             video = next(stream for stream in streams if stream["codec_type"] == "video")
             audio = next(stream for stream in streams if stream["codec_type"] == "audio")

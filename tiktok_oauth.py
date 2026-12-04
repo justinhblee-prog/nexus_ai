@@ -1,4 +1,5 @@
 """Server-side TikTok Login Kit OAuth v2 adapter for NEXUS social accounts."""
+
 from __future__ import annotations
 
 import os
@@ -45,7 +46,12 @@ class TikTokOAuthConfig:
         parsed_app = urlparse(app_url)
         if parsed_app.path or parsed_app.query or parsed_app.fragment:
             raise TikTokOAuthError("NEXUS_HOSTED_APP_URL must be an origin without a path")
-        inbox_upload_enabled = values.get("NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        inbox_upload_enabled = values.get("NEXUS_TIKTOK_INBOX_UPLOAD_ENABLED", "false").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
         return cls(client_key, client_secret, redirect_uri, app_url, inbox_upload_enabled)
 
     def authorization_url(self, state: str) -> str:

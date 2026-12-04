@@ -16,7 +16,6 @@ class AccountDeletionComposeTests(unittest.TestCase):
         self.assertIn(expected, worker_service)
         self.assertIn("NEXUS_ACCOUNT_DELETION_ENABLED: ${NEXUS_ACCOUNT_DELETION_ENABLED:-false}", api_service)
 
-
     def test_all_runtime_services_receive_preferred_opaque_supabase_secret_key(self):
         source = COMPOSE.read_text(encoding="utf-8")
         for service in (
@@ -30,6 +29,7 @@ class AccountDeletionComposeTests(unittest.TestCase):
                 section = source.split(f"  {service}:", 1)[1].split("\n  hosted-", 1)[0]
                 self.assertIn("NEXUS_SUPABASE_SECRET_KEY: ${NEXUS_SUPABASE_SECRET_KEY:-}", section)
                 self.assertIn("NEXUS_SUPABASE_SERVICE_ROLE_KEY: ${NEXUS_SUPABASE_SERVICE_ROLE_KEY:-}", section)
+
 
 if __name__ == "__main__":
     unittest.main()

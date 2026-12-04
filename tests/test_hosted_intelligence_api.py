@@ -16,13 +16,16 @@ WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
 class HostedGlobalIntelligenceApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.env_patch = patch.dict(os.environ, {
-            "NEXUS_API_PASSWORD": "unit-test-password-12",
-            "NEXUS_SESSION_SECRET": "s" * 48,
-            "NEXUS_HOSTED_AUTH_ENABLED": "true",
-            "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
-            "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key",
-        })
+        cls.env_patch = patch.dict(
+            os.environ,
+            {
+                "NEXUS_API_PASSWORD": "unit-test-password-12",
+                "NEXUS_SESSION_SECRET": "s" * 48,
+                "NEXUS_HOSTED_AUTH_ENABLED": "true",
+                "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
+                "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key",
+            },
+        )
         cls.env_patch.start()
         cls.stubs = {
             "video_maker": types.ModuleType("video_maker"),
@@ -43,26 +46,42 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
 
     def request(self):
         path = f"/api/hosted/workspaces/{WORKSPACE_ID}/intelligence"
-        return Request({
-            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
-            "method": "GET", "scheme": "https", "path": path,
-            "raw_path": path.encode(), "query_string": b"", "headers": [],
-            "server": ("testserver", 443), "client": ("127.0.0.1", 12345),
-            "state": {
-                "hosted_user": {"user_id": USER_ID, "role": "authenticated"},
-                "hosted_access_token": "verified.user.jwt",
-            },
-        })
+        return Request(
+            {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "GET",
+                "scheme": "https",
+                "path": path,
+                "raw_path": path.encode(),
+                "query_string": b"",
+                "headers": [],
+                "server": ("testserver", 443),
+                "client": ("127.0.0.1", 12345),
+                "state": {
+                    "hosted_user": {"user_id": USER_ID, "role": "authenticated"},
+                    "hosted_access_token": "verified.user.jwt",
+                },
+            }
+        )
 
     def test_endpoint_requires_workspace_membership_and_returns_source_metrics(self):
         client = Mock()
         trend_data = {
-            "items": [{
-                "topic": "AI agents", "region": "KR", "matched_channel": "Technology",
-                "source_name": "Google News", "source_url": "https://example.test/story",
-                "source_score": 0, "source_score_label": "Google Trends index",
-                "source_rank": 2, "created_at": "2026-12-03T00:00:00Z",
-            }],
+            "items": [
+                {
+                    "topic": "AI agents",
+                    "region": "KR",
+                    "matched_channel": "Technology",
+                    "source_name": "Google News",
+                    "source_url": "https://example.test/story",
+                    "source_score": 0,
+                    "source_score_label": "Google Trends index",
+                    "source_rank": 2,
+                    "created_at": "2026-12-03T00:00:00Z",
+                }
+            ],
             "scan": {"status": "success", "item_count": 1},
             "fallback_scan": {"status": "partial", "successful_sources": 7, "failed_sources": 2},
             "fallback_scanned_regions": ["KR", "US"],
@@ -72,14 +91,12 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             "scope": "on_demand_public_feeds",
         }
         request = self.request()
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
-            self.api, "_require_workspace_member", return_value="editor"
-        ) as member_check, patch.object(
-            self.api, "hosted_workspace_trends", return_value=trend_data
-        ) as read_trends:
-            result = self.api.hosted_workspace_global_intelligence(
-                WORKSPACE_ID, request, limit=20
-            )
+        with (
+            patch.object(self.api, "_hosted_rest_client", return_value=client),
+            patch.object(self.api, "_require_workspace_member", return_value="editor") as member_check,
+            patch.object(self.api, "hosted_workspace_trends", return_value=trend_data) as read_trends,
+        ):
+            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, request, limit=20)
         member_check.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
         read_trends.assert_called_once_with(WORKSPACE_ID, request, period="daily")
         self.assertEqual(result["total"], 1)
@@ -122,19 +139,23 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
     def test_endpoint_does_not_use_scan_completion_as_missing_observation_time(self):
         client = Mock()
         trend_data = {
-            "items": [{
-                "topic": "Unstamped source row", "region": "KR",
-                "source_name": "Example feed", "created_at": None,
-            }],
+            "items": [
+                {
+                    "topic": "Unstamped source row",
+                    "region": "KR",
+                    "source_name": "Example feed",
+                    "created_at": None,
+                }
+            ],
             "scan": {"status": "success", "completed_at": "2026-12-03T10:00:00Z"},
             "scope": "shared_public_signals",
         }
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
-            self.api, "_require_workspace_member", return_value="editor"
-        ), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data):
-            result = self.api.hosted_workspace_global_intelligence(
-                WORKSPACE_ID, self.request(), limit=20
-            )
+        with (
+            patch.object(self.api, "_hosted_rest_client", return_value=client),
+            patch.object(self.api, "_require_workspace_member", return_value="editor"),
+            patch.object(self.api, "hosted_workspace_trends", return_value=trend_data),
+        ):
+            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, self.request(), limit=20)
         self.assertIsNone(result["as_of"])
         self.assertEqual(result["trends"][0]["observed_at"], "")
 
@@ -150,12 +171,12 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             "global_timeseries": [{"date": "2026-12-03", "observation_count": 2}],
             "scope": "shared_public_signals",
         }
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
-            self.api, "_require_workspace_member", return_value="editor"
-        ), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data):
-            result = self.api.hosted_workspace_global_intelligence(
-                WORKSPACE_ID, self.request(), limit=20, region="kr"
-            )
+        with (
+            patch.object(self.api, "_hosted_rest_client", return_value=client),
+            patch.object(self.api, "_require_workspace_member", return_value="editor"),
+            patch.object(self.api, "hosted_workspace_trends", return_value=trend_data),
+        ):
+            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, self.request(), limit=20, region="kr")
         self.assertEqual([item["topic"] for item in result["trends"]], ["KR topic"])
         self.assertEqual(result["selected_region"], "KR")
         self.assertEqual(result["country_coverage"], trend_data["country_coverage"])
@@ -165,13 +186,13 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
     def test_region_filter_rejects_unknown_market_after_workspace_authorization(self):
         client = Mock()
         request = self.request()
-        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
-            self.api, "_require_workspace_member", return_value="viewer"
-        ) as require_member, patch.object(self.api, "hosted_workspace_trends") as read_trends:
+        with (
+            patch.object(self.api, "_hosted_rest_client", return_value=client),
+            patch.object(self.api, "_require_workspace_member", return_value="viewer") as require_member,
+            patch.object(self.api, "hosted_workspace_trends") as read_trends,
+        ):
             with self.assertRaises(HTTPException) as raised:
-                self.api.hosted_workspace_global_intelligence(
-                    WORKSPACE_ID, request, region="ZZ"
-                )
+                self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, request, region="ZZ")
         self.assertEqual(raised.exception.status_code, 422)
         require_member.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
         read_trends.assert_not_called()
@@ -180,9 +201,7 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         for limit in (0, 501):
             with self.subTest(limit=limit), patch.object(self.api, "_hosted_rest_client") as make_client:
                 with self.assertRaises(HTTPException) as raised:
-                    self.api.hosted_workspace_global_intelligence(
-                        WORKSPACE_ID, self.request(), limit=limit
-                    )
+                    self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, self.request(), limit=limit)
             self.assertEqual(raised.exception.status_code, 422)
             make_client.assert_not_called()
 

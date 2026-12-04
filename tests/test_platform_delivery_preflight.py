@@ -1,7 +1,9 @@
 import unittest
 
 from platform_delivery_preflight import (
-    PLANS, build_delivery_preflight, evaluate_delivery_readiness,
+    PLANS,
+    build_delivery_preflight,
+    evaluate_delivery_readiness,
 )
 
 
@@ -9,14 +11,22 @@ class PlatformDeliveryPreflightTests(unittest.TestCase):
     def test_instagram_reels_plan_requires_public_https_media_url(self):
         with self.assertRaisesRegex(ValueError, "instagram_requires_public_https_video_url"):
             build_delivery_preflight(
-                "Instagram Reels", title="Title", caption="Caption",
-                media_path="output/reel.mp4", destination_id="ig-user",
-                api_version="v27.0", media_url="http://localhost/reel.mp4",
+                "Instagram Reels",
+                title="Title",
+                caption="Caption",
+                media_path="output/reel.mp4",
+                destination_id="ig-user",
+                api_version="v27.0",
+                media_url="http://localhost/reel.mp4",
             )
         plan = build_delivery_preflight(
-            "Instagram Reels", title="Title", caption="Caption",
-            media_path="output/reel.mp4", destination_id="ig-user",
-            api_version="v27.0", media_url="https://cdn.example/reel.mp4",
+            "Instagram Reels",
+            title="Title",
+            caption="Caption",
+            media_path="output/reel.mp4",
+            destination_id="ig-user",
+            api_version="v27.0",
+            media_url="https://cdn.example/reel.mp4",
             human_approved=True,
         )
         self.assertEqual(plan["stages"], PLANS["Instagram Reels"]["stages"])
@@ -36,15 +46,22 @@ class PlatformDeliveryPreflightTests(unittest.TestCase):
             with self.subTest(url=url):
                 with self.assertRaisesRegex(ValueError, "instagram_requires_public_https_video_url"):
                     build_delivery_preflight(
-                        "Instagram Reels", title="Title", caption="Caption",
-                        media_path="output/reel.mp4", destination_id="ig-user",
-                        api_version="v27.0", media_url=url,
+                        "Instagram Reels",
+                        title="Title",
+                        caption="Caption",
+                        media_path="output/reel.mp4",
+                        destination_id="ig-user",
+                        api_version="v27.0",
+                        media_url=url,
                     )
 
     def test_facebook_reels_plan_is_two_phase_and_non_executable(self):
         plan = build_delivery_preflight(
-            "Facebook Reels", title="Title", caption="Caption",
-            media_path="output/reel.mp4", destination_id="page-123",
+            "Facebook Reels",
+            title="Title",
+            caption="Caption",
+            media_path="output/reel.mp4",
+            destination_id="page-123",
             api_version="v27.0",
         )
         self.assertEqual(
@@ -57,13 +74,19 @@ class PlatformDeliveryPreflightTests(unittest.TestCase):
     def test_linkedin_requires_valid_author_urn_and_version(self):
         with self.assertRaisesRegex(ValueError, "linkedin_author_must_be_member_or_organization_urn"):
             build_delivery_preflight(
-                "LinkedIn", title="Title", caption="Caption",
-                media_path="output/reel.mp4", destination_id="my-company",
+                "LinkedIn",
+                title="Title",
+                caption="Caption",
+                media_path="output/reel.mp4",
+                destination_id="my-company",
                 api_version="202609",
             )
         plan = build_delivery_preflight(
-            "LinkedIn", title="Title", caption="Caption",
-            media_path="output/reel.mp4", destination_id="urn:li:organization:123",
+            "LinkedIn",
+            title="Title",
+            caption="Caption",
+            media_path="output/reel.mp4",
+            destination_id="urn:li:organization:123",
             api_version="202609",
         )
         self.assertEqual(plan["stages"][-1], "create_post")
@@ -79,9 +102,13 @@ class PlatformDeliveryPreflightTests(unittest.TestCase):
         for platform, destination, version, media_url in cases:
             with self.subTest(platform=platform):
                 plan = build_delivery_preflight(
-                    platform, title="Title", caption="Caption",
-                    media_path="output/reel.mp4", destination_id=destination,
-                    api_version=version, media_url=media_url,
+                    platform,
+                    title="Title",
+                    caption="Caption",
+                    media_path="output/reel.mp4",
+                    destination_id=destination,
+                    api_version=version,
+                    media_url=media_url,
                 )
                 self.assertFalse(plan["upload_authorized"])
                 self.assertFalse(plan["publish_authorized"])
@@ -89,9 +116,13 @@ class PlatformDeliveryPreflightTests(unittest.TestCase):
 
     def test_readiness_requires_all_permissions_destination_and_owner_evidence(self):
         plan = build_delivery_preflight(
-            "Instagram Reels", title="Title", caption="Caption",
-            media_path="output/reel.mp4", destination_id="ig-user",
-            api_version="v27.0", media_url="https://cdn.example/reel.mp4",
+            "Instagram Reels",
+            title="Title",
+            caption="Caption",
+            media_path="output/reel.mp4",
+            destination_id="ig-user",
+            api_version="v27.0",
+            media_url="https://cdn.example/reel.mp4",
         )
         result = evaluate_delivery_readiness(plan)
         self.assertFalse(result["readiness_checks_passed"])
@@ -105,8 +136,11 @@ class PlatformDeliveryPreflightTests(unittest.TestCase):
 
     def test_readiness_passes_only_when_all_evidence_is_present_but_never_authorizes(self):
         plan = build_delivery_preflight(
-            "LinkedIn", title="Title", caption="Caption",
-            media_path="output/reel.mp4", destination_id="urn:li:person:123",
+            "LinkedIn",
+            title="Title",
+            caption="Caption",
+            media_path="output/reel.mp4",
+            destination_id="urn:li:person:123",
             api_version="202609",
         )
         result = evaluate_delivery_readiness(
@@ -125,8 +159,11 @@ class PlatformDeliveryPreflightTests(unittest.TestCase):
 
     def test_readiness_rejects_malformed_permission_and_approval_evidence(self):
         plan = build_delivery_preflight(
-            "Facebook Reels", title="Title", caption="Caption",
-            media_path="output/reel.mp4", destination_id="page-123",
+            "Facebook Reels",
+            title="Title",
+            caption="Caption",
+            media_path="output/reel.mp4",
+            destination_id="page-123",
             api_version="v27.0",
         )
         with self.assertRaisesRegex(ValueError, "granted_permissions_must_be_nonempty_strings"):
@@ -137,13 +174,19 @@ class PlatformDeliveryPreflightTests(unittest.TestCase):
     def test_rejects_unknown_platform_and_missing_fields(self):
         with self.assertRaisesRegex(ValueError, "unsupported_delivery_platform"):
             build_delivery_preflight(
-                "Unknown", title="Title", caption="Caption",
-                media_path="x.mp4", destination_id="x",
+                "Unknown",
+                title="Title",
+                caption="Caption",
+                media_path="x.mp4",
+                destination_id="x",
             )
         with self.assertRaisesRegex(ValueError, "api_version_required"):
             build_delivery_preflight(
-                "Facebook Reels", title="Title", caption="Caption",
-                media_path="x.mp4", destination_id="page",
+                "Facebook Reels",
+                title="Title",
+                caption="Caption",
+                media_path="x.mp4",
+                destination_id="page",
             )
 
 

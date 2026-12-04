@@ -16,7 +16,7 @@ class AccountLifecycleApiContractTests(unittest.TestCase):
     def test_recent_password_reauthentication_uses_verified_amr_timestamp(self):
         self.assertIn("def has_recent_password_reauthentication(user", self.api)
         self.assertIn('entry.get("method") != "password"', self.api)
-        self.assertIn('current - max_age_seconds <= timestamp <= current + 30', self.api)
+        self.assertIn("current - max_age_seconds <= timestamp <= current + 30", self.api)
         self.assertIn("has_recent_password_reauthentication(user)", self.api)
 
     def test_workspace_transfer_endpoint_uses_verified_request_context(self):
@@ -63,9 +63,11 @@ class AccountLifecycleApiContractTests(unittest.TestCase):
         self.assertIn("The current owner role cannot be changed here", self.api)
 
     def test_tombstoned_account_can_retry_only_existing_request_without_rerunning_preflight(self):
-        self.assertIn('request.state.account_deletion_tombstoned = bool(', self.api)
+        self.assertIn("request.state.account_deletion_tombstoned = bool(", self.api)
         self.assertIn('if not (path == "/api/hosted/account/deletion/request" and request.method == "POST"):', self.api)
-        self.assertIn('return JSONResponse(status_code=401, content={"detail": "This account is no longer active"})', self.api)
+        self.assertIn(
+            'return JSONResponse(status_code=401, content={"detail": "This account is no longer active"})', self.api
+        )
         self.assertIn('if getattr(request.state, "account_deletion_tombstoned", False):', self.api)
         self.assertIn("queued = admin.get_account_deletion_request(user_id)", self.api)
         self.assertIn('raise SupabaseAdminError("Existing tombstone has no verifiable deletion request")', self.api)
@@ -75,7 +77,7 @@ class AccountLifecycleApiContractTests(unittest.TestCase):
         self.assertIn("admin.mark_account_deletion_sessions_revoked(user_id)", self.api)
 
     def test_youtube_disconnect_persists_revocation_checkpoint_before_provider_call(self):
-        start = self.api.index('def hosted_youtube_disconnect(')
+        start = self.api.index("def hosted_youtube_disconnect(")
         end = self.api.index('@app.get("/api/hosted/jobs/{job_id}/preview")', start)
         route = self.api[start:end]
         self.assertIn("admin.get_youtube_disconnect_state(connection_key)", route)
@@ -89,8 +91,11 @@ class AccountLifecycleApiContractTests(unittest.TestCase):
 
     def test_rpc_client_is_allowlisted_and_uses_user_token(self):
         self.assertIn('"review_hosted_shorts_job"', self.rest)
-        self.assertIn('_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings", "load_hosted_studio_project", "save_hosted_studio_project"}', self.rest)
-        self.assertIn('if name not in _ALLOWED_RPCS:', self.rest)
+        self.assertIn(
+            '_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings", "load_hosted_studio_project", "save_hosted_studio_project"}',
+            self.rest,
+        )
+        self.assertIn("if name not in _ALLOWED_RPCS:", self.rest)
         self.assertIn('"Authorization": f"Bearer {self.access_token}"', self.rest)
         self.assertNotIn("NEXUS_SUPABASE_SERVICE_ROLE_KEY", self.rest)
 

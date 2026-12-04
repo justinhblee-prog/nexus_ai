@@ -97,17 +97,16 @@ def _stage_local_files(root: Path, staging: Path) -> list[dict[str, Any]]:
                 before_copy = source.stat()
                 shutil.copy2(source, target)
                 after_copy = source.stat()
-                if (
-                    before_copy.st_size != after_copy.st_size
-                    or before_copy.st_mtime_ns != after_copy.st_mtime_ns
-                ):
+                if before_copy.st_size != after_copy.st_size or before_copy.st_mtime_ns != after_copy.st_mtime_ns:
                     target.unlink(missing_ok=True)
                     raise BackupError(f"Source file changed during backup; retry after it is idle: {relative}")
-            copied.append({
-                "path": relative,
-                "size": target.stat().st_size,
-                "sha256": _sha256_file(target),
-            })
+            copied.append(
+                {
+                    "path": relative,
+                    "size": target.stat().st_size,
+                    "sha256": _sha256_file(target),
+                }
+            )
     if not copied:
         raise BackupError("No local NEXUS data found in data/, output/, export/, or tokens/")
     return copied
@@ -118,9 +117,11 @@ def _write_zip(staging: Path, manifest: dict[str, Any], zip_path: Path) -> None:
         for entry in manifest["files"]:
             path = staging.joinpath(*PurePosixPath(entry["path"]).parts)
             suffix = path.suffix.lower()
-            compression = zipfile.ZIP_STORED if suffix in {
-                ".mp4", ".mp3", ".png", ".jpg", ".jpeg", ".webp", ".wav"
-            } else zipfile.ZIP_DEFLATED
+            compression = (
+                zipfile.ZIP_STORED
+                if suffix in {".mp4", ".mp3", ".png", ".jpg", ".jpeg", ".webp", ".wav"}
+                else zipfile.ZIP_DEFLATED
+            )
             archive.write(path, arcname=entry["path"], compress_type=compression)
         archive.writestr(
             MANIFEST_NAME,
@@ -163,9 +164,7 @@ def _encrypt_file(source: Path, destination: Path, password: str) -> None:
                 0o600,
             )
         except FileExistsError as exc:
-            raise BackupError(
-                "Backup destination appeared during creation; refusing to overwrite it"
-            ) from exc
+            raise BackupError("Backup destination appeared during creation; refusing to overwrite it") from exc
         try:
             with os.fdopen(descriptor, "wb") as output_stream, temporary.open("rb") as input_stream:
                 shutil.copyfileobj(input_stream, output_stream, length=CHUNK_BYTES)
@@ -187,14 +186,14 @@ def _decrypt_file(source: Path, destination: Path, password: str) -> None:
         raise BackupError("Backup file is truncated or has an invalid header")
     with source.open("rb") as input_stream:
         header = input_stream.read(HEADER_BYTES)
-        if len(header) != HEADER_BYTES or header[:len(MAGIC)] != MAGIC:
+        if len(header) != HEADER_BYTES or header[: len(MAGIC)] != MAGIC:
             raise BackupError("Backup file format is not recognized")
         offset = len(MAGIC)
-        salt = header[offset:offset + SALT_BYTES]
+        salt = header[offset : offset + SALT_BYTES]
         offset += SALT_BYTES
-        nonce = header[offset:offset + NONCE_BYTES]
+        nonce = header[offset : offset + NONCE_BYTES]
         offset += NONCE_BYTES
-        iterations = struct.unpack(">I", header[offset:offset + 4])[0]
+        iterations = struct.unpack(">I", header[offset : offset + 4])[0]
         key = _derive_key(password, salt, iterations)
         input_stream.seek(-TAG_BYTES, os.SEEK_END)
         tag = input_stream.read(TAG_BYTES)
@@ -430,8 +429,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "backup":
             password = _prompt_new_password()
             output = args.output or (
-                args.root / "backups" /
-                f"nexus-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.nxb"
+                args.root / "backups" / f"nexus-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.nxb"
             )
             result = create_backup(args.root, output, password)
             print(json.dumps(result, ensure_ascii=False, indent=2))

@@ -3,6 +3,7 @@
 This module deliberately does not depend on a timeline UI package. Third-party
 editors must translate their gestures into these normalized documents/commands.
 """
+
 from __future__ import annotations
 
 from copy import deepcopy
@@ -139,7 +140,11 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                 raise ProjectValidationError("clip_exceeds_project_duration")
 
     variants = document.get("language_variants", ["ko"])
-    if not isinstance(variants, list) or any(not isinstance(item, str) or item not in SUPPORTED_LANGUAGES for item in variants) or len(set(variants)) != len(variants):
+    if (
+        not isinstance(variants, list)
+        or any(not isinstance(item, str) or item not in SUPPORTED_LANGUAGES for item in variants)
+        or len(set(variants)) != len(variants)
+    ):
         raise ProjectValidationError("unsupported_project_language_variant")
     render_language = document.get("render_language")
     if render_language is not None and render_language not in SUPPORTED_LANGUAGES:
@@ -147,9 +152,7 @@ def validate_project_document(document: Any) -> dict[str, Any]:
 
     normalized = deepcopy(document)
     normalized["revision"] = revision
-    normalized["profile"] = {
-        "width": width, "height": height, "fps_num": fps_num, "fps_den": fps_den
-    }
+    normalized["profile"] = {"width": width, "height": height, "fps_num": fps_num, "fps_den": fps_den}
     return normalized
 
 

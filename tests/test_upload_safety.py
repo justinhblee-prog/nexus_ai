@@ -21,8 +21,9 @@ class UploadSafetyTests(unittest.TestCase):
         )
 
     def test_rejects_missing_video_id_and_invalid_payload(self):
-        self.assertEqual(classify_upload_response({"status": {"privacyStatus": "private"}}),
-                         ("missing_video_id", None, None))
+        self.assertEqual(
+            classify_upload_response({"status": {"privacyStatus": "private"}}), ("missing_video_id", None, None)
+        )
         self.assertEqual(classify_upload_response(None), ("invalid_response", None, None))
 
 

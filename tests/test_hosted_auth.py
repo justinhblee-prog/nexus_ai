@@ -33,9 +33,11 @@ class HostedAuthConfigTests(unittest.TestCase):
             public_auth_config({**ENV, "NEXUS_SUPABASE_URL": "http://example.test"})
         with self.assertRaises(HostedAuthConfigurationError):
             public_auth_config({**ENV, "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_secret_do_not_expose"})
-        legacy_service_role = "header." + base64.urlsafe_b64encode(
-            json.dumps({"role": "service_role"}).encode()
-        ).decode().rstrip("=") + ".signature"
+        legacy_service_role = (
+            "header."
+            + base64.urlsafe_b64encode(json.dumps({"role": "service_role"}).encode()).decode().rstrip("=")
+            + ".signature"
+        )
         with self.assertRaises(HostedAuthConfigurationError):
             public_auth_config({**ENV, "NEXUS_SUPABASE_PUBLISHABLE_KEY": legacy_service_role})
 
@@ -59,9 +61,13 @@ class HostedAuthTokenTests(unittest.TestCase):
     def test_verified_identity_is_normalized_and_minimized(self):
         user_id = "11111111-1111-4111-8111-111111111111"
         claims = {
-            "sub": user_id, "email": "member@example.test", "role": "authenticated",
-            "iss": "https://example-project.supabase.co/auth/v1", "aud": "authenticated",
-            "exp": 2_000_000_000, "iat": 1_900_000_000,
+            "sub": user_id,
+            "email": "member@example.test",
+            "role": "authenticated",
+            "iss": "https://example-project.supabase.co/auth/v1",
+            "aud": "authenticated",
+            "exp": 2_000_000_000,
+            "iat": 1_900_000_000,
             "user_metadata": {"is_admin": True},
         }
         result, jwt_module = self._verify(claims)
@@ -75,16 +81,22 @@ class HostedAuthTokenTests(unittest.TestCase):
     def test_verified_amr_timestamp_is_returned_for_recent_password_reauthentication(self):
         user_id = "11111111-1111-4111-8111-111111111111"
         claims = {
-            "sub": user_id, "email": "member@example.test", "role": "authenticated",
-            "iss": "https://example-project.supabase.co/auth/v1", "aud": "authenticated",
-            "exp": 2_000_000_000, "iat": 1_900_000_000, "amr": [{"method": "password", "timestamp": 1_999_999_900}],
+            "sub": user_id,
+            "email": "member@example.test",
+            "role": "authenticated",
+            "iss": "https://example-project.supabase.co/auth/v1",
+            "aud": "authenticated",
+            "exp": 2_000_000_000,
+            "iat": 1_900_000_000,
+            "amr": [{"method": "password", "timestamp": 1_999_999_900}],
         }
         result, _ = self._verify(claims)
         self.assertEqual(result["amr"], [{"method": "password", "timestamp": 1_999_999_900}])
 
     def test_invalid_subject_or_role_is_rejected(self):
         base = {
-            "sub": "not-a-uuid", "role": "authenticated",
+            "sub": "not-a-uuid",
+            "role": "authenticated",
             "iss": "https://example-project.supabase.co/auth/v1",
         }
         jwt_module = Mock()
@@ -100,12 +112,14 @@ class HostedAuthTokenTests(unittest.TestCase):
         with self.assertRaises(HostedAuthError):
             verify_access_token("token", ENV, jwt_module=jwt_module)
 
-
     def test_legacy_hs256_token_is_verified_by_supabase_auth_user_endpoint(self):
         user_id = "11111111-1111-4111-8111-111111111111"
         claims = {
-            "sub": user_id, "email": "member@example.test", "role": "authenticated",
-            "iss": "https://example-project.supabase.co/auth/v1", "aud": "authenticated",
+            "sub": user_id,
+            "email": "member@example.test",
+            "role": "authenticated",
+            "iss": "https://example-project.supabase.co/auth/v1",
+            "aud": "authenticated",
         }
         jwt_module = Mock()
         jwt_module.get_unverified_header.return_value = {"alg": "HS256"}

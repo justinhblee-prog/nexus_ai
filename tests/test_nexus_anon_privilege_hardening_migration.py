@@ -39,7 +39,11 @@ class NexusAnonPrivilegeHardeningMigrationTests(unittest.TestCase):
 
     def test_supabase_admin_and_storage_owner_acl_followup_is_documented_separately(self):
         admin_doc = (ROOT / "docs" / "SUPABASE_ADMIN_DEFAULT_PRIVILEGES.md").read_text(encoding="utf-8").lower()
-        admin_sql = (ROOT / "supabase" / "operations" / "nexus_admin_anon_acl_hardening.sql").read_text(encoding="utf-8").lower()
+        admin_sql = (
+            (ROOT / "supabase" / "operations" / "nexus_admin_anon_acl_hardening.sql")
+            .read_text(encoding="utf-8")
+            .lower()
+        )
         self.assertIn("alter default privileges for role supabase_admin in schema public", admin_sql)
         self.assertIn("alter default privileges for role supabase_admin in schema public", admin_sql)
         self.assertEqual(admin_sql.count("revoke all on sequences from anon"), 2)

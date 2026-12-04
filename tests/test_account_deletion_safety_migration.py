@@ -17,13 +17,17 @@ class AccountDeletionSafetyMigrationTests(unittest.TestCase):
         self.assertIn("p_offset integer default 0", self.sql)
         self.assertIn("p_workspace_ids text[] default array[]::text[]", self.sql)
         self.assertIn("limit p_limit offset p_offset", self.sql)
-        self.assertIn("where item.workspace_id !~ '^wsp_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'", self.sql)
+        self.assertIn(
+            "where item.workspace_id !~ '^wsp_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'", self.sql
+        )
         self.assertIn("where o.owner = p_user_id", self.sql)
         self.assertIn("or o.owner_id = p_user_id::text", self.sql)
         self.assertIn("split_part(o.name, '/', 1) = any(p_workspace_ids)", self.sql)
         self.assertIn("from public.gallery_images as gi", self.sql)
         self.assertIn("o.name in (gi.storage_key, gi.thumbnail_key)", self.sql)
-        self.assertIn("revoke all on function public.list_account_deletion_storage_objects(uuid,integer,integer,text[])", self.sql)
+        self.assertIn(
+            "revoke all on function public.list_account_deletion_storage_objects(uuid,integer,integer,text[])", self.sql
+        )
         self.assertIn("to service_role", self.sql)
 
     def test_active_worker_lease_inventory_is_service_role_only(self):
@@ -31,7 +35,9 @@ class AccountDeletionSafetyMigrationTests(unittest.TestCase):
         self.assertIn("from private.shorts_worker_leases", self.sql)
         self.assertIn("from private.shorts_upload_leases", self.sql)
         self.assertIn("revoke all on function public.list_account_deletion_active_leases(text[])", self.sql)
-        self.assertIn("grant execute on function public.list_account_deletion_active_leases(text[]) to service_role", self.sql)
+        self.assertIn(
+            "grant execute on function public.list_account_deletion_active_leases(text[]) to service_role", self.sql
+        )
 
     def test_tombstone_survives_auth_user_deletion_and_is_self_scoped(self):
         self.assertIn("create table if not exists private.account_deletion_tombstones", self.sql)
@@ -75,10 +81,21 @@ class AccountDeletionSafetyMigrationTests(unittest.TestCase):
         self.assertIn("create or replace function public.delete_account_deletion_private_user_rows", self.sql)
         self.assertIn("create or replace function public.count_account_deletion_private_user_rows", self.sql)
         self.assertIn("grant execute on function public.enqueue_account_deletion(uuid,jsonb) to service_role", self.sql)
-        self.assertIn("grant execute on function public.claim_next_account_deletion_request(text,integer) to service_role", self.sql)
-        self.assertIn("grant execute on function public.mark_account_deletion_sessions_revoked(uuid) to service_role", self.sql)
-        self.assertIn("grant execute on function public.heartbeat_account_deletion_request(uuid,text,integer) to service_role", self.sql)
-        self.assertIn("grant execute on function public.update_account_deletion_request(uuid,text,text,text,text,integer) to service_role", self.sql)
+        self.assertIn(
+            "grant execute on function public.claim_next_account_deletion_request(text,integer) to service_role",
+            self.sql,
+        )
+        self.assertIn(
+            "grant execute on function public.mark_account_deletion_sessions_revoked(uuid) to service_role", self.sql
+        )
+        self.assertIn(
+            "grant execute on function public.heartbeat_account_deletion_request(uuid,text,integer) to service_role",
+            self.sql,
+        )
+        self.assertIn(
+            "grant execute on function public.update_account_deletion_request(uuid,text,text,text,text,integer) to service_role",
+            self.sql,
+        )
 
     def test_worker_claim_redefinition_uses_unambiguous_conflict_constraint(self):
         render_start = self.sql.index("create or replace function public.claim_next_shorts_job")
@@ -120,8 +137,12 @@ class AccountDeletionSafetyMigrationTests(unittest.TestCase):
         self.assertIn("current workspace owner membership is inconsistent", self.sql)
         self.assertIn("get diagnostics v_updated_members = row_count", self.sql)
         self.assertIn("if v_updated_members <> 2 then", self.sql)
-        self.assertIn("revoke all on function public.transfer_workspace_ownership(text, uuid) from public, anon", self.sql)
-        self.assertIn("grant execute on function public.transfer_workspace_ownership(text, uuid) to authenticated", self.sql)
+        self.assertIn(
+            "revoke all on function public.transfer_workspace_ownership(text, uuid) from public, anon", self.sql
+        )
+        self.assertIn(
+            "grant execute on function public.transfer_workspace_ownership(text, uuid) to authenticated", self.sql
+        )
 
 
 if __name__ == "__main__":

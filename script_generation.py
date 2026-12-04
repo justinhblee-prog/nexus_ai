@@ -1,4 +1,5 @@
 """Local Ollama-first script generation for NEXUS Shorts (no API key required)."""
+
 import json
 import os
 from urllib.request import Request, urlopen

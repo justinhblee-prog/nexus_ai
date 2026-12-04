@@ -63,10 +63,12 @@ class DurableTopicQueueTests(unittest.TestCase):
 
     def test_startup_starts_one_legacy_bridge_and_configured_render_workers(self):
         radar_db = types.SimpleNamespace(close=lambda: None)
-        with patch.dict(os.environ, {"NEXUS_QUEUE_WORKERS": "2"}, clear=True), \
-             patch.object(self.api, "init_app_db"), \
-             patch.object(self.api.trend_radar, "init_radar_db", return_value=radar_db, create=True), \
-             patch.object(self.api.threading, "Thread") as thread_factory:
+        with (
+            patch.dict(os.environ, {"NEXUS_QUEUE_WORKERS": "2"}, clear=True),
+            patch.object(self.api, "init_app_db"),
+            patch.object(self.api.trend_radar, "init_radar_db", return_value=radar_db, create=True),
+            patch.object(self.api.threading, "Thread") as thread_factory,
+        ):
             self.api.startup_event()
         names = [call.kwargs.get("name") for call in thread_factory.call_args_list]
         self.assertEqual(names.count("nexus-legacy-topics-bridge"), 1)
@@ -121,24 +123,30 @@ class DurableTopicQueueTests(unittest.TestCase):
         self.assertEqual(row["status"], "failed")
         self.assertEqual(row["attempts"], 3)
 
-
     def test_render_job_and_queue_completion_commit_atomically(self):
         self.api.enqueue_topic("Future Leak | atomic render", source="daily_radar")
         item = self.api.claim_next_topic(lease_seconds=60)
-        with patch.object(self.api.video_maker, "render_pro_short",
-                          return_value=("output/atomic.mp4", "Atomic title", "Atomic script"), create=True), \
-             patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}):
+        with (
+            patch.object(
+                self.api.video_maker,
+                "render_pro_short",
+                return_value=("output/atomic.mp4", "Atomic title", "Atomic script"),
+                create=True,
+            ),
+            patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}),
+        ):
             job_id = self.api.run_make_video(
-                "Future Leak", "persona", "atomic render",
-                queue_id=item["id"], lease_token=item["lease_token"],
+                "Future Leak",
+                "persona",
+                "atomic render",
+                queue_id=item["id"],
+                lease_token=item["lease_token"],
             )
         db = self.api.get_db()
         try:
             job = db.execute("SELECT id, stage FROM pipeline_jobs WHERE id=?", (job_id,)).fetchone()
             queue = db.execute("SELECT status, lease_token FROM topic_queue WHERE id=?", (item["id"],)).fetchone()
-            produced = db.execute(
-                "SELECT topic FROM auto_produced_topics WHERE topic='atomic render'"
-            ).fetchone()
+            produced = db.execute("SELECT topic FROM auto_produced_topics WHERE topic='atomic render'").fetchone()
         finally:
             db.close()
         self.assertEqual(job["stage"], "최종컨펌 대기")
@@ -162,13 +170,23 @@ class DurableTopicQueueTests(unittest.TestCase):
         self.assertEqual(self._stage_for_test(1), "재제작 대기")
         item = self.api.claim_next_topic(lease_seconds=60)
         self.assertEqual(item["id"], queue_id)
-        with patch.object(self.api.video_maker, "render_pro_short",
-                          return_value=("output/revised.mp4", revised_title, revised_script), create=True) as render, \
-             patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}):
+        with (
+            patch.object(
+                self.api.video_maker,
+                "render_pro_short",
+                return_value=("output/revised.mp4", revised_title, revised_script),
+                create=True,
+            ) as render,
+            patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}),
+        ):
             job_id = self.api.run_make_video(
-                "Future Leak", "persona", item["topic"],
-                queue_id=item["id"], lease_token=item["lease_token"],
-                script_override=item["script_override"], title_override=item["title_override"],
+                "Future Leak",
+                "persona",
+                item["topic"],
+                queue_id=item["id"],
+                lease_token=item["lease_token"],
+                script_override=item["script_override"],
+                title_override=item["title_override"],
                 target_job_id=item["target_job_id"],
             )
         self.assertEqual(job_id, 1)
@@ -201,7 +219,8 @@ class DurableTopicQueueTests(unittest.TestCase):
         finally:
             db.close()
         queue_id = self.api.enqueue_job_regeneration(
-            1, "Revised title",
+            1,
+            "Revised title",
             "첫째 문장입니다. 둘째 문장입니다. 셋째 문장입니다. 넷째 문장입니다.",
         )
         item = self.api.claim_next_topic(lease_seconds=60)
@@ -225,7 +244,8 @@ class DurableTopicQueueTests(unittest.TestCase):
         finally:
             db.close()
         queue_id = self.api.enqueue_job_regeneration(
-            1, "Revised title",
+            1,
+            "Revised title",
             "첫째 문장입니다. 둘째 문장입니다. 셋째 문장입니다. 넷째 문장입니다.",
         )
         item = self.api.claim_next_topic(lease_seconds=60)
@@ -241,13 +261,22 @@ class DurableTopicQueueTests(unittest.TestCase):
     def test_stale_render_cannot_commit_pipeline_job(self):
         self.api.enqueue_topic("Future Leak | stale render", source="test")
         item = self.api.claim_next_topic(lease_seconds=60)
-        with patch.object(self.api.video_maker, "render_pro_short",
-                          return_value=("output/stale.mp4", "Stale title", "Stale script"), create=True), \
-             patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}):
+        with (
+            patch.object(
+                self.api.video_maker,
+                "render_pro_short",
+                return_value=("output/stale.mp4", "Stale title", "Stale script"),
+                create=True,
+            ),
+            patch.object(self.api, "validate_video", return_value={"ok": True, "checks": {}, "errors": []}),
+        ):
             with self.assertRaisesRegex(RuntimeError, "lease was lost"):
                 self.api.run_make_video(
-                    "Future Leak", "persona", "stale render",
-                    queue_id=item["id"], lease_token="not-the-current-token",
+                    "Future Leak",
+                    "persona",
+                    "stale render",
+                    queue_id=item["id"],
+                    lease_token="not-the-current-token",
                 )
         db = self.api.get_db()
         try:
@@ -398,12 +427,19 @@ class DurableTopicQueueTests(unittest.TestCase):
         finally:
             db.close()
 
-        with patch.object(self.api.trend_radar, "init_radar_db", self.api.get_db, create=True), \
-             patch.object(self.api.trend_radar, "get_scan_status", return_value={
-                 "status": "partial",
-                 "source_summary": {"Google News KR": {"status": "success"}},
-             }, create=True), \
-             patch.object(self.api, "run_make_video", side_effect=AssertionError("must use durable queue")):
+        with (
+            patch.object(self.api.trend_radar, "init_radar_db", self.api.get_db, create=True),
+            patch.object(
+                self.api.trend_radar,
+                "get_scan_status",
+                return_value={
+                    "status": "partial",
+                    "source_summary": {"Google News KR": {"status": "success"}},
+                },
+                create=True,
+            ),
+            patch.object(self.api, "run_make_video", side_effect=AssertionError("must use durable queue")),
+        ):
             self.assertEqual(self.api.auto_produce_top_trends(count=3), 1)
             self.assertEqual(self.api.auto_produce_top_trends(count=3), 0)
 
@@ -415,9 +451,7 @@ class DurableTopicQueueTests(unittest.TestCase):
         self.assertTrue(self.api.finish_topic(claimed["id"], claimed["lease_token"]))
         db = self.api.get_db()
         try:
-            produced = db.execute(
-                "SELECT topic FROM auto_produced_topics WHERE topic='durable radar topic'"
-            ).fetchone()
+            produced = db.execute("SELECT topic FROM auto_produced_topics WHERE topic='durable radar topic'").fetchone()
         finally:
             db.close()
         self.assertIsNotNone(produced)
@@ -436,10 +470,18 @@ class DurableTopicQueueTests(unittest.TestCase):
             db.commit()
         finally:
             db.close()
-        with patch.object(self.api.trend_radar, "get_scan_status", return_value={
-            "status": "partial",
-            "source_summary": {"Hacker News": {"status": "failed"}},
-        }, create=True), patch.object(self.api.trend_radar, "init_radar_db", self.api.get_db, create=True):
+        with (
+            patch.object(
+                self.api.trend_radar,
+                "get_scan_status",
+                return_value={
+                    "status": "partial",
+                    "source_summary": {"Hacker News": {"status": "failed"}},
+                },
+                create=True,
+            ),
+            patch.object(self.api.trend_radar, "init_radar_db", self.api.get_db, create=True),
+        ):
             self.assertEqual(self.api.auto_produce_top_trends(count=3), 0)
         self.assertEqual(self._rows(), [])
 
@@ -454,10 +496,12 @@ class DurableTopicQueueTests(unittest.TestCase):
 
     def test_concurrent_duplicate_enqueue_has_single_winner(self):
         with ThreadPoolExecutor(max_workers=8) as pool:
-            results = list(pool.map(
-                lambda _: self.api.enqueue_topic("Future Leak | concurrent topic", source="manual"),
-                range(8),
-            ))
+            results = list(
+                pool.map(
+                    lambda _: self.api.enqueue_topic("Future Leak | concurrent topic", source="manual"),
+                    range(8),
+                )
+            )
         self.assertEqual(sum(results), 1)
         self.assertEqual(len(self._rows()), 1)
 
@@ -481,10 +525,12 @@ class DurableTopicQueueTests(unittest.TestCase):
 
     def test_radar_scan_endpoint_reports_actual_partial_results(self):
         scan_meta = {"status": "partial", "successful_sources": 4, "failed_sources": 2}
-        with patch.object(self.api.trend_radar, "scan_global_trends",
-                          return_value=[{"topic": "source item"}], create=True), \
-             patch.object(self.api.trend_radar, "get_scan_status",
-                          return_value=scan_meta, create=True):
+        with (
+            patch.object(
+                self.api.trend_radar, "scan_global_trends", return_value=[{"topic": "source item"}], create=True
+            ),
+            patch.object(self.api.trend_radar, "get_scan_status", return_value=scan_meta, create=True),
+        ):
             result = self.api.run_radar_scan("daily")
         self.assertTrue(result["ok"])
         self.assertEqual(result["fetched_count"], 1)
@@ -504,8 +550,10 @@ class DurableTopicQueueTests(unittest.TestCase):
             db.commit()
         finally:
             db.close()
-        with patch.object(self.api.trend_radar, "get_scan_status", return_value=None, create=True), \
-             patch.object(self.api.trend_radar, "get_source_health", return_value=[], create=True):
+        with (
+            patch.object(self.api.trend_radar, "get_scan_status", return_value=None, create=True),
+            patch.object(self.api.trend_radar, "get_source_health", return_value=[], create=True),
+        ):
             summary = self.api.analytics_summary()
         self.assertEqual(summary["production"]["jobs_total"], 2)
         self.assertEqual(summary["production"]["by_stage"]["업로드 완료(비공개)"], 1)
@@ -530,14 +578,21 @@ class DurableTopicQueueTests(unittest.TestCase):
         finally:
             db.close()
         scan_meta = {
-            "status": "failed", "item_count": 0,
+            "status": "failed",
+            "item_count": 0,
             "source_summary": {"Google News KR": {"status": "failed", "error": "timeout"}},
         }
-        with patch.object(self.api.trend_radar, "init_radar_db", self.api.get_db, create=True), \
-             patch.object(self.api.trend_radar, "get_scan_status", return_value=scan_meta, create=True), \
-             patch.object(self.api.trend_radar, "get_source_health", return_value=[], create=True), \
-             patch.object(self.api.trend_radar, "scan_global_trends",
-                          side_effect=AssertionError("GET must not scan feeds"), create=True):
+        with (
+            patch.object(self.api.trend_radar, "init_radar_db", self.api.get_db, create=True),
+            patch.object(self.api.trend_radar, "get_scan_status", return_value=scan_meta, create=True),
+            patch.object(self.api.trend_radar, "get_source_health", return_value=[], create=True),
+            patch.object(
+                self.api.trend_radar,
+                "scan_global_trends",
+                side_effect=AssertionError("GET must not scan feeds"),
+                create=True,
+            ),
+        ):
             result = self.api.get_radar("daily")
         self.assertEqual(result["data_status"], "stale")
         self.assertFalse(result["global_ranking_available"])

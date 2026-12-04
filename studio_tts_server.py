@@ -1,4 +1,5 @@
 """Loopback-only optional Qwen3-TTS HTTP bridge for the NEXUS Studio browser UI."""
+
 from __future__ import annotations
 
 import os
@@ -90,4 +91,5 @@ def synthesize(req: SynthesizeRequest):
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="127.0.0.1", port=int(os.getenv("NEXUS_TTS_PORT", "8766")))

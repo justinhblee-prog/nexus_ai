@@ -1,4 +1,5 @@
 """End-to-end local renderer smoke test; external AI and TTS providers are stubbed."""
+
 import os
 import subprocess
 import tempfile
@@ -16,13 +17,27 @@ class VideoRenderIntegrationTests(unittest.TestCase):
         script = "첫 번째 핵심 사실을 확인합니다. 두 번째 배경을 살펴봅니다. 세 번째 근거를 비교합니다. 마지막으로 확인된 결론을 정리합니다."
 
         audio_settings = []
+
         def offline_audio(_text, _channel, output_path, voice_settings=None):
             audio_settings.append(voice_settings)
             subprocess.run(
                 [
-                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                    "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
-                    "-t", "1.2", "-codec:a", "libmp3lame", "-q:a", "9", output_path,
+                    "ffmpeg",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "anullsrc=channel_layout=stereo:sample_rate=44100",
+                    "-t",
+                    "1.2",
+                    "-codec:a",
+                    "libmp3lame",
+                    "-q:a",
+                    "9",
+                    output_path,
                 ],
                 check=True,
                 capture_output=True,
@@ -32,11 +47,18 @@ class VideoRenderIntegrationTests(unittest.TestCase):
             previous = os.getcwd()
             os.chdir(workspace)
             try:
-                with patch.object(video_maker, "create_cinematic_bg", return_value=Image.new("RGB", (1200, 2133), (12, 24, 42))), \
-                     patch.object(video_maker, "generate_announcer_audio", side_effect=offline_audio), \
-                     patch.object(video_maker, "get_korean_font", return_value=ImageFont.load_default()):
+                with (
+                    patch.object(
+                        video_maker, "create_cinematic_bg", return_value=Image.new("RGB", (1200, 2133), (12, 24, 42))
+                    ),
+                    patch.object(video_maker, "generate_announcer_audio", side_effect=offline_audio),
+                    patch.object(video_maker, "get_korean_font", return_value=ImageFont.load_default()),
+                ):
                     video_path, title, rendered_script = video_maker.render_pro_short(
-                        "NEXUS Test", "테스트", "통합 렌더 테스트", script_override=script,
+                        "NEXUS Test",
+                        "테스트",
+                        "통합 렌더 테스트",
+                        script_override=script,
                         title_override="NEXUS 렌더 검증",
                         voice_settings={"voice_profile": "ko-KR-InJoonNeural", "voice_rate": 8, "voice_pitch": -2},
                         scene_plan=["도시 야경 오프닝", "핵심 사실 화면", "자료 비교 화면", "결론 장면"],

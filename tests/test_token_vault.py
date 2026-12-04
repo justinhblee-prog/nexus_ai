@@ -64,18 +64,25 @@ class TokenVaultTests(unittest.TestCase):
         with self.assertRaises(TokenVaultError):
             encrypt_refresh_token("secret", {"NEXUS_TOKEN_ENCRYPTION_KEY": "too-short"})
         with self.assertRaises(TokenVaultError):
-            encrypt_refresh_token("secret", {
-                "NEXUS_TOKEN_ENCRYPTION_KEYS_JSON": "[]",
-                "NEXUS_TOKEN_ENCRYPTION_KEY_VERSION": "v1",
-            })
-
+            encrypt_refresh_token(
+                "secret",
+                {
+                    "NEXUS_TOKEN_ENCRYPTION_KEYS_JSON": "[]",
+                    "NEXUS_TOKEN_ENCRYPTION_KEY_VERSION": "v1",
+                },
+            )
 
     def test_token_vault_configuration_preflight_validates_keyring(self):
         key = base64.urlsafe_b64encode(b"k" * 32).decode().rstrip("=")
-        self.assertEqual(validate_token_vault_config({
-            "NEXUS_TOKEN_ENCRYPTION_KEYS_JSON": json.dumps({"v1": key}),
-            "NEXUS_TOKEN_ENCRYPTION_KEY_VERSION": "v1",
-        }), "v1")
+        self.assertEqual(
+            validate_token_vault_config(
+                {
+                    "NEXUS_TOKEN_ENCRYPTION_KEYS_JSON": json.dumps({"v1": key}),
+                    "NEXUS_TOKEN_ENCRYPTION_KEY_VERSION": "v1",
+                }
+            ),
+            "v1",
+        )
         with self.assertRaises(TokenVaultError):
             validate_token_vault_config({})
 

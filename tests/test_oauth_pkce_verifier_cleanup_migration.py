@@ -18,7 +18,9 @@ class OAuthPKCEVerifierCleanupMigrationTests(unittest.TestCase):
         self.assertIn("update private.youtube_oauth_states", store_rpc)
         self.assertIn("set code_verifier = null", store_rpc)
         self.assertIn("consumed_at is not null or expires_at <= now()", store_rpc)
-        self.assertLess(store_rpc.index("set code_verifier = null"), store_rpc.index("insert into private.youtube_oauth_states"))
+        self.assertLess(
+            store_rpc.index("set code_verifier = null"), store_rpc.index("insert into private.youtube_oauth_states")
+        )
 
     def test_consume_rpc_returns_verifier_once_and_clears_persisted_copy(self):
         self.assertIn("create or replace function public.consume_youtube_oauth_state", self.sql)

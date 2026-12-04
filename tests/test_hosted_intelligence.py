@@ -41,10 +41,13 @@ class HostedIntelligenceTests(unittest.TestCase):
         ]
         result = build_intelligence_snapshot(rows, limit=2)
         self.assertEqual(result["total"], 2)
-        self.assertEqual(result["regions"], [
-            {"country_code": "KR", "trend_count": 1},
-            {"country_code": "US", "trend_count": 1},
-        ])
+        self.assertEqual(
+            result["regions"],
+            [
+                {"country_code": "KR", "trend_count": 1},
+                {"country_code": "US", "trend_count": 1},
+            ],
+        )
 
     def test_non_finite_and_negative_metrics_are_omitted(self):
         item = normalize_trend({"topic": "A", "reach_estimate": float("inf"), "views": -10})
@@ -55,12 +58,18 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertEqual(item["velocity_pct"], -12.5)
 
     def test_zero_metrics_and_source_local_metadata_are_preserved(self):
-        item = normalize_trend({
-            "topic": "A", "reach_estimate": 0, "source_score": 0,
-            "source_score_label": "Google Trends index", "source_rank": 3,
-            "rank_scope": "same_region_and_source", "source_status": "success",
-            "stale": True,
-        })
+        item = normalize_trend(
+            {
+                "topic": "A",
+                "reach_estimate": 0,
+                "source_score": 0,
+                "source_score_label": "Google Trends index",
+                "source_rank": 3,
+                "rank_scope": "same_region_and_source",
+                "source_status": "success",
+                "stale": True,
+            }
+        )
         self.assertEqual(item["reach_estimate"], 0)
         self.assertEqual(item["source_score"], 0)
         self.assertEqual(item["source_score_label"], "Google Trends index")
@@ -76,10 +85,12 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertIsNone(result["as_of"])
 
     def test_snapshot_timestamp_comes_only_from_observed_source_data(self):
-        result = build_intelligence_snapshot([
-            {"topic": "A", "observed_at": "2026-12-02T10:00:00Z"},
-            {"topic": "B", "observed_at": "2026-12-03T09:00:00Z"},
-        ])
+        result = build_intelligence_snapshot(
+            [
+                {"topic": "A", "observed_at": "2026-12-02T10:00:00Z"},
+                {"topic": "B", "observed_at": "2026-12-03T09:00:00Z"},
+            ]
+        )
         self.assertEqual(result["as_of"], "2026-12-03T09:00:00Z")
 
     def test_zero_source_rank_is_preserved_instead_of_falling_back(self):

@@ -3,6 +3,7 @@
 This module describes official API request stages but never performs network I/O,
 reads credentials, uploads media, or publishes. It is a contract/preflight layer only.
 """
+
 import ipaddress
 from urllib.parse import urlparse
 
@@ -52,10 +53,9 @@ def _https_url(value):
         return False
 
 
-def evaluate_delivery_readiness(plan, *, granted_permissions=(),
-                                  destination_verified=False,
-                                  owner_approved=False,
-                                  approval_reference=None):
+def evaluate_delivery_readiness(
+    plan, *, granted_permissions=(), destination_verified=False, owner_approved=False, approval_reference=None
+):
     """Evaluate evidence completeness without reading tokens or authorizing delivery.
 
     This is deliberately a readiness checklist, not an executable authorization
@@ -67,9 +67,7 @@ def evaluate_delivery_readiness(plan, *, granted_permissions=(),
         isinstance(item, str) and item.strip() for item in granted_permissions
     ):
         raise ValueError("granted_permissions_must_be_nonempty_strings")
-    if approval_reference is not None and (
-        not isinstance(approval_reference, str) or not approval_reference.strip()
-    ):
+    if approval_reference is not None and (not isinstance(approval_reference, str) or not approval_reference.strip()):
         raise ValueError("approval_reference_must_be_nonempty")
     required = set(plan.get("required_permissions") or [])
     granted = set(granted_permissions)
@@ -101,9 +99,9 @@ def evaluate_delivery_readiness(plan, *, granted_permissions=(),
     }
 
 
-def build_delivery_preflight(platform, *, title, caption, media_path,
-                             destination_id, api_version=None,
-                             media_url=None, human_approved=False):
+def build_delivery_preflight(
+    platform, *, title, caption, media_path, destination_id, api_version=None, media_url=None, human_approved=False
+):
     """Return a non-executable plan; human_approved never authorizes this helper to publish."""
     if platform not in PLANS:
         raise ValueError(f"unsupported_delivery_platform:{platform}")
@@ -122,8 +120,7 @@ def build_delivery_preflight(platform, *, title, caption, media_path,
     if platform == "Instagram Reels" and not _https_url(media_url):
         raise ValueError("instagram_requires_public_https_video_url")
     if platform == "LinkedIn" and not (
-        destination_id.startswith("urn:li:person:")
-        or destination_id.startswith("urn:li:organization:")
+        destination_id.startswith("urn:li:person:") or destination_id.startswith("urn:li:organization:")
     ):
         raise ValueError("linkedin_author_must_be_member_or_organization_urn")
 

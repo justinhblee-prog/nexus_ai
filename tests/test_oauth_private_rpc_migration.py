@@ -21,14 +21,19 @@ class OAuthPrivateRpcMigrationTests(unittest.TestCase):
 
     def test_private_credential_read_write_uses_server_only_rpc(self):
         for name in (
-            "store_youtube_oauth_state", "consume_youtube_oauth_state",
-            "upsert_youtube_oauth_credential", "get_youtube_oauth_credential",
+            "store_youtube_oauth_state",
+            "consume_youtube_oauth_state",
+            "upsert_youtube_oauth_credential",
+            "get_youtube_oauth_credential",
             "delete_youtube_oauth_credential",
         ):
             self.assertIn(f"public.{name}", self.sql)
             self.assertIn(f"to service_role", self.sql)
         self.assertIn("auth.jwt() ->> 'role', '') <> 'service_role'", self.sql)
-        self.assertIn("revoke all on function public.get_youtube_oauth_credential(uuid) from public, anon, authenticated", self.sql)
+        self.assertIn(
+            "revoke all on function public.get_youtube_oauth_credential(uuid) from public, anon, authenticated",
+            self.sql,
+        )
 
     def test_functions_have_fixed_search_path_and_validate_state_inputs(self):
         self.assertEqual(len(re.findall(r"language plpgsql\s+security definer", self.sql)), 5)

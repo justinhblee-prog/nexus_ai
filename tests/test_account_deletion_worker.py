@@ -49,17 +49,23 @@ class AccountDeletionWorkerTests(unittest.TestCase):
 
     def test_storage_inventory_blocks_shared_and_unclassified_objects(self):
         admin = Mock()
-        admin.list_account_deletion_storage_objects.return_value = [{
-            "bucket_id": "nexus-shorts", "name": f"{SHARED}/job/video.mp4",
-        }]
+        admin.list_account_deletion_storage_objects.return_value = [
+            {
+                "bucket_id": "nexus-shorts",
+                "name": f"{SHARED}/job/video.mp4",
+            }
+        ]
         admin.list_account_personal_gallery_images.return_value = []
         with self.assertRaises(AccountDeletionBlocked) as caught:
             _inventory_storage(admin, USER, [SOLE], [SHARED])
         self.assertEqual(caught.exception.code, "shared_workspace_storage_found")
 
-        admin.list_account_deletion_storage_objects.return_value = [{
-            "bucket_id": "nexus-shorts", "name": "unknown-folder/file.mp4",
-        }]
+        admin.list_account_deletion_storage_objects.return_value = [
+            {
+                "bucket_id": "nexus-shorts",
+                "name": "unknown-folder/file.mp4",
+            }
+        ]
         with self.assertRaises(AccountDeletionBlocked) as caught:
             _inventory_storage(admin, USER, [SOLE], [SHARED])
         self.assertEqual(caught.exception.code, "unclassified_storage_object_found")
@@ -77,11 +83,13 @@ class AccountDeletionWorkerTests(unittest.TestCase):
 
     def test_oauth_grant_used_by_other_workspace_is_not_revoked(self):
         admin = Mock()
-        admin.list_social_connections_for_workspaces.return_value = [{
-            "connection_id": "55555555-5555-4555-8555-555555555555",
-            "provider_account_id": "google-account",
-            "status": "connected",
-        }]
+        admin.list_social_connections_for_workspaces.return_value = [
+            {
+                "connection_id": "55555555-5555-4555-8555-555555555555",
+                "provider_account_id": "google-account",
+                "status": "connected",
+            }
+        ]
         admin.get_account_deletion_oauth_state.return_value = None
         admin.set_account_deletion_oauth_state.return_value = "preserved"
         admin.has_active_connection_outside_workspaces.return_value = True
@@ -92,8 +100,16 @@ class AccountDeletionWorkerTests(unittest.TestCase):
     def test_oauth_grant_without_external_workspace_is_revoked_and_credentials_removed(self):
         admin = Mock()
         admin.list_social_connections_for_workspaces.return_value = [
-            {"connection_id": "55555555-5555-4555-8555-555555555555", "provider_account_id": "google-account", "status": "connected"},
-            {"connection_id": "66666666-6666-4666-8666-666666666666", "provider_account_id": "google-account", "status": "connected"},
+            {
+                "connection_id": "55555555-5555-4555-8555-555555555555",
+                "provider_account_id": "google-account",
+                "status": "connected",
+            },
+            {
+                "connection_id": "66666666-6666-4666-8666-666666666666",
+                "provider_account_id": "google-account",
+                "status": "connected",
+            },
         ]
         admin.get_account_deletion_oauth_state.return_value = None
         admin.set_account_deletion_oauth_state.side_effect = ["revocation_started", "revoked"]
@@ -111,13 +127,15 @@ class AccountDeletionWorkerTests(unittest.TestCase):
 
     def test_tiktok_oauth_cleanup_rotates_refresh_token_before_revoking_and_removes_credential(self):
         admin = Mock()
-        admin.list_social_connections_for_workspaces.return_value = [{
-            "connection_id": "55555555-5555-4555-8555-555555555555",
-            "workspace_id": SOLE,
-            "provider": "tiktok",
-            "provider_account_id": "tiktok-open-id",
-            "status": "connected",
-        }]
+        admin.list_social_connections_for_workspaces.return_value = [
+            {
+                "connection_id": "55555555-5555-4555-8555-555555555555",
+                "workspace_id": SOLE,
+                "provider": "tiktok",
+                "provider_account_id": "tiktok-open-id",
+                "status": "connected",
+            }
+        ]
         admin.get_account_deletion_oauth_state.return_value = None
         admin.set_account_deletion_oauth_state.side_effect = ["revocation_started", "revoked"]
         admin.has_active_connection_outside_workspaces.return_value = False
@@ -135,8 +153,13 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         encrypt = Mock(return_value={"ciphertext_hex": "rotated-ciphertext", "key_version": "v2"})
         decrypt = Mock(return_value="old-refresh")
         _cleanup_oauth(
-            admin, USER, [SOLE], oauth_config_factory=Mock(), decrypt_token=decrypt,
-            tiktok_oauth_config_factory=Mock(return_value=oauth), encrypt_token=encrypt,
+            admin,
+            USER,
+            [SOLE],
+            oauth_config_factory=Mock(),
+            decrypt_token=decrypt,
+            tiktok_oauth_config_factory=Mock(return_value=oauth),
+            encrypt_token=encrypt,
         )
         decrypt.assert_called_once_with("ciphertext", "v1", provider="tiktok")
         encrypt.assert_called_once_with("rotated-refresh", provider="tiktok")
@@ -149,13 +172,15 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         from tiktok_oauth import TikTokOAuthReauthRequired
 
         admin = Mock()
-        admin.list_social_connections_for_workspaces.return_value = [{
-            "connection_id": "55555555-5555-4555-8555-555555555555",
-            "workspace_id": SOLE,
-            "provider": "tiktok",
-            "provider_account_id": "tiktok-open-id",
-            "status": "connected",
-        }]
+        admin.list_social_connections_for_workspaces.return_value = [
+            {
+                "connection_id": "55555555-5555-4555-8555-555555555555",
+                "workspace_id": SOLE,
+                "provider": "tiktok",
+                "provider_account_id": "tiktok-open-id",
+                "status": "connected",
+            }
+        ]
         admin.get_account_deletion_oauth_state.return_value = None
         admin.set_account_deletion_oauth_state.return_value = "revocation_started"
         admin.has_active_connection_outside_workspaces.return_value = False
@@ -170,7 +195,10 @@ class AccountDeletionWorkerTests(unittest.TestCase):
 
         with self.assertRaises(AccountDeletionBlocked) as raised:
             _cleanup_oauth(
-                admin, USER, [SOLE], oauth_config_factory=Mock(),
+                admin,
+                USER,
+                [SOLE],
+                oauth_config_factory=Mock(),
                 decrypt_token=Mock(return_value="old-refresh"),
                 tiktok_oauth_config_factory=Mock(return_value=oauth),
             )
@@ -185,11 +213,13 @@ class AccountDeletionWorkerTests(unittest.TestCase):
 
     def test_oauth_revocation_state_makes_retry_skip_completed_provider_call(self):
         admin = Mock()
-        admin.list_social_connections_for_workspaces.return_value = [{
-            "connection_id": "55555555-5555-4555-8555-555555555555",
-            "provider_account_id": "google-account",
-            "status": "connected",
-        }]
+        admin.list_social_connections_for_workspaces.return_value = [
+            {
+                "connection_id": "55555555-5555-4555-8555-555555555555",
+                "provider_account_id": "google-account",
+                "status": "connected",
+            }
+        ]
         admin.get_account_deletion_oauth_state.side_effect = [None, "revoked"]
         admin.set_account_deletion_oauth_state.side_effect = ["revocation_started", "revoked"]
         admin.has_active_connection_outside_workspaces.return_value = False
@@ -205,10 +235,13 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         _cleanup_oauth(admin, USER, [SOLE], Mock(return_value=oauth), decrypt)
 
         oauth.revoke_refresh_token.assert_called_once_with("refresh-token")
-        self.assertEqual(admin.set_account_deletion_oauth_state.call_args_list, [
-            call(USER, fingerprint, "revocation_started"),
-            call(USER, fingerprint, "revoked"),
-        ])
+        self.assertEqual(
+            admin.set_account_deletion_oauth_state.call_args_list,
+            [
+                call(USER, fingerprint, "revocation_started"),
+                call(USER, fingerprint, "revoked"),
+            ],
+        )
         self.assertEqual(admin.delete_credential.call_count, 2)
 
     def test_oauth_revocation_is_not_repeated_after_storage_failure_retry(self):
@@ -222,11 +255,13 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         storage_object = {"bucket_id": "nexus-shorts", "name": f"{SOLE}/jobs/video.mp4"}
         admin.list_account_deletion_storage_objects.side_effect = [[storage_object], [storage_object], [], []]
         admin.list_account_personal_gallery_images.return_value = []
-        admin.list_social_connections_for_workspaces.return_value = [{
-            "connection_id": "55555555-5555-4555-8555-555555555555",
-            "provider_account_id": "google-account",
-            "status": "connected",
-        }]
+        admin.list_social_connections_for_workspaces.return_value = [
+            {
+                "connection_id": "55555555-5555-4555-8555-555555555555",
+                "provider_account_id": "google-account",
+                "status": "connected",
+            }
+        ]
         admin.has_active_connection_outside_workspaces.return_value = False
         admin.get_account_deletion_oauth_state.side_effect = [None, "revoked"]
         admin.set_account_deletion_oauth_state.side_effect = ["revocation_started", "revoked"]
@@ -245,12 +280,12 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         oauth_factory = Mock(return_value=oauth)
         decrypt = Mock(return_value="refresh-token")
 
-        self.assertTrue(process_one_account_deletion(
-            admin, "worker-1", oauth_config_factory=oauth_factory, decrypt_token=decrypt
-        ))
-        self.assertTrue(process_one_account_deletion(
-            admin, "worker-1", oauth_config_factory=oauth_factory, decrypt_token=decrypt
-        ))
+        self.assertTrue(
+            process_one_account_deletion(admin, "worker-1", oauth_config_factory=oauth_factory, decrypt_token=decrypt)
+        )
+        self.assertTrue(
+            process_one_account_deletion(admin, "worker-1", oauth_config_factory=oauth_factory, decrypt_token=decrypt)
+        )
 
         oauth.revoke_refresh_token.assert_called_once_with("refresh-token")
         admin.get_credential.assert_called_once()
@@ -264,11 +299,13 @@ class AccountDeletionWorkerTests(unittest.TestCase):
 
     def test_oauth_cleanup_fails_closed_when_revocation_intent_is_not_persisted(self):
         admin = Mock()
-        admin.list_social_connections_for_workspaces.return_value = [{
-            "connection_id": "55555555-5555-4555-8555-555555555555",
-            "provider_account_id": "google-account",
-            "status": "connected",
-        }]
+        admin.list_social_connections_for_workspaces.return_value = [
+            {
+                "connection_id": "55555555-5555-4555-8555-555555555555",
+                "provider_account_id": "google-account",
+                "status": "connected",
+            }
+        ]
         admin.get_account_deletion_oauth_state.return_value = None
         admin.has_active_connection_outside_workspaces.return_value = False
         admin.set_account_deletion_oauth_state.return_value = None
@@ -284,8 +321,16 @@ class AccountDeletionWorkerTests(unittest.TestCase):
     def test_oauth_cleanup_tries_another_credential_when_one_ciphertext_is_invalid(self):
         admin = Mock()
         admin.list_social_connections_for_workspaces.return_value = [
-            {"connection_id": "55555555-5555-4555-8555-555555555555", "provider_account_id": "google-account", "status": "connected"},
-            {"connection_id": "66666666-6666-4666-8666-666666666666", "provider_account_id": "google-account", "status": "connected"},
+            {
+                "connection_id": "55555555-5555-4555-8555-555555555555",
+                "provider_account_id": "google-account",
+                "status": "connected",
+            },
+            {
+                "connection_id": "66666666-6666-4666-8666-666666666666",
+                "provider_account_id": "google-account",
+                "status": "connected",
+            },
         ]
         admin.get_account_deletion_oauth_state.return_value = None
         admin.set_account_deletion_oauth_state.side_effect = ["revocation_started", "revoked"]
@@ -302,7 +347,8 @@ class AccountDeletionWorkerTests(unittest.TestCase):
     def test_active_worker_lease_retries_before_any_destructive_action(self):
         admin = Mock()
         admin.claim_next_account_deletion_request.return_value = {
-            "user_id": USER, "sessions_revoked": True,
+            "user_id": USER,
+            "sessions_revoked": True,
         }
         admin.list_account_user_memberships.return_value = [{"workspace_id": SOLE, "role": "owner"}]
         admin.list_account_owned_workspaces.return_value = [{"workspace_id": SOLE, "owner_id": USER}]
@@ -320,7 +366,8 @@ class AccountDeletionWorkerTests(unittest.TestCase):
     def test_successful_cleanup_verifies_all_references_before_auth_deletion(self):
         admin = Mock()
         admin.claim_next_account_deletion_request.return_value = {
-            "user_id": USER, "sessions_revoked": True,
+            "user_id": USER,
+            "sessions_revoked": True,
         }
         admin.list_account_user_memberships.return_value = [{"workspace_id": SOLE, "role": "owner"}]
         admin.list_account_owned_workspaces.return_value = [{"workspace_id": SOLE, "owner_id": USER}]
@@ -343,28 +390,29 @@ class AccountDeletionWorkerTests(unittest.TestCase):
             [SOLE],
         )
 
-
     def test_partial_storage_cleanup_failure_is_retryable_before_identity_deletion(self):
         admin = Mock()
         admin.claim_next_account_deletion_request.return_value = {
-            "user_id": USER, "sessions_revoked": True,
+            "user_id": USER,
+            "sessions_revoked": True,
         }
         admin.list_account_user_memberships.return_value = [{"workspace_id": SOLE, "role": "owner"}]
         admin.list_account_owned_workspaces.return_value = [{"workspace_id": SOLE, "owner_id": USER}]
         admin.list_account_workspace_members.return_value = [{"user_id": USER, "role": "owner"}]
         admin.list_account_deletion_active_leases.return_value = []
-        admin.list_account_deletion_storage_objects.return_value = [{
-            "bucket_id": "nexus-shorts", "name": f"{SOLE}/jobs/video.mp4",
-        }]
+        admin.list_account_deletion_storage_objects.return_value = [
+            {
+                "bucket_id": "nexus-shorts",
+                "name": f"{SOLE}/jobs/video.mp4",
+            }
+        ]
         admin.list_account_personal_gallery_images.return_value = []
         admin.list_social_connections_for_workspaces.return_value = []
         admin.delete_storage_object_in_bucket.side_effect = SupabaseAdminError("temporary storage failure")
         admin.update_account_deletion_request.return_value = True
 
         self.assertTrue(process_one_account_deletion(admin, "worker-1"))
-        admin.delete_storage_object_in_bucket.assert_called_once_with(
-            "nexus-shorts", f"{SOLE}/jobs/video.mp4"
-        )
+        admin.delete_storage_object_in_bucket.assert_called_once_with("nexus-shorts", f"{SOLE}/jobs/video.mp4")
         admin.delete_account_workspace.assert_not_called()
         admin.delete_account_profile.assert_not_called()
         admin.delete_auth_user.assert_not_called()
@@ -377,7 +425,8 @@ class AccountDeletionWorkerTests(unittest.TestCase):
 
         admin = Mock()
         admin.claim_next_account_deletion_request.return_value = {
-            "user_id": USER, "sessions_revoked": True,
+            "user_id": USER,
+            "sessions_revoked": True,
         }
         admin.list_account_user_memberships.return_value = [{"workspace_id": SOLE, "role": "owner"}]
         admin.list_account_owned_workspaces.return_value = [{"workspace_id": SOLE, "owner_id": USER}]
@@ -385,13 +434,15 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         admin.list_account_deletion_active_leases.return_value = []
         admin.list_account_deletion_storage_objects.return_value = []
         admin.list_account_personal_gallery_images.return_value = []
-        admin.list_social_connections_for_workspaces.return_value = [{
-            "connection_id": "55555555-5555-4555-8555-555555555555",
-            "workspace_id": SOLE,
-            "provider": "tiktok",
-            "provider_account_id": "tiktok-open-id",
-            "status": "connected",
-        }]
+        admin.list_social_connections_for_workspaces.return_value = [
+            {
+                "connection_id": "55555555-5555-4555-8555-555555555555",
+                "workspace_id": SOLE,
+                "provider": "tiktok",
+                "provider_account_id": "tiktok-open-id",
+                "status": "connected",
+            }
+        ]
         admin.get_account_deletion_oauth_state.return_value = None
         admin.set_account_deletion_oauth_state.return_value = "revocation_started"
         admin.has_active_connection_outside_workspaces.return_value = False
@@ -405,13 +456,15 @@ class AccountDeletionWorkerTests(unittest.TestCase):
             "TikTok refresh token requires reauthorization"
         )
 
-        self.assertTrue(process_one_account_deletion(
-            admin,
-            "worker-1",
-            oauth_config_factory=Mock(),
-            decrypt_token=Mock(return_value="old-refresh"),
-            tiktok_oauth_config_factory=Mock(return_value=oauth),
-        ))
+        self.assertTrue(
+            process_one_account_deletion(
+                admin,
+                "worker-1",
+                oauth_config_factory=Mock(),
+                decrypt_token=Mock(return_value="old-refresh"),
+                tiktok_oauth_config_factory=Mock(return_value=oauth),
+            )
+        )
 
         admin.delete_credential.assert_not_called()
         admin.delete_storage_object_in_bucket.assert_not_called()
@@ -419,8 +472,7 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         admin.delete_account_personal_rows.assert_not_called()
         admin.delete_auth_user.assert_not_called()
         admin.update_account_deletion_request.assert_called_once_with(
-            USER, "worker-1", "blocked", "oauth_cleanup",
-            "tiktok_refresh_token_reauth_required", 86400
+            USER, "worker-1", "blocked", "oauth_cleanup", "tiktok_refresh_token_reauth_required", 86400
         )
 
     def test_oauth_revocation_failure_preserves_credentials_and_retries(self):
@@ -428,7 +480,8 @@ class AccountDeletionWorkerTests(unittest.TestCase):
 
         admin = Mock()
         admin.claim_next_account_deletion_request.return_value = {
-            "user_id": USER, "sessions_revoked": True,
+            "user_id": USER,
+            "sessions_revoked": True,
         }
         admin.list_account_user_memberships.return_value = [{"workspace_id": SOLE, "role": "owner"}]
         admin.list_account_owned_workspaces.return_value = [{"workspace_id": SOLE, "owner_id": USER}]
@@ -436,11 +489,13 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         admin.list_account_deletion_active_leases.return_value = []
         admin.list_account_deletion_storage_objects.return_value = []
         admin.list_account_personal_gallery_images.return_value = []
-        admin.list_social_connections_for_workspaces.return_value = [{
-            "connection_id": "55555555-5555-4555-8555-555555555555",
-            "provider_account_id": "google-account",
-            "status": "connected",
-        }]
+        admin.list_social_connections_for_workspaces.return_value = [
+            {
+                "connection_id": "55555555-5555-4555-8555-555555555555",
+                "provider_account_id": "google-account",
+                "status": "connected",
+            }
+        ]
         admin.has_active_connection_outside_workspaces.return_value = False
         admin.get_account_deletion_oauth_state.return_value = None
         admin.set_account_deletion_oauth_state.return_value = "revocation_started"
@@ -452,12 +507,14 @@ class AccountDeletionWorkerTests(unittest.TestCase):
         oauth = Mock()
         oauth.revoke_refresh_token.side_effect = GoogleOAuthError("temporary provider failure")
 
-        self.assertTrue(process_one_account_deletion(
-            admin,
-            "worker-1",
-            oauth_config_factory=Mock(return_value=oauth),
-            decrypt_token=Mock(return_value="refresh-token"),
-        ))
+        self.assertTrue(
+            process_one_account_deletion(
+                admin,
+                "worker-1",
+                oauth_config_factory=Mock(return_value=oauth),
+                decrypt_token=Mock(return_value="refresh-token"),
+            )
+        )
         oauth.revoke_refresh_token.assert_called_once_with("refresh-token")
         admin.delete_credential.assert_not_called()
         admin.delete_storage_object_in_bucket.assert_not_called()

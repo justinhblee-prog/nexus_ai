@@ -11,6 +11,7 @@ class StudioTTSServerContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from pathlib import Path
+
         cls.server = Path("studio_tts_server.py").read_text(encoding="utf-8")
         cls.requirements = Path("requirements-tts.txt").read_text(encoding="utf-8")
 
@@ -24,7 +25,6 @@ class StudioTTSServerContractTests(unittest.TestCase):
         self.assertIn("qwen-tts==0.1.1", self.requirements)
         self.assertIn("NEXUS_QWEN_TTS_MODEL", self.server)
         self.assertNotIn("qwen-tts", open("requirements.txt", encoding="utf-8").read())
-
 
     def test_health_does_not_load_or_download_model_weights(self):
         result = server.health()
@@ -57,9 +57,9 @@ class StudioTTSServerContractTests(unittest.TestCase):
                 server.synthesize(request)
         self.assertEqual(raised.exception.status_code, 422)
 
-
     def test_local_acceptance_benchmark_requires_explicit_download_acknowledgement(self):
         from pathlib import Path
+
         script = Path("scripts/smoke_local_tts.py").read_text(encoding="utf-8")
         self.assertIn("--allow-model-download", script)
         self.assertIn("Qwen3-TTS", script)
@@ -69,6 +69,7 @@ class StudioTTSServerContractTests(unittest.TestCase):
 
     def test_http_health_route_is_model_free(self):
         from fastapi.testclient import TestClient
+
         with TestClient(server.app, base_url="http://127.0.0.1") as client:
             response = client.get("/health")
         self.assertEqual(response.status_code, 200)
@@ -77,20 +78,21 @@ class StudioTTSServerContractTests(unittest.TestCase):
 
     def test_http_synthesis_rejects_invalid_payload_before_model_load(self):
         from fastapi.testclient import TestClient
+
         with TestClient(server.app, base_url="http://127.0.0.1") as client:
-            response = client.post("/synthesize", json={
-                "text": "hello", "language": "fr", "speaker": "Ryan"
-            })
+            response = client.post("/synthesize", json={"text": "hello", "language": "fr", "speaker": "Ryan"})
         self.assertEqual(response.status_code, 422)
 
     def test_http_server_rejects_non_loopback_host(self):
         from fastapi.testclient import TestClient
+
         with TestClient(server.app, base_url="http://example.com") as client:
             response = client.get("/health")
         self.assertEqual(response.status_code, 403)
 
     def test_http_server_rejects_unapproved_browser_origin(self):
         from fastapi.testclient import TestClient
+
         with TestClient(server.app, base_url="http://127.0.0.1") as client:
             response = client.post(
                 "/synthesize",
@@ -98,7 +100,6 @@ class StudioTTSServerContractTests(unittest.TestCase):
                 json={"text": "hello", "language": "ko"},
             )
         self.assertEqual(response.status_code, 403)
-
 
 
 if __name__ == "__main__":

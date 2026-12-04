@@ -1,4 +1,5 @@
 """Source-linked claim evidence ledger; human review is the only verification authority."""
+
 from datetime import datetime, timezone
 from hashlib import sha256
 import re
@@ -57,8 +58,7 @@ def validate_source_record(source):
     return result
 
 
-def build_claim_evidence_ledger(sentences, sources=None, source_ids_by_claim=None,
-                                reviewer_decisions=None):
+def build_claim_evidence_ledger(sentences, sources=None, source_ids_by_claim=None, reviewer_decisions=None):
     """Build per-sentence claim traceability; absent explicit human decisions stay unverified."""
     if not isinstance(sentences, (list, tuple)):
         raise ValueError("sentences_must_be_list")
@@ -116,18 +116,20 @@ def build_claim_evidence_ledger(sentences, sources=None, source_ids_by_claim=Non
                 raise ValueError(f"claim_{index}_verified_requires_source_evidence")
             status = choice
             decision_note = str(decision.get("note") or "").strip()[:1000] or None
-        claims.append({
-            "claim_id": digest,
-            "sentence_index": index,
-            "claim_text": claim_text,
-            "evidence_sources": evidence,
-            "status": status,
-            "reviewer": reviewer,
-            "reviewer_session_id": reviewer_session_id,
-            "reviewer_auth_method": reviewer_auth_method,
-            "reviewed_at": reviewed_at,
-            "review_note": decision_note,
-        })
+        claims.append(
+            {
+                "claim_id": digest,
+                "sentence_index": index,
+                "claim_text": claim_text,
+                "evidence_sources": evidence,
+                "status": status,
+                "reviewer": reviewer,
+                "reviewer_session_id": reviewer_session_id,
+                "reviewer_auth_method": reviewer_auth_method,
+                "reviewed_at": reviewed_at,
+                "review_note": decision_note,
+            }
+        )
 
     verified = sum(1 for item in claims if item["status"] == "verified")
     return {

@@ -66,16 +66,21 @@ class GoogleOAuthTests(unittest.TestCase):
         config = GoogleOAuthConfig.from_env(ENV)
         http = Mock()
         response = Mock(status_code=200)
-        response.json.return_value = {"items": [
-            {"id": "UC123", "snippet": {"title": "NEXUS Channel"}},
-            {"id": "UC456", "snippet": {"title": "Second Channel"}},
-        ]}
+        response.json.return_value = {
+            "items": [
+                {"id": "UC123", "snippet": {"title": "NEXUS Channel"}},
+                {"id": "UC456", "snippet": {"title": "Second Channel"}},
+            ]
+        }
         http.return_value = response
         result = config.fetch_channels("verified-access-token", http_get=http)
-        self.assertEqual(result, [
-            {"channel_id": "UC123", "title": "NEXUS Channel"},
-            {"channel_id": "UC456", "title": "Second Channel"},
-        ])
+        self.assertEqual(
+            result,
+            [
+                {"channel_id": "UC123", "title": "NEXUS Channel"},
+                {"channel_id": "UC456", "title": "Second Channel"},
+            ],
+        )
         self.assertEqual(http.call_args.kwargs["params"]["mine"], "true")
 
     def test_revoke_requires_google_confirmation(self):
@@ -90,18 +95,20 @@ class GoogleOAuthTests(unittest.TestCase):
         with self.assertRaises(GoogleOAuthError):
             config.revoke_refresh_token("refresh", http_post=http)
 
-
     def test_google_account_subject_is_verified_with_openid_userinfo(self):
         config = GoogleOAuthConfig.from_env(ENV)
         http = Mock()
         response = Mock(status_code=200)
-        response.json.return_value = {"sub": "google-account-123", "email": "owner@example.test", "name": "Workspace Owner"}
+        response.json.return_value = {
+            "sub": "google-account-123",
+            "email": "owner@example.test",
+            "name": "Workspace Owner",
+        }
         http.return_value = response
         result = config.fetch_account("verified-access-token", http_get=http)
         self.assertEqual(result["account_id"], "google-account-123")
         self.assertEqual(result["email"], "owner@example.test")
         self.assertIn("openid", config.authorization_url("state", "challenge"))
-
 
     def test_refresh_token_exchange_returns_only_access_token(self):
         config = GoogleOAuthConfig.from_env(ENV)
@@ -115,10 +122,14 @@ class GoogleOAuthTests(unittest.TestCase):
 
     def test_private_resumable_upload_verifies_exact_channel_and_visibility(self):
         config = GoogleOAuthConfig.from_env(ENV)
-        with patch.object(GoogleOAuthConfig, "fetch_channels", return_value=[
-            {"channel_id": "UC456", "title": "Other Brand"},
-            {"channel_id": "UC123", "title": "NEXUS selected"},
-        ]):
+        with patch.object(
+            GoogleOAuthConfig,
+            "fetch_channels",
+            return_value=[
+                {"channel_id": "UC456", "title": "Other Brand"},
+                {"channel_id": "UC123", "title": "NEXUS selected"},
+            ],
+        ):
             init = Mock(status_code=200)
             init.headers = {"Location": "https://upload.youtube.example/session"}
             upload = Mock(status_code=200)
@@ -130,27 +141,38 @@ class GoogleOAuthTests(unittest.TestCase):
             post = Mock(return_value=init)
             put = Mock(return_value=upload)
             result = config.upload_private_video(
-                "fresh-access", b"video-bytes", "NEXUS title", "script", "UC123",
-                http_post=post, http_put=put,
+                "fresh-access",
+                b"video-bytes",
+                "NEXUS title",
+                "script",
+                "UC123",
+                http_post=post,
+                http_put=put,
             )
-        self.assertEqual(result, {
-            "video_id": "video-123", "channel_id": "UC123", "privacy_status": "private"
-        })
+        self.assertEqual(result, {"video_id": "video-123", "channel_id": "UC123", "privacy_status": "private"})
         self.assertEqual(post.call_args.kwargs["json"]["status"]["privacyStatus"], "private")
         self.assertEqual(put.call_args.kwargs["data"], b"video-bytes")
 
     def test_private_upload_fails_closed_for_ambiguous_channel_or_public_response(self):
         config = GoogleOAuthConfig.from_env(ENV)
-        with patch.object(GoogleOAuthConfig, "fetch_channels", return_value=[
-            {"channel_id": "UC123", "title": "One"},
-            {"channel_id": "UC456", "title": "Two"},
-        ]):
+        with patch.object(
+            GoogleOAuthConfig,
+            "fetch_channels",
+            return_value=[
+                {"channel_id": "UC123", "title": "One"},
+                {"channel_id": "UC456", "title": "Two"},
+            ],
+        ):
             with self.assertRaises(GoogleOAuthError):
                 config.upload_private_video("token", b"video", "title", "desc", "UC789")
-        with patch.object(GoogleOAuthConfig, "fetch_channels", return_value=[
-            {"channel_id": "UC123", "title": "One"},
-            {"channel_id": "UC123", "title": "Duplicate identity"},
-        ]):
+        with patch.object(
+            GoogleOAuthConfig,
+            "fetch_channels",
+            return_value=[
+                {"channel_id": "UC123", "title": "One"},
+                {"channel_id": "UC123", "title": "Duplicate identity"},
+            ],
+        ):
             with self.assertRaises(GoogleOAuthError):
                 config.upload_private_video("token", b"video", "title", "desc", "UC123")
         with patch.object(GoogleOAuthConfig, "fetch_channels", return_value=[{"channel_id": "UC123", "title": "One"}]):
@@ -164,10 +186,14 @@ class GoogleOAuthTests(unittest.TestCase):
             }
             with self.assertRaises(GoogleOAuthError):
                 config.upload_private_video(
-                    "token", b"video", "title", "desc", "UC123",
-                    http_post=Mock(return_value=init), http_put=Mock(return_value=upload),
+                    "token",
+                    b"video",
+                    "title",
+                    "desc",
+                    "UC123",
+                    http_post=Mock(return_value=init),
+                    http_put=Mock(return_value=upload),
                 )
-
 
     def test_invalid_grant_is_classified_as_reauthorization_required(self):
         config = GoogleOAuthConfig.from_env(ENV)

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fail-closed checks for the NEXUS development governance contract."""
+
 from __future__ import annotations
 
 import os

@@ -4,6 +4,7 @@ This module validates Supabase-issued access tokens using the project's JWKS.
 It never accepts caller-supplied user IDs as authorization context and never
 loads or exposes a service-role key.
 """
+
 from __future__ import annotations
 
 import base64
@@ -22,9 +23,7 @@ class HostedAuthConfigurationError(RuntimeError):
 
 
 def _enabled(env: Mapping[str, str]) -> bool:
-    return env.get("NEXUS_HOSTED_AUTH_ENABLED", "false").strip().lower() in {
-        "1", "true", "yes", "on"
-    }
+    return env.get("NEXUS_HOSTED_AUTH_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def is_hosted_auth_enabled() -> bool:
@@ -105,9 +104,7 @@ def verify_access_token(
         raise HostedAuthConfigurationError("Hosted authentication is disabled")
     url = _supabase_url(values)
     issuer = values.get("NEXUS_SUPABASE_JWT_ISSUER", f"{url}/auth/v1").strip().rstrip("/")
-    jwks_url = values.get(
-        "NEXUS_SUPABASE_JWKS_URL", f"{issuer}/.well-known/jwks.json"
-    ).strip()
+    jwks_url = values.get("NEXUS_SUPABASE_JWKS_URL", f"{issuer}/.well-known/jwks.json").strip()
     audience = values.get("NEXUS_SUPABASE_JWT_AUDIENCE", "authenticated").strip()
     if not issuer.startswith("https://") or not jwks_url.startswith("https://") or not audience:
         raise HostedAuthConfigurationError("Supabase issuer, JWKS URL, and audience must be configured safely")
@@ -139,8 +136,11 @@ def verify_access_token(
             )
             publishable_key = values.get("NEXUS_SUPABASE_PUBLISHABLE_KEY", "").strip()
             if not publishable_key or _is_service_role_key(publishable_key):
-                raise HostedAuthConfigurationError("A safe Supabase publishable key is required for legacy token verification")
+                raise HostedAuthConfigurationError(
+                    "A safe Supabase publishable key is required for legacy token verification"
+                )
             import requests
+
             response = requests.get(
                 f"{url}/auth/v1/user",
                 headers={"apikey": publishable_key, "Authorization": f"Bearer {token}"},

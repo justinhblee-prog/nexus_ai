@@ -13,10 +13,17 @@ CHANNEL_VOICE_PROFILES = {
     "Why Nobody Tells": ("ko-KR-SunHiNeural", "+14%", "+2Hz"),
 }
 DEFAULT_VOICE_PROFILE = ("ko-KR-SunHiNeural", "+13%", "+2Hz")
-SUPPORTED_EDGE_VOICES = frozenset({
-    "ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural",
-    "en-US-JennyNeural", "en-US-GuyNeural", "ja-JP-NanamiNeural", "ja-JP-KeitaNeural",
-})
+SUPPORTED_EDGE_VOICES = frozenset(
+    {
+        "ko-KR-SunHiNeural",
+        "ko-KR-InJoonNeural",
+        "ko-KR-HyunsuMultilingualNeural",
+        "en-US-JennyNeural",
+        "en-US-GuyNeural",
+        "ja-JP-NanamiNeural",
+        "ja-JP-KeitaNeural",
+    }
+)
 LOCALE_DEFAULTS = {
     "ko": ("ko-KR-SunHiNeural", "ko-KR"),
     "en": ("en-US-JennyNeural", "en-US"),

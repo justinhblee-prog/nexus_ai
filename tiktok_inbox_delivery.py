@@ -4,6 +4,7 @@ This module is deliberately not wired into the hosted render worker. A caller
 must first complete creator consent, resolve the encrypted provider credential,
 and supply a verified private-media URL. Every transfer remains inbox-only.
 """
+
 from __future__ import annotations
 
 from tiktok_inbox_upload import (
@@ -86,9 +87,7 @@ def deliver_approved_variant_to_tiktok_inbox(
             pass
         if isinstance(exc, TikTokInboxDeliveryError):
             raise
-        raise TikTokInboxDeliveryError(
-            "TikTok delivery outcome is uncertain; reconcile before retrying"
-        ) from exc
+        raise TikTokInboxDeliveryError("TikTok delivery outcome is uncertain; reconcile before retrying") from exc
 
     return {
         "delivery_id": delivery_id,
@@ -145,9 +144,7 @@ def reconcile_tiktok_inbox_delivery(
         # The initialization already returned a durable publish_id. A failed
         # status read must leave that known delivery retryable after the poll
         # budget window; it must not be misclassified as an unknown init.
-        raise TikTokInboxDeliveryError(
-            "TikTok status reconciliation is temporarily unavailable"
-        ) from exc
+        raise TikTokInboxDeliveryError("TikTok status reconciliation is temporarily unavailable") from exc
 
     if not admin.record_tiktok_inbox_status(
         delivery_id,

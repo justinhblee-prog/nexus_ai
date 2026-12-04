@@ -20,9 +20,7 @@ class FakeWhisperX:
         self.load_model = Mock(return_value=FakeWhisperModel())
         self.load_audio = Mock(return_value="decoded-audio")
         self.load_align_model = Mock(return_value=("align-model", {"language": "en"}))
-        self.align = Mock(return_value={
-            "segments": [{"start": 0.3, "end": 1.4, "text": "Hello world"}]
-        })
+        self.align = Mock(return_value={"segments": [{"start": 0.3, "end": 1.4, "text": "Hello world"}]})
 
     def load_audio(self, path):
         return self.load_audio_mock(path)
@@ -44,8 +42,11 @@ class StudioASRTests(unittest.TestCase):
         fake = FakeWhisperX()
         with tempfile.TemporaryDirectory() as directory:
             result = transcribe_with_whisperx(
-                self.audio_file(directory), language="en", device="cpu",
-                compute_type="int8", whisperx_module=fake,
+                self.audio_file(directory),
+                language="en",
+                device="cpu",
+                compute_type="int8",
+                whisperx_module=fake,
             )
         self.assertEqual(result["language"], "en")
         self.assertTrue(result["alignment_used"])
@@ -59,7 +60,9 @@ class StudioASRTests(unittest.TestCase):
         fake.load_align_model.side_effect = RuntimeError("aligner unavailable")
         with tempfile.TemporaryDirectory() as directory:
             result = transcribe_with_whisperx(
-                self.audio_file(directory), language="ja", device="cpu",
+                self.audio_file(directory),
+                language="ja",
+                device="cpu",
                 whisperx_module=fake,
             )
         self.assertFalse(result["alignment_used"])
@@ -72,7 +75,9 @@ class StudioASRTests(unittest.TestCase):
             with self.assertRaisesRegex(StudioASRError, "unsupported_asr_language"):
                 transcribe_with_whisperx(path, language="fr", whisperx_module=FakeWhisperX())
             with self.assertRaisesRegex(StudioASRError, "asr_audio_file_not_found"):
-                transcribe_with_whisperx(str(Path(directory) / "missing.wav"), language="ko", whisperx_module=FakeWhisperX())
+                transcribe_with_whisperx(
+                    str(Path(directory) / "missing.wav"), language="ko", whisperx_module=FakeWhisperX()
+                )
 
 
 if __name__ == "__main__":

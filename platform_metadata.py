@@ -1,4 +1,5 @@
 """Deterministic, review-only metadata formatting for supported destinations."""
+
 import re
 
 PLATFORM_LIMITS = {
@@ -52,13 +53,13 @@ def build_platform_metadata(platform, title, script):
     clean_title = re.sub(r"\s+", " ", title).strip()
     clean_script = re.sub(r"\s+", " ", script).strip()
     caption = f"{clean_title}\n\n{clean_script}"
-    tags = [f"#{tag}" for tag in PLATFORM_TAGS[platform][:limits["hashtags"]]]
+    tags = [f"#{tag}" for tag in PLATFORM_TAGS[platform][: limits["hashtags"]]]
     suffix = " " + " ".join(tags)
     caption = caption[: max(0, limits["caption"] - len(suffix))].rstrip() + suffix
     return {
         "platform": platform,
         **PLATFORM_DELIVERY_POLICIES[platform],
-        "title": clean_title[:limits["title"]],
+        "title": clean_title[: limits["title"]],
         "caption": caption,
         "hashtags": tags,
         "character_limits": dict(limits),

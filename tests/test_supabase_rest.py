@@ -80,16 +80,18 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertIn("RLS", raised.exception.public_message)
         self.assertNotIn("database password", raised.exception.public_message.lower())
 
-
     def test_ownership_transfer_rpc_uses_verified_user_jwt_and_allowlist(self):
         http = Mock()
         response = Mock(status_code=204)
         http.return_value = response
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
-        result = client.rpc("transfer_workspace_ownership", {
-            "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
-            "p_new_owner_id": "22222222-2222-4222-8222-222222222222",
-        })
+        result = client.rpc(
+            "transfer_workspace_ownership",
+            {
+                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "p_new_owner_id": "22222222-2222-4222-8222-222222222222",
+            },
+        )
         self.assertIsNone(result)
         args, kwargs = http.call_args
         self.assertEqual(args[0], "POST")
@@ -105,14 +107,17 @@ class SupabaseRestClientTests(unittest.TestCase):
         response.json.return_value = {"job_id": "job-1"}
         http.return_value = response
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
-        result = client.rpc("create_hosted_shorts_job", {
-            "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
-            "p_channel_id": "22222222-2222-4222-8222-222222222222",
-            "p_topic": "topic",
-            "p_title": "",
-            "p_script": "",
-            "p_platform_ids": ["youtube"],
-        })
+        result = client.rpc(
+            "create_hosted_shorts_job",
+            {
+                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "p_channel_id": "22222222-2222-4222-8222-222222222222",
+                "p_topic": "topic",
+                "p_title": "",
+                "p_script": "",
+                "p_platform_ids": ["youtube"],
+            },
+        )
         self.assertEqual(result["job_id"], "job-1")
         self.assertTrue(http.call_args.args[1].endswith("/rest/v1/rpc/create_hosted_shorts_job"))
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
@@ -129,10 +134,13 @@ class SupabaseRestClientTests(unittest.TestCase):
         }
         http.return_value = response
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
-        result = client.rpc("review_hosted_shorts_job", {
-            "p_job_id": "22222222-2222-4222-8222-222222222222",
-            "p_decision": "approve",
-        })
+        result = client.rpc(
+            "review_hosted_shorts_job",
+            {
+                "p_job_id": "22222222-2222-4222-8222-222222222222",
+                "p_decision": "approve",
+            },
+        )
         self.assertEqual(result["variant_count"], 2)
         self.assertTrue(http.call_args.args[1].endswith("/rest/v1/rpc/review_hosted_shorts_job"))
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
@@ -153,10 +161,13 @@ class SupabaseRestClientTests(unittest.TestCase):
         response.headers = {"Content-Range": "0-0/1234"}
         http.return_value = response
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
-        count = client.count("shorts_jobs", {
-            "workspace_id": "eq.wsp_1",
-            "stage": "eq.published",
-        })
+        count = client.count(
+            "shorts_jobs",
+            {
+                "workspace_id": "eq.wsp_1",
+                "stage": "eq.published",
+            },
+        )
         self.assertEqual(count, 1234)
         args, kwargs = http.call_args
         self.assertEqual(args[0], "HEAD")
@@ -185,19 +196,22 @@ class SupabaseRestClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.count("private.youtube_oauth_credentials", {"select": "*"})
 
-
     def test_shared_trend_tables_are_readable_with_verified_user_jwt(self):
         http = Mock()
         response = Mock(status_code=200)
         response.json.return_value = [{"topic": "AI"}]
         http.return_value = response
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
-        rows = client.select("public_trend_signals", {
-            "select": "topic",
-            "period_type": "eq.daily",
-        })
+        rows = client.select(
+            "public_trend_signals",
+            {
+                "select": "topic",
+                "period_type": "eq.daily",
+            },
+        )
         self.assertEqual(rows, [{"topic": "AI"}])
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+
     def test_hosted_approval_tables_are_allowlisted_with_verified_user_jwt(self):
         tables = (
             "shorts_job_studio_settings",
@@ -225,11 +239,14 @@ class SupabaseRestClientTests(unittest.TestCase):
         response.json.return_value = [{"layout": "global"}]
         http.return_value = response
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
-        rows = client.select("workspace_preferences", {
-            "select": "layout",
-            "workspace_id": "eq.wsp_1",
-            "user_id": "eq.22222222-2222-4222-8222-222222222222",
-        })
+        rows = client.select(
+            "workspace_preferences",
+            {
+                "select": "layout",
+                "workspace_id": "eq.wsp_1",
+                "user_id": "eq.22222222-2222-4222-8222-222222222222",
+            },
+        )
         self.assertEqual(rows, [{"layout": "global"}])
         args, kwargs = http.call_args
         self.assertTrue(args[1].endswith("/rest/v1/workspace_preferences"))
@@ -241,18 +258,20 @@ class SupabaseRestClientTests(unittest.TestCase):
         http = Mock()
         http.return_value = Mock(status_code=204)
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
-        result = client.delete("shorts_topic_queue", {
-            "topic_id": "eq.11111111-1111-4111-8111-111111111111",
-            "workspace_id": "eq.wsp_11111111-1111-4111-8111-111111111111",
-            "user_id": "eq.22222222-2222-4222-8222-222222222222",
-        })
+        result = client.delete(
+            "shorts_topic_queue",
+            {
+                "topic_id": "eq.11111111-1111-4111-8111-111111111111",
+                "workspace_id": "eq.wsp_11111111-1111-4111-8111-111111111111",
+                "user_id": "eq.22222222-2222-4222-8222-222222222222",
+            },
+        )
         self.assertIsNone(result)
         args, kwargs = http.call_args
         self.assertEqual(args[0], "DELETE")
         self.assertEqual(kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
         self.assertEqual(kwargs["params"]["workspace_id"], "eq.wsp_11111111-1111-4111-8111-111111111111")
         self.assertEqual(kwargs["params"]["user_id"], "eq.22222222-2222-4222-8222-222222222222")
-
 
     def test_private_schedule_table_supports_user_jwt_scoped_reads_and_writes(self):
         http = Mock()
@@ -268,25 +287,35 @@ class SupabaseRestClientTests(unittest.TestCase):
         workspace_id = "wsp_11111111-1111-4111-8111-111111111111"
         schedule_id = "22222222-2222-4222-8222-222222222222"
 
-        rows = client.select("shorts_job_schedules", {
-            "select": "schedule_id,workspace_id,job_id,scheduled_at,status",
-            "workspace_id": f"eq.{workspace_id}",
-        })
+        rows = client.select(
+            "shorts_job_schedules",
+            {
+                "select": "schedule_id,workspace_id,job_id,scheduled_at,status",
+                "workspace_id": f"eq.{workspace_id}",
+            },
+        )
         self.assertEqual(rows[0]["schedule_id"], "schedule-1")
 
-        inserted = client.insert("shorts_job_schedules", {
-            "workspace_id": workspace_id,
-            "job_id": "33333333-3333-4333-8333-333333333333",
-            "scheduled_at": "2026-12-03T12:00:00+00:00",
-            "created_by": "44444444-4444-4444-8444-444444444444",
-        })
+        inserted = client.insert(
+            "shorts_job_schedules",
+            {
+                "workspace_id": workspace_id,
+                "job_id": "33333333-3333-4333-8333-333333333333",
+                "scheduled_at": "2026-12-03T12:00:00+00:00",
+                "created_by": "44444444-4444-4444-8444-444444444444",
+            },
+        )
         self.assertEqual(inserted[0]["schedule_id"], "schedule-1")
 
-        updated = client.update("shorts_job_schedules", {
-            "schedule_id": f"eq.{schedule_id}",
-            "workspace_id": f"eq.{workspace_id}",
-            "status": "eq.scheduled",
-        }, {"status": "cancelled"})
+        updated = client.update(
+            "shorts_job_schedules",
+            {
+                "schedule_id": f"eq.{schedule_id}",
+                "workspace_id": f"eq.{workspace_id}",
+                "status": "eq.scheduled",
+            },
+            {"status": "cancelled"},
+        )
         self.assertEqual(updated[0]["status"], "cancelled")
 
         self.assertEqual(http.call_count, 3)
@@ -298,8 +327,6 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertEqual(http.call_args_list[1].args[0], "POST")
         self.assertEqual(http.call_args_list[2].args[0], "PATCH")
         self.assertEqual(http.call_args_list[2].kwargs["params"]["workspace_id"], f"eq.{workspace_id}")
-
-
 
     def test_studio_project_rpc_preserves_safe_revision_conflict_code(self):
         http = Mock()
@@ -313,12 +340,15 @@ class SupabaseRestClientTests(unittest.TestCase):
         http.return_value = response
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
         with self.assertRaises(SupabaseRestError) as raised:
-            client.rpc("save_hosted_studio_project", {
-                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
-                "p_job_id": "22222222-2222-4222-8222-222222222222",
-                "p_expected_revision": 1,
-                "p_document": {},
-            })
+            client.rpc(
+                "save_hosted_studio_project",
+                {
+                    "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                    "p_job_id": "22222222-2222-4222-8222-222222222222",
+                    "p_expected_revision": 1,
+                    "p_document": {},
+                },
+            )
         self.assertEqual(raised.exception.public_message, "Studio project revision conflict")
 
 

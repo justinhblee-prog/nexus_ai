@@ -51,7 +51,9 @@ class PlatformDeliveryStateTests(unittest.TestCase):
         ]
         for state, evidence in steps:
             session = advance_delivery_session(
-                session, state, evidence=evidence,
+                session,
+                state,
+                evidence=evidence,
                 provider_session_id="session-1",
                 provider_asset_id="asset-1",
             )
@@ -67,17 +69,25 @@ class PlatformDeliveryStateTests(unittest.TestCase):
     def test_ambiguous_provider_outcome_blocks_automatic_retry(self):
         session = new_delivery_session(**self.identity)
         session = advance_delivery_session(
-            session, "permission_verified", evidence="provider permission response",
+            session,
+            "permission_verified",
+            evidence="provider permission response",
         )
         session = advance_delivery_session(
-            session, "destination_verified", evidence="provider destination response",
+            session,
+            "destination_verified",
+            evidence="provider destination response",
         )
         session = advance_delivery_session(
-            session, "upload_initialized", evidence="provider returned upload session",
+            session,
+            "upload_initialized",
+            evidence="provider returned upload session",
             provider_session_id="session-ambiguous",
         )
         session = advance_delivery_session(
-            session, "unknown", evidence="connection lost after transfer request",
+            session,
+            "unknown",
+            evidence="connection lost after transfer request",
             error_code="provider_outcome_ambiguous",
         )
         self.assertEqual(session["state"], "unknown")
@@ -96,7 +106,9 @@ class PlatformDeliveryStateTests(unittest.TestCase):
     def test_failed_session_is_terminal_and_not_retryable(self):
         session = new_delivery_session(**self.identity)
         session = advance_delivery_session(
-            session, "failed", evidence="preflight validation failed",
+            session,
+            "failed",
+            evidence="preflight validation failed",
             error_code="missing_scope",
         )
         self.assertFalse(session["retry_permitted"])

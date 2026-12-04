@@ -8,18 +8,43 @@ ROOT = Path(__file__).resolve().parents[1]
 class WorkspacePreferencesMigrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.sql = (ROOT / "supabase/migrations/20261129050137_nexus_workspace_preferences.sql").read_text(encoding="utf-8")
-        cls.aurora_sql = (ROOT / "supabase/migrations/20261203184500_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8")
-        cls.locale_sql = (ROOT / "supabase/migrations/20261203210000_nexus_workspace_ui_locale.sql").read_text(encoding="utf-8")
+        cls.sql = (ROOT / "supabase/migrations/20261129050137_nexus_workspace_preferences.sql").read_text(
+            encoding="utf-8"
+        )
+        cls.aurora_sql = (ROOT / "supabase/migrations/20261203184500_nexus_workspace_aurora_theme.sql").read_text(
+            encoding="utf-8"
+        )
+        cls.locale_sql = (ROOT / "supabase/migrations/20261203210000_nexus_workspace_ui_locale.sql").read_text(
+            encoding="utf-8"
+        )
 
     def test_preferences_are_scoped_to_user_and_workspace(self):
-        self.assertIn("workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE", self.sql)
+        self.assertIn(
+            "workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE", self.sql
+        )
         self.assertIn("user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE", self.sql)
         self.assertIn("UNIQUE (workspace_id, user_id)", self.sql)
         self.assertIn("ENABLE ROW LEVEL SECURITY", self.sql)
 
     def test_only_allowlisted_appearance_values_are_stored(self):
-        for allowed in ("intelligence", "creator", "global", "operations", "charcoal", "navy", "light", "flat", "rounded", "glass", "comfortable", "compact", "pretendard", "malgun", "system", "expanded"):
+        for allowed in (
+            "intelligence",
+            "creator",
+            "global",
+            "operations",
+            "charcoal",
+            "navy",
+            "light",
+            "flat",
+            "rounded",
+            "glass",
+            "comfortable",
+            "compact",
+            "pretendard",
+            "malgun",
+            "system",
+            "expanded",
+        ):
             self.assertIn(allowed, self.sql)
         self.assertIn("accent ~ '^#[0-9A-Fa-f]{6}$'", self.sql)
 

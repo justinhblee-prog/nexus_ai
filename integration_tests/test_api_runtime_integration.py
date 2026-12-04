@@ -1,4 +1,5 @@
 """Exercise FastAPI session protection through a real Uvicorn process."""
+
 import os
 from pathlib import Path
 import socket
@@ -21,13 +22,15 @@ class ApiRuntimeIntegrationTests(unittest.TestCase):
                 port = listener.getsockname()[1]
 
             env = os.environ.copy()
-            env.update({
-                "NEXUS_API_PASSWORD": "integration-test-password",
-                "NEXUS_SESSION_SECRET": "test-session-secret-" + ("x" * 48),
-                "NEXUS_AUTH_ENABLED": "true",
-                "NEXUS_COOKIE_SECURE": "false",
-                "PYTHONPATH": str(repo_root) + os.pathsep + env.get("PYTHONPATH", ""),
-            })
+            env.update(
+                {
+                    "NEXUS_API_PASSWORD": "integration-test-password",
+                    "NEXUS_SESSION_SECRET": "test-session-secret-" + ("x" * 48),
+                    "NEXUS_AUTH_ENABLED": "true",
+                    "NEXUS_COOKIE_SECURE": "false",
+                    "PYTHONPATH": str(repo_root) + os.pathsep + env.get("PYTHONPATH", ""),
+                }
+            )
             server_code = (
                 "import api_server; "
                 "api_server.watch_legacy_topics_loop = lambda: None; api_server.watch_topics_loop = lambda *args, **kwargs: None; "
@@ -60,9 +63,7 @@ class ApiRuntimeIntegrationTests(unittest.TestCase):
                         time.sleep(0.2)
                 self.assertIsNotNone(status, "FastAPI did not become ready")
                 self.assertEqual(status.status_code, 200)
-                self.assertEqual(status.json(), {
-                    "configured": True, "authenticated": False, "required": True
-                })
+                self.assertEqual(status.json(), {"configured": True, "authenticated": False, "required": True})
 
                 self.assertEqual(session.get(base_url + "/api/overview", timeout=3).status_code, 401)
                 self.assertEqual(session.get(base_url + "/output/session-guard-check.mp4", timeout=3).status_code, 401)

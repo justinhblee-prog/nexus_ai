@@ -45,14 +45,34 @@ class SharedTrendStoreTests(unittest.TestCase):
     def test_unknown_source_health_is_stale_and_never_reports_growth(self):
         client = Mock()
         client.select.side_effect = [
-            [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1,
-              "source_score": 100, "source_score_label": "Google Trends approximate search traffic"}],
+            [
+                {
+                    "region": "KR",
+                    "topic": "AI agents",
+                    "source_name": "Google Trends KR",
+                    "rank_no": 1,
+                    "source_score": 100,
+                    "source_score_label": "Google Trends approximate search traffic",
+                }
+            ],
             [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}],
             [
-                {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 100,
-                 "source_score_label": "Google Trends approximate search traffic", "observed_at": "2026-12-02T10:00:00+00:00"},
-                {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 50,
-                 "source_score_label": "Google Trends approximate search traffic", "observed_at": "2026-12-01T10:00:00+00:00"},
+                {
+                    "region": "KR",
+                    "topic": "AI agents",
+                    "source_name": "Google Trends KR",
+                    "source_score": 100,
+                    "source_score_label": "Google Trends approximate search traffic",
+                    "observed_at": "2026-12-02T10:00:00+00:00",
+                },
+                {
+                    "region": "KR",
+                    "topic": "AI agents",
+                    "source_name": "Google Trends KR",
+                    "source_score": 50,
+                    "source_score_label": "Google Trends approximate search traffic",
+                    "observed_at": "2026-12-01T10:00:00+00:00",
+                },
             ],
         ]
         result = read_shared_trends(client)
@@ -71,13 +91,20 @@ class SharedTrendStoreTests(unittest.TestCase):
                 {"region": "KR", "topic": " ai   news ", "source_url": "javascript:alert(1)", "rank_no": 2},
                 {"region": "US", "topic": "AI News", "source_url": "https://example.test/us", "rank_no": 1},
                 {"region": "JP", "topic": "Robotics", "source_url": "http://example.test/b", "rank_no": 3},
-                {"region": "FR", "topic": "Credential leak", "source_url": "https://user:pass@example.test/story", "rank_no": 1},
+                {
+                    "region": "FR",
+                    "topic": "Credential leak",
+                    "source_url": "https://user:pass@example.test/story",
+                    "rank_no": 1,
+                },
             ],
             [{"status": "partial", "item_count": 4, "source_summary": {"Feed": {"status": "failed"}}}],
             [],
         ]
         result = read_shared_trends(client)
-        self.assertEqual([item["topic"] for item in result["items"]], ["AI News", "AI News", "Robotics", "Credential leak"])
+        self.assertEqual(
+            [item["topic"] for item in result["items"]], ["AI News", "AI News", "Robotics", "Credential leak"]
+        )
         self.assertEqual(result["items"][0]["source_url"], "https://example.test/a")
         self.assertEqual(result["items"][1]["region"], "US")
         self.assertEqual(result["items"][1]["source_url"], "https://example.test/us")
@@ -91,8 +118,22 @@ class SharedTrendStoreTests(unittest.TestCase):
         client = Mock()
         client.select.side_effect = [
             [
-                {"region": "KR", "topic": "AI one", "source_name": "Feed A", "rank_no": 1, "source_rank": 1, "growth_pct": None},
-                {"region": "KR", "topic": "AI two", "source_name": "Feed B", "rank_no": 2, "source_rank": 2, "growth_pct": None},
+                {
+                    "region": "KR",
+                    "topic": "AI one",
+                    "source_name": "Feed A",
+                    "rank_no": 1,
+                    "source_rank": 1,
+                    "growth_pct": None,
+                },
+                {
+                    "region": "KR",
+                    "topic": "AI two",
+                    "source_name": "Feed B",
+                    "rank_no": 2,
+                    "source_rank": 2,
+                    "growth_pct": None,
+                },
                 {"region": "US", "topic": "AI one", "source_name": "Feed C", "rank_no": 1, "source_rank": 1},
             ],
             [{"status": "partial", "item_count": 3, "source_summary": {}}],
@@ -118,7 +159,11 @@ class SharedTrendStoreTests(unittest.TestCase):
             for index in range(101)
         ]
         rows.append({"region": "US", "topic": "US Trend", "source_name": "Google Trends US", "rank_no": 1})
-        client.select.side_effect = [rows, [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}], []]
+        client.select.side_effect = [
+            rows,
+            [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}],
+            [],
+        ]
         result = read_shared_trends(client, limit=100)
         self.assertEqual(len(result["items"]), 100)
         self.assertEqual(result["market_summary"]["KR"]["signal_count"], 101)
@@ -151,14 +196,43 @@ class SharedTrendStoreTests(unittest.TestCase):
     def test_reader_computes_growth_only_from_comparable_historical_observations(self):
         client = Mock()
         client.select.side_effect = [
-            [{"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1,
-              "source_score": 100, "source_score_label": "Google Trends approximate search traffic", "created_at": "2026-12-02T10:00:00+00:00"}],
-            [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {"Google Trends US": {"status": "success"}}}],
             [
-                {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 100,
-                 "source_score_label": "Google Trends approximate search traffic", "source_rank": 1, "observed_at": "2026-12-02T10:00:00+00:00"},
-                {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 50,
-                 "source_score_label": "Google Trends approximate search traffic", "source_rank": 3, "observed_at": "2026-12-01T10:00:00+00:00"},
+                {
+                    "region": "US",
+                    "topic": "AI agents",
+                    "source_name": "Google Trends US",
+                    "rank_no": 1,
+                    "source_score": 100,
+                    "source_score_label": "Google Trends approximate search traffic",
+                    "created_at": "2026-12-02T10:00:00+00:00",
+                }
+            ],
+            [
+                {
+                    "status": "success",
+                    "completed_at": "2026-12-02T10:00:00+00:00",
+                    "source_summary": {"Google Trends US": {"status": "success"}},
+                }
+            ],
+            [
+                {
+                    "region": "US",
+                    "topic": "AI agents",
+                    "source_name": "Google Trends US",
+                    "source_score": 100,
+                    "source_score_label": "Google Trends approximate search traffic",
+                    "source_rank": 1,
+                    "observed_at": "2026-12-02T10:00:00+00:00",
+                },
+                {
+                    "region": "US",
+                    "topic": "AI agents",
+                    "source_name": "Google Trends US",
+                    "source_score": 50,
+                    "source_score_label": "Google Trends approximate search traffic",
+                    "source_rank": 3,
+                    "observed_at": "2026-12-01T10:00:00+00:00",
+                },
             ],
         ]
         result = read_shared_trends(client)
@@ -171,11 +245,33 @@ class SharedTrendStoreTests(unittest.TestCase):
     def test_failed_source_is_marked_stale_and_has_no_growth_rate(self):
         client = Mock()
         client.select.side_effect = [
-            [{"region": "KR", "topic": "Old signal", "source_name": "Google Trends KR", "rank_no": 1,
-              "source_score": 90, "source_score_label": "Google Trends approximate search traffic"}],
-            [{"status": "partial", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {"Google Trends KR": {"status": "failed"}}}],
-            [{"region": "KR", "topic": "Old signal", "source_name": "Google Trends KR", "source_score": 45,
-              "source_score_label": "Google Trends approximate search traffic", "observed_at": "2026-12-01T10:00:00+00:00"}],
+            [
+                {
+                    "region": "KR",
+                    "topic": "Old signal",
+                    "source_name": "Google Trends KR",
+                    "rank_no": 1,
+                    "source_score": 90,
+                    "source_score_label": "Google Trends approximate search traffic",
+                }
+            ],
+            [
+                {
+                    "status": "partial",
+                    "completed_at": "2026-12-02T10:00:00+00:00",
+                    "source_summary": {"Google Trends KR": {"status": "failed"}},
+                }
+            ],
+            [
+                {
+                    "region": "KR",
+                    "topic": "Old signal",
+                    "source_name": "Google Trends KR",
+                    "source_score": 45,
+                    "source_score_label": "Google Trends approximate search traffic",
+                    "observed_at": "2026-12-01T10:00:00+00:00",
+                }
+            ],
         ]
         item = read_shared_trends(client)["items"][0]
         self.assertTrue(item["stale"])
@@ -213,7 +309,9 @@ class SharedTrendPersistenceTests(unittest.TestCase):
         self.assertIn("No Supabase writes were made", workflow)
 
     def test_observation_migration_region_constraint_matches_all_collector_markets(self):
-        migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
+        migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(
+            encoding="utf-8"
+        )
         constraint = migration.split("region text NOT NULL CHECK (region IN (", 1)[1].split("))", 1)[0]
         allowed_regions = {part.strip().strip("'") for part in constraint.split(",")}
         self.assertEqual(allowed_regions, set(OBSERVATION_REGIONS))
@@ -238,10 +336,62 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                 );
             """)
             rows = [
-                ("daily", "KR", 1, "Korea topic", "Feed KR", None, 10, "points", None, None, None, "2026-11-28T00:00:00"),
-                ("daily", "CA", 2, "Canada topic", "Feed CA", None, 15, "points", None, None, None, "2026-11-28T00:00:00"),
-                ("daily", "KE", 3, "Kenya topic", "Feed KE", None, 18, "points", None, None, None, "2026-11-28T00:00:00"),
-                ("daily", "GLOBAL", 4, "Global topic", "Feed Global", None, 20, "points", None, None, None, "2026-11-28T00:00:00"),
+                (
+                    "daily",
+                    "KR",
+                    1,
+                    "Korea topic",
+                    "Feed KR",
+                    None,
+                    10,
+                    "points",
+                    None,
+                    None,
+                    None,
+                    "2026-11-28T00:00:00",
+                ),
+                (
+                    "daily",
+                    "CA",
+                    2,
+                    "Canada topic",
+                    "Feed CA",
+                    None,
+                    15,
+                    "points",
+                    None,
+                    None,
+                    None,
+                    "2026-11-28T00:00:00",
+                ),
+                (
+                    "daily",
+                    "KE",
+                    3,
+                    "Kenya topic",
+                    "Feed KE",
+                    None,
+                    18,
+                    "points",
+                    None,
+                    None,
+                    None,
+                    "2026-11-28T00:00:00",
+                ),
+                (
+                    "daily",
+                    "GLOBAL",
+                    4,
+                    "Global topic",
+                    "Feed Global",
+                    None,
+                    20,
+                    "points",
+                    None,
+                    None,
+                    None,
+                    "2026-11-28T00:00:00",
+                ),
             ]
             conn.executemany("INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
             conn.execute(
@@ -249,8 +399,23 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                    (period_type,status,started_at,completed_at,item_count,
                     successful_sources,failed_sources,source_summary_json)
                    VALUES (?,?,?,?,?,?,?,?)""",
-                ("daily", "success", "2026-11-28T00:00:00", "2026-11-28T00:01:00",
-                 4, 4, 0, json.dumps({"Feed KR": {"status": "success"}, "Feed CA": {"status": "success"}, "Feed KE": {"status": "success"}, "Feed Global": {"status": "success"}})),
+                (
+                    "daily",
+                    "success",
+                    "2026-11-28T00:00:00",
+                    "2026-11-28T00:01:00",
+                    4,
+                    4,
+                    0,
+                    json.dumps(
+                        {
+                            "Feed KR": {"status": "success"},
+                            "Feed CA": {"status": "success"},
+                            "Feed KE": {"status": "success"},
+                            "Feed Global": {"status": "success"},
+                        }
+                    ),
+                ),
             )
             conn.commit()
             conn.close()
@@ -282,16 +447,36 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             """)
             conn.execute(
                 "INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                ("daily", "KR", 1, "Topic", "Feed", "https://example.test", 10,
-                 "source points", None, None, "source rank", "2026-11-28T00:00:00"),
+                (
+                    "daily",
+                    "KR",
+                    1,
+                    "Topic",
+                    "Feed",
+                    "https://example.test",
+                    10,
+                    "source points",
+                    None,
+                    None,
+                    "source rank",
+                    "2026-11-28T00:00:00",
+                ),
             )
             conn.execute(
                 """INSERT INTO radar_scans
                    (period_type,status,started_at,completed_at,item_count,
                     successful_sources,failed_sources,source_summary_json)
                    VALUES (?,?,?,?,?,?,?,?)""",
-                ("daily", "partial", "2026-11-28T00:00:00", "2026-11-28T00:01:00",
-                 1, 1, 1, json.dumps({"Feed": {"status": "success"}, "Broken Feed": {"status": "failed"}})),
+                (
+                    "daily",
+                    "partial",
+                    "2026-11-28T00:00:00",
+                    "2026-11-28T00:01:00",
+                    1,
+                    1,
+                    1,
+                    json.dumps({"Feed": {"status": "success"}, "Broken Feed": {"status": "failed"}}),
+                ),
             )
             conn.commit()
             conn.close()
@@ -308,9 +493,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual(observations[0]["source_name"], "Feed")
             self.assertEqual(observations[0]["source_rank"], 1)
             self.assertEqual(observations[0]["observed_at"], "2026-11-28T00:01:00")
-            admin.delete_stale_public_trend_signals.assert_called_once_with(
-                "daily", "Feed", "2026-11-28T00:00:00"
-            )
+            admin.delete_stale_public_trend_signals.assert_called_once_with("daily", "Feed", "2026-11-28T00:00:00")
 
     def test_persist_period_keeps_current_signals_when_history_table_is_not_deployed(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -332,16 +515,36 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             """)
             conn.execute(
                 "INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                ("daily", "KR", 1, "AI agents", "Google Trends KR", "https://example.test",
-                 80, "interest index", None, None, "source rank", "2026-12-03T00:00:00"),
+                (
+                    "daily",
+                    "KR",
+                    1,
+                    "AI agents",
+                    "Google Trends KR",
+                    "https://example.test",
+                    80,
+                    "interest index",
+                    None,
+                    None,
+                    "source rank",
+                    "2026-12-03T00:00:00",
+                ),
             )
             conn.execute(
                 """INSERT INTO radar_scans
                    (period_type,status,started_at,completed_at,item_count,
                     successful_sources,failed_sources,source_summary_json)
                    VALUES (?,?,?,?,?,?,?,?)""",
-                ("daily", "success", "2026-12-03T00:00:00", "2026-12-03T00:01:00",
-                 1, 1, 0, json.dumps({"Google Trends KR": {"status": "success"}})),
+                (
+                    "daily",
+                    "success",
+                    "2026-12-03T00:00:00",
+                    "2026-12-03T00:01:00",
+                    1,
+                    1,
+                    0,
+                    json.dumps({"Google Trends KR": {"status": "success"}}),
+                ),
             )
             conn.commit()
             conn.close()
@@ -364,9 +567,11 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             path = str(Path(temp) / "persistent" / "radar.db")
             scanner = Mock()
             admin = Mock()
-            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": path}), \
-                 patch.object(worker.trend_radar, "DB_PATH", "default.db"), \
-                 patch.object(worker, "persist_period", return_value=4) as persist:
+            with (
+                patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": path}),
+                patch.object(worker.trend_radar, "DB_PATH", "default.db"),
+                patch.object(worker, "persist_period", return_value=4) as persist,
+            ):
                 result = worker.run_once(admin=admin, scanner=scanner)
                 self.assertEqual(worker.trend_radar.DB_PATH, path)
                 self.assertEqual(result, {"daily": 4, "weekly": 4})
@@ -410,8 +615,16 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                                (period_type,status,started_at,completed_at,item_count,
                                 successful_sources,failed_sources,source_summary_json)
                                VALUES (?,?,?,?,?,?,?,?)""",
-                            ("daily", "failed", "2026-11-28T00:00:00", "2026-11-28T00:01:00",
-                             0, 0, 5, json.dumps({"scan_error": "TimeoutError"})),
+                            (
+                                "daily",
+                                "failed",
+                                "2026-11-28T00:00:00",
+                                "2026-11-28T00:01:00",
+                                0,
+                                0,
+                                5,
+                                json.dumps({"scan_error": "TimeoutError"}),
+                            ),
                         )
                         conn.commit()
                         raise TimeoutError("temporary feed failure")
@@ -420,16 +633,14 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                            (period_type,status,started_at,completed_at,item_count,
                             successful_sources,failed_sources,source_summary_json)
                            VALUES (?,?,?,?,?,?,?,?)""",
-                        ("weekly", "success", "2026-11-28T00:02:00", "2026-11-28T00:03:00",
-                         2, 5, 0, "{}"),
+                        ("weekly", "success", "2026-11-28T00:02:00", "2026-11-28T00:03:00", 2, 5, 0, "{}"),
                     )
                     conn.commit()
                 finally:
                     conn.close()
 
             admin = Mock()
-            with patch.dict(os.environ, {}, clear=True), \
-                 patch.object(worker.trend_radar, "DB_PATH", str(path)):
+            with patch.dict(os.environ, {}, clear=True), patch.object(worker.trend_radar, "DB_PATH", str(path)):
                 with self.assertRaisesRegex(RuntimeError, "daily scan"):
                     worker.run_once(admin=admin, scanner=scanner, db_path=str(path))
 
@@ -458,22 +669,59 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                 );
             """)
             rows = [
-                ("daily", "KR", 1, "Safe", "Feed Safe", "https://example.test/safe", 10, "points", None, None, None, "2026-12-03T00:00:00"),
-                ("daily", "KR", 2, "Credentialed", "Feed Credentials", "https://user:pass@example.test/story", 9, "points", None, None, None, "2026-12-03T00:00:00"),
-                ("daily", "KR", 3, "Malformed", "Feed Malformed", "https://example.test/story ", 8, "points", None, None, None, "2026-12-03T00:00:00"),
+                (
+                    "daily",
+                    "KR",
+                    1,
+                    "Safe",
+                    "Feed Safe",
+                    "https://example.test/safe",
+                    10,
+                    "points",
+                    None,
+                    None,
+                    None,
+                    "2026-12-03T00:00:00",
+                ),
+                (
+                    "daily",
+                    "KR",
+                    2,
+                    "Credentialed",
+                    "Feed Credentials",
+                    "https://user:pass@example.test/story",
+                    9,
+                    "points",
+                    None,
+                    None,
+                    None,
+                    "2026-12-03T00:00:00",
+                ),
+                (
+                    "daily",
+                    "KR",
+                    3,
+                    "Malformed",
+                    "Feed Malformed",
+                    "https://example.test/story ",
+                    8,
+                    "points",
+                    None,
+                    None,
+                    None,
+                    "2026-12-03T00:00:00",
+                ),
             ]
             conn.executemany("INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
             source_summary = {
-                name: {"status": "success"}
-                for name in ("Feed Safe", "Feed Credentials", "Feed Malformed")
+                name: {"status": "success"} for name in ("Feed Safe", "Feed Credentials", "Feed Malformed")
             }
             conn.execute(
                 """INSERT INTO radar_scans
                    (period_type,status,started_at,completed_at,item_count,
                     successful_sources,failed_sources,source_summary_json)
                    VALUES (?,?,?,?,?,?,?,?)""",
-                ("daily", "success", "2026-12-03T00:00:00", "2026-12-03T00:01:00",
-                 3, 3, 0, json.dumps(source_summary)),
+                ("daily", "success", "2026-12-03T00:00:00", "2026-12-03T00:01:00", 3, 3, 0, json.dumps(source_summary)),
             )
             conn.commit()
             conn.close()

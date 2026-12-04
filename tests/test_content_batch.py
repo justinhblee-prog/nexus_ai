@@ -16,14 +16,28 @@ SPEC.loader.exec_module(batch)
 class ContentBatchTests(unittest.TestCase):
     def test_cli_accepts_a_separate_output_directory_for_new_batches(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(sys, "argv", [
-                "run-content-batch.py", "--execute", "--allow-cloud-tts",
-                "--output-dir", tmp,
-            ]), patch.dict(os.environ, {
-                "NEXUS_ALLOW_PAID_OPENAI": "0",
-                "NEXUS_ALLOW_PAID_IMAGE_API": "0",
-            }), patch.object(batch, "preflight_local_runtime", return_value={"ollama_model": "test"}), \
-                 patch.object(batch, "run_batch", return_value=0) as run:
+            with (
+                patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "run-content-batch.py",
+                        "--execute",
+                        "--allow-cloud-tts",
+                        "--output-dir",
+                        tmp,
+                    ],
+                ),
+                patch.dict(
+                    os.environ,
+                    {
+                        "NEXUS_ALLOW_PAID_OPENAI": "0",
+                        "NEXUS_ALLOW_PAID_IMAGE_API": "0",
+                    },
+                ),
+                patch.object(batch, "preflight_local_runtime", return_value={"ollama_model": "test"}),
+                patch.object(batch, "run_batch", return_value=0) as run,
+            ):
                 result = batch.main()
         self.assertEqual(result, 0)
         run.assert_called_once_with(13, 17, output_dir=tmp, resume=False)
@@ -35,10 +49,13 @@ class ContentBatchTests(unittest.TestCase):
             "output_dir": str(destination),
             "target": {"originals": 13, "platform_variants": 17},
             "records": [],
-            "masters": [{
-                "id": "original-01", "title": "Title",
-                "sentences": ["a", "b", "c", "d"],
-            }],
+            "masters": [
+                {
+                    "id": "original-01",
+                    "title": "Title",
+                    "sentences": ["a", "b", "c", "d"],
+                }
+            ],
             "seen_fingerprints": ["a" * 64],
         }
         self.assertTrue(batch._validate_checkpoint_payload(valid, destination, 13, 17))
@@ -58,17 +75,26 @@ class ContentBatchTests(unittest.TestCase):
             "schema_version": 1,
             "output_dir": str(destination),
             "target": {"originals": 13, "platform_variants": 17},
-            "masters": [{
-                "id": "original-01", "title": "Master title",
-                "sentences": ["one", "two", "three", "four"],
-            }],
+            "masters": [
+                {
+                    "id": "original-01",
+                    "title": "Master title",
+                    "sentences": ["one", "two", "three", "four"],
+                }
+            ],
             "seen_fingerprints": [script_digest],
-            "records": [{
-                "id": "original-01", "kind": "original", "parent_id": None,
-                "platform": None, "ok": True, "video_path": "/tmp/master.mp4",
-                "script_sha256": script_digest,
-                "qa": {"metadata": {"sha256": artifact_digest}},
-            }],
+            "records": [
+                {
+                    "id": "original-01",
+                    "kind": "original",
+                    "parent_id": None,
+                    "platform": None,
+                    "ok": True,
+                    "video_path": "/tmp/master.mp4",
+                    "script_sha256": script_digest,
+                    "qa": {"metadata": {"sha256": artifact_digest}},
+                }
+            ],
         }
         self.assertTrue(batch._validate_checkpoint_payload(valid, destination, 13, 17))
 
@@ -81,16 +107,19 @@ class ContentBatchTests(unittest.TestCase):
         self.assertFalse(batch._validate_checkpoint_payload(duplicate_master, destination, 13, 17))
 
         missing_artifact_fingerprint = dict(valid)
-        missing_artifact_fingerprint["records"] = [
-            {**valid["records"][0], "qa": {"metadata": {}}}
-        ]
+        missing_artifact_fingerprint["records"] = [{**valid["records"][0], "qa": {"metadata": {}}}]
         self.assertFalse(batch._validate_checkpoint_payload(missing_artifact_fingerprint, destination, 13, 17))
 
         unknown_platform = dict(valid)
-        unknown_platform["records"] = [{
-            "id": "variant-01", "kind": "platform_variant", "parent_id": "original-01",
-            "platform": "Unknown Platform", "ok": False,
-        }]
+        unknown_platform["records"] = [
+            {
+                "id": "variant-01",
+                "kind": "platform_variant",
+                "parent_id": "original-01",
+                "platform": "Unknown Platform",
+                "ok": False,
+            }
+        ]
         self.assertFalse(batch._validate_checkpoint_payload(unknown_platform, destination, 13, 17))
 
         orphaned_original = dict(valid)
@@ -98,10 +127,16 @@ class ContentBatchTests(unittest.TestCase):
         self.assertFalse(batch._validate_checkpoint_payload(orphaned_original, destination, 13, 17))
 
         missing_variant_parent = dict(valid)
-        missing_variant_parent["records"] = [{
-            "id": "variant-01", "kind": "platform_variant", "parent_id": None,
-            "platform": batch.PLATFORMS[0], "ok": False, "failed_stage": "local_ollama_adaptation",
-        }]
+        missing_variant_parent["records"] = [
+            {
+                "id": "variant-01",
+                "kind": "platform_variant",
+                "parent_id": None,
+                "platform": batch.PLATFORMS[0],
+                "ok": False,
+                "failed_stage": "local_ollama_adaptation",
+            }
+        ]
         self.assertFalse(batch._validate_checkpoint_payload(missing_variant_parent, destination, 13, 17))
 
     def test_checkpoint_reuse_rejects_duplicate_video_paths(self):
@@ -110,17 +145,27 @@ class ContentBatchTests(unittest.TestCase):
             artifact.write_bytes(b"verified video artifact")
             digest = __import__("hashlib").sha256(artifact.read_bytes()).hexdigest()
             first = {
-                "id": "original-01", "ok": True, "video_path": str(artifact),
+                "id": "original-01",
+                "ok": True,
+                "video_path": str(artifact),
                 "qa": {"metadata": {"sha256": digest}},
             }
             duplicate = {
-                "id": "original-02", "ok": True, "video_path": str(artifact),
+                "id": "original-02",
+                "ok": True,
+                "video_path": str(artifact),
                 "qa": {"metadata": {"sha256": digest}},
             }
             reused = set()
-            with patch.object(batch, "validate_video", return_value={
-                "ok": True, "metadata": {"sha256": digest}, "errors": [],
-            }) as validate:
+            with patch.object(
+                batch,
+                "validate_video",
+                return_value={
+                    "ok": True,
+                    "metadata": {"sha256": digest},
+                    "errors": [],
+                },
+            ) as validate:
                 first["script_text"] = "기존 체크포인트의 문장입니다."
                 self.assertIsNotNone(batch._reuse_checkpoint_record(first, reused))
                 self.assertEqual(first["factuality_review"]["unverified_claim_count"], 1)
@@ -141,9 +186,7 @@ class ContentBatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp)
             with batch._batch_execution_lock(destination):
-                with self.assertRaisesRegex(
-                    RuntimeError, "content_batch_already_running_for_output_directory"
-                ):
+                with self.assertRaisesRegex(RuntimeError, "content_batch_already_running_for_output_directory"):
                     with batch._batch_execution_lock(destination):
                         pass
             with batch._batch_execution_lock(destination):
@@ -177,10 +220,16 @@ class ContentBatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(sys.modules, {"video_maker": fake_renderer}):
                 with patch.object(batch, "generate_local_script", side_effect=generate):
-                    with patch.object(batch, "validate_video", side_effect=lambda path: {
-                        "ok": True, "errors": [], "checks": {},
-                        "metadata": {"sha256": __import__("hashlib").sha256(Path(path).read_bytes()).hexdigest()},
-                    }):
+                    with patch.object(
+                        batch,
+                        "validate_video",
+                        side_effect=lambda path: {
+                            "ok": True,
+                            "errors": [],
+                            "checks": {},
+                            "metadata": {"sha256": __import__("hashlib").sha256(Path(path).read_bytes()).hexdigest()},
+                        },
+                    ):
                         with patch.object(batch.time, "sleep"):
                             with self.assertRaises(KeyboardInterrupt):
                                 batch.run_batch(output_dir=tmp)
@@ -275,12 +324,17 @@ class ContentBatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(sys.modules, {"video_maker": fake_renderer}):
                 with patch.object(batch, "generate_local_script", side_effect=generate):
-                    with patch.object(batch, "validate_video", return_value={
-                        "ok": True, "errors": [],
-                        "checks": {"vertical_1080x1920": True, "h264_video": True},
-                        "warnings": ["audio_mean_volume_too_low"],
-                        "signal_analysis": {"available": True, "metrics": {"mean_volume_db": "-42.0"}},
-                    }):
+                    with patch.object(
+                        batch,
+                        "validate_video",
+                        return_value={
+                            "ok": True,
+                            "errors": [],
+                            "checks": {"vertical_1080x1920": True, "h264_video": True},
+                            "warnings": ["audio_mean_volume_too_low"],
+                            "signal_analysis": {"available": True, "metrics": {"mean_volume_db": "-42.0"}},
+                        },
+                    ):
                         result = batch.run_batch(output_dir=tmp)
 
             report = __import__("json").loads((Path(tmp) / "content-batch-report.json").read_text(encoding="utf-8"))

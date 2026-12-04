@@ -18,7 +18,14 @@ def _token_path(channel_name):
 def get_channel_token_status(channel_name):
     token_file = _token_path(channel_name)
     if not os.path.exists(token_file):
-        return {"exists": False, "upload": False, "analytics": False, "expired": False, "refreshable": False, "error": None}
+        return {
+            "exists": False,
+            "upload": False,
+            "analytics": False,
+            "expired": False,
+            "refreshable": False,
+            "error": None,
+        }
     try:
         creds = Credentials.from_authorized_user_file(token_file)
         return {
@@ -30,7 +37,14 @@ def get_channel_token_status(channel_name):
             "error": None,
         }
     except Exception as exc:
-        return {"exists": True, "upload": False, "analytics": False, "expired": False, "refreshable": False, "error": type(exc).__name__}
+        return {
+            "exists": True,
+            "upload": False,
+            "analytics": False,
+            "expired": False,
+            "refreshable": False,
+            "error": type(exc).__name__,
+        }
 
 
 def get_auth_url(channel_name):
@@ -72,6 +86,7 @@ def upload_to_youtube(channel_name, video_path, title, description="AI 자동 �
             if not creds.refresh_token:
                 return False, "NEED_AUTH"
             from google.auth.transport.requests import Request
+
             creds.refresh(Request())
             with open(token_file, "w", encoding="utf-8") as token_file_handle:
                 token_file_handle.write(creds.to_json())

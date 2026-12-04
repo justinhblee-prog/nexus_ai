@@ -1,4 +1,5 @@
 """Canonical preview snapshot for per-transfer TikTok creator consent."""
+
 from __future__ import annotations
 
 import hashlib
@@ -12,7 +13,9 @@ class TikTokInboxConsentError(ValueError):
     pass
 
 
-def build_tiktok_inbox_consent_snapshot(variant: dict, destination_connection_id: str | None = None, reviewed_copy: dict | None = None) -> dict:
+def build_tiktok_inbox_consent_snapshot(
+    variant: dict, destination_connection_id: str | None = None, reviewed_copy: dict | None = None
+) -> dict:
     """Build the exact editable copy/media identity a creator must review before transfer."""
     if not isinstance(variant, dict) or variant.get("platform_id") != "tiktok":
         raise TikTokInboxConsentError("Only TikTok platform variants can be transferred")
@@ -65,9 +68,7 @@ def build_tiktok_inbox_consent_snapshot(variant: dict, destination_connection_id
         "description": description.strip(),
         "hashtags": clean_hashtags,
     }
-    canonical = json.dumps(
-        snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
+    canonical = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return {
         **snapshot,
         "content_sha256": hashlib.sha256(canonical).hexdigest(),

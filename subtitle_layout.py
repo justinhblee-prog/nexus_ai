@@ -53,9 +53,9 @@ def wrap_subtitle_lines(text, font, draw, max_width=840, max_lines=6):
     return lines, truncated
 
 
-def subtitle_box_geometry(line_count, frame_height=1920, line_height=90,
-                          padding_top=28, padding_bottom=22,
-                          safe_top=340, safe_bottom=1540):
+def subtitle_box_geometry(
+    line_count, frame_height=1920, line_height=90, padding_top=28, padding_bottom=22, safe_top=340, safe_bottom=1540
+):
     """Center subtitle box while keeping it clear of top/bottom UI overlays."""
     count = max(1, int(line_count))
     box_height = count * line_height + padding_top + padding_bottom
@@ -75,15 +75,18 @@ def subtitle_box_geometry(line_count, frame_height=1920, line_height=90,
 
 def contrast_ratio(foreground, background):
     """Return WCAG relative-luminance contrast ratio for two sRGB RGB triples."""
+
     def luminance(rgb):
-        if (not isinstance(rgb, (tuple, list)) or len(rgb) != 3
-                or any(not isinstance(value, int) or value < 0 or value > 255 for value in rgb)):
+        if (
+            not isinstance(rgb, (tuple, list))
+            or len(rgb) != 3
+            or any(not isinstance(value, int) or value < 0 or value > 255 for value in rgb)
+        ):
             raise ValueError("rgb_color_must_contain_three_8bit_integers")
         channels = []
         for value in rgb:
             channel = value / 255.0
-            channels.append(channel / 12.92 if channel <= 0.04045
-                            else ((channel + 0.055) / 1.055) ** 2.4)
+            channels.append(channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4)
         return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
 
     first = luminance(foreground)
@@ -91,8 +94,8 @@ def contrast_ratio(foreground, background):
     lighter, darker = max(first, second), min(first, second)
     return (lighter + 0.05) / (darker + 0.05)
 
-def validate_text_bounds(draw, text, font, origin, bounds, error_code,
-                         stroke_width=0):
+
+def validate_text_bounds(draw, text, font, origin, bounds, error_code, stroke_width=0):
     """Measure actual Pillow glyph bounds and reject text outside its safe rectangle."""
     if not isinstance(bounds, (tuple, list)) or len(bounds) != 4:
         raise ValueError("text_bounds_must_be_left_top_right_bottom")
@@ -100,21 +103,19 @@ def validate_text_bounds(draw, text, font, origin, bounds, error_code,
     if right <= left or bottom <= top:
         raise ValueError("text_bounds_rectangle_invalid")
     try:
-        x1, y1, x2, y2 = draw.textbbox(
-            origin, str(text or ""), font=font, stroke_width=stroke_width
-        )
+        x1, y1, x2, y2 = draw.textbbox(origin, str(text or ""), font=font, stroke_width=stroke_width)
     except TypeError:
         # Lightweight draw doubles used by older integrations may not expose
         # Pillow's stroke_width keyword; production Pillow always does.
         x1, y1, x2, y2 = draw.textbbox(origin, str(text or ""), font=font)
     measured = {
-        "left": int(x1), "top": int(y1), "right": int(x2), "bottom": int(y2),
-        "width": max(0, int(x2 - x1)), "height": max(0, int(y2 - y1)),
+        "left": int(x1),
+        "top": int(y1),
+        "right": int(x2),
+        "bottom": int(y2),
+        "width": max(0, int(x2 - x1)),
+        "height": max(0, int(y2 - y1)),
     }
-    if (
-        x1 < left or y1 < top or x2 > right or y2 > bottom
-        or x2 <= x1 or y2 <= y1
-    ):
+    if x1 < left or y1 < top or x2 > right or y2 > bottom or x2 <= x1 or y2 <= y1:
         raise ValueError(error_code)
     return measured
-

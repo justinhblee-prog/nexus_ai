@@ -24,14 +24,19 @@ class SupabaseAdminClientTests(unittest.TestCase):
         with self.assertRaises(SupabaseAdminError):
             SupabaseAdminRestClient({**ENV, "NEXUS_SUPABASE_SERVICE_ROLE_KEY": "sb_publishable_not_admin"})
         with self.assertRaises(SupabaseAdminError):
-            SupabaseAdminRestClient({
+            SupabaseAdminRestClient(
+                {
+                    "NEXUS_SUPABASE_URL": ENV["NEXUS_SUPABASE_URL"],
+                    "NEXUS_SUPABASE_SECRET_KEY": "sb_publishable_not_admin",
+                }
+            )
+        opaque = SupabaseAdminRestClient(
+            {
                 "NEXUS_SUPABASE_URL": ENV["NEXUS_SUPABASE_URL"],
-                "NEXUS_SUPABASE_SECRET_KEY": "sb_publishable_not_admin",
-            })
-        opaque = SupabaseAdminRestClient({
-            "NEXUS_SUPABASE_URL": ENV["NEXUS_SUPABASE_URL"],
-            "NEXUS_SUPABASE_SECRET_KEY": "sb_secret_exampleopaquevalue",
-        }, http_request=Mock())
+                "NEXUS_SUPABASE_SECRET_KEY": "sb_secret_exampleopaquevalue",
+            },
+            http_request=Mock(),
+        )
         self.assertTrue(opaque.uses_opaque_secret_key)
         legacy = SupabaseAdminRestClient(ENV, http_request=Mock())
         self.assertFalse(legacy.uses_opaque_secret_key)
@@ -42,10 +47,13 @@ class SupabaseAdminClientTests(unittest.TestCase):
         response.json.return_value = [{"user_id": "user-1"}]
         http.return_value = response
         secret = "sb_secret_exampleopaquevalue"
-        client = SupabaseAdminRestClient({
-            "NEXUS_SUPABASE_URL": ENV["NEXUS_SUPABASE_URL"],
-            "NEXUS_SUPABASE_SECRET_KEY": secret,
-        }, http_request=http)
+        client = SupabaseAdminRestClient(
+            {
+                "NEXUS_SUPABASE_URL": ENV["NEXUS_SUPABASE_URL"],
+                "NEXUS_SUPABASE_SECRET_KEY": secret,
+            },
+            http_request=http,
+        )
         self.assertEqual(client.consume_oauth_state("a" * 64)["user_id"], "user-1")
         headers = http.call_args.kwargs["headers"]
         self.assertEqual(headers["apikey"], secret)
@@ -60,7 +68,9 @@ class SupabaseAdminClientTests(unittest.TestCase):
         result = client.consume_oauth_state("a" * 64)
         self.assertEqual(result["user_id"], "user-1")
         self.assertEqual(http.call_args.args[0], "POST")
-        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
+        self.assertEqual(
+            http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"]
+        )
         with self.assertRaises(ValueError):
             client.rpc("drop_everything", {})
 
@@ -76,15 +86,16 @@ class SupabaseAdminClientTests(unittest.TestCase):
         client.upsert_credential("connection-2", "wsp_1", "ddeeff", "v2", ["video.upload"], None, provider="tiktok")
         self.assertEqual(http.call_args.kwargs["json"]["p_provider"], "tiktok")
 
-
     def test_render_worker_rpc_and_private_storage_upload_use_service_role(self):
         http = Mock()
         response = Mock(status_code=200)
-        response.json.return_value = [{
-            "job_id": "22222222-2222-4222-8222-222222222222",
-            "workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
-            "lease_token": "lease-token",
-        }]
+        response.json.return_value = [
+            {
+                "job_id": "22222222-2222-4222-8222-222222222222",
+                "workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "lease_token": "lease-token",
+            }
+        ]
         http.return_value = response
         client = SupabaseAdminRestClient(ENV, http_request=http)
         job = client.claim_next_shorts_job("worker-1")
@@ -96,22 +107,30 @@ class SupabaseAdminClientTests(unittest.TestCase):
         client.upload_storage_object(key, b"video-bytes")
         self.assertIn("/storage/v1/object/nexus-shorts/", http.call_args.args[1])
         self.assertEqual(http.call_args.kwargs["data"], b"video-bytes")
-        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
+        self.assertEqual(
+            http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"]
+        )
 
     def test_studio_project_and_workspace_asset_are_loaded_with_private_storage(self):
         http = Mock()
         project_response = Mock(status_code=200)
-        project_response.json.return_value = [{
-            "project_id": "project-1", "revision": 1,
-            "document": {"schema_version": 1, "project_id": "project-1", "revision": 1, "tracks": []},
-        }]
+        project_response.json.return_value = [
+            {
+                "project_id": "project-1",
+                "revision": 1,
+                "document": {"schema_version": 1, "project_id": "project-1", "revision": 1, "tracks": []},
+            }
+        ]
         asset_response = Mock(status_code=200)
-        asset_response.json.return_value = [{
-            "asset_id": "asset-1",
-            "storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/" + "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-source.png",
-            "media_type": "image/png",
-            "size_bytes": 1200,
-        }]
+        asset_response.json.return_value = [
+            {
+                "asset_id": "asset-1",
+                "storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/"
+                + "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-source.png",
+                "media_type": "image/png",
+                "size_bytes": 1200,
+            }
+        ]
         storage_response = Mock(status_code=200)
         storage_response.content = b"private-image-bytes"
         http.side_effect = [project_response, asset_response, storage_response]
@@ -200,7 +219,9 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertEqual(http.call_args.kwargs["json"]["channel_id"], "22222222-2222-4222-8222-222222222222")
         self.assertEqual(http.call_args.kwargs["json"]["period"], "month")
         self.assertEqual(http.call_args.kwargs["json"]["metrics"]["views"], 42)
-        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
+        self.assertEqual(
+            http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"]
+        )
 
     def test_analytics_snapshot_rejects_invalid_ids_period_and_metrics(self):
         client = SupabaseAdminRestClient(ENV, http_request=Mock())
@@ -215,9 +236,6 @@ class SupabaseAdminClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.save_analytics_snapshot(valid_workspace, valid_channel, ["not", "a", "dict"])
 
-
-
-
     def test_account_deletion_queue_rpc_methods_validate_and_use_service_role(self):
         http = Mock()
         response = Mock(status_code=200)
@@ -231,18 +249,28 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertEqual(queued["status"], "pending")
         self.assertIn("/rpc/enqueue_account_deletion", http.call_args.args[1])
         self.assertEqual(http.call_args.kwargs["json"]["p_preflight_snapshot"]["preflight_clear"], True)
-        response.json.return_value = [{
-            "user_id": "11111111-1111-4111-8111-111111111111",
-            "status": "running", "phase": "claimed", "attempt_count": 1,
-        }]
+        response.json.return_value = [
+            {
+                "user_id": "11111111-1111-4111-8111-111111111111",
+                "status": "running",
+                "phase": "claimed",
+                "attempt_count": 1,
+            }
+        ]
         claimed = client.claim_next_account_deletion_request("worker-1")
         self.assertEqual(claimed["phase"], "claimed")
         self.assertIn("/rpc/claim_next_account_deletion_request", http.call_args.args[1])
         response.json.return_value = True
-        self.assertTrue(client.update_account_deletion_request(
-            "11111111-1111-4111-8111-111111111111", "worker-1", "retry", "storage_cleanup",
-            "storage_unavailable", 120,
-        ))
+        self.assertTrue(
+            client.update_account_deletion_request(
+                "11111111-1111-4111-8111-111111111111",
+                "worker-1",
+                "retry",
+                "storage_cleanup",
+                "storage_unavailable",
+                120,
+            )
+        )
         self.assertIn("/rpc/update_account_deletion_request", http.call_args.args[1])
         response.json.return_value = True
         response.json.return_value = True
@@ -264,9 +292,14 @@ class SupabaseAdminClientTests(unittest.TestCase):
     def test_existing_account_deletion_request_lookup_is_service_role_only(self):
         http = Mock()
         response = Mock(status_code=200)
-        response.json.return_value = [{
-            "status": "pending", "phase": "queued", "attempt_count": 0, "sessions_revoked": False,
-        }]
+        response.json.return_value = [
+            {
+                "status": "pending",
+                "phase": "queued",
+                "attempt_count": 0,
+                "sessions_revoked": False,
+            }
+        ]
         http.return_value = response
         client = SupabaseAdminRestClient(ENV, http_request=http)
         request = client.get_account_deletion_request("11111111-1111-4111-8111-111111111111")
@@ -332,7 +365,9 @@ class SupabaseAdminClientTests(unittest.TestCase):
     def test_active_account_deletion_leases_use_service_role_rpc_and_validate_workspace_ids(self):
         http = Mock()
         response = Mock(status_code=200)
-        response.json.return_value = [{"workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "lease_kind": "render"}]
+        response.json.return_value = [
+            {"workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "lease_kind": "render"}
+        ]
         http.return_value = response
         client = SupabaseAdminRestClient(ENV, http_request=http)
         rows = client.list_account_deletion_active_leases(["wsp_11111111-1111-4111-8111-111111111111"])
@@ -347,10 +382,12 @@ class SupabaseAdminClientTests(unittest.TestCase):
         response.json.return_value = [{"connection_id": "other-connection"}]
         http.return_value = response
         client = SupabaseAdminRestClient(ENV, http_request=http)
-        self.assertTrue(client.has_active_connection_outside_workspaces(
-            "google-account",
-            ["wsp_11111111-1111-4111-8111-111111111111"],
-        ))
+        self.assertTrue(
+            client.has_active_connection_outside_workspaces(
+                "google-account",
+                ["wsp_11111111-1111-4111-8111-111111111111"],
+            )
+        )
         params = http.call_args.kwargs["params"]
         self.assertEqual(params["workspace_id"], "not.in.(wsp_11111111-1111-4111-8111-111111111111)")
         with self.assertRaises(ValueError):
@@ -360,16 +397,17 @@ class SupabaseAdminClientTests(unittest.TestCase):
         http = Mock()
         http.return_value = Mock(status_code=204)
         client = SupabaseAdminRestClient(ENV, http_request=http)
-        client.delete_stale_public_trend_signals(
-            "daily", "Google News KR", "2026-11-28T00:00:00"
-        )
+        client.delete_stale_public_trend_signals("daily", "Google News KR", "2026-11-28T00:00:00")
         self.assertEqual(http.call_args.args[0], "DELETE")
         self.assertIn("/rest/v1/public_trend_signals", http.call_args.args[1])
-        self.assertEqual(http.call_args.kwargs["params"], {
-            "period_type": "eq.daily",
-            "source_name": "eq.Google News KR",
-            "created_at": "lt.2026-11-28T00:00:00",
-        })
+        self.assertEqual(
+            http.call_args.kwargs["params"],
+            {
+                "period_type": "eq.daily",
+                "source_name": "eq.Google News KR",
+                "created_at": "lt.2026-11-28T00:00:00",
+            },
+        )
         self.assertEqual(http.call_args.kwargs["headers"]["Prefer"], "return=minimal")
         for period, source, cutoff in (
             ("monthly", "Feed", "2026-11-28T00:00:00"),
@@ -382,35 +420,46 @@ class SupabaseAdminClientTests(unittest.TestCase):
     def test_youtube_connection_inventory_is_workspace_scoped_and_excludes_tokens(self):
         http = Mock()
         response = Mock(status_code=200)
-        response.json.return_value = [{
-            "connection_id": "33333333-3333-4333-8333-333333333333",
-            "workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
-            "provider": "youtube",
-            "provider_account_id": "google-account",
-            "status": "connected",
-        }]
+        response.json.return_value = [
+            {
+                "connection_id": "33333333-3333-4333-8333-333333333333",
+                "workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "provider": "youtube",
+                "provider_account_id": "google-account",
+                "status": "connected",
+            }
+        ]
         http.return_value = response
         client = SupabaseAdminRestClient(ENV, http_request=http)
         rows = client.list_youtube_connections_for_workspaces(["wsp_11111111-1111-4111-8111-111111111111"])
         self.assertEqual(rows[0]["provider"], "youtube")
         self.assertNotIn("encrypted_refresh_token", rows[0])
         self.assertIn("youtube_connections", http.call_args.args[1])
-        self.assertEqual(http.call_args.kwargs["params"]["workspace_id"], "in.(wsp_11111111-1111-4111-8111-111111111111)")
+        self.assertEqual(
+            http.call_args.kwargs["params"]["workspace_id"], "in.(wsp_11111111-1111-4111-8111-111111111111)"
+        )
         with self.assertRaises(ValueError):
             client.list_youtube_connections_for_workspaces(["../../workspace"])
 
     def test_account_storage_inventory_uses_allowlisted_service_rpc(self):
         http = Mock()
         response = Mock(status_code=200)
-        response.json.return_value = [{
-            "bucket_id": "nexus-shorts",
-            "name": "wsp_11111111-1111-4111-8111-111111111111/video.mp4",
-            "owner_id": "11111111-1111-4111-8111-111111111111",
-            "owner": "11111111-1111-4111-8111-111111111111",
-        }]
+        response.json.return_value = [
+            {
+                "bucket_id": "nexus-shorts",
+                "name": "wsp_11111111-1111-4111-8111-111111111111/video.mp4",
+                "owner_id": "11111111-1111-4111-8111-111111111111",
+                "owner": "11111111-1111-4111-8111-111111111111",
+            }
+        ]
         http.return_value = response
         client = SupabaseAdminRestClient(ENV, http_request=http)
-        rows = client.list_account_deletion_storage_objects("11111111-1111-4111-8111-111111111111", limit=500, offset=0, workspace_ids=["wsp_11111111-1111-4111-8111-111111111111"])
+        rows = client.list_account_deletion_storage_objects(
+            "11111111-1111-4111-8111-111111111111",
+            limit=500,
+            offset=0,
+            workspace_ids=["wsp_11111111-1111-4111-8111-111111111111"],
+        )
         self.assertEqual(len(rows), 1)
         self.assertIn("/rpc/list_account_deletion_storage_objects", http.call_args.args[1])
         self.assertEqual(http.call_args.kwargs["json"]["p_limit"], 500)
@@ -433,10 +482,12 @@ class SupabaseAdminClientTests(unittest.TestCase):
         http.return_value = Mock(status_code=404)
         client = SupabaseAdminRestClient(ENV, http_request=http)
         self.assertTrue(client.delete_auth_user("11111111-1111-4111-8111-111111111111"))
-        self.assertTrue(client.delete_storage_object_in_bucket(
-            "nexus-shorts",
-            "wsp_11111111-1111-4111-8111-111111111111/job/" + "a" * 32 + ".mp4",
-        ))
+        self.assertTrue(
+            client.delete_storage_object_in_bucket(
+                "nexus-shorts",
+                "wsp_11111111-1111-4111-8111-111111111111/job/" + "a" * 32 + ".mp4",
+            )
+        )
 
     def test_shared_legacy_generation_job_authorship_includes_null_workspace_rows(self):
         http = Mock()
@@ -476,7 +527,9 @@ class SupabaseAdminClientTests(unittest.TestCase):
         client = SupabaseAdminRestClient(ENV, http_request=http)
         self.assertTrue(client.delete_auth_user("11111111-1111-4111-8111-111111111111"))
         self.assertIn("/auth/v1/admin/users/11111111-1111-4111-8111-111111111111", http.call_args.args[1])
-        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
+        self.assertEqual(
+            http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"]
+        )
 
     def test_global_session_revocation_uses_the_user_token_not_service_role(self):
         http = Mock()
@@ -506,7 +559,6 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertIn("/rpc/claim_next_approved_shorts_job", http.call_args_list[1].args[1])
         self.assertIn("/storage/v1/object/authenticated/nexus-shorts/", http.call_args_list[2].args[1])
 
-
     def test_account_deletion_oauth_state_rpc_methods_are_allowlisted_and_validate_fingerprint(self):
         http = Mock()
         response = Mock(status_code=200)
@@ -527,7 +579,6 @@ class SupabaseAdminClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.set_account_deletion_oauth_state(user_id, fingerprint, "refresh-token")
 
-
     def test_update_connection_is_workspace_scoped_and_sends_only_status_payload(self):
         http = Mock()
         http.return_value = Mock(status_code=204)
@@ -539,10 +590,13 @@ class SupabaseAdminClientTests(unittest.TestCase):
         )
         self.assertEqual(http.call_args.args[0], "PATCH")
         self.assertTrue(http.call_args.args[1].endswith("/rest/v1/youtube_connections"))
-        self.assertEqual(http.call_args.kwargs["params"], {
-            "connection_id": "eq.11111111-1111-4111-8111-111111111111",
-            "workspace_id": "eq.wsp_22222222-2222-4222-8222-222222222222",
-        })
+        self.assertEqual(
+            http.call_args.kwargs["params"],
+            {
+                "connection_id": "eq.11111111-1111-4111-8111-111111111111",
+                "workspace_id": "eq.wsp_22222222-2222-4222-8222-222222222222",
+            },
+        )
         self.assertEqual(http.call_args.kwargs["json"], {"status": "reauth_required"})
 
     def test_analytics_snapshot_persistence_is_workspace_and_channel_validated(self):
@@ -554,22 +608,28 @@ class SupabaseAdminClientTests(unittest.TestCase):
         client.save_analytics_snapshot(workspace_id, channel_id, {"views": 42}, period="month")
         self.assertEqual(http.call_args.args[0], "POST")
         self.assertTrue(http.call_args.args[1].endswith("/rest/v1/shorts_analytics_snapshots"))
-        self.assertEqual(http.call_args.kwargs["json"], {
-            "workspace_id": workspace_id,
-            "channel_id": channel_id,
-            "period": "month",
-            "metrics": {"views": 42},
-        })
+        self.assertEqual(
+            http.call_args.kwargs["json"],
+            {
+                "workspace_id": workspace_id,
+                "channel_id": channel_id,
+                "period": "month",
+                "metrics": {"views": 42},
+            },
+        )
         with self.assertRaises(ValueError):
             client.save_analytics_snapshot("wsp_invalid", channel_id, {"views": 42})
         with self.assertRaises(ValueError):
             client.save_analytics_snapshot(workspace_id, "not-a-uuid", {"views": 42})
 
-
     def test_tiktok_inbox_delivery_budget_rpcs_are_allowlisted_and_validated(self):
         http = Mock()
         response = Mock(status_code=200)
-        response.json.return_value = {"delivery_id": "33333333-3333-4333-8333-333333333333", "state": "initializing", "replayed": False}
+        response.json.return_value = {
+            "delivery_id": "33333333-3333-4333-8333-333333333333",
+            "state": "initializing",
+            "replayed": False,
+        }
         http.return_value = response
         client = SupabaseAdminRestClient(ENV, http_request=http)
         delivery = client.reserve_tiktok_inbox_init(
@@ -587,54 +647,48 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertEqual(http.call_args.kwargs["json"]["p_content_sha256"], "a" * 64)
 
         response.json.return_value = True
-        self.assertTrue(client.record_tiktok_inbox_init_result(
-            "33333333-3333-4333-8333-333333333333", "v_inbox~provider-id"
-        ))
+        self.assertTrue(
+            client.record_tiktok_inbox_init_result("33333333-3333-4333-8333-333333333333", "v_inbox~provider-id")
+        )
         self.assertIn("/rpc/record_tiktok_inbox_init_result", http.call_args.args[1])
-        self.assertTrue(client.mark_tiktok_inbox_init_unknown(
-            "33333333-3333-4333-8333-333333333333"
-        ))
+        self.assertTrue(client.mark_tiktok_inbox_init_unknown("33333333-3333-4333-8333-333333333333"))
         self.assertIn("/rpc/mark_tiktok_inbox_init_unknown", http.call_args.args[1])
-        self.assertTrue(client.reserve_tiktok_inbox_status_poll(
-            "33333333-3333-4333-8333-333333333333"
-        ))
+        self.assertTrue(client.reserve_tiktok_inbox_status_poll("33333333-3333-4333-8333-333333333333"))
         self.assertIn("/rpc/reserve_tiktok_inbox_status_poll", http.call_args.args[1])
-        self.assertTrue(client.record_tiktok_inbox_status(
-            "33333333-3333-4333-8333-333333333333", "SEND_TO_USER_INBOX"
-        ))
+        self.assertTrue(client.record_tiktok_inbox_status("33333333-3333-4333-8333-333333333333", "SEND_TO_USER_INBOX"))
         self.assertIn("/rpc/record_tiktok_inbox_status", http.call_args.args[1])
         http.reset_mock()
         http.return_value.status_code = 200
-        http.return_value.json.return_value = [{
-            "delivery_id": "33333333-3333-4333-8333-333333333333",
-            "workspace_id": "wsp_22222222-2222-4222-8222-222222222222",
-            "variant_id": "44444444-4444-4444-8444-444444444444",
-            "connection_id": "55555555-5555-4555-8555-555555555555",
-            "state": "pending",
-            "publish_id": "v_inbox_file~v2.abc",
-            "provider_status": "SEND_TO_USER_INBOX",
-            "failure_code": None,
-            "updated_at": "2026-11-30T04:00:00Z",
-        }]
-        delivery = client.get_tiktok_inbox_delivery(
-            "33333333-3333-4333-8333-333333333333"
-        )
+        http.return_value.json.return_value = [
+            {
+                "delivery_id": "33333333-3333-4333-8333-333333333333",
+                "workspace_id": "wsp_22222222-2222-4222-8222-222222222222",
+                "variant_id": "44444444-4444-4444-8444-444444444444",
+                "connection_id": "55555555-5555-4555-8555-555555555555",
+                "state": "pending",
+                "publish_id": "v_inbox_file~v2.abc",
+                "provider_status": "SEND_TO_USER_INBOX",
+                "failure_code": None,
+                "updated_at": "2026-11-30T04:00:00Z",
+            }
+        ]
+        delivery = client.get_tiktok_inbox_delivery("33333333-3333-4333-8333-333333333333")
         self.assertEqual(delivery["state"], "pending")
         self.assertIn("/rpc/get_tiktok_inbox_delivery", http.call_args.args[1])
         http.reset_mock()
         http.return_value.status_code = 200
-        http.return_value.json.return_value = [{
-            "delivery_id": "33333333-3333-4333-8333-333333333333",
-            "variant_id": "44444444-4444-4444-8444-444444444444",
-            "state": "pending",
-            "provider_status": "SEND_TO_USER_INBOX",
-            "failure_code": None,
-            "created_at": "2026-11-30T03:00:00Z",
-            "updated_at": "2026-11-30T04:00:00Z",
-        }]
-        history = client.list_tiktok_inbox_deliveries(
-            "wsp_22222222-2222-4222-8222-222222222222"
-        )
+        http.return_value.json.return_value = [
+            {
+                "delivery_id": "33333333-3333-4333-8333-333333333333",
+                "variant_id": "44444444-4444-4444-8444-444444444444",
+                "state": "pending",
+                "provider_status": "SEND_TO_USER_INBOX",
+                "failure_code": None,
+                "created_at": "2026-11-30T03:00:00Z",
+                "updated_at": "2026-11-30T04:00:00Z",
+            }
+        ]
+        history = client.list_tiktok_inbox_deliveries("wsp_22222222-2222-4222-8222-222222222222")
         self.assertEqual(history[0]["state"], "pending")
         self.assertIn("/rpc/list_tiktok_inbox_deliveries", http.call_args.args[1])
         self.assertEqual(http.call_args.kwargs["json"]["p_workspace_id"], "wsp_22222222-2222-4222-8222-222222222222")
@@ -644,25 +698,41 @@ class SupabaseAdminClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.get_tiktok_inbox_delivery("../../delivery")
 
+        with self.assertRaises(ValueError):
+            client.reserve_tiktok_inbox_init(
+                "../../variant",
+                "variant-delivery-key-0001",
+                "11111111-1111-4111-8111-111111111111",
+                "tiktok-inbox-v1",
+                "a" * 64,
+            )
+        with self.assertRaises(ValueError):
+            client.reserve_tiktok_inbox_init(
+                "22222222-2222-4222-8222-222222222222",
+                "short",
+                "11111111-1111-4111-8111-111111111111",
+                "tiktok-inbox-v1",
+                "a" * 64,
+            )
+        with self.assertRaises(ValueError):
+            client.reserve_tiktok_inbox_init(
+                "22222222-2222-4222-8222-222222222222",
+                "variant-delivery-key-0001",
+                "11111111-1111-4111-8111-111111111111",
+                "wrong-version",
+                "a" * 64,
+            )
+        with self.assertRaises(ValueError):
+            client.reserve_tiktok_inbox_init(
+                "22222222-2222-4222-8222-222222222222",
+                "variant-delivery-key-0001",
+                "11111111-1111-4111-8111-111111111111",
+                "tiktok-inbox-v1",
+                "not-a-digest",
+            )
+        with self.assertRaises(ValueError):
+            client.record_tiktok_inbox_status("33333333-3333-4333-8333-333333333333", "PUBLIC_POST")
 
-        with self.assertRaises(ValueError):
-            client.reserve_tiktok_inbox_init("../../variant", "variant-delivery-key-0001", "11111111-1111-4111-8111-111111111111", "tiktok-inbox-v1", "a" * 64)
-        with self.assertRaises(ValueError):
-            client.reserve_tiktok_inbox_init("22222222-2222-4222-8222-222222222222", "short", "11111111-1111-4111-8111-111111111111", "tiktok-inbox-v1", "a" * 64)
-        with self.assertRaises(ValueError):
-            client.reserve_tiktok_inbox_init(
-                "22222222-2222-4222-8222-222222222222", "variant-delivery-key-0001",
-                "11111111-1111-4111-8111-111111111111", "wrong-version", "a" * 64,
-            )
-        with self.assertRaises(ValueError):
-            client.reserve_tiktok_inbox_init(
-                "22222222-2222-4222-8222-222222222222", "variant-delivery-key-0001",
-                "11111111-1111-4111-8111-111111111111", "tiktok-inbox-v1", "not-a-digest",
-            )
-        with self.assertRaises(ValueError):
-            client.record_tiktok_inbox_status(
-                "33333333-3333-4333-8333-333333333333", "PUBLIC_POST"
-            )
 
 if __name__ == "__main__":
     unittest.main()

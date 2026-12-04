@@ -3,6 +3,7 @@
 Keys are supplied only through server-side environment configuration. The
 database stores ciphertext and a key version; no token or key is logged.
 """
+
 from __future__ import annotations
 
 import base64
