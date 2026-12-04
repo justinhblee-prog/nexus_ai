@@ -197,7 +197,7 @@ def _fetch_hn():
             if item and item.get("title"):
                 url = normalize_source_url(item.get("url")) or f"https://news.ycombinator.com/item?id={story_id}"
                 return ("GLOBAL", item["title"], "Hacker News", url, int(item.get("score") or 0))
-        except (requests.RequestException, ValueError, TypeError) as exc:
+        except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
             print(f"Hacker News item {story_id} unavailable: {exc}")
         return None
 
