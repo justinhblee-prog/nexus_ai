@@ -14,6 +14,9 @@ TESTS = ROOT / "tests"
 
 TRACK_TEST_PATTERNS = {
     "frontend": (
+        "test_*global*intelligence*.py",
+        "test_*world*map*.py",
+        "test_*locale*.py",
         "test_nexus_ui_contract.py",
         "test_workspace_preferences_ui.py",
         "test_signup_page.py",
