@@ -1,3 +1,12 @@
+# Watchdog CI assertion correction — 2026-12-05
+
+- Work ID: `NEXUS-WATCHDOG-CI-REPAIR-20261205`; status: **IMPLEMENTED_UNVERIFIED**.
+- Exact head `dfe95da18191c5a284d821d4b54b8eaef3418753`: Supabase local migration validation [47395438213](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47395438213) passed; Python quality [47395438260](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47395438260) still failed on the same contract assertion. Root cause: the actual heading is “Six parallel L1 tracks”; the prior case-insensitive fix still expected a non-contiguous phrase “six l1 tracks”.
+- Correction: assert the actual semantic heading phrase case-insensitively. No runtime behavior changed. Require fresh exact-head CI before marking VERIFIED.
+- Next automation priority remains isolated per-track worktrees and genuinely parallel code-writing; not yet implemented or running.
+
+---
+
 # Watchdog exact-head CI repair — 2026-12-05
 
 - Work ID: `NEXUS-WATCHDOG-CI-REPAIR-20261205`; status: **IMPLEMENTED_UNVERIFIED**.

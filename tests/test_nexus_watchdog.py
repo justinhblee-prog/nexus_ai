@@ -12,7 +12,7 @@ class NexusWatchdogContractTests(unittest.TestCase):
         self.assertIn("Start-Sleep -Seconds $sleep", source)
         self.assertIn("watchdog-continuous-engineering", source)
         continuity = (root / "docs" / "NEXUS_SESSION_CONTINUITY.md").read_text(encoding="utf-8")
-        self.assertIn("six l1 tracks", continuity.lower())
+        self.assertIn("six parallel l1 tracks", continuity.lower())
         self.assertIn("new ChatGPT conversation", continuity)
 
     def test_installer_registers_logon_task_without_elevation(self):
