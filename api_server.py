@@ -41,6 +41,7 @@ from platform_delivery_state import advance_delivery_session, new_delivery_sessi
 from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from hosted_trend_store import read_shared_trends
+from hosted_intelligence import normalize_source_url
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
@@ -1097,9 +1098,12 @@ def hosted_topic_queue_add(
     topic = " ".join(req.topic.split())
     if not topic:
         raise HTTPException(status_code=422, detail="Topic is required")
-    source_url = req.source_url.strip() if req.source_url else None
-    if source_url and not source_url.startswith("https://"):
-        raise HTTPException(status_code=422, detail="Only HTTPS source URLs are accepted")
+    source_url = req.source_url if req.source_url else None
+    if source_url:
+        normalized_source_url = normalize_source_url(source_url, 2048)
+        if not normalized_source_url or not normalized_source_url.lower().startswith("https://"):
+            raise HTTPException(status_code=422, detail="source_url must be a safe HTTPS URL")
+        source_url = normalized_source_url
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     try:
@@ -1325,13 +1329,16 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
     region = (req.region or "GLOBAL").strip().upper()
     category = req.category.strip()
     source_name = req.source_name.strip()
-    source_url = req.source_url.strip()
+    # Preserve the original value so the strict normalizer can reject padded input.
+    source_url = req.source_url
     if not topic:
         raise HTTPException(status_code=422, detail="topic is required")
     if source_url:
-        parsed = urlparse(source_url)
-        if parsed.scheme != "https" or not parsed.netloc:
-            raise HTTPException(status_code=422, detail="source_url must be an HTTPS URL")
+        # urlparse alone accepts credential-bearing URLs and malformed hosts.
+        normalized_source_url = normalize_source_url(source_url, 2048)
+        if not normalized_source_url or not normalized_source_url.lower().startswith("https://"):
+            raise HTTPException(status_code=422, detail="source_url must be a safe HTTPS URL")
+        source_url = normalized_source_url
     trend_key = hashlib.sha256("\x1f".join((
         topic.casefold(), region, category.casefold(), source_name.casefold(), source_url
     )).encode("utf-8")).hexdigest()

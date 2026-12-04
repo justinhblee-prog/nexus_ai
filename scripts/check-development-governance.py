@@ -135,6 +135,8 @@ def main() -> None:
         "integration/nexus-global-intelligence-safe-rebase-20261203",
         # Explicit stack base for the read-only demo-preview pass on the world-map branch.
         "feat/nexus-global-world-map-wide-20261203",
+        # Explicit stack base for strict source-URL hardening atop the integrated demo preview.
+        "feat/nexus-demo-preview-safe-20261204",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
