@@ -74,7 +74,7 @@ const reviewJobs = [
   { job_id: "55555555-5555-4555-8555-555555555555", title: "Approval fixture", topic: "Approval fixture", stage: "review_pending", approval_status: "pending", created_at: "2026-11-29T08:00:00Z" },
   { job_id: "66666666-6666-4666-8666-666666666666", title: "Rejection fixture", topic: "Rejection fixture", stage: "review_pending", approval_status: "pending", created_at: "2026-11-29T08:01:00Z" }
 ];
-page.on("pageerror", error => pageErrors.push(error.message));
+page.on("pageerror", error => pageErrors.push(error.stack || error.message));
 
 try {
   await context.route("https://esm.sh/@supabase/supabase-js@2.119.2", route =>
@@ -666,7 +666,7 @@ try {
   // A provider may resume the app in a separate same-origin tab. The
   // initiating user session must be shared and the connected channel loaded.
   const returnPage = await context.newPage();
-  returnPage.on("pageerror", error => pageErrors.push(error.message));
+  returnPage.on("pageerror", error => pageErrors.push(error.stack || error.message));
   await returnPage.addInitScript(() => { window.name = "nexus-oauth-return"; });
   await returnPage.goto("http://127.0.0.1:4173/signup?youtube=connected", { waitUntil: "domcontentloaded" });
   await returnPage.waitForSelector("#view-studio.active", { timeout: 10000 });
@@ -681,7 +681,7 @@ try {
 
   // A genuinely missing session must still preserve OAuth status and offer sign-in recovery.
   const missingPage = await context.newPage();
-  missingPage.on("pageerror", error => pageErrors.push(error.message));
+  missingPage.on("pageerror", error => pageErrors.push(error.stack || error.message));
   await missingPage.addInitScript(() => { window.name = "nexus-oauth-missing-session"; window.__NEXUS_MOCK_NO_SESSION__ = true; });
   await missingPage.goto("http://127.0.0.1:4173/?youtube=connected&view=studio", { waitUntil: "domcontentloaded" });
   await missingPage.waitForFunction(() => window.location.pathname === "/signup" && window.location.search.includes("youtube=connected") && window.location.search.includes("view=studio"));
