@@ -4,6 +4,7 @@ from __future__ import annotations
 import glob
 import math
 import os
+from itertools import pairwise
 
 from subtitle_layout import subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
 from video_encoding import write_video_with_fallback
@@ -41,7 +42,7 @@ def _apply_clip_keyframes(clip, keyframes: list[dict]):
         first = keyframes[0]
         if point_ms <= first["time_ms"]:
             return float(first.get(field, default))
-        for left, right in zip(keyframes, keyframes[1:]):
+        for left, right in pairwise(keyframes):
             if point_ms <= right["time_ms"]:
                 span = right["time_ms"] - left["time_ms"]
                 ratio = (point_ms - left["time_ms"]) / span
