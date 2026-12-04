@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 import os
 import subprocess
@@ -85,6 +86,32 @@ print("hosted FastAPI entrypoint import passed")
         output_setup = api[output_start:output_end]
         self.assertIn("if not is_hosted_auth_enabled():", output_setup)
         self.assertIn('app.mount("/output"', output_setup)
+
+    def test_fastapi_lifespan_invokes_startup_before_serving_requests(self):
+        import api_server
+
+        with patch.object(api_server, "startup_event") as startup:
+            async def enter_lifespan():
+                async with api_server.app_lifespan(api_server.app):
+                    return "entered"
+
+            result = asyncio.run(enter_lifespan())
+
+        self.assertEqual(result, "entered")
+        startup.assert_called_once_with()
+
+    def test_hosted_startup_returns_before_local_database_or_workers(self):
+        import api_server
+
+        with patch.object(api_server, "is_hosted_auth_enabled", return_value=True):
+            with patch.object(api_server, "init_app_db") as init_db:
+                with patch.object(api_server, "reconcile_pending_delivery_sessions") as reconcile:
+                    with patch.object(api_server.logger, "warning") as warning:
+                        api_server.startup_event()
+
+        init_db.assert_not_called()
+        reconcile.assert_not_called()
+        warning.assert_called_once()
 
     def test_hosted_workers_remain_opt_in(self):
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
