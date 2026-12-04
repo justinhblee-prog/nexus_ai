@@ -249,5 +249,79 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertEqual(raised.exception.public_message, "Studio project revision conflict")
 
 
+    def test_request_sanitizes_not_found_conflict_client_and_server_errors(self):
+        cases = [
+            (404, "not found"),
+            (409, "conflicts"),
+            (422, "rejected"),
+            (503, "temporarily unavailable"),
+        ]
+        for status_code, expected in cases:
+            with self.subTest(status_code=status_code):
+                http = Mock(return_value=Mock(status_code=status_code))
+                client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+                with self.assertRaises(SupabaseRestError) as raised:
+                    client.select("shorts_jobs", {"select": "*"})
+                self.assertEqual(raised.exception.status_code, status_code)
+                self.assertIn(expected, raised.exception.public_message.lower())
+
+    def test_request_returns_none_for_no_content_or_invalid_json(self):
+        for response in (Mock(status_code=204), Mock(status_code=200)):
+            if response.status_code == 200:
+                response.json.side_effect = ValueError("invalid upstream body")
+            client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=Mock(return_value=response))
+            self.assertIsNone(client.select("shorts_jobs", {"select": "*"}))
+
+    def test_count_sanitizes_http_and_network_errors(self):
+        for status_code, expected in ((403, "RLS"), (404, "not found"), (422, "rejected"), (503, "temporarily unavailable")):
+            with self.subTest(status_code=status_code):
+                response = Mock(status_code=status_code)
+                response.headers = {}
+                client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=Mock(return_value=response))
+                with self.assertRaises(SupabaseRestError) as raised:
+                    client.count("shorts_jobs", {"workspace_id": "eq.wsp_1"})
+                self.assertEqual(raised.exception.status_code, status_code)
+                self.assertIn(expected.lower(), raised.exception.public_message.lower())
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=Mock(side_effect=requests.Timeout("private host")))
+        with self.assertRaises(SupabaseRestError) as raised:
+            client.count("shorts_jobs", {"workspace_id": "eq.wsp_1"})
+        self.assertEqual(raised.exception.status_code, 502)
+        self.assertNotIn("private host", raised.exception.public_message)
+
+    def test_rpc_sanitizes_known_revision_and_workspace_error_codes(self):
+        cases = [
+            ("P0002", "Workspace job not found"),
+            ("42501", "Workspace access denied"),
+            ("55000", "locked after rendering"),
+            ("22023", "payload is invalid"),
+        ]
+        for code, expected in cases:
+            with self.subTest(code=code):
+                response = Mock(status_code=400)
+                response.json.return_value = {"code": code, "message": "private database detail"}
+                client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=Mock(return_value=response))
+                with self.assertRaises(SupabaseRestError) as raised:
+                    client.rpc("save_hosted_studio_project", {"p_document": {}})
+                self.assertEqual(raised.exception.public_message, expected)
+                self.assertNotIn("private database", raised.exception.public_message)
+
+    def test_rpc_sanitizes_unrecognized_and_non_studio_error_payloads(self):
+        cases = [
+            ("save_hosted_studio_project", 404, "not found"),
+            ("save_hosted_studio_project", 409, "conflicts"),
+            ("create_hosted_shorts_job", 422, "rejected"),
+            ("create_hosted_shorts_job", 503, "temporarily unavailable"),
+        ]
+        for name, status_code, expected in cases:
+            with self.subTest(name=name, status_code=status_code):
+                response = Mock(status_code=status_code)
+                response.json.return_value = {"message": "private detail"}
+                client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=Mock(return_value=response))
+                with self.assertRaises(SupabaseRestError) as raised:
+                    client.rpc(name, {})
+                self.assertEqual(raised.exception.status_code, status_code)
+                self.assertIn(expected, raised.exception.public_message.lower())
+
+
 if __name__ == "__main__":
     unittest.main()
