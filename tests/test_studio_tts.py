@@ -6,6 +6,7 @@ from unittest.mock import patch
 from studio_tts import (
     DEFAULT_SPEAKERS,
     StudioTTSError,
+    diagnose_tts_runtime,
     synthesize_qwen3_tts,
 )
 
@@ -20,6 +21,56 @@ class FakeQwenModel:
 
 
 class StudioTTSTests(unittest.TestCase):
+    def test_runtime_diagnostics_do_not_load_weights_or_run_inference(self):
+        class FakeCuda:
+            @staticmethod
+            def is_available():
+                return True
+            @staticmethod
+            def get_device_name(index):
+                return "Test CUDA GPU"
+            @staticmethod
+            def mem_get_info(index):
+                return 5 * 1024**3, 8 * 1024**3
+            @staticmethod
+            def is_bf16_supported():
+                return True
+
+        class FakeTorch:
+            cuda = FakeCuda()
+            float32 = "float32"
+            bfloat16 = "bfloat16"
+            float16 = "float16"
+
+        report = diagnose_tts_runtime(FakeTorch(), requested_device="auto")
+        self.assertTrue(report["torch_installed"])
+        self.assertTrue(report["cuda_available"])
+        self.assertEqual(report["cuda_device_name"], "Test CUDA GPU")
+        self.assertEqual(report["selected_device"], "cuda:0")
+        self.assertFalse(report["model_weights_loaded"])
+        self.assertFalse(report["inference_performed"])
+        self.assertFalse(report["model_download_performed"])
+
+    def test_runtime_diagnostics_fall_back_to_cpu_below_vram_threshold(self):
+        class FakeCuda:
+            @staticmethod
+            def is_available():
+                return True
+            @staticmethod
+            def mem_get_info(index):
+                return 2 * 1024**3, 8 * 1024**3
+
+        class FakeTorch:
+            cuda = FakeCuda()
+            float32 = "float32"
+            bfloat16 = "bfloat16"
+            float16 = "float16"
+
+        report = diagnose_tts_runtime(FakeTorch(), requested_device="auto")
+        self.assertEqual(report["selected_device"], "cpu")
+        self.assertEqual(report["cuda_free_memory_mb"], 2048.0)
+        self.assertFalse(report["inference_performed"])
+
     def test_generates_wav_with_default_korean_english_and_japanese_voices(self):
         for language, speaker in (("ko", "Sohee"), ("en", "Ryan"), ("ja", "Ono_Anna")):
             model = FakeQwenModel()
