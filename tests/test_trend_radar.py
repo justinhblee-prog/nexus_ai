@@ -244,6 +244,20 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(items[0][0], "GLOBAL")
         self.assertEqual(items[0][3], "https://news.ycombinator.com/item?id=123")
 
+    def test_hacker_news_rejects_malformed_top_stories_payload(self):
+        class Response:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"unexpected": "object"}
+
+        with patch.object(trend_radar.requests, "get", return_value=Response()):
+            items, error = trend_radar._fetch_hn()
+
+        self.assertEqual(items, [])
+        self.assertEqual(error, "invalid_top_stories_payload")
+
     def test_hacker_news_reports_failure_when_every_story_detail_request_fails(self):
         class Response:
             def __init__(self, payload=None, error=None):
