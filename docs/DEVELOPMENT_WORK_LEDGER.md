@@ -1418,3 +1418,19 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Exact-head verification also passed all 55 isolated Supabase migrations, tenant RLS/PKCE checks, production-container MP4 rendering, Windows encrypted backup/restore, static-preview Playwright flows, and the 30-output safe benchmark dry-run. CI did not mutate the live Supabase project.
 - Dependency stability: added `opentelemetry-api>=1.44.0,<1.46.0` after an observed FastAPI telemetry incompatibility with 1.46.0; the main-based candidate passed the full seven-workflow matrix with the bounded dependency.
 - Vercel fresh Preview remains blocked by the Free build-rate limit; no paid upgrade. First post-change scheduled live trend-collector cron execution remains unobserved. No merge/main write, Production deploy, live migration or unrelated live DB mutation, worker activation, public upload, credential change, paid service, or quota upgrade.
+
+## NEXUS-TREND-RSS-RESILIENCE-20261205 — IMPLEMENTED_UNVERIFIED
+
+- Track: Backend / global trend ingestion reliability.
+- Evidence: live read-only Supabase scan records show daily 976 items with 89 successful / 5 failed sources and weekly 1,024 items with 93 successful / 1 failed source; failed feeds reported upstream Google News HTTP 429. Manual collector workflow [47375189200](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47375189200) succeeded and logged 500 daily + 500 weekly records. Push dry-run [47376426338](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47376426338) succeeded without Supabase writes.
+- Change: PR [#88](https://github.com/justinhblee-prog/nexus_ai/pull/88), exact initial HEAD `e1562161baa8d4f2d3476e2b99d44e68a7a7a3b0`; adds up to three attempts for HTTP 429/500/502/503/504, respects numeric/HTTP-date Retry-After with bounded backoff, reduces RSS fetch concurrency to eight, and adds two regression tests.
+- Acceptance: **NOT YET VERIFIED**. No exact-head GitHub Actions run/checks were visible at the time of this update. Do not claim tests passed or merge. Recheck exact-head CI after GitHub schedules the PR workflows.
+- Operational gap: no scheduled-event run was returned for the collector workflow on current main; unattended six-hour persistence remains unverified.
+- Safety: no live database writes/migrations, secret changes, worker activation, publishing, Production deployment, paid upgrade, or merge.
+
+## NEXUS-TREND-RSS-RESILIENCE-20261205 — EXACT-HEAD CI VERIFIED
+
+- Exact PR #88 head `1af7d19ad90f8bc7ec835261ea8f028d1099611e`; all six applicable workflows succeeded: NEXUS bounded autopilot [47401788935], NEXUS validation [47401788930], Python quality [47401788801], Supabase isolated migrations [47401788789], NEXUS UI/runtime [47401788766], and Shorts runtime [47401788716].
+- Python quality: **1,137 passed, 22 warnings, 263 subtests passed**. UI/runtime included Playwright browser interactions, 30-output dry-run, production-container MP4 rendering, and screenshot artifact [15876884355].
+- The main-based integration base PR #86 exact head `2126e487bb91ea2d7bd1f92b21ad68a54d3658bf` passed all seven workflows [47401559209, 47401559221, 47401559227, 47401559231, 47401559235, 47401559362, 47401559381].
+- Hosted Vercel Preview remains blocked by Free build-rate quota. Unattended trend collector schedule remains unverified. PR #88 remains Draft/Open/Unmerged; no live DB write/migration, worker activation, publishing, Production deployment, paid upgrade, or merge.
