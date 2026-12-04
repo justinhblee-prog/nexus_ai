@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 from datetime import datetime, timezone
 import os
 import re
@@ -16,6 +17,9 @@ from typing import Mapping
 from urllib.parse import quote
 
 import requests
+
+
+logger = logging.getLogger(__name__)
 
 
 class SupabaseAdminError(RuntimeError):
