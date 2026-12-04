@@ -307,10 +307,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("formatUiTime=value=>", self.html)
         self.assertIn("formatUiNumber=(value,options)=>", self.html)
         self.assertIn("formatUiNumber(v,{maximumFractionDigits:1})", self.html)
-        self.assertNotRegex(
-            self.html,
-            r"toLocale(?:String|DateString|TimeString)\\(['\"]ko-KR",
-        )
+        for formatter in ("toLocaleString('ko-KR'", "toLocaleDateString('ko-KR'", "toLocaleTimeString('ko-KR'"):
+            with self.subTest(formatter=formatter):
+                self.assertNotIn(formatter, self.html)
 
     def test_locale_change_rerenders_locale_sensitive_workspace_panels(self):
         self.assertIn("document.addEventListener('nexus:localechange',()=>{", self.html)
