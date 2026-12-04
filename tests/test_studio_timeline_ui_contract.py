@@ -100,6 +100,14 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("검수한 뒤 음성을 생성", self.ui)
 
 
+    def test_local_translation_controls_have_english_and_japanese_labels(self):
+        locale = pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8")
+        self.assertIn('"로컬 AI 초벌 번역":"Local AI draft translation"', locale)
+        self.assertIn('"로컬 AI 초벌 번역":"ローカルAIで仮翻訳"', locale)
+        self.assertIn('"로컬 Ollama로 초벌 번역 중…":"Draft translation with local Ollama…"', locale)
+        self.assertIn('"로컬 Ollama로 초벌 번역 중…":"ローカルOllamaで仮翻訳中…"', locale)
+
+
     def test_local_qwen_tts_controls_have_english_and_japanese_labels(self):
         locale_file = pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8")
         self.assertIn('"음성 생성 엔진":"Speech engine"', locale_file)
