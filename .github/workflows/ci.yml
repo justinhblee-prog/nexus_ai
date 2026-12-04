@@ -12,6 +12,7 @@ on:
       - feat/nexus-locale-aware-formatting-20261204
       - feat/nexus-i18n-dynamic-attributes-20261204
       - fix/nexus-hn-source-health-20261204
+      - fix/nexus-rss-payload-health-20261204
       # Re-run the same gate for the top-stories response schema guard.
   workflow_dispatch:
 
