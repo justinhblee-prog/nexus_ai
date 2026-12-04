@@ -403,13 +403,26 @@
     {
       "id": "quality-preflight",
       "title": "Parallel quality preflight — test harness, security and evidence",
-      "kind": "agent",
+      "kind": "command",
       "priority": 29,
       "depends_on": [
         "baseline-validation"
       ],
       "max_attempts": 2,
-      "prompt": "Start in parallel with the five product engineering tracks. Audit and improve independent quality infrastructure: test discovery, API/UI contract coverage, secret scanning, dependency checks, backup/restore verification, and exact-commit evidence capture. Do not wait for feature completion. Avoid rewriting unrelated legacy code or broad formatting churn. Add focused regression tests and run the checks that are available."
+      "command": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_nexus_autopilot.py",
+        "-v"
+      ],
+      "acceptance": [
+        "DAG dependency, recovery, bounded scheduling and parallel validation contract tests pass before engineering tracks continue"
+      ]
     }
   ]
 }
