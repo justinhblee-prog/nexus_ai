@@ -94,6 +94,102 @@ def translate_with_ollama(
     }
 
 
+def translate_script_with_ollama(
+    *,
+    title: str,
+    script: str,
+    target_locale: str,
+    env: Mapping[str, str] | None = None,
+    http_request=None,
+) -> dict:
+    """Translate a full Studio script with a private local Ollama model only."""
+    if target_locale not in {"ko-KR", "en-US", "ja-JP"}:
+        raise ValueError("target_locale must be ko-KR, en-US, or ja-JP")
+    if not isinstance(title, str) or len(title) > 200:
+        raise ValueError("title must be a string of at most 200 characters")
+    if not isinstance(script, str) or not script.strip() or len(script) > 12000:
+        raise ValueError("script must contain 1 to 12000 characters")
+    values = os.environ if env is None else env
+    base_url = str(values.get("NEXUS_OLLAMA_BASE_URL", "")).strip().rstrip("/")
+    parsed = urlparse(base_url)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise RuntimeError("local_ollama_not_configured")
+    host = parsed.hostname.casefold()
+    try:
+        private_host = ipaddress.ip_address(host).is_private
+    except ValueError:
+        private_host = False
+    if host not in {"localhost", "host.docker.internal", "ollama"} and not private_host and not host.endswith(".local"):
+        raise RuntimeError("local_ollama_endpoint_must_be_private")
+    model = str(values.get("NEXUS_OLLAMA_MODEL", "qwen2.5:7b")).strip()
+    if not model:
+        raise RuntimeError("local_ollama_model_not_configured")
+    try:
+        timeout = max(10, min(int(values.get("NEXUS_OLLAMA_TIMEOUT_SECONDS", "180")), 300))
+    except (TypeError, ValueError):
+        timeout = 180
+
+    system_prompt = (
+        "Translate the complete creator script into the requested locale. "
+        "Do not summarize, shorten, expand, or reorder the script. Preserve paragraph and "
+        "line-break structure where possible. Preserve every factual claim, number, date, "
+        "named entity, warning, safety caveat, and uncertainty. Do not add facts, statistics, "
+        "quotes, endorsements, hashtags, calls to action, or marketing claims. Do not translate "
+        "proper names unless they have a conventional localized form. Return only a JSON object "
+        "with string keys title and script."
+    )
+    payload = {
+        "target_locale": target_locale,
+        "title": title,
+        "script": script,
+    }
+    request = http_request or requests.post
+    try:
+        response = request(
+            f"{base_url}/api/chat",
+            json={
+                "model": model,
+                "stream": False,
+                "format": "json",
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+                ],
+            },
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        body = response.json()
+        content = body.get("message", {}).get("content")
+        translated = json.loads(content) if isinstance(content, str) else None
+    except Exception as exc:
+        raise RuntimeError("local_ollama_script_translation_failed") from exc
+
+    if not isinstance(translated, dict):
+        raise RuntimeError("local_ollama_script_translation_invalid")
+    translated_title = translated.get("title", "")
+    translated_script = translated.get("script")
+    if (
+        not isinstance(translated_title, str)
+        or len(translated_title.strip()) > 200
+        or not isinstance(translated_script, str)
+        or not translated_script.strip()
+        or len(translated_script) > 12000
+    ):
+        raise RuntimeError("local_ollama_script_translation_invalid")
+    return {
+        "title": translated_title.strip(),
+        "script": translated_script.strip(),
+    }
+
+
 def _is_near_existing_topic(topic: str, candidates: set[str]) -> bool:
     """Reject near-copies and expansions that merely append words to an existing topic."""
     topic_words = set(topic.split())

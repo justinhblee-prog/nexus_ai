@@ -1,8 +1,15 @@
 import json
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from local_ollama import adapt_short_content_for_platform, generate_short_content_batch, translate_with_ollama
+from fastapi.testclient import TestClient
+
+from local_ollama import (
+    adapt_short_content_for_platform,
+    generate_short_content_batch,
+    translate_script_with_ollama,
+    translate_with_ollama,
+)
 
 
 class LocalOllamaTranslationTests(unittest.TestCase):
@@ -41,6 +48,82 @@ class LocalOllamaTranslationTests(unittest.TestCase):
         self.assertEqual(user_payload["platform_id"], "youtube")
         self.assertIn("Do not add facts", kwargs["json"]["messages"][0]["content"])
         self.assertEqual(kwargs["timeout"], 180)
+
+    def test_local_ollama_translates_full_script_without_summarizing(self):
+        http = Mock()
+        response = Mock()
+        response.json.return_value = {
+            "message": {"content": json.dumps({
+                "title": "Translated title",
+                "script": "Translated full script with preserved paragraph breaks.\\nSecond paragraph.",
+            })}
+        }
+        http.return_value = response
+        result = translate_script_with_ollama(
+            title="Original title",
+            script="Original paragraph.\\nSecond paragraph.",
+            target_locale="ja-JP",
+            env={
+                "NEXUS_OLLAMA_BASE_URL": "http://ollama:11434",
+                "NEXUS_OLLAMA_MODEL": "qwen2.5:7b",
+                "NEXUS_OLLAMA_TIMEOUT_SECONDS": "180",
+            },
+            http_request=http,
+        )
+        self.assertEqual(result["title"], "Translated title")
+        self.assertIn("\\nSecond paragraph.", result["script"])
+        payload = json.loads(http.call_args.kwargs["json"]["messages"][1]["content"])
+        self.assertEqual(payload["target_locale"], "ja-JP")
+        self.assertEqual(payload["script"], "Original paragraph.\\nSecond paragraph.")
+        self.assertIn("Do not summarize", http.call_args.kwargs["json"]["messages"][0]["content"])
+
+    def test_script_translation_rejects_non_private_endpoint_and_unknown_locale(self):
+        http = Mock()
+        with self.assertRaisesRegex(ValueError, "target_locale"):
+            translate_script_with_ollama(
+                title="Title", script="Body", target_locale="fr-FR",
+                env={"NEXUS_OLLAMA_BASE_URL": "http://127.0.0.1:11434"},
+                http_request=http,
+            )
+        with self.assertRaisesRegex(RuntimeError, "local_ollama_endpoint_must_be_private"):
+            translate_script_with_ollama(
+                title="Title", script="Body", target_locale="en-US",
+                env={"NEXUS_OLLAMA_BASE_URL": "https://translate.example.com"},
+                http_request=http,
+            )
+        http.assert_not_called()
+
+    def test_local_studio_script_translation_api_requires_local_ui_origin(self):
+        import api_server
+
+        response = TestClient(api_server.app).post(
+            "/api/local/studio/translate",
+            headers={"Origin": "https://untrusted.example"},
+            json={"title": "Title", "script": "Script body", "target_locale": "en-US"},
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_local_studio_script_translation_api_calls_private_ollama(self):
+        import api_server
+
+        # This endpoint is intentionally local-only. The CI job sets hosted auth
+        # globally, so explicitly exercise the local-mode middleware boundary.
+        with (
+            patch("api_server.is_hosted_auth_enabled", return_value=False),
+            patch("api_server.auth_is_required", return_value=False),
+            patch(
+                "local_ollama.translate_script_with_ollama",
+                return_value={"title": "Translated", "script": "Translated script"},
+            ) as translate,
+        ):
+            response = TestClient(api_server.app).post(
+                "/api/local/studio/translate",
+                headers={"Origin": "http://127.0.0.1:28502"},
+                json={"title": "Title", "script": "Script body", "target_locale": "ja-JP"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"title": "Translated", "script": "Translated script"})
+        translate.assert_called_once_with(title="Title", script="Script body", target_locale="ja-JP")
 
     def test_translation_is_disabled_without_explicit_local_ollama_endpoint(self):
         http = Mock()
