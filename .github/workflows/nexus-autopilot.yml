@@ -1,6 +1,9 @@
 name: NEXUS bounded autopilot
 
 on:
+  pull_request:
+    branches:
+      - feat/nexus-continuous-autopilot-20261204
   push:
     branches:
       - feat/nexus-continuous-autopilot-20261204
