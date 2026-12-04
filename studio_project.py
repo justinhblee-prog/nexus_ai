@@ -8,7 +8,6 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
-
 SCHEMA_VERSION = 1
 TRACK_KINDS = frozenset({"video", "image", "audio", "caption"})
 SUPPORTED_LANGUAGES = frozenset({"ko", "en", "ja"})
