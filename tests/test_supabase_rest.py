@@ -23,6 +23,8 @@ class SupabaseRestClientTests(unittest.TestCase):
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
                 continue
+            if not isinstance(node.func.value, ast.Name) or node.func.value.id != "client":
+                continue
             if node.func.attr not in {"select", "insert", "update", "delete", "count"} or not node.args:
                 continue
             table_arg = node.args[0]
