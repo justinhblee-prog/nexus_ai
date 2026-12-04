@@ -15,12 +15,12 @@ on:
       max_jobs:
         description: Maximum successful jobs in this run
         required: true
-        default: "20"
+        default: "40"
         type: string
       workers:
         description: Parallel validation workers (agent editing is local-only)
         required: true
-        default: "2"
+        default: "6"
         type: string
 
 permissions:
@@ -34,7 +34,7 @@ jobs:
   validate-queue:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/nexus-continuous-autopilot-20261204' || github.ref == 'refs/heads/feat/nexus-l0-l3-orchestration-20261204' || github.ref == 'refs/heads/integration/nexus-l0-l3-finalization-20261204'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,12 +44,12 @@ jobs:
           python-version: "3.12"
       - name: Validate backlog and runner
         run: |
-          python -m compileall -q scripts/nexus_autopilot.py tests/test_nexus_autopilot.py
+          python -m compileall -q scripts/nexus_autopilot.py scripts/nexus_track_acceptance.py tests/test_nexus_autopilot.py
           python -m unittest discover -s tests -p "test_nexus_autopilot.py" -v
           python scripts/nexus_autopilot.py --plan --state /tmp/nexus-autopilot-state.json
       - name: Run safe validation jobs only
         run: |
-          python scripts/nexus_autopilot.py --max-jobs "${{ inputs.max_jobs || '20' }}" --workers "${{ inputs.workers || '2' }}" --state /tmp/nexus-autopilot-state.json
+          python scripts/nexus_autopilot.py --max-jobs "${{ inputs.max_jobs || '40' }}" --workers "${{ inputs.workers || '6' }}" --state /tmp/nexus-autopilot-state.json
       - name: Upload execution checkpoint
         if: always()
         uses: actions/upload-artifact@v4
