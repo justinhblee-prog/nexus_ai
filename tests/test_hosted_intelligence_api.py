@@ -119,6 +119,28 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(result["global_timeseries"], trend_data["global_timeseries"])
         self.assertEqual(result["global_summary"], trend_data["global_summary"])
 
+    def test_global_scope_filter_returns_global_source_signals(self):
+        client = Mock()
+        trend_data = {
+            "items": [
+                {"topic": "Worldwide AI story", "region": "GLOBAL", "source_name": "Hacker News"},
+                {"topic": "Korea topic", "region": "KR", "source_name": "Google News KR"},
+            ],
+            "country_coverage": [{"region": "KR"}, {"region": "US"}],
+            "global_summary": {"configured_market_count": 4, "observed_market_count": 1},
+            "scope": "shared_public_signals",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20, region="global"
+            )
+        self.assertEqual([item["topic"] for item in result["trends"]], ["Worldwide AI story"])
+        self.assertEqual(result["selected_region"], "GLOBAL")
+        self.assertEqual(result["country_coverage"], trend_data["country_coverage"])
+        self.assertEqual(result["global_summary"], trend_data["global_summary"])
+
     def test_region_filter_rejects_unknown_market_after_workspace_authorization(self):
         client = Mock()
         request = self.request()
