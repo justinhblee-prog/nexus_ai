@@ -25,6 +25,10 @@ if ($Plan) { $argsList += "--plan" }
 Push-Location $repo
 try {
     & $python.Source @argsList
+    if ($LASTEXITCODE -eq 130) {
+        Write-Warning "NEXUS autopilot stopped by the operator. Unfinished jobs were checkpointed and can be resumed."
+        return
+    }
     if ($LASTEXITCODE -ne 0) { throw "NEXUS autopilot exited with code $LASTEXITCODE" }
 }
 finally { Pop-Location }
