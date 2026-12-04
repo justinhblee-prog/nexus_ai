@@ -13,6 +13,12 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn('max="2000"', self.ui)
         self.assertIn("type:'transition'", self.ui)
 
+    def test_timeline_exposes_bounded_visual_keyframe_controls(self):
+        self.assertIn("data-clip-zoom-start", self.ui)
+        self.assertIn("data-clip-zoom-end", self.ui)
+        self.assertIn("type:'keyframes'", self.ui)
+        self.assertIn('max="150"', self.ui)
+
     def test_versioned_project_and_multi_track_controls_are_present(self):
         for marker in (
             'id="studio-timeline-visual"',
