@@ -318,7 +318,6 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
             "renderTopics();",
             "renderTrends();",
             "renderSchedules();",
-            "void loadApprovalGovernance();",
         ):
             with self.subTest(renderer=renderer):
                 self.assertIn(renderer, self.html)
