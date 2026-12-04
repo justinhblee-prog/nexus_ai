@@ -146,7 +146,14 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                     for peak in peaks
                 ):
                     raise ProjectValidationError("clip_waveform_peak_out_of_range")
-            timeline_end = timeline_start + round((source_out - source_in) / rate)
+            clip_duration_ms = round((source_out - source_in) / rate)
+            transition_in_ms = _integer(clip.get("transition_in_ms", 0), "transition_in_ms")
+            transition_out_ms = _integer(clip.get("transition_out_ms", 0), "transition_out_ms")
+            if transition_in_ms > 5000 or transition_out_ms > 5000:
+                raise ProjectValidationError("clip_transition_exceeds_limit")
+            if transition_in_ms + transition_out_ms > clip_duration_ms:
+                raise ProjectValidationError("clip_transitions_exceed_clip_duration")
+            timeline_end = timeline_start + clip_duration_ms
             if duration and timeline_end > duration:
                 raise ProjectValidationError("clip_exceeds_project_duration")
 

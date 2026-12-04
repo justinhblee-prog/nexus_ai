@@ -140,6 +140,20 @@ class StudioProjectContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ProjectValidationError, "too_many_caption_cues"):
             validate_project_document(project)
 
+    def test_clip_fade_transitions_are_bounded_and_fit_clip(self):
+        project = sample_project()
+        clip = project["tracks"][0]["clips"][0]
+        clip["transition_in_ms"] = 1500
+        clip["transition_out_ms"] = 1500
+        self.assertEqual(validate_project_document(project)["tracks"][0]["clips"][0]["transition_in_ms"], 1500)
+        clip["transition_in_ms"] = 5001
+        with self.assertRaisesRegex(ProjectValidationError, "clip_transition_exceeds_limit"):
+            validate_project_document(project)
+        clip["transition_in_ms"] = 3000
+        clip["transition_out_ms"] = 2500
+        with self.assertRaisesRegex(ProjectValidationError, "clip_transitions_exceed_clip_duration"):
+            validate_project_document(project)
+
     def test_delete_command(self):
         updated = apply_timeline_command(sample_project(), {
             "type": "delete", "track_id": "video-1", "clip_id": "clip-1",

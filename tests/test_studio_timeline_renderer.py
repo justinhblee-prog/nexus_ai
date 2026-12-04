@@ -66,6 +66,40 @@ class StudioTimelineRendererTests(unittest.TestCase):
             self.assertGreater(japanese_path.stat().st_size, 1024)
 
 
+    def test_clip_fade_transitions_render_without_changing_clip_duration(self):
+        from moviepy import VideoFileClip
+
+        with tempfile.TemporaryDirectory() as directory:
+            image_path = Path(directory) / "bright.png"
+            output_path = Path(directory) / "faded.mp4"
+            Image.new("RGB", (360, 640), (220, 40, 20)).save(image_path)
+            project = {
+                "schema_version": 1, "project_id": "fade-test", "revision": 1,
+                "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+                "duration_ms": 1000, "language_variants": ["en"],
+                "tracks": [{
+                    "id": "image-track", "kind": "image", "order": 0, "clips": [{
+                        "id": "image-clip", "asset_id": "image-asset",
+                        "source_in_ms": 0, "source_out_ms": 1000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                        "transition_in_ms": 250, "transition_out_ms": 250,
+                    }],
+                }],
+            }
+            render_studio_timeline(project, {"image-asset": str(image_path)}, str(output_path))
+            rendered = VideoFileClip(str(output_path))
+            try:
+                first = rendered.get_frame(0.0)
+                middle = rendered.get_frame(0.5)
+                tail = rendered.get_frame(0.9)
+                self.assertLess(float(first[:, :, 0].mean()), 25)
+                self.assertGreater(float(middle[:, :, 0].mean()), 180)
+                self.assertLess(float(tail[:, :, 0].mean()), 150)
+                self.assertAlmostEqual(rendered.duration, 1.0, delta=0.15)
+            finally:
+                rendered.close()
+
+
     def test_renderer_selects_audio_track_for_requested_locale(self):
         from moviepy import VideoFileClip
 

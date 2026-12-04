@@ -9,6 +9,27 @@ import textwrap
 from video_encoding import write_video_with_fallback
 
 
+def _apply_clip_transitions(clip, clip_doc: dict, *, audio: bool = False):
+    """Apply bounded per-clip fade transitions without changing timeline timing."""
+    fade_in = int(clip_doc.get("transition_in_ms") or 0) / 1000
+    fade_out = int(clip_doc.get("transition_out_ms") or 0) / 1000
+    if not fade_in and not fade_out:
+        return clip
+    from moviepy import afx, vfx
+    effects = []
+    if audio:
+        if fade_in:
+            effects.append(afx.AudioFadeIn(fade_in))
+        if fade_out:
+            effects.append(afx.AudioFadeOut(fade_out))
+    else:
+        if fade_in:
+            effects.append(vfx.FadeIn(fade_in))
+        if fade_out:
+            effects.append(vfx.FadeOut(fade_out))
+    return clip.with_effects(effects)
+
+
 def _font(language: str, size: int):
     from PIL import ImageFont
     lang = str(language or "ko").split("-")[0].lower()
@@ -119,6 +140,7 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                     clip = source.subclipped(source_in, min(source_out, source.duration))
                     if abs(rate - 1.0) > 0.0001:
                         clip = clip.with_speed_scaled(rate)
+                    clip = _apply_clip_transitions(clip, clip_doc, audio=True)
                     audio_layers.append(clip.with_start(start))
                     continue
                 if kind == "image":
@@ -131,8 +153,10 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                     if abs(rate - 1.0) > 0.0001:
                         clip = clip.with_speed_scaled(rate)
                     if clip.audio is not None:
-                        audio_layers.append(clip.audio.with_start(start))
+                        audio = _apply_clip_transitions(clip.audio, clip_doc, audio=True)
+                        audio_layers.append(audio.with_start(start))
                     clip = clip.without_audio()
+                clip = _apply_clip_transitions(clip, clip_doc)
                 clip = _cover(clip, width, height).with_start(start)
                 video_layers.append(clip)
 
