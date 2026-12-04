@@ -25,11 +25,13 @@ TRACK_TEST_PATTERNS = {
         "test_local_ollama.py",
     ),
     "backend": (
-        "test_trend_radar.py",
-        "test_topic_queue.py",
+        "test_*trend*.py",
+        "test_*topic*.py",
+        "test_*source*.py",
+        "test_*approval*.py",
         "test_supabase_rest.py",
     ),
-    "trends": ("test_trend_radar.py", "test_topic_queue.py"),
+    "trends": ("test_*trend*.py", "test_*source*.py", "test_*topic*.py"),
     "analytics": ("test_youtube_analytics.py", "test_*analytics*.py", "test_youtube_oauth.py"),
     "oauth": ("test_signup_page.py", "test_youtube_oauth.py"),
     "publishing": (
