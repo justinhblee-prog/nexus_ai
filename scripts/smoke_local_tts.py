@@ -18,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from studio_tts import DEFAULT_MODEL_ID, DEFAULT_SPEAKERS, _resolve_device, synthesize_qwen3_tts
+from studio_tts import DEFAULT_MODEL_ID, DEFAULT_SPEAKERS, _resolve_device, diagnose_tts_runtime, synthesize_qwen3_tts
 
 SAMPLES = {
     "ko": "안녕하세요. 넥서스 스튜디오 로컬 음성 생성 품질을 확인합니다.",
@@ -29,12 +29,20 @@ SAMPLES = {
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--allow-model-download", action="store_true")
+    parser.add_argument("--diagnose-only", action="store_true",\n                        help="inspect Python/PyTorch/CUDA/Qwen readiness without downloading weights or running inference")\n    parser.add_argument("--allow-model-download", action="store_true")
     parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
     parser.add_argument("--model", default=None)
     parser.add_argument("--output-dir", type=Path, default=Path("output/local-tts-smoke"))
     parser.add_argument("--languages", nargs="+", choices=("ko", "en", "ja"), default=["ko", "en", "ja"])
     args = parser.parse_args()
+
+    if args.diagnose_only:
+        print(json.dumps(
+            diagnose_tts_runtime(requested_device=args.device),
+            ensure_ascii=False,
+            indent=2,
+        ))
+        return 0
 
     if not args.allow_model_download:
         parser.error("Pass --allow-model-download to explicitly permit first-run model downloads.")
