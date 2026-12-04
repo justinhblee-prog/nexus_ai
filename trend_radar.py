@@ -197,6 +197,8 @@ def _fetch_hn():
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         items = [item for item in executor.map(fetch_one, story_ids) if item]
+    if story_ids and not items:
+        return [], "all_story_items_unavailable"
     return items, None
 
 
