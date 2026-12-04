@@ -175,10 +175,14 @@ try {
   if (approvalRequests.length !== approvalsBeforeDemo || jobRequests.length !== jobsBeforeDemo) {
     throw new Error("Demo preview mutated approval or production job state");
   }
-  const themeSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
-  await page.locator("#header-theme").selectOption("aurora");
-  await themeSave;
-  if (await page.locator("#header-theme").inputValue() !== "aurora") throw new Error("Aurora theme could not be selected");
+  for (const theme of ["spotify", "pinterest", "runwayml", "apple"]) {
+    const themeSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+    await page.locator("#header-theme").selectOption(theme);
+    await themeSave;
+    if (await page.locator("#header-theme").inputValue() !== theme) {
+      throw new Error("Approved reference theme could not be selected: " + theme);
+    }
+  }
 
   // Keep the selected market while switching the workspace language.
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
@@ -255,7 +259,7 @@ try {
     approvedTrendStudioHandoff: "passed",
     productionNotStarted: "passed",
     demoPreviewReadOnly: "passed",
-    auroraThemeSelectable: "passed",
+    fourApprovedThemesSelectable: "passed",
     mobileViewport: "passed"
   }, null, 2));
 } finally {
