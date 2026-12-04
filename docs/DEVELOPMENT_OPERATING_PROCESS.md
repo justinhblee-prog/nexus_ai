@@ -172,3 +172,8 @@ Update the ledger in the same change as implementation or documentation changes.
 - [ ] Build dependency graph and parallel-safe write sets.
 - [ ] Execute authorized work; update ledger and evidence.
 - [ ] Preserve all safety boundaries.
+
+
+## Explicit main-based integration PR exception
+
+A single, dedicated `integration/nexus-main-product-stack-*` pull request may target `main` while remaining Draft/Open/Unmerged. This exception exists only to reconcile a verified product stack onto the current default-branch history and is enforced by the governance checker against both the base and head branch names. It does not permit direct pushes to `main`, merging, force-pushing, Production deployment, live migrations, or bypassing exact-head CI and Preview verification. Arbitrary feature branches targeting `main` remain rejected.
