@@ -45,6 +45,17 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(set(tasks["l0-nexus-product-completion"]["depends_on"]), required)
 
 
+    def test_track_acceptance_runner_covers_l0_l3_and_all_six_tracks(self):
+        from scripts.nexus_track_acceptance import TRACK_TEST_PATTERNS
+
+        expected = {
+            "frontend", "backend", "studio", "automation", "publishing",
+            "quality", "l2", "l3", "l0",
+        }
+        self.assertTrue(expected.issubset(TRACK_TEST_PATTERNS))
+        self.assertTrue(TRACK_TEST_PATTERNS["l2"])
+        self.assertTrue(TRACK_TEST_PATTERNS["l3"])
+
     def test_cycle_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "cycle"):
             autopilot._assert_acyclic([
