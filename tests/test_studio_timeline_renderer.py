@@ -38,7 +38,7 @@ class StudioTimelineRendererTests(unittest.TestCase):
                         "transition_in_ms": 150, "transition_out_ms": 150,
                         "keyframes": [
                             {"time_ms": 0, "scale": 1.0, "x": 0.5, "y": 0.5},
-                            {"time_ms": 1000, "scale": 1.12, "x": 0.5, "y": 0.5},
+                            {"time_ms": 1000, "scale": 1.12, "x": 0.4, "y": 0.6},
                         ],
                     }]},
                     {"id": "audio-track", "kind": "audio", "order": 1, "clips": [{
