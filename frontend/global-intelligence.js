@@ -16,7 +16,7 @@
     if (typeof value !== "string" || !value || value.trim() !== value || /[\s\\]/.test(value)) return "";
     try {
       const url = new URL(value);
-      if (!["https:", "http:"].includes(url.protocol) || !url.hostname
+      if (url.protocol !== "https:" || !url.hostname
         || url.username || url.password) return "";
       return url.href;
     } catch { return ""; }
@@ -36,7 +36,8 @@
     observed: localized("실제 신호 관측", "Signals observed", "シグナルを観測"),
     scanned_no_signals: localized("수집 완료 · 신호 없음", "Scanned · no signals", "収集完了・シグナルなし"),
     source_failed: localized("소스 수집 실패", "Source collection failed", "ソース収集に失敗"),
-    not_observed: localized("아직 미관측", "Not observed yet", "未観測")
+    not_observed: localized("수집 대상 · 아직 미관측", "Configured · not observed yet", "収集対象・未観測"),
+    not_configured: localized("수집 대상 미설정", "Not configured for collection", "収集対象に未設定")
   })[status] || localized("상태 미확인", "Status unknown", "状態不明");
 
   // Natural Earth country boundaries (178 ISO-coded countries/territories), sourced from datasets/geo-countries.
@@ -116,15 +117,15 @@
       const country = coverageByRegion.get(code);
       const x = 20 + (coordinates[0] + 180) / 360 * 960;
       const y = 18 + (90 - coordinates[1]) / 180 * 464;
-      const status = country?.coverage_status || "not_observed";
+      const status = country ? (country.coverage_status || "not_observed") : "not_configured";
       const fallbackName = country?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code;
       const knownName = countryName(code, fallbackName);
       return { code, name: knownName, x, y, status, signals: Number(country?.signal_count || 0) };
     });
     const countryShapes = NEXUS_WORLD_COUNTRIES.map((country) => {
       const market = coverageByRegion.get(country.code);
-      const rawStatus = market?.coverage_status || "not_observed";
-      const status = ["observed", "scanned_no_signals", "source_failed", "not_observed"].includes(rawStatus)
+      const rawStatus = market ? (market.coverage_status || "not_observed") : "not_configured";
+      const status = ["observed", "scanned_no_signals", "source_failed", "not_observed", "not_configured"].includes(rawStatus)
         ? rawStatus : "not_observed";
       const signals = Number(market?.signal_count || 0);
       const name = countryName(country.code, market?.name || country.name || country.code);
@@ -141,7 +142,7 @@
         <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)} 시장 선택 · ${number(point.signals)}개 신호" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)} · ${number(point.signals)} signals · ${esc(coverageLabel(point.status))}</title></g>`).join("")}</g>
         <text class="ngi-map-label" x="115" y="275">AMERICAS</text><text class="ngi-map-label" x="475" y="55">EUROPE / AFRICA</text><text class="ngi-map-label" x="770" y="300">ASIA PACIFIC</text>
       </svg></div>
-      <div class="ngi-map-legend"><span class="is-observed">${localized("관측 신호 있음", "Signals observed", "シグナルあり")}</span><span class="is-scanned">${localized("수집 완료 · 신호 없음", "Scanned · no signals", "収集完了・シグナルなし")}</span><span class="is-failed">${localized("수집 실패", "Collection failed", "収集失敗")}</span><span class="is-idle">${localized("미수집 대상 / 미관측", "Not collected / not observed", "未収集・未観測")}</span></div>
+      <div class="ngi-map-legend"><span class="is-observed">${localized("관측 신호 있음", "Signals observed", "シグナルあり")}</span><span class="is-scanned">${localized("수집 완료 · 신호 없음", "Scanned · no signals", "収集完了・シグナルなし")}</span><span class="is-failed">${localized("수집 실패", "Collection failed", "収集失敗")}</span><span class="is-idle">${localized("수집 대상 미설정", "Not configured for collection", "収集対象に未設定")}</span><span class="is-not-observed">${localized("수집 대상 · 아직 미관측", "Configured · not observed yet", "収集対象・未観測")}</span></div>
       <div class="ngi-map-detail" data-map-detail aria-live="polite">${localized("지도에서 국가를 선택하면 해당 시장의 수집 결과와 트렌드 목록을 확인할 수 있습니다.", "Select a country on the map to view its collection results and trends.", "地図で国を選択すると、収集結果とトレンド一覧が表示されます。")}</div>
     </section>`;
     const jobs = Array.isArray(pipeline.jobs) ? pipeline.jobs : [];
