@@ -209,9 +209,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                 return None
 
         with patch.object(trend_radar.requests, "get", return_value=Response()):
-            items, error = trend_radar._parse_rss_safe(
-                "KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR"
-            )
+            items, error = trend_radar._parse_rss_safe("KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR")
 
         self.assertEqual(items, [])
         self.assertEqual(error, "invalid_rss_payload")
@@ -224,9 +222,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                 return None
 
         with patch.object(trend_radar.requests, "get", return_value=Response()):
-            items, error = trend_radar._parse_rss_safe(
-                "KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR"
-            )
+            items, error = trend_radar._parse_rss_safe("KR", "Google News KR", "https://news.google.com/rss?hl=ko-KR")
 
         self.assertEqual(items, [])
         self.assertIsNone(error)
