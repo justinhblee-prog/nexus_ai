@@ -187,6 +187,11 @@ try {
   // Keep the selected market while switching the workspace language.
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
   await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="KR"]')?.getAttribute("aria-pressed") === "true");
+  await page.waitForSelector(".ngi-map-detail .ngi-country-panel");
+  const selectedCountryPanel = await page.locator(".ngi-map-detail .ngi-country-panel").innerText();
+  if (!selectedCountryPanel.includes("South Korea") && !selectedCountryPanel.includes("대한민국")) {
+    throw new Error("Selecting a country on the world map did not reveal its country intelligence panel");
+  }
   // Verify Korean/English/Japanese switching and server persistence across a full reload.
   const englishSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("en");
