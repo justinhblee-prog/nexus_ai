@@ -122,6 +122,30 @@ class AutopilotContractTests(unittest.TestCase):
 
 
 
+    def test_keyboard_interrupt_checkpoints_running_jobs_for_resume(self):
+        import tempfile
+        backlog = {"tasks": [
+            {"id": "long-job", "kind": "command",
+             "command": ["python", "-m", "compileall"]}
+        ]}
+        state = {"version": 1, "tasks": {}}
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            autopilot, "run_command", return_value=(0, "finished")
+        ), patch.object(
+            autopilot.concurrent.futures, "as_completed",
+            side_effect=KeyboardInterrupt,
+        ):
+            result = autopilot.run(
+                backlog, state, max_jobs=1, workers=1,
+                state_path=Path(folder) / "state.json",
+            )
+        entry = state["tasks"]["long-job"]
+        self.assertEqual(result, 130)
+        self.assertEqual(entry["status"], "pending")
+        self.assertIn("interrupted_at", entry)
+        self.assertEqual(entry["history"][-1]["kind"], "keyboard-interrupt-checkpoint")
+
+
     def test_only_one_runner_can_hold_the_queue_lock(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
