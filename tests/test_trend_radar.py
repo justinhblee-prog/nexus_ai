@@ -278,6 +278,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
         with patch.object(trend_radar.requests, "get", side_effect=fake_get):
             items, error = trend_radar._fetch_hn()
         self.assertIsNone(error)
+        self.assertEqual(items[0][0], "GLOBAL")
         self.assertEqual(items[0][3], "https://news.ycombinator.com/item?id=123")
 
     def test_source_scores_keep_native_units_and_never_create_global_viral_rank(self):
@@ -295,7 +296,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                 conn.row_factory = sqlite3.Row
                 try:
                     rows = [dict(row) for row in conn.execute(
-                        """SELECT source_name, source_score, source_score_label, viral_score,
+                        """SELECT source_name, region, source_score, source_score_label, viral_score,
                                   is_global_top10, source_rank
                            FROM trend_recommendations WHERE period_type='daily'"""
                     )]
@@ -305,6 +306,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
                 trend_radar.DB_PATH = previous_path
         hn = next(row for row in rows if row["source_name"] == "Hacker News")
         rss = next(row for row in rows if row["source_name"] == "Google News KR")
+        self.assertEqual(hn["region"], "GLOBAL")
         self.assertEqual(hn["source_score"], 37)
         self.assertEqual(hn["source_score_label"], "Hacker News points")
         self.assertIsNone(hn["viral_score"])
