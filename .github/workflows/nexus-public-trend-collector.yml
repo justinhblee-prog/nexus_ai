@@ -17,6 +17,7 @@ on:
       - feat/nexus-global-intelligence-e2e-20261203
       - integration/nexus-global-intelligence-safe-rebase-20261203
       - fix/public-trend-collector-runtime-source-20261205
+      - test/public-trend-feed-dry-run-20261205
 
 permissions:
   contents: read
@@ -61,6 +62,33 @@ jobs:
       - name: Validate collector runtime imports
         working-directory: collector-source
         run: python -c "import hosted_trend_worker; print('collector_import=ok')"
+
+      - name: Dry-run public feed scan without Supabase writes
+        if: github.event_name == 'push'
+        working-directory: collector-source
+        env:
+          NEXUS_TREND_RADAR_DB_PATH: data/studio_data.db
+        run: |
+          python - <<'PY'
+          import json
+          import trend_radar
+
+          items = trend_radar.scan_global_trends("daily")
+          sources = trend_radar.get_source_health()
+          successful = [source for source in sources if source["last_status"] == "success"]
+          failed = [source for source in sources if source["last_status"] == "failed"]
+          summary = {
+              "mode": "dry_run_no_supabase_writes",
+              "items": len(items),
+              "sources_total": len(sources),
+              "sources_successful": len(successful),
+              "sources_failed": len(failed),
+              "markets_observed": sorted({item["region"] for item in items}),
+          }
+          print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
+          if not successful:
+              raise SystemExit("No public trend sources responded successfully")
+          PY
 
       - name: Check server credentials
         id: config
