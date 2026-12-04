@@ -7,6 +7,7 @@ on:
       - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"
       - "feat/nexus-job-event-progress-20261201"
+      - "feat/nexus-studio-gpu-guard-four-theme-20261204"
       - "integration/nexus-parallel-stack-reconcile-20261202"
       - "feat/nexus-frontend-theme-layout-20261203"
       - "feat/nexus-global-command-center-20261203"
