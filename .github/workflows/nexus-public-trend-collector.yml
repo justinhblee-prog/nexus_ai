@@ -39,6 +39,15 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      # The default branch is intentionally a lightweight integration shell.
+      # Pin the complete collector runtime source so this workflow never imports
+      # a module that is absent from the workflow-dispatch branch.
+      - name: Check out trend collector runtime
+        uses: actions/checkout@v4
+        with:
+          ref: 7c163046ff00d874b681ac923f2f78d5dae6184f
+          path: collector-source
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -69,7 +78,10 @@ jobs:
 
       - name: Collect and publish daily and weekly public trends
         if: steps.config.outputs.configured == 'true'
-        run: python -c "from hosted_trend_worker import run_once; print(run_once())"
+        working-directory: collector-source
+        run: |
+          python -c "import hosted_trend_worker; print('collector_import=ok')"
+          python -c "from hosted_trend_worker import run_once; print(run_once())"
 
       - name: Explain skipped collection
         if: steps.config.outputs.configured != 'true'
