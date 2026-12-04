@@ -6,6 +6,7 @@ editors must translate their gestures into these normalized documents/commands.
 from __future__ import annotations
 
 from copy import deepcopy
+from math import isfinite
 from typing import Any
 
 
@@ -14,6 +15,7 @@ TRACK_KINDS = frozenset({"video", "image", "audio", "caption"})
 SUPPORTED_LANGUAGES = frozenset({"ko", "en", "ja"})
 MAX_TRACKS = 12
 MAX_MEDIA_CLIPS = 128
+MAX_WAVEFORM_POINTS = 128
 MAX_CAPTION_CUES = 3000
 MAX_PROJECT_DURATION_MS = 600_000
 MAX_FRAME_WIDTH = 7680
@@ -134,6 +136,16 @@ def validate_project_document(document: Any) -> dict[str, Any]:
             rate = clip.get("rate", 1.0)
             if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0.05 <= rate <= 16:
                 raise ProjectValidationError("clip_rate_out_of_range")
+            if "waveform_peaks" in clip:
+                peaks = clip.get("waveform_peaks")
+                if not isinstance(peaks, list) or len(peaks) > MAX_WAVEFORM_POINTS:
+                    raise ProjectValidationError("clip_waveform_peaks_must_be_array_within_limit")
+                if any(
+                    isinstance(peak, bool) or not isinstance(peak, (int, float))
+                    or not isfinite(peak) or not 0 <= peak <= 1
+                    for peak in peaks
+                ):
+                    raise ProjectValidationError("clip_waveform_peak_out_of_range")
             timeline_end = timeline_start + round((source_out - source_in) / rate)
             if duration and timeline_end > duration:
                 raise ProjectValidationError("clip_exceeds_project_duration")
