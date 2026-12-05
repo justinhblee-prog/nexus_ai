@@ -1,6 +1,6 @@
 ## Watchdog scheduled-runtime hardening — 2026-12-05
 
-- Exact branch HEAD: `60ecbc67e3a6a1935e0bf50a0dcb742656ce0745`.
+- Application/test HEAD: `60ecbc67e3a6a1935e0bf50a0dcb742656ce0745`; latest PR HEAD `d2aa840617682932b7657adddebae0f3cf456bfe` is documentation-only.
 - `scripts/nexus_autopilot.ps1` now resolves Python in this order: explicit `NEXUS_PYTHON`, repository `.venv\\Scripts\\python.exe`, repository `venv\\Scripts\\python.exe`, then system PATH. Invalid explicit overrides fail clearly.
 - `scripts/install_nexus_watchdog.ps1` now uses the absolute PowerShell executable path and sets the scheduled task working directory to the repository root.
 - Updated the watchdog runbook and added regression contracts for Python resolution order, absolute executable path, and working directory.
