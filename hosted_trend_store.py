@@ -198,8 +198,20 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
         history = sorted(history_by_key.get(key, []), key=lambda pair: pair[0])[-7:]
         item["history"] = [{"observed_at": observation.get("observed_at"), "source_score": observation.get("source_score"), "source_score_label": observation.get("source_score_label"), "source_rank": observation.get("source_rank")} for _, observation in history]
         item["growth_pct"] = None
+        item["rank_change"] = None
+        item["previous_source_rank"] = None
         if not item["stale"] and current_scan_at and len(history) >= 2:
             previous = next((obs for stamp, obs in reversed(history) if stamp < current_scan_at), None)
+            current_rank = item.get("rank_no")
+            previous_rank = previous.get("source_rank") if previous else None
+            if (
+                isinstance(current_rank, (int, float)) and not isinstance(current_rank, bool)
+                and isinstance(previous_rank, (int, float)) and not isinstance(previous_rank, bool)
+                and current_rank > 0 and previous_rank > 0
+            ):
+                item["previous_source_rank"] = int(previous_rank)
+                # Positive means the item moved up within the same region and source.
+                item["rank_change"] = int(previous_rank) - int(current_rank)
             current_score = item.get("source_score")
             previous_score = previous.get("source_score") if previous else None
             current_label = item.get("source_score_label")
@@ -225,6 +237,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
             "coverage_status": coverage_status,
             "sources": sources,
             "growth_signal_count": sum(item.get("growth_pct") is not None for item in market_items),
+            "rank_movement_signal_count": sum(item.get("rank_change") is not None for item in market_items),
             "stale_signal_count": sum(bool(item.get("stale")) for item in market_items),
             "top_signal": market_items[0]["topic"] if market_items else None,
             "best_source_rank": min((int(item.get("rank_no") or 0) for item in market_items if item.get("rank_no") is not None), default=None),
@@ -290,5 +303,6 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
         "observation_store_available": observation_store_available,
         "global_ranking_available": False,
         "growth_series_available": growth_available,
+        "rank_movement_available": any(item.get("rank_change") is not None for item in all_items),
         "ranking_basis": "source_local_rank",
     }
