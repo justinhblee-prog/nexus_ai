@@ -1460,17 +1460,23 @@ def _hosted_refresh_display_summary(result: dict) -> None:
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
-def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
+def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily", region: str = "", limit: int = 100):
     """Read shared public trend signals and market aggregates after membership verification."""
     if period not in ("daily", "weekly"):
         raise HTTPException(status_code=422, detail="period must be daily or weekly")
+    if limit < 1 or limit > 500:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
         memberships = client.select("workspace_members", {"select": "role", "workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{request.state.hosted_user['user_id']}", "limit": "1"}) or []
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        result = read_shared_trends(client, limit=100, period_type=period)
+        selected_region = str(region or "").strip().upper()
+        configured_regions = {str(item[0]).strip().upper() for item in getattr(trend_radar, "MARKET_REGIONS", ()) if item and str(item[0]).strip()}
+        if selected_region and selected_region not in (configured_regions | {"GLOBAL"}):
+            raise HTTPException(status_code=422, detail="region is not a configured market or GLOBAL scope")
+        result = read_shared_trends(client, limit=limit, period_type=period, region=selected_region)
         stored_items = result.get("items") or []
         fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         if not fallback_enabled:
@@ -1507,16 +1513,18 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         # Reserve a bounded share for each missing market. The complete
         # fallback payload must stay within the 100-row API response budget.
         fallback_items = []
-        fallback_limits = _trend_fallback_region_limits(fallback_by_region)
+        fallback_limits = _trend_fallback_region_limits(fallback_by_region, total_limit=limit)
         for region in sorted(fallback_by_region):
             ranked = sorted(fallback_by_region[region], key=lambda item: (int(item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()))
             fallback_items.extend({**item, "scope": "on_demand_public_feeds"} for item in ranked[: fallback_limits.get(region, 0)])
+        if selected_region:
+            fallback_items = [item for item in fallback_items if str(item.get("region") or "").strip().upper() == selected_region]
         if not fallback_items:
             return result
 
         for item in stored_items:
             item.setdefault("scope", "shared_public_signals")
-        stored_budget = max(0, 100 - len(fallback_items))
+        stored_budget = max(0, limit - len(fallback_items))
         result["items"] = stored_items[:stored_budget] + fallback_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
@@ -4259,7 +4267,7 @@ def delete_job(job_id: int):
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
-def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
+def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 500, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
     _validate_workspace_id(workspace_id)
     if limit < 1 or limit > 500:
@@ -4277,7 +4285,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # Use the same membership-checked trend reader as the workspace Trends
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
-        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
+        trend_data = hosted_workspace_trends(workspace_id, request, period="daily", region=selected_region, limit=limit)
         items = trend_data.get("items") or []
         rows = [
             {**item, "category": item.get("category") or item.get("matched_channel") or "", "country_code": item.get("region"), "velocity_pct": item.get("growth_pct"), "observed_at": item.get("created_at")}

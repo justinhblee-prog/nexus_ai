@@ -78,6 +78,11 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
             velocity = None
     except (TypeError, ValueError):
         velocity = None
+    rank_change = row.get("rank_change")
+    try:
+        rank_change = int(rank_change) if not isinstance(rank_change, bool) and float(rank_change).is_integer() else None
+    except (TypeError, ValueError, OverflowError):
+        rank_change = None
     return {
         "topic": topic,
         "country_code": _text(row.get("country_code") or row.get("region"), 8).upper(),
@@ -90,6 +95,8 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "source_score_label": _text(row.get("source_score_label"), 48),
         # Zero is a valid provider rank; fall back only when the primary field is absent.
         "source_rank": _number(row.get("source_rank") if row.get("source_rank") is not None else row.get("rank_no")),
+        "rank_change": rank_change,
+        "previous_source_rank": _number(row.get("previous_source_rank")),
         "rank_scope": _text(row.get("rank_scope"), 48),
         "source_status": _text(row.get("source_status"), 32),
         "stale": bool(row.get("stale", False)),

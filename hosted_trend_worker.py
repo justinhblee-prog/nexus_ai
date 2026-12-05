@@ -35,7 +35,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
                       source_score, source_score_label, growth_pct, viral_score,
                       ai_reason, created_at
                FROM trend_recommendations WHERE period_type=?
-               ORDER BY rank_no, region, source_name, created_at DESC LIMIT 500""",
+               ORDER BY rank_no, region, source_name, created_at DESC""",
                 (period_type,),
             ).fetchall()
         ]
