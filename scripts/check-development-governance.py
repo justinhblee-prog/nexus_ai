@@ -96,6 +96,8 @@ def main() -> None:
         "feat/nexus-studio-audio-waveform-20261204",
         # Explicit follow-up base for the verified main-based product integration candidate.
         "integration/nexus-main-product-stack-20261205",
+        # Explicit API hardening stack base for approved trend-to-Studio metadata validation.
+        "fix/nexus-product-autopilot-state-reconciliation-20261205",
     }
     # A dedicated main-based integration PR is permitted only while Draft.
     # This does not authorize direct pushes or merging; all existing approval gates remain.
