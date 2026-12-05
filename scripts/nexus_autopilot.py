@@ -50,7 +50,7 @@ def _normalize_write_path(value: Any) -> str:
     forbidden = {".git", ".nexus-autopilot", "node_modules", ".venv", "venv",
                  "data", "tokens", "backups", "uploads"}
     lowered = normalized.lower()
-    if (path.is_absolute() or normalized.endswith("/") or
+    if (path.is_absolute() or (path.parts and path.parts[0].endswith(":")) or normalized.endswith("/") or
             any(part in {"", ".", ".."} for part in path.parts) or
             any(part.lower() in forbidden for part in path.parts) or
             any(token in lowered for token in
@@ -543,7 +543,7 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
         # Independent read-only/validation commands may still use worker parallelism.
         batch = select_ready_batch(ready, workers)
 
-        def work(task: dict[str, Any]) -> tuple[str, int, str]:
+        def work(task: dict[str, Any]) -> tuple[str, int, str, dict[str, str] | None]:
             try:
                 task_input = dict(task)
                 task_input["_previous_attempts"] = states[task["id"]].get("history", [])[-2:]
