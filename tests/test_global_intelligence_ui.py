@@ -255,5 +255,39 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('if (typeof onSelect === "function") onSelect(trend);', render)
 
 
+    def test_global_trend_selection_requests_approval_and_hands_approved_context_to_studio(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        start = workspace.index("onSelect:async trend=>")
+        callback = workspace[start:workspace.index("\n   }\n  });", start)]
+        for expected in (
+            "method:'POST'",
+            "'/trend-approvals'",
+            "topic:trend.topic",
+            "region:trend.country_code||'GLOBAL'",
+            "category:trend.category||''",
+            "source_name:trend.source||''",
+            "source_url:trend.source_url||''",
+            "if(approval.status==='approved')",
+            "trend_approval_id:approval.approval_id",
+            "source_score:trend.source_score??null",
+            "source_rank:trend.source_rank??null",
+            "renderStudioTrendContext()",
+            "go('studio')",
+            "$('studio-script').focus()",
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, callback)
+
+    def test_pending_global_trend_approval_does_not_enter_studio(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        start = workspace.index("onSelect:async trend=>")
+        callback = workspace[start:workspace.index("\n   }\n  });", start)]
+        pending = callback[callback.index("}else{"):]
+        self.assertIn("Operations에서 별도 승인", pending)
+        self.assertIn("await loadApprovalGovernance()", pending)
+        self.assertIn("await load()", pending)
+        self.assertNotIn("go('studio')", pending)
+
+
 if __name__ == "__main__":
     unittest.main()
