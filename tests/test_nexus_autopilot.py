@@ -238,6 +238,31 @@ class AutopilotContractTests(unittest.TestCase):
                         pass
             self.assertFalse(state_path.with_suffix(".json.lock").exists())
 
+    def test_stale_queue_lock_is_recovered_without_touching_state(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            lock_path = state_path.with_suffix(".json.lock")
+            state_path.write_text('{"version":1,"tasks":{"kept":{"status":"succeeded"}}}', encoding="utf-8")
+            lock_path.write_text("25632", encoding="ascii")
+            with patch.object(autopilot, "_pid_is_running", return_value=False):
+                with autopilot.queue_lock(state_path):
+                    self.assertTrue(lock_path.exists())
+            self.assertFalse(lock_path.exists())
+            self.assertIn('"kept"', state_path.read_text(encoding="utf-8"))
+
+    def test_live_queue_lock_owner_is_never_removed(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            lock_path = state_path.with_suffix(".json.lock")
+            lock_path.write_text("25632", encoding="ascii")
+            with patch.object(autopilot, "_pid_is_running", return_value=True):
+                with self.assertRaisesRegex(RuntimeError, "holds the queue lock"):
+                    with autopilot.queue_lock(state_path):
+                        pass
+            self.assertEqual(lock_path.read_text(encoding="ascii"), "25632")
+
     def test_only_named_approval_tasks_can_be_approved(self):
         backlog = autopilot.load_backlog()
         state = {"version": 1, "tasks": {}}
