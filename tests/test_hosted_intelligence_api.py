@@ -175,5 +175,15 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             make_client.assert_not_called()
 
 
+
+    def test_intelligence_endpoint_requests_full_signal_inventory_by_default(self):
+        client = Mock()
+        trend_data = {"items": [], "scan": {"status": "success", "item_count": 500}}
+        request = self.request()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data) as read_trends:
+            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, request)
+        read_trends.assert_called_once_with(WORKSPACE_ID, request, period="daily", region="", limit=500)
+        self.assertEqual(result["total"], 0)
+
 if __name__ == "__main__":
     unittest.main()
