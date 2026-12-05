@@ -1,3 +1,26 @@
+## Isolated worktree identity collision fix — 2026-12-05
+
+- Draft PR [#92](https://github.com/justinhblee-prog/nexus_ai/pull/92), branch `fix/autopilot-worktree-identity-collision-20261205`; exact code change centralizes task-ID worktree slug generation and rejects duplicate normalized identities before isolated worktree creation.
+- Regression test covers `frontend_agent` and `frontend-agent`, which normalize to the same slug.
+- Exact-head CI on `8ef0e4e8bc9ef50c92d66f21cb0988a17539d29c`: all six workflows and every job completed **SUCCESS** — NEXUS validation [47478617102], Shorts runtime [47478617056], Python quality [47478617022], NEXUS UI/runtime [47478617152], bounded autopilot [47478617097], and isolated Supabase migration validation [47478617083]. Vercel status: **SUCCESS**. The earlier governance failures were resolved by the exact reviewed branch-pair allowlist update; they are not current failures.
+- Regression coverage also rejects Windows-reserved device names and task IDs longer than 80 characters. The bounded-autopilot checkpoint artifact [15914627707] records every code-side DAG node succeeded; owner-approval gates remain blocked.
+- Actual user-device Windows/Ollama execution remains unverified. No live Supabase mutation, provider call, upload, deployment, merge, or paid service use was performed.
+- No local Windows/Ollama execution, live Supabase mutation, provider call, upload, deployment, merge, or paid service use was performed.
+
+---
+
+## Isolated parallel coding worktrees — 2026-12-05
+
+- Draft PR [#91](https://github.com/justinhblee-prog/nexus_ai/pull/91), branch `feat/nexus-isolated-agent-worktrees-20261205b` → `integration/nexus-main-product-stack-20261205`, verified application/test HEAD `c7b550cf69da0f9718dd7f37e2e432c32e363a4d`.
+- Added persistent task-specific Git worktrees for coding-agent tasks with explicit non-overlapping `write_set` declarations. Only isolated agents with disjoint file/directory scopes may run concurrently; non-isolated code-writing tasks remain serialized.
+- Write tool is restricted to each isolated task's declared paths. Worktree branches and uncommitted edits are retained; no automatic cleanup, commits, pushes, merges, or history rewrites.
+- GitHub exact-head checks all passed: NEXUS validation [47469975708], bounded autopilot [47469975858], Python quality [47469975822] — 1,140 passed / 22 warnings / 263 subtests, Shorts runtime [47469975848], UI/runtime [47469975863], and local Supabase migration validation [47469975825].
+- The automated concurrency test creates a real temporary Git repository and verifies two tasks receive distinct worktrees/branches concurrently. The model execution is stubbed; actual Windows Task Scheduler/Ollama execution remains unverified and requires the user's active device.
+- Details: `docs/NEXUS_PARALLEL_AGENT_WORKTREES.md`; authoritative ledger entry at the top of `docs/DEVELOPMENT_WORK_LEDGER.md`.
+
+---
+
+
 ## Authoritative status — 2026-12-04 — NEXUS L0-L3 exact-head acceptance
 
 - Canonical repository: `justinhblee-prog/nexus_ai`. Current candidate: PR [#81](https://github.com/justinhblee-prog/nexus_ai/pull/81), branch `integration/nexus-l0-l3-finalization-20261204`, exact application/test HEAD `59e06c6f96e2aed0420502433d0cb2f594fa1c72`, base `feat/nexus-studio-audio-waveform-20261204` at `1a8608cba8a91e7e3c6f385e137b37645fe91c96`.
