@@ -247,6 +247,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("root.__nexusGlobalIntelligenceMount = mountId;", self.js)
         self.assertGreaterEqual(self.js.count("root.__nexusGlobalIntelligenceMount !== mountId"), 2)
 
+    def test_all_trend_entry_points_emit_the_same_selection_event(self):
+        render = self.js[self.js.index("function render(root"):self.js.index("async function mount")]
+        self.assertIn('root.dispatchEvent(new CustomEvent("nexus:trend-selected"', render)
+        self.assertIn('root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => selectTrend(trends[Number(el.dataset.select)])));', render)
+        self.assertIn('if (relatedTrend) el.addEventListener("click", () => selectTrend(relatedTrend));', render)
+        self.assertIn('if (typeof onSelect === "function") onSelect(trend);', render)
+
 
 if __name__ == "__main__":
     unittest.main()
