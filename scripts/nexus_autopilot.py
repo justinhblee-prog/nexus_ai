@@ -20,7 +20,7 @@ import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +42,24 @@ def now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat()
 
 
+def _normalize_write_path(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("write_set paths must be non-empty relative file paths")
+    normalized = value.strip().replace("\\", "/")
+    path = PurePosixPath(normalized)
+    forbidden = {".git", ".nexus-autopilot", "node_modules", ".venv", "venv",
+                 "data", "tokens", "backups", "uploads"}
+    lowered = normalized.lower()
+    if (path.is_absolute() or (path.parts and path.parts[0].endswith(":")) or normalized.endswith("/") or
+            any(part in {"", ".", ".."} for part in path.parts) or
+            any(part.lower() in forbidden for part in path.parts) or
+            any(token in lowered for token in
+                (".env", "secret", "credential", "token", "private_key",
+                 ".pickle", ".pkl", ".db", ".sqlite", ".pem", ".key", ".p12", ".pfx"))):
+        raise ValueError(f"unsafe isolated-agent write path: {value}")
+    return path.as_posix()
+
+
 def load_backlog(path: Path = BACKLOG) -> dict[str, Any]:
     data = json.loads(path.read_text(encoding="utf-8"))
     tasks = data.get("tasks")
@@ -59,6 +77,16 @@ def load_backlog(path: Path = BACKLOG) -> dict[str, Any]:
             raise ValueError(f"unsupported task kind: {task.get('kind')}")
         if int(task.get("max_attempts", 2)) < 1:
             raise ValueError("max_attempts must be positive")
+        if task.get("isolated_worktree"):
+            if task.get("kind") != "agent":
+                raise ValueError("isolated_worktree is supported only for agent tasks")
+            write_set = task.get("write_set")
+            if not isinstance(write_set, list) or not write_set:
+                raise ValueError(f"isolated agent task {task['id']} requires a non-empty write_set")
+            normalized = [_normalize_write_path(path) for path in write_set]
+            if len(set(normalized)) != len(normalized):
+                raise ValueError(f"isolated agent task {task['id']} has duplicate write_set paths")
+            task["write_set"] = normalized
     _assert_acyclic(tasks)
     return data
 
@@ -163,7 +191,8 @@ def _safe_repo_path(cwd: Path, relative: str) -> Path:
     return candidate
 
 
-def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
+def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path,
+                      write_allowlist: set[str] | None = None) -> str:
     try:
         if name == "list_files":
             rel = str(args.get("path", "."))
@@ -184,12 +213,15 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
                 return "ERROR: file exceeds 250 KB limit"
             return path.read_text(encoding="utf-8")[:30000]
         if name == "write_file":
-            path = _safe_repo_path(cwd, str(args["path"]))
+            relative = _normalize_write_path(str(args["path"]))
+            if write_allowlist is not None and relative not in write_allowlist:
+                return "ERROR: write path is outside this isolated task's declared write_set"
+            path = _safe_repo_path(cwd, relative)
             content = args.get("content")
             if not isinstance(content, str) or len(content.encode("utf-8")) > 250_000:
                 return "ERROR: content must be text no larger than 250 KB"
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content, encoding="utf-8", newline="\\n")
+            path.write_text(content, encoding="utf-8", newline="\n")
             return f"OK: wrote {path.relative_to(cwd)} ({len(content)} characters)"
         if name == "run_check":
             checks = {
@@ -263,6 +295,9 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
     ]
     prior = task.get("_previous_attempts", [])
     prior_text = json.dumps(prior, ensure_ascii=False)[-10000:] if prior else "None"
+    write_allowlist = set(task.get("write_set", [])) if task.get("isolated_worktree") else None
+    if task.get("isolated_worktree") and not write_allowlist:
+        return 2, "isolated agent task requires a non-empty write_set"
     messages = [
         {"role": "system", "content": (
             "You are the local NEXUS repository coding agent. Read AGENTS.md, "
@@ -314,7 +349,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             args = fn.get("arguments", {})
             if not isinstance(args, dict):
                 args = {}
-            output = _ollama_tool_call(name, args, cwd)
+            output = _ollama_tool_call(name, args, cwd, write_allowlist=write_allowlist)
             if name == "write_file" and output.startswith("OK: wrote "):
                 changes_since_check = True
             if name == "run_check" and output.startswith("EXIT 0"):
@@ -345,6 +380,92 @@ def apply_approvals(backlog: dict[str, Any], state: dict[str, Any],
 def dependencies_done(task: dict[str, Any], states: dict[str, Any]) -> bool:
     return all(states.get(dep, {}).get("status") == "succeeded"
                for dep in task.get("depends_on", []))
+
+
+def _write_sets_overlap(left: list[str], right: list[str]) -> bool:
+    for first in left:
+        for second in right:
+            if (first == second or first.startswith(second.rstrip("/") + "/") or
+                    second.startswith(first.rstrip("/") + "/")):
+                return True
+    return False
+
+
+def select_ready_batch(ready: list[dict[str, Any]], workers: int) -> list[dict[str, Any]]:
+    """Select a safe batch; code agents parallelize only in isolated, disjoint worktrees."""
+    if not ready:
+        return []
+    if ready[0]["kind"] == "agent":
+        if not ready[0].get("isolated_worktree"):
+            return [ready[0]]
+        batch: list[dict[str, Any]] = []
+        claimed: list[str] = []
+        for task in ready:
+            if task.get("kind") != "agent" or not task.get("isolated_worktree"):
+                continue
+            write_set = task.get("write_set", [])
+            if any(_write_sets_overlap(write_set, [path]) for path in claimed):
+                continue
+            batch.append(task)
+            claimed.extend(write_set)
+            if len(batch) >= max(1, workers):
+                break
+        return batch or [ready[0]]
+
+    batch = []
+    for task in ready:
+        if len(batch) >= max(1, workers):
+            break
+        if task["kind"] != "agent":
+            batch.append(task)
+    return batch
+
+
+def _git_output(cwd: Path, *args: str) -> str:
+    result = subprocess.run(
+        ["git", *args], cwd=cwd, text=True, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} failed: {result.stdout[-2000:]}")
+    return result.stdout.strip()
+
+
+def prepare_agent_worktree(task: dict[str, Any], root: Path | None = None) -> tuple[Path, str, str]:
+    """Create or resume a persistent local branch/worktree for one isolated agent task."""
+    root = (root or ROOT).resolve()
+    if not task.get("isolated_worktree"):
+        raise ValueError("task is not configured for an isolated worktree")
+    task_id = str(task.get("id", ""))
+    safe_id = "".join(
+        ch.lower() if ch.isascii() and ch.isalnum() else "-"
+        for ch in task_id
+    ).strip("-")
+    if not safe_id:
+        raise ValueError("isolated agent task requires a safe task ID")
+    branch = f"nexus/autopilot/{safe_id}"
+    worktree_root = root.parent / f".{root.name}-nexus-worktrees"
+    path = (worktree_root / safe_id).resolve()
+    if worktree_root.resolve() not in path.parents:
+        raise ValueError("worktree path escapes its dedicated worktree root")
+    worktree_root.mkdir(parents=True, exist_ok=True)
+
+    if path.exists():
+        top = Path(_git_output(path, "rev-parse", "--show-toplevel")).resolve()
+        current_branch = _git_output(path, "branch", "--show-current")
+        if top != path or current_branch != branch:
+            raise RuntimeError("existing isolated worktree does not match its task identity")
+    else:
+        branch_check = subprocess.run(
+            ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"],
+            cwd=root, check=False,
+        )
+        if branch_check.returncode == 0:
+            _git_output(root, "worktree", "add", str(path), branch)
+        else:
+            _git_output(root, "worktree", "add", "-b", branch, str(path), "HEAD")
+    base_sha = _git_output(path, "rev-parse", "HEAD")
+    return path, branch, base_sha
 
 
 def execute_task(task: dict[str, Any], cwd: Path, enable_agent: bool,
@@ -420,26 +541,27 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
         # A coding agent mutates the shared working tree. Never run it beside
         # validation commands or another task that may inspect the same files.
         # Independent read-only/validation commands may still use worker parallelism.
-        if ready[0]["kind"] == "agent":
-            batch = [ready[0]]
-        else:
-            batch: list[dict[str, Any]] = []
-            for task in ready:
-                if len(batch) >= max(1, workers):
-                    break
-                if task["kind"] == "agent":
-                    continue
-                batch.append(task)
+        batch = select_ready_batch(ready, workers)
 
-        def work(task: dict[str, Any]) -> tuple[str, int, str]:
+        def work(task: dict[str, Any]) -> tuple[str, int, str, dict[str, str] | None]:
             try:
                 task_input = dict(task)
                 task_input["_previous_attempts"] = states[task["id"]].get("history", [])[-2:]
-                return task["id"], *execute_task(task_input, ROOT, enable_agent, timeout)
+                task_cwd = ROOT
+                worktree_info = None
+                if task.get("kind") == "agent" and task.get("isolated_worktree"):
+                    task_cwd, branch, base_sha = prepare_agent_worktree(task)
+                    worktree_info = {
+                        "path": str(task_cwd),
+                        "branch": branch,
+                        "base_sha": base_sha,
+                    }
+                code, output = execute_task(task_input, task_cwd, enable_agent, timeout)
+                return task["id"], code, output, worktree_info
             except subprocess.TimeoutExpired as exc:
-                return task["id"], 124, f"timeout after {exc.timeout} seconds"
+                return task["id"], 124, f"timeout after {exc.timeout} seconds", None
             except Exception as exc:
-                return task["id"], 1, f"{type(exc).__name__}: {exc}"
+                return task["id"], 1, f"{type(exc).__name__}: {exc}", None
 
         for task in batch:
             entry = states[task["id"]]
@@ -452,8 +574,10 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
             with concurrent.futures.ThreadPoolExecutor(max_workers=len(batch)) as pool:
                 futures = [pool.submit(work, task) for task in batch]
                 for future in concurrent.futures.as_completed(futures):
-                    task_id, code, output = future.result()
+                    task_id, code, output, worktree_info = future.result()
                     entry = states[task_id]
+                    if worktree_info:
+                        entry["worktree"] = worktree_info
                     status = "succeeded" if code == 0 else ("blocked" if code == 125 else "failed")
                     entry.update(status=status, finished_at=now(), exit_code=code)
                     entry.setdefault("history", []).append({

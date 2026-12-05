@@ -1,4 +1,5 @@
 import json
+import subprocess
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -347,6 +348,122 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(state["tasks"]["validate"]["status"], "succeeded")
         self.assertEqual(state["tasks"]["edit"]["status"], "succeeded")
         self.assertEqual(overlap, [])
+
+
+    def test_isolated_agent_tasks_require_a_safe_explicit_write_set(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "backlog.json"
+            path.write_text(json.dumps({"tasks": [{
+                "id": "isolated-agent", "kind": "agent",
+                "isolated_worktree": True, "prompt": "Implement safely."
+            }]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "write_set"):
+                autopilot.load_backlog(path)
+
+            path.write_text(json.dumps({"tasks": [{
+                "id": "isolated-agent", "kind": "agent",
+                "isolated_worktree": True, "write_set": ["../outside.py"],
+                "prompt": "Implement safely."
+            }]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unsafe"):
+                autopilot.load_backlog(path)
+
+    def test_isolated_agent_write_tool_enforces_declared_write_set(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            allowed = autopilot._ollama_tool_call(
+                "write_file", {"path": "src/allowed.py", "content": "value = 1\n"},
+                root, write_allowlist={"src/allowed.py"},
+            )
+            denied = autopilot._ollama_tool_call(
+                "write_file", {"path": "src/other.py", "content": "value = 2\n"},
+                root, write_allowlist={"src/allowed.py"},
+            )
+            self.assertTrue(allowed.startswith("OK: wrote"))
+            self.assertIn("outside this isolated task", denied)
+            self.assertTrue((root / "src" / "allowed.py").is_file())
+            self.assertFalse((root / "src" / "other.py").exists())
+
+    def test_ready_isolated_agents_parallelize_only_disjoint_write_sets(self):
+        tasks = [
+            {"id": "frontend", "kind": "agent", "isolated_worktree": True,
+             "write_set": ["frontend"]},
+            {"id": "frontend-child", "kind": "agent", "isolated_worktree": True,
+             "write_set": ["frontend/app.js"]},
+            {"id": "backend", "kind": "agent", "isolated_worktree": True,
+             "write_set": ["api/routes.py"]},
+        ]
+        batch = autopilot.select_ready_batch(tasks, workers=2)
+        self.assertEqual([task["id"] for task in batch], ["frontend", "backend"])
+
+    def test_parallel_isolated_agents_receive_distinct_persistent_git_worktrees(self):
+        import tempfile
+        import threading
+
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder) / "repo"
+            repo.mkdir()
+            def git(*args):
+                return subprocess.run(
+                    ["git", *args], cwd=repo, check=True, text=True,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                ).stdout.strip()
+
+            git("init", "-q")
+            git("config", "user.name", "NEXUS Test")
+            git("config", "user.email", "nexus-test@example.invalid")
+            (repo / "README.md").write_text("base\n", encoding="utf-8")
+            git("add", "README.md")
+            git("commit", "-m", "test base")
+
+            backlog = {"tasks": [
+                {"id": "frontend-agent", "kind": "agent", "priority": 1,
+                 "isolated_worktree": True, "write_set": ["frontend/app.js"],
+                 "prompt": "Implement frontend safely."},
+                {"id": "backend-agent", "kind": "agent", "priority": 2,
+                 "isolated_worktree": True, "write_set": ["api/routes.py"],
+                 "prompt": "Implement backend safely."},
+            ]}
+            state = {"version": 1, "tasks": {}}
+            barrier = threading.Barrier(2)
+            observed = []
+            observed_lock = threading.Lock()
+
+            def fake_execute(task, cwd, enable_agent, timeout):
+                barrier.wait(timeout=10)
+                with observed_lock:
+                    observed.append((task["id"], cwd))
+                return 0, "isolated execution passed"
+
+            with patch.object(autopilot, "ROOT", repo), patch.object(
+                autopilot, "execute_task", side_effect=fake_execute
+            ):
+                result = autopilot.run(
+                    backlog, state, enable_agent=True, max_jobs=2, workers=2,
+                    state_path=Path(folder) / "autopilot-state.json",
+                )
+
+            self.assertEqual(result, 0)
+            self.assertEqual(state["tasks"]["frontend-agent"]["status"], "succeeded")
+            self.assertEqual(state["tasks"]["backend-agent"]["status"], "succeeded")
+            self.assertEqual(len({str(cwd) for _, cwd in observed}), 2)
+            for task_id, cwd in observed:
+                self.assertTrue(cwd.is_dir())
+                self.assertEqual(git_from(cwd, "branch", "--show-current"),
+                                 f"nexus/autopilot/{task_id}")
+            self.assertTrue(state["tasks"]["frontend-agent"]["worktree"]["path"])
+            self.assertTrue(state["tasks"]["backend-agent"]["worktree"]["path"])
+
+
+
+def git_from(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=cwd, check=True, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    ).stdout.strip()
+
 
 if __name__ == "__main__":
     unittest.main()

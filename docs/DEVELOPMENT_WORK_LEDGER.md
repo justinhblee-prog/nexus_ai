@@ -1,3 +1,17 @@
+# Isolated parallel coding worktrees — 2026-12-05
+
+- Work ID: `NEXUS-ISOLATED-AGENT-WORKTREES-20261205`; status: **VERIFIED (GitHub CI)** on application/test HEAD `c7b550cf69da0f9718dd7f37e2e432c32e363a4d`.
+- Branch: `feat/nexus-isolated-agent-worktrees-20261205b`; Draft PR [#91](https://github.com/justinhblee-prog/nexus_ai/pull/91), base `integration/nexus-main-product-stack-20261205` at `2126e487bb91ea2d7bd1f92b21ad68a54d3658bf`. Keep Draft/Open/Unmerged.
+- Implementation: `scripts/nexus_autopilot.py` permits concurrent coding-agent tasks only when each opts into a persistent task-specific Git worktree and declares a non-empty safe `write_set`. File/directory ancestor overlaps serialize; the local Ollama write tool rejects paths outside the task's exact allowlist.
+- Persistence/safety: local branch `nexus/autopilot/<task-id>` and worktree are retained across retries/interruption; state records worktree path, branch, and base SHA. No auto-cleanup, commit, push, merge, shared branch rewrite, hosted model, or paid service.
+- Exact-head Actions on `c7b550cf69da0f9718dd7f37e2e432c32e363a4d`: NEXUS validation [47469975708] **SUCCESS** (1,131 tests); NEXUS bounded autopilot [47469975858] **SUCCESS** (isolated-agent-worktrees backlog node and concurrent worktree regression); Python quality [47469975822] **SUCCESS** (**1,140 passed, 22 warnings, 263 subtests passed**); Shorts runtime [47469975848] **SUCCESS**; NEXUS UI/runtime [47469975863] **SUCCESS** (render integration and encrypted backup/isolated restore); Supabase local migration validation [47469975825] **SUCCESS** (local replay/lint only; no live DB mutation).
+- New tests cover safe write-set validation, out-of-scope write rejection, overlapping-path serialization, and two concurrent agent tasks receiving distinct real Git worktrees in a temporary Git repository. The model execution step is stubbed in this test; actual Windows Task Scheduler/Ollama coding execution remains **BLOCKED_EXTERNAL_DEVICE** and is not claimed as verified.
+- CI repair history: initial isolated write-tool test exposed the existing invalid newline mode; corrected it. A subsequent governance test exposed that the product integration base was blanket-allowlisted; narrowed it to exact approved head/base pairs for PRs #87–#91/#88/#89 and added a negative test. Final exact-head checks above pass.
+- Changed paths: `scripts/nexus_autopilot.py`, `tests/test_nexus_autopilot.py`, `automation/backlog.json`, `docs/NEXUS_PARALLEL_AGENT_WORKTREES.md`, `scripts/check-development-governance.py`, `tests/test_development_governance.py`, this ledger and handover.
+
+---
+
+
 # Live Supabase read-only reconciliation — 2026-12-04
 
 - Project: `ai_studio` / `lmdhgqfqvfyymfrovaty`, region `ap-northeast-2`, status `ACTIVE_HEALTHY`.
