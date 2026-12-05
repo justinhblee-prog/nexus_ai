@@ -286,7 +286,7 @@ class AutopilotContractTests(unittest.TestCase):
             with patch.object(autopilot, "_ollama_tool_call",
                               side_effect=["repository guidance", "EXIT 0\\ncompile passed"]) as tool:
                 code, output = autopilot.run_agent(
-                    {"prompt": "Inspect the repository and validate."}, Path.cwd(), 60
+                    {"prompt": "Inspect the repository and validate.", "write_paths": ["tests/test_nexus_autopilot.py"]}, Path.cwd(), 60
                 )
         self.assertEqual(code, 0, output)
         self.assertEqual([call.args[0] for call in tool.call_args_list],
@@ -348,10 +348,6 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(state["tasks"]["edit"]["status"], "succeeded")
         self.assertEqual(overlap, [])
 
-if __name__ == "__main__":
-    unittest.main()
-
-    
 class AgentWriteScopeTests(unittest.TestCase):
     def test_agent_cannot_write_outside_declared_task_paths(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -390,3 +386,7 @@ class AgentWriteScopeTests(unittest.TestCase):
             )
         self.assertEqual(code, 2)
         self.assertIn("write_paths", output)
+
+
+if __name__ == "__main__":
+    unittest.main()
