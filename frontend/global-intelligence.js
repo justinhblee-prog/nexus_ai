@@ -278,7 +278,9 @@
       detail.innerHTML = '<div class="ngi-country-panel"><div class="ngi-country-panel-head"><div><span class="ngi-kicker">COUNTRY INTELLIGENCE</span><h4>' + esc(name) + '</h4><p>' + esc(summary) + '</p></div><span class="ngi-country-panel-count">' + number(rows.length) + ' ' + localized("표시", "shown", "件表示") + '</span></div><div class="ngi-country-trends">' + list + '</div></div>';
       detail.querySelectorAll("[data-country-trend]").forEach((button) => button.addEventListener("click", () => selectTrend(rows[Number(button.dataset.countryTrend)])));
     };
+    let loadSequence = 0;
     const load = async (region = "") => {
+      const requestId = ++loadSequence;
       activeRegion = region;
       root.innerHTML = '<div class="ngi-loading" role="status">' + localized("글로벌 트렌드 데이터를 불러오는 중…", "Loading global trend data…", "グローバルトレンドデータを読み込み中…") + '</div>';
       try {
@@ -294,6 +296,8 @@
           if (!response.ok) throw new Error("Intelligence API returned " + response.status);
           data = await response.json();
         }
+        // A slower response for an earlier market must never overwrite the latest selection.
+        if (requestId !== loadSequence) return null;
         if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
         render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion));
         root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
@@ -322,6 +326,7 @@
         });
         return data;
       } catch (error) {
+        if (requestId !== loadSequence) return null;
         root.innerHTML = '<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>' + esc(error.message) + '</p><button type="button" data-retry>다시 시도</button></div>';
         root.querySelector("[data-retry]")?.addEventListener("click", () => load(region));
         throw error;
