@@ -26,6 +26,16 @@ class NexusWatchdogContractTests(unittest.TestCase):
         self.assertLess(source.index('.venv\\Scripts\\python.exe'), source.index('Get-Command python.exe'))
         self.assertIn("& $pythonPath @argsList", source)
 
+    def test_runner_rejects_invalid_override_and_falls_back_to_system_python(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "scripts" / "nexus_autopilot.ps1").read_text(encoding="utf-8")
+        self.assertIn("if ($env:NEXUS_PYTHON)", source)
+        self.assertIn("does not point to an existing Python executable", source)
+        self.assertLess(source.index("if ($env:NEXUS_PYTHON)"), source.index("$venvCandidates"))
+        self.assertIn('Get-Command python.exe -ErrorAction SilentlyContinue', source)
+        self.assertIn('Get-Command python -ErrorAction SilentlyContinue', source)
+        self.assertIn("Python 3 was not found", source)
+
     def test_installer_registers_logon_task_without_elevation(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "scripts" / "install_nexus_watchdog.ps1").read_text(encoding="utf-8")
