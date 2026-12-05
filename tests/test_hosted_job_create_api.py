@@ -218,6 +218,9 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "https://user:secret@example.com/source"},
             {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "https:///missing-host"},
             {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "https://example.com\\\\@evil.example/source"},
+            {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "https://[::1"},
+            {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "https://example.com:invalid/source"},
+            {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "https://example.com:99999/source"},
         ):
             body = self.api.HostedJobCreateReq(channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="Invalid trend context", studio_settings={"trend_context": context})
             client = Mock()
