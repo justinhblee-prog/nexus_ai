@@ -325,7 +325,25 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
         if not tool_calls:
             final = message.get("content", "")
             transcript.append(final)
-            if not final or not verified_check or changes_since_check:
+            if not final:
+                return 1, "Local agent returned an empty final response.\\n" + "\\n".join(transcript)[-16000:]
+            if not verified_check or changes_since_check:
+                if completion_nudges < 2:
+                    completion_nudges += 1
+                    messages.append({
+                        "role": "user",
+                        "content": (
+                            "Your previous response ended before this task met its completion contract. "
+                            "Continue the task now using only the provided repository tools. Do not repeat "
+                            "the repository-guidance reads already completed. Inspect the task-specific "
+                            "implementation, make a minimal scoped change if a concrete gap exists, and run "
+                            "the required predefined check or checks after the final edit. If you already "
+                            "edited files, run the appropriate check now. Do not claim completion unless "
+                            "the tool result shows EXIT 0."
+                        ),
+                    })
+                    transcript.append(f"[completion continuation requested {completion_nudges}/2]")
+                    continue
                 return 1, "Agent must run a passing check after its last file edit before the job can complete.\\n" + "\\n".join(transcript)[-16000:]
             return 0, "\\n".join(transcript)[-16000:]
         for call in tool_calls:
