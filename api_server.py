@@ -1893,15 +1893,28 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 if len(source_name) > 120:
                     raise HTTPException(status_code=422, detail="Trend source name is too long")
                 source_url = str(trend_context.get("source_url") or "").strip()
-                parsed_source_url = urlparse(source_url) if source_url else None
+                parsed_source_url = None
+                source_hostname = None
+                source_port = None
+                if source_url:
+                    try:
+                        parsed_source_url = urlparse(source_url)
+                        source_hostname = parsed_source_url.hostname
+                        source_port = parsed_source_url.port
+                    except ValueError as exc:
+                        raise HTTPException(
+                            status_code=422,
+                            detail="Trend source URL must be a valid credential-free HTTPS URL",
+                        ) from exc
                 if source_url and (
                     len(source_url) > 2048
                     or any(character.isspace() for character in source_url)
                     or "\\" in source_url
                     or parsed_source_url.scheme != "https"
-                    or not parsed_source_url.hostname
+                    or not source_hostname
                     or parsed_source_url.username is not None
                     or parsed_source_url.password is not None
+                    or (source_port is not None and not 1 <= source_port <= 65535)
                 ):
                     raise HTTPException(status_code=422, detail="Trend source URL must be a credential-free HTTPS URL")
                 source_score = trend_context.get("source_score")
