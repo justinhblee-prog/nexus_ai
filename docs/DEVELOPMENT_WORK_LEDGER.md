@@ -1,3 +1,15 @@
+# Isolated worktree identity collision fix — 2026-12-05
+
+- Work ID: `NEXUS-WORKTREE-IDENTITY-COLLISION-20261205`; Draft PR [#92](https://github.com/justinhblee-prog/nexus_ai/pull/92), branch `fix/autopilot-worktree-identity-collision-20261205`, exact code/test HEAD `8ef0e4e8bc9ef50c92d66f21cb0988a17539d29c`; keep Draft/Open/Unmerged.
+- Implementation: centralize task-ID slug generation; reject empty, duplicate normalized, Windows-reserved, and over-80-character isolated worktree identities before worktree creation.
+- Regression coverage: colliding IDs `frontend_agent` / `frontend-agent`, reserved Windows device names, and overlong IDs.
+- Exact-head GitHub Actions: NEXUS validation [47478617102], Shorts runtime [47478617056], Python quality [47478617022], NEXUS UI/runtime [47478617152], bounded autopilot [47478617097], and isolated Supabase migration validation [47478617083] all **SUCCESS**, with every job completed successfully. Vercel status: **SUCCESS**.
+- Bounded-autopilot checkpoint artifact [15914627707] records every code-side DAG node succeeded; Preview approval, local GPU sampling, live Supabase rollout, and provider E2E remain blocked owner-approval gates.
+- CI included Python quality/pytest, frontend syntax, regression tests, real MP4 render integration, Windows encrypted backup/isolated restore, local Supabase migration replay/lint, and DAG queue validation. Supabase checks used an isolated local stack only.
+- Actual user-device Windows Task Scheduler/Ollama execution remains unverified. No live Supabase mutation, provider call, upload/public publication, paid service, deployment, merge, main write, or history rewrite was performed.
+
+---
+
 # Isolated parallel coding worktrees — 2026-12-05
 
 - Work ID: `NEXUS-ISOLATED-AGENT-WORKTREES-20261205`; status: **VERIFIED (GitHub CI)** on application/test HEAD `c7b550cf69da0f9718dd7f37e2e432c32e363a4d`.
