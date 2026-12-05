@@ -157,16 +157,27 @@ def run_command(command: list[str], cwd: Path, timeout: int) -> tuple[int, str]:
 
 
 def _safe_repo_path(cwd: Path, relative: str) -> Path:
-    candidate = (cwd / relative).resolve()
     root = cwd.resolve()
+    candidate = (root / relative).resolve()
     if candidate != root and root not in candidate.parents:
         raise ValueError("path escapes repository")
-    parts = Path(relative).parts
-    forbidden = {".git", ".nexus-autopilot", "node_modules", ".venv", "venv", "data", "tokens", "backups", "uploads"}
-    if any(part in forbidden for part in parts):
+
+    # Check both the requested path and its resolved target. Otherwise a
+    # repository symlink could expose protected data or credentials indirectly.
+    resolved_relative = candidate.relative_to(root)
+    path_parts = set(Path(relative).parts) | set(resolved_relative.parts)
+    forbidden = {
+        ".git", ".nexus-autopilot", "node_modules", ".venv", "venv",
+        "data", "tokens", "backups", "uploads",
+    }
+    if any(part in forbidden for part in path_parts):
         raise ValueError("path is inside a protected directory")
-    lowered = relative.lower()
-    if any(token in lowered for token in (".env", "secret", "credential", "token", "private_key", ".pickle", ".pkl", ".db", ".sqlite", ".pem", ".key", ".p12", ".pfx")):
+    lowered = f"{relative} {resolved_relative.as_posix()}".lower()
+    sensitive_tokens = (
+        ".env", "secret", "credential", "token", "private_key",
+        ".pickle", ".pkl", ".db", ".sqlite", ".pem", ".key", ".p12", ".pfx",
+    )
+    if any(token in lowered for token in sensitive_tokens):
         raise ValueError("sensitive paths cannot be accessed by the local agent")
     return candidate
 
