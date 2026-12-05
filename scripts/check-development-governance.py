@@ -94,15 +94,19 @@ def main() -> None:
         "feat/nexus-demo-data-aurora-theme-20261203",
         # Explicit stack base for the six-track L0-L3 completion integration.
         "feat/nexus-studio-audio-waveform-20261204",
-        # Explicit follow-up base for the verified main-based product integration candidate.
-        "integration/nexus-main-product-stack-20261205",
-        # Exact isolated-agent worktree follow-up; arbitrary branches on this base remain rejected.
-        "feat/nexus-isolated-agent-worktrees-20261205b",
+    }
+    # The main-product integration candidate is a stack base, not a blanket
+    # allowlist entry. Permit only the explicitly reviewed feature branches.
+    allowed_stack_pairs = {
+        ("integration/nexus-main-product-stack-20261205", "feat/nexus-trend-rss-resilience-20261205"),
+        ("integration/nexus-main-product-stack-20261205", "fix/global-trend-collector-completeness-20261205"),
+        ("integration/nexus-main-product-stack-20261205", "feat/nexus-one-minute-watchdog-20261205"),
+        ("integration/nexus-main-product-stack-20261205", "feat/nexus-isolated-agent-worktrees-20261205b"),
     }
     # A dedicated main-based integration PR is permitted only while Draft.
     # This does not authorize direct pushes or merging; all existing approval gates remain.
     main_integration = base_ref == "main" and head_ref.startswith("integration/nexus-main-product-stack-")
-    if base_ref not in allowed_base_refs and not main_integration:
+    if base_ref not in allowed_base_refs and not main_integration and (base_ref, head_ref) not in allowed_stack_pairs:
         fail("unexpected PR base branch; expected the integration base, an explicitly approved stack base, or the dedicated main integration branch")
     if not head_ref or head_ref in {"main", "master"}:
         fail("development work must use a dedicated non-main branch")
