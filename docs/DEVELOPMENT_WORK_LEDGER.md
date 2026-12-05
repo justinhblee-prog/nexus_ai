@@ -1,3 +1,16 @@
+# Isolated parallel coding worktrees — 2026-12-05
+
+- Work ID: `NEXUS-ISOLATED-AGENT-WORKTREES-20261205`; status: **IMPLEMENTED_UNVERIFIED** pending exact-head CI.
+- Branch: `feat/nexus-isolated-agent-worktrees-20261205b`, based on `integration/nexus-main-product-stack-20261205`. Draft PR creation and exact-head Actions evidence are pending.
+- Implementation: `scripts/nexus_autopilot.py` now permits concurrent coding-agent tasks only when each opts into a persistent task-specific Git worktree and declares a non-empty, safe `write_set`. File/directory ancestor overlaps serialize; the local Ollama write tool rejects paths outside the task's exact allowlist.
+- Persistence/safety: local branch `nexus/autopilot/<task-id>` and worktree are retained across retries/interruption; state records worktree path, branch, and base SHA. No auto-cleanup, commit, push, merge, shared branch rewrite, hosted model, or paid service.
+- Tests added for required/safe write sets, write-scope enforcement, overlapping-path serialization, and two concurrent agents receiving distinct real worktrees in a temporary Git repository. Model execution is stubbed in this test; actual Windows/Ollama runtime remains unverified.
+- Governance: added only the exact PR base/head pair for this Draft follow-up and a negative test rejecting arbitrary feature branches on the same base.
+- Changed paths: `scripts/nexus_autopilot.py`, `tests/test_nexus_autopilot.py`, `automation/backlog.json`, `docs/NEXUS_PARALLEL_AGENT_WORKTREES.md`, `scripts/check-development-governance.py`, `tests/test_development_governance.py`.
+- Acceptance: `isolated-agent-worktrees` backlog node runs the autopilot contract suite. Do not mark VERIFIED until exact-head CI passes.
+
+---
+
 # Live Supabase read-only reconciliation — 2026-12-04
 
 - Project: `ai_studio` / `lmdhgqfqvfyymfrovaty`, region `ap-northeast-2`, status `ACTIVE_HEALTHY`.
