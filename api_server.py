@@ -1893,8 +1893,17 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 if len(source_name) > 120:
                     raise HTTPException(status_code=422, detail="Trend source name is too long")
                 source_url = str(trend_context.get("source_url") or "").strip()
-                if source_url and (len(source_url) > 2048 or urlparse(source_url).scheme != "https" or not urlparse(source_url).netloc):
-                    raise HTTPException(status_code=422, detail="Trend source URL must be HTTPS")
+                parsed_source_url = urlparse(source_url) if source_url else None
+                if source_url and (
+                    len(source_url) > 2048
+                    or any(character.isspace() for character in source_url)
+                    or "\\" in source_url
+                    or parsed_source_url.scheme != "https"
+                    or not parsed_source_url.hostname
+                    or parsed_source_url.username is not None
+                    or parsed_source_url.password is not None
+                ):
+                    raise HTTPException(status_code=422, detail="Trend source URL must be a credential-free HTTPS URL")
                 source_score = trend_context.get("source_score")
                 if source_score is not None and (isinstance(source_score, bool) or not isinstance(source_score, (int, float))):
                     raise HTTPException(status_code=422, detail="Trend source score must be numeric")
