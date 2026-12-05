@@ -1,3 +1,4 @@
+import math
 import os
 from contextlib import asynccontextmanager
 import time
@@ -1898,8 +1899,13 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 if raw_source_url and (not source_url or not source_url.startswith("https://")):
                     raise HTTPException(status_code=422, detail="Trend source URL must be a safe HTTPS URL without credentials or whitespace")
                 source_score = trend_context.get("source_score")
-                if source_score is not None and (isinstance(source_score, bool) or not isinstance(source_score, (int, float))):
-                    raise HTTPException(status_code=422, detail="Trend source score must be numeric")
+                if source_score is not None and (
+                    isinstance(source_score, bool)
+                    or not isinstance(source_score, (int, float))
+                    or not math.isfinite(source_score)
+                    or source_score < 0
+                ):
+                    raise HTTPException(status_code=422, detail="Trend source score must be a finite non-negative number")
                 source_rank = trend_context.get("source_rank")
                 if source_rank is not None and (isinstance(source_rank, bool) or not isinstance(source_rank, int) or source_rank < 1):
                     raise HTTPException(status_code=422, detail="Trend source rank must be a positive integer")
