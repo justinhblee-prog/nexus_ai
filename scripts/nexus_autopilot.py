@@ -157,16 +157,27 @@ def run_command(command: list[str], cwd: Path, timeout: int) -> tuple[int, str]:
 
 
 def _safe_repo_path(cwd: Path, relative: str) -> Path:
-    candidate = (cwd / relative).resolve()
     root = cwd.resolve()
+    candidate = (root / relative).resolve()
     if candidate != root and root not in candidate.parents:
         raise ValueError("path escapes repository")
-    parts = Path(relative).parts
-    forbidden = {".git", ".nexus-autopilot", "node_modules", ".venv", "venv", "data", "tokens", "backups", "uploads"}
-    if any(part in forbidden for part in parts):
+
+    # Check both the requested path and its resolved target. Otherwise a
+    # repository symlink could expose protected data or credentials indirectly.
+    resolved_relative = candidate.relative_to(root)
+    path_parts = set(Path(relative).parts) | set(resolved_relative.parts)
+    forbidden = {
+        ".git", ".nexus-autopilot", "node_modules", ".venv", "venv",
+        "data", "tokens", "backups", "uploads",
+    }
+    if any(part in forbidden for part in path_parts):
         raise ValueError("path is inside a protected directory")
-    lowered = relative.lower()
-    if any(token in lowered for token in (".env", "secret", "credential", "token", "private_key", ".pickle", ".pkl", ".db", ".sqlite", ".pem", ".key", ".p12", ".pfx")):
+    lowered = f"{relative} {resolved_relative.as_posix()}".lower()
+    sensitive_tokens = (
+        ".env", "secret", "credential", "token", "private_key",
+        ".pickle", ".pkl", ".db", ".sqlite", ".pem", ".key", ".p12", ".pfx",
+    )
+    if any(token in lowered for token in sensitive_tokens):
         raise ValueError("sensitive paths cannot be accessed by the local agent")
     return candidate
 
@@ -525,9 +536,46 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
     return 1 if failed else 0
 
 
+def _pid_is_running(pid: int) -> bool:
+    """Return whether a PID exists, including Windows' non-POSIX error semantics."""
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        process_query_limited_information = 0x1000
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        kernel32.CloseHandle.restype = wintypes.BOOL
+        handle = kernel32.OpenProcess(
+            process_query_limited_information, False, wintypes.DWORD(pid)
+        )
+        if handle:
+            kernel32.CloseHandle(handle)
+            return True
+        error = ctypes.get_last_error()
+        # ERROR_INVALID_PARAMETER / ERROR_NOT_FOUND mean the PID is not present.
+        if error in {87, 1168}:
+            return False
+        # Access denied means the process exists but cannot be inspected safely.
+        if error == 5:
+            return True
+        raise OSError(error, f"OpenProcess failed while checking PID {pid}")
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
 @contextlib.contextmanager
 def queue_lock(state_path: Path):
-    """A small cross-platform exclusive lock with stale-process recovery."""
+    """A cross-platform exclusive lock with conservative stale-process recovery."""
     lock_path = state_path.with_suffix(state_path.suffix + ".lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     descriptor = None
@@ -539,14 +587,16 @@ def queue_lock(state_path: Path):
         except FileExistsError:
             try:
                 owner_pid = int(lock_path.read_text(encoding="ascii").strip())
-                os.kill(owner_pid, 0)
+            except (ValueError, OSError) as exc:
+                raise RuntimeError("queue lock exists but its owner cannot be verified") from exc
+            try:
+                owner_running = _pid_is_running(owner_pid)
+            except OSError as exc:
+                raise RuntimeError("queue lock exists but its owner cannot be verified") from exc
+            if owner_running:
                 raise RuntimeError("another NEXUS autopilot process holds the queue lock")
-            except ProcessLookupError:
-                lock_path.unlink(missing_ok=True)
-            except PermissionError:
-                raise RuntimeError("queue lock belongs to another process")
-            except (ValueError, OSError):
-                raise RuntimeError("queue lock exists but its owner cannot be verified")
+            # Only the lock is stale; state.json and its audit history are untouched.
+            lock_path.unlink(missing_ok=True)
     if descriptor is None:
         raise RuntimeError("could not acquire the NEXUS autopilot queue lock")
     try:

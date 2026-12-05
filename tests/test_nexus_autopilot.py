@@ -122,6 +122,21 @@ class AutopilotContractTests(unittest.TestCase):
             with self.subTest(path=unsafe), self.assertRaises(ValueError):
                 autopilot._safe_repo_path(Path.cwd(), unsafe)
 
+    def test_agent_path_guard_blocks_symlinks_into_protected_data(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            protected = root / "data"
+            protected.mkdir()
+            (protected / "studio_data.db").write_text("private", encoding="utf-8")
+            link = root / "public-data-link"
+            try:
+                link.symlink_to(protected, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable on this platform")
+            with self.assertRaisesRegex(ValueError, "protected directory"):
+                autopilot._safe_repo_path(root, "public-data-link/studio_data.db")
+
 
     def test_completed_job_automatically_unlocks_next_job(self):
         import tempfile
@@ -237,6 +252,31 @@ class AutopilotContractTests(unittest.TestCase):
                     with autopilot.queue_lock(state_path):
                         pass
             self.assertFalse(state_path.with_suffix(".json.lock").exists())
+
+    def test_stale_queue_lock_is_recovered_without_touching_state(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            lock_path = state_path.with_suffix(".json.lock")
+            state_path.write_text('{"version":1,"tasks":{"kept":{"status":"succeeded"}}}', encoding="utf-8")
+            lock_path.write_text("25632", encoding="ascii")
+            with patch.object(autopilot, "_pid_is_running", return_value=False):
+                with autopilot.queue_lock(state_path):
+                    self.assertTrue(lock_path.exists())
+            self.assertFalse(lock_path.exists())
+            self.assertIn('"kept"', state_path.read_text(encoding="utf-8"))
+
+    def test_live_queue_lock_owner_is_never_removed(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            lock_path = state_path.with_suffix(".json.lock")
+            lock_path.write_text("25632", encoding="ascii")
+            with patch.object(autopilot, "_pid_is_running", return_value=True):
+                with self.assertRaisesRegex(RuntimeError, "holds the queue lock"):
+                    with autopilot.queue_lock(state_path):
+                        pass
+            self.assertEqual(lock_path.read_text(encoding="ascii"), "25632")
 
     def test_only_named_approval_tasks_can_be_approved(self):
         backlog = autopilot.load_backlog()
