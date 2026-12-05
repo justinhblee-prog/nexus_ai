@@ -15,6 +15,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
 
     def test_dashboard_renders_real_global_observation_timeline(self):
+        self.assertIn("trend.rank_change", self.js)
+        self.assertIn('localized(`순위 ▲ ${rankChange}`', self.js)
+        self.assertIn('localized(`순위 ▼ ${Math.abs(rankChange)}`', self.js)
         self.assertIn("Array.isArray(data.global_timeseries)", self.js)
         self.assertIn("GLOBAL SIGNAL MOMENTUM", self.js)
         self.assertIn("ngi-timeline-svg", self.js)
