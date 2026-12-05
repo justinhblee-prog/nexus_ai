@@ -52,6 +52,11 @@
     };
 
   function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect) {
+    const selectTrend = (trend) => {
+      if (!trend) return;
+      root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
+      if (typeof onSelect === "function") onSelect(trend);
+    };
     const trends = Array.isArray(data.trends) ? data.trends : [];
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
@@ -244,11 +249,11 @@
       onRegionSelect?.("");
     });
     applyFilters();
-    root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => onSelect?.(trends[Number(el.dataset.select)])));
+    root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => selectTrend(trends[Number(el.dataset.select)])));
     root.querySelectorAll("[data-cross-topic]").forEach((el) => {
       const relatedTrend = trends.find((trend) => String(trend.topic || "").trim() === el.dataset.crossTopic);
       el.disabled = !relatedTrend;
-      if (relatedTrend) el.addEventListener("click", () => onSelect?.(relatedTrend));
+      if (relatedTrend) el.addEventListener("click", () => selectTrend(relatedTrend));
       else el.title = "승인 요청에 필요한 개별 출처 신호가 아직 없습니다.";
     });
   }
@@ -256,6 +261,8 @@
   async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, onNavigate, pipeline = {}, sampleData = null }) {
     if (!root || !workspaceId || !accessToken) throw new Error("root, workspaceId and accessToken are required");
     const baseUrl = apiBase + "/api/hosted/workspaces/" + encodeURIComponent(workspaceId) + "/intelligence";
+    const mountId = (Number(root.__nexusGlobalIntelligenceMount) || 0) + 1;
+    root.__nexusGlobalIntelligenceMount = mountId;
     const selectTrend = (trend) => {
       root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
       if (typeof onSelect === "function") onSelect(trend);
@@ -278,7 +285,9 @@
       detail.innerHTML = '<div class="ngi-country-panel"><div class="ngi-country-panel-head"><div><span class="ngi-kicker">COUNTRY INTELLIGENCE</span><h4>' + esc(name) + '</h4><p>' + esc(summary) + '</p></div><span class="ngi-country-panel-count">' + number(rows.length) + ' ' + localized("표시", "shown", "件表示") + '</span></div><div class="ngi-country-trends">' + list + '</div></div>';
       detail.querySelectorAll("[data-country-trend]").forEach((button) => button.addEventListener("click", () => selectTrend(rows[Number(button.dataset.countryTrend)])));
     };
+    let loadSequence = 0;
     const load = async (region = "") => {
+      const requestId = ++loadSequence;
       activeRegion = region;
       root.innerHTML = '<div class="ngi-loading" role="status">' + localized("글로벌 트렌드 데이터를 불러오는 중…", "Loading global trend data…", "グローバルトレンドデータを読み込み中…") + '</div>';
       try {
@@ -294,6 +303,8 @@
           if (!response.ok) throw new Error("Intelligence API returned " + response.status);
           data = await response.json();
         }
+        // A slower response for an earlier market must never overwrite the latest selection.
+        if (requestId !== loadSequence || root.__nexusGlobalIntelligenceMount !== mountId) return null;
         if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
         render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion));
         root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
@@ -322,6 +333,7 @@
         });
         return data;
       } catch (error) {
+        if (requestId !== loadSequence || root.__nexusGlobalIntelligenceMount !== mountId) return null;
         root.innerHTML = '<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>' + esc(error.message) + '</p><button type="button" data-retry>다시 시도</button></div>';
         root.querySelector("[data-retry]")?.addEventListener("click", () => load(region));
         throw error;

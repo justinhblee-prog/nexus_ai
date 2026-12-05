@@ -212,7 +212,14 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
 
     def test_invalid_trend_context_region_or_non_https_source_is_rejected(self):
         approval_id = "55555555-5555-4555-8555-555555555555"
-        for context in ({"trend_approval_id": approval_id, "region": "XX", "category": "", "source_name": "Unknown"}, {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "javascript:alert(1)"}):
+        invalid_contexts = (
+            {"trend_approval_id": approval_id, "region": "XX", "category": "", "source_name": "Unknown"},
+            {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "javascript:alert(1)"},
+            {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "https://user:secret@example.com/story"},
+            {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "https://example.com\\\\@evil.test/story"},
+            {"trend_approval_id": approval_id, "region": "CA", "category": "", "source_name": "Unknown", "source_url": "https://example.com/story with spaces"},
+        )
+        for context in invalid_contexts:
             body = self.api.HostedJobCreateReq(channel_id=CHANNEL_ID, idempotency_key=IDEMPOTENCY_KEY, topic="Invalid trend context", studio_settings={"trend_context": context})
             client = Mock()
             client.select.side_effect = [

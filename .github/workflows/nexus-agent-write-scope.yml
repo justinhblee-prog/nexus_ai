@@ -2,6 +2,7 @@ name: NEXUS local-agent write-scope guard
 on:
   push:
     branches:
+      - fix/nexus-approved-trend-source-url-validation-20261206
       - feat/nexus-agent-write-scope-guard-v2-20261205
       - feat/nexus-local-agent-track-tasks-20261205
       - fix/nexus-autopilot-repair-scope-20261205
