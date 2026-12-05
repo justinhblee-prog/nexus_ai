@@ -1,3 +1,12 @@
+## Isolated worktree identity collision fix — 2026-12-05
+
+- Draft PR [#92](https://github.com/justinhblee-prog/nexus_ai/pull/92), branch `fix/autopilot-worktree-identity-collision-20261205`; exact code change centralizes task-ID worktree slug generation and rejects duplicate normalized identities before isolated worktree creation.
+- Regression test covers `frontend_agent` and `frontend-agent`, which normalize to the same slug.
+- Initial PR CI ran six workflows: NEXUS validation, bounded autopilot, Shorts runtime, Python quality and Vercel succeeded; UI/runtime and isolated Supabase jobs stopped at the shared governance check. Their logs show the PR merge checkout used a stale base snapshot whose allowlist did not yet include this exact reviewed stack pair. The current PR merge ref now contains the exact pair; a fresh exact-head workflow run is required before claiming those checks pass.
+- No local Windows/Ollama execution, live Supabase mutation, provider call, upload, deployment, merge, or paid service use was performed.
+
+---
+
 ## Isolated parallel coding worktrees — 2026-12-05
 
 - Draft PR [#91](https://github.com/justinhblee-prog/nexus_ai/pull/91), branch `feat/nexus-isolated-agent-worktrees-20261205b` → `integration/nexus-main-product-stack-20261205`, verified application/test HEAD `c7b550cf69da0f9718dd7f37e2e432c32e363a4d`.
