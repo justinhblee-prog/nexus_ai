@@ -3,6 +3,7 @@ name: NEXUS validation
 on:
   pull_request:
     branches:
+      - fix/nexus-trend-score-finite-clean-20261206
       - fix/nexus-product-autopilot-state-reconciliation-20261205
       - test/nexus-approved-trend-context-integrity-20261206
       - main
