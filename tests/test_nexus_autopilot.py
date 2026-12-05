@@ -1,4 +1,5 @@
 import json
+import tempfile
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -170,7 +171,8 @@ class AutopilotContractTests(unittest.TestCase):
 
     def test_failed_validation_invokes_local_repair_then_retests(self):
         task = {"id": "broken-check", "title": "Broken check", "kind": "command",
-                "command": ["python", "-m", "compileall"]}
+                "command": ["python", "-m", "compileall"],
+                "repair_write_paths": ["scripts/nexus_autopilot.py"]}
         with patch.object(autopilot, "run_command", side_effect=[(1, "syntax error"), (0, "passed")]) as command:
             with patch.object(autopilot, "run_agent", return_value=(0, "fixed source")) as agent:
                 code, output = autopilot.execute_task(task, Path.cwd(), True, 60)
@@ -178,6 +180,16 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertIn("[retest]", output)
         self.assertEqual(command.call_count, 2)
         self.assertEqual(agent.call_count, 1)
+
+    def test_failed_validation_without_repair_scope_never_invokes_agent(self):
+        task = {"id": "unscoped-check", "kind": "command",
+                "command": ["python", "-m", "compileall"]}
+        with patch.object(autopilot, "run_command", return_value=(1, "syntax error")):
+            with patch.object(autopilot, "run_agent") as agent:
+                code, output = autopilot.execute_task(task, Path.cwd(), True, 60)
+        self.assertEqual(code, 1)
+        self.assertIn("repair blocked", output)
+        agent.assert_not_called()
 
     def test_failed_job_is_retried_before_queue_advances(self):
         import tempfile
@@ -286,12 +298,75 @@ class AutopilotContractTests(unittest.TestCase):
             with patch.object(autopilot, "_ollama_tool_call",
                               side_effect=["repository guidance", "EXIT 0\\ncompile passed"]) as tool:
                 code, output = autopilot.run_agent(
-                    {"prompt": "Inspect the repository and validate."}, Path.cwd(), 60
+                    {"prompt": "Inspect the repository and validate.", "write_paths": ["tests/test_nexus_autopilot.py"]}, Path.cwd(), 60
                 )
         self.assertEqual(code, 0, output)
         self.assertEqual([call.args[0] for call in tool.call_args_list],
                          ["read_file", "run_check"])
         self.assertIn("Implementation complete", output)
+
+    def test_run_agent_continues_after_premature_final_before_validation(self):
+        class FakeResponse:
+            def __init__(self, message):
+                self.payload = json.dumps({"message": {"content": message}}).encode("utf-8")
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self):
+                return self.payload
+
+        responses = [
+            FakeResponse('{"name":"read_file","arguments":{"path":"AGENTS.md"}}'),
+            FakeResponse("I have read the repository guidance and work ledger."),
+            FakeResponse('{"name":"write_file","arguments":{"path":"frontend/global-intelligence.js","content":"updated"}}'),
+            FakeResponse('{"name":"run_check","arguments":{"check":"frontend_index"}}'),
+            FakeResponse("Implementation complete; focused check passed."),
+        ]
+        with patch.object(autopilot.urllib.request, "urlopen", side_effect=responses) as request:
+            with patch.object(
+                autopilot, "_ollama_tool_call",
+                side_effect=["repository guidance", "OK: wrote frontend/global-intelligence.js", "EXIT 0\\nfrontend check passed"],
+            ) as tool:
+                code, output = autopilot.run_agent(
+                    {"prompt": "Inspect and improve the frontend.", "write_paths": ["frontend/global-intelligence.js"]},
+                    Path.cwd(), 60,
+                )
+
+        self.assertEqual(code, 0, output)
+        self.assertIn("completion continuation requested 1/2", output)
+        self.assertIn("Implementation complete", output)
+        self.assertEqual(request.call_count, 5)
+        self.assertEqual([call.args[0] for call in tool.call_args_list],
+                         ["read_file", "write_file", "run_check"])
+
+    def test_run_agent_stops_after_two_premature_completion_nudges(self):
+        class FakeResponse:
+            def __init__(self, message):
+                self.payload = json.dumps({"message": {"content": message}}).encode("utf-8")
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self):
+                return self.payload
+
+        responses = [
+            FakeResponse("I have read the instructions."),
+            FakeResponse("I am done."),
+            FakeResponse("Still done without running a check."),
+        ]
+        with patch.object(autopilot.urllib.request, "urlopen", side_effect=responses) as request:
+            code, output = autopilot.run_agent(
+                {"prompt": "Inspect and improve the frontend.", "write_paths": ["frontend/global-intelligence.js"]},
+                Path.cwd(), 60,
+            )
+
+        self.assertEqual(code, 1)
+        self.assertIn("completion continuation requested 1/2", output)
+        self.assertIn("completion continuation requested 2/2", output)
+        self.assertIn("Agent must run a passing check", output)
+        self.assertEqual(request.call_count, 3)
 
     def test_retry_failed_tasks_preserves_history_and_only_requeues_failures(self):
         state = {"version": 1, "tasks": {
@@ -347,6 +422,125 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(state["tasks"]["validate"]["status"], "succeeded")
         self.assertEqual(state["tasks"]["edit"]["status"], "succeeded")
         self.assertEqual(overlap, [])
+
+class AgentWriteScopeTests(unittest.TestCase):
+    def test_agent_cannot_write_outside_declared_task_paths(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            blocked = root / "api_server.py"
+            blocked.write_text("keep", encoding="utf-8")
+            result = autopilot._ollama_tool_call(
+                "write_file", {"path": "api_server.py", "content": "changed"},
+                root, ["frontend/app.js"],
+            )
+            self.assertIn("outside this agent task allowlist", result)
+            self.assertEqual(blocked.read_text(encoding="utf-8"), "keep")
+
+    def test_agent_can_write_exactly_declared_path(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            result = autopilot._ollama_tool_call(
+                "write_file", {"path": "frontend/app.js", "content": "updated"},
+                root, ["frontend/app.js"],
+            )
+            self.assertTrue(result.startswith("OK: wrote"), result)
+            self.assertEqual((root / "frontend/app.js").read_text(encoding="utf-8"), "updated")
+
+    def test_agent_cannot_escape_scope_with_normalized_parent_segments(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            blocked = root / "api_server.py"
+            blocked.write_text("keep", encoding="utf-8")
+            result = autopilot._ollama_tool_call(
+                "write_file", {"path": "frontend/../api_server.py", "content": "changed"},
+                root, ["frontend"],
+            )
+            self.assertIn("outside this agent task allowlist", result)
+            self.assertEqual(blocked.read_text(encoding="utf-8"), "keep")
+
+    def test_agent_write_is_denied_without_declared_scope(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = autopilot._ollama_tool_call(
+                "write_file", {"path": "frontend/app.js", "content": "no"},
+                Path(folder), None,
+            )
+            self.assertIn("outside this agent task allowlist", result)
+
+    def test_run_agent_requires_write_scope_before_contacting_ollama(self):
+        with patch.dict("os.environ", {"NEXUS_OLLAMA_URL": "http://127.0.0.1:11434/api/chat"}):
+            code, output = autopilot.run_agent(
+                {"prompt": "inspect and fix", "write_paths": []}, Path.cwd(), 5
+            )
+        self.assertEqual(code, 2)
+        self.assertIn("write_paths", output)
+
+
+class LocalAgentBacklogContractTests(unittest.TestCase):
+    def test_all_manifest_agent_tasks_have_prompts_and_scoped_writes(self):
+        backlog = autopilot.load_backlog()
+        agent_tasks = [task for task in backlog["tasks"] if task["kind"] == "agent"]
+        self.assertGreaterEqual(len(agent_tasks), 4)
+        for task in agent_tasks:
+            with self.subTest(task=task["id"]):
+                self.assertTrue(task.get("prompt", "").strip())
+                self.assertTrue(task.get("write_paths"))
+                self.assertTrue(all(isinstance(path, str) and path.strip()
+                                    for path in task["write_paths"]))
+                self.assertEqual(task.get("max_attempts"), 1)
+
+    def test_agent_tasks_are_not_dependencies_of_hosted_l0_acceptance(self):
+        tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
+        l0_dependencies = set(tasks["l0-nexus-product-completion"]["depends_on"])
+        agent_ids = {task_id for task_id, task in tasks.items() if task["kind"] == "agent"}
+        self.assertTrue(agent_ids.isdisjoint(l0_dependencies))
+
+    def test_backlog_rejects_agent_task_without_write_scope(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "backlog.json"
+            path.write_text(json.dumps({"tasks": [{
+                "id": "unsafe-agent", "kind": "agent", "prompt": "make a change"
+            }]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "write_paths"):
+                autopilot.load_backlog(path)
+
+    def test_agent_task_is_blocked_without_opt_in_and_never_contacts_ollama(self):
+        task = {
+            "id": "local-agent", "kind": "agent", "prompt": "safe task",
+            "write_paths": ["frontend/global-intelligence.js"],
+        }
+        with patch.object(autopilot, "run_agent") as run_agent:
+            code, output = autopilot.execute_task(task, Path.cwd(), False, 10)
+        self.assertEqual(code, 125)
+        self.assertIn("--enable-agent", output)
+        run_agent.assert_not_called()
+
+
+
+    def test_stale_queue_lock_is_recovered_without_touching_state(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            lock_path = state_path.with_suffix(".json.lock")
+            state_path.write_text('{"version":1,"tasks":{"kept":{"status":"succeeded"}}}', encoding="utf-8")
+            lock_path.write_text("25632", encoding="ascii")
+            with patch.object(autopilot, "_pid_is_running", return_value=False):
+                with autopilot.queue_lock(state_path):
+                    self.assertTrue(lock_path.exists())
+            self.assertFalse(lock_path.exists())
+            self.assertIn('"kept"', state_path.read_text(encoding="utf-8"))
+
+    def test_live_queue_lock_owner_is_never_removed(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            lock_path = state_path.with_suffix(".json.lock")
+            lock_path.write_text("25632", encoding="ascii")
+            with patch.object(autopilot, "_pid_is_running", return_value=True):
+                with self.assertRaisesRegex(RuntimeError, "holds the queue lock"):
+                    with autopilot.queue_lock(state_path):
+                        pass
+            self.assertEqual(lock_path.read_text(encoding="ascii"), "25632")
 
 if __name__ == "__main__":
     unittest.main()
