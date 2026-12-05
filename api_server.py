@@ -1820,6 +1820,36 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
         if member_role not in ("owner", "admin") and production_mode == "required" and not trend_context_for_scope:
             raise HTTPException(status_code=403, detail="수동 주제는 관리자 승인 또는 전결 권한이 필요합니다. Discovery에서 승인된 트렌드를 선택하세요.")
         if trend_context_for_scope:
+            # Validate untrusted request metadata before reading the approval row so
+            # malformed client input consistently returns 422, not an approval mismatch.
+            context_region = trend_context_for_scope.get("region")
+            if not isinstance(context_region, str) or context_region.strip().upper() not in {item[0] for item in trend_radar.MARKET_REGIONS} | {"GLOBAL"}:
+                raise HTTPException(status_code=422, detail="Trend context region is not configured")
+            context_category = trend_context_for_scope.get("category", "")
+            context_source_name = trend_context_for_scope.get("source_name", "")
+            if not isinstance(context_category, str) or len(context_category) > 128:
+                raise HTTPException(status_code=422, detail="Trend category is invalid")
+            if not isinstance(context_source_name, str) or len(context_source_name) > 120:
+                raise HTTPException(status_code=422, detail="Trend source name is invalid")
+            context_source_url = trend_context_for_scope.get("source_url")
+            if context_source_url is not None and not isinstance(context_source_url, str):
+                raise HTTPException(status_code=422, detail="Trend source URL is invalid")
+            if context_source_url:
+                from hosted_intelligence import normalize_source_url
+                normalized_context_source_url = normalize_source_url(context_source_url)
+                if not normalized_context_source_url or not normalized_context_source_url.startswith("https://"):
+                    raise HTTPException(status_code=422, detail="Trend source URL must be a safe HTTPS URL without credentials or whitespace")
+            context_score = trend_context_for_scope.get("source_score")
+            if context_score is not None and (
+                isinstance(context_score, bool)
+                or not isinstance(context_score, (int, float))
+                or not math.isfinite(context_score)
+                or context_score < 0
+            ):
+                raise HTTPException(status_code=422, detail="Trend source score must be a finite non-negative number")
+            context_rank = trend_context_for_scope.get("source_rank")
+            if context_rank is not None and (isinstance(context_rank, bool) or not isinstance(context_rank, int) or context_rank < 1):
+                raise HTTPException(status_code=422, detail="Trend source rank must be a positive integer")
             approval_id = str(trend_context_for_scope.get("trend_approval_id") or "")
             try:
                 approval_id = str(UUID(approval_id))
@@ -1849,19 +1879,21 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 국가 정보를 확인할 수 없습니다.")
             if context_region is not None and not isinstance(context_region, str):
                 raise HTTPException(status_code=403, detail="선택한 트렌드의 국가 정보가 올바르지 않습니다.")
-            if not isinstance(approved_category, str) or not approved_category.strip() or not isinstance(context_category, str) or not context_category.strip():
+            if not isinstance(approved_category, str) or not isinstance(context_category, str):
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 카테고리 정보를 확인할 수 없습니다.")
-            if not isinstance(approved_source_name, str) or not approved_source_name.strip() or not isinstance(context_source_name, str) or not context_source_name.strip():
+            if not isinstance(approved_source_name, str) or not isinstance(context_source_name, str):
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 출처 정보를 확인할 수 없습니다.")
-            if not isinstance(approved_source_url, str) or not approved_source_url.strip() or not isinstance(context_source_url, str) or not context_source_url.strip():
+            if approved_source_url is not None and not isinstance(approved_source_url, str):
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 원본 URL 정보를 확인할 수 없습니다.")
+            if context_source_url is not None and not isinstance(context_source_url, str):
+                raise HTTPException(status_code=403, detail="선택한 트렌드의 원본 URL 정보가 올바르지 않습니다.")
             if (approved_region or "GLOBAL").strip().upper() != (context_region or "GLOBAL").strip().upper():
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 국가 정보가 일치하지 않습니다.")
             if approved_category.strip().casefold() != context_category.strip().casefold():
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 카테고리 정보가 일치하지 않습니다.")
             if approved_source_name.strip().casefold() != context_source_name.strip().casefold():
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 출처 정보가 일치하지 않습니다.")
-            if approved_source_url.strip() != context_source_url.strip():
+            if (approved_source_url or "").strip() != (context_source_url or "").strip():
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 원본 URL이 일치하지 않습니다.")
         if req.platform_ids is not None:
             if len(set(req.platform_ids)) != len(req.platform_ids):
