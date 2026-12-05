@@ -369,6 +369,18 @@ class AutopilotContractTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsafe"):
                 autopilot.load_backlog(path)
 
+    def test_isolated_agent_worktree_identity_rejects_windows_reserved_names_and_long_ids(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "backlog.json"
+            for task_id, expected in (("CON", "reserved on Windows"), ("x" * 81, "exceeds 80")):
+                path.write_text(json.dumps({"tasks": [{
+                    "id": task_id, "kind": "agent", "isolated_worktree": True,
+                    "write_set": ["src/task.py"], "prompt": "Safe task."
+                }]}), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, expected):
+                    autopilot.load_backlog(path)
+
     def test_isolated_agent_task_ids_cannot_collapse_to_same_worktree_identity(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
