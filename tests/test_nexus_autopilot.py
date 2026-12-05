@@ -371,6 +371,18 @@ class AgentWriteScopeTests(unittest.TestCase):
             self.assertTrue(result.startswith("OK: wrote"))
             self.assertEqual((root / "frontend/app.js").read_text(encoding="utf-8"), "updated")
 
+    def test_agent_cannot_escape_scope_with_normalized_parent_segments(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            blocked = root / "api_server.py"
+            blocked.write_text("keep", encoding="utf-8")
+            result = autopilot._ollama_tool_call(
+                "write_file", {"path": "frontend/../api_server.py", "content": "changed"},
+                root, ["frontend"],
+            )
+            self.assertIn("outside this agent task allowlist", result)
+            self.assertEqual(blocked.read_text(encoding="utf-8"), "keep")
+
     def test_agent_write_is_denied_without_declared_scope(self):
         with tempfile.TemporaryDirectory() as folder:
             result = autopilot._ollama_tool_call(
