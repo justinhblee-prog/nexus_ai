@@ -1,6 +1,6 @@
 ## Watchdog runtime hardening — 2026-12-05
 
-- PR [#87](https://github.com/justinhblee-prog/nexus_ai/pull/87), branch `feat/nexus-one-minute-watchdog-20261205`, exact current HEAD `60ecbc67e3a6a1935e0bf50a0dcb742656ce0745`.
+- PR [#87](https://github.com/justinhblee-prog/nexus_ai/pull/87), branch `feat/nexus-one-minute-watchdog-20261205`, latest PR HEAD `5f50d462549a421b42f50d9526625e149c510ec4` (documentation-only after application/test HEAD `60ecbc67e3a6a1935e0bf50a0dcb742656ce0745`).
 - Scheduled runner now resolves repository virtualenv Python before system PATH; installer pins absolute PowerShell 7 executable and repository working directory.
 - Targeted contract tests: 3 passed using exact branch files in a temporary fixture. Full CI and Windows/Ollama runtime are not yet verified on this new head.
 - Keep PR Draft/Open/Unmerged. No merge, deployment, live DB/provider action, paid service, or public publishing.
