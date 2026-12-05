@@ -102,6 +102,7 @@ def main() -> None:
         ("integration/nexus-main-product-stack-20261205", "fix/global-trend-collector-completeness-20261205"),
         ("integration/nexus-main-product-stack-20261205", "feat/nexus-one-minute-watchdog-20261205"),
         ("integration/nexus-main-product-stack-20261205", "feat/nexus-isolated-agent-worktrees-20261205b"),
+        ("integration/nexus-main-product-stack-20261205", "fix/autopilot-worktree-identity-collision-20261205"),
     }
     # A dedicated main-based integration PR is permitted only while Draft.
     # This does not authorize direct pushes or merging; all existing approval gates remain.
