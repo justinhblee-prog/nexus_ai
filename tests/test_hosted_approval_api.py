@@ -68,6 +68,29 @@ class HostedApprovalApiTests(unittest.TestCase):
         self.assertEqual(payload["source_url"], "https://example.test/trend")
         self.assertEqual(len(payload["trend_key"]), 64)
 
+    def test_trend_request_conflict_replays_visible_active_approval(self):
+        client = Mock()
+        existing = {"approval_id": str(APPROVAL_ID), "status": "pending", "topic": "AI agents"}
+        client.select.side_effect = [[], [existing]]
+        client.insert.side_effect = self.api.SupabaseRestError(409, "unique trend key")
+        body = self.api.HostedTrendApprovalReq(topic="AI agents")
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="editor"):
+            result = self.api.hosted_trend_approval_request(WORKSPACE_ID, body, self.request())
+        self.assertFalse(result["created"])
+        self.assertTrue(result["idempotent_replay"])
+        self.assertEqual(result["approval"], existing)
+
+    def test_trend_request_conflict_without_visible_row_fails_closed(self):
+        client = Mock()
+        client.select.side_effect = [[], []]
+        client.insert.side_effect = self.api.SupabaseRestError(409, "unique trend key")
+        body = self.api.HostedTrendApprovalReq(topic="AI agents")
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="editor"):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_trend_approval_request(WORKSPACE_ID, body, self.request())
+        self.assertEqual(raised.exception.status_code, 409)
+        self.assertIn("cannot be read", raised.exception.detail)
+
     def test_source_url_canonicalization_stabilizes_trend_identity(self):
         from hosted_intelligence import normalize_source_url
 
