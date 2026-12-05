@@ -256,6 +256,8 @@
   async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, onNavigate, pipeline = {}, sampleData = null }) {
     if (!root || !workspaceId || !accessToken) throw new Error("root, workspaceId and accessToken are required");
     const baseUrl = apiBase + "/api/hosted/workspaces/" + encodeURIComponent(workspaceId) + "/intelligence";
+    const mountId = (Number(root.__nexusGlobalIntelligenceMount) || 0) + 1;
+    root.__nexusGlobalIntelligenceMount = mountId;
     const selectTrend = (trend) => {
       root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
       if (typeof onSelect === "function") onSelect(trend);
@@ -297,7 +299,7 @@
           data = await response.json();
         }
         // A slower response for an earlier market must never overwrite the latest selection.
-        if (requestId !== loadSequence) return null;
+        if (requestId !== loadSequence || root.__nexusGlobalIntelligenceMount !== mountId) return null;
         if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
         render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion));
         root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
@@ -326,7 +328,7 @@
         });
         return data;
       } catch (error) {
-        if (requestId !== loadSequence) return null;
+        if (requestId !== loadSequence || root.__nexusGlobalIntelligenceMount !== mountId) return null;
         root.innerHTML = '<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>' + esc(error.message) + '</p><button type="button" data-retry>다시 시도</button></div>';
         root.querySelector("[data-retry]")?.addEventListener("click", () => load(region));
         throw error;
