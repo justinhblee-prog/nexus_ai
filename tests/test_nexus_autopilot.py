@@ -369,7 +369,7 @@ class AgentWriteScopeTests(unittest.TestCase):
                 "write_file", {"path": "frontend/app.js", "content": "updated"},
                 root, ["frontend/app.js"],
             )
-            self.assertTrue(result.startswith("OK: wrote"))
+            self.assertTrue(result.startswith("OK: wrote"), result)
             self.assertEqual((root / "frontend/app.js").read_text(encoding="utf-8"), "updated")
 
     def test_agent_cannot_escape_scope_with_normalized_parent_segments(self):
