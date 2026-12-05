@@ -57,6 +57,14 @@ def load_backlog(path: Path = BACKLOG) -> dict[str, Any]:
             raise ValueError(f"invalid dependencies for task {task['id']}")
         if task.get("kind") not in {"agent", "command", "approval"}:
             raise ValueError(f"unsupported task kind: {task.get('kind')}")
+        if task.get("kind") == "agent":
+            write_paths = task.get("write_paths")
+            if not isinstance(task.get("prompt"), str) or not task["prompt"].strip():
+                raise ValueError(f"agent task {task['id']} must declare a non-empty prompt")
+            if not isinstance(write_paths, list) or not write_paths or any(
+                not isinstance(item, str) or not item.strip() for item in write_paths
+            ):
+                raise ValueError(f"agent task {task['id']} must declare non-empty write_paths")
         if int(task.get("max_attempts", 2)) < 1:
             raise ValueError("max_attempts must be positive")
     _assert_acyclic(tasks)
@@ -163,7 +171,7 @@ def _safe_repo_path(cwd: Path, relative: str) -> Path:
     return candidate
 
 
-def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
+def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path, write_paths: list[str] | None = None) -> str:
     try:
         if name == "list_files":
             rel = str(args.get("path", "."))
@@ -184,12 +192,19 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
                 return "ERROR: file exceeds 250 KB limit"
             return path.read_text(encoding="utf-8")[:30000]
         if name == "write_file":
-            path = _safe_repo_path(cwd, str(args["path"]))
+            relative = str(args["path"])
+            path = _safe_repo_path(cwd, relative)
+            normalized = path.relative_to(cwd.resolve()).as_posix()
+            if not write_paths or not any(
+                normalized == allowed or normalized.startswith(allowed.rstrip("/") + "/")
+                for allowed in write_paths
+            ):
+                return "ERROR: write path is outside this agent task allowlist"
             content = args.get("content")
             if not isinstance(content, str) or len(content.encode("utf-8")) > 250_000:
                 return "ERROR: content must be text no larger than 250 KB"
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content, encoding="utf-8", newline="\\n")
+            path.write_text(content, encoding="utf-8", newline="\n")
             return f"OK: wrote {path.relative_to(cwd)} ({len(content)} characters)"
         if name == "run_check":
             checks = {
@@ -255,10 +270,15 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
     prompt = task.get("prompt", "").strip()
     if not prompt:
         return 2, "agent task has no prompt"
+    write_paths = task.get("write_paths")
+    if not isinstance(write_paths, list) or not write_paths or any(
+        not isinstance(item, str) or not item.strip() for item in write_paths
+    ):
+        return 2, "agent task must declare a non-empty write_paths allowlist"
     tool_defs = [
         {"type": "function", "function": {"name": "list_files", "description": "List repository files in a relative directory.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
         {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 repository file (max 250 KB).", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
-        {"type": "function", "function": {"name": "write_file", "description": "Create or replace a UTF-8 repository file. Deletion and protected paths are unavailable.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
+        {"type": "function", "function": {"name": "write_file", "description": "Create or replace a UTF-8 repository file only within this task write_paths allowlist. Deletion and protected paths are unavailable.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
         {"type": "function", "function": {"name": "run_check", "description": "Run one predefined safe repository check.", "parameters": {"type": "object", "properties": {"check": {"type": "string", "enum": ["python_tests", "python_compile", "git_diff_check", "frontend_index"]}}, "required": ["check"]}}},
     ]
     prior = task.get("_previous_attempts", [])
@@ -283,6 +303,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
     transcript: list[str] = []
     verified_check = False
     changes_since_check = False
+    completion_nudges = 0
     for _ in range(24):
         if time.monotonic() >= deadline:
             return 124, "local Ollama agent exceeded its time budget"
@@ -305,7 +326,25 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
         if not tool_calls:
             final = message.get("content", "")
             transcript.append(final)
-            if not final or not verified_check or changes_since_check:
+            if not final:
+                return 1, "Local agent returned an empty final response.\\n" + "\\n".join(transcript)[-16000:]
+            if not verified_check or changes_since_check:
+                if completion_nudges < 2:
+                    completion_nudges += 1
+                    messages.append({
+                        "role": "user",
+                        "content": (
+                            "Your previous response ended before this task met its completion contract. "
+                            "Continue the task now using only the provided repository tools. Do not repeat "
+                            "the repository-guidance reads already completed. Inspect the task-specific "
+                            "implementation, make a minimal scoped change if a concrete gap exists, and run "
+                            "the required predefined check or checks after the final edit. If you already "
+                            "edited files, run the appropriate check now. Do not claim completion unless "
+                            "the tool result shows EXIT 0."
+                        ),
+                    })
+                    transcript.append(f"[completion continuation requested {completion_nudges}/2]")
+                    continue
                 return 1, "Agent must run a passing check after its last file edit before the job can complete.\\n" + "\\n".join(transcript)[-16000:]
             return 0, "\\n".join(transcript)[-16000:]
         for call in tool_calls:
@@ -314,7 +353,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             args = fn.get("arguments", {})
             if not isinstance(args, dict):
                 args = {}
-            output = _ollama_tool_call(name, args, cwd)
+            output = _ollama_tool_call(name, args, cwd, task.get("write_paths"))
             if name == "write_file" and output.startswith("OK: wrote "):
                 changes_since_check = True
             if name == "run_check" and output.startswith("EXIT 0"):
@@ -358,12 +397,19 @@ def execute_task(task: dict[str, Any], cwd: Path, enable_agent: bool,
         return run_agent(task, cwd, timeout)
     code, output = run_command(task.get("command", []), cwd, timeout)
     if code != 0 and enable_agent:
+        repair_paths = task.get("repair_write_paths") or task.get("write_paths")
+        if not isinstance(repair_paths, list) or not repair_paths or any(
+            not isinstance(item, str) or not item.strip() for item in repair_paths
+        ):
+            return code, output + "\\n[repair blocked] task has no explicit repair_write_paths allowlist"
         repair_task = {
             "kind": "agent",
+            "write_paths": repair_paths,
             "prompt": (
                 "A declared NEXUS validation job failed. Diagnose the root cause, "
-                "make the smallest safe correction, and run a passing predefined check "
-                "after the final edit. Do not weaken tests or repository guardrails.\\n"
+                "make the smallest safe correction only within the declared write_paths, "
+                "and run a passing predefined check after the final edit. "
+                "Do not weaken tests or repository guardrails.\\n"
                 f"Failed job: {task.get('id')} / {task.get('title', '')}\\n"
                 f"Command: {task.get('command', [])}\\n"
                 f"Exit code: {code}\\nOutput:\\n{output[-10000:]}"
