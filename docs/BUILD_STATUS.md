@@ -1,3 +1,14 @@
+## Authoritative status — 2026-12-05 — PR #92 exact-head worktree identity hardening
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; Draft PR [#92](https://github.com/justinhblee-prog/nexus_ai/pull/92), branch `fix/autopilot-worktree-identity-collision-20261205`, exact application/test HEAD `8ef0e4e8bc9ef50c92d66f21cb0988a17539d29c`. PR remains **Draft / Open / Unmerged**.
+- All six exact-head GitHub Actions workflows completed **SUCCESS**, every job completed successfully: NEXUS validation [47478617102], Shorts runtime [47478617056], Python quality [47478617022], NEXUS UI/runtime [47478617152], bounded autopilot [47478617097], and isolated Supabase migration validation [47478617083]. Vercel status check: **SUCCESS**.
+- Added validation for empty, colliding, Windows-reserved, and over-80-character isolated worktree identities, plus regression coverage. Exact code changes are in `scripts/nexus_autopilot.py` and `tests/test_nexus_autopilot.py`.
+- UI/runtime CI included real MP4 render integration and Windows encrypted backup/isolated restore. Supabase workflow replayed/linted migrations against an isolated local stack only; no live project mutation.
+- Bounded-autopilot artifact [15914627707] records all code-side DAG tasks succeeded. Owner gates remain blocked: Preview approval, local GPU sampling, live Supabase rollout, and provider E2E.
+- Actual user-device Task Scheduler/Ollama execution remains unverified. No paid service/upgrade, live DB mutation, provider call/upload, public publishing, deployment, merge, main write, force-push, or history rewrite.
+
+---
+
 ## Authoritative status — 2026-12-05 — DAG execution and isolated parallel worktrees
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; no writes were made to the retired `shorts` repository. PR #91 is **Draft / Open / Unmerged / mergeable**: [PR #91](https://github.com/justinhblee-prog/nexus_ai/pull/91), branch `feat/nexus-isolated-agent-worktrees-20261205b`, base `integration/nexus-main-product-stack-20261205` at `2126e487bb91ea2d7bd1f92b21ad68a54d3658bf`. This status refresh is documentation-only; the exact current branch SHA and Actions IDs are maintained in PR #91.
