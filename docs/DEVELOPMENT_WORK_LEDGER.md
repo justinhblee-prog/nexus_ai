@@ -1,3 +1,15 @@
+## Watchdog scheduled-runtime hardening — 2026-12-05
+
+- Exact branch HEAD: `60ecbc67e3a6a1935e0bf50a0dcb742656ce0745`.
+- `scripts/nexus_autopilot.ps1` now resolves Python in this order: explicit `NEXUS_PYTHON`, repository `.venv\\Scripts\\python.exe`, repository `venv\\Scripts\\python.exe`, then system PATH. Invalid explicit overrides fail clearly.
+- `scripts/install_nexus_watchdog.ps1` now uses the absolute PowerShell executable path and sets the scheduled task working directory to the repository root.
+- Updated the watchdog runbook and added regression contracts for Python resolution order, absolute executable path, and working directory.
+- Targeted local Python contract tests: **3 passed** in a temporary fixture populated from the exact branch source files. This is not a full repository suite or PowerShell runtime test.
+- Fresh exact-head GitHub Actions were not observed for this new commit at the time of this record; earlier PR checks apply to earlier SHAs only. Vercel status is not a test substitute.
+- Still requires Windows-session validation of Task Scheduler, PowerShell 7, selected Python environment, and loopback Ollama. No local device execution is claimed.
+
+---
+
 # Watchdog CI assertion correction — 2026-12-05
 
 - Work ID: `NEXUS-WATCHDOG-CI-REPAIR-20261205`; status: **IMPLEMENTED_UNVERIFIED**.
