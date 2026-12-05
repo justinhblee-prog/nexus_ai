@@ -52,6 +52,11 @@
     };
 
   function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect) {
+    const selectTrend = (trend) => {
+      if (!trend) return;
+      root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
+      if (typeof onSelect === "function") onSelect(trend);
+    };
     const trends = Array.isArray(data.trends) ? data.trends : [];
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
@@ -244,11 +249,11 @@
       onRegionSelect?.("");
     });
     applyFilters();
-    root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => onSelect?.(trends[Number(el.dataset.select)])));
+    root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => selectTrend(trends[Number(el.dataset.select)])));
     root.querySelectorAll("[data-cross-topic]").forEach((el) => {
       const relatedTrend = trends.find((trend) => String(trend.topic || "").trim() === el.dataset.crossTopic);
       el.disabled = !relatedTrend;
-      if (relatedTrend) el.addEventListener("click", () => onSelect?.(relatedTrend));
+      if (relatedTrend) el.addEventListener("click", () => selectTrend(relatedTrend));
       else el.title = "승인 요청에 필요한 개별 출처 신호가 아직 없습니다.";
     });
   }
