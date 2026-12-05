@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - fix/nexus-product-autopilot-state-reconciliation-20261205
+      - test/nexus-approved-trend-context-integrity-20261206
       - main
       - integration/nexus-main-product-stack-20261205
       - feat/nexus-editor-subtitles-dubbing-i18n-20261203
@@ -23,6 +24,7 @@ on:
   push:
     branches:
       - fix/nexus-trend-score-finite-clean-20261206
+      - test/nexus-approved-trend-context-integrity-20261206
       - fix/nexus-approved-trend-source-url-validation-20261206
       - "feat/nexus-frontend-stale-response-guard-20261205"
       - feat/nexus-qwen-tts-gpu-guard-20261204
