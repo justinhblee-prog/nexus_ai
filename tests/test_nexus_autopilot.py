@@ -122,6 +122,21 @@ class AutopilotContractTests(unittest.TestCase):
             with self.subTest(path=unsafe), self.assertRaises(ValueError):
                 autopilot._safe_repo_path(Path.cwd(), unsafe)
 
+    def test_agent_path_guard_blocks_symlinks_into_protected_data(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            protected = root / "data"
+            protected.mkdir()
+            (protected / "studio_data.db").write_text("private", encoding="utf-8")
+            link = root / "public-data-link"
+            try:
+                link.symlink_to(protected, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable on this platform")
+            with self.assertRaisesRegex(ValueError, "protected directory"):
+                autopilot._safe_repo_path(root, "public-data-link/studio_data.db")
+
 
     def test_completed_job_automatically_unlocks_next_job(self):
         import tempfile
