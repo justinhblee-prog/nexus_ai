@@ -534,11 +534,16 @@ def _pid_is_running(pid: int) -> bool:
         from ctypes import wintypes
 
         process_query_limited_information = 0x1000
-        handle = ctypes.WinDLL("kernel32", use_last_error=True).OpenProcess(
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        kernel32.CloseHandle.restype = wintypes.BOOL
+        handle = kernel32.OpenProcess(
             process_query_limited_information, False, wintypes.DWORD(pid)
         )
         if handle:
-            ctypes.WinDLL("kernel32", use_last_error=True).CloseHandle(handle)
+            kernel32.CloseHandle(handle)
             return True
         error = ctypes.get_last_error()
         # ERROR_INVALID_PARAMETER / ERROR_NOT_FOUND mean the PID is not present.
