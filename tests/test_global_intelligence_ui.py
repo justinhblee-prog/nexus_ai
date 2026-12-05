@@ -232,5 +232,16 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")', self.api)
 
 
+    def test_latest_market_request_wins_when_responses_complete_out_of_order(self):
+        self.assertIn("let loadSequence = 0;", self.js)
+        self.assertIn("const requestId = ++loadSequence;", self.js)
+        self.assertIn("// A slower response for an earlier market must never overwrite the latest selection.", self.js)
+        self.assertIn("if (requestId !== loadSequence) return null;", self.js)
+
+    def test_stale_market_request_errors_do_not_replace_current_dashboard(self):
+        catch = self.js[self.js.index("} catch (error) {", self.js.index("const load = async")):]
+        self.assertIn("if (requestId !== loadSequence) return null;", catch.split("};", 1)[0])
+
+
 if __name__ == "__main__":
     unittest.main()
