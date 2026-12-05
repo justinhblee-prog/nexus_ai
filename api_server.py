@@ -4267,7 +4267,7 @@ def delete_job(job_id: int):
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
-def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
+def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 500, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
     _validate_workspace_id(workspace_id)
     if limit < 1 or limit > 500:
