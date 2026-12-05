@@ -1,3 +1,13 @@
+## Authoritative status — 2026-12-05 — watchdog scheduled-runtime hardening
+
+- PR [#87](https://github.com/justinhblee-prog/nexus_ai/pull/87), branch `feat/nexus-one-minute-watchdog-20261205`, latest PR HEAD `d2aa840617682932b7657adddebae0f3cf456bfe` (documentation-only after application/test HEAD `60ecbc67e3a6a1935e0bf50a0dcb742656ce0745`), Draft/Open/Unmerged.
+- Fixed scheduled-task runtime discovery: explicit `NEXUS_PYTHON` override, then repository `.venv`, then `venv`, then system PATH; Task Scheduler now pins the absolute PowerShell executable and repository working directory.
+- Added three targeted Python contract tests; all **3 passed** against a temporary fixture containing the exact branch scripts/docs. No full repo tests or PowerShell/Windows execution are claimed.
+- No fresh exact-head GitHub Actions run was observed for this new SHA. Earlier checks on older commits are not attributed to this head.
+- Windows Task Scheduler/Ollama live validation remains external-device work. No paid services, live DB mutation, provider calls/uploads, deployment, merge, main write, or history rewrite.
+
+---
+
 ## Authoritative status — 2026-12-04 — NEXUS L0-L3 exact-head acceptance
 
 - Canonical repository: `justinhblee-prog/nexus_ai`. Current candidate: PR [#81](https://github.com/justinhblee-prog/nexus_ai/pull/81), branch `integration/nexus-l0-l3-finalization-20261204`, exact application/test HEAD `59e06c6f96e2aed0420502433d0cb2f594fa1c72`, base `feat/nexus-studio-audio-waveform-20261204` at `1a8608cba8a91e7e3c6f385e137b37645fe91c96`.

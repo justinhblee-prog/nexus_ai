@@ -1,3 +1,64 @@
+## Watchdog cadence and integration-base reconciliation — 2026-12-05
+
+- `scripts/nexus_watchdog.ps1` now uses a fixed UTC tick schedule. If a bounded coding/validation cycle overruns one or more 60-second ticks, missed ticks are skipped; the watchdog no longer starts the next cycle after a one-second delay.
+- `tests/test_nexus_watchdog.py` asserts fixed-tick advancement and missed-tick skipping.
+- Reconciled the watchdog branch with the integration-base workflow/governance additions: UI and validation workflows retain the integration PR trigger; governance allows only the exact watchdog and RSS child pairs on this base; negative tests continue to reject unrelated branches.
+- Latest implementation and governance tests are on the current PR branch. Exact-head Actions are queued/running; do not claim success until completed.
+- GitHub reports the PR mergeable after conflict-safe file reconciliation. It remains Draft/Open/Unmerged. The branch is one commit behind the integration base; no rebase, force-push, or merge was performed.
+- Windows Task Scheduler and loopback Ollama execution still require validation on the user's PC. No local-device execution is claimed.
+
+---
+## Watchdog scheduled-runtime hardening — 2026-12-05
+
+- Application/test HEAD: `60ecbc67e3a6a1935e0bf50a0dcb742656ce0745`; latest PR HEAD `d2aa840617682932b7657adddebae0f3cf456bfe` is documentation-only.
+- `scripts/nexus_autopilot.ps1` now resolves Python in this order: explicit `NEXUS_PYTHON`, repository `.venv\\Scripts\\python.exe`, repository `venv\\Scripts\\python.exe`, then system PATH. Invalid explicit overrides fail clearly.
+- `scripts/install_nexus_watchdog.ps1` now uses the absolute PowerShell executable path and sets the scheduled task working directory to the repository root.
+- Updated the watchdog runbook and added regression contracts for Python resolution order, absolute executable path, and working directory.
+- Targeted local Python contract tests: **3 passed** in a temporary fixture populated from the exact branch source files. This is not a full repository suite or PowerShell runtime test.
+- Fresh exact-head GitHub Actions were not observed for this new commit at the time of this record; earlier PR checks apply to earlier SHAs only. Vercel status is not a test substitute.
+- Still requires Windows-session validation of Task Scheduler, PowerShell 7, selected Python environment, and loopback Ollama. No local device execution is claimed.
+
+---
+
+# Watchdog CI assertion correction — 2026-12-05
+
+- Work ID: `NEXUS-WATCHDOG-CI-REPAIR-20261205`; status: **IMPLEMENTED_UNVERIFIED**.
+- Exact head `dfe95da18191c5a284d821d4b54b8eaef3418753`: Supabase local migration validation [47395438213](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47395438213) passed; Python quality [47395438260](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47395438260) still failed on the same contract assertion. Root cause: the actual heading is “Six parallel L1 tracks”; the prior case-insensitive fix still expected a non-contiguous phrase “six l1 tracks”.
+- Correction: assert the actual semantic heading phrase case-insensitively. No runtime behavior changed. Require fresh exact-head CI before marking VERIFIED.
+- Next automation priority remains isolated per-track worktrees and genuinely parallel code-writing; not yet implemented or running.
+
+---
+
+# Watchdog exact-head CI repair — 2026-12-05
+
+- Work ID: `NEXUS-WATCHDOG-CI-REPAIR-20261205`; status: **IMPLEMENTED_UNVERIFIED**.
+- Exact prior PR #87 head: `1e4e3accbbb05839b8f5415f54784de08921c31d`.
+- Exact-head Python quality run [47394213732](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47394213732) failed only at `tests/test_nexus_watchdog.py::NexusWatchdogContractTests::test_watchdog_uses_one_minute_floor_and_local_agent`: the contract asserted a lowercase phrase while the continuity document used a title-case heading. 1,136 tests passed; 1 failed. Ruff, dependency consistency, compile, JS syntax, secret scan passed. Supabase local migration validation [47394213589](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47394213589) passed.
+- Correction: make the documentation phrase assertion case-insensitive; no product/runtime behavior or approval guard is changed.
+- Next automation priority remains true parallel code editing through isolated per-track Git worktrees. This is not yet implemented or active; shared-tree coding remains serialized.
+
+---
+
+# Watchdog governance-base correction — 2026-12-05
+
+- Exact-head Supabase migration workflow [47393648676](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47393648676) initially failed before database setup because the governance checker did not yet allow the explicit PR #87 stack pair. No migration or live database action ran. The checker is being updated to allow only the exact PR #87 head/base pair, with a negative regression test for any other head.
+- Re-run all checks on the new exact head; the earlier failed run is superseded only after fresh exact-head checks pass.
+
+---
+
+# Watchdog and cross-conversation continuity — 2026-12-05
+
+- Work IDs: `NEXUS-WATCHDOG-20261205`, `NEXUS-SESSION-CONTINUITY-20261205`.
+- Status: **IMPLEMENTED_UNVERIFIED**. Draft PR [#87](https://github.com/justinhblee-prog/nexus_ai/pull/87), branch `feat/nexus-one-minute-watchdog-20261205` → `integration/nexus-main-product-stack-20261205`. Implementation commit: `161412afa5061eaa38a9bd93a0c665a2f98e7a5f` (the branch may receive subsequent documentation-only evidence updates).
+- Scope: 60-second local Windows watchdog; bounded loopback Ollama agent cycle; up to two independent ready validation tasks per tick; repository-first new-chat resume protocol; backlog agent instructed to read the continuity entry; CI trigger added for the PR's integration base.
+- Changed paths: `scripts/nexus_watchdog.ps1`, `scripts/install_nexus_watchdog.ps1`, `automation/backlog.json`, `docs/NEXUS_ONE_MINUTE_WATCHDOG.md`, `docs/NEXUS_SESSION_CONTINUITY.md`, `tests/test_nexus_watchdog.py`, `.github/workflows/ci.yml`.
+- Verification: exact-head Python quality workflow [47393318928](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47393318928) was observed **IN_PROGRESS** on implementation commit `161412afa5061eaa38a9bd93a0c665a2f98e7a5f`; do not treat as passed. Windows Task Scheduler/Ollama execution is not yet observed.
+- Parallelism boundary: the shared working tree serializes code-writing agent changes to prevent write collisions; the runner can execute up to two independent validation commands concurrently after the code step. True concurrent code editing across isolated per-track worktrees is a separate unfinished engineering task and must not be claimed as already active.
+- Safety: no main write, merge, deployment, live Supabase mutation, provider action, account/credential change, paid service, or owner-gate approval.
+- Next safe actions: finish exact-head CI, inspect failure logs if needed, add isolated per-track worktree support before claiming parallel code agents, and verify the local watchdog only when it is installed and observed on the user's Windows session.
+
+---
+
 # Live Supabase read-only reconciliation — 2026-12-04
 
 - Project: `ai_studio` / `lmdhgqfqvfyymfrovaty`, region `ap-northeast-2`, status `ACTIVE_HEALTHY`.
