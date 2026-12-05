@@ -1,12 +1,14 @@
 ## Isolated parallel coding worktrees — 2026-12-05
 
-- Draft follow-up branch: `feat/nexus-isolated-agent-worktrees-20261205b`, based on `integration/nexus-main-product-stack-20261205`; PR and exact-head CI are pending.
+- Draft PR [#91](https://github.com/justinhblee-prog/nexus_ai/pull/91), branch `feat/nexus-isolated-agent-worktrees-20261205b` → `integration/nexus-main-product-stack-20261205`, verified application/test HEAD `c7b550cf69da0f9718dd7f37e2e432c32e363a4d`.
 - Added persistent task-specific Git worktrees for coding-agent tasks with explicit non-overlapping `write_set` declarations. Only isolated agents with disjoint file/directory scopes may run concurrently; non-isolated code-writing tasks remain serialized.
 - Write tool is restricted to each isolated task's declared paths. Worktree branches and uncommitted edits are retained; no automatic cleanup, commits, pushes, merges, or history rewrites.
-- Automated tests create a real temporary Git repository and verify two agent tasks receive distinct branches/worktrees concurrently. The model call itself is stubbed; local Windows Task Scheduler/Ollama runtime is not yet verified.
-- Full implementation and acceptance evidence: `docs/NEXUS_PARALLEL_AGENT_WORKTREES.md` and top entry in `docs/DEVELOPMENT_WORK_LEDGER.md`.
+- GitHub exact-head checks all passed: NEXUS validation [47469975708], bounded autopilot [47469975858], Python quality [47469975822] — 1,140 passed / 22 warnings / 263 subtests, Shorts runtime [47469975848], UI/runtime [47469975863], and local Supabase migration validation [47469975825].
+- The automated concurrency test creates a real temporary Git repository and verifies two tasks receive distinct worktrees/branches concurrently. The model execution is stubbed; actual Windows Task Scheduler/Ollama execution remains unverified and requires the user's active device.
+- Details: `docs/NEXUS_PARALLEL_AGENT_WORKTREES.md`; authoritative ledger entry at the top of `docs/DEVELOPMENT_WORK_LEDGER.md`.
 
 ---
+
 
 ## Authoritative status — 2026-12-04 — NEXUS L0-L3 exact-head acceptance
 
