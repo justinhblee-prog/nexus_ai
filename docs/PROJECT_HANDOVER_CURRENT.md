@@ -2,7 +2,9 @@
 
 - Draft PR [#92](https://github.com/justinhblee-prog/nexus_ai/pull/92), branch `fix/autopilot-worktree-identity-collision-20261205`; exact code change centralizes task-ID worktree slug generation and rejects duplicate normalized identities before isolated worktree creation.
 - Regression test covers `frontend_agent` and `frontend-agent`, which normalize to the same slug.
-- Initial PR CI ran six workflows: NEXUS validation, bounded autopilot, Shorts runtime, Python quality and Vercel succeeded; UI/runtime and isolated Supabase jobs stopped at the shared governance check. Their logs show the PR merge checkout used a stale base snapshot whose allowlist did not yet include this exact reviewed stack pair. The current PR merge ref now contains the exact pair; a fresh exact-head workflow run is required before claiming those checks pass.
+- Exact-head CI on `8ef0e4e8bc9ef50c92d66f21cb0988a17539d29c`: all six workflows and every job completed **SUCCESS** — NEXUS validation [47478617102], Shorts runtime [47478617056], Python quality [47478617022], NEXUS UI/runtime [47478617152], bounded autopilot [47478617097], and isolated Supabase migration validation [47478617083]. Vercel status: **SUCCESS**. The earlier governance failures were resolved by the exact reviewed branch-pair allowlist update; they are not current failures.
+- Regression coverage also rejects Windows-reserved device names and task IDs longer than 80 characters. The bounded-autopilot checkpoint artifact [15914627707] records every code-side DAG node succeeded; owner-approval gates remain blocked.
+- Actual user-device Windows/Ollama execution remains unverified. No live Supabase mutation, provider call, upload, deployment, merge, or paid service use was performed.
 - No local Windows/Ollama execution, live Supabase mutation, provider call, upload, deployment, merge, or paid service use was performed.
 
 ---
