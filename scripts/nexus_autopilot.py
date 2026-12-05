@@ -163,7 +163,7 @@ def _safe_repo_path(cwd: Path, relative: str) -> Path:
     return candidate
 
 
-def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
+def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path, write_paths: list[str] | None = None) -> str:
     try:
         if name == "list_files":
             rel = str(args.get("path", "."))
@@ -184,12 +184,19 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
                 return "ERROR: file exceeds 250 KB limit"
             return path.read_text(encoding="utf-8")[:30000]
         if name == "write_file":
-            path = _safe_repo_path(cwd, str(args["path"]))
+            relative = str(args["path"])
+            path = _safe_repo_path(cwd, relative)
+            normalized = path.relative_to(cwd.resolve()).as_posix()
+            if not write_paths or not any(
+                normalized == allowed or normalized.startswith(allowed.rstrip("/") + "/")
+                for allowed in write_paths
+            ):
+                return "ERROR: write path is outside this agent task allowlist"
             content = args.get("content")
             if not isinstance(content, str) or len(content.encode("utf-8")) > 250_000:
                 return "ERROR: content must be text no larger than 250 KB"
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content, encoding="utf-8", newline="\\n")
+            path.write_text(content, encoding="utf-8", newline="\n")
             return f"OK: wrote {path.relative_to(cwd)} ({len(content)} characters)"
         if name == "run_check":
             checks = {
@@ -255,10 +262,15 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
     prompt = task.get("prompt", "").strip()
     if not prompt:
         return 2, "agent task has no prompt"
+    write_paths = task.get("write_paths")
+    if not isinstance(write_paths, list) or not write_paths or any(
+        not isinstance(item, str) or not item.strip() for item in write_paths
+    ):
+        return 2, "agent task must declare a non-empty write_paths allowlist"
     tool_defs = [
         {"type": "function", "function": {"name": "list_files", "description": "List repository files in a relative directory.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
         {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 repository file (max 250 KB).", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
-        {"type": "function", "function": {"name": "write_file", "description": "Create or replace a UTF-8 repository file. Deletion and protected paths are unavailable.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
+        {"type": "function", "function": {"name": "write_file", "description": "Create or replace a UTF-8 repository file only within this task write_paths allowlist. Deletion and protected paths are unavailable.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
         {"type": "function", "function": {"name": "run_check", "description": "Run one predefined safe repository check.", "parameters": {"type": "object", "properties": {"check": {"type": "string", "enum": ["python_tests", "python_compile", "git_diff_check", "frontend_index"]}}, "required": ["check"]}}},
     ]
     prior = task.get("_previous_attempts", [])
@@ -314,7 +326,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             args = fn.get("arguments", {})
             if not isinstance(args, dict):
                 args = {}
-            output = _ollama_tool_call(name, args, cwd)
+            output = _ollama_tool_call(name, args, cwd, task.get("write_paths"))
             if name == "write_file" and output.startswith("OK: wrote "):
                 changes_since_check = True
             if name == "run_check" and output.startswith("EXIT 0"):

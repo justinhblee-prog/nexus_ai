@@ -1,4 +1,5 @@
 import json
+import tempfile
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -286,7 +287,7 @@ class AutopilotContractTests(unittest.TestCase):
             with patch.object(autopilot, "_ollama_tool_call",
                               side_effect=["repository guidance", "EXIT 0\\ncompile passed"]) as tool:
                 code, output = autopilot.run_agent(
-                    {"prompt": "Inspect the repository and validate."}, Path.cwd(), 60
+                    {"prompt": "Inspect the repository and validate.", "write_paths": ["tests/test_nexus_autopilot.py"]}, Path.cwd(), 60
                 )
         self.assertEqual(code, 0, output)
         self.assertEqual([call.args[0] for call in tool.call_args_list],
@@ -347,6 +348,58 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(state["tasks"]["validate"]["status"], "succeeded")
         self.assertEqual(state["tasks"]["edit"]["status"], "succeeded")
         self.assertEqual(overlap, [])
+
+class AgentWriteScopeTests(unittest.TestCase):
+    def test_agent_cannot_write_outside_declared_task_paths(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            blocked = root / "api_server.py"
+            blocked.write_text("keep", encoding="utf-8")
+            result = autopilot._ollama_tool_call(
+                "write_file", {"path": "api_server.py", "content": "changed"},
+                root, ["frontend/app.js"],
+            )
+            self.assertIn("outside this agent task allowlist", result)
+            self.assertEqual(blocked.read_text(encoding="utf-8"), "keep")
+
+    def test_agent_can_write_exactly_declared_path(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            result = autopilot._ollama_tool_call(
+                "write_file", {"path": "frontend/app.js", "content": "updated"},
+                root, ["frontend/app.js"],
+            )
+            self.assertTrue(result.startswith("OK: wrote"), result)
+            self.assertEqual((root / "frontend/app.js").read_text(encoding="utf-8"), "updated")
+
+    def test_agent_cannot_escape_scope_with_normalized_parent_segments(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            blocked = root / "api_server.py"
+            blocked.write_text("keep", encoding="utf-8")
+            result = autopilot._ollama_tool_call(
+                "write_file", {"path": "frontend/../api_server.py", "content": "changed"},
+                root, ["frontend"],
+            )
+            self.assertIn("outside this agent task allowlist", result)
+            self.assertEqual(blocked.read_text(encoding="utf-8"), "keep")
+
+    def test_agent_write_is_denied_without_declared_scope(self):
+        with tempfile.TemporaryDirectory() as folder:
+            result = autopilot._ollama_tool_call(
+                "write_file", {"path": "frontend/app.js", "content": "no"},
+                Path(folder), None,
+            )
+            self.assertIn("outside this agent task allowlist", result)
+
+    def test_run_agent_requires_write_scope_before_contacting_ollama(self):
+        with patch.dict("os.environ", {"NEXUS_OLLAMA_URL": "http://127.0.0.1:11434/api/chat"}):
+            code, output = autopilot.run_agent(
+                {"prompt": "inspect and fix", "write_paths": []}, Path.cwd(), 5
+            )
+        self.assertEqual(code, 2)
+        self.assertIn("write_paths", output)
+
 
 if __name__ == "__main__":
     unittest.main()
