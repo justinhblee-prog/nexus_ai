@@ -401,5 +401,46 @@ class AgentWriteScopeTests(unittest.TestCase):
         self.assertIn("write_paths", output)
 
 
+class LocalAgentBacklogContractTests(unittest.TestCase):
+    def test_all_manifest_agent_tasks_have_prompts_and_scoped_writes(self):
+        backlog = autopilot.load_backlog()
+        agent_tasks = [task for task in backlog["tasks"] if task["kind"] == "agent"]
+        self.assertGreaterEqual(len(agent_tasks), 4)
+        for task in agent_tasks:
+            with self.subTest(task=task["id"]):
+                self.assertTrue(task.get("prompt", "").strip())
+                self.assertTrue(task.get("write_paths"))
+                self.assertTrue(all(isinstance(path, str) and path.strip()
+                                    for path in task["write_paths"]))
+                self.assertEqual(task.get("max_attempts"), 1)
+
+    def test_agent_tasks_are_not_dependencies_of_hosted_l0_acceptance(self):
+        tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
+        l0_dependencies = set(tasks["l0-nexus-product-completion"]["depends_on"])
+        agent_ids = {task_id for task_id, task in tasks.items() if task["kind"] == "agent"}
+        self.assertTrue(agent_ids.isdisjoint(l0_dependencies))
+
+    def test_backlog_rejects_agent_task_without_write_scope(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "backlog.json"
+            path.write_text(json.dumps({"tasks": [{
+                "id": "unsafe-agent", "kind": "agent", "prompt": "make a change"
+            }]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "write_paths"):
+                autopilot.load_backlog(path)
+
+    def test_agent_task_is_blocked_without_opt_in_and_never_contacts_ollama(self):
+        task = {
+            "id": "local-agent", "kind": "agent", "prompt": "safe task",
+            "write_paths": ["frontend/global-intelligence.js"],
+        }
+        with patch.object(autopilot, "run_agent") as run_agent:
+            code, output = autopilot.execute_task(task, Path.cwd(), False, 10)
+        self.assertEqual(code, 125)
+        self.assertIn("--enable-agent", output)
+        run_agent.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
