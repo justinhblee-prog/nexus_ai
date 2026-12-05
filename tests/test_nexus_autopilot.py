@@ -340,6 +340,34 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual([call.args[0] for call in tool.call_args_list],
                          ["read_file", "write_file", "run_check"])
 
+    def test_run_agent_stops_after_two_premature_completion_nudges(self):
+        class FakeResponse:
+            def __init__(self, message):
+                self.payload = json.dumps({"message": {"content": message}}).encode("utf-8")
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self):
+                return self.payload
+
+        responses = [
+            FakeResponse("I have read the instructions."),
+            FakeResponse("I am done."),
+            FakeResponse("Still done without running a check."),
+        ]
+        with patch.object(autopilot.urllib.request, "urlopen", side_effect=responses) as request:
+            code, output = autopilot.run_agent(
+                {"prompt": "Inspect and improve the frontend.", "write_paths": ["frontend/global-intelligence.js"]},
+                Path.cwd(), 60,
+            )
+
+        self.assertEqual(code, 1)
+        self.assertIn("completion continuation requested 1/2", output)
+        self.assertIn("completion continuation requested 2/2", output)
+        self.assertIn("Agent must run a passing check", output)
+        self.assertEqual(request.call_count, 3)
+
     def test_retry_failed_tasks_preserves_history_and_only_requeues_failures(self):
         state = {"version": 1, "tasks": {
             "failed-job": {"status": "failed", "attempts": 2,
