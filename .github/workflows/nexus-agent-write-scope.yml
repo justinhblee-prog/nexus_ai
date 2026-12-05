@@ -8,6 +8,7 @@ on:
       - feat/nexus-local-agent-track-tasks-20261205
       - fix/nexus-autopilot-repair-scope-20261205
       - fix/nexus-agent-continuation-after-read-20261205
+      - fix/nexus-autopilot-task-definition-fingerprint-20261205
   pull_request:
     branches:
       - fix/global-trend-collector-completeness-20261205

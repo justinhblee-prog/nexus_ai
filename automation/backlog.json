@@ -37,7 +37,8 @@
       ],
       "acceptance": [
         "Acceptance suite passes for frontend-world-map"
-      ]
+      ],
+      "state_revision": 2
     },
     {
       "id": "backend-trend-integration",
