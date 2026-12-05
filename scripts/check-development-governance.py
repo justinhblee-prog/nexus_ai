@@ -96,6 +96,8 @@ def main() -> None:
         "feat/nexus-studio-audio-waveform-20261204",
         # Explicit follow-up base for the verified main-based product integration candidate.
         "integration/nexus-main-product-stack-20261205",
+        # Exact isolated-agent worktree follow-up; arbitrary branches on this base remain rejected.
+        "feat/nexus-isolated-agent-worktrees-20261205b",
     }
     # A dedicated main-based integration PR is permitted only while Draft.
     # This does not authorize direct pushes or merging; all existing approval gates remain.
