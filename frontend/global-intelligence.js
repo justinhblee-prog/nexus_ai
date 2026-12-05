@@ -103,11 +103,19 @@
       const url = safeUrl(trend.source_url);
       const delta = Number(trend.velocity_pct);
       const direction = Number.isFinite(delta) ? (delta >= 0 ? "up" : "down") : "flat";
+      const rankChange = trend.rank_change === null || trend.rank_change === undefined ? null : Number(trend.rank_change);
+      const rankMovement = Number.isFinite(rankChange)
+        ? (rankChange > 0
+          ? localized(`순위 ▲ ${rankChange}`, `Rank ▲ ${rankChange}`, `順位 ▲ ${rankChange}`)
+          : rankChange < 0
+            ? localized(`순위 ▼ ${Math.abs(rankChange)}`, `Rank ▼ ${Math.abs(rankChange)}`, `順位 ▼ ${Math.abs(rankChange)}`)
+            : localized("순위 유지", "Rank unchanged", "順位変動なし"))
+        : "";
       return `<article class="ngi-trend" data-index="${index}">
         <div class="ngi-trend-top"><span class="ngi-country">${esc(trend.country_code || "GLOBAL")}</span><span class="ngi-source">${esc(trend.source || "Unknown source")}</span></div>
         <h3>${esc(trend.topic || "Untitled trend")}</h3>
         <p>${esc(trend.category || "카테고리 미분류")} · ${esc(trend.source_status || "출처 상태 미확인")}${trend.stale ? " · 이전 관측" : ""}</p>
-        <div class="ngi-signal"><strong>${number(trend.source_score)}</strong><span>${esc(trend.source_score_label || "source score")} · rank ${number(trend.source_rank)}</span><b class="ngi-${direction}">${pct(trend.velocity_pct)}</b></div>
+        <div class="ngi-signal"><strong>${number(trend.source_score)}</strong><span>${esc(trend.source_score_label || "source score")} · rank ${number(trend.source_rank)}${rankMovement ? " · " + esc(rankMovement) : ""}</span><b class="ngi-${direction}">${pct(trend.velocity_pct)}</b></div>
         <div class="ngi-card-actions"><button type="button" data-select="${index}" aria-label="1차 승인 요청: ${esc(trend.topic || "트렌드")}">1차 승인 요청</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
       </article>`;
     }).join("");
