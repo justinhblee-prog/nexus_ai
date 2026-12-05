@@ -378,12 +378,19 @@ def execute_task(task: dict[str, Any], cwd: Path, enable_agent: bool,
         return run_agent(task, cwd, timeout)
     code, output = run_command(task.get("command", []), cwd, timeout)
     if code != 0 and enable_agent:
+        repair_paths = task.get("repair_write_paths") or task.get("write_paths")
+        if not isinstance(repair_paths, list) or not repair_paths or any(
+            not isinstance(item, str) or not item.strip() for item in repair_paths
+        ):
+            return code, output + "\\n[repair blocked] task has no explicit repair_write_paths allowlist"
         repair_task = {
             "kind": "agent",
+            "write_paths": repair_paths,
             "prompt": (
                 "A declared NEXUS validation job failed. Diagnose the root cause, "
-                "make the smallest safe correction, and run a passing predefined check "
-                "after the final edit. Do not weaken tests or repository guardrails.\\n"
+                "make the smallest safe correction only within the declared write_paths, "
+                "and run a passing predefined check after the final edit. "
+                "Do not weaken tests or repository guardrails.\\n"
                 f"Failed job: {task.get('id')} / {task.get('title', '')}\\n"
                 f"Command: {task.get('command', [])}\\n"
                 f"Exit code: {code}\\nOutput:\\n{output[-10000:]}"
