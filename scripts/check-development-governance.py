@@ -101,7 +101,9 @@ def main() -> None:
     # Explicit stacked child PR: allow only the watchdog branch on its integration candidate.
     watchdog_stack = (base_ref == "integration/nexus-main-product-stack-20261205"
                       and head_ref == "feat/nexus-one-minute-watchdog-20261205")
-    if base_ref not in allowed_base_refs and not main_integration and not watchdog_stack:
+    rss_stack = (base_ref == "integration/nexus-main-product-stack-20261205"
+                 and head_ref == "feat/nexus-trend-rss-resilience-20261205")
+    if base_ref not in allowed_base_refs and not main_integration and not watchdog_stack and not rss_stack:
         fail("unexpected PR base branch; expected the integration base, an explicitly approved stack base, or the dedicated main integration branch")
     if not head_ref or head_ref in {"main", "master"}:
         fail("development work must use a dedicated non-main branch")
