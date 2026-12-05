@@ -210,6 +210,33 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 422)
         client.rpc.assert_not_called()
 
+    def test_invalid_trend_source_scores_are_rejected(self):
+        approval_id = "55555555-5555-4555-8555-555555555555"
+        for score in (True, float("nan"), float("inf"), float("-inf"), -0.01, "120"):
+            with self.subTest(source_score=score):
+                body = self.api.HostedJobCreateReq(
+                    channel_id=CHANNEL_ID,
+                    idempotency_key=IDEMPOTENCY_KEY,
+                    topic="Invalid trend score",
+                    studio_settings={"trend_context": {
+                        "trend_approval_id": approval_id,
+                        "region": "CA",
+                        "category": "Technology",
+                        "source_name": "Google Trends CA",
+                        "source_score": score,
+                    }},
+                )
+                client = Mock()
+                client.select.side_effect = [
+                    [{"production_approval_mode": "required"}],
+                    [{"approval_id": approval_id, "topic": "Invalid trend score", "region": "CA", "category": "Technology", "source_name": "Google Trends CA", "source_url": "", "status": "approved"}],
+                ]
+                with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="owner"):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_create_job(WORKSPACE_ID, body, self.request())
+                self.assertEqual(raised.exception.status_code, 422)
+                client.rpc.assert_not_called()
+
     def test_invalid_trend_context_region_or_non_https_source_is_rejected(self):
         approval_id = "55555555-5555-4555-8555-555555555555"
         invalid_contexts = (
