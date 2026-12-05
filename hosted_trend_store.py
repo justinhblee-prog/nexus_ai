@@ -71,7 +71,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     """Return source-local ranks, measured history and honest per-market aggregates."""
     if period_type not in ("daily", "weekly"):
         raise ValueError("period_type must be daily or weekly")
-    safe_limit = max(1, min(100, int(limit)))
+    safe_limit = max(1, min(500, int(limit)))
     rows = (
         client.select(
             "public_trend_signals", {"select": "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at", "period_type": f"eq.{period_type}", "order": "rank_no.asc,created_at.desc", "limit": str(max(1, min(500, safe_limit * 20)))}
