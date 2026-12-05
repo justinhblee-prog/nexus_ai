@@ -12,8 +12,14 @@ if ($Remove) {
 }
 if (-not (Test-Path -LiteralPath $script)) { throw "Watchdog script not found: $script" }
 
+$repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$pwshPath = Join-Path $PSHOME "pwsh.exe"
+if (-not (Test-Path -LiteralPath $pwshPath -PathType Leaf)) {
+    $pwshCommand = Get-Command pwsh.exe -ErrorAction Stop
+    $pwshPath = $pwshCommand.Source
+}
 $arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $script + '"'
-$action = New-ScheduledTaskAction -Execute "pwsh.exe" -Argument $arguments
+$action = New-ScheduledTaskAction -Execute $pwshPath -Argument $arguments -WorkingDirectory $repo
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
