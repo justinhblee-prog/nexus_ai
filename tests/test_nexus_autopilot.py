@@ -369,6 +369,19 @@ class AutopilotContractTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsafe"):
                 autopilot.load_backlog(path)
 
+    def test_isolated_agent_task_ids_cannot_collapse_to_same_worktree_identity(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "backlog.json"
+            path.write_text(json.dumps({"tasks": [
+                {"id": "frontend_agent", "kind": "agent", "isolated_worktree": True,
+                 "write_set": ["frontend/one.py"], "prompt": "First task."},
+                {"id": "frontend-agent", "kind": "agent", "isolated_worktree": True,
+                 "write_set": ["backend/two.py"], "prompt": "Second task."},
+            ]}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "same worktree identity"):
+                autopilot.load_backlog(path)
+
     def test_isolated_agent_write_tool_enforces_declared_write_set(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
