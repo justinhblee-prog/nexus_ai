@@ -1,3 +1,13 @@
+## Watchdog cadence and integration-base reconciliation — 2026-12-05
+
+- `scripts/nexus_watchdog.ps1` now uses a fixed UTC tick schedule. If a bounded coding/validation cycle overruns one or more 60-second ticks, missed ticks are skipped; the watchdog no longer starts the next cycle after a one-second delay.
+- `tests/test_nexus_watchdog.py` asserts fixed-tick advancement and missed-tick skipping.
+- Reconciled the watchdog branch with the integration-base workflow/governance additions: UI and validation workflows retain the integration PR trigger; governance allows only the exact watchdog and RSS child pairs on this base; negative tests continue to reject unrelated branches.
+- Latest implementation and governance tests are on the current PR branch. Exact-head Actions are queued/running; do not claim success until completed.
+- GitHub reports the PR mergeable after conflict-safe file reconciliation. It remains Draft/Open/Unmerged. The branch is one commit behind the integration base; no rebase, force-push, or merge was performed.
+- Windows Task Scheduler and loopback Ollama execution still require validation on the user's PC. No local-device execution is claimed.
+
+---
 ## Watchdog scheduled-runtime hardening — 2026-12-05
 
 - Application/test HEAD: `60ecbc67e3a6a1935e0bf50a0dcb742656ce0745`; latest PR HEAD `d2aa840617682932b7657adddebae0f3cf456bfe` is documentation-only.
