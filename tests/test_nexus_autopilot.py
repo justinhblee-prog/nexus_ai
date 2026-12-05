@@ -171,7 +171,8 @@ class AutopilotContractTests(unittest.TestCase):
 
     def test_failed_validation_invokes_local_repair_then_retests(self):
         task = {"id": "broken-check", "title": "Broken check", "kind": "command",
-                "command": ["python", "-m", "compileall"]}
+                "command": ["python", "-m", "compileall"],
+                "repair_write_paths": ["scripts/nexus_autopilot.py"]}
         with patch.object(autopilot, "run_command", side_effect=[(1, "syntax error"), (0, "passed")]) as command:
             with patch.object(autopilot, "run_agent", return_value=(0, "fixed source")) as agent:
                 code, output = autopilot.execute_task(task, Path.cwd(), True, 60)
@@ -179,6 +180,16 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertIn("[retest]", output)
         self.assertEqual(command.call_count, 2)
         self.assertEqual(agent.call_count, 1)
+
+    def test_failed_validation_without_repair_scope_never_invokes_agent(self):
+        task = {"id": "unscoped-check", "kind": "command",
+                "command": ["python", "-m", "compileall"]}
+        with patch.object(autopilot, "run_command", return_value=(1, "syntax error")):
+            with patch.object(autopilot, "run_agent") as agent:
+                code, output = autopilot.execute_task(task, Path.cwd(), True, 60)
+        self.assertEqual(code, 1)
+        self.assertIn("repair blocked", output)
+        agent.assert_not_called()
 
     def test_failed_job_is_retried_before_queue_advances(self):
         import tempfile
