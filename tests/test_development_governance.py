@@ -117,7 +117,7 @@ class DevelopmentGovernanceTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS:", result.stdout)
 
-    def test_governance_guard_rejects_other_branches_on_the_isolated_worktree_stack_base(self):
+    def test_governance_guard_rejects_other_branches_on_the_product_integration_stack_base(self):
         env = os.environ.copy()
         base_sha, head_sha = current_pr_shas()
         env.update({"PR_DRAFT": "true", "PR_BASE_REF": "integration/nexus-main-product-stack-20261205", "PR_HEAD_REF": "feat/unapproved-parallel-agent-worktrees", "PR_BASE_SHA": base_sha, "PR_HEAD_SHA": head_sha})
