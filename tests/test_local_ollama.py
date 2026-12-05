@@ -106,10 +106,16 @@ class LocalOllamaTranslationTests(unittest.TestCase):
     def test_local_studio_script_translation_api_calls_private_ollama(self):
         import api_server
 
-        with patch(
-            "local_ollama.translate_script_with_ollama",
-            return_value={"title": "Translated", "script": "Translated script"},
-        ) as translate:
+        # This contract specifically exercises the local-only route even when
+        # the CI process has hosted-auth flags enabled for other test suites.
+        with (
+            patch("api_server.is_hosted_auth_enabled", return_value=False),
+            patch("api_server.auth_is_required", return_value=False),
+            patch(
+                "local_ollama.translate_script_with_ollama",
+                return_value={"title": "Translated", "script": "Translated script"},
+            ) as translate,
+        ):
             response = TestClient(api_server.app, base_url="http://127.0.0.1").post(
                 "/api/local/studio/translate",
                 headers={"Origin": "http://127.0.0.1"},
