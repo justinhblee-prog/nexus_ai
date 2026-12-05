@@ -6,6 +6,9 @@ from datetime import datetime, timezone
 
 from hosted_intelligence import normalize_source_url
 
+SIGNAL_PAGE_SIZE = 500
+MAX_SIGNAL_INVENTORY_ROWS = 5000
+
 REGIONS = ("KR", "US", "JP", "GB", "CA", "AU", "DE", "FR", "ES", "IT", "BR", "MX", "IN", "ID", "SG", "MY", "TH", "PH", "VN", "TR", "NL", "SE", "NO", "DK", "FI", "PL", "CH", "AT", "BE", "AR", "CL", "CO", "ZA", "NG", "EG", "AE", "SA", "NZ", "IE", "PT", "IL", "HK", "TW", "PK", "BD", "KE")
 REGION_NAMES = {
     "KR": "대한민국",
@@ -67,17 +70,40 @@ def _parse_timestamp(value):
         return None
 
 
-def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
+def read_shared_trends(client, limit: int = 30, period_type: str = "daily", region: str = "") -> dict:
     """Return source-local ranks, measured history and honest per-market aggregates."""
     if period_type not in ("daily", "weekly"):
         raise ValueError("period_type must be daily or weekly")
+    selected_region = str(region or "").strip().upper()
+    if selected_region and selected_region not in (set(REGIONS) | {"GLOBAL"}):
+        raise ValueError("region must be a configured market or GLOBAL")
     safe_limit = max(1, min(500, int(limit)))
-    rows = (
-        client.select(
-            "public_trend_signals", {"select": "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at", "period_type": f"eq.{period_type}", "order": "rank_no.asc,created_at.desc", "limit": str(max(1, min(500, safe_limit * 20)))}
-        )
-        or []
-    )
+    rows = []
+    offset = 0
+    page_limit = min(SIGNAL_PAGE_SIZE, MAX_SIGNAL_INVENTORY_ROWS)
+    inventory_truncated = False
+    while offset <= MAX_SIGNAL_INVENTORY_ROWS:
+        # Read one sentinel row beyond the inventory budget so an exact 5,000-row
+        # inventory is not incorrectly reported as truncated.
+        requested = min(page_limit, MAX_SIGNAL_INVENTORY_ROWS + 1 - offset)
+        page = client.select(
+            "public_trend_signals",
+            {
+                "select": "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
+                "period_type": f"eq.{period_type}",
+                "order": "rank_no.asc,created_at.desc,region.asc,source_name.asc,topic.asc",
+                "limit": str(requested),
+                "offset": str(offset),
+            },
+        ) or []
+        remaining = MAX_SIGNAL_INVENTORY_ROWS - len(rows)
+        rows.extend(page[:remaining])
+        if len(page) > remaining:
+            inventory_truncated = True
+            break
+        if not page or len(page) < requested:
+            break
+        offset += len(page)
     all_items = []
     seen = set()
     for row in rows:
@@ -244,8 +270,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "coverage_status": "partial" if observed_market_count < len(REGIONS) else "configured_markets_observed",
         "coverage_note": f"설정된 {len(REGIONS)}개 시장 중 실제 데이터가 관측된 {observed_market_count}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
     }
+    display_items = all_items if not selected_region else [item for item in all_items if item["region"] == selected_region]
     return {
-        "items": all_items[:safe_limit],
+        "items": display_items[:safe_limit],
+        "inventory_truncated": inventory_truncated,
         "scan": scan,
         "market_summary": market_summary,
         "global_summary": global_summary,
