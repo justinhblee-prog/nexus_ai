@@ -57,6 +57,14 @@ def load_backlog(path: Path = BACKLOG) -> dict[str, Any]:
             raise ValueError(f"invalid dependencies for task {task['id']}")
         if task.get("kind") not in {"agent", "command", "approval"}:
             raise ValueError(f"unsupported task kind: {task.get('kind')}")
+        if task.get("kind") == "agent":
+            write_paths = task.get("write_paths")
+            if not isinstance(task.get("prompt"), str) or not task["prompt"].strip():
+                raise ValueError(f"agent task {task['id']} must declare a non-empty prompt")
+            if not isinstance(write_paths, list) or not write_paths or any(
+                not isinstance(item, str) or not item.strip() for item in write_paths
+            ):
+                raise ValueError(f"agent task {task['id']} must declare non-empty write_paths")
         if int(task.get("max_attempts", 2)) < 1:
             raise ValueError("max_attempts must be positive")
     _assert_acyclic(tasks)

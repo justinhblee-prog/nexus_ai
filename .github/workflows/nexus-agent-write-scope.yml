@@ -3,9 +3,11 @@ on:
   push:
     branches:
       - feat/nexus-agent-write-scope-guard-v2-20261205
+      - feat/nexus-local-agent-track-tasks-20261205
   pull_request:
     branches:
       - fix/global-trend-collector-completeness-20261205
+      - feat/nexus-agent-write-scope-guard-v2-20261205
 permissions:
   contents: read
 concurrency:
