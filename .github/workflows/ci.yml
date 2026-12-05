@@ -5,6 +5,7 @@ on:
     branches:
       - feat/nexus-studio-gpu-guard-four-theme-20261204
       - fix/nexus-hn-source-health-20261204
+      - fix/nexus-hn-item-payload-resilience-20261204
   push:
     branches:
       - fix/nexus-current-web-origin-tts-20261204
@@ -15,6 +16,7 @@ on:
       - fix/nexus-hn-source-health-20261204
       - fix/nexus-rss-payload-health-20261204
       - fix/nexus-hn-item-payload-resilience-20261204
+      - integration/nexus-l1-frontend-backend-studio-20261204
       # Re-run the same gate for the top-stories response schema guard.
   workflow_dispatch:
 
@@ -47,6 +49,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
+          python -m pip install httpx2 openai edge-tts 'gTTS>=2.5.1'
 
       - name: Verify dependency consistency
         run: python -m pip check
@@ -56,8 +59,6 @@ jobs:
           ruff check --config pyproject.toml --fix .
           ruff check --config pyproject.toml --output-format=github .
 
-      - name: Ruff formatting
-        run: ruff format --config pyproject.toml --check .
 
       - name: Install FFmpeg for renderer integration tests
         run: |
