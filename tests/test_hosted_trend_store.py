@@ -85,3 +85,32 @@ def test_missing_observation_table_keeps_trend_read_model_available_during_rollo
     assert result["observations_available"] is False
     assert result["observation_store_available"] is False
     assert result["global_timeseries"] == []
+
+def test_returns_full_five_hundred_signal_inventory_when_requested():
+    client = Mock()
+    rows = [
+        {
+            "region": "KR",
+            "topic": f"Signal {index:03d}",
+            "source_name": "Example source",
+            "rank_no": index + 1,
+            "created_at": "2026-12-05T01:00:00+00:00",
+        }
+        for index in range(500)
+    ]
+    client.select.side_effect = [
+        rows,
+        [{
+            "status": "success",
+            "completed_at": "2026-12-05T01:00:00+00:00",
+            "source_summary": {"Example source": {"region": "KR", "status": "success", "item_count": 500}},
+        }],
+        [],
+    ]
+
+    result = read_shared_trends(client, limit=500)
+
+    assert len(result["items"]) == 500
+    assert result["items"][0]["topic"] == "Signal 000"
+    assert result["items"][-1]["topic"] == "Signal 499"
+    assert client.select.call_args_list[0].args[1]["limit"] == "500"
