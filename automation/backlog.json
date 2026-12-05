@@ -523,6 +523,70 @@
       "acceptance": [
         "Acceptance suite passes for quality-preflight"
       ]
+    },
+    {
+      "id": "agent-frontend-global-intelligence",
+      "title": "Local agent — frontend global trend selection workflow",
+      "kind": "agent",
+      "priority": 41,
+      "depends_on": [
+        "frontend-world-map"
+      ],
+      "max_attempts": 1,
+      "write_paths": [
+        "frontend/global-intelligence.js",
+        "frontend/global-intelligence.css",
+        "tests/test_global_intelligence_ui.py"
+      ],
+      "prompt": "Inspect AGENTS.md, the development operating process and work ledger first. Inspect the existing global intelligence dashboard and tests. Close one concrete frontend gap in the existing global/country trend discovery → selected trend → create workflow. Preserve the current NEXUS design system and existing API contracts; do not invent mock data or replace the dashboard. Add or update focused regression tests in the declared files. Use run_check frontend_index and then python_tests; do not report completion unless both checks pass. No unrelated refactors."
+    },
+    {
+      "id": "agent-backend-trend-create",
+      "title": "Local agent — backend trend-to-create integration",
+      "kind": "agent",
+      "priority": 42,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 1,
+      "write_paths": [
+        "api_server.py",
+        "tests/test_hosted_intelligence_api.py",
+        "tests/test_hosted_job_create_api.py"
+      ],
+      "prompt": "Inspect AGENTS.md, the development operating process and work ledger first. Trace the existing Global Intelligence read API and job-create API. Identify and fix one concrete contract or validation gap so a selected real trend can safely become a creation job while preserving source/market provenance and current auth rules. Add focused regression coverage. Do not weaken auth, invent trend scores, write to live Supabase, or invoke providers. Run python_tests and require exit 0. No unrelated refactors."
+    },
+    {
+      "id": "agent-engine-video-quality",
+      "title": "Local agent — production engine quality and failure handling",
+      "kind": "agent",
+      "priority": 43,
+      "depends_on": [
+        "studio-editor-completion",
+        "tts-local-acceptance"
+      ],
+      "max_attempts": 1,
+      "write_paths": [
+        "video_qa.py",
+        "tests/test_video_qa_engine.py",
+        "tests/test_video_qa.py"
+      ],
+      "prompt": "Inspect AGENTS.md, the development operating process and work ledger first. Review the existing local video QA pipeline and tests. Find one reproducible quality or failure-handling gap in the current production engine and implement the smallest safe fix with regression tests. Preserve local/offline operation, do not download models, run GPU inference, contact paid services, or change publishing behavior. Run python_tests and require exit 0. No unrelated refactors."
+    },
+    {
+      "id": "agent-automation-dag-hardening",
+      "title": "Local agent — resumable DAG and task safety hardening",
+      "kind": "agent",
+      "priority": 44,
+      "depends_on": [
+        "automation-runner-completion"
+      ],
+      "max_attempts": 1,
+      "write_paths": [
+        "scripts/nexus_autopilot.py",
+        "tests/test_nexus_autopilot.py"
+      ],
+      "prompt": "Inspect AGENTS.md, the development operating process and work ledger first. Audit the existing resumable dependency-aware autopilot for one concrete correctness or safety defect not already recorded as verified. Implement the smallest fix and regression test. Preserve explicit --enable-agent opt-in, task write_paths enforcement, queue locking, checkpoint recovery, approval gates, and serial code-editing behavior. Never relax allowlists or add destructive Git commands. Run python_tests and require exit 0. No unrelated refactors."
     }
   ]
 }
