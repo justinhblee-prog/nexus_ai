@@ -1,6 +1,6 @@
 ## Authoritative status — 2026-12-05 — watchdog scheduled-runtime hardening
 
-- PR [#87](https://github.com/justinhblee-prog/nexus_ai/pull/87), branch `feat/nexus-one-minute-watchdog-20261205`, exact current HEAD `60ecbc67e3a6a1935e0bf50a0dcb742656ce0745`, Draft/Open/Unmerged.
+- PR [#87](https://github.com/justinhblee-prog/nexus_ai/pull/87), branch `feat/nexus-one-minute-watchdog-20261205`, latest PR HEAD `d2aa840617682932b7657adddebae0f3cf456bfe` (documentation-only after application/test HEAD `60ecbc67e3a6a1935e0bf50a0dcb742656ce0745`), Draft/Open/Unmerged.
 - Fixed scheduled-task runtime discovery: explicit `NEXUS_PYTHON` override, then repository `.venv`, then `venv`, then system PATH; Task Scheduler now pins the absolute PowerShell executable and repository working directory.
 - Added three targeted Python contract tests; all **3 passed** against a temporary fixture containing the exact branch scripts/docs. No full repo tests or PowerShell/Windows execution are claimed.
 - No fresh exact-head GitHub Actions run was observed for this new SHA. Earlier checks on older commits are not attributed to this head.
