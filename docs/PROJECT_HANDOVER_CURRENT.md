@@ -555,3 +555,11 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Exact-head verification also passed all 55 isolated Supabase migrations, tenant RLS/PKCE checks, production-container MP4 rendering, Windows encrypted backup/restore, static-preview Playwright flows, and the 30-output safe benchmark dry-run. CI did not mutate the live Supabase project.
 - Dependency stability: added `opentelemetry-api>=1.44.0,<1.46.0` after an observed FastAPI telemetry incompatibility with 1.46.0; the main-based candidate passed the full seven-workflow matrix with the bounded dependency.
 - Vercel fresh Preview remains blocked by the Free build-rate limit; no paid upgrade. First post-change scheduled live trend-collector cron execution remains unobserved. No merge/main write, Production deploy, live migration or unrelated live DB mutation, worker activation, public upload, credential change, paid service, or quota upgrade.
+
+
+## Superseding live trend-ingestion acceptance — 2026-12-05 (KST)
+
+- The first post-change scheduled collector run is now observed and successful: [GitHub Actions #47458297035](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47458297035), event `schedule`, main workflow SHA `1b68804b879bce74fb17bdf1b8610a5439f99fcf`. The collector job completed with `{'daily': 500, 'weekly': 500}`.
+- Read-only verification against live Supabase project `ai_studio` / `lmdhgqfqvfyymfrovaty` confirmed daily and weekly scans both `success`, each with 94 successful sources and 0 failed sources; each period persisted 500 current signal rows across 46 regions. The scan summary reports 1,036 collected items per period before the 500-row persisted inventory cap. The observation history contains 3,000 rows. Latest signal timestamps were 2026-12-05 00:59:35 UTC (daily) and 01:00:23 UTC (weekly).
+- This supersedes the earlier statement that the first scheduled post-change run had not yet been observed. Scheduled ingestion and persistence are now **VERIFIED for this run**; continued six-hour reliability still requires observing subsequent scheduled runs.
+- The database check was SELECT-only. No migration, manual write, worker activation, credential change, upload, or publication was performed. Human review and provider approval gates remain enforced.
