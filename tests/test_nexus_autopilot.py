@@ -389,7 +389,7 @@ class AutopilotContractTests(unittest.TestCase):
     def test_ready_isolated_agents_parallelize_only_disjoint_write_sets(self):
         tasks = [
             {"id": "frontend", "kind": "agent", "isolated_worktree": True,
-             "write_set": ["frontend/"]},
+             "write_set": ["frontend"]},
             {"id": "frontend-child", "kind": "agent", "isolated_worktree": True,
              "write_set": ["frontend/app.js"]},
             {"id": "backend", "kind": "agent", "isolated_worktree": True,
