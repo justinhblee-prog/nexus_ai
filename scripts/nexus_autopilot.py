@@ -61,11 +61,23 @@ def _normalize_write_path(value: Any) -> str:
 
 
 def _worktree_task_slug(task_id: str) -> str:
-    """Return the stable filesystem/branch identity used for an isolated task."""
-    return "".join(
+    """Return a safe, stable filesystem/branch identity for an isolated task."""
+    slug = "".join(
         ch.lower() if ch.isascii() and ch.isalnum() else "-"
         for ch in task_id
     ).strip("-")
+    if not slug:
+        return slug
+    if len(slug) > 80:
+        raise ValueError("isolated agent task worktree identity exceeds 80 characters")
+    windows_reserved = {
+        "con", "prn", "aux", "nul", "conin", "conout",
+        *(f"com{index}" for index in range(1, 10)),
+        *(f"lpt{index}" for index in range(1, 10)),
+    }
+    if slug in windows_reserved:
+        raise ValueError(f"isolated agent task worktree identity is reserved on Windows: {slug}")
+    return slug
 
 
 def load_backlog(path: Path = BACKLOG) -> dict[str, Any]:
