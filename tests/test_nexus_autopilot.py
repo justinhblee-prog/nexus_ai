@@ -112,6 +112,61 @@ class AutopilotContractTests(unittest.TestCase):
             self.assertEqual(entry["history"][-1]["attempt"], 2)
             self.assertIn("interrupted_at", entry)
 
+    def test_task_definition_change_requeues_only_changed_task_and_preserves_history(self):
+        old_task = {"id": "frontend-world-map", "kind": "agent", "prompt": "old task"}
+        new_task = {"id": "frontend-world-map", "kind": "command", "command": ["python", "-m", "compileall"]}
+        history = [{"attempt": 2, "status": "failed", "output": "Ollama connection refused"}]
+        entry = {
+            "status": "failed", "attempts": 2, "history": list(history),
+            "task_fingerprint": autopilot.task_definition_fingerprint(old_task),
+            "exit_code": 1,
+        }
+
+        autopilot.reconcile_task_state(new_task, entry)
+
+        self.assertEqual(entry["status"], "pending")
+        self.assertEqual(entry["attempts"], 0)
+        self.assertEqual(entry["history"][0], history[0])
+        self.assertEqual(entry["history"][-1]["kind"], "task-definition-migration")
+        self.assertEqual(entry["history"][-1]["previous_state"]["status"], "failed")
+        self.assertEqual(entry["task_fingerprint"], autopilot.task_definition_fingerprint(new_task))
+
+        migrated_fingerprint = entry["task_fingerprint"]
+        autopilot.reconcile_task_state(new_task, entry)
+        self.assertEqual(entry["status"], "pending")
+        self.assertEqual(entry["task_fingerprint"], migrated_fingerprint)
+        self.assertEqual(len(entry["history"]), 2)
+
+    def test_explicit_legacy_state_revision_migration_is_one_time(self):
+        task = {"id": "frontend-world-map", "kind": "command",
+                "command": ["python", "scripts/nexus_track_acceptance.py", "--track", "frontend"],
+                "state_revision": 2}
+        entry = {
+            "status": "failed", "attempts": 2,
+            "history": [{"attempt": 1, "status": "failed", "output": "legacy agent run"}],
+        }
+
+        autopilot.reconcile_task_state(task, entry)
+
+        self.assertEqual(entry["status"], "pending")
+        self.assertEqual(entry["attempts"], 0)
+        self.assertEqual(entry["history"][-1]["kind"], "task-definition-migration")
+        self.assertEqual(entry["history"][-1]["previous_state"]["attempts"], 2)
+
+        autopilot.reconcile_task_state(task, entry)
+        self.assertEqual(len(entry["history"]), 2)
+
+    def test_legacy_state_without_migration_marker_is_preserved(self):
+        task = {"id": "already-verified", "kind": "command",
+                "command": ["python", "-m", "compileall"]}
+        entry = {"status": "succeeded", "attempts": 1, "history": []}
+
+        autopilot.reconcile_task_state(task, entry)
+
+        self.assertEqual(entry["status"], "succeeded")
+        self.assertEqual(entry["attempts"], 1)
+        self.assertTrue(entry["task_fingerprint"])
+
     def test_dependencies_require_success(self):
         task = {"depends_on": ["first"]}
         self.assertFalse(autopilot.dependencies_done(task, {"first": {"status": "failed"}}))
