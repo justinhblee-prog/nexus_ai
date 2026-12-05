@@ -16,6 +16,8 @@ From the repository root in PowerShell 7:
 
 The installer registers a Task Scheduler task at user logon and starts it immediately. No administrator elevation is requested. The watchdog uses a 60-second interval, two validation workers, and a maximum of three successful DAG jobs per tick.
 
+The runner resolves Python in this order: explicit `NEXUS_PYTHON`, repository `.venv\\Scripts\\python.exe`, repository `venv\\Scripts\\python.exe`, then the system `python.exe`/ `python` on PATH. This avoids relying on an interactive shell's activated virtual environment. The scheduled task uses the absolute PowerShell executable path and repository working directory.
+
 ## Verify and operate
 
 - Task Scheduler task: `NEXUS One-Minute Engineering Watchdog`
