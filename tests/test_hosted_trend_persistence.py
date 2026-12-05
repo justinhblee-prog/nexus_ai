@@ -157,6 +157,47 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(client.select.call_args_list[1].args[1]["offset"], "500")
         self.assertEqual(client.select.call_args_list[2].args[0], "public_trend_scans")
 
+    def test_inventory_cap_does_not_mark_exactly_5000_rows_as_truncated(self):
+        client = Mock()
+        pages = [
+            [
+                {"region": "KR", "topic": f"Exact cap trend {offset + index}", "source_name": "Google News KR", "rank_no": offset + index + 1}
+                for index in range(500)
+            ]
+            for offset in range(0, 5000, 500)
+        ]
+        client.select.side_effect = [*pages, [], [], []]
+
+        result = read_shared_trends(client, limit=1)
+
+        self.assertEqual(result["global_summary"]["observed_signal_count"], 5000)
+        self.assertFalse(result["inventory_truncated"])
+        self.assertEqual(client.select.call_args_list[10].args[1]["limit"], "1")
+        self.assertEqual(client.select.call_args_list[10].args[1]["offset"], "5000")
+
+    def test_inventory_cap_reports_truncation_only_when_sentinel_row_exists(self):
+        client = Mock()
+        pages = [
+            [
+                {"region": "KR", "topic": f"Capped trend {offset + index}", "source_name": "Google News KR", "rank_no": offset + index + 1}
+                for index in range(500)
+            ]
+            for offset in range(0, 5000, 500)
+        ]
+        client.select.side_effect = [
+            *pages,
+            [{"region": "US", "topic": "Beyond inventory cap", "source_name": "Google News US", "rank_no": 1}],
+            [],
+            [],
+        ]
+
+        result = read_shared_trends(client, limit=1)
+
+        self.assertEqual(result["global_summary"]["observed_signal_count"], 5000)
+        self.assertTrue(result["inventory_truncated"])
+        self.assertEqual(client.select.call_args_list[10].args[1]["limit"], "1")
+        self.assertEqual(client.select.call_args_list[10].args[1]["offset"], "5000")
+
     def test_market_aggregates_count_all_signals_even_when_items_are_paginated(self):
         client = Mock()
         rows = [{"region": "KR", "topic": f"Trend {index}", "source_name": "Google Trends KR", "rank_no": index + 1} for index in range(101)]

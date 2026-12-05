@@ -82,26 +82,28 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
     offset = 0
     page_limit = min(SIGNAL_PAGE_SIZE, MAX_SIGNAL_INVENTORY_ROWS)
     inventory_truncated = False
-    while offset < MAX_SIGNAL_INVENTORY_ROWS:
+    while offset <= MAX_SIGNAL_INVENTORY_ROWS:
+        # Read one sentinel row beyond the inventory budget so an exact 5,000-row
+        # inventory is not incorrectly reported as truncated.
+        requested = min(page_limit, MAX_SIGNAL_INVENTORY_ROWS + 1 - offset)
         page = client.select(
             "public_trend_signals",
             {
                 "select": "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
                 "period_type": f"eq.{period_type}",
                 "order": "rank_no.asc,created_at.desc,region.asc,source_name.asc,topic.asc",
-                "limit": str(page_limit),
+                "limit": str(requested),
                 "offset": str(offset),
             },
         ) or []
         remaining = MAX_SIGNAL_INVENTORY_ROWS - len(rows)
         rows.extend(page[:remaining])
-        if len(page) < page_limit:
+        if len(page) > remaining:
+            inventory_truncated = True
+            break
+        if not page or len(page) < requested:
             break
         offset += len(page)
-    else:
-        inventory_truncated = True
-    if len(rows) >= MAX_SIGNAL_INVENTORY_ROWS and page_limit and len(page) >= page_limit:
-        inventory_truncated = True
     all_items = []
     seen = set()
     for row in rows:
