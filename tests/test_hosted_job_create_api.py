@@ -255,6 +255,42 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 self.assertEqual(raised.exception.status_code, 403)
                 client.rpc.assert_not_called()
 
+    def test_malformed_approved_trend_topic_fails_closed_without_job_creation(self):
+        approval_id = "55555555-5555-4555-8555-555555555555"
+        for malformed_topic in (None, 17, ""):
+            with self.subTest(approved_topic=malformed_topic):
+                body = self.api.HostedJobCreateReq(
+                    channel_id=CHANNEL_ID,
+                    idempotency_key=IDEMPOTENCY_KEY,
+                    topic="Approved trend",
+                    studio_settings={"trend_context": {
+                        "trend_approval_id": approval_id,
+                        "region": "CA",
+                        "category": "Technology",
+                        "source_name": "Google Trends CA",
+                        "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=CA",
+                    }},
+                )
+                approved = {
+                    "approval_id": approval_id,
+                    "topic": malformed_topic,
+                    "region": "CA",
+                    "category": "Technology",
+                    "source_name": "Google Trends CA",
+                    "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=CA",
+                    "status": "approved",
+                }
+                client = Mock()
+                client.select.side_effect = [
+                    [{"production_approval_mode": "required"}],
+                    [approved],
+                ]
+                with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_create_job(WORKSPACE_ID, body, self.request())
+                self.assertEqual(raised.exception.status_code, 403)
+                client.rpc.assert_not_called()
+
     def test_invalid_trend_source_scores_are_rejected(self):
         approval_id = "55555555-5555-4555-8555-555555555555"
         for score in (True, float("nan"), float("inf"), float("-inf"), -0.01, "120"):
