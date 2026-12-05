@@ -46,9 +46,23 @@ function Invoke-Cycle {
 }
 
 Write-WatchdogLog "NEXUS one-minute watchdog started. interval=$IntervalSeconds sec; local Ollama coding agent enabled; approval gates remain enforced."
+# Keep cycle start times on a fixed interval. If a cycle overruns one or more
+# ticks, skip those missed ticks instead of immediately starting another cycle.
+$nextTick = [DateTimeOffset]::UtcNow
 do {
     $elapsed = Invoke-Cycle
     if ($Once) { break }
-    $sleep = [Math]::Max(1, [int][Math]::Ceiling($IntervalSeconds - $elapsed))
+
+    $nextTick = $nextTick.AddSeconds($IntervalSeconds)
+    $now = [DateTimeOffset]::UtcNow
+    $missedTicks = 0
+    while ($nextTick -le $now) {
+        $nextTick = $nextTick.AddSeconds($IntervalSeconds)
+        $missedTicks++
+    }
+    if ($missedTicks -gt 0) {
+        Write-WatchdogLog "Cycle exceeded its interval; skipped $missedTicks missed tick(s)."
+    }
+    $sleep = [Math]::Max(1, [int][Math]::Ceiling(($nextTick - [DateTimeOffset]::UtcNow).TotalSeconds))
     Start-Sleep -Seconds $sleep
 } while ($true)
