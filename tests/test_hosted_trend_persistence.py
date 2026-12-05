@@ -253,9 +253,13 @@ class SharedTrendStoreTests(unittest.TestCase):
         result = read_shared_trends(client)
         item = result["items"][0]
         self.assertEqual(item["growth_pct"], 100.0)
+        self.assertEqual(item["rank_change"], 2)
+        self.assertEqual(item["previous_source_rank"], 3)
         self.assertEqual(len(item["history"]), 2)
         self.assertTrue(result["growth_series_available"])
+        self.assertTrue(result["rank_movement_available"])
         self.assertEqual(result["market_summary"]["US"]["growth_signal_count"], 1)
+        self.assertEqual(result["market_summary"]["US"]["rank_movement_signal_count"], 1)
 
     def test_failed_source_is_marked_stale_and_has_no_growth_rate(self):
         client = Mock()
