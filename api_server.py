@@ -1829,7 +1829,10 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if not approved_trends:
                 raise HTTPException(status_code=403, detail="트렌드 1차 승인 상태를 확인할 수 없습니다.")
             approved_trend = approved_trends[0]
-            if approved_trend.get("topic", "").casefold() != topic.casefold():
+            approved_topic = approved_trend.get("topic")
+            if not isinstance(approved_topic, str) or not approved_topic.strip():
+                raise HTTPException(status_code=403, detail="승인된 트렌드의 주제 정보를 확인할 수 없습니다.")
+            if approved_topic.strip().casefold() != topic.casefold():
                 raise HTTPException(status_code=403, detail="승인된 트렌드와 제작 주제가 일치하지 않습니다.")
             if str(approved_trend.get("region") or "GLOBAL").upper() != str(trend_context_for_scope.get("region") or "GLOBAL").upper():
                 raise HTTPException(status_code=403, detail="승인된 트렌드의 국가 정보가 일치하지 않습니다.")
