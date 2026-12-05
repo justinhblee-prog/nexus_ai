@@ -22,6 +22,7 @@ on:
       - "feat/nexus-studio-audio-waveform-20261204"
   push:
     branches:
+      - fix/nexus-trend-score-finite-clean-20261206
       - fix/nexus-approved-trend-source-url-validation-20261206
       - "feat/nexus-frontend-stale-response-guard-20261205"
       - "feat/nexus-workspace-ui-four-layouts"
