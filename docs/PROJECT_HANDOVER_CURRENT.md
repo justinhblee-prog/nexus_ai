@@ -1,3 +1,13 @@
+## Isolated parallel coding worktrees — 2026-12-05
+
+- Draft follow-up branch: `feat/nexus-isolated-agent-worktrees-20261205b`, based on `integration/nexus-main-product-stack-20261205`; PR and exact-head CI are pending.
+- Added persistent task-specific Git worktrees for coding-agent tasks with explicit non-overlapping `write_set` declarations. Only isolated agents with disjoint file/directory scopes may run concurrently; non-isolated code-writing tasks remain serialized.
+- Write tool is restricted to each isolated task's declared paths. Worktree branches and uncommitted edits are retained; no automatic cleanup, commits, pushes, merges, or history rewrites.
+- Automated tests create a real temporary Git repository and verify two agent tasks receive distinct branches/worktrees concurrently. The model call itself is stubbed; local Windows Task Scheduler/Ollama runtime is not yet verified.
+- Full implementation and acceptance evidence: `docs/NEXUS_PARALLEL_AGENT_WORKTREES.md` and top entry in `docs/DEVELOPMENT_WORK_LEDGER.md`.
+
+---
+
 ## Authoritative status — 2026-12-04 — NEXUS L0-L3 exact-head acceptance
 
 - Canonical repository: `justinhblee-prog/nexus_ai`. Current candidate: PR [#81](https://github.com/justinhblee-prog/nexus_ai/pull/81), branch `integration/nexus-l0-l3-finalization-20261204`, exact application/test HEAD `59e06c6f96e2aed0420502433d0cb2f594fa1c72`, base `feat/nexus-studio-audio-waveform-20261204` at `1a8608cba8a91e7e3c6f385e137b37645fe91c96`.
