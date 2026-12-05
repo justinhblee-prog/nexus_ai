@@ -305,6 +305,41 @@ class AutopilotContractTests(unittest.TestCase):
                          ["read_file", "run_check"])
         self.assertIn("Implementation complete", output)
 
+    def test_run_agent_continues_after_premature_final_before_validation(self):
+        class FakeResponse:
+            def __init__(self, message):
+                self.payload = json.dumps({"message": {"content": message}}).encode("utf-8")
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self):
+                return self.payload
+
+        responses = [
+            FakeResponse('{"name":"read_file","arguments":{"path":"AGENTS.md"}}'),
+            FakeResponse("I have read the repository guidance and work ledger."),
+            FakeResponse('{"name":"write_file","arguments":{"path":"frontend/global-intelligence.js","content":"updated"}}'),
+            FakeResponse('{"name":"run_check","arguments":{"check":"frontend_index"}}'),
+            FakeResponse("Implementation complete; focused check passed."),
+        ]
+        with patch.object(autopilot.urllib.request, "urlopen", side_effect=responses) as request:
+            with patch.object(
+                autopilot, "_ollama_tool_call",
+                side_effect=["repository guidance", "OK: wrote frontend/global-intelligence.js", "EXIT 0\\nfrontend check passed"],
+            ) as tool:
+                code, output = autopilot.run_agent(
+                    {"prompt": "Inspect and improve the frontend.", "write_paths": ["frontend/global-intelligence.js"]},
+                    Path.cwd(), 60,
+                )
+
+        self.assertEqual(code, 0, output)
+        self.assertIn("completion continuation requested 1/2", output)
+        self.assertIn("Implementation complete", output)
+        self.assertEqual(request.call_count, 5)
+        self.assertEqual([call.args[0] for call in tool.call_args_list],
+                         ["read_file", "write_file", "run_check"])
+
     def test_retry_failed_tasks_preserves_history_and_only_requeues_failures(self):
         state = {"version": 1, "tasks": {
             "failed-job": {"status": "failed", "attempts": 2,
