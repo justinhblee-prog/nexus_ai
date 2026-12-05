@@ -2,6 +2,7 @@ name: NEXUS local-agent write-scope guard
 on:
   push:
     branches:
+      - fix/nexus-trend-approval-conflict-fail-closed-20261206
       - fix/nexus-approved-trend-source-url-validation-20261206
       - test/nexus-approved-trend-context-integrity-20261206
       - feat/nexus-agent-write-scope-guard-v2-20261205

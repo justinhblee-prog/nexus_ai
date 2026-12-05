@@ -1141,7 +1141,12 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
                 )
                 or []
             )
-            return {"created": False, "idempotent_replay": True, "approval": rows[0] if rows else None}
+            if not rows:
+                raise HTTPException(
+                    status_code=409,
+                    detail="A matching trend approval request already exists but cannot be read. Refresh the approval queue before retrying.",
+                )
+            return {"created": False, "idempotent_replay": True, "approval": rows[0]}
         if not rows:
             raise HTTPException(status_code=502, detail="트렌드 승인 요청 저장 결과를 확인할 수 없습니다.")
         return {"created": True, "approval": rows[0]}
