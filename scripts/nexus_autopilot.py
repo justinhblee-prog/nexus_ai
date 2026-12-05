@@ -303,6 +303,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
     transcript: list[str] = []
     verified_check = False
     changes_since_check = False
+    completion_nudges = 0
     for _ in range(24):
         if time.monotonic() >= deadline:
             return 124, "local Ollama agent exceeded its time budget"
