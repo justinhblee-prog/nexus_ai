@@ -327,6 +327,33 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 self.assertEqual(raised.exception.status_code, 403)
                 client.rpc.assert_not_called()
 
+    def test_malformed_request_trend_metadata_is_rejected_before_approval_lookup(self):
+        approval_id = "55555555-5555-4555-8555-555555555555"
+        for field, value in (("region", None), ("source_url", ["https://example.com"]), ("category", {}), ("source_name", 17)):
+            with self.subTest(field=field, value=value):
+                context = {
+                    "trend_approval_id": approval_id,
+                    "region": "CA",
+                    "category": "Technology",
+                    "source_name": "Google Trends CA",
+                    "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=CA",
+                }
+                context[field] = value
+                body = self.api.HostedJobCreateReq(
+                    channel_id=CHANNEL_ID,
+                    idempotency_key=IDEMPOTENCY_KEY,
+                    topic="Malformed request context",
+                    studio_settings={"trend_context": context},
+                )
+                client = Mock()
+                client.select.return_value = [{"production_approval_mode": "required"}]
+                with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="owner"):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_create_job(WORKSPACE_ID, body, self.request())
+                self.assertEqual(raised.exception.status_code, 422)
+                self.assertEqual(client.select.call_count, 1)
+                client.rpc.assert_not_called()
+
     def test_invalid_trend_source_scores_are_rejected(self):
         approval_id = "55555555-5555-4555-8555-555555555555"
         for score in (True, float("nan"), float("inf"), float("-inf"), -0.01, "120"):
