@@ -2,9 +2,9 @@
 
 ## Read endpoint
 
-`GET /api/hosted/workspaces/{workspace_id}/intelligence?limit=100&region=KR` (the `region` filter is optional; it accepts only configured market codes)
+`GET /api/hosted/workspaces/{workspace_id}/intelligence?limit=100&region=KR` (the `region` filter is optional; it accepts configured market codes or the special `GLOBAL` source scope)
 
-The endpoint requires an authenticated hosted session and verifies workspace membership before reading the shared public trend store. The default response size is 100 signals; callers may request 1–500 signals.
+The endpoint requires an authenticated hosted session and verifies workspace membership before reading the shared public trend store. The default response size is 100 signals; callers may request 1–500 signals. A country filter limits only the returned trend rows; global coverage and time-series aggregates remain global. `region=GLOBAL` returns source-level signals explicitly tagged with the `GLOBAL` region, not an aggregate of all country rows.
 
 Example response:
 
@@ -61,7 +61,7 @@ NexusGlobalIntelligence.mount({
 });
 ```
 
-The module emits `nexus:trend-selected` with `detail.trend` and optionally invokes `onSelect`. The host workspace owns the approval request and Studio navigation so that existing authentication, authorization, and approval controls remain the enforcement boundary.
+Every trend entry point (country detail, trend cards, and cross-market topics) emits `nexus:trend-selected` with `detail.trend` and optionally invokes `onSelect`. The host workspace owns the approval request and Studio navigation so that existing authentication, authorization, and approval controls remain the enforcement boundary.
 
 ## Production migration gate
 
