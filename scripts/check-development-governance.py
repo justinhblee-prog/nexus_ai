@@ -96,6 +96,18 @@ def main() -> None:
         "feat/nexus-studio-audio-waveform-20261204",
         # Explicit follow-up base for the verified main-based product integration candidate.
         "integration/nexus-main-product-stack-20261205",
+        # Explicitly permitted stacked bases for the December 5-6 trend approval hardening chain.
+        "fix/nexus-product-autopilot-state-reconciliation-20261205",
+        "fix/nexus-approved-trend-source-url-validation-20261206",
+        "fix/nexus-trend-score-finite-clean-20261206",
+        "test/nexus-approved-trend-context-integrity-20261206",
+        "fix/nexus-trend-approval-conflict-fail-closed-20261206",
+        # Explicitly permitted stacked bases for the local-agent runtime hardening chain.
+        "feat/nexus-local-agent-track-tasks-20261205",
+        "feat/nexus-agent-write-scope-guard-v2-20261205",
+        "fix/nexus-autopilot-repair-scope-20261205",
+        "fix/nexus-agent-continuation-after-read-20261205",
+        "integration/nexus-agent-runtime-on-product-stack-20261205",
     }
     # A dedicated main-based integration PR is permitted only while Draft.
     # This does not authorize direct pushes or merging; all existing approval gates remain.
