@@ -61,6 +61,12 @@ class HostedIntelligenceTests(unittest.TestCase):
         result = build_intelligence_snapshot([{"topic": "A", "observed_at": "2026-12-02T10:00:00Z"}, {"topic": "B", "observed_at": "2026-12-03T09:00:00Z"}])
         self.assertEqual(result["as_of"], "2026-12-03T09:00:00Z")
 
+    def test_signed_rank_change_is_preserved_without_becoming_a_growth_percentage(self):
+        item = normalize_trend({"topic": "A", "rank_change": -3, "previous_source_rank": 4})
+        self.assertEqual(item["rank_change"], -3)
+        self.assertEqual(item["previous_source_rank"], 4)
+        self.assertIsNone(item["velocity_pct"])
+
     def test_zero_source_rank_is_preserved_instead_of_falling_back(self):
         item = normalize_trend({"topic": "A", "source_rank": 0, "rank_no": 7})
         self.assertEqual(item["source_rank"], 0)
