@@ -17,10 +17,21 @@ class NexusWatchdogContractTests(unittest.TestCase):
         self.assertIn("six parallel l1 tracks", continuity.lower())
         self.assertIn("new ChatGPT conversation", continuity)
 
+    def test_runner_prefers_repository_virtualenv_for_scheduled_execution(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "scripts" / "nexus_autopilot.ps1").read_text(encoding="utf-8")
+        self.assertIn("$env:NEXUS_PYTHON", source)
+        self.assertIn('.venv\\Scripts\\python.exe', source)
+        self.assertIn('venv\\Scripts\\python.exe', source)
+        self.assertLess(source.index('.venv\\Scripts\\python.exe'), source.index('Get-Command python.exe'))
+        self.assertIn("& $pythonPath @argsList", source)
+
     def test_installer_registers_logon_task_without_elevation(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "scripts" / "install_nexus_watchdog.ps1").read_text(encoding="utf-8")
         self.assertIn("New-ScheduledTaskTrigger -AtLogOn", source)
         self.assertIn("RunLevel Limited", source)
         self.assertIn("NEXUS One-Minute Engineering Watchdog", source)
+        self.assertIn("Join-Path $PSHOME \"pwsh.exe\"", source)
+        self.assertIn("-WorkingDirectory $repo", source)
 
