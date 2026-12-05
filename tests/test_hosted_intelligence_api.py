@@ -66,7 +66,7 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="editor") as member_check, patch.object(self.api, "hosted_workspace_trends", return_value=trend_data) as read_trends:
             result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, request, limit=20)
         member_check.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
-        read_trends.assert_called_once_with(WORKSPACE_ID, request, period="daily", region="")
+        read_trends.assert_called_once_with(WORKSPACE_ID, request, period="daily", region="", limit=20)
         self.assertEqual(result["total"], 1)
         self.assertEqual(result["trends"][0]["country_code"], "KR")
         self.assertEqual(result["trends"][0]["category"], "Technology")
@@ -114,7 +114,7 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         request = self.request()
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="editor"), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data) as read_trends:
             result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, request, limit=20, region="kr")
-        read_trends.assert_called_once_with(WORKSPACE_ID, request, period="daily", region="KR")
+        read_trends.assert_called_once_with(WORKSPACE_ID, request, period="daily", region="KR", limit=20)
         self.assertEqual([item["topic"] for item in result["trends"]], ["KR topic"])
         self.assertEqual(result["selected_region"], "KR")
         self.assertEqual(result["country_coverage"], trend_data["country_coverage"])
@@ -156,6 +156,15 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 422)
         require_member.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
         read_trends.assert_not_called()
+
+    def test_global_intelligence_passes_requested_limit_to_shared_trend_reader(self):
+        client = Mock()
+        trend_data = {"items": [{"topic": f"Trend {index}", "region": "KR", "source_name": "Feed"} for index in range(250)]}
+        request = self.request()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "_require_workspace_member", return_value="editor"), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data) as read_trends:
+            result = self.api.hosted_workspace_global_intelligence(WORKSPACE_ID, request, limit=250)
+        read_trends.assert_called_once_with(WORKSPACE_ID, request, period="daily", region="", limit=250)
+        self.assertEqual(result["total"], 250)
 
     def test_endpoint_rejects_out_of_range_limit_before_database_access(self):
         for limit in (0, 501):

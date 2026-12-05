@@ -22,6 +22,14 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertLessEqual(max(all_market_limits.values()), 3)
         self.assertGreaterEqual(min(all_market_limits.values()), 2)
 
+    def test_reader_respects_250_item_display_limit(self):
+        client = Mock()
+        rows = [{"region": "KR", "topic": f"Trend {index}", "source_name": "Feed KR", "rank_no": index + 1} for index in range(260)]
+        client.select.side_effect = [rows, [{"status": "success", "completed_at": "2026-12-05T10:00:00+00:00", "source_summary": {}}], []]
+        result = read_shared_trends(client, limit=250, region="KR")
+        self.assertEqual(len(result["items"]), 250)
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 260)
+
     def test_region_filtered_reader_returns_market_rows_beyond_global_first_page(self):
         client = Mock()
         first_page = [

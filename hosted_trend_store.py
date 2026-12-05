@@ -77,7 +77,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
     selected_region = str(region or "").strip().upper()
     if selected_region and selected_region not in (set(REGIONS) | {"GLOBAL"}):
         raise ValueError("region must be a configured market or GLOBAL")
-    safe_limit = max(1, min(100, int(limit)))
+    safe_limit = max(1, min(500, int(limit)))
     rows = []
     offset = 0
     page_limit = min(SIGNAL_PAGE_SIZE, MAX_SIGNAL_INVENTORY_ROWS)
