@@ -186,8 +186,9 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path, write_paths: l
         if name == "write_file":
             relative = str(args["path"])
             path = _safe_repo_path(cwd, relative)
+            normalized = path.relative_to(cwd.resolve()).as_posix()
             if not write_paths or not any(
-                relative == allowed or relative.startswith(allowed.rstrip("/") + "/")
+                normalized == allowed or normalized.startswith(allowed.rstrip("/") + "/")
                 for allowed in write_paths
             ):
                 return "ERROR: write path is outside this agent task allowlist"
