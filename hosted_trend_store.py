@@ -1,0 +1,266 @@
+"""Read-only adapter for source-attributed public trend signals and history."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from hosted_intelligence import normalize_source_url
+
+REGIONS = ("KR", "US", "JP", "GB", "CA", "AU", "DE", "FR", "ES", "IT", "BR", "MX", "IN", "ID", "SG", "MY", "TH", "PH", "VN", "TR", "NL", "SE", "NO", "DK", "FI", "PL", "CH", "AT", "BE", "AR", "CL", "CO", "ZA", "NG", "EG", "AE", "SA", "NZ", "IE", "PT", "IL", "HK", "TW", "PK", "BD", "KE")
+REGION_NAMES = {
+    "KR": "대한민국",
+    "US": "미국",
+    "JP": "일본",
+    "GB": "영국",
+    "CA": "캐나다",
+    "AU": "호주",
+    "DE": "독일",
+    "FR": "프랑스",
+    "ES": "스페인",
+    "IT": "이탈리아",
+    "BR": "브라질",
+    "MX": "멕시코",
+    "IN": "인도",
+    "ID": "인도네시아",
+    "SG": "싱가포르",
+    "MY": "말레이시아",
+    "TH": "태국",
+    "PH": "필리핀",
+    "VN": "베트남",
+    "TR": "튀르키예",
+    "NL": "네덜란드",
+    "SE": "스웨덴",
+    "NO": "노르웨이",
+    "DK": "덴마크",
+    "FI": "핀란드",
+    "PL": "폴란드",
+    "CH": "스위스",
+    "AT": "오스트리아",
+    "BE": "벨기에",
+    "AR": "아르헨티나",
+    "CL": "칠레",
+    "CO": "콜롬비아",
+    "ZA": "남아프리카공화국",
+    "NG": "나이지리아",
+    "EG": "이집트",
+    "AE": "아랍에미리트",
+    "SA": "사우디아라비아",
+    "NZ": "뉴질랜드",
+    "IE": "아일랜드",
+    "PT": "포르투갈",
+    "IL": "이스라엘",
+    "HK": "홍콩",
+    "TW": "대만",
+    "PK": "파키스탄",
+    "BD": "방글라데시",
+    "KE": "케냐",
+}
+
+
+def _parse_timestamp(value):
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
+    """Return source-local ranks, measured history and honest per-market aggregates."""
+    if period_type not in ("daily", "weekly"):
+        raise ValueError("period_type must be daily or weekly")
+    safe_limit = max(1, min(100, int(limit)))
+    rows = (
+        client.select(
+            "public_trend_signals", {"select": "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at", "period_type": f"eq.{period_type}", "order": "rank_no.asc,created_at.desc", "limit": str(max(1, min(500, safe_limit * 20)))}
+        )
+        or []
+    )
+    all_items = []
+    seen = set()
+    for row in rows:
+        item = dict(row)
+        topic = str(item.get("topic") or "").strip()
+        normalized = " ".join(topic.casefold().split())
+        region = str(item.get("region") or "").strip().upper()
+        source_name = str(item.get("source_name") or "").strip()
+        dedupe_key = (region, source_name, normalized)
+        if not topic or dedupe_key in seen:
+            continue
+        seen.add(dedupe_key)
+        item["region"] = region or "UN"
+        source_url = str(item.get("source_url") or "")
+        item["source_url"] = normalize_source_url(source_url) or None
+        all_items.append(item)
+
+    scans = client.select("public_trend_scans", {"select": "status,completed_at,item_count,successful_sources,failed_sources,source_summary,updated_at", "period_type": f"eq.{period_type}", "order": "updated_at.desc", "limit": "1"}) or []
+    scan = scans[0] if scans else {"status": "not_scanned", "completed_at": None, "item_count": 0, "successful_sources": 0, "failed_sources": 0, "source_summary": {}, "updated_at": None}
+    # A percentile is only meaningful inside the same market and source. It is
+    # deliberately not a cross-platform/global popularity score.
+    source_groups = {}
+    for item in all_items:
+        key = (item.get("region"), str(item.get("source_name") or ""))
+        source_groups.setdefault(key, []).append(item)
+    for group in source_groups.values():
+        ranked = sorted(group, key=lambda item: (int(item.get("source_rank") or item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()))
+        denominator = len(ranked) - 1
+        for index, item in enumerate(ranked):
+            item["source_rank_percentile"] = round((1 - index / denominator) * 100, 1) if denominator > 0 else None
+            item["rank_scope"] = "same_region_and_source"
+
+    source_summary = scan.get("source_summary") if isinstance(scan.get("source_summary"), dict) else {}
+    current_scan_at = _parse_timestamp(scan.get("completed_at"))
+    # History is independent of the current ranking inventory. A successful
+    # scan may legitimately return zero current signals while prior observations
+    # remain useful for timelines and must not disappear from the dashboard.
+    try:
+        observations = client.select("public_trend_signal_observations", {"select": "region,topic,source_name,source_score,source_score_label,source_rank,observed_at", "period_type": f"eq.{period_type}", "order": "observed_at.desc", "limit": "2000"}) or []
+        observation_store_available = True
+    except Exception as exc:
+        # Keep the dashboard readable during a staged rollout where the
+        # history migration has not yet reached the hosted database.
+        if getattr(exc, "status_code", None) != 404:
+            raise
+        observations = []
+        observation_store_available = False
+
+    # Aggregate only persisted observations into a real cross-market time series.
+    # This is an observation-volume series, not a synthetic popularity score.
+    timeseries_buckets = {}
+    for observation in observations:
+        stamp = _parse_timestamp(observation.get("observed_at"))
+        region = str(observation.get("region") or "").strip().upper()
+        topic = " ".join(str(observation.get("topic") or "").casefold().split())
+        source = str(observation.get("source_name") or "").strip()
+        if not stamp or not region or not topic:
+            continue
+        day = stamp.date().isoformat()
+        bucket = timeseries_buckets.setdefault((day, region), {"date": day, "region": region, "observation_count": 0, "topics": set(), "sources": set()})
+        bucket["observation_count"] += 1
+        bucket["topics"].add(topic)
+        if source:
+            bucket["sources"].add(source)
+    market_timeseries = [{"date": bucket["date"], "region": bucket["region"], "observation_count": bucket["observation_count"], "unique_topic_count": len(bucket["topics"]), "source_count": len(bucket["sources"])} for _, bucket in sorted(timeseries_buckets.items())]
+    global_timeseries_buckets = {}
+    for point in market_timeseries:
+        bucket = global_timeseries_buckets.setdefault(point["date"], {"date": point["date"], "observation_count": 0, "regions": set(), "sources": set()})
+        bucket["observation_count"] += point["observation_count"]
+        bucket["regions"].add(point["region"])
+        # Reuse the per-market/day source set built in the single observation pass.
+        # This avoids rescanning every observation for every market/day bucket.
+        market_bucket = timeseries_buckets[(point["date"], point["region"])]
+        bucket["sources"].update(market_bucket["sources"])
+    global_timeseries = [{"date": bucket["date"], "observation_count": bucket["observation_count"], "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"])} for _, bucket in sorted(global_timeseries_buckets.items())]
+
+    history_by_key = {}
+    for observation in observations:
+        key = (str(observation.get("region") or "").upper(), str(observation.get("source_name") or ""), " ".join(str(observation.get("topic") or "").casefold().split()))
+        stamp = _parse_timestamp(observation.get("observed_at"))
+        if not stamp or (current_scan_at and stamp > current_scan_at):
+            continue
+        history_by_key.setdefault(key, []).append((stamp, observation))
+
+    for item in all_items:
+        source_name = str(item.get("source_name") or "")
+        source_status = source_summary.get(source_name, {})
+        status = source_status.get("status") if isinstance(source_status, dict) else None
+        item["source_status"] = status or "unknown"
+        item["stale"] = status != "success"
+        key = (item["region"], source_name, " ".join(str(item.get("topic") or "").casefold().split()))
+        history = sorted(history_by_key.get(key, []), key=lambda pair: pair[0])[-7:]
+        item["history"] = [{"observed_at": observation.get("observed_at"), "source_score": observation.get("source_score"), "source_score_label": observation.get("source_score_label"), "source_rank": observation.get("source_rank")} for _, observation in history]
+        item["growth_pct"] = None
+        if not item["stale"] and current_scan_at and len(history) >= 2:
+            previous = next((obs for stamp, obs in reversed(history) if stamp < current_scan_at), None)
+            current_score = item.get("source_score")
+            previous_score = previous.get("source_score") if previous else None
+            current_label = item.get("source_score_label")
+            previous_label = previous.get("source_score_label") if previous else None
+            if isinstance(current_score, (int, float)) and not isinstance(current_score, bool) and isinstance(previous_score, (int, float)) and not isinstance(previous_score, bool) and previous_score > 0 and current_label and current_label == previous_label:
+                item["growth_pct"] = round(((current_score - previous_score) / previous_score) * 100, 1)
+
+    market_summary = {}
+    for region in REGIONS:
+        market_items = [item for item in all_items if item["region"] == region]
+        sources = sorted({str(item.get("source_name")) for item in market_items if item.get("source_name")})
+        region_health = [details for details in source_summary.values() if isinstance(details, dict) and str(details.get("region") or "").upper() == region]
+        successful_source_count = sum(details.get("status") == "success" for details in region_health)
+        failed_source_count = sum(details.get("status") == "failed" for details in region_health)
+        coverage_status = "observed" if market_items else "scanned_no_signals" if successful_source_count else "source_failed" if failed_source_count else "not_observed"
+        market_summary[region] = {
+            "signal_count": len(market_items),
+            "fresh_signal_count": sum(item.get("source_status") == "success" for item in market_items),
+            "source_count": len(sources),
+            "configured_source_count": len(region_health),
+            "successful_source_count": successful_source_count,
+            "failed_source_count": failed_source_count,
+            "coverage_status": coverage_status,
+            "sources": sources,
+            "growth_signal_count": sum(item.get("growth_pct") is not None for item in market_items),
+            "stale_signal_count": sum(bool(item.get("stale")) for item in market_items),
+            "top_signal": market_items[0]["topic"] if market_items else None,
+            "best_source_rank": min((int(item.get("rank_no") or 0) for item in market_items if item.get("rank_no") is not None), default=None),
+        }
+    growth_available = any(item.get("growth_pct") is not None for item in all_items)
+    # Cross-market overlap is an observed co-occurrence count, not a synthetic
+    # global popularity score. Only topics present in >=2 distinct markets qualify.
+    topic_markets = {}
+    for item in all_items:
+        normalized = " ".join(str(item.get("topic") or "").casefold().split())
+        if not normalized:
+            continue
+        bucket = topic_markets.setdefault(normalized, {"topic": str(item.get("topic") or "").strip(), "regions": set(), "sources": set()})
+        bucket["regions"].add(item["region"])
+        if item.get("source_name"):
+            bucket["sources"].add(str(item["source_name"]))
+    cross_market_topics = [{"topic": bucket["topic"], "regions": sorted(bucket["regions"]), "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"])} for bucket in topic_markets.values() if len(bucket["regions"]) >= 2]
+    cross_market_topics.sort(key=lambda entry: (-entry["market_count"], -entry["source_count"], entry["topic"].casefold()))
+    category_buckets = {}
+    for item in all_items:
+        category = str(item.get("matched_channel") or "Unclassified")
+        bucket = category_buckets.setdefault(category, {"regions": set(), "sources": set(), "signal_count": 0})
+        bucket["signal_count"] += 1
+        bucket["regions"].add(item["region"])
+        if item.get("source_name"):
+            bucket["sources"].add(str(item["source_name"]))
+    category_summary = [{"category": category, "signal_count": bucket["signal_count"], "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]), "regions": sorted(bucket["regions"])} for category, bucket in category_buckets.items()]
+    category_summary.sort(key=lambda row: (-row["signal_count"], -row["market_count"], row["category"].casefold()))
+    observed_regions = sorted({region for region, market in market_summary.items() if market.get("signal_count", 0) > 0} | {item["region"] for item in all_items})
+    observed_signal_count = len(all_items)
+    observed_source_count = len({str(item.get("source_name")) for item in all_items if item.get("source_name")})
+    observed_market_count = sum(1 for region in REGIONS if market_summary.get(region, {}).get("signal_count", 0) > 0)
+    coverage_pct = round(observed_market_count / len(REGIONS) * 100, 1) if REGIONS else 0.0
+    global_summary = {
+        "configured_market_count": len(REGIONS),
+        "configured_region_codes": list(REGIONS),
+        "observed_market_count": observed_market_count,
+        "observed_region_codes": observed_regions,
+        "coverage_pct": coverage_pct,
+        "observed_signal_count": observed_signal_count,
+        "observed_source_count": observed_source_count,
+        "cross_market_topic_count": len(cross_market_topics),
+        "coverage_status": "partial" if observed_market_count < len(REGIONS) else "configured_markets_observed",
+        "coverage_note": f"설정된 {len(REGIONS)}개 시장 중 실제 데이터가 관측된 {observed_market_count}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
+    }
+    return {
+        "items": all_items[:safe_limit],
+        "scan": scan,
+        "market_summary": market_summary,
+        "global_summary": global_summary,
+        "cross_market_topics": cross_market_topics[:20],
+        "category_summary": category_summary,
+        "market_timeseries": market_timeseries,
+        "global_timeseries": global_timeseries,
+        "market_comparison": [{"region": region, "name": REGION_NAMES.get(region, region), **market} for region, market in sorted(market_summary.items(), key=lambda pair: (-int(pair[1].get("signal_count") or 0), pair[0]))],
+        "country_coverage": [{"region": region, "name": REGION_NAMES.get(region, region), "coverage_status": market_summary.get(region, {}).get("coverage_status", "not_observed"), **market_summary.get(region, {})} for region in REGIONS],
+        "scope": "shared_public_signals",
+        "period_type": period_type,
+        "available": bool(scans or all_items),
+        "observations_available": bool(observations),
+        "observation_store_available": observation_store_available,
+        "global_ranking_available": False,
+        "growth_series_available": growth_available,
+        "ranking_basis": "source_local_rank",
+    }

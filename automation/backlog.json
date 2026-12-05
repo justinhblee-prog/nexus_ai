@@ -1,0 +1,528 @@
+{
+  "version": 1,
+  "description": "NEXUS L0-L3 completion DAG. Six L1 tracks run as bounded, parallel, local-only acceptance commands. Live migrations, GPU sampling, provider E2E and deployment remain explicit approval gates.",
+  "tasks": [
+    {
+      "id": "baseline-validation",
+      "title": "Run baseline repository validation",
+      "kind": "command",
+      "priority": 1,
+      "command": [
+        "python",
+        "-m",
+        "compileall",
+        "-q",
+        "scripts",
+        "tests"
+      ],
+      "max_attempts": 2,
+      "acceptance": [
+        "Python scripts compile"
+      ]
+    },
+    {
+      "id": "frontend-world-map",
+      "title": "Complete global world-map dashboard",
+      "kind": "command",
+      "priority": 10,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "frontend"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for frontend-world-map"
+      ]
+    },
+    {
+      "id": "backend-trend-integration",
+      "title": "Complete trend-to-create backend integration",
+      "kind": "command",
+      "priority": 11,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "backend"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for backend-trend-integration"
+      ]
+    },
+    {
+      "id": "oauth-account-flows",
+      "title": "Close OAuth and multi-account onboarding gaps",
+      "kind": "command",
+      "priority": 12,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "oauth"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for oauth-account-flows"
+      ]
+    },
+    {
+      "id": "review-publishing-safety",
+      "title": "Verify review and private-by-default publishing",
+      "kind": "command",
+      "priority": 13,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "publishing"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for review-publishing-safety"
+      ]
+    },
+    {
+      "id": "tts-local-acceptance",
+      "title": "Prepare local TTS acceptance without inference",
+      "kind": "command",
+      "priority": 14,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "tts"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for tts-local-acceptance"
+      ]
+    },
+    {
+      "id": "analytics-localization",
+      "title": "Complete analytics and localization coverage",
+      "kind": "command",
+      "priority": 15,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "analytics"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for analytics-localization"
+      ]
+    },
+    {
+      "id": "integration-regression",
+      "title": "Run integration regression suite",
+      "kind": "command",
+      "priority": 90,
+      "depends_on": [
+        "l3-activity-task-validation"
+      ],
+      "command": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "max_attempts": 2
+    },
+    {
+      "id": "preview-deployment-approval",
+      "title": "Preview deployment approval gate",
+      "kind": "approval",
+      "priority": 100,
+      "depends_on": [
+        "integration-regression"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit approval and available free Vercel Preview quota. Approval records the gate only; it does not deploy. Production deployment is prohibited."
+    },
+    {
+      "id": "studio-editor-completion",
+      "title": "Complete editor waveform, transitions and script translation",
+      "kind": "command",
+      "priority": 16,
+      "depends_on": [
+        "frontend-world-map",
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "studio"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for studio-editor-completion"
+      ]
+    },
+    {
+      "id": "global-trend-ingestion",
+      "title": "Complete code-side global trend ingestion and provenance",
+      "kind": "command",
+      "priority": 17,
+      "depends_on": [
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "trends"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for global-trend-ingestion"
+      ]
+    },
+    {
+      "id": "product-localization",
+      "title": "Complete product-wide KO EN JA localization",
+      "kind": "command",
+      "priority": 18,
+      "depends_on": [
+        "frontend-world-map",
+        "backend-trend-integration"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "localization"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for product-localization"
+      ]
+    },
+    {
+      "id": "daily-throughput",
+      "title": "Complete safe multi-platform daily batch throughput",
+      "kind": "command",
+      "priority": 19,
+      "depends_on": [
+        "backend-trend-integration",
+        "tts-local-acceptance"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "throughput"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for daily-throughput"
+      ]
+    },
+    {
+      "id": "local-gpu-sampling-approval",
+      "title": "Owner approval for local TTS model download and GPU sampling",
+      "kind": "approval",
+      "priority": 96,
+      "depends_on": [
+        "tts-local-acceptance"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit user approval before any Qwen model download, GPU inference, sampling or audio-quality acceptance."
+    },
+    {
+      "id": "live-supabase-rollout-approval",
+      "title": "Owner approval for live Supabase migrations and worker activation",
+      "kind": "approval",
+      "priority": 97,
+      "depends_on": [
+        "global-trend-ingestion"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit user approval, backup and rollback plan before live migrations, ACL changes or worker activation."
+    },
+    {
+      "id": "provider-e2e-approval",
+      "title": "Owner approval for private YouTube and TikTok provider E2E",
+      "kind": "approval",
+      "priority": 98,
+      "depends_on": [
+        "review-publishing-safety"
+      ],
+      "max_attempts": 1,
+      "approval_required": true,
+      "reason": "Requires explicit user approval for provider-side private upload and TikTok creator/app E2E. No upload or publication occurs automatically."
+    },
+    {
+      "id": "automation-runner-completion",
+      "title": "Complete resumable orchestration and safe parallel scheduling",
+      "kind": "command",
+      "priority": 20,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "automation"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for automation-runner-completion"
+      ]
+    },
+    {
+      "id": "l1-frontend-track",
+      "title": "L1 completion gate — Frontend",
+      "kind": "command",
+      "priority": 30,
+      "depends_on": [
+        "frontend-world-map",
+        "product-localization"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "-m",
+        "compileall",
+        "-q",
+        "scripts",
+        "tests"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for l1-frontend-track"
+      ]
+    },
+    {
+      "id": "l1-backend-track",
+      "title": "L1 completion gate — Backend",
+      "kind": "command",
+      "priority": 31,
+      "depends_on": [
+        "backend-trend-integration",
+        "global-trend-ingestion"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "-m",
+        "compileall",
+        "-q",
+        "scripts",
+        "tests"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for l1-backend-track"
+      ]
+    },
+    {
+      "id": "l1-engine-track",
+      "title": "L1 completion gate — AI production engine",
+      "kind": "command",
+      "priority": 32,
+      "depends_on": [
+        "studio-editor-completion",
+        "tts-local-acceptance"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "-m",
+        "compileall",
+        "-q",
+        "scripts",
+        "tests"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for l1-engine-track"
+      ]
+    },
+    {
+      "id": "l1-automation-track",
+      "title": "L1 completion gate — Automation and throughput",
+      "kind": "command",
+      "priority": 33,
+      "depends_on": [
+        "automation-runner-completion",
+        "daily-throughput"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "-m",
+        "compileall",
+        "-q",
+        "scripts",
+        "tests"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for l1-automation-track"
+      ]
+    },
+    {
+      "id": "l1-platform-track",
+      "title": "L1 completion gate — Platform and account integrations",
+      "kind": "command",
+      "priority": 34,
+      "depends_on": [
+        "oauth-account-flows",
+        "review-publishing-safety"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "-m",
+        "compileall",
+        "-q",
+        "scripts",
+        "tests"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for l1-platform-track"
+      ]
+    },
+    {
+      "id": "l1-quality-track",
+      "title": "L1 completion gate — Quality, security and verification",
+      "kind": "command",
+      "priority": 35,
+      "depends_on": [
+        "quality-preflight",
+        "l1-frontend-track",
+        "l1-backend-track",
+        "l1-engine-track",
+        "l1-automation-track",
+        "l1-platform-track"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "quality"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for l1-quality-track"
+      ]
+    },
+    {
+      "id": "l2-process-integration",
+      "title": "L2 completion — Integrate the complete NEXUS business workflow",
+      "kind": "command",
+      "priority": 80,
+      "depends_on": [
+        "l1-frontend-track",
+        "l1-backend-track",
+        "l1-engine-track",
+        "l1-automation-track",
+        "l1-platform-track",
+        "l1-quality-track"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "l2"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for l2-process-integration"
+      ]
+    },
+    {
+      "id": "l3-activity-task-validation",
+      "title": "L3 completion — Validate every activity, task and execution step",
+      "kind": "command",
+      "priority": 85,
+      "depends_on": [
+        "l2-process-integration"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "l3"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for l3-activity-task-validation"
+      ]
+    },
+    {
+      "id": "l0-nexus-product-completion",
+      "title": "L0 final acceptance — NEXUS STUDIO PRO product completion",
+      "kind": "command",
+      "priority": 99,
+      "depends_on": [
+        "l1-frontend-track",
+        "l1-backend-track",
+        "l1-engine-track",
+        "l1-automation-track",
+        "l1-platform-track",
+        "l1-quality-track",
+        "l2-process-integration",
+        "l3-activity-task-validation",
+        "integration-regression"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "l0"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for l0-nexus-product-completion"
+      ]
+    },
+    {
+      "id": "quality-preflight",
+      "title": "Parallel quality preflight — test harness, security and evidence",
+      "kind": "command",
+      "priority": 29,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "scripts/nexus_track_acceptance.py",
+        "--track",
+        "quality-preflight"
+      ],
+      "acceptance": [
+        "Acceptance suite passes for quality-preflight"
+      ]
+    }
+  ]
+}

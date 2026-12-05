@@ -1,0 +1,68 @@
+# Global Intelligence API and collection
+
+## Read endpoint
+
+`GET /api/hosted/workspaces/{workspace_id}/intelligence?limit=100&region=KR` (the `region` filter is optional; it accepts only configured market codes)
+
+The endpoint requires an authenticated hosted session and verifies workspace membership before reading the shared public trend store. The default response size is 100 signals; callers may request 1–500 signals.
+
+Example response:
+
+```json
+{
+  "as_of": "2026-12-03T00:00:00Z",
+  "total": 1,
+  "regions": [{"country_code": "KR", "trend_count": 1}],
+  "trends": [{
+    "topic": "Example topic",
+    "country_code": "KR",
+    "category": "",
+    "language": "",
+    "source": "Google Trends KR",
+    "source_url": "https://trends.google.com/trending?geo=KR",
+    "reach_estimate": null,
+    "source_score": 82,
+    "source_score_label": "Provider index",
+    "source_rank": 1,
+    "velocity_pct": null,
+    "observed_at": "2026-12-03T00:00:00Z"
+  }]
+}
+```
+
+Unknown measurements stay `null` and render as an em dash. Do not infer reach, velocity, category, or coverage from missing fields. Source-local score and rank are kept distinct from estimated views. Only HTTP/HTTPS source links are accepted. The dashboard also renders the API's `country_coverage`, `category_summary`, and `cross_market_topics` aggregates. The response also includes `global_timeseries` (daily totals across observed markets) and `market_timeseries` (daily counts by region). These are computed only from persisted `public_trend_signal_observations`, sorted oldest-to-newest, and may be empty when history is unavailable or no observations exist. `global_timeseries[].observation_count` is an observation volume, not unique topics, views, or a popularity score; `market_count` and `source_count` describe the markets and distinct sources represented that day. The dashboard plots the most recent 14 available dates and does not synthesize missing dates. Coverage notes are read from `global_summary.coverage_note`; category bars are relative to the largest returned category count, not a global popularity score.
+
+## Collection and persistence
+
+`.github/workflows/nexus-public-trend-collector.yml` is the opt-in free GitHub Actions collector. It has a six-hour scheduled trigger and supports manual dispatch. Scheduled and push-triggered runs are deliberately read-only skips; live collection is permitted only for a manual dispatch after the repository variable `NEXUS_TREND_COLLECTOR_ENABLED=true`, the `confirm_live_write=true` input, and the required secrets are all present. It uses public Google News/Google Trends RSS feeds and Hacker News; it does not require a paid trend API.
+
+The collector requires repository Actions secrets:
+- `NEXUS_SUPABASE_URL`
+- either `NEXUS_SUPABASE_SECRET_KEY` or `NEXUS_SUPABASE_SERVICE_ROLE_KEY`
+
+If credentials are absent, the workflow exits safely without writing to Supabase. Keep privileged keys in GitHub Actions secrets only; never expose them in browser code.
+
+Current trend signals and scan status are persisted independently from append-only observations. If the observation-history table is not deployed yet, the worker keeps current signals and scan status but skips history; it does not invent historical data.
+
+## Approval and Studio handoff
+
+The workspace shell mounts this module at the top of the Global Intelligence dashboard and sends a selected signal to the existing `/trend-approvals` request endpoint. A selection never creates a production job directly. Only an approved trend is handed to AI Content Studio, and the existing workspace policy and human review remain authoritative. Final YouTube publication remains private by default.
+
+## Frontend assets
+
+Load `frontend/global-intelligence.css` and `frontend/global-intelligence.js`, then call:
+
+```js
+NexusGlobalIntelligence.mount({
+  root: document.querySelector("#global-intelligence-root"),
+  workspaceId: activeWorkspaceId,
+  accessToken: session.access_token,
+  onSelect: requestFirstStageTrendApproval
+});
+```
+
+The module emits `nexus:trend-selected` with `detail.trend` and optionally invokes `onSelect`. The host workspace owns the approval request and Studio navigation so that existing authentication, authorization, and approval controls remain the enforcement boundary.
+
+## Production migration gate
+
+The current live Supabase project must have the approval-policy migration applied before the first-stage approval API can operate. That migration is explicitly marked for production only after explicit approval. Do not apply it automatically from CI or from a preview deployment.

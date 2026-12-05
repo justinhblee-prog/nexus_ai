@@ -1,4 +1,5 @@
 import pathlib
+import re
 import unittest
 
 
@@ -41,8 +42,13 @@ class AccountLifecycleApiContractTests(unittest.TestCase):
         self.assertIn("The current owner role cannot be changed here", self.api)
 
     def test_rpc_client_is_allowlisted_and_uses_user_token(self):
-        self.assertIn('_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned"}', self.rest)
-        self.assertIn('if name not in _ALLOWED_RPCS:', self.rest)
+        match = re.search(r"_ALLOWED_RPCS\s*=\s*\{([^}]*)\}", self.rest)
+        self.assertIsNotNone(match, "RPC allowlist must remain explicit")
+        allowed = set(re.findall(r'"([^"]+)"', match.group(1)))
+        self.assertTrue({"transfer_workspace_ownership", "is_account_deletion_tombstoned"}.issubset(allowed))
+        self.assertIn("create_hosted_shorts_job", allowed)
+        self.assertNotIn("drop_everything", allowed)
+        self.assertIn("if name not in _ALLOWED_RPCS:", self.rest)
         self.assertIn('"Authorization": f"Bearer {self.access_token}"', self.rest)
         self.assertNotIn("NEXUS_SUPABASE_SERVICE_ROLE_KEY", self.rest)
 

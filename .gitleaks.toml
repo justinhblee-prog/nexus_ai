@@ -1,0 +1,8 @@
+title = "NEXUS Studio Gitleaks configuration"
+
+[allowlist]
+description = "Exact non-secret placeholder values used by deterministic TikTok delivery tests."
+regexes = [
+  '''^fixture-idem-0001$''',
+  '''^access-token$''',
+]
