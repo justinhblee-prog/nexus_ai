@@ -60,6 +60,14 @@ def _normalize_write_path(value: Any) -> str:
     return path.as_posix()
 
 
+def _worktree_task_slug(task_id: str) -> str:
+    """Return the stable filesystem/branch identity used for an isolated task."""
+    return "".join(
+        ch.lower() if ch.isascii() and ch.isalnum() else "-"
+        for ch in task_id
+    ).strip("-")
+
+
 def load_backlog(path: Path = BACKLOG) -> dict[str, Any]:
     data = json.loads(path.read_text(encoding="utf-8"))
     tasks = data.get("tasks")
@@ -69,6 +77,7 @@ def load_backlog(path: Path = BACKLOG) -> dict[str, Any]:
     if any(not isinstance(i, str) or not i for i in ids) or len(set(ids)) != len(ids):
         raise ValueError("task IDs must be unique non-empty strings")
     known = set(ids)
+    worktree_ids: dict[str, str] = {}
     for task in tasks:
         deps = task.get("depends_on", [])
         if not isinstance(deps, list) or any(d not in known for d in deps):
@@ -80,6 +89,16 @@ def load_backlog(path: Path = BACKLOG) -> dict[str, Any]:
         if task.get("isolated_worktree"):
             if task.get("kind") != "agent":
                 raise ValueError("isolated_worktree is supported only for agent tasks")
+            worktree_id = _worktree_task_slug(task["id"])
+            if not worktree_id:
+                raise ValueError(f"isolated agent task {task['id']} has no safe worktree identity")
+            previous = worktree_ids.get(worktree_id)
+            if previous is not None:
+                raise ValueError(
+                    f"isolated agent task IDs {previous!r} and {task['id']!r} "
+                    "resolve to the same worktree identity"
+                )
+            worktree_ids[worktree_id] = task["id"]
             write_set = task.get("write_set")
             if not isinstance(write_set, list) or not write_set:
                 raise ValueError(f"isolated agent task {task['id']} requires a non-empty write_set")
@@ -437,10 +456,7 @@ def prepare_agent_worktree(task: dict[str, Any], root: Path | None = None) -> tu
     if not task.get("isolated_worktree"):
         raise ValueError("task is not configured for an isolated worktree")
     task_id = str(task.get("id", ""))
-    safe_id = "".join(
-        ch.lower() if ch.isascii() and ch.isalnum() else "-"
-        for ch in task_id
-    ).strip("-")
+    safe_id = _worktree_task_slug(task_id)
     if not safe_id:
         raise ValueError("isolated agent task requires a safe task ID")
     branch = f"nexus/autopilot/{safe_id}"
