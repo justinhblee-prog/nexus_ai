@@ -523,6 +523,32 @@
       "acceptance": [
         "Acceptance suite passes for quality-preflight"
       ]
+    },
+    {
+      "id": "isolated-agent-worktrees",
+      "title": "Enable safe parallel code agents in isolated Git worktrees",
+      "kind": "command",
+      "priority": 21,
+      "depends_on": [
+        "baseline-validation"
+      ],
+      "max_attempts": 2,
+      "command": [
+        "python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_nexus_autopilot.py"
+      ],
+      "acceptance": [
+        "Isolated agents receive persistent task-specific worktrees",
+        "Parallel coding is limited to disjoint declared write sets",
+        "Agent writes outside each task write_set are rejected",
+        "Worktree orchestration regression tests pass"
+      ]
     }
   ]
 }
