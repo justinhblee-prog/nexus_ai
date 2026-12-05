@@ -10,6 +10,7 @@ import argparse
 import concurrent.futures
 import contextlib
 import datetime as dt
+import hashlib
 import json
 import os
 import shlex
@@ -440,6 +441,39 @@ def requeue_failed_tasks(state: dict[str, Any]) -> int:
     return count
 
 
+
+def task_definition_fingerprint(task: dict[str, Any]) -> str:
+    """Stable identity for the executable definition of a backlog task."""
+    payload = json.dumps(task, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def reconcile_task_state(task: dict[str, Any], entry: dict[str, Any]) -> None:
+    """Preserve history while requeueing a task whose declared definition changed."""
+    fingerprint = task_definition_fingerprint(task)
+    previous = entry.get("task_fingerprint")
+    legacy_revision_migration = previous is None and task.get("state_revision") is not None
+    definition_changed = previous is not None and previous != fingerprint
+    if legacy_revision_migration or definition_changed:
+        old_snapshot = {
+            key: value for key, value in entry.items()
+            if key not in {"history", "task_fingerprint"}
+        }
+        history = entry.setdefault("history", [])
+        history.append({
+            "status": "pending",
+            "kind": "task-definition-migration",
+            "task_id": task["id"],
+            "previous_state": old_snapshot,
+            "previous_fingerprint": previous,
+            "new_fingerprint": fingerprint,
+            "at": now(),
+        })
+        entry.clear()
+        entry.update(status="pending", attempts=0, history=history)
+    entry["task_fingerprint"] = fingerprint
+
+
 def run(backlog: dict[str, Any], state: dict[str, Any], *,
         enable_agent: bool = False, max_jobs: int = 100,
         workers: int = 1, timeout: int = 1800,
@@ -448,6 +482,7 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
     states = state.setdefault("tasks", {})
     for task in tasks:
         states.setdefault(task["id"], {"status": "pending", "attempts": 0, "history": []})
+        reconcile_task_state(task, states[task["id"]])
         if enable_agent and task["kind"] == "agent" and states[task["id"]]["status"] == "blocked":
             states[task["id"]]["status"] = "pending"
 
