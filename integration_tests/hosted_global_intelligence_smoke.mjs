@@ -293,7 +293,7 @@ try {
     approvedTrendStudioHandoff: "passed",
     productionNotStarted: "passed",
     demoPreviewReadOnly: "passed",
-    fourApprovedThemesSelectable: "passed",
+    fixedThemeAccentPresetsSelectable: "passed",
     mobileViewport: "passed"
   }, null, 2));
 } finally {
