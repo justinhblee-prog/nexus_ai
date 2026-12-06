@@ -1438,3 +1438,13 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Read-only verification against live Supabase project `ai_studio` / `lmdhgqfqvfyymfrovaty` confirmed daily and weekly scans both `success`, each with 94 successful sources and 0 failed sources; each period persisted 500 current signal rows across 46 regions. The scan summary reports 1,036 collected items per period before the 500-row persisted inventory cap. The observation history contains 3,000 rows. Latest signal timestamps were 2026-12-05 00:59:35 UTC (daily) and 01:00:23 UTC (weekly).
 - This supersedes the earlier statement that the first scheduled post-change run had not yet been observed. Scheduled ingestion and persistence are now **VERIFIED for this run**; continued six-hour reliability still requires observing subsequent scheduled runs.
 - The database check was SELECT-only. No migration, manual write, worker activation, credential change, upload, or publication was performed. Human review and provider approval gates remain enforced.
+
+
+## NEXUS-AUTOPILOT-STATUS-HEALTH-20261206 — exact-head verification
+
+- PR [#117](https://github.com/justinhblee-prog/nexus_ai/pull/117), branch `feat/nexus-autopilot-logon-resume-20261206`, process-health implementation head `07cdd78496dc0ae264809688f8e89ffcc299089c`.
+- Exact-head GitHub Actions all **SUCCESS**: NEXUS validation [47614985543](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47614985543), NEXUS UI/runtime [47614985560](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47614985560), and isolated Supabase migration validation [47614985601](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47614985601). Vercel check succeeded.
+- The process-health change reports active/idle/orphaned/unknown state, identifies stranded running task IDs without mutating the queue, and includes durable-state age. Regression coverage verifies orphan detection while preserving read-only status behavior.
+- Documentation now explains these fields and the distinction between status inspection and recovery on the next normal runner invocation.
+- Current PR remains **OPEN / DRAFT / UNMERGED / mergeable**. No scheduled task was installed on the user's PC, no local process was started, and no merge, deployment, live database mutation, approval, or publishing action was performed. The Windows logon-resume installer remains opt-in and must be run by the user on their PC.
+- The documentation-only follow-up commit requires its own exact-head CI before it can be marked verified.
