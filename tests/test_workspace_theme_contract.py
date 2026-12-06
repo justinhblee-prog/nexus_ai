@@ -39,6 +39,25 @@ def test_navigation_layouts_change_dock_without_changing_theme():
     assert ":root[data-layout] .main{max-width:1680px!important" in source
 
 
+def test_workspace_exposes_all_nine_approved_workspaces():
+    source = (ROOT / "workspace.html").read_text(encoding="utf-8")
+    expected = {
+        "dashboard": "글로벌 인텔리전스",
+        "discovery": "트렌드 분석",
+        "planning": "콘텐츠 기획",
+        "studio": "AI 콘텐츠 제작",
+        "review": "검토 및 승인",
+        "publishing": "게시 및 계정 관리",
+        "analytics": "성과 분석",
+        "operations": "운영 및 자동화",
+        "settings": "워크스페이스 설정",
+    }
+    for view, label in expected.items():
+        assert f"['{view}'" in source
+        assert f'id="view-{view}"' in source
+        assert label in source
+
+
 def test_fixed_theme_uses_the_approved_design_tokens():
     source = (ROOT / "workspace.html").read_text(encoding="utf-8")
     for token in ("--bg:#050811", "--panel:#0b101d", "--inset:#060a14", "--line:#202a3d", "--text:#f4f7fb", "--muted:#91a0b8", "--accent:#4d8dff", "--green:#39d6a0", "--amber:#f4c16b", "--rose:#fb8295"):
