@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import os
 import socket
 import tempfile
@@ -40,17 +40,24 @@ def _configured_worker_concurrency(raw_value=None):
 
 
 def _claim_render_batch(pool, admin, worker_id, concurrency):
-    """Run one bounded batch; each slot obtains its own atomic database lease."""
-    futures = [
-        pool.submit(process_one_job, admin, f"{worker_id}-{slot + 1}")
+    """Keep slots busy while work exists, then return when every slot is idle."""
+    active = {
+        pool.submit(process_one_job, admin, f"{worker_id}-{slot + 1}"): slot
         for slot in range(concurrency)
-    ]
+    }
     claimed_count = 0
-    for future in futures:
-        try:
-            claimed_count += bool(future.result())
-        except Exception as exc:
-            logger.warning("Concurrent render slot recovered from %s", type(exc).__name__)
+    while active:
+        completed, _ = wait(active, return_when=FIRST_COMPLETED)
+        for future in completed:
+            slot = active.pop(future)
+            try:
+                claimed = bool(future.result())
+            except Exception as exc:
+                logger.warning("Concurrent render slot recovered from %s", type(exc).__name__)
+                claimed = False
+            if claimed:
+                claimed_count += 1
+                active[pool.submit(process_one_job, admin, f"{worker_id}-{slot + 1}")] = slot
     return claimed_count
 
 
