@@ -207,6 +207,7 @@ class HostedJobEventsApiTests(unittest.TestCase):
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_workspace_render_capacity_events(WORKSPACE_ID, self.request(), limit=2, offset=4)
         self.assertEqual(len(result["items"]), 2)
+        self.assertEqual(result["items"][0]["details"], {"phase": "quality_check", "previous_phase_elapsed_ms": 250})
         self.assertTrue(result["has_more"])
         self.assertEqual(result["next_offset"], 6)
         self.assertEqual(client.select.call_args_list[1].args[1]["limit"], "3")
