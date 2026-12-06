@@ -214,7 +214,7 @@ try {
   await page.locator('.nav [data-view="dashboard"]').click();
 
   // Keep the selected market while switching the workspace language.
-  await radar.locator('.ngi-map-point[data-map-country="KR"] .ngi-map-dot').click();
+  await radar.locator('.ngi-map-point[data-map-country="KR"] .ngi-map-dot').click({ force: true });
   await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="KR"]')?.getAttribute("aria-pressed") === "true");
   await page.waitForSelector(".ngi-region-panel .ngi-region-topic");
   const selectedCountryPanel = await page.locator(".ngi-region-panel").innerText();
