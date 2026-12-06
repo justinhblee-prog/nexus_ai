@@ -104,6 +104,17 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(autopilot.expand_failed_tasks(backlog, state), 1)
         self.assertEqual(len(state["generated_tasks"]), 1)
 
+    def test_windows_logon_resume_installer_is_opt_in_and_user_scoped(self):
+        installer = (Path(__file__).resolve().parents[1] / "scripts" / "install_nexus_autopilot_task.ps1").read_text(encoding="utf-8")
+        self.assertIn("[switch]$Uninstall", installer)
+        self.assertIn("New-ScheduledTaskTrigger -AtLogOn -User $userId", installer)
+        self.assertIn("New-ScheduledTaskPrincipal -UserId $userId -LogonType Interactive -RunLevel Limited", installer)
+        self.assertIn("-ExecutionTimeLimit ([TimeSpan]::Zero)", installer)
+        self.assertIn("-RestartCount 999", installer)
+        self.assertIn("Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false", installer)
+        self.assertNotIn("-RunLevel Highest", installer)
+        self.assertNotIn("Register-ScheduledTask", installer.split("if ($Uninstall)")[0])
+
     def test_watch_mode_reloads_backlog_and_runs_repeated_bounded_cycles(self):
         with tempfile.TemporaryDirectory() as folder:
             state_path = Path(folder) / "state.json"
