@@ -250,7 +250,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
             self.assertNotIn('id="' + control + '"', self.html)
         self.assertIn('class="visual-theme-setting"', self.html)
         self.assertIn('data-visual-theme="spotify_green"', self.html)
-        self.assertIn("themeAccentMap={nexus:'#4d8dff'}", self.html)
+        self.assertIn("const themeAccentMap={spotify_green:'#1ed760',pinterest_red:'#e60023',runway_silver:'#c9ccd1',apple_blue:'#0066cc'}", self.html)
 
     def test_live_workspace_states_and_editor_controls_are_localized_in_english_and_japanese(self):
         for source in (
