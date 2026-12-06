@@ -78,3 +78,14 @@ No paid APIs or infrastructure, model downloads, GPU inference, live Supabase wr
 ## Current acceptance snapshot — 2026-12-04
 
 The six L1 tracks, L2 process integration, L3 activity/task validation, integration regression, and L0 code-acceptance gate all passed on `59e06c6f96e2aed0420502433d0cb2f594fa1c72` in [autopilot run 47335500303](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47335500303). Owner-gated local GPU sampling, live Supabase rollout, and provider E2E tasks remain blocked pending explicit approval. The latest available Preview is READY at [the f91fc snapshot](https://neural-network-aydj2z3it-justinhblee-9540.vercel.app), which contains the same application code but predates later documentation-only commits; the exact later head is rate-limited by Vercel. See `docs/DEVELOPMENT_WORK_LEDGER.md` for the exact track counts and CI evidence.
+
+## Read-only operational status
+
+Inspect the durable queue without starting a worker, taking the queue lock, retrying failures, or changing saved state:
+
+```powershell
+python .\scripts\nexus_autopilot.py --status
+```
+
+The JSON snapshot reports the manifest and generated-task totals, counts by task state, dependency-ready tasks, active/failed/blocked task IDs, the last state update timestamp, and whether the queue lock exists and its owner PID appears active. The command is read-only: it never removes a stale lock or rewrites interrupted task entries. An unreadable state or unverifiable lock is reported rather than repaired automatically.
+
