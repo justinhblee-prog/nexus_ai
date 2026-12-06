@@ -76,7 +76,7 @@ class AutopilotContractTests(unittest.TestCase):
         target = next(task for task in backlog["tasks"] if task["id"] == "automation-check")
         self.assertEqual(target["depends_on"], ["baseline", generated["id"]])
         self.assertEqual(autopilot.expand_failed_tasks(backlog, state), 0)
-        restored = {"tasks": [{"id": "automation-check", "kind": "command", "command": ["python", "-m", "compileall"], "depends_on": ["baseline"], "priority": 20, "max_attempts": 2}, {"id": "baseline", "kind": "command", "command": ["git", "diff", "--check"]}], "generated_tasks": []}
+        restored = {"tasks": [{"id": "automation-check", "kind": "command", "command": ["python", "-m", "compileall"], "depends_on": ["baseline"], "priority": 20, "max_attempts": 2, "auto_repair_write_paths": ["scripts/nexus_autopilot.py", "tests/test_nexus_autopilot.py"]}, {"id": "baseline", "kind": "command", "command": ["git", "diff", "--check"]}], "generated_tasks": []}
         self.assertEqual(autopilot.merge_generated_tasks(restored, state), 1)
         self.assertEqual(autopilot.merge_generated_tasks(restored, state), 0)
         restored_target = next(task for task in restored["tasks"] if task["id"] == "automation-check")
