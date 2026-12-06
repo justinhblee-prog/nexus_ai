@@ -289,5 +289,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn("go('studio')", pending)
 
 
+    def test_country_panel_source_links_use_strict_https_url_validation(self):
+        self.assertIn("const url = safeUrl(item.source_url);", self.js)
+        self.assertNotIn("const url = typeof item.source_url", self.js)
+
+
 if __name__ == "__main__":
     unittest.main()
