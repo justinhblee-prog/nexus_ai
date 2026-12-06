@@ -307,17 +307,19 @@ try {
   failSocialConnections = false;
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
-  // Exactly four approved reference themes are selectable in the workspace header and persist through preferences.
-  const themePicker = page.locator("#header-theme");
-  const themeNames = await themePicker.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
-  if (!(await themePicker.isVisible()) ||
-      JSON.stringify(themeNames) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"])) {
-    throw new Error("Workspace header must expose exactly four approved reference themes");
+  // The approved workspace has one fixed Editorial Dark Intelligence theme.
+  // Accent color is customizable; brand-theme switching is intentionally absent.
+  if (await page.locator("#header-theme").count() ||
+      await page.locator("#accent-preset").count() !== 1 ||
+      await page.locator("#accent-color").count() !== 1) {
+    throw new Error("Workspace must expose one fixed theme and accent-only appearance controls");
   }
-  await themePicker.selectOption("pinterest");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
-  await themePicker.selectOption("spotify");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "nexus");
+  const accentPicker = page.locator("#accent-preset");
+  await accentPicker.selectOption("violet");
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#9b87f5");
+  await accentPicker.selectOption("blue");
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#4d8dff");
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
