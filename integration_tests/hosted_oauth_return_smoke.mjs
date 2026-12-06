@@ -368,8 +368,11 @@ try {
   if (createdJobCalls !== 1) throw new Error("AI Content Studio did not submit a Shorts job request");
   await page.locator('.nav [data-view="planning"]').click();
   await page.locator("#saved-topic").fill("NEXUS saved topic smoke");
+  const topicSaveResponsePromise = page.waitForResponse(response => response.url().endsWith("/topic-queue") && response.request().method() === "POST");
   await page.locator("#topic-form button").click();
-  await page.waitForFunction(() => document.querySelector("#saved-topic")?.value === "");
+  const topicSaveResponse = await topicSaveResponsePromise;
+  if (!topicSaveResponse.ok()) throw new Error("Content Planning topic save returned " + topicSaveResponse.status());
+  await page.waitForFunction(() => document.querySelector("#topic-list")?.textContent.includes("NEXUS saved topic smoke"));
   if (createdTopicCalls !== 1) throw new Error("Content Planning did not save a topic through the workspace API");
 
   // Human review must require the owner/admin confirmation and send approve/reject actions.
