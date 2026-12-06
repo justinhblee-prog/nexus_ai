@@ -118,17 +118,26 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "nexus");
-  if (await page.locator("html").getAttribute("data-theme") !== "nexus") throw new Error("Fixed Editorial Dark Intelligence theme was not restored from workspace preferences");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify_green");
+  if (await page.locator("html").getAttribute("data-theme") !== "spotify_green") throw new Error("Default Spotify Green visual theme was not restored");
   await page.locator('.nav [data-view="settings"]').click();
-  if (await page.locator("#header-theme").count()) throw new Error("Legacy brand theme selector must not be present");
+  if (await page.locator("#header-theme").count() || await page.locator("[data-visual-theme]").count() !== 4) throw new Error("Four visual theme choices are not available");
+  const themeAccents = { spotify_green: "#1ed760", pinterest_red: "#e60023", runway_silver: "#c9ccd1", apple_blue: "#0066cc" };
+  for (const [theme, accent] of Object.entries(themeAccents)) {
+    await page.locator('[data-visual-theme="' + theme + '"]').click();
+    await page.waitForFunction(({ expectedTheme, expectedAccent }) =>
+      document.documentElement.dataset.theme === expectedTheme &&
+      getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === expectedAccent,
+      { expectedTheme: theme, expectedAccent: accent }
+    );
+  }
   await page.locator("#accent-preset").selectOption("violet");
   await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#9b87f5");
   const accentSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#save-settings").click();
   const savedAccentResponse = await accentSaveResponse;
   if (!savedAccentResponse.ok()) throw new Error("Accent preference save returned " + savedAccentResponse.status());
-  if (preferencesSaveBody?.theme !== "navy" || preferencesSaveBody?.accent !== "#9b87f5") throw new Error("Accent preference was not persisted under the fixed theme: " + JSON.stringify(preferencesSaveBody));
+  if (preferencesSaveBody?.theme !== "navy" || preferencesSaveBody?.accent !== "#9b87f5") throw new Error("Selected visual theme and accent were not persisted: " + JSON.stringify(preferencesSaveBody));
   await page.locator('.nav [data-view="dashboard"]').click();
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
   if (await radar.locator(".ngi-map-point").count() !== 46 || await radar.locator(".ngi-country-shape").count() < 170) throw new Error("World map must render country boundaries and all 46 configured markets, including unobserved markets");
