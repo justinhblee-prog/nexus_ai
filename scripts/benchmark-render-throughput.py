@@ -10,6 +10,7 @@ import json
 import shutil
 import statistics
 import subprocess
+import tempfile
 import sys
 import time
 from pathlib import Path
@@ -54,8 +55,11 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", en
     selected = select_video_encoder(encoder, ffmpeg_binary=ffmpeg)
     destination = Path(output_dir).resolve()
     destination.mkdir(parents=True, exist_ok=True)
+    # Each invocation gets an isolated directory. Never overwrite or delete
+    # media/reports from an earlier benchmark run.
+    run_destination = Path(tempfile.mkdtemp(prefix="run-", dir=destination))
     def render_one(index):
-        output = destination / f"synthetic_{index + 1:03d}.mp4"
+        output = run_destination / f"synthetic_{index + 1:03d}.mp4"
         if output.exists():
             output.unlink()
         command = [
@@ -120,7 +124,7 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", en
         "records": records,
         "note": "Synthetic render benchmark only; excludes Ollama, TTS, asset generation, platform adaptation, and upload.",
     }
-    report_path = destination / "benchmark-report.json"
+    report_path = run_destination / "benchmark-report.json"
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     report["report_path"] = str(report_path)
     return report
