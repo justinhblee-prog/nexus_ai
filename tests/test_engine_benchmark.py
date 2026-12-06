@@ -5,7 +5,6 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "benchmark-render-throughput.py"
 SPEC = importlib.util.spec_from_file_location("nexus_benchmark", SCRIPT)
@@ -34,7 +33,7 @@ class EngineBenchmarkTests(unittest.TestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 benchmark.run_benchmark(**kwargs)
 
-    
+
     def test_execute_uses_bounded_parallel_workers_and_reports_all_outputs(self):
         barrier = threading.Barrier(2)
         lock = threading.Lock()
