@@ -75,3 +75,19 @@ class HostedWorkspaceMetricsContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HostedRenderCapacityEventExportContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+        cls.analyzer = (ROOT / "scripts" / "analyze-render-capacity.py").read_text(encoding="utf-8")
+
+    def test_capacity_export_exposes_persisted_event_id_for_safe_deduplication(self):
+        start = self.api.index('def hosted_workspace_render_capacity_events(')
+        end = self.api.index('@app.get("/api/hosted/workspaces/{workspace_id}/topic-queue")', start)
+        route = self.api[start:end]
+        self.assertIn('"select": "job_id,event_id,event_type,details,created_at"', route)
+        self.assertIn('"event_id": row.get("event_id")', route)
+        self.assertIn('event_id = event.get("event_id")', self.analyzer)
+        self.assertIn('if event_id in seen_event_ids:', self.analyzer)
