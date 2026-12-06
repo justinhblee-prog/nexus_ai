@@ -301,8 +301,10 @@ class HostedWorkerTests(unittest.TestCase):
         finally:
             if os.path.exists(path):
                 os.remove(path)
-        self.assertEqual([call.args[2] for call in admin.create_job_event.call_args_list], ["render.started", "render.phase", "render.phase", "render.qa_failed"])
-        self.assertEqual(admin.create_job_event.call_args_list[-1].args[3], {"qa_status": "failed", "qa_passed_count": 0, "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_stream_missing"]})
+        self.assertEqual([call.args[2] for call in admin.create_job_event.call_args_list], ["render.started", "render.phase", "render.phase", "render.qa_failed", "render.failed"])
+        self.assertEqual(admin.create_job_event.call_args_list[3].args[3], {"qa_status": "failed", "qa_passed_count": 0, "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_stream_missing"]})
+        self.assertEqual(admin.create_job_event.call_args_list[4].args[3]["failure_code"], "h264_video,audio_stream_missing")
+        self.assertGreaterEqual(admin.create_job_event.call_args_list[4].args[3]["total_elapsed_ms"], 0)
         admin.upload_storage_object.assert_not_called()
 
     def test_qa_event_persistence_failure_does_not_fail_a_valid_render(self):
