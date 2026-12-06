@@ -22,5 +22,5 @@ def test_analytics_geography_availability_copy_is_localized():
     i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
     assert '"시청자 지역 분석":"Audience geography"' in i18n
     assert '"시청자 지역 분석":"視聴者の地域分析"' in i18n
-    assert "Country-level audience data is not available" in i18n
-    assert "接続中のプラットフォームAnalytics APIでは国別視聴者データを取得できません。" in i18n
+    assert "Country-level audience data is not yet integrated" in i18n
+    assert "NEXUS Analyticsには国別視聴者データがまだ統合されていません。" in i18n
