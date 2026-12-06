@@ -739,6 +739,29 @@
 @keyframes ngi-loading-sweep{to{left:100%}}
 @media(prefers-reduced-motion:reduce){.ngi-loading__spinner,.ngi-loading__progress i{animation:none}.ngi-loading__spinner{border-top-color:var(--accent,#1ed760);border-right-color:var(--accent,#1ed760)}}
 
+.ngi-source-breakdown{margin-top:14px;padding:16px;border:1px solid var(--line,#263c5d);border-radius:13px;background:var(--panel,#0b101d)}
+.ngi-source-breakdown h4{margin:0 0 6px;font-size:13px}
+.ngi-source-breakdown>p{margin:0 0 10px;color:var(--muted,#91a0b8);font-size:11px;line-height:1.55}
+.ngi-source-breakdown ul{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.ngi-source-breakdown li{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 10px;border:1px solid var(--line,#263c5d);border-radius:9px;background:var(--inset,#060a14);font-size:11px}
+.ngi-source-breakdown li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ngi-source-breakdown li b{color:var(--green,#39d6a0);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ngi-source-breakdown li small{color:var(--rose,#fb8295);white-space:nowrap}
+.ngi-topic-detail{display:grid;gap:12px;width:100%}
+.ngi-topic-back,.ngi-topic-create{width:100%;padding:9px 11px;border:1px solid var(--line,#263c5d);border-radius:9px;background:var(--inset,#060a14);color:var(--text,#f4f7fb);font:inherit;font-size:11px;text-align:left;cursor:pointer}
+.ngi-topic-back{color:var(--accent,#5b91ff)}
+.ngi-topic-kicker{font-size:10px;color:var(--muted,#91a0b8);overflow-wrap:anywhere}
+.ngi-topic-detail h4{margin:0;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.ngi-topic-detail>p{margin:0;color:var(--muted,#91a0b8);font-size:10px;line-height:1.5}
+.ngi-topic-detail dl{display:grid;gap:7px;margin:0}
+.ngi-topic-detail dl>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line,#263c5d);font-size:10px}
+.ngi-topic-detail dt{color:var(--muted,#91a0b8)}
+.ngi-topic-detail dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ngi-topic-source{display:inline-flex;justify-content:center;padding:9px 11px;border:1px solid var(--line,#263c5d);border-radius:9px;color:var(--accent,#5b91ff);font-size:11px;text-decoration:none}
+.ngi-topic-source.is-unavailable{color:var(--muted,#91a0b8)}
+.ngi-topic-create{background:var(--accent,#1ed760);border-color:transparent;color:#07101d;font-weight:800;text-align:center}
+.ngi-topic-detail button:focus-visible,.ngi-topic-source:focus-visible{outline:2px solid var(--accent,#5b91ff);outline-offset:3px}
+
 /* Five analytical areas are the dashboard's information architecture. */
 #global-intelligence-root .ngi-five-area{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;}
 #global-intelligence-root .ngi-five-area .ngi-header{padding:clamp(20px,2.6vw,32px);}

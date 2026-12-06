@@ -68,6 +68,32 @@
     const selected = String(selectedRegion || "").toUpperCase();
     const selectedMarket = coverage.find((item) => String(item.region || "").toUpperCase() === selected);
     const selectedTrends = selected ? trends.filter((item) => String(item.country_code || "").toUpperCase() === selected) : [];
+    const showRegionTrendDetails = (item) => {
+      const panel = root.querySelector("[data-map-detail]");
+      if (!panel || !item) return;
+      const sourceUrl = safeUrl(item.source_url);
+      const historyCount = Array.isArray(item.history) ? item.history.length : 0;
+      const sourceRank = item.source_rank != null ? item.source_rank : item.rank_no;
+      const observedAt = item.observed_at || item.created_at;
+      const parsedDate = observedAt ? new Date(observedAt) : null;
+      const observedLabel = parsedDate && Number.isFinite(parsedDate.getTime())
+        ? parsedDate.toLocaleString(currentLocale() === "ja" ? "ja-JP" : currentLocale() === "en" ? "en-US" : "ko-KR")
+        : localized("관측 시각 없음", "Observation time unavailable", "観測時刻なし");
+      const statusLabel = item.stale || item.source_status === "failed"
+        ? localized("수집 상태 확인 필요", "Collection status needs review", "収集状態の確認が必要")
+        : item.source_status === "success"
+          ? localized("최근 수집 성공", "Recently collected", "最近の収集に成功")
+          : localized("수집 상태 미확인", "Collection status unknown", "収集状態不明");
+      const scoreValue = item.source_score == null
+        ? localized("출처 값 미제공", "Source value unavailable", "ソース値なし")
+        : `${number(item.source_score)} · ${esc(sourceMetricLabel(item.source_score_label))}`;
+      const growthValue = item.velocity_pct == null
+        ? localized("비교 가능한 이력 없음", "Comparable history unavailable", "比較可能な履歴なし")
+        : `${pct(item.velocity_pct)} · ${esc(sourceMetricLabel(item.source_score_label))}`;
+      panel.innerHTML = `<div class="ngi-topic-detail"><button class="ngi-topic-back" type="button" data-region-back>← ${localized("국가 트렌드 목록", "Market topics", "市場のトピック一覧")}</button><span class="ngi-topic-kicker">${esc(countryName(item.country_code, item.country_code || selected))} · ${esc(item.source || localized("출처 미상", "Unknown source", "ソース不明"))}</span><h4>${esc(item.topic)}</h4><p>${localized("원문 제목은 출처에 기록된 그대로 표시합니다.", "The original title is kept as recorded by its source.", "原文タイトルはソースに記録されたまま表示します。")}</p><dl><div><dt>${localized("출처별 값", "Source metric", "ソース指標")}</dt><dd>${scoreValue}</dd></div><div><dt>${localized("출처 순위", "Source rank", "ソース順位")}</dt><dd>${sourceRank == null ? "—" : number(sourceRank)}</dd></div><div><dt>${localized("성장 비교", "Growth comparison", "成長比較")}</dt><dd>${growthValue}</dd></div><div><dt>${localized("저장된 관측 이력", "Stored observations", "保存済み観測")}</dt><dd>${number(historyCount)}</dd></div><div><dt>${localized("마지막 관측", "Last observed", "最終観測")}</dt><dd>${esc(observedLabel)}</dd></div><div><dt>${localized("수집 상태", "Collection status", "収集状態")}</dt><dd>${statusLabel}</dd></div></dl>${sourceUrl ? `<a class="ngi-topic-source" href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">${localized("원문 출처 열기", "Open source", "元ソースを開く")} ↗</a>` : `<span class="ngi-topic-source is-unavailable">${localized("원문 링크 없음", "Source link unavailable", "ソースリンクなし")}</span>`}<button class="ngi-topic-create" type="button" data-region-create>${localized("이 주제로 제작 검토 요청", "Request content review for this topic", "このトピックで制作レビューを申請")}</button></div>`;
+      panel.querySelector("[data-region-back]")?.addEventListener("click", () => onRegionSelect?.(selected));
+      panel.querySelector("[data-region-create]")?.addEventListener("click", () => onSelect?.(item));
+    };
     const measured = trends.filter((item) => Number.isFinite(Number(item.velocity_pct)) && item.velocity_pct !== null && item.source_status !== "failed" && !item.stale)
       .sort((a, b) => Number(b.velocity_pct) - Number(a.velocity_pct));
     const rising = cross.slice().sort((a, b) => Number(b.market_count || 0) - Number(a.market_count || 0) || Number(b.source_count || 0) - Number(a.source_count || 0));
@@ -135,6 +161,28 @@
       <section class="ngi-analysis-section"><div class="ngi-area-heading"><span>04</span><div><small>${localized("콘텐츠 기회 분석", "CONTENT OPPORTUNITY ANALYSIS", "コンテンツ機会分析")}</small><h3>${localized("관측 근거가 있는 주제를 제작 후보로 연결합니다", "Turn observed topics into evidence-backed candidates", "観測根拠のあるトピックを制作候補につなげます")}</h3></div><b>${localized("기회 점수 미산출", "No opportunity score", "機会スコア未算出")}</b></div><p class="ngi-global-footnote">${localized("후보는 관측 시장 수와 출처 수로 정렬합니다. 경쟁 포화도와 플랫폼 적합도 데이터가 없어 임의 점수는 표시하지 않습니다.", "Candidates are ordered by observed markets and sources. Competition and platform-fit data are unavailable, so no synthetic score is shown.", "候補は観測市場数とソース数で並べています。競合飽和度・プラットフォーム適合度がないため、推定スコアは表示しません。")}</p><div class="ngi-opportunity-list">${trendList(rising.map((item) => trends.find((trend) => trend.topic === item.topic)).filter(Boolean), localized("다중 시장에서 확인된 제작 후보가 없습니다.", "No multi-market content candidates have been confirmed.", "複数市場で確認された制作候補はありません。"))}</div><div class="ngi-production-status"><span>${localized("제작 파이프라인 실제 상태", "Production pipeline status", "制作パイプラインの実際の状態")}</span><b>${number(pendingApprovals)} ${localized("승인 대기", "awaiting approval", "承認待ち")}</b><b>${number(production)} ${localized("제작 진행", "in production", "制作中")}</b><b>${number(pendingReview)} ${localized("최종 검수 대기", "awaiting review", "最終確認待ち")}</b><button type="button" class="ngi-approval-link" data-open-operations>${localized("검토 및 승인 열기", "Open review and approvals", "レビューと承認を開く")} →</button></div></section>
       <section class="ngi-analysis-section ngi-quality-section"><div class="ngi-area-heading"><span>05</span><div><small>${localized("분석 신뢰도 및 데이터 품질", "ANALYSIS CONFIDENCE & DATA QUALITY", "分析の信頼性とデータ品質")}</small><h3>${localized("이 분석을 얼마나 신뢰할 수 있나요?", "How reliable is this analysis?", "この分析はどの程度信頼できますか？")}</h3></div><b>${esc(({success:localized("정상", "Healthy", "正常"),partial:localized("일부 실패", "Partial failure", "一部失敗"),failed:localized("실패", "Failed", "失敗"),not_scanned:localized("수집 이력 없음", "No scan history", "収集履歴なし")})[scan.status] || localized("수집 상태 미확인", "Collection status unknown", "収集状態不明"))}</b></div><div class="ngi-quality-grid"><article><small>${localized("원본 유효 신호", "Valid raw signals", "有効な元シグナル")}</small><strong>${qualityComparable ? number(rawCount) : "—"}</strong></article><article><small>${localized("중복 제거 후 신호", "Signals after deduplication", "重複除去後のシグナル")}</small><strong>${qualityComparable ? number(uniqueCount) : "—"}</strong></article><article><small>${localized("제거된 중복", "Duplicates removed", "除去した重複")}</small><strong>${qualityComparable ? number(duplicateCount) : "—"}</strong></article><article><small>${localized("중복 제거율", "Deduplication rate", "重複除去率")}</small><strong>${qualityComparable ? dedupeRate : "—"}</strong></article><article><small>${localized("소스 수집 성공률", "Source collection success", "ソース収集成功率")}</small><strong>${sourceTotal ? successRate : "—"}</strong></article><article><small>${localized("관측 이력 저장소", "Observation history", "観測履歴")}</small><strong>${data.observation_store_available === true ? localized("사용 가능", "Available", "利用可能") : data.observation_store_available === false ? localized("사용 불가", "Unavailable", "利用不可") : localized("상태 미제공", "Status unavailable", "状態未提供")}</strong></article></div><p class="ngi-global-footnote">${localized("중복 기준: 동일 국가 + 동일 출처 + 정규화된 동일 주제. 서로 다른 출처의 같은 주제를 하나로 합친 수치가 아닙니다.", "Deduplication key: same market + source + normalized topic. Identical topics from different sources remain separate.", "重複判定基準：同一市場・同一ソース・正規化後の同一トピック。異なるソースの同一トピックは別件として扱います。")}</p>${failureCopy ? `<ul class="ngi-health-failures">${failureCopy}</ul>` : ""}${data.inventory_truncated || quality.inventory_truncated ? `<p class="ngi-quality-warning">${localized("조회 가능한 신호 상한에 도달했습니다. 현재 수치는 전체 저장량보다 적을 수 있습니다.", "The inventory limit was reached; counts may be below the complete stored total.", "取得上限に達しました。件数は保存総数より少ない可能性があります。")}</p>` : ""}<div class="ngi-quality-foot">${esc(global.coverage_note || localized("국가 커버리지는 현재 수집 대상 및 저장 데이터 기준으로만 표시됩니다.", "Country coverage reflects configured markets and stored data only.", "国別カバレッジは収集対象と保存データのみを反映します。"))}</div></section>
       <footer class="ngi-foot">${localized("각 수치는 실제 저장 기록과 명시된 정의에 연결됩니다. 데이터가 없는 지표는 산출 불가로 표시합니다.", "Each metric is tied to stored records and a stated definition. Missing evidence is labeled unavailable.", "各指標は保存記録と定義に基づきます。データがない指標は算出不可と表示します。")}</footer></div>`;
+    const sourceKinds = new Map();
+    for (const [sourceName, sourceInfo] of sourceRows) {
+      const kind = /^Google News(?:\s|$)/.test(sourceName) ? "Google News RSS"
+        : /^Google Trends(?:\s|$)/.test(sourceName) ? "Google Trends RSS"
+          : sourceName === "BBC News" ? "BBC News RSS"
+            : sourceName === "Hacker News" ? "Hacker News API" : sourceName;
+      const group = sourceKinds.get(kind) || { total: 0, successful: 0, failed: 0 };
+      group.total += 1;
+      if (sourceInfo.status === "success") group.successful += 1;
+      if (sourceInfo.status === "failed") group.failed += 1;
+      sourceKinds.set(kind, group);
+    }
+    const sourceKindLabel = (kind) => ({
+      "Google News RSS": localized("Google News · 뉴스 피드", "Google News · news feed", "Google News・ニュースフィード"),
+      "Google Trends RSS": localized("Google Trends · 검색 관심 피드", "Google Trends · search-interest feed", "Google Trends・検索関心フィード"),
+      "BBC News RSS": localized("BBC News · 뉴스 피드", "BBC News · news feed", "BBC News・ニュースフィード"),
+      "Hacker News API": localized("Hacker News · 공개 API", "Hacker News · public API", "Hacker News・公開API")
+    })[kind] || kind;
+    const sourceMix = document.createElement("div");
+    sourceMix.className = "ngi-source-breakdown";
+    sourceMix.innerHTML = `<h4>${localized("실제 트렌드 출처", "Actual trend sources", "実際のトレンドソース")}</h4><p>${localized("시장별 수집 연결을 출처 유형별로 묶었습니다. 숫자는 성공·실패 수집 연결 수입니다.", "Configured collection feeds grouped by provider. Counts show successful and failed feeds.", "設定済みの収集フィードを提供元別に集計しています。件数は成功・失敗したフィード数です。")}</p>${sourceKinds.size ? `<ul>${[...sourceKinds.entries()].sort((a,b)=>b[1].total-a[1].total||a[0].localeCompare(b[0])).map(([kind,group])=>`<li><span>${esc(sourceKindLabel(kind))}</span><b>${number(group.successful)} / ${number(group.total)} ${localized("성공", "successful", "成功")}</b>${group.failed ? `<small>${number(group.failed)} ${localized("실패", "failed", "失敗")}</small>` : ""}</li>`).join("")}</ul>` : `<div class="ngi-empty">${localized("출처별 수집 이력이 제공되지 않았습니다.", "Source-level collection history was not provided.", "ソース別の収集履歴はありません。")}</div>`}`;
+    root.querySelector(".ngi-quality-grid")?.insertAdjacentElement("afterend", sourceMix);
     root.querySelectorAll("[data-map-country]").forEach((element) => {
       const select = () => onRegionSelect?.(String(element.dataset.mapCountry || "").toUpperCase());
       element.addEventListener("click", select);
@@ -146,7 +194,7 @@
       button.disabled = !item;
       if (item) button.addEventListener("click", () => onSelect?.(item));
     });
-    root.querySelectorAll("[data-region-trend]").forEach((button) => button.addEventListener("click", () => onSelect?.(selectedTrends[Number(button.dataset.regionTrend)])));
+    root.querySelectorAll("[data-region-trend]").forEach((button) => button.addEventListener("click", () => showRegionTrendDetails(selectedTrends[Number(button.dataset.regionTrend)])));
   }
 
   function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect) {

@@ -30,6 +30,11 @@
  const reverseJapanese=Object.fromEntries(Object.entries(dictionaries.en).filter(([source,target])=>source!==target&&dictionaries.ja[source]).map(([source,target])=>[target,dictionaries.ja[source]]));
  Object.assign(reverseJapanese,dictionaries.ja);
  Object.assign(dictionaries.ja,reverseJapanese);
+ Object.assign(dictionaries.ko,{"공개 트렌드 레이더":"공개 트렌드 레이더","Trend Radar · 공개 트렌드":"공개 트렌드 레이더"});
+ Object.assign(dictionaries.en,{"공개 트렌드 레이더":"Trend Radar · Public Trends"});
+ Object.assign(dictionaries.en,{"글로벌 인텔리전스":"Global Intelligence","트렌드 분석":"Trend Analysis","콘텐츠 기획":"Content Planning","AI 콘텐츠 제작":"AI Content Production","검토 및 승인":"Review & Approval","게시 및 계정 관리":"Publishing & Account Management","성과 분석":"Performance Analytics","운영 및 자동화":"Operations & Automation","워크스페이스 설정":"Workspace Settings"});
+ Object.assign(dictionaries.ja,{"공개 트렌드 레이더":"公開トレンドレーダー"});
+ Object.assign(dictionaries.ja,{"글로벌 인텔리전스":"グローバルインテリジェンス","트렌드 분석":"トレンド分析","콘텐츠 기획":"コンテンツ企画","AI 콘텐츠 제작":"AIコンテンツ制作","검토 및 승인":"確認と承認","게시 및 계정 관리":"公開とアカウント管理","성과 분석":"パフォーマンス分析","운영 및 자동화":"運用と自動化","워크스페이스 설정":"ワークスペース設定"});
  const localeNames={ko:'한국어',en:'English',ja:'日本語'};
  const translatedNodes=new WeakMap();
  const translatedAttributes=new WeakMap();

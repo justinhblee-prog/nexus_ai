@@ -35,6 +35,28 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("const interactive = Boolean(NEXUS_MARKET_COORDINATES[country.code])", self.js)
         self.assertIn("latestData = data", self.js)
 
+    def test_market_topic_click_opens_detail_before_separate_creation_action(self):
+        self.assertIn("showRegionTrendDetails(selectedTrends[Number(button.dataset.regionTrend)])", self.js)
+        self.assertIn("data-region-back", self.js)
+        self.assertIn("data-region-create", self.js)
+        self.assertIn("panel.querySelector(\"[data-region-create]\")?.addEventListener(\"click\", () => onSelect?.(item))", self.js)
+        self.assertIn("safeUrl(item.source_url)", self.js)
+        self.assertIn("item.source_rank != null ? item.source_rank : item.rank_no", self.js)
+        self.assertIn("원문 제목은 출처에 기록된 그대로 표시합니다.", self.js)
+
+    def test_quality_area_shows_source_mix_from_real_scan_summary(self):
+        self.assertIn('"Google News RSS"', self.js)
+        self.assertIn('"Google Trends RSS"', self.js)
+        self.assertIn('"BBC News RSS"', self.js)
+        self.assertIn('"Hacker News API"', self.js)
+        self.assertIn("for (const [sourceName, sourceInfo] of sourceRows)", self.js)
+        self.assertIn("sourceInfo.status === \"failed\"", self.js)
+
+    def test_discovery_radar_heading_has_localized_name(self):
+        self.assertIn("<h3>공개 트렌드 레이더</h3>", self.workspace)
+        self.assertIn('"공개 트렌드 레이더":"Trend Radar · Public Trends"', self.i18n)
+        self.assertIn('"공개 트렌드 레이더":"公開トレンドレーダー"', self.i18n)
+
     def test_growth_values_require_same_source_history_and_missing_data_is_explicit(self):
         self.assertIn('filter((item) => Number.isFinite(Number(item.velocity_pct))', self.js)
         self.assertIn("item.history", self.js)
@@ -87,11 +109,17 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('const translated=dictionaries[activeLocale]?.[core]||core', self.i18n)
         self.assertIn("글로벌 트렌드 분석", self.workspace)
 
-    def test_navigation_follows_discovery_production_review_publishing_workflow(self):
+    def test_primary_navigation_matches_the_nine_step_workflow_in_order(self):
         menus = self.workspace[self.workspace.index("const menus="):self.workspace.index(";", self.workspace.index("const menus="))]
-        ordered = ["dashboard", "discovery", "studio", "review", "publishing", "analytics", "operations"]
+        ordered = ["dashboard", "discovery", "planning", "studio", "review", "publishing", "analytics", "operations", "settings"]
         positions = [menus.index("['" + name + "'") for name in ordered]
         self.assertEqual(positions, sorted(positions))
+        self.assertEqual(menus.count("['"), 9)
+        for label in ("글로벌 인텔리전스", "트렌드 분석", "콘텐츠 기획", "AI 콘텐츠 제작", "검토 및 승인", "게시 및 계정 관리", "성과 분석", "운영 및 자동화", "워크스페이스 설정"):
+            self.assertIn(label, menus)
+        self.assertIn('id="view-planning"', self.workspace)
+        self.assertIn('id="topic-form"', self.workspace)
+        self.assertIn('data-view="guide"', self.workspace)
 
     def test_responsive_layout_preserves_map_side_panel_and_compact_analysis_rows(self):
         for selector in (".ngi-global-layout", ".ngi-growth-layout", ".ngi-platform-grid", ".ngi-quality-grid"):
