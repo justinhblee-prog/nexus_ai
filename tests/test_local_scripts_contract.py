@@ -28,7 +28,9 @@ class LocalOperationsScriptContractTests(unittest.TestCase):
         script = (ROOT / "scripts" / "nexus_autopilot.ps1").read_text(encoding="utf-8")
         self.assertIn("[switch]$Status", script)
         self.assertIn('if ($Status) { $argsList += "--status" }', script)
-        self.assertIn('$Status -and ($Plan -or $Watch)', script)
+        self.assertIn('$Status -and ($Plan -or $Watch -or $EnableAgent -or $RetryFailed -or $ApproveTask.Count -gt 0)', script)
+        self.assertIn('$argsList = @((Join-Path $PSScriptRoot "nexus_autopilot.py"), "--status")', script)
+        self.assertIn('if ($Status) {\n    $argsList', script)
 
     def test_local_scripts_do_not_remove_data_or_rewrite_git_history(self):
         for name in ("setup-local-nexus.ps1", "verify-local-nexus.ps1"):
