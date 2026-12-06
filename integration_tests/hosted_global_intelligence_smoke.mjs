@@ -88,7 +88,7 @@ try {
       return json({ saved: true, settings: payload, storage: "server" });
     }
     if (path.endsWith("/preferences")) return json({ configured: true, settings: {
-      locale: savedLocale, layout: "intelligence", theme: "navy", accent: "#4d8dff",
+      locale: savedLocale, layout: "intelligence", theme: "navy", accent: "#0066cc",
       card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded"
     }, storage: "server" });
     if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
@@ -190,7 +190,7 @@ try {
       await page.locator("#accent-color").count() !== 1) {
     throw new Error("The workspace must expose four visual themes and customizable accent controls");
   }
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify_green");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple_blue");
   const themeAccents = { spotify_green: "#1ed760", pinterest_red: "#e60023", runway_silver: "#c9ccd1", apple_blue: "#0066cc" };
   for (const [theme, accent] of Object.entries(themeAccents)) {
     await page.locator('[data-visual-theme="' + theme + '"]').click();
