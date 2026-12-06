@@ -61,6 +61,7 @@ TRACK_TEST_PATTERNS = {
         "test_*adaptation*.py",
         "test_*queue*.py",
         "test_tiktok_inbox_delivery.py",
+        "test_engine_benchmark.py",
     ),
     "quality-preflight": (
         "test_*security*.py",
