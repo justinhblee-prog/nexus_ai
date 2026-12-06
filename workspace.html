@@ -714,7 +714,7 @@ try{
  const tiktokReturn=returnParams.get('tiktok');
  if(['connected','denied','reauth_required','error'].includes(youtubeReturn))redirectParams.set('youtube',youtubeReturn);
  if(['connected','denied','error'].includes(tiktokReturn))redirectParams.set('tiktok',tiktokReturn);
- const allowedViews=new Set(['dashboard','discovery','studio','review','publishing','analytics','operations','settings']);
+ const allowedViews=new Set(['dashboard','discovery','planning','studio','review','publishing','analytics','operations','settings']);
  const requestedView=returnParams.get('view');
  if(allowedViews.has(requestedView))redirectParams.set('view',requestedView);
  else if(youtubeReturn==='connected')redirectParams.set('view','studio');
