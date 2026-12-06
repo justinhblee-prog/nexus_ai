@@ -39,6 +39,21 @@ def _configured_worker_concurrency(raw_value=None):
         return 1
 
 
+def _claim_render_batch(pool, admin, worker_id, concurrency):
+    """Run one bounded batch; each slot obtains its own atomic database lease."""
+    futures = [
+        pool.submit(process_one_job, admin, f"{worker_id}-{slot + 1}")
+        for slot in range(concurrency)
+    ]
+    claimed_count = 0
+    for future in futures:
+        try:
+            claimed_count += bool(future.result())
+        except Exception as exc:
+            logger.warning("Concurrent render slot recovered from %s", type(exc).__name__)
+    return claimed_count
+
+
 class RenderQualityError(RuntimeError):
     pass
 
@@ -429,16 +444,7 @@ def run_worker():
     with ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="nexus-render") as pool:
         while True:
             try:
-                futures = [
-                    pool.submit(process_one_job, admin, f"{worker_id}-{slot + 1}")
-                    for slot in range(concurrency)
-                ]
-                claimed_count = 0
-                for future in futures:
-                    try:
-                        claimed_count += bool(future.result())
-                    except Exception as exc:
-                        logger.warning("Concurrent render slot recovered from %s", type(exc).__name__)
+                claimed_count = _claim_render_batch(pool, admin, worker_id, concurrency)
                 if claimed_count == 0:
                     time.sleep(poll_seconds)
             except KeyboardInterrupt:
