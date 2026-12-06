@@ -628,12 +628,12 @@ try {
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "nexus" || mobileFixedTheme.visualThemeCount !== 0 ||
-      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 0 ||
+  if (mobileFixedTheme.theme !== "apple_blue" || mobileFixedTheme.visualThemeCount !== 1 ||
+      mobileFixedTheme.themeCount !== 4 || mobileFixedTheme.headerThemeCount !== 0 ||
       mobileFixedTheme.headerThemeOptions.length !== 0 ||
       !mobileFixedTheme.accentControlsVisible || !mobileFixedTheme.legacyAppearanceControlsAbsent ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS mobile release must preserve the fixed theme and accent-only controls without overflow: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must preserve four visual themes and accent controls without overflow: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('.nav [data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
