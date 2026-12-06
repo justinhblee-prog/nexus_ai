@@ -899,7 +899,8 @@ def hosted_workspace_job_events(workspace_id: str, job_id: UUID, request: Reques
         rows = client.select("shorts_job_events", {"select": "event_id,event_type,details,created_at", "workspace_id": f"eq.{workspace_id}", "job_id": f"eq.{job_id}", "order": "created_at.desc,event_id.desc", "limit": str(limit + 1), "offset": str(offset)}) or []
         has_more = len(rows) > limit
         items = []
-        safe_detail_keys = {"stage", "attempt", "error_type", "progress", "percent", "phase", "retry_after_seconds", "qa_status", "qa_passed_count", "qa_failed_count", "qa_error_codes"}
+        safe_detail_keys = {"stage", "attempt", "error_type", "failure_code", "progress", "percent", "phase", "retry_after_seconds", "qa_status", "qa_passed_count", "qa_failed_count", "qa_error_codes", "previous_phase_elapsed_ms", "persisting_media_elapsed_ms", "total_elapsed_ms"}
+        duration_detail_keys = {"previous_phase_elapsed_ms", "persisting_media_elapsed_ms", "total_elapsed_ms"}
         for row in rows[:limit]:
             raw_details = row.get("details")
             details = {}
@@ -912,6 +913,14 @@ def hosted_workspace_job_events(workspace_id: str, job_id: UUID, request: Reques
                         if isinstance(value, list):
                             codes = [item[:40] for item in value[:20] if isinstance(item, str) and item and len(item) <= 40 and all(char.isascii() and (char.isalnum() or char in "._-") for char in item)]
                             details[key] = codes
+                        continue
+                    if key == "failure_code":
+                        if isinstance(value, str) and value and len(value) <= 80 and all(char.isascii() and (char.isalnum() or char in "._- ,") for char in value):
+                            details[key] = value
+                        continue
+                    if key in duration_detail_keys:
+                        if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 2592000000:
+                            details[key] = value
                         continue
                     if isinstance(value, (str, int, float, bool)) or value is None:
                         if isinstance(value, str):
