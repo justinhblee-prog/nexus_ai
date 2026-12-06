@@ -300,6 +300,10 @@
       ],
       "acceptance": [
         "Acceptance suite passes for automation-runner-completion"
+      ],
+      "auto_repair_write_paths": [
+        "scripts/nexus_autopilot.py",
+        "tests/test_nexus_autopilot.py"
       ]
     },
     {
