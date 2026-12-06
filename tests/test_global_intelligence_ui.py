@@ -293,6 +293,17 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("const url = safeUrl(item.source_url);", self.js)
         self.assertNotIn("const url = typeof item.source_url", self.js)
 
+    
+    def test_editing_studio_topic_detaches_stale_approved_trend_context(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn("selectedTrendTopic=''", workspace)
+        self.assertIn("$('topic').addEventListener('input'", workspace)
+        self.assertIn("$('topic').value.trim()!==selectedTrendTopic", workspace)
+        self.assertIn("selectedTrendContext=null;selectedTrendTopic='';renderStudioTrendContext()", workspace)
+        self.assertIn("새 트렌드는 Discovery에서 다시 승인받아야 합니다.", workspace)
+        self.assertIn("selectedTrendTopic=trend.topic", workspace)
+        self.assertIn("selectedTrendTopic=b.dataset.startTrend", workspace)
+
 
 if __name__ == "__main__":
     unittest.main()
