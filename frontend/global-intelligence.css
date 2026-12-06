@@ -730,6 +730,15 @@
 :root[data-presentation] #global-intelligence-root .ngi-five-area{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row;gap:16px}
 :root[data-presentation] #global-intelligence-root .ngi-five-area>*{grid-column:1/-1!important;grid-row:auto!important;order:initial!important}
 
+.ngi-loading--dashboard{min-height:210px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:28px;border:1px solid var(--line,#263c5d);border-radius:18px;background:radial-gradient(ellipse at 50% 0%,rgba(30,215,96,.09),transparent 62%),var(--panel,#0b101d);text-align:center}
+.ngi-loading--dashboard strong{font-size:14px;color:var(--text,#f4f7fb)}
+.ngi-loading__spinner{width:34px;height:34px;border:3px solid rgba(145,160,184,.22);border-top-color:var(--accent,#1ed760);border-radius:50%;animation:ngi-loading-spin .85s linear infinite}
+.ngi-loading__progress{position:relative;width:min(240px,72%);height:4px;overflow:hidden;border-radius:99px;background:rgba(145,160,184,.16)}
+.ngi-loading__progress i{position:absolute;inset:0 auto 0 -42%;width:42%;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--accent,#1ed760),transparent);animation:ngi-loading-sweep 1.5s ease-in-out infinite}
+@keyframes ngi-loading-spin{to{transform:rotate(360deg)}}
+@keyframes ngi-loading-sweep{to{left:100%}}
+@media(prefers-reduced-motion:reduce){.ngi-loading__spinner,.ngi-loading__progress i{animation:none}.ngi-loading__spinner{border-top-color:var(--accent,#1ed760);border-right-color:var(--accent,#1ed760)}}
+
 /* Five analytical areas are the dashboard's information architecture. */
 #global-intelligence-root .ngi-five-area{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;}
 #global-intelligence-root .ngi-five-area .ngi-header{padding:clamp(20px,2.6vw,32px);}

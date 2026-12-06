@@ -21,6 +21,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         for number in (">01<", ">02<", ">03<", ">04<", ">05<"):
             self.assertIn(number, self.js)
 
+    def test_dashboard_loading_state_has_accessible_indeterminate_animation(self):
+        self.assertIn('class="ngi-loading ngi-loading--dashboard" role="status" aria-live="polite"', self.workspace)
+        self.assertIn('class="ngi-loading__spinner" aria-hidden="true"', self.workspace)
+        self.assertIn("@keyframes ngi-loading-spin", self.css)
+        self.assertIn("@keyframes ngi-loading-sweep", self.css)
+        self.assertIn("@media(prefers-reduced-motion:reduce){.ngi-loading__spinner", self.css)
+
     def test_global_map_updates_same_page_market_detail_and_only_queries_configured_markets(self):
         self.assertIn("ngi-global-layout", self.js)
         self.assertIn('class="ngi-region-panel" data-map-detail aria-live="polite"', self.js)
