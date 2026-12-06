@@ -229,7 +229,7 @@
     ];
     referenceResources.innerHTML = `<h4>${localized("추가 시장 조사 리소스", "Additional market research resources", "追加の市場調査リソース")}</h4><p>${localized("아래 자료는 분석 보조 링크입니다. 연결된 수집 피드와 구분하며, API 권한·무료 사용량이 확인되기 전에는 자동 수집 데이터로 계산하지 않습니다.", "These are research references, separate from connected feeds. They are not counted as automated data until API access and free-tier limits are verified.", "以下は調査用リンクです。接続済みフィードとは区別し、API権限と無料利用枠を確認するまでは自動取得データとして集計しません。")}</p><ul>${resources.map((item) => {
       const href = safeUrl(item.url);
-      return `<li><span><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(item.name)}</a><small>${esc(item.detail)}</small></span><b>${esc(item.status)}</b></li>`;
+      return `<li><span><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(item.name)}</a><small>${esc(item.detail)}</small></span><b class="ngi-reference-status">${esc(item.status)}</b></li>`;
     }).join("")}</ul>`;
     sourceMix.insertAdjacentElement("afterend", referenceResources);
     root.querySelectorAll("[data-map-country]").forEach((element) => {
