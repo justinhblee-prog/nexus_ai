@@ -5,6 +5,7 @@ python scripts/benchmark-render-throughput.py --execute --count 30
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import shutil
 import statistics
@@ -29,15 +30,17 @@ def percentile(values, fraction):
     return round(ordered[index], 3)
 
 
-def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", encoder="auto", timeout=180, execute=False):
+def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", encoder="auto", timeout=180, execute=False, workers=1):
     if not 1 <= count <= 100:
         raise ValueError("count must be between 1 and 100")
     if not 1 <= duration <= 30:
         raise ValueError("duration must be between 1 and 30 seconds")
     if not 10 <= timeout <= 1800:
         raise ValueError("timeout must be between 10 and 1800 seconds")
+    if not 1 <= workers <= 8:
+        raise ValueError("workers must be between 1 and 8")
     if not execute:
-        return {"mode": "dry-run", "target_outputs": count, "clip_duration_seconds": duration, "encoder_requested": encoder, "execution_required": True, "command": f"python scripts/benchmark-render-throughput.py --execute --count {count}"}
+        return {"mode": "dry-run", "target_outputs": count, "clip_duration_seconds": duration, "encoder_requested": encoder, "workers": workers, "execution_required": True, "command": f"python scripts/benchmark-render-throughput.py --execute --count {count} --workers {workers}"}
 
     ffmpeg = None
     try:
@@ -51,38 +54,16 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", en
     selected = select_video_encoder(encoder, ffmpeg_binary=ffmpeg)
     destination = Path(output_dir).resolve()
     destination.mkdir(parents=True, exist_ok=True)
-    timings, records = [], []
-    wall_start = time.perf_counter()
-    for index in range(count):
+    def render_one(index):
         output = destination / f"synthetic_{index + 1:03d}.mp4"
         if output.exists():
             output.unlink()
         command = [
-            ffmpeg,
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-y",
-            "-f",
-            "lavfi",
-            "-i",
-            f"testsrc2=size=1080x1920:rate=24:duration={duration}",
-            "-f",
-            "lavfi",
-            "-i",
-            "anullsrc=channel_layout=stereo:sample_rate=44100",
-            "-t",
-            str(duration),
-            "-c:v",
-            selected,
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "128k",
-            "-shortest",
-            str(output),
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", f"testsrc2=size=1080x1920:rate=24:duration={duration}",
+            "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+            "-t", str(duration), "-c:v", selected, "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k", "-shortest", str(output),
         ]
         started = time.perf_counter()
         error = ""
@@ -95,12 +76,25 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", en
         elapsed = time.perf_counter() - started
         qa = validate_video(str(output)) if not error else {"ok": False, "errors": [error], "metadata": {}}
         ok = not error and qa.get("ok", False)
-        if ok:
-            timings.append(elapsed)
-        records.append({"index": index + 1, "ok": ok, "elapsed_seconds": round(elapsed, 3), "size_bytes": output.stat().st_size if output.exists() else 0, "qa_errors": qa.get("errors", []), "metadata": qa.get("metadata", {})})
         if not ok:
             error = error or ",".join(qa.get("errors", []))
-            records[-1]["error"] = error
+            # Do not leave incomplete synthetic media looking like a usable result.
+            if output.exists():
+                output.unlink()
+        return {
+            "index": index + 1,
+            "ok": ok,
+            "elapsed_seconds": round(elapsed, 3),
+            "size_bytes": output.stat().st_size if ok and output.exists() else 0,
+            "qa_errors": qa.get("errors", []),
+            "metadata": qa.get("metadata", {}),
+            **({"error": error} if not ok else {}),
+        }
+
+    wall_start = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="nexus-render-bench") as pool:
+        records = list(pool.map(render_one, range(count)))
+    timings = [record["elapsed_seconds"] for record in records if record["ok"]]
     wall = time.perf_counter() - wall_start
     successful = len(timings)
     report = {
@@ -110,6 +104,7 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", en
         "failed_outputs": count - successful,
         "requested_encoder": encoder,
         "selected_encoder": selected,
+        "workers": workers,
         "clip_duration_seconds": duration,
         "total_wall_seconds": round(wall, 3),
         "outputs_per_hour_at_observed_rate": round(successful * 3600 / wall, 2) if wall else None,
@@ -130,10 +125,11 @@ def main():
     parser.add_argument("--duration", type=int, default=3)
     parser.add_argument("--encoder", choices=("auto", "libx264", "h264_nvenc"), default="auto")
     parser.add_argument("--timeout", type=int, default=180)
+    parser.add_argument("--workers", type=int, default=1, help="parallel synthetic render workers (1-8)")
     parser.add_argument("--output-dir", default="output/engine-benchmark")
     args = parser.parse_args()
     try:
-        result = run_benchmark(args.count, args.duration, args.output_dir, args.encoder, args.timeout, args.execute)
+        result = run_benchmark(args.count, args.duration, args.output_dir, args.encoder, args.timeout, args.execute, args.workers)
     except (ValueError, RuntimeError, OSError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
         return 2
