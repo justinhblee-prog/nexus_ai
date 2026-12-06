@@ -1,0 +1,57 @@
+import importlib.util
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "analyze-render-capacity.py"
+SPEC = importlib.util.spec_from_file_location("nexus_render_capacity", SCRIPT)
+capacity = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(capacity)
+
+
+class RenderCapacityAnalysisTests(unittest.TestCase):
+    def test_groups_job_events_and_reports_stage_percentiles(self):
+        events = []
+        for index in range(20):
+            job_id = f"job-{index}"
+            events.extend([
+                {"job_id": job_id, "event_type": "render.phase", "details": {"phase": "quality_check", "previous_phase_elapsed_ms": 100 + index}},
+                {"job_id": job_id, "event_type": "render.phase", "details": {"phase": "persisting_media", "previous_phase_elapsed_ms": 20 + index}},
+                {"job_id": job_id, "event_type": "render.completed", "details": {"persisting_media_elapsed_ms": 30 + index, "total_elapsed_ms": 150 + index}},
+            ])
+        report = capacity.analyze_events({"items": events}, concurrency=2)
+        self.assertEqual(report["completed_jobs"], 20)
+        self.assertTrue(report["sufficient_samples_for_capacity_estimate"])
+        self.assertEqual(report["stages"]["generation"]["sample_count"], 20)
+        self.assertEqual(report["stages"]["generation"]["p50_ms"], 110)
+        self.assertEqual(report["stages"]["quality_check"]["sample_count"], 20)
+        self.assertEqual(report["stages"]["media_persistence"]["sample_count"], 20)
+        self.assertGreater(report["theoretical_daily_ceiling_outputs"], 0)
+        self.assertIn("Theoretical upper bound only", report["capacity_estimate_note"])
+
+    def test_insufficient_samples_never_produce_capacity_claim(self):
+        events = [{"job_id": "one", "event_type": "render.completed", "details": {"total_elapsed_ms": 1000}}]
+        report = capacity.analyze_events(events, concurrency=8, min_samples=20)
+        self.assertFalse(report["sufficient_samples_for_capacity_estimate"])
+        self.assertIsNone(report["theoretical_daily_ceiling_outputs"])
+
+    def test_failed_jobs_are_not_counted_as_completed_samples(self):
+        events = [
+            {"job_id": "failed", "event_type": "render.failed", "details": {"total_elapsed_ms": 500}},
+            {"job_id": "ok", "event_type": "render.completed", "details": {"total_elapsed_ms": 700}},
+        ]
+        report = capacity.analyze_events(events, min_samples=1)
+        self.assertEqual(report["completed_jobs"], 1)
+        self.assertEqual(report["failed_attempt_events"], 1)
+        self.assertEqual(report["total_duration_sample_count"], 1)
+
+    def test_rejects_out_of_range_configuration_and_bad_payload(self):
+        with self.assertRaises(ValueError):
+            capacity.analyze_events([], concurrency=9)
+        with self.assertRaises(ValueError):
+            capacity.analyze_events([], min_samples=0)
+        with self.assertRaises(ValueError):
+            capacity.analyze_events({"unexpected": []})
+
+
+if __name__ == "__main__":
+    unittest.main()
