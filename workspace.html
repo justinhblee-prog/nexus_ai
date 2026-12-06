@@ -817,6 +817,7 @@ async function loadSocialAccounts(){
  platformNode.replaceChildren();connectionNode.replaceChildren();channelNode.replaceChildren();
  const canManage=['owner','admin'].includes(active.member_role);
  $('connect-youtube').hidden=!canManage;$('connect-tiktok').hidden=!canManage;
+ $('connect-youtube').disabled=true;$('connect-tiktok').disabled=true;
  notice.textContent='계정 및 채널 정보를 불러오는 중…';notice.classList.remove('error');
  const base='/api/hosted/workspaces/'+encodeURIComponent(workspaceId);
  const results=await Promise.allSettled([api(base+'/social/platforms'),api(base+'/social/connections'),api(base+'/channels')]);
@@ -863,8 +864,16 @@ async function loadSocialAccounts(){
  }
  for(const provider of ['youtube','tiktok']){
   const p=(platforms||[]).find(item=>item.id===provider),button=$('connect-'+provider);
-  button.hidden=!canManage||!p?.connectable;
-  button.textContent=(Number(p?.connected_account_count||0)>0?(provider==='youtube'?'YouTube':'TikTok')+' 계정 추가':(provider==='youtube'?'YouTube':'TikTok')+' 계정 연결하기');
+  const label=provider==='youtube'?'YouTube':'TikTok';
+  const locale=window.NEXUS_I18N?.getLocale?.()||'ko';
+  const unavailable=p?.status==='setup_required'
+   ?{ko:label+' 연결 설정을 확인해야 합니다.',en:label+' connection setup is required.',ja:label+'の接続設定が必要です.'}[locale]
+   :{ko:label+' 연결을 사용할 수 없습니다.',en:label+' connection is unavailable.',ja:label+'の接続は現在利用できません.'}[locale];
+  button.hidden=!canManage;
+  button.disabled=!p?.connectable;
+  button.title=p?.connectable?'':unavailable;
+  button.setAttribute('aria-label',button.disabled?unavailable:(Number(p?.connected_account_count||0)>0?label+' 계정 추가':label+' 계정 연결하기'));
+  button.textContent=(Number(p?.connected_account_count||0)>0?label+' 계정 추가':label+' 계정 연결하기');
  }
  const errors=[];
  if(platformResult.status==='rejected')errors.push('플랫폼 상태 조회 실패');

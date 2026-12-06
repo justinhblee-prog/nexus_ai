@@ -260,6 +260,15 @@ class HostedSignupPageContractTests(unittest.TestCase):
         for control in ("card-style", "density", "font-family", "chart-style"):
             self.assertIn('id="' + control + '"', workspace)
 
+    def test_social_connect_buttons_explain_unconfigured_provider_instead_of_disappearing(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        self.assertIn("button.hidden=!canManage;", workspace)
+        self.assertIn("button.disabled=!p?.connectable;", workspace)
+        self.assertIn("button.title=p?.connectable?'':unavailable;", workspace)
+        self.assertIn("connection setup is required.", workspace)
+        self.assertIn("の接続設定が必要です.", workspace)
+        self.assertNotIn("button.hidden=!canManage||!p?.connectable;", workspace)
+
     def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         for layout in ("intelligence", "creator", "global", "operations"):
