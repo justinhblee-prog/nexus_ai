@@ -10,12 +10,19 @@ param(
     [switch]$Watch,
     [int]$IntervalSeconds = 60,
     [int]$RestartDelaySeconds = 15,
-    [int]$MaxRestarts = 0
+    [int]$MaxRestarts = 0,
+    [string]$PythonPath = ""
 )
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$python = Get-Command python -ErrorAction SilentlyContinue
-if (-not $python) { throw "Python 3 is required. Activate the project virtual environment first." }
+if ($PythonPath) {
+    if (-not (Test-Path -LiteralPath $PythonPath -PathType Leaf)) { throw "PythonPath does not exist: $PythonPath" }
+    $pythonSource = (Resolve-Path -LiteralPath $PythonPath).Path
+} else {
+    $python = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $python) { throw "Python 3 is required. Activate the project virtual environment first." }
+    $pythonSource = $python.Source
+}
 $argsList = @(
     (Join-Path $PSScriptRoot "nexus_autopilot.py"),
     "--max-jobs", "$MaxJobs",
@@ -33,7 +40,7 @@ Push-Location $repo
 try {
     $restartCount = 0
     while ($true) {
-        & $python.Source @argsList
+        & $pythonSource @argsList
         $exitCode = $LASTEXITCODE
         if ($exitCode -eq 130) {
             Write-Warning "NEXUS autopilot stopped by the operator. Unfinished jobs were checkpointed and can be resumed."
