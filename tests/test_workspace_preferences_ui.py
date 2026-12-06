@@ -243,7 +243,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
     def test_appearance_settings_only_expose_accent_control_under_fixed_design_system(self):
-        self.assertIn(":root[data-layout] .appearance-customization>.setting{display:block!important}", self.html)
+        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:block!important}", self.html)
         self.assertIn('id="accent-color"', self.html)
         self.assertIn('id="accent-preset"', self.html)
         for control in ("card-style", "density", "font-family", "chart-style", "header-theme"):
