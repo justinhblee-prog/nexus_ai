@@ -115,28 +115,32 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
-  await radar.locator(".ngi-trend").first().waitFor({ state: "attached", timeout: 15000 });
+  await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 15000 });
   if (!(await radar.innerText()).includes("NEXUS Global Radar Signal")) throw new Error("Global Intelligence API signal did not render");
   if (!(await radar.innerText()).includes("81") || !(await radar.innerText()).includes("Google Trends index")) {
     throw new Error("Source-local score and score label were not displayed");
   }
   if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
-  if (await radar.locator('a[href^="javascript:"], a[href*="@example.com"]').count()) throw new Error("Unsafe or credentialed source URL was rendered as a clickable link");
 
-  // Exercise the actual filter controls, including a valid zero-result combination.
-  await radar.locator('[data-filter="country"]').selectOption("KR");
-  await radar.locator('[data-filter="category"]').selectOption("finance");
-  await radar.locator(".ngi-filter-empty").waitFor({ state: "visible" });
-  if (!(await radar.locator(".ngi-filter-summary").innerText()).includes("0개 표시")) {
-    throw new Error("Zero-match filter feedback did not report zero visible trends");
+  // Unsafe and credentialed source URLs must remain non-clickable in country details.
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').click();
+  await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("Unsafe source must not become a link"));
+  await radar.locator(".ngi-region-topic").first().click();
+  if (await radar.locator(".ngi-topic-detail a").count()) throw new Error("Unsafe source URL was rendered as a clickable link");
+  await radar.locator('.ngi-country-shape[data-map-country="JP"]').click();
+  await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("Credentialed source must not become a link"));
+  await radar.locator(".ngi-region-topic").first().click();
+  if (await radar.locator(".ngi-topic-detail a").count()) throw new Error("Credentialed source URL was rendered as a clickable link");
+
+  // Selecting a country opens its detail panel; selecting a topic creates an approval, never a job.
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("NEXUS Global Radar Signal"));
+  await radar.locator(".ngi-region-topic").first().click();
+  const selectedDetail = await radar.locator(".ngi-topic-detail").innerText();
+  if (!selectedDetail.includes("Google Trends KR") || !selectedDetail.includes("81")) {
+    throw new Error("Country topic detail lost its source metric provenance");
   }
-  await radar.locator("[data-reset]").click();
-  // Resetting the country filter also refreshes the global region API; wait for that response to rerender the cards.
-  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-trend:not([hidden])").length === 3, null, { timeout: 10000 });
-  if (await radar.locator(".ngi-filter-empty").isVisible()) throw new Error("Filter reset did not clear the no-match state");
-  if (await radar.locator(".ngi-trend:visible").count() !== 3) throw new Error("Filter reset did not restore all trend cards");
-
-  await radar.locator('[data-select="0"]').click();
+  await radar.locator(".ngi-topic-create").click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (approvalRequests.length !== 1) throw new Error("Selecting a trend did not create exactly one first-stage approval request");
   if (approvalRequests[0].topic !== "NEXUS Global Radar Signal" || approvalRequests[0].region !== "KR" ||
