@@ -279,8 +279,13 @@ class HostedWorkerTests(unittest.TestCase):
         finally:
             if os.path.exists(path):
                 os.remove(path)
-        self.assertEqual([call.args[2] for call in admin.create_job_event.call_args_list], ["render.started", "render.phase", "render.phase", "render.qa_passed", "render.phase"])
+        event_types = [call.args[2] for call in admin.create_job_event.call_args_list]
+        self.assertEqual(event_types, ["render.started", "render.phase", "render.phase", "render.qa_passed", "render.phase", "render.completed"])
         self.assertEqual(admin.create_job_event.call_args_list[3].args[3], {"qa_status": "passed", "qa_passed_count": 3, "qa_failed_count": 0, "qa_error_codes": []})
+        self.assertGreaterEqual(admin.create_job_event.call_args_list[2].args[3]["previous_phase_elapsed_ms"], 0)
+        self.assertGreaterEqual(admin.create_job_event.call_args_list[4].args[3]["previous_phase_elapsed_ms"], 0)
+        self.assertGreaterEqual(admin.create_job_event.call_args_list[5].args[3]["total_elapsed_ms"], 0)
+        self.assertEqual(admin.create_job_event.call_args_list[5].args[3]["status"], "review_pending")
         admin.finish_shorts_job.assert_called_once()
 
     def test_failed_qa_records_safe_error_codes_and_never_uploads(self):
