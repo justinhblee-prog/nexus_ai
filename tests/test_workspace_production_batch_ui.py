@@ -22,7 +22,13 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
         dashboard = html.split('<section class="view active" id="view-dashboard">', 1)[1].split('<section class="view" id="view-discovery">', 1)[0]
         studio = html.split('<section class="view" id="view-studio">', 1)[1].split('<section class="view" id="view-review">', 1)[0]
-        self.assertIn('class="market-hero"', dashboard)
+        self.assertIn('id="global-intelligence-root"', dashboard)
+        self.assertNotIn('class="market-hero"', dashboard)
+        self.assertNotIn('class="nexus-global-banner"', dashboard)
+        intelligence = pathlib.Path("frontend/global-intelligence.js").read_text(encoding="utf-8")
+        self.assertIn('class="ngi-shell ngi-five-area"', intelligence)
+        self.assertIn("글로벌 트렌드 인텔리전스", intelligence)
+        self.assertIn("분석 신뢰도 및 데이터 품질", intelligence)
         self.assertNotIn('id="production-planner"', dashboard)
         self.assertIn('id="production-planner"', studio)
         self.assertIn('id="studio-script"', studio)
@@ -51,10 +57,12 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
 
     def test_market_freshness_identifies_mixed_shared_and_fallback_feeds(self):
         html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
-        self.assertIn("저장 + 실시간 공개 피드", html)
-        self.assertIn("result.fallback_scan?.status", html)
-        self.assertIn("보충 ", html)
-        self.assertIn("출처 상태 미확인", html)
+        intelligence = pathlib.Path("frontend/global-intelligence.js").read_text(encoding="utf-8")
+        self.assertIn("scope:rawTrendData.scope||", html)
+        self.assertIn("data.scope", intelligence)
+        self.assertIn("fallback_scan", intelligence)
+        self.assertIn("저장 + 실시간 공개 피드", intelligence)
+        self.assertIn("보충 수집", intelligence)
         self.assertIn("t.source_status==='failed'", html)
 
 
