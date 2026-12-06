@@ -307,17 +307,29 @@ try {
   failSocialConnections = false;
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
-  // The approved workspace has one fixed Editorial Dark Intelligence theme.
-  // Accent color is customizable; brand-theme switching is intentionally absent.
+  // Four visual themes are independent from the four navigation-dock layouts.
   if (await page.locator("#header-theme").count() ||
+      await page.locator("[data-visual-theme]").count() !== 4 ||
       await page.locator("#accent-preset").count() !== 1 ||
       await page.locator("#accent-color").count() !== 1) {
-    throw new Error("Workspace must expose one fixed theme and accent-only appearance controls");
+    throw new Error("Workspace must expose four visual themes plus customizable accent controls");
   }
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "nexus");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify_green");
+  const themeAccents = {
+    spotify_green: "#1ed760",
+    pinterest_red: "#e60023",
+    runway_silver: "#c9ccd1",
+    apple_blue: "#0066cc"
+  };
+  for (const [theme, accent] of Object.entries(themeAccents)) {
+    await page.locator('[data-visual-theme="' + theme + '"]').click();
+    await page.waitForFunction(({ expectedTheme, expectedAccent }) =>
+      document.documentElement.dataset.theme === expectedTheme &&
+      getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === expectedAccent,
+      { expectedTheme: theme, expectedAccent: accent }
+    );
+  }
   const accentPicker = page.locator("#accent-preset");
-  await accentPicker.selectOption("violet");
-  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#9b87f5");
   await accentPicker.selectOption("blue");
   await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#4d8dff");
   const settingsSaveState = await page.evaluate(() => ({
@@ -337,7 +349,7 @@ try {
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = {
-    theme: "nexus", accent: "#4d8dff", density: "comfortable",
+    theme: "apple_blue", accent: "#4d8dff", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
