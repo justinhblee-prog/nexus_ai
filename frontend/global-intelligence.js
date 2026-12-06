@@ -279,7 +279,7 @@
       const list = rows.length ? rows.slice(0, 12).map((item, index) => {
         const topic = esc(item.topic || localized("제목 없는 트렌드", "Untitled trend", "タイトルなし"));
         const source = esc(item.source || "Unknown source");
-        const url = typeof item.source_url === "string" && /^https?:\/\//i.test(item.source_url) ? item.source_url : "";
+        const url = safeUrl(item.source_url);
         return '<article class="ngi-country-trend"><div><b>' + topic + '</b><small>' + esc(item.category || "—") + ' · ' + source + (item.source_score_label ? ' · ' + esc(item.source_score_label) : '') + '</small></div><button type="button" class="ngi-country-start" data-country-trend="' + index + '">이 트렌드로 작업</button>' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">출처 ↗</a>' : '') + '</article>';
       }).join("") : '<div class="ngi-country-empty">' + (market?.coverage_status === "scanned_no_signals" ? localized("수집을 완료했지만 현재 저장된 트렌드 신호가 없습니다.", "Collection completed, but no trend signals were stored.", "収集は完了しましたが、保存されたトレンドシグナルはありません。") : localized("이 국가에서 표시할 실제 트렌드 신호가 아직 없습니다.", "No collected trend signals are available for this country yet.", "この国で表示できる実際のトレンドシグナルはまだありません。")) + '</div>';
       detail.innerHTML = '<div class="ngi-country-panel"><div class="ngi-country-panel-head"><div><span class="ngi-kicker">COUNTRY INTELLIGENCE</span><h4>' + esc(name) + '</h4><p>' + esc(summary) + '</p></div><span class="ngi-country-panel-count">' + number(rows.length) + ' ' + localized("표시", "shown", "件表示") + '</span></div><div class="ngi-country-trends">' + list + '</div></div>';
