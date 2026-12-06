@@ -88,6 +88,11 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("item.source_count", self.intelligence)
         self.assertNotIn("global_rank", self.intelligence)
 
+    def test_global_pipeline_status_shows_four_real_operational_stages(self):
+        self.assertIn("const published = pipelineJobs.filter", self.intelligence)
+        self.assertIn('localized("게시 완료", "published", "公開済み")', self.intelligence)
+        self.assertIn('class="ngi-production-status"', self.intelligence)
+
     def test_country_signal_can_open_creator_studio_with_selected_topic(self):
         self.assertIn("data-start-trend=", self.html)
         self.assertIn("b.dataset.startTrend", self.html)
