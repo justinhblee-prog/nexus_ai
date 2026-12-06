@@ -35,6 +35,33 @@
  Object.assign(dictionaries.en,{"글로벌 인텔리전스":"Global Intelligence","트렌드 분석":"Trend Analysis","콘텐츠 기획":"Content Planning","AI 콘텐츠 제작":"AI Content Production","검토 및 승인":"Review & Approval","게시 및 계정 관리":"Publishing & Account Management","성과 분석":"Performance Analytics","운영 및 자동화":"Operations & Automation","워크스페이스 설정":"Workspace Settings"});
  Object.assign(dictionaries.ja,{"공개 트렌드 레이더":"公開トレンドレーダー"});
  Object.assign(dictionaries.ja,{"글로벌 인텔리전스":"グローバルインテリジェンス","트렌드 분석":"トレンド分析","콘텐츠 기획":"コンテンツ企画","AI 콘텐츠 제작":"AIコンテンツ制作","검토 및 승인":"確認と承認","게시 및 계정 관리":"公開とアカウント管理","성과 분석":"パフォーマンス分析","운영 및 자동화":"運用と自動化","워크스페이스 설정":"ワークスペース設定"});
+ Object.assign(dictionaries.ko,{
+  "글로벌 트렌드 분석":"글로벌 트렌드 분석","Global Trend Intelligence":"글로벌 트렌드 인텔리전스",
+  "기획에서 제작으로":"기획에서 제작으로","Daily Hybrid Production Plan":"일일 하이브리드 제작 계획",
+  "Human Review & Approval":"검토 및 승인","Publishing & Distribution":"게시 및 배포",
+  "TikTok Creator Inbox":"TikTok 크리에이터 받은편지함","Global Analytics":"글로벌 성과 분석",
+  "Operations Intelligence":"운영 인텔리전스","처음부터 끝까지, 화면을 보며 익혀보세요.":"처음부터 끝까지, 화면을 보며 익혀보세요.",
+  "전체 제작 과정":"전체 제작 과정","트렌드 선택과 기획":"트렌드 선택과 기획",
+  "검토와 게시 준비":"검토와 게시 준비","반려 콘텐츠 · 수정 후 재검수":"반려 콘텐츠 · 수정 후 재검수"
+ });
+ Object.assign(dictionaries.en,{
+  "글로벌 트렌드 분석":"Global Trend Intelligence","Global Trend Intelligence":"Global Trend Intelligence",
+  "기획에서 제작으로":"From planning to production","Daily Hybrid Production Plan":"Daily hybrid production plan",
+  "Human Review & Approval":"Human review & approval","Publishing & Distribution":"Publishing & distribution",
+  "TikTok Creator Inbox":"TikTok Creator Inbox","Global Analytics":"Global analytics",
+  "Operations Intelligence":"Operations intelligence","처음부터 끝까지, 화면을 보며 익혀보세요.":"Learn the complete workflow, step by step.",
+  "전체 제작 과정":"Complete production workflow","트렌드 선택과 기획":"Trend discovery and planning",
+  "검토와 게시 준비":"Review and publishing preparation","반려 콘텐츠 · 수정 후 재검수":"Rejected content · revise and review again"
+ });
+ Object.assign(dictionaries.ja,{
+  "글로벌 트렌드 분석":"グローバルトレンド分析","Global Trend Intelligence":"グローバルトレンドインテリジェンス",
+  "기획에서 제작으로":"企画から制作へ","Daily Hybrid Production Plan":"日次ハイブリッド制作計画",
+  "Human Review & Approval":"人による確認と承認","Publishing & Distribution":"公開と配信",
+  "TikTok Creator Inbox":"TikTokクリエイター受信箱","Global Analytics":"グローバル分析",
+  "Operations Intelligence":"運用インテリジェンス","처음부터 끝까지, 화면을 보며 익혀보세요.":"画面を見ながら、最初から最後まで順番に学びましょう。",
+  "전체 제작 과정":"制作ワークフロー全体","트렌드 선택과 기획":"トレンド発見と企画",
+  "검토와 게시 준비":"確認と公開準備","반려 콘텐츠 · 수정 후 재검수":"差し戻しコンテンツ・修正後に再確認"
+ });
  const localeNames={ko:'한국어',en:'English',ja:'日本語'};
  const translatedNodes=new WeakMap();
  const translatedAttributes=new WeakMap();
