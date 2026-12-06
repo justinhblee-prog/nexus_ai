@@ -263,7 +263,9 @@ class HostedSignupPageContractTests(unittest.TestCase):
     def test_social_connect_buttons_explain_unconfigured_provider_instead_of_disappearing(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn("button.hidden=!canManage;", workspace)
-        self.assertIn("button.disabled=!p?.connectable;", workspace)
+        self.assertIn("button.disabled=!canManage;", workspace)
+        self.assertIn("Keep the connect action reachable for admins", workspace)
+        self.assertNotIn("button.disabled=!p?.connectable;", workspace)
         self.assertIn("button.title=p?.connectable?'':unavailable;", workspace)
         self.assertIn("connection setup is required.", workspace)
         self.assertIn("の接続設定が必要です.", workspace)
