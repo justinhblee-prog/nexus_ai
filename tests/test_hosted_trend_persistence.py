@@ -302,7 +302,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
         self.assertIn("NEXUS_SUPABASE_SECRET_KEY", workflow)
         self.assertIn("NEXUS_SUPABASE_SERVICE_ROLE_KEY", workflow)
         self.assertIn("from hosted_trend_worker import run_once", workflow)
-        self.assertIn("ref: 924d305725e5c26a0b0121320972e9ff6422742e", workflow)
+        self.assertIn("ref: 4ca4f2582852eb2a74728e9cf69f1251b5ae8f51", workflow)
         self.assertIn("No Supabase writes were made", workflow)
 
     def test_observation_migration_region_constraint_matches_all_collector_markets(self):
