@@ -3,12 +3,12 @@
 **Review date:** 2026-12-07  
 **Repository:** `justinhblee-prog/nexus_ai`  
 **Branch:** `integration/nexus-safe-stack-20261206`  
-**Reviewed application HEAD:** `d4bc0bdb81e680897afc3e38567772829b55e37e`  
+**Verified application HEAD:** `87cfd9c428e4075576a52c7a862ba90adc413ab1`  
 **PR:** [#123 — Draft / Open / Unmerged](https://github.com/justinhblee-prog/nexus_ai/pull/123)
 
 ## Evidence reviewed
 
-GitHub Actions workflow [NEXUS UI and runtime validation](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47701049894) completed successfully against the exact reviewed HEAD. Its screenshot artifact is `nexus-workspace-ui-screenshots` (artifact ID `16008589323`), containing 21 desktop/mobile PNG captures.
+GitHub Actions workflow [NEXUS UI and runtime validation](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47705850777) completed successfully against the exact verified HEAD. Its screenshot artifact is `nexus-workspace-ui-screenshots` (artifact ID `16010807766`), containing 21 desktop/mobile PNG captures.
 
 The artifact includes:
 - Global Intelligence dashboard, desktop and mobile.
@@ -39,5 +39,5 @@ No application behavior, database schema, credentials, provider connection, publ
 - **Design contract review:** complete.
 - **Screenshot evidence review:** complete for the artifact and viewports listed above.
 - **Application code changes in this pass:** none.
-- **Exact-head CI after documentation reconciliation:** pending; must be checked before claiming this documentation update is CI-verified.
+- **Exact-head CI:** passed on `87cfd9c428e4075576a52c7a862ba90adc413ab1`; browser interactions, responsive layouts, fixed-theme controls, and screenshot artifact upload succeeded.
 - **Live/provider/device rollout:** not claimed.
