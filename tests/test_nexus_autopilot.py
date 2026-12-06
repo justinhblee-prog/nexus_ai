@@ -746,6 +746,28 @@ class LocalAgentBacklogContractTests(unittest.TestCase):
             self.assertEqual(state_path.read_text(encoding="utf-8"), original_state)
             self.assertEqual(lock_path.read_text(encoding="ascii"), original_lock)
 
+    def test_status_snapshot_marks_running_tasks_orphaned_without_live_lock(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            state_path.write_text(json.dumps({
+                "version": 1,
+                "updated_at": "2026-12-06T00:00:00+00:00",
+                "tasks": {"interrupted": {"status": "running"}},
+                "generated_tasks": [],
+            }), encoding="utf-8")
+            backlog = {"tasks": [
+                {"id": "interrupted", "kind": "command", "depends_on": []},
+            ]}
+
+            snapshot = autopilot.status_snapshot(backlog, state_path)
+
+            self.assertEqual(snapshot["process_health"], "orphaned")
+            self.assertEqual(snapshot["orphaned_running_tasks"], ["interrupted"])
+            self.assertEqual(snapshot["running_tasks"], ["interrupted"])
+            self.assertTrue(snapshot["read_only"])
+            self.assertFalse(state_path.with_suffix(".json.lock").exists())
+
     def test_status_snapshot_handles_missing_state_without_creating_files(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
