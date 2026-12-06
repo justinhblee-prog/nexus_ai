@@ -10,9 +10,14 @@ let savedLocale = "ko";
 const preferenceWrites = [];
 const intelligence = {
   as_of: "2026-12-03T00:00:00Z",
+  scope: "mixed_shared_and_on_demand_public_feeds",
   total: 2,
+  global_summary: { configured_market_count: 46, observed_market_count: 1 },
   regions: [{ country_code: "KR", trend_count: 2 }],
-  country_coverage: [{ country_code: "KR", trend_count: 2 }],
+  country_coverage: [{ region: "KR", name: "대한민국", signal_count: 2, coverage_status: "observed" }],
+  category_summary: [{ category: "technology", signal_count: 2, market_count: 1, source_count: 1 }],
+  global_timeseries: [],
+  fallback_scan: { status: "partial", source_count: 2 },
   cross_market_topics: [{
     topic: "NEXUS Global Radar Signal",
     market_count: 2,
@@ -95,7 +100,7 @@ try {
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({ items: [] });
-    if (path.endsWith("/intelligence")) { intelligenceFetches += 1; return json(intelligence); }
+    if (path.endsWith("/intelligence/overview") || path.endsWith("/intelligence")) { intelligenceFetches += 1; return json(intelligence); }
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
       approvalRequests.push(request.postDataJSON());
       return json({ approval: {
