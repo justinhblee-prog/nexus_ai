@@ -249,16 +249,17 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("/social/platforms", workspace)
         self.assertIn("/social/connections", workspace)
         self.assertIn("data-open-account-management]", workspace)
-        self.assertIn('id="header-theme"', workspace)
+        self.assertNotIn('id="header-theme"', workspace)
         self.assertNotIn('data-visual-theme="', workspace)
-        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('value="' + theme + '"', workspace)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", workspace)
+        self.assertIn("theme:'nexus',accent:'#4d8dff'", workspace)
+        self.assertIn('id="accent-color"', workspace)
+        self.assertIn('id="accent-preset"', workspace)
         self.assertIn("#050811", workspace)
         self.assertIn("--panel:#0b101d", workspace)
-        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", workspace)
+        self.assertIn("--text:#f4f7fb;--muted:#91a0b8;--accent:#4d8dff", workspace)
         for control in ("card-style", "density", "font-family", "chart-style"):
-            self.assertIn('id="' + control + '"', workspace)
+            self.assertNotIn('id="' + control + '"', workspace)
 
     def test_social_connect_buttons_explain_unconfigured_provider_instead_of_disappearing(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
@@ -346,13 +347,12 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("NEXUS 로그인 세션이 복원되지 않았습니다.", self.html)
         self.assertIn("showMessage(", self.html)
 
-    def test_workspace_settings_keeps_navigation_layouts_independent_from_four_reference_themes(self):
+    def test_workspace_settings_keeps_one_editorial_theme_independent_from_navigation_layouts(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
-        self.assertIn('id="header-theme"', workspace)
-        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('value="' + theme + '"', workspace)
+        self.assertNotIn('id="header-theme"', workspace)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", workspace)
+        self.assertIn("theme:'nexus',accent:'#4d8dff'", workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn('data-layout-choice="' + layout + '"', workspace)
         self.assertNotIn('class="setting dashboard-presentation-setting"', workspace)
