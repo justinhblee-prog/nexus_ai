@@ -586,6 +586,61 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
     return 1 if failed else 0
 
 
+
+def watch(backlog_path: Path, state_path: Path, *, enable_agent: bool = False,
+          max_jobs: int = 100, workers: int = 1, timeout: int = 1800,
+          interval_seconds: int = 60, approve_tasks: list[str] | None = None,
+          retry_failed: bool = False, max_cycles: int | None = None) -> int:
+    """Keep reconciling and draining the durable backlog until interrupted.
+
+    Each cycle reloads the manifest and takes the same cross-process lock as a
+    one-shot run. Failed/blocked/approval-gated tasks retain their normal bounds;
+    the watch loop never silently approves or resets exhausted failures.
+    max_cycles exists for deterministic tests; production watch mode is unbounded.
+    """
+    if interval_seconds < 10:
+        raise ValueError("watch interval must be at least 10 seconds")
+    cycle = 0
+    last_code = 0
+    approvals = approve_tasks or []
+    while max_cycles is None or cycle < max_cycles:
+        try:
+            backlog = load_backlog(backlog_path)
+            with queue_lock(state_path):
+                state = load_state(state_path)
+                if retry_failed and cycle == 0:
+                    requeued = requeue_failed_tasks(state)
+                    print(f"Requeued {requeued} failed task(s); prior history preserved.")
+                    save_state(state, state_path)
+                apply_approvals(backlog, state, approvals)
+                if approvals:
+                    save_state(state, state_path)
+                last_code = run(
+                    backlog, state, enable_agent=enable_agent,
+                    max_jobs=max_jobs, workers=workers, timeout=timeout,
+                    state_path=state_path,
+                )
+            cycle += 1
+            if max_cycles is not None and cycle >= max_cycles:
+                break
+            print(f"[WATCHDOG] cycle {cycle} finished (exit={last_code}); next scan in {interval_seconds}s")
+        except KeyboardInterrupt:
+            print("[WATCHDOG] stopped; durable task checkpoints were preserved.")
+            return 130
+        except Exception as exc:
+            cycle += 1
+            last_code = 1
+            print(f"[WATCHDOG] cycle {cycle} error: {type(exc).__name__}: {exc}")
+            if max_cycles is not None and cycle >= max_cycles:
+                break
+        try:
+            time.sleep(interval_seconds)
+        except KeyboardInterrupt:
+            print("[WATCHDOG] stopped; durable task checkpoints were preserved.")
+            return 130
+    return last_code
+
+
 def _pid_is_running(pid: int) -> bool:
     """Return whether a PID exists, including Windows' non-POSIX error semantics."""
     if pid <= 0:
@@ -675,9 +730,15 @@ def main() -> int:
                         help="parallel independent validation jobs; local code agents remain explicit opt-in")
     parser.add_argument("--timeout", type=int, default=1800)
     parser.add_argument("--plan", action="store_true", help="show dependency-ready jobs without executing")
+    parser.add_argument("--watch", action="store_true", help="reconcile and drain the backlog continuously until interrupted")
+    parser.add_argument("--interval-seconds", type=int, default=60, help="delay between watch cycles (minimum 10 seconds)")
     args = parser.parse_args()
     if args.max_jobs < 1 or not 1 <= args.workers <= 6 or args.timeout < 1:
         parser.error("max-jobs and timeout must be positive; workers must be between 1 and 6")
+    if args.interval_seconds < 10:
+        parser.error("interval-seconds must be at least 10")
+    if args.plan and args.watch:
+        parser.error("--plan and --watch cannot be used together")
     backlog = load_backlog(args.backlog)
     if args.plan:
         state = load_state(args.state)
@@ -687,6 +748,16 @@ def main() -> int:
             ready = dependencies_done(task, states)
             print(f"{'READY' if ready and status == 'pending' else status.upper():8} {task['id']} [{task['kind']}]")
         return 0
+    if args.watch:
+        try:
+            return watch(
+                args.backlog, args.state, enable_agent=args.enable_agent,
+                max_jobs=args.max_jobs, workers=args.workers, timeout=args.timeout,
+                interval_seconds=args.interval_seconds, approve_tasks=args.approve_task,
+                retry_failed=args.retry_failed,
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
     try:
         with queue_lock(args.state):
             state = load_state(args.state)
