@@ -61,6 +61,26 @@ class EngineBenchmarkTests(unittest.TestCase):
             self.assertIn("ffmpeg_launch_failed:OSError", result["records"][0]["error"])
             self.assertEqual(result["records"][0]["size_bytes"], 0)
 
+
+    def test_execution_uses_isolated_run_directory_and_preserves_prior_outputs(self):
+        fake_media = SimpleNamespace(get_ffmpeg_exe=lambda: "ffmpeg")
+        with tempfile.TemporaryDirectory() as output_dir:
+            prior = Path(output_dir) / "synthetic_001.mp4"
+            prior.write_bytes(b"keep-existing")
+            with patch.dict("sys.modules", {"imageio_ffmpeg": fake_media}):
+                with patch.object(benchmark, "select_video_encoder", return_value="libx264"):
+                    def fake_render(command, **kwargs):
+                        Path(command[-1]).write_bytes(b"new-media")
+                        return SimpleNamespace(returncode=0, stderr="")
+                    with patch.object(benchmark.subprocess, "run", side_effect=fake_render):
+                        with patch.object(benchmark, "validate_video", return_value={"ok": True, "errors": [], "metadata": {}}):
+                            result = benchmark.run_benchmark(count=1, duration=1, output_dir=output_dir, execute=True)
+            self.assertEqual(prior.read_bytes(), b"keep-existing")
+            report = Path(result["report_path"])
+            self.assertTrue(report.is_file())
+            self.assertNotEqual(report.parent, Path(output_dir))
+            self.assertTrue((report.parent / "synthetic_001.mp4").is_file())
+
     def test_execute_uses_bounded_parallel_workers_and_reports_all_outputs(self):
         barrier = threading.Barrier(2)
         lock = threading.Lock()
