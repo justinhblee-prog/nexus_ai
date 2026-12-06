@@ -27,13 +27,18 @@ class HostedWorkerTests(unittest.TestCase):
     def test_render_worker_batch_claims_jobs_concurrently_with_unique_worker_ids(self):
         barrier = threading.Barrier(2)
         worker_ids = []
+        calls = {}
         lock = threading.Lock()
 
         def claim(_admin, worker_id):
             with lock:
+                calls[worker_id] = calls.get(worker_id, 0) + 1
+                call_number = calls[worker_id]
                 worker_ids.append(worker_id)
-            barrier.wait(timeout=3)
-            return True
+            if call_number == 1:
+                barrier.wait(timeout=3)
+                return True
+            return False
 
         with patch("hosted_worker.process_one_job", side_effect=claim):
             with ThreadPoolExecutor(max_workers=2) as pool:
@@ -41,6 +46,7 @@ class HostedWorkerTests(unittest.TestCase):
 
         self.assertEqual(claimed, 2)
         self.assertEqual(set(worker_ids), {"nexus-test-1", "nexus-test-2"})
+        self.assertEqual(calls, {"nexus-test-1": 2, "nexus-test-2": 2})
 
     def test_platform_variant_voice_settings_follow_target_locale(self):
         base = {"voice_profile": "ko-KR-InJoonNeural", "caption_language": "ko-KR", "voice_rate": 8}
