@@ -337,7 +337,7 @@ try {
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = {
-    theme: "spotify", accent: "#1ed760", density: "comfortable",
+    theme: "nexus", accent: "#4d8dff", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
@@ -513,17 +513,17 @@ try {
     themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
     headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
-    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
-    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
+    accentControlsVisible: ["#accent-preset", "#accent-color"].every(selector => {
       const control = document.querySelector(selector);
       return control && getComputedStyle(control.closest(".setting")).display !== "none";
-    })
+    }),
+    legacyAppearanceControlsAbsent: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => !document.querySelector(selector))
   }));
-  if (fixedThemeState.theme !== "spotify" || fixedThemeState.visualThemeCount !== 0 ||
-      fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 1 ||
-      JSON.stringify(fixedThemeState.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
-      !fixedThemeState.customAccentControlsHidden || !fixedThemeState.remainingAppearanceControlsVisible) {
-    throw new Error("NEXUS must keep exactly four approved reference themes in the header across menu positions: " + JSON.stringify(fixedThemeState));
+  if (fixedThemeState.theme !== "nexus" || fixedThemeState.visualThemeCount !== 0 ||
+      fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 0 ||
+      fixedThemeState.headerThemeOptions.length !== 0 ||
+      !fixedThemeState.accentControlsVisible || !fixedThemeState.legacyAppearanceControlsAbsent) {
+    throw new Error("NEXUS must keep one fixed Editorial Dark Intelligence theme with accent-only customization: " + JSON.stringify(fixedThemeState));
   }
 
   await page.evaluate(() => {
@@ -579,20 +579,20 @@ try {
     themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
     headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
-    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
-    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
+    accentControlsVisible: ["#accent-preset", "#accent-color"].every(selector => {
       const control = document.querySelector(selector);
       return control && getComputedStyle(control.closest(".setting")).display !== "none";
     }),
+    legacyAppearanceControlsAbsent: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => !document.querySelector(selector)),
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "spotify" || mobileFixedTheme.visualThemeCount !== 0 ||
-      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 1 ||
-      JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
-      !mobileFixedTheme.customAccentControlsHidden || !mobileFixedTheme.remainingAppearanceControlsVisible ||
+  if (mobileFixedTheme.theme !== "nexus" || mobileFixedTheme.visualThemeCount !== 0 ||
+      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 0 ||
+      mobileFixedTheme.headerThemeOptions.length !== 0 ||
+      !mobileFixedTheme.accentControlsVisible || !mobileFixedTheme.legacyAppearanceControlsAbsent ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS mobile release must expose exactly four approved reference themes without overflow: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must preserve the fixed theme and accent-only controls without overflow: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
@@ -632,19 +632,19 @@ try {
     const metrics = await page.evaluate(() => {
       const main = document.querySelector(".main");
       const map = document.querySelector("#global-intelligence-root .ngi-map-frame");
-      const theme = document.querySelector("#header-theme");
+      const locale = document.querySelector("#header-locale");
       return {
         viewport: window.innerWidth,
         document: document.documentElement.scrollWidth,
         body: document.body.scrollWidth,
         main: main?.getBoundingClientRect().width || 0,
         map: map?.getBoundingClientRect().width || 0,
-        themeRight: theme?.getBoundingClientRect().right || 0
+        localeRight: locale?.getBoundingClientRect().right || 0
       };
     });
     responsiveWidthResults.push({ width, ...metrics });
     if (metrics.document > metrics.viewport + 2 || metrics.body > metrics.viewport + 2 ||
-        metrics.map > metrics.main + 2 || metrics.themeRight > metrics.viewport + 2) {
+        metrics.map > metrics.main + 2 || metrics.localeRight > metrics.viewport + 2) {
       throw new Error("NEXUS foldable/tablet layout overflow at " + width + "px: " + JSON.stringify(responsiveWidthResults));
     }
   }
