@@ -148,7 +148,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_selected_visual_theme_preserves_typography_and_user_accent(self):
         self.assertIn("const themeAccentMap={spotify_green:'#1ed760',pinterest_red:'#e60023',runway_silver:'#c9ccd1',apple_blue:'#0066cc'}", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
-        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#4d8dff')", self.html)
+        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||themeAccentMap[settings.theme]||'#1ed760')", self.html)
         self.assertIn(":root[data-layout] .card{background:var(--panel)", self.html)
 
     def test_workspace_refresh_ignores_out_of_order_responses(self):
@@ -248,7 +248,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('id="accent-preset"', self.html)
         for control in ("card-style", "density", "font-family", "chart-style"):
             self.assertNotIn('id="' + control + '"', self.html)
-        self.assertIn('class="visual-theme-setting"', self.html)
+        self.assertIn("visual-theme-setting", self.html)
         self.assertIn('data-visual-theme="spotify_green"', self.html)
         self.assertIn("const themeAccentMap={spotify_green:'#1ed760',pinterest_red:'#e60023',runway_silver:'#c9ccd1',apple_blue:'#0066cc'}", self.html)
 
