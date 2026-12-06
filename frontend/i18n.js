@@ -82,15 +82,15 @@
  });
  Object.assign(dictionaries.ko,{
   "시청자 지역 분석":"시청자 지역 분석",
-  "현재 연결된 플랫폼 Analytics API에서 국가별 시청자 데이터가 제공되지 않습니다. 확인 가능한 실제 데이터가 연결되면 이 영역에 표시합니다.":"현재 연결된 플랫폼 Analytics API에서 국가별 시청자 데이터가 제공되지 않습니다. 확인 가능한 실제 데이터가 연결되면 이 영역에 표시합니다."
+  "현재 NEXUS Analytics에는 국가별 시청자 데이터 연결이 완료되지 않았습니다. 실제 데이터 연결 후 이 영역에 표시합니다.":"현재 NEXUS Analytics에는 국가별 시청자 데이터 연결이 완료되지 않았습니다. 실제 데이터 연결 후 이 영역에 표시합니다."
  });
  Object.assign(dictionaries.en,{
   "시청자 지역 분석":"Audience geography",
-  "현재 연결된 플랫폼 Analytics API에서 국가별 시청자 데이터가 제공되지 않습니다. 확인 가능한 실제 데이터가 연결되면 이 영역에 표시합니다.":"Country-level audience data is not available from the connected platform Analytics API. This area will show it when verified data becomes available."
+  "현재 NEXUS Analytics에는 국가별 시청자 데이터 연결이 완료되지 않았습니다. 실제 데이터 연결 후 이 영역에 표시합니다.":"Country-level audience data is not yet integrated into NEXUS Analytics. It will appear here once verified data is connected."
  });
  Object.assign(dictionaries.ja,{
   "시청자 지역 분석":"視聴者の地域分析",
-  "현재 연결된 플랫폼 Analytics API에서 국가별 시청자 데이터가 제공되지 않습니다. 확인 가능한 실제 데이터가 연결되면 이 영역에 표시합니다.":"接続中のプラットフォームAnalytics APIでは国別視聴者データを取得できません。検証済みデータが利用可能になった場合、この領域に表示します。"
+  "현재 NEXUS Analytics에는 국가별 시청자 데이터 연결이 완료되지 않았습니다. 실제 데이터 연결 후 이 영역에 표시합니다.":"NEXUS Analyticsには国別視聴者データがまだ統合されていません。検証済みデータの接続後、この領域に表示します。"
  });
  const localeNames={ko:'한국어',en:'English',ja:'日本語'};
  const translatedNodes=new WeakMap();
