@@ -606,6 +606,8 @@
 #global-intelligence-root .ngi-map-point text{fill:#d9eaff;stroke:#071321}
 #global-intelligence-root .ngi-map-pulse{animation:ngi-map-pulse 2.6s ease-out infinite}
 #global-intelligence-root .ngi-map-point.is-observed .ngi-map-dot{fill:#38e0bd;stroke:#d9fff8}
+/* Map marker labels must not block clicks on the country geometry beneath them. */
+#global-intelligence-root .ngi-map-points text{pointer-events:none!important}
 #global-intelligence-root .ngi-map-point.is-selected .ngi-map-dot{fill:#c4a7ff;stroke:#fff;filter:drop-shadow(0 0 9px #9c7bff)}
 #global-intelligence-root .ngi-cross-market{min-width:0;align-content:start;padding:20px;border-color:#34305f;background:radial-gradient(ellipse at 100% 0%,#895bff26,transparent 48%),linear-gradient(145deg,#15152c,#0a1020)}
 #global-intelligence-root .ngi-cross-market .ngi-overlap-grid{grid-template-columns:minmax(0,1fr);gap:9px}
