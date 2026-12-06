@@ -70,7 +70,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("voice_pitch:", self.html)
 
     def test_country_map_labels_do_not_block_country_shape_interaction(self):
-        self.assertIn('.ngi-map-points{pointer-events:none!important}', self.css)
+        self.assertIn('.ngi-map-points text{pointer-events:none!important}', self.css)
 
     def test_country_map_and_global_coverage_render_from_observed_market_data(self):
         self.assertIn("NEXUS_WORLD_COUNTRIES", self.intelligence)
