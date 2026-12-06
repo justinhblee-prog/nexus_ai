@@ -136,7 +136,7 @@ try {
   await radar.locator(".ngi-region-topic").first().click();
   const selectedDetail = await radar.locator(".ngi-topic-detail").innerText();
   if (!selectedDetail.includes("Google Trends KR") || !selectedDetail.includes("81") ||
-      !selectedDetail.includes("Comparable history unavailable")) {
+      !selectedDetail.includes("비교 가능한 이력 없음") && !selectedDetail.includes("Comparable history unavailable")) {
     throw new Error("Country topic detail lost source provenance or fabricated a growth value");
   }
   await radar.locator(".ngi-topic-create").click();
