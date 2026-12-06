@@ -71,6 +71,10 @@ class HostedJobEventsApiTests(unittest.TestCase):
                         "qa_passed_count": 4,
                         "qa_failed_count": 2,
                         "qa_error_codes": ["h264_video", "audio_missing", "Bearer secret"],
+                        "previous_phase_elapsed_ms": 1234,
+                        "persisting_media_elapsed_ms": 456,
+                        "total_elapsed_ms": 2345,
+                        "failure_code": "h264_video,audio_missing",
                         "access_token": "must-not-leak",
                         "authorization": "Bearer must-not-leak",
                         "raw_error": "secret details",
@@ -81,7 +85,7 @@ class HostedJobEventsApiTests(unittest.TestCase):
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_workspace_job_events(WORKSPACE_ID, JOB_ID, self.request(), limit=50, offset=0)
-        self.assertEqual(result["items"][0]["details"], {"stage": "queued", "attempt": 2, "error_type": "RenderQualityError", "progress": 35, "qa_status": "failed", "qa_passed_count": 4, "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_missing"]})
+        self.assertEqual(result["items"][0]["details"], {"stage": "queued", "attempt": 2, "error_type": "RenderQualityError", "progress": 35, "qa_status": "failed", "qa_passed_count": 4, "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_missing"], "previous_phase_elapsed_ms": 1234, "persisting_media_elapsed_ms": 456, "total_elapsed_ms": 2345, "failure_code": "h264_video,audio_missing"})
         self.assertNotIn("access_token", str(result))
         self.assertNotIn("raw_error", str(result))
         self.assertFalse(result["has_more"])
@@ -91,6 +95,22 @@ class HostedJobEventsApiTests(unittest.TestCase):
         self.assertEqual(event_query.args[0], "shorts_job_events")
         self.assertEqual(event_query.args[1]["workspace_id"], f"eq.{WORKSPACE_ID}")
         self.assertEqual(event_query.args[1]["job_id"], f"eq.{JOB_ID}")
+
+    def test_render_duration_details_reject_invalid_values(self):
+        client = self.client_with_job_and_events([{
+            "event_id": "event-duration",
+            "event_type": "render.completed",
+            "details": {
+                "previous_phase_elapsed_ms": -1,
+                "persisting_media_elapsed_ms": 2592000001,
+                "total_elapsed_ms": True,
+                "failure_code": "Bearer secret\\n",
+            },
+            "created_at": "2026-12-01T10:00:00Z",
+        }])
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_job_events(WORKSPACE_ID, JOB_ID, self.request(), limit=50, offset=0)
+        self.assertEqual(result["items"][0]["details"], {})
 
     def test_event_history_uses_bounded_pagination(self):
         events = [{"event_id": f"event-{i}", "event_type": "render.progress", "details": {"progress": i}, "created_at": "2026-12-01T10:00:00Z"} for i in range(3)]
