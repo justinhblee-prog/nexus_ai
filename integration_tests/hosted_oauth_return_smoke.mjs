@@ -372,8 +372,9 @@ try {
   await page.locator("#topic-form button").click();
   const topicSaveResponse = await topicSaveResponsePromise;
   if (!topicSaveResponse.ok()) throw new Error("Content Planning topic save returned " + topicSaveResponse.status());
+  if (createdTopicCalls !== 1) throw new Error("Content Planning POST did not reach the workspace topic-queue API");
+  await page.locator("#refresh").click();
   await page.waitForFunction(() => document.querySelector("#topic-list")?.textContent.includes("NEXUS saved topic smoke"));
-  if (createdTopicCalls !== 1) throw new Error("Content Planning did not save a topic through the workspace API");
 
   // Human review must require the owner/admin confirmation and send approve/reject actions.
   reviewFixturesEnabled = true;
