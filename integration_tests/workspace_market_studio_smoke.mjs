@@ -59,7 +59,7 @@ try {
       return json({ approval });
     }
     if (path.endsWith("/trend-approvals")) return json({ items: trendApprovalItems });
-    if (path.endsWith("/intelligence")) return json({
+    if (path.endsWith("/intelligence/overview") || path.endsWith("/intelligence")) return json({
       as_of: "2026-12-02T00:00:00Z",
       trends: [
         { country_code: "KR", topic: "Korea AI Creator Trend", category: "technology", source: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", source_status: "success", velocity_pct: 12.5, observed_at: "2026-12-02T00:00:00Z" },
