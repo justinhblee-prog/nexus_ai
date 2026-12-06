@@ -8,6 +8,7 @@ let trendApprovalItems = [];
 let trendApprovalRequestBody = null;
 let voicePreviewBody = null;
 let createJobBody = null;
+let savedStudioProject = null;
 let preferencesSaveBody = null;
 const trends = [
   { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", observed_at: "2026-12-02T00:00:00Z", history: [] },
@@ -41,6 +42,24 @@ try {
     if (path.endsWith("/jobs") && request.method() === "POST") {
       createJobBody = request.postDataJSON();
       return json({ job: { job_id: "job-trend-context-1" }, idempotent_replay: false });
+    }
+    if (path.endsWith("/studio-project") && request.method() === "GET") {
+      return json({ project: {
+        schema_version: 1, project_id: "project-smoke-1", revision: 1,
+        profile: { width: 1080, height: 1920, fps_num: 30, fps_den: 1 },
+        duration_ms: 60000, language_variants: ["ko"],
+        tracks: [
+          { id: "video-track-1", kind: "video", order: 0, clips: [] },
+          { id: "audio-track-1", kind: "audio", order: 1, clips: [] },
+          { id: "caption-track-ko", kind: "caption", order: 2, language: "ko",
+            cues: [{ id: "cue-existing-1", start_ms: 0, end_ms: 1800, text: "기존 자막" }] }
+        ]
+      } });
+    }
+    if (path.endsWith("/studio-project") && request.method() === "PUT") {
+      const body = request.postDataJSON();
+      savedStudioProject = body.project;
+      return json({ project: { ...body.project, revision: body.expected_revision + 1 } });
     }
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
@@ -221,6 +240,29 @@ try {
     throw new Error("Studio job creation did not persist selected trend provenance: " + JSON.stringify(createJobBody));
   }
 
+  // Exercise the persisted editor project, not just the storyboard form.
+  await page.waitForFunction(() => document.querySelector("#studio-project-revision")?.textContent === "REV 1");
+  if (await page.locator("#studio-cue-rows tr[data-cue-id]").count() !== 1 ||
+      await page.locator("#studio-cue-add").isDisabled()) {
+    throw new Error("Editable timed subtitle project did not load from the project API");
+  }
+  await page.locator("#studio-cue-add").click();
+  const newCue = page.locator("#studio-cue-rows tr[data-cue-id]").last();
+  await newCue.locator("[data-start]").fill("1800");
+  await newCue.locator("[data-end]").fill("3600");
+  await newCue.locator("[data-text]").fill("저장된 타임라인 자막");
+  const projectSaveResponse = page.waitForResponse(response =>
+    response.url().includes("/studio-project") && response.request().method() === "PUT"
+  );
+  await page.locator("#studio-project-save").click();
+  const savedProjectResponse = await projectSaveResponse;
+  if (!savedProjectResponse.ok() ||
+      savedStudioProject?.tracks.find(track => track.kind === "caption" && track.language === "ko")?.cues?.length !== 2 ||
+      !savedStudioProject.tracks.find(track => track.kind === "caption" && track.language === "ko").cues.some(cue => cue.text === "저장된 타임라인 자막")) {
+    throw new Error("Edited timed subtitle cues were not persisted through the versioned Studio project API");
+  }
+  await page.waitForFunction(() => document.querySelector("#studio-project-revision")?.textContent === "REV 2");
+
   // Verify the four navigation docks are independently selectable while the approved visual theme and accent remain fixed.
   const layoutChecks = [];
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
@@ -314,7 +356,7 @@ try {
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
   }
-  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, navigationLayouts: layoutChecks, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
+  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, navigationLayouts: layoutChecks, trendToStudio: "passed", liveStoryboard: "passed", versionedStudioProjectSubtitleSave: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
 } finally {
   await browser.close();
 }
