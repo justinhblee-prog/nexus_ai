@@ -298,20 +298,7 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-theme="apple"] .item{background:#fafafc}
 :root[data-theme="apple"] .top h1{letter-spacing:-.045em;font-weight:650}
 :root[data-theme="apple"] .card h3{letter-spacing:-.02em}
-.visual-theme-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
-.visual-theme-choice{display:grid;grid-template-columns:82px minmax(0,1fr);align-items:center;gap:12px;width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--inset);color:var(--text);text-align:left;cursor:pointer}
-.visual-theme-choice:hover,.visual-theme-choice[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--inset))}
-.visual-theme-choice strong{display:block;font-size:13px}
-.visual-theme-choice small{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.4}
-.theme-swatch{height:46px;border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;align-items:end;gap:4px;overflow:hidden}
-.theme-swatch i{display:block;flex:1;height:60%;border-radius:3px}
-.theme-swatch i:nth-child(2){height:82%}
-.theme-swatch i:nth-child(3){height:44%}
-.theme-swatch.spotify{background:#121212}.theme-swatch.spotify i{background:#1ed760}
-.theme-swatch.pinterest{background:#fff}.theme-swatch.pinterest i{background:#e60023}
-.theme-swatch.runwayml{background:#000}.theme-swatch.runwayml i{background:#c9ccd1}
-.theme-swatch.apple{background:#f5f5f7}.theme-swatch.apple i{background:#0066cc}
-@media(max-width:680px){.visual-theme-options{grid-template-columns:1fr}.visual-theme-choice{grid-template-columns:70px minmax(0,1fr);padding:10px}}
+
 
 /* Market intelligence and creator editor workspace */
 .market-hero{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(260px,.8fr);gap:14px;margin:14px 0}
@@ -648,29 +635,6 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-layout] .view-head h2{font-size:17px;letter-spacing:0}
 :root[data-layout] .card h3{font-size:14px;letter-spacing:0;text-transform:none}
 :root[data-layout] .item{padding:11px;border-radius:10px}
-
-/* Curated NEXUS visual themes. Palette changes never move the navigation dock. */
-:root[data-theme="spotify_green"]{color-scheme:dark;--bg:#090d0b;--panel:#141a16;--inset:#0d130f;--line:#29362d;--text:#f2f8f3;--muted:#9aaea0;--accent:#1ed760;--green:#1ed760;--amber:#f4c16b;--rose:#fb8295;--radius:18px}
-:root[data-theme="pinterest_red"]{color-scheme:light;--bg:#f7f5f2;--panel:#fff;--inset:#f4f1ed;--line:#e6dfd9;--text:#29221f;--muted:#81736d;--accent:#e60023;--green:#2f8b65;--amber:#b8792d;--rose:#e60023;--radius:18px}
-:root[data-theme="runway_silver"]{color-scheme:dark;--bg:#090a0c;--panel:#141619;--inset:#0d0f12;--line:#30343a;--text:#f1f3f5;--muted:#9ba2aa;--accent:#c9ccd1;--green:#8bc7a3;--amber:#d7b777;--rose:#d98c95;--radius:8px}
-:root[data-theme="apple_blue"]{color-scheme:light;--bg:#f5f7fb;--panel:#fff;--inset:#f7f9fc;--line:#dce3ed;--text:#1d2735;--muted:#687789;--accent:#0066cc;--green:#26875b;--amber:#bd842b;--rose:#d45e6a;--radius:20px}
-:root[data-theme="pinterest_red"] .sidebar,:root[data-theme="apple_blue"] .sidebar{background:var(--panel);border-color:var(--line)}
-:root[data-theme="pinterest_red"] .card,:root[data-theme="apple_blue"] .card{box-shadow:0 8px 28px #1b2a3d0a}
-:root[data-theme="runway_silver"] .card{box-shadow:none;border-radius:8px}
-:root[data-theme="spotify_green"] .btn,:root[data-theme="spotify_green"] .nav button{border-radius:999px}
-:root[data-theme="pinterest_red"] .btn,:root[data-theme="pinterest_red"] .nav button,:root[data-theme="pinterest_red"] select,:root[data-theme="pinterest_red"] input{border-radius:9999px}
-:root[data-theme="pinterest_red"] .btn.primary,:root[data-theme="apple_blue"] .btn.primary{color:#fff}
-:root[data-theme="pinterest_red"] .metric strong,:root[data-theme="apple_blue"] .metric strong{color:var(--text)}
-:root[data-theme="pinterest_red"] .trend{background:#f6f6f3}
-:root[data-theme="runway_silver"] .item,:root[data-theme="runway_silver"] .setting{border-radius:6px}
-:root[data-theme="runway_silver"] .btn{border-radius:4px}
-:root[data-theme="runway_silver"] .eyebrow,:root[data-theme="runway_silver"] .metric .label,:root[data-theme="runway_silver"] .card h3{letter-spacing:.08em;text-transform:uppercase}
-:root[data-theme="apple_blue"] .card{background:#fff;border-radius:20px}
-:root[data-theme="apple_blue"] .metric:nth-child(even){background:#f5f5f7}
-:root[data-theme="apple_blue"] .btn{border-radius:9999px;padding:10px 16px}
-:root[data-theme="apple_blue"] .nav button.active{background:#eaf3ff;color:#1d2735;border-color:#c5def8}
-:root[data-theme="apple_blue"] .item{background:#fafafc}
-:root[data-theme="apple_blue"] .top h1{letter-spacing:-.045em;font-weight:650}
 
 :root[data-layout="intelligence"] .app{grid-template-columns:244px minmax(0,1fr)}
 :root[data-layout="intelligence"] .sidebar{grid-column:1;grid-row:1;position:sticky;top:0;height:100vh;flex-direction:column;align-items:stretch;padding:23px 15px;background:var(--panel);border-right:1px solid var(--line);border-bottom:0}
