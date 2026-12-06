@@ -68,8 +68,95 @@ def load_backlog(path: Path = BACKLOG) -> dict[str, Any]:
                 raise ValueError(f"agent task {task['id']} must declare non-empty write_paths")
         if int(task.get("max_attempts", 2)) < 1:
             raise ValueError("max_attempts must be positive")
+        repair_paths = task.get("auto_repair_write_paths")
+        if repair_paths is not None and (
+            task.get("kind") != "command"
+            or not isinstance(repair_paths, list) or not repair_paths
+            or any(not isinstance(item, str) or not item.strip() for item in repair_paths)
+        ):
+            raise ValueError(f"invalid auto-repair write allowlist for task {task['id']}")
     _assert_acyclic(tasks)
     return data
+
+
+def _build_auto_repair_task(target: dict[str, Any]) -> dict[str, Any]:
+    """Return the only supported generated-task shape for an opted-in check."""
+    target_id = target["id"]
+    generated_id = f"auto-repair-{target_id}"
+    dependencies = [dep for dep in target.get("depends_on", []) if dep != generated_id]
+    paths = target.get("auto_repair_write_paths")
+    if not isinstance(paths, list) or not paths:
+        raise ValueError(f"task {target_id} has no auto-repair write allowlist")
+    return {
+        "id": generated_id,
+        "kind": "agent",
+        "depends_on": dependencies,
+        "priority": max(1, int(target.get("priority", 100)) - 1),
+        "max_attempts": 1,
+        "write_paths": list(paths),
+        "prompt": (
+            "Repair one failed NEXUS acceptance task. Read AGENTS.md, "
+            "docs/DEVELOPMENT_OPERATING_PROCESS.md and docs/DEVELOPMENT_WORK_LEDGER.md first. "
+            "Inspect the exact failure, make the smallest safe correction only within the "
+            "declared write_paths, add or update a focused regression test, and run the "
+            "appropriate predefined check after the final edit. Do not weaken tests, "
+            "remove approval gates, use paid or hosted services, publish, or deploy. "
+            f"Failed task: {target_id}\\nCommand: {target.get('command', [])}"
+        ),
+    }
+
+
+def merge_generated_tasks(backlog: dict[str, Any], state: dict[str, Any]) -> int:
+    """Restore only deterministic, manifest-authorized repair tasks from durable state."""
+    tasks = backlog["tasks"]
+    by_id = {task["id"]: task for task in tasks}
+    added = 0
+    for generated in state.get("generated_tasks", []):
+        if not isinstance(generated, dict) or not isinstance(generated.get("task"), dict):
+            raise ValueError("invalid generated task record in autopilot state")
+        target_id = generated.get("target_task_id")
+        target = by_id.get(target_id)
+        if target is None:
+            raise ValueError(f"generated task references unknown target: {target_id}")
+        expected = _build_auto_repair_task(target)
+        task = generated["task"]
+        if task != expected:
+            raise ValueError(f"generated repair task does not match manifest policy: {target_id}")
+        if task["id"] not in by_id:
+            tasks.append(task)
+            by_id[task["id"]] = task
+            added += 1
+        deps = target.setdefault("depends_on", [])
+        if task["id"] not in deps:
+            deps.append(task["id"])
+    _assert_acyclic(tasks)
+    return added
+
+
+def expand_failed_tasks(backlog: dict[str, Any], state: dict[str, Any]) -> int:
+    """Create one bounded local-agent repair task for explicitly opted-in failed checks."""
+    existing = {
+        record.get("target_task_id")
+        for record in state.setdefault("generated_tasks", [])
+        if isinstance(record, dict)
+    }
+    created = 0
+    for task in list(backlog["tasks"]):
+        entry = state.setdefault("tasks", {}).get(task["id"], {})
+        paths = task.get("auto_repair_write_paths")
+        if (task.get("kind") != "command" or entry.get("status") != "failed"
+                or not isinstance(paths, list) or not paths
+                or task["id"] in existing):
+            continue
+        generated = _build_auto_repair_task(task)
+        state["generated_tasks"].append({
+            "target_task_id": task["id"], "task": generated, "created_at": now(),
+        })
+        existing.add(task["id"])
+        created += 1
+    if created:
+        merge_generated_tasks(backlog, state)
+    return created
 
 
 def _assert_acyclic(tasks: list[dict[str, Any]]) -> None:
@@ -94,10 +181,12 @@ def _assert_acyclic(tasks: list[dict[str, Any]]) -> None:
 
 def load_state(path: Path = STATE_FILE) -> dict[str, Any]:
     if not path.exists():
-        return {"version": 1, "updated_at": now(), "tasks": {}}
+        return {"version": 1, "updated_at": now(), "tasks": {}, "generated_tasks": []}
     state = json.loads(path.read_text(encoding="utf-8"))
-    if state.get("version") != 1 or not isinstance(state.get("tasks"), dict):
+    if (state.get("version") != 1 or not isinstance(state.get("tasks"), dict)
+            or not isinstance(state.get("generated_tasks", []), list)):
         raise ValueError("unsupported or corrupt autopilot state")
+    state.setdefault("generated_tasks", [])
     # A process interruption must not strand a claimed job forever.
     # Preserve the interrupted attempt in history before making it schedulable.
     for task_id, item in state["tasks"].items():
@@ -615,11 +704,17 @@ def watch(backlog_path: Path, state_path: Path, *, enable_agent: bool = False,
                 apply_approvals(backlog, state, approvals)
                 if approvals:
                     save_state(state, state_path)
+                merge_generated_tasks(backlog, state)
                 last_code = run(
                     backlog, state, enable_agent=enable_agent,
                     max_jobs=max_jobs, workers=workers, timeout=timeout,
                     state_path=state_path,
                 )
+                if enable_agent and last_code != 130:
+                    generated_count = expand_failed_tasks(backlog, state)
+                    if generated_count:
+                        save_state(state, state_path)
+                        print(f"[AUTOPILOT] generated {generated_count} bounded repair task(s) for the next cycle")
             if last_code == 130:
                 return 130
             cycle += 1

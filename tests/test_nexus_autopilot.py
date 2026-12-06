@@ -57,6 +57,53 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertTrue(TRACK_TEST_PATTERNS["l2"])
         self.assertTrue(TRACK_TEST_PATTERNS["l3"])
 
+    def test_repository_backlog_uses_explicit_repair_allowlist_only_for_runner(self):
+        tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
+        self.assertEqual(
+            tasks["automation-runner-completion"]["auto_repair_write_paths"],
+            ["scripts/nexus_autopilot.py", "tests/test_nexus_autopilot.py"],
+        )
+        self.assertFalse(any(
+            "auto_repair_write_paths" in task
+            for task_id, task in tasks.items()
+            if task_id != "automation-runner-completion"
+        ))
+
+    def test_failed_opted_in_check_expands_to_one_persistent_repair_task(self):
+        backlog = {"tasks": [{
+            "id": "automation-check", "kind": "command", "command": ["python", "-m", "compileall"],
+            "depends_on": ["baseline"], "priority": 20, "max_attempts": 2,
+            "auto_repair_write_paths": ["scripts/nexus_autopilot.py", "tests/test_nexus_autopilot.py"],
+        }, {"id": "baseline", "kind": "command", "command": ["git", "diff", "--check"]}]}
+        state = {"version": 1, "tasks": {
+            "automation-check": {"status": "failed", "attempts": 1, "history": [{"status": "failed"}]}
+        }, "generated_tasks": []}
+        created = autopilot.expand_failed_tasks(backlog, state)
+        self.assertEqual(created, 1)
+        self.assertEqual(len(state["generated_tasks"]), 1)
+        generated = state["generated_tasks"][0]["task"]
+        self.assertEqual(generated["id"], "auto-repair-automation-check")
+        self.assertEqual(generated["kind"], "agent")
+        self.assertEqual(generated["write_paths"], ["scripts/nexus_autopilot.py", "tests/test_nexus_autopilot.py"])
+        target = next(task for task in backlog["tasks"] if task["id"] == "automation-check")
+        self.assertEqual(target["depends_on"], ["baseline", generated["id"]])
+        self.assertEqual(autopilot.expand_failed_tasks(backlog, state), 0)
+        restored = {"tasks": [{"id": "automation-check", "kind": "command", "command": ["python", "-m", "compileall"], "depends_on": ["baseline"], "priority": 20, "max_attempts": 2, "auto_repair_write_paths": ["scripts/nexus_autopilot.py", "tests/test_nexus_autopilot.py"]}, {"id": "baseline", "kind": "command", "command": ["git", "diff", "--check"]}], "generated_tasks": []}
+        self.assertEqual(autopilot.merge_generated_tasks(restored, state), 1)
+        self.assertEqual(autopilot.merge_generated_tasks(restored, state), 0)
+        restored_target = next(task for task in restored["tasks"] if task["id"] == "automation-check")
+        self.assertIn(generated["id"], restored_target["depends_on"])
+
+    def test_failed_check_requires_opt_in_but_can_repair_after_retry_budget(self):
+        task = {"id": "check", "kind": "command", "command": ["git", "diff", "--check"], "max_attempts": 1}
+        backlog = {"tasks": [task]}
+        state = {"tasks": {"check": {"status": "failed", "attempts": 1}}, "generated_tasks": []}
+        self.assertEqual(autopilot.expand_failed_tasks(backlog, state), 0)
+        self.assertEqual(state["generated_tasks"], [])
+        task["auto_repair_write_paths"] = ["scripts/nexus_autopilot.py"]
+        self.assertEqual(autopilot.expand_failed_tasks(backlog, state), 1)
+        self.assertEqual(len(state["generated_tasks"]), 1)
+
     def test_watch_mode_reloads_backlog_and_runs_repeated_bounded_cycles(self):
         with tempfile.TemporaryDirectory() as folder:
             state_path = Path(folder) / "state.json"

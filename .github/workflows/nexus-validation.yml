@@ -3,6 +3,8 @@ name: NEXUS validation
 on:
   pull_request:
     branches:
+      - feat/nexus-autopilot-failure-task-expansion-20261206
+      - feat/nexus-autopilot-process-supervisor-20261206
       - feat/nexus-continuous-watch-loop-20261206
       - fix/nexus-approved-trend-row-integrity-20261206
       - fix/nexus-trend-context-string-shapes-20261206
@@ -30,6 +32,7 @@ on:
       - feat/nexus-studio-audio-waveform-20261204
   push:
     branches:
+      - feat/nexus-autopilot-failure-task-expansion-20261206
       - feat/nexus-autopilot-process-supervisor-20261206
       - feat/nexus-continuous-watch-loop-20261206
       - fix/nexus-trend-context-string-shapes-20261206
