@@ -57,6 +57,18 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertTrue(TRACK_TEST_PATTERNS["l2"])
         self.assertTrue(TRACK_TEST_PATTERNS["l3"])
 
+    def test_repository_backlog_uses_explicit_repair_allowlist_only_for_runner(self):
+        tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
+        self.assertEqual(
+            tasks["automation-runner-completion"]["auto_repair_write_paths"],
+            ["scripts/nexus_autopilot.py", "tests/test_nexus_autopilot.py"],
+        )
+        self.assertFalse(any(
+            "auto_repair_write_paths" in task
+            for task_id, task in tasks.items()
+            if task_id != "automation-runner-completion"
+        ))
+
     def test_failed_opted_in_check_expands_to_one_persistent_repair_task(self):
         backlog = {"tasks": [{
             "id": "automation-check", "kind": "command", "command": ["python", "-m", "compileall"],
