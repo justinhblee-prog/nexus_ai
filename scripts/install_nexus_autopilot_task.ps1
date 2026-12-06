@@ -31,7 +31,7 @@ if ($RestartDelaySeconds -lt 1) { throw "RestartDelaySeconds must be positive" }
 
 $pwsh = (Get-Command pwsh.exe -ErrorAction Stop).Source
 $arguments = @(
-    "-NoLogo", "-NoProfile", "-NonInteractive",
+    "-WindowStyle", "Hidden", "-NoLogo", "-NoProfile", "-NonInteractive",
     "-File", "`"$launcher`"",
     "-EnableAgent", "-Watch",
     "-IntervalSeconds", "$IntervalSeconds",
