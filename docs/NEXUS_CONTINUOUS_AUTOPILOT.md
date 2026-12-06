@@ -35,6 +35,24 @@ The normal invocation is deliberately bounded and exits after it drains the curr
 
 Watch mode reloads the backlog on every cycle, reacquires the durable queue lock, reconciles task definitions and interrupted claims, and processes newly-ready work. It waits between cycles even when no work is ready. Ctrl+C stops cleanly; task state and attempt history remain checkpointed. The watch loop does not approve gated work, reset exhausted failures, publish content, or deploy. Failed tasks retain bounded retry limits; approval tasks remain blocked until explicitly approved. The PowerShell launcher supervises the Python watch process: an unexpected non-zero process exit is restarted after `-RestartDelaySeconds` (15 seconds by default), with durable state reloaded on restart. `-MaxRestarts 0` means unlimited restarts; set a positive value to cap them. Exit code 130 is treated as an intentional operator stop and is never restarted.
 
+## Optional Windows logon resume
+
+For recovery after a Windows restart or user sign-out/sign-in, the repository includes an opt-in per-user Task Scheduler registration. Run this once from the repository root in the intended Windows account:
+
+```powershell
+.\scripts\install_nexus_autopilot_task.ps1
+```
+
+The task starts at that user's next sign-in, runs the existing PowerShell supervisor in hidden/non-interactive mode, and is configured to restart after an unexpected task-process failure. It uses the current user's permissions (no administrator elevation or stored password), the local Python environment and local Ollama service. It does not run before sign-in, while the machine is powered off, or while the user is signed out. The task never approves gated work or changes publishing/deployment policy.
+
+Remove the scheduled task with:
+
+```powershell
+.\scripts\install_nexus_autopilot_task.ps1 -Uninstall
+```
+
+This registration is deliberately separate from the normal watch command: no scheduled task is installed unless the user explicitly runs the installer. It can be inspected in Windows Task Scheduler under Task Scheduler Library as NEXUS Studio Pro Autopilot.
+
 ## Execution and recovery
 
 - Tasks are defined in `automation/backlog.json`; each has a stable ID, dependencies, priority, bounded retries, and a task kind.
