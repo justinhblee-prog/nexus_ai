@@ -43,7 +43,7 @@ For recovery after a Windows restart or user sign-out/sign-in, the repository in
 .\scripts\install_nexus_autopilot_task.ps1
 ```
 
-The task starts at that user's next sign-in, runs the existing PowerShell supervisor in hidden/non-interactive mode, and is configured to restart after an unexpected task-process failure. It uses the current user's permissions (no administrator elevation or stored password), the local Python environment and local Ollama service. It does not run before sign-in, while the machine is powered off, or while the user is signed out. The task never approves gated work or changes publishing/deployment policy.
+The task starts at that user's next sign-in, runs the existing PowerShell supervisor in hidden/non-interactive mode, and is configured to restart after an unexpected task-process failure. The installer captures the active `python` executable (or accepts `-PythonPath <full-path>`) and passes that exact interpreter to the supervisor, so the scheduled task does not depend on an interactive shell's later virtual-environment activation. Run the installer with the project's virtual environment active, or supply its Python executable explicitly. It uses the current user's permissions (no administrator elevation or stored password) and the local Ollama service. It does not run before sign-in, while the machine is powered off, or while the user is signed out. The task never approves gated work or changes publishing/deployment policy.
 
 Remove the scheduled task with:
 
