@@ -5,7 +5,8 @@ param(
     [int]$IntervalSeconds = 60,
     [int]$MaxJobs = 40,
     [int]$Workers = 2,
-    [int]$RestartDelaySeconds = 15
+    [int]$RestartDelaySeconds = 15,
+    [string]$PythonPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,6 +29,12 @@ if ($IntervalSeconds -lt 10) { throw "IntervalSeconds must be at least 10" }
 if ($MaxJobs -lt 1) { throw "MaxJobs must be positive" }
 if ($Workers -lt 1) { throw "Workers must be positive" }
 if ($RestartDelaySeconds -lt 1) { throw "RestartDelaySeconds must be positive" }
+if (-not $PythonPath) {
+    $python = Get-Command python -ErrorAction Stop
+    $PythonPath = $python.Source
+}
+if (-not (Test-Path -LiteralPath $PythonPath -PathType Leaf)) { throw "PythonPath does not exist: $PythonPath" }
+$PythonPath = (Resolve-Path -LiteralPath $PythonPath).Path
 
 $pwsh = (Get-Command pwsh.exe -ErrorAction Stop).Source
 $arguments = @(
@@ -37,7 +44,8 @@ $arguments = @(
     "-IntervalSeconds", "$IntervalSeconds",
     "-MaxJobs", "$MaxJobs",
     "-Workers", "$Workers",
-    "-RestartDelaySeconds", "$RestartDelaySeconds"
+    "-RestartDelaySeconds", "$RestartDelaySeconds",
+    "-PythonPath", "`"$PythonPath`""
 ) -join " "
 
 $action = New-ScheduledTaskAction -Execute $pwsh -Argument $arguments -WorkingDirectory $repo
