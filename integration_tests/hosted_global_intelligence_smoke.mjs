@@ -130,20 +130,17 @@ try {
     throw new Error("Source-local score and score label were not displayed");
   }
   // Unsafe and credentialed source URLs must remain non-clickable in country details.
-  await radar.locator('.ngi-country-shape[data-map-country="US"]').focus();
-  await radar.locator('.ngi-country-shape[data-map-country="US"]').press("Enter");
+  await radar.locator('.ngi-map-point[data-map-country="US"]').click();
   await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("Unsafe source must not become a link"));
   await radar.locator(".ngi-region-topic").first().click();
   if (await radar.locator(".ngi-topic-detail a").count()) throw new Error("Unsafe source URL was rendered as a clickable link");
-  await radar.locator('.ngi-country-shape[data-map-country="JP"]').focus();
-  await radar.locator('.ngi-country-shape[data-map-country="JP"]').press("Enter");
+  await radar.locator('.ngi-map-point[data-map-country="JP"]').click();
   await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("Credentialed source must not become a link"));
   await radar.locator(".ngi-region-topic").first().click();
   if (await radar.locator(".ngi-topic-detail a").count()) throw new Error("Credentialed source URL was rendered as a clickable link");
 
   // Selecting a country opens its detail panel; selecting a topic creates an approval, never a job.
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
+  await radar.locator('.ngi-map-point[data-map-country="KR"]').click();
   await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("NEXUS Global Radar Signal"));
   await radar.locator(".ngi-region-topic").first().click();
   const selectedDetail = await radar.locator(".ngi-topic-detail").innerText();
@@ -220,8 +217,7 @@ try {
   await page.locator('.nav [data-view="dashboard"]').click();
 
   // Keep the selected market while switching the workspace language.
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
+  await radar.locator('.ngi-map-point[data-map-country="KR"]').click();
   await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="KR"]')?.getAttribute("aria-pressed") === "true");
   await page.waitForSelector(".ngi-region-panel .ngi-region-topic");
   const selectedCountryPanel = await page.locator(".ngi-region-panel").innerText();
