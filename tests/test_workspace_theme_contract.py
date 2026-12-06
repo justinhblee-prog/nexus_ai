@@ -58,6 +58,29 @@ def test_workspace_exposes_all_nine_approved_workspaces():
         assert label in source
 
 
+def test_all_nine_workspace_labels_have_english_and_japanese_translations():
+    source = (ROOT / "workspace.html").read_text(encoding="utf-8")
+    i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    labels = (
+        "글로벌 인텔리전스",
+        "트렌드 분석",
+        "콘텐츠 기획",
+        "AI 콘텐츠 제작",
+        "검토 및 승인",
+        "게시 및 계정 관리",
+        "성과 분석",
+        "운영 및 자동화",
+        "워크스페이스 설정",
+    )
+    for label in labels:
+        assert label in source
+        assert f'"{label}":' in i18n
+    assert '"글로벌 인텔리전스":"Global Intelligence"' in i18n
+    assert '"글로벌 인텔리전스":"グローバルインテリジェンス"' in i18n
+    assert '"콘텐츠 기획":"Content Planning"' in i18n
+    assert '"콘텐츠 기획":"コンテンツ企画"' in i18n
+
+
 def test_fixed_theme_uses_the_approved_design_tokens():
     source = (ROOT / "workspace.html").read_text(encoding="utf-8")
     for token in ("--bg:#050811", "--panel:#0b101d", "--inset:#060a14", "--line:#202a3d", "--text:#f4f7fb", "--muted:#91a0b8", "--accent:#4d8dff", "--green:#39d6a0", "--amber:#f4c16b", "--rose:#fb8295"):
