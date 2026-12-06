@@ -97,3 +97,14 @@ The PowerShell launcher exposes the same read-only view:
 
 The JSON snapshot reports the manifest and generated-task totals, counts by task state, dependency-ready tasks, active/failed/blocked task IDs, the last state update timestamp, and whether the queue lock exists and its owner PID appears active. The command is read-only: it never removes a stale lock or rewrites interrupted task entries. An unreadable state or unverifiable lock is reported rather than repaired automatically.
 
+
+
+### Process-health fields (2026-12-06)
+
+The read-only status snapshot additionally reports:
+
+- `process_health`: `active` when the queue-lock owner PID is verifiably alive, `orphaned` when saved tasks remain `running` without a live lock owner, `idle` when no task is stranded, or `unknown` when lock ownership cannot be inspected safely.
+- `orphaned_running_tasks`: the exact saved task IDs that appear stranded. They are reported only; status inspection never resets them. The next normal runner invocation performs the existing interruption-recovery transition and records it in task history.
+- `state_age_seconds`: age of the last durable state update, or null when no valid timestamp is available.
+
+A stale lock with no stranded running task is not treated as proof of an active worker. The snapshot also preserves the raw lock fields (`exists`, `owner_pid`, and `owner_running`) so operators can distinguish an idle queue from an unverifiable process state.
