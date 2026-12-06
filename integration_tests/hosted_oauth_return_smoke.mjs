@@ -349,7 +349,7 @@ try {
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = {
-    theme: "apple_blue", accent: "#4d8dff", density: "comfortable",
+    theme: "editorial_dark", accent: "#4d8dff", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
@@ -560,11 +560,11 @@ try {
     }),
     legacyAppearanceControlsAbsent: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => !document.querySelector(selector))
   }));
-  if (visualThemeState.theme !== "apple_blue" || visualThemeState.visualThemeCount !== 1 ||
-      visualThemeState.themeCount !== 4 || visualThemeState.headerThemeCount !== 0 ||
+  if (visualThemeState.theme !== "editorial_dark" || visualThemeState.visualThemeCount !== 0 ||
+      visualThemeState.themeCount !== 0 || visualThemeState.headerThemeCount !== 0 ||
       visualThemeState.headerThemeOptions.length !== 0 ||
       !visualThemeState.accentControlsVisible || !visualThemeState.legacyAppearanceControlsAbsent) {
-    throw new Error("NEXUS must keep four selectable visual themes independent from navigation layout: " + JSON.stringify(visualThemeState));
+    throw new Error("NEXUS must keep one fixed Editorial Dark theme independent from navigation layout: " + JSON.stringify(visualThemeState));
   }
 
   await page.evaluate(() => {
@@ -628,12 +628,12 @@ try {
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "apple_blue" || mobileFixedTheme.visualThemeCount !== 1 ||
-      mobileFixedTheme.themeCount !== 4 || mobileFixedTheme.headerThemeCount !== 0 ||
+  if (mobileFixedTheme.theme !== "editorial_dark" || mobileFixedTheme.visualThemeCount !== 0 ||
+      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 0 ||
       mobileFixedTheme.headerThemeOptions.length !== 0 ||
       !mobileFixedTheme.accentControlsVisible || !mobileFixedTheme.legacyAppearanceControlsAbsent ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS mobile release must preserve four visual themes and accent controls without overflow: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must preserve the fixed Editorial Dark theme and accent controls without overflow: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('.nav [data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
