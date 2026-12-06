@@ -120,8 +120,6 @@ try {
   if (!(await radar.innerText()).includes("81") || !(await radar.innerText()).includes("Google Trends index")) {
     throw new Error("Source-local score and score label were not displayed");
   }
-  if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
-
   // Unsafe and credentialed source URLs must remain non-clickable in country details.
   await radar.locator('.ngi-country-shape[data-map-country="US"]').click();
   await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("Unsafe source must not become a link"));
@@ -137,8 +135,9 @@ try {
   await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("NEXUS Global Radar Signal"));
   await radar.locator(".ngi-region-topic").first().click();
   const selectedDetail = await radar.locator(".ngi-topic-detail").innerText();
-  if (!selectedDetail.includes("Google Trends KR") || !selectedDetail.includes("81")) {
-    throw new Error("Country topic detail lost its source metric provenance");
+  if (!selectedDetail.includes("Google Trends KR") || !selectedDetail.includes("81") ||
+      !selectedDetail.includes("Comparable history unavailable")) {
+    throw new Error("Country topic detail lost source provenance or fabricated a growth value");
   }
   await radar.locator(".ngi-topic-create").click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
