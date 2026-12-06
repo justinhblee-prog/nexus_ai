@@ -35,6 +35,12 @@ class FeedConnectivityContractTests(unittest.TestCase):
         self.assertIn("Google News US", {label for _, label, _ in RSS_FEEDS})
         self.assertIn("Google News JP", {label for _, label, _ in RSS_FEEDS})
         self.assertIn("Google News GB", {label for _, label, _ in RSS_FEEDS})
+        from urllib.parse import parse_qs, urlsplit
+
+        korea_news_url = next(url for region, label, url in RSS_FEEDS if region == "KR" and label == "Google News KR")
+        korea_news_query = parse_qs(urlsplit(korea_news_url).query)
+        self.assertEqual(korea_news_query, {"hl": ["ko"], "gl": ["KR"], "ceid": ["KR:ko"]})
+        self.assertNotIn("ko-KR", korea_news_url)
         self.assertIn("BBC News", {label for _, label, _ in RSS_FEEDS})
         for region in ("KR", "US", "JP", "GB"):
             self.assertIn("Google Trends " + region, {label for _, label, _ in RSS_FEEDS})
