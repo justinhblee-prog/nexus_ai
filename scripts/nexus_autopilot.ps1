@@ -6,7 +6,9 @@ param(
     [int]$TimeoutSeconds = 1800,
     [string[]]$ApproveTask = @(),
     [switch]$RetryFailed,
-    [switch]$Plan
+    [switch]$Plan,
+    [switch]$Watch,
+    [int]$IntervalSeconds = 60
 )
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -22,6 +24,7 @@ if ($EnableAgent) { $argsList += "--enable-agent" }
 if ($RetryFailed) { $argsList += "--retry-failed" }
 foreach ($taskId in $ApproveTask) { $argsList += @("--approve-task", $taskId) }
 if ($Plan) { $argsList += "--plan" }
+if ($Watch) { $argsList += @("--watch", "--interval-seconds", "$IntervalSeconds") }
 Push-Location $repo
 try {
     & $python.Source @argsList
