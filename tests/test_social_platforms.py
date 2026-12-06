@@ -24,6 +24,11 @@ class SocialPlatformCatalogTests(unittest.TestCase):
         self.assertEqual(youtube["status"], "ready")
         self.assertTrue(youtube["connectable"])
 
+    def test_youtube_readiness_accepts_trailing_slash_on_hosted_app_origin(self):
+        env = {"NEXUS_GOOGLE_OAUTH_CLIENT_ID": "configured", "NEXUS_GOOGLE_OAUTH_CLIENT_SECRET": "configured", "NEXUS_GOOGLE_OAUTH_REDIRECT_URI": "https://example.test/api/hosted/youtube/callback", "NEXUS_HOSTED_APP_URL": "https://example.test/"}
+        youtube = next(item for item in get_social_platform_catalog(env) if item["id"] == "youtube")
+        self.assertTrue(youtube["connectable"])
+
     def test_missing_youtube_oauth_configuration_is_not_misreported_as_ready(self):
         youtube = next(item for item in get_social_platform_catalog({}) if item["id"] == "youtube")
         self.assertEqual(youtube["status"], "setup_required")
