@@ -146,7 +146,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261204142025_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
 
     def test_selected_visual_theme_preserves_typography_and_user_accent(self):
-        self.assertIn("const themeAccentMap={spotify_green:'#1ed760',pinterest_red:'#e60023',runway_silver:'#c9ccd1',apple_blue:'#0066cc}", self.html)
+        self.assertIn("const themeAccentMap={spotify_green:'#1ed760',pinterest_red:'#e60023',runway_silver:'#c9ccd1',apple_blue:'#0066cc'}", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
         self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#4d8dff')", self.html)
         self.assertIn(":root[data-layout] .card{background:var(--panel)", self.html)
