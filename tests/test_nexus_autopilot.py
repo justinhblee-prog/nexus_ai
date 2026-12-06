@@ -111,6 +111,7 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertIn("New-ScheduledTaskPrincipal -UserId $userId -LogonType Interactive -RunLevel Limited", installer)
         self.assertIn("-ExecutionTimeLimit ([TimeSpan]::Zero)", installer)
         self.assertIn("-RestartCount 999", installer)
+        self.assertIn('"-WindowStyle", "Hidden"', installer)
         self.assertIn("Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false", installer)
         self.assertNotIn("-RunLevel Highest", installer)
         self.assertNotIn("Register-ScheduledTask", installer.split("if ($Uninstall)")[0])
