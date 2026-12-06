@@ -221,8 +221,37 @@ try {
     throw new Error("Studio job creation did not persist selected trend provenance: " + JSON.stringify(createJobBody));
   }
 
+  // Verify the four navigation docks are independently selectable while the approved visual theme and accent remain fixed.
+  const layoutChecks = [];
+  for (const layout of ["intelligence", "creator", "global", "operations"]) {
+    const saveResponse = page.waitForResponse(response =>
+      response.url().includes("/preferences") && response.request().method() === "PUT"
+    );
+    await page.locator("#header-layout").selectOption(layout);
+    const response = await saveResponse;
+    if (!response.ok()) throw new Error("Navigation layout preference failed to persist: " + layout);
+    const state = await page.evaluate(() => ({
+      layout: document.documentElement.dataset.layout,
+      theme: document.documentElement.dataset.theme,
+      accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+      navDestinations: [...document.querySelectorAll(".nav [data-view]")].map(node => node.dataset.view)
+    }));
+    const expectedViews = ["dashboard", "discovery", "planning", "studio", "review", "publishing", "analytics", "operations", "settings"];
+    if (state.layout !== layout || state.theme !== "editorial_dark" || state.accent !== "#9b87f5" ||
+        expectedViews.some(view => !state.navDestinations.includes(view))) {
+      throw new Error("Navigation layout changed theme/accent or hid a workspace: " + layout + " " + JSON.stringify(state));
+    }
+    layoutChecks.push(layout);
+  }
+  // Restore the default layout before the responsive workspace sweep.
+  const restoreLayout = page.waitForResponse(response =>
+    response.url().includes("/preferences") && response.request().method() === "PUT"
+  );
+  await page.locator("#header-layout").selectOption("intelligence");
+  await restoreLayout;
+
   const viewportChecks = [];
-  for (const [width, height] of [[344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
+  for (const [width, height] of [[320, 740], [344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     await page.locator('.nav [data-view="dashboard"]').click();
     const metrics = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, rootWidth: document.querySelector("#global-intelligence-root")?.getBoundingClientRect().width || 0 }));
@@ -263,7 +292,7 @@ try {
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
   }
-  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
+  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, navigationLayouts: layoutChecks, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
 } finally {
   await browser.close();
 }
