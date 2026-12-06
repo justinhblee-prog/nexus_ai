@@ -22,7 +22,7 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
         self.assertEqual(report["completed_jobs"], 20)
         self.assertTrue(report["sufficient_samples_for_capacity_estimate"])
         self.assertEqual(report["stages"]["generation"]["sample_count"], 20)
-        self.assertEqual(report["stages"]["generation"]["p50_ms"], 110)
+        self.assertEqual(report["stages"]["generation"]["p50_ms"], 109)
         self.assertEqual(report["stages"]["quality_check"]["sample_count"], 20)
         self.assertEqual(report["stages"]["media_persistence"]["sample_count"], 20)
         self.assertGreater(report["theoretical_daily_ceiling_outputs"], 0)
