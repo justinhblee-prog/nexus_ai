@@ -20,20 +20,16 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("$('header-layout').onchange=async()=>", self.html)
         self.assertIn("await persistWorkspaceSettings()", self.html)
 
-    def test_dashboard_presentations_are_separate_from_navigation_placement(self):
-        for mode in ("intelligence", "creator", "global", "executive"):
-            self.assertIn('data-presentation-choice="' + mode + '"', self.html)
-            self.assertIn('value="' + mode + '"', self.html)
+    def test_dashboard_does_not_expose_four_fake_layouts_as_the_agreed_analytics_mockups(self):
         self.assertIn("presentation_mode:'intelligence'", self.html)
         self.assertIn("dataset.presentation=settings.presentation_mode", self.html)
         self.assertIn("presentation_mode:normalizePresentationMode(snapshot.presentation_mode)", self.html)
         self.assertIn('id="header-layout"', self.html)
-        self.assertIn('id="dashboard-presentation"', self.html)
+        self.assertNotIn('id="dashboard-presentation"', self.html)
+        self.assertNotIn('data-presentation-choice=', self.html)
         migration = (ROOT / "supabase" / "migrations" / "20261206155706_nexus_dashboard_presentation_mode.sql").read_text(encoding="utf-8")
         self.assertIn("presentation_mode text NOT NULL DEFAULT 'intelligence'", migration)
         self.assertIn("'executive'", migration)
-        self.assertIn('"대시보드 시안":"Dashboard presentation"', self.i18n)
-        self.assertIn('"대시보드 시안":"ダッシュボード表示"', self.i18n)
 
     def test_switching_navigation_views_resets_the_page_to_top(self):
         self.assertIn("window.scrollTo({top:0,behavior:'auto'})", self.html)

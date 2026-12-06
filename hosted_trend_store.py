@@ -106,6 +106,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
         offset += len(page)
     all_items = []
     seen = set()
+    raw_valid_signal_count = sum(bool(str(row.get("topic") or "").strip()) for row in rows)
     for row in rows:
         item = dict(row)
         topic = str(item.get("topic") or "").strip()
@@ -286,6 +287,15 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
     display_items = all_items if not selected_region else [item for item in all_items if item["region"] == selected_region]
     return {
         "items": display_items[:safe_limit],
+        "data_quality": {
+            "raw_valid_signal_count": raw_valid_signal_count,
+            "unique_signal_count": len(all_items),
+            "duplicate_signal_count": max(0, raw_valid_signal_count - len(all_items)),
+            "dedupe_key": "region + source_name + normalized_topic",
+            "inventory_truncated": inventory_truncated,
+            "observation_store_available": observation_store_available,
+            "last_scan_at": scan.get("completed_at") or scan.get("updated_at"),
+        },
         "inventory_truncated": inventory_truncated,
         "scan": scan,
         "market_summary": market_summary,

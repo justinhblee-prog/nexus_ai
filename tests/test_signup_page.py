@@ -353,7 +353,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
             self.assertIn('value="' + theme + '"', workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn('data-layout-choice="' + layout + '"', workspace)
-        self.assertIn("현재 승인된 디자인은 유지하고 메뉴 위치와 정보 배치만 변경합니다.", workspace)
+        self.assertNotIn('class="setting dashboard-presentation-setting"', workspace)
 
 
 if __name__ == "__main__":

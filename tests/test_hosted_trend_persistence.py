@@ -111,6 +111,10 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(result["items"][2]["source_url"], "http://example.test/b")
         self.assertIsNone(result["items"][3]["source_url"])
         self.assertEqual(result["scan"]["status"], "partial")
+        self.assertEqual(result["data_quality"]["raw_valid_signal_count"], 5)
+        self.assertEqual(result["data_quality"]["unique_signal_count"], 4)
+        self.assertEqual(result["data_quality"]["duplicate_signal_count"], 1)
+        self.assertEqual(result["data_quality"]["dedupe_key"], "region + source_name + normalized_topic")
         self.assertEqual(client.select.call_args_list[1].args[1]["order"], "updated_at.desc")
         self.assertTrue(result["available"])
 

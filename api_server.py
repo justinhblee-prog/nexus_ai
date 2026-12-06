@@ -4333,6 +4333,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["market_timeseries"] = trend_data.get("market_timeseries") or []
         snapshot["global_timeseries"] = trend_data.get("global_timeseries") or []
         snapshot["country_coverage"] = trend_data.get("country_coverage") or []
+        snapshot["data_quality"] = trend_data.get("data_quality") or {}
         snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
         return snapshot
     except HTTPException:

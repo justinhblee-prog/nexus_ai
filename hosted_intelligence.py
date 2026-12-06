@@ -101,6 +101,16 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "source_status": _text(row.get("source_status"), 32),
         "stale": bool(row.get("stale", False)),
         "velocity_pct": velocity,
+        "history": [
+            {
+                "observed_at": _text(point.get("observed_at"), 40),
+                "source_score": _number(point.get("source_score")),
+                "source_score_label": _text(point.get("source_score_label"), 48),
+                "source_rank": _number(point.get("source_rank")),
+            }
+            for point in row.get("history", [])[:7]
+            if isinstance(point, dict)
+        ] if isinstance(row.get("history"), list) else [],
         "observed_at": _text(row.get("observed_at") or row.get("created_at"), 40),
     }
 
