@@ -107,6 +107,7 @@ def main() -> None:
         "fix/nexus-approved-trend-row-integrity-20261206",
         "fix/nexus-trend-context-string-shapes-20261206",
         "feat/nexus-continuous-watch-loop-20261206",
+        "feat/nexus-autopilot-process-supervisor-20261206",
         # Explicitly permitted stacked bases for the local-agent runtime hardening chain.
         "feat/nexus-local-agent-track-tasks-20261205",
         "feat/nexus-agent-write-scope-guard-v2-20261205",
