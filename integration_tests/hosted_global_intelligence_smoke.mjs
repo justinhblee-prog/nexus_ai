@@ -11,10 +11,14 @@ const preferenceWrites = [];
 const intelligence = {
   as_of: "2026-12-03T00:00:00Z",
   scope: "mixed_shared_and_on_demand_public_feeds",
-  total: 2,
-  global_summary: { configured_market_count: 46, observed_market_count: 1 },
-  regions: [{ country_code: "KR", trend_count: 2 }],
-  country_coverage: [{ region: "KR", name: "대한민국", signal_count: 2, coverage_status: "observed" }],
+  total: 3,
+  global_summary: { configured_market_count: 46, observed_market_count: 3 },
+  regions: [{ country_code: "KR", trend_count: 1 }, { country_code: "US", trend_count: 1 }, { country_code: "JP", trend_count: 1 }],
+  country_coverage: [
+    { region: "KR", name: "대한민국", signal_count: 1, source_count: 1, successful_source_count: 1, configured_source_count: 1, coverage_status: "observed" },
+    { region: "US", name: "미국", signal_count: 1, source_count: 1, successful_source_count: 1, configured_source_count: 1, coverage_status: "observed" },
+    { region: "JP", name: "일본", signal_count: 1, source_count: 1, successful_source_count: 1, configured_source_count: 1, coverage_status: "observed" }
+  ],
   category_summary: [{ category: "technology", signal_count: 2, market_count: 1, source_count: 1 }],
   global_timeseries: [],
   fallback_scan: { status: "partial", source_count: 2 },
