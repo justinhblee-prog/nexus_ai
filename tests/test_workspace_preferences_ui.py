@@ -148,7 +148,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_fixed_editorial_theme_preserves_typography_and_user_accent(self):
         self.assertIn("const themeAccentMap={nexus:'#4d8dff'}", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
-        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#1ed760')", self.html)
+        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#4d8dff')", self.html)
         self.assertIn(":root[data-layout] .card{background:var(--panel)", self.html)
 
     def test_workspace_refresh_ignores_out_of_order_responses(self):
