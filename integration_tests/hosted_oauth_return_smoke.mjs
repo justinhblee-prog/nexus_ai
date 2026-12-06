@@ -266,7 +266,7 @@ try {
   });
   await page.waitForSelector("#view-studio.active", { timeout: 10000 });
   await page.waitForFunction(() =>
-    document.querySelector("#heading")?.textContent === "AI Content Studio"
+    document.querySelector("#heading")?.textContent === "AI 콘텐츠 제작"
   );
   const channelOptions = await page.locator("#channel option").allTextContents();
   if (!channelOptions.some(value => value.includes("NEXUS Test Channel"))) {
@@ -671,7 +671,7 @@ try {
   await returnPage.addInitScript(() => { window.name = "nexus-oauth-return"; });
   await returnPage.goto("http://127.0.0.1:4173/signup?youtube=connected", { waitUntil: "domcontentloaded" });
   await returnPage.waitForSelector("#view-studio.active", { timeout: 10000 });
-  await returnPage.waitForFunction(() => document.querySelector("#heading")?.textContent === "AI Content Studio");
+  await returnPage.waitForFunction(() => document.querySelector("#heading")?.textContent === "AI 콘텐츠 제작");
   const returnedChannelOptions = await returnPage.locator("#channel option").allTextContents();
   if (!returnedChannelOptions.some(value => value.includes("NEXUS Test Channel"))) {
     throw new Error("The cross-tab OAuth return did not load the connected YouTube channel");
