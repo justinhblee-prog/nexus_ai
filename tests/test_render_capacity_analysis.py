@@ -68,6 +68,36 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             capacity.analyze_events({"unexpected": []})
 
+    def test_duplicate_export_pages_do_not_inflate_capacity_samples(self):
+        completed = {
+            "event_id": "event-completed-1",
+            "job_id": "job-1",
+            "event_type": "render.completed",
+            "details": {"persisting_media_elapsed_ms": 200, "total_elapsed_ms": 700},
+            "created_at": "2026-12-06T10:00:00Z",
+        }
+        phase = {
+            "event_id": "event-phase-1",
+            "job_id": "job-1",
+            "event_type": "render.phase",
+            "details": {"phase": "quality_check", "previous_phase_elapsed_ms": 100},
+            "created_at": "2026-12-06T09:59:00Z",
+        }
+        report = capacity.analyze_events([phase, completed, dict(completed), dict(phase)], min_samples=1)
+        self.assertEqual(report["completed_jobs"], 1)
+        self.assertEqual(report["total_duration_sample_count"], 1)
+        self.assertEqual(report["stages"]["generation"]["sample_count"], 1)
+        self.assertEqual(report["stages"]["media_persistence"]["sample_count"], 1)
+
+    def test_multiple_completion_records_for_one_job_count_once(self):
+        events = [
+            {"job_id": "job-1", "event_type": "render.completed", "details": {"total_elapsed_ms": 700}},
+            {"job_id": "job-1", "event_type": "render.completed", "details": {"total_elapsed_ms": 900}},
+        ]
+        report = capacity.analyze_events(events, min_samples=1)
+        self.assertEqual(report["completed_jobs"], 1)
+        self.assertEqual(report["total_duration_sample_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
