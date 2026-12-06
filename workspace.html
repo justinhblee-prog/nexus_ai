@@ -700,6 +700,46 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-layout] .pill.amber{color:#f8d28e;background:#382a14}
 :root[data-layout] .pill.rose{color:var(--rose);background:#3b1d29}
 
+/* Lock shared content hierarchy; only the navigation dock varies by A/B/C/D. */
+:root[data-layout] .main{max-width:1680px!important;padding:26px clamp(16px,3vw,46px) 60px!important}
+:root[data-layout] .top{position:static!important;display:flex!important;align-items:center!important;padding:0!important;margin:0 0 23px!important;border:0!important;border-radius:0!important;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important}
+:root[data-layout] .top h1{font-size:clamp(25px,3vw,34px)!important;letter-spacing:-.04em!important;font-family:inherit!important}
+:root[data-layout] .card{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:none!important}
+:root[data-layout] .metric{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:12px!important;padding:16px!important;box-shadow:none!important}
+:root[data-layout] .item,:root[data-layout] .setting{background:var(--inset)!important;border:1px solid var(--line)!important;border-radius:10px!important;padding:11px!important}
+:root[data-layout] .btn{background:var(--inset)!important;border:1px solid var(--line)!important;border-radius:9px!important;padding:9px 12px!important;color:var(--text)!important;box-shadow:none!important}
+:root[data-layout] .btn.primary{background:var(--accent)!important;border-color:var(--accent)!important;color:#06101e!important}
+:root[data-layout] .nav button{font-family:inherit!important;border-radius:10px!important;color:#aebbd0!important;background:transparent!important}
+:root[data-layout] .nav button:hover,:root[data-layout] .nav button.active{background:#14213a!important;border-color:#29456e!important;color:#fff!important;box-shadow:none!important}
+:root[data-layout] .nav .nav-icon,:root[data-layout] .eyebrow{color:var(--accent)!important}
+:root[data-layout] .grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+:root[data-layout] .two{grid-template-columns:1.25fr .75fr!important}
+:root[data-layout] .three{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+:root[data-layout] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+:root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)!important}
+:root[data-layout] #view-dashboard>.two:not(#dashboard-main),:root[data-layout] #view-operations .two,:root[data-layout] #view-publishing .two{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+:root[data-layout] .metric strong{font-size:31px!important;color:var(--text)!important;font-family:inherit!important}
+:root[data-layout] .view-head h2{font-size:17px!important;letter-spacing:0!important}
+:root[data-layout] .card h3{font-size:14px!important;letter-spacing:0!important;text-transform:none!important}
+:root[data-layout] .section{margin-top:14px!important}
+:root[data-layout] .statline{border-color:var(--line)!important}
+:root[data-layout] .bar i{background:var(--accent)!important}
+:root[data-layout] #view-review .card{border-left:1px solid var(--line)!important}
+:root[data-layout] #view-studio .form{display:flex!important;grid-template-columns:none!important}
+@media(max-width:980px){
+ :root[data-layout] .main{max-width:none!important;padding:18px 14px 40px!important}
+ :root[data-layout] .grid,:root[data-layout] .two,:root[data-layout] #dashboard-main,:root[data-layout] #view-dashboard>.two:not(#dashboard-main),:root[data-layout] #view-dashboard>.three,:root[data-layout] #view-operations .two,:root[data-layout] #view-publishing .two{grid-template-columns:1fr!important}
+ :root[data-layout] #metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ :root[data-layout] .three{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:620px){
+ :root[data-layout] .main{padding:16px 12px 36px!important}
+ :root[data-layout] .grid,:root[data-layout] .two,:root[data-layout] .three,:root[data-layout] .split,:root[data-layout] .settings-grid{grid-template-columns:1fr!important}
+ :root[data-layout] #metrics{grid-template-columns:1fr!important}
+ :root[data-layout] .top{align-items:flex-start!important;flex-direction:column!important}
+}
+
+
 </style></head>
 <body><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/i18n.js"></script>
