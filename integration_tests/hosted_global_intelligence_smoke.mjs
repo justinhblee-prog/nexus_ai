@@ -183,7 +183,7 @@ try {
   if (approvalRequests.length !== approvalsBeforeDemo || jobRequests.length !== jobsBeforeDemo) {
     throw new Error("Demo preview mutated approval or production job state");
   }
-  await page.locator('[data-view="settings"]').click();
+  await page.locator('.nav [data-view="settings"]').click();
   if (await page.locator("#header-theme").count() ||
       await page.locator("#accent-preset").count() !== 1 ||
       await page.locator("#accent-color").count() !== 1) {
@@ -199,7 +199,7 @@ try {
   if (!accentSaveResponse.ok() || preferenceWrites.at(-1)?.theme !== "navy" || preferenceWrites.at(-1)?.accent !== "#4d8dff") {
     throw new Error("Accent-only appearance settings were not persisted under the fixed theme");
   }
-  await page.locator('[data-view="dashboard"]').click();
+  await page.locator('.nav [data-view="dashboard"]').click();
 
   // Keep the selected market while switching the workspace language.
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
