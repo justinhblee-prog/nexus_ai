@@ -35,7 +35,14 @@ Use one consistent NEXUS visual theme across every navigation layout:
    - Every trend shows its source, native source metric, source-local rank, observed time, history and stale/error state.
    - Actions: save to topic queue or transfer directly to Studio with country, category and source provenance.
 
-3. **AI Content Studio**
+3. **Content Planning**
+   - Dedicated topic and idea queue for trends saved from Discovery and manually entered concepts.
+   - Preserve country, category, source, observed time and approval provenance when a trend becomes a planning item.
+   - Prioritize, group and prepare selected topics for production; show planned, ready, blocked and archived states without inventing scores.
+   - Transfer a selected planning item into AI Content Studio with its complete source context.
+   - Keep planning and prioritization separate from the global market-intelligence dashboard.
+
+4. **AI Content Studio**
    - Selected trend/topic brief with source provenance, target country and target language.
    - AI-generated source concept, hook, script, scene/storyboard plan, visual direction, voice, captions and platform variants.
    - Editable script and reorderable scenes; live 9:16 storyboard preview; voice sample preview; language and caption controls.
@@ -43,30 +50,30 @@ Use one consistent NEXUS visual theme across every navigation layout:
    - Automatic source-video and creative-asset generation is part of the workflow; do not require the user to supply a source video.
    - Daily production planning and automated batch creation belong here, not on the global intelligence landing screen.
 
-4. **Review & Approval Center**
+5. **Review & Approval Center**
    - Rendered media preview, script, storyboard, subtitles, platform-specific variants and QA results.
    - Review queue with pending/approved/rejected/revision-required states, reviewer, timestamps and audit history.
    - Side-by-side original and platform adaptation review.
    - Final human approval is mandatory before any upload or public publishing.
 
-5. **Publishing & Account Center**
+6. **Publishing & Account Center**
    - Connected platforms/accounts, channel status, scopes/consent and connection health.
    - Approved content, private-upload defaults, schedule, delivery status, retries and provider errors.
    - Clearly distinguish supported, connected, approval-required and unavailable provider capabilities.
    - No public posting without explicit final human approval.
 
-6. **Performance & Revenue Analytics**
+7. **Performance & Revenue Analytics**
    - Views, watch time/retention, engagement, subscribers/followers, net audience change, content performance and platform comparison.
    - Country, language, category, campaign and time-window breakdowns.
    - Revenue/monetization metrics only where a connected provider supplies real data; otherwise show an explicit unavailable state.
    - Feed measured performance back into content opportunity analysis without fabricating attribution.
 
-7. **Operations & Automation**
+8. **Operations & Automation**
    - Queue depth, render workers, trend collection jobs, source health, schedules, retries, failures and latency.
    - Automation configuration, run history, audit events and operational alerts.
    - Show configured state separately from observed process health.
 
-8. **Workspace Settings**
+9. **Workspace Settings**
    - Workspace members and roles, account/security, integrations, notifications and retention.
    - Navigation layout placement preference only; preserve the common visual theme.
    - Workspace preferences persist across sessions and devices.
@@ -83,13 +90,13 @@ Use one consistent NEXUS visual theme across every navigation layout:
 
 ## Workflow
 
-Global Intelligence → Country/Trend Discovery → save/select topic → AI Content Studio → generate source assets and render → Review & Approval → Publishing → Performance & Revenue Analytics → feedback into Intelligence.
+Global Intelligence → Country/Trend Discovery → Content Planning → AI Content Studio → generate source assets and render → Review & Approval → Publishing → Performance & Revenue Analytics → feedback into Intelligence.
 
 ## Acceptance criteria
 
 - The same Editorial Dark Intelligence theme is visible in every navigation layout.
 - Only menu placement changes between navigation layouts.
-- Every screen above is represented in the authenticated workspace navigation/content hierarchy.
+- Every screen above is represented in the authenticated workspace navigation/content hierarchy, including the dedicated Content Planning workspace.
 - Global/country analysis is data-backed and distinguishes unavailable, stale, empty and successful states.
 - Selecting a trend transfers its topic and provenance into Studio.
 - Studio can generate original source visuals/assets without user-supplied source footage.
