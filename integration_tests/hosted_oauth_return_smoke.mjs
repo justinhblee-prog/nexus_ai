@@ -307,29 +307,29 @@ try {
   failSocialConnections = false;
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
-  // Four visual themes are independent from the four navigation-dock layouts.
+  // One fixed Editorial Dark theme; accent and navigation placement remain independently adjustable.
   if (await page.locator("#header-theme").count() ||
-      await page.locator("[data-visual-theme]").count() !== 4 ||
+      await page.locator("[data-visual-theme]").count() !== 0 ||
       await page.locator("#accent-preset").count() !== 1 ||
       await page.locator("#accent-color").count() !== 1) {
-    throw new Error("Workspace must expose four visual themes plus customizable accent controls");
+    throw new Error("Workspace must expose one fixed Editorial Dark theme and customizable accent controls");
   }
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify_green");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
   const themeAccents = {
-    spotify_green: "#1ed760",
-    pinterest_red: "#e60023",
-    runway_silver: "#c9ccd1",
-    apple_blue: "#0066cc"
+    blue: "#4d8dff",
+    violet: "#9b87f5",
+    teal: "#39d6a0",
+    coral: "#ff7f73",
+    amber: "#f4c16b"
   };
-  for (const [theme, accent] of Object.entries(themeAccents)) {
-    await page.locator('[data-visual-theme="' + theme + '"]').click();
-    await page.waitForFunction(({ expectedTheme, expectedAccent }) =>
-      document.documentElement.dataset.theme === expectedTheme &&
+  const accentPicker = page.locator("#accent-preset");
+  for (const [preset, accent] of Object.entries(themeAccents)) {
+    await accentPicker.selectOption(preset);
+    await page.waitForFunction(expectedAccent =>
       getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === expectedAccent,
-      { expectedTheme: theme, expectedAccent: accent }
+      accent
     );
   }
-  const accentPicker = page.locator("#accent-preset");
   await accentPicker.selectOption("blue");
   await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#4d8dff");
   const settingsSaveState = await page.evaluate(() => ({
