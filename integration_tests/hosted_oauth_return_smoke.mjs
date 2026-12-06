@@ -366,11 +366,11 @@ try {
   await page.locator("#create-form button[type=\"submit\"]").click();
   await page.waitForFunction(() => document.querySelector("#topic")?.value === "");
   if (createdJobCalls !== 1) throw new Error("AI Content Studio did not submit a Shorts job request");
-  await page.locator('.nav [data-view="discovery"]').click();
+  await page.locator('.nav [data-view="planning"]').click();
   await page.locator("#saved-topic").fill("NEXUS saved topic smoke");
   await page.locator("#topic-form button").click();
   await page.waitForFunction(() => document.querySelector("#saved-topic")?.value === "");
-  if (createdTopicCalls !== 1) throw new Error("Discovery did not save a topic through the workspace API");
+  if (createdTopicCalls !== 1) throw new Error("Content Planning did not save a topic through the workspace API");
 
   // Human review must require the owner/admin confirmation and send approve/reject actions.
   reviewFixturesEnabled = true;
