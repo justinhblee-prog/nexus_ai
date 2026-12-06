@@ -91,7 +91,7 @@ Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep t
 
 - [ ] A/B/C/D navigation placements are independently selectable and remain selected after workspace reload.
 - [ ] The Editorial Dark Intelligence palette and typography remain identical across A/B/C/D.
-- [ ] All eight workspace menu destinations work in each layout.
+- [ ] All nine workspace menu destinations work in each layout.
 - [ ] Desktop, tablet, and 320px mobile layouts have no clipped content or horizontal page overflow.
 - [ ] Keyboard focus and disabled/loading/error states are visible.
 - [ ] No visual change alters authentication, OAuth, RLS, tenant scoping, approval, or publishing behavior.
