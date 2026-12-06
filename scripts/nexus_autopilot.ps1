@@ -7,6 +7,7 @@ param(
     [string[]]$ApproveTask = @(),
     [switch]$RetryFailed,
     [switch]$Plan,
+    [switch]$Status,
     [switch]$Watch,
     [int]$IntervalSeconds = 60,
     [int]$RestartDelaySeconds = 15,
@@ -23,6 +24,7 @@ if ($PythonPath) {
     if (-not $python) { throw "Python 3 is required. Activate the project virtual environment first." }
     $pythonSource = $python.Source
 }
+if ($Status -and ($Plan -or $Watch)) { throw "-Status cannot be combined with -Plan or -Watch" }
 $argsList = @(
     (Join-Path $PSScriptRoot "nexus_autopilot.py"),
     "--max-jobs", "$MaxJobs",
@@ -33,6 +35,7 @@ if ($EnableAgent) { $argsList += "--enable-agent" }
 if ($RetryFailed) { $argsList += "--retry-failed" }
 foreach ($taskId in $ApproveTask) { $argsList += @("--approve-task", $taskId) }
 if ($Plan) { $argsList += "--plan" }
+if ($Status) { $argsList += "--status" }
 if ($Watch) { $argsList += @("--watch", "--interval-seconds", "$IntervalSeconds") }
 if ($RestartDelaySeconds -lt 1) { throw "RestartDelaySeconds must be at least 1" }
 if ($MaxRestarts -lt 0) { throw "MaxRestarts cannot be negative (0 means unlimited)" }
