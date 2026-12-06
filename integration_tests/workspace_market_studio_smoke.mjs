@@ -250,6 +250,28 @@ try {
   await page.locator("#header-layout").selectOption("intelligence");
   await restoreLayout;
 
+  // Check the user-visible publication and analytics guardrails, not just their layout.
+  await page.locator('.nav [data-view="publishing"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-publishing")?.classList.contains("active"));
+  const publishingCopy = await page.locator("#view-publishing").innerText();
+  if (!publishingCopy.includes("최종 승인") || !publishingCopy.includes("비공개") ||
+      !publishingCopy.includes("비활성") || !publishingCopy.includes("자동 게시가 실행되지 않습니다")) {
+    throw new Error("Publishing UI must clearly disclose final approval, private default, and disabled automatic upload");
+  }
+  await page.locator('.nav [data-view="analytics"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-analytics")?.classList.contains("active"));
+  const analyticsCopy = await page.locator("#view-analytics").innerText();
+  if (!analyticsCopy.includes("실제 분석 지표") || !analyticsCopy.includes("국가별 시청자 데이터 연결이 완료되지 않았습니다")) {
+    throw new Error("Analytics UI must disclose unavailable provider metrics rather than imply fabricated data");
+  }
+  await page.locator('.nav [data-view="operations"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-operations")?.classList.contains("active"));
+  const operationsCopy = await page.locator("#view-operations").innerText();
+  if (!operationsCopy.includes("사람의 최종 승인") || !operationsCopy.includes("무단 공개 게시") ||
+      !operationsCopy.includes("관측 불가")) {
+    throw new Error("Operations UI must disclose approval, publishing safety, and unobserved worker health");
+  }
+
   const viewportChecks = [];
   for (const [width, height] of [[320, 740], [344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
