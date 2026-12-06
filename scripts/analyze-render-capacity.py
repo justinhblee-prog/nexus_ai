@@ -9,8 +9,21 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from pathlib import Path
 from collections import defaultdict
+from pathlib import Path
+
+
+MAX_DURATION_MS = 2_592_000_000  # Keep offline analysis aligned with API sanitization.
+
+
+def _duration_ms(value):
+    """Accept only finite, non-boolean durations in the API's safe range."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    numeric = float(value)
+    if not math.isfinite(numeric) or numeric < 0 or numeric > MAX_DURATION_MS:
+        return None
+    return numeric
 
 
 def _percentile(values, fraction):
@@ -51,8 +64,8 @@ def analyze_events(payload, concurrency=1, min_samples=20):
         for event in events:
             kind = event.get("event_type")
             details = event.get("details") if isinstance(event.get("details"), dict) else {}
-            elapsed = details.get("previous_phase_elapsed_ms")
-            if kind == "render.phase" and isinstance(elapsed, (int, float)) and elapsed >= 0:
+            elapsed = _duration_ms(details.get("previous_phase_elapsed_ms"))
+            if kind == "render.phase" and elapsed is not None:
                 phase = details.get("phase")
                 if phase == "quality_check":
                     stage_samples["generation"].append(elapsed)
@@ -60,11 +73,11 @@ def analyze_events(payload, concurrency=1, min_samples=20):
                     stage_samples["quality_check"].append(elapsed)
             elif kind == "render.completed":
                 completed = True
-                persist = details.get("persisting_media_elapsed_ms")
-                total = details.get("total_elapsed_ms")
-                if isinstance(persist, (int, float)) and persist >= 0:
+                persist = _duration_ms(details.get("persisting_media_elapsed_ms"))
+                total = _duration_ms(details.get("total_elapsed_ms"))
+                if persist is not None:
                     stage_samples["media_persistence"].append(persist)
-                if isinstance(total, (int, float)) and total >= 0:
+                if total is not None:
                     completed_total.append(total)
             elif kind == "render.failed":
                 failed_jobs += 1
