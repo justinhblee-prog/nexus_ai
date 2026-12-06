@@ -77,7 +77,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("not_observed", self.intelligence)
         self.assertIn("cross_market_topics", self.intelligence)
         self.assertIn("category_summary:rawTrendData.category_summary||[]", self.html)
-        self.assertIn("global_timeseries", self.intelligence)
+        self.assertIn("global_timeseries:rawTrendData.global_timeseries||[]", self.html)
         self.assertIn("sourceRows", self.intelligence)
         self.assertIn("successRate", self.intelligence)
         self.assertIn("duplicate_signal_count", self.intelligence)
