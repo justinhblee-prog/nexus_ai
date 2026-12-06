@@ -130,11 +130,11 @@ try {
     throw new Error("Source-local score and score label were not displayed");
   }
   // Unsafe and credentialed source URLs must remain non-clickable in country details.
-  await radar.locator('.ngi-map-point[data-map-country="US"] .ngi-map-dot').click();
+  await radar.locator('.ngi-map-point[data-map-country="US"]').click({ force: true });
   await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("Unsafe source must not become a link"));
   await radar.locator(".ngi-region-topic").first().click();
   if (await radar.locator(".ngi-topic-detail a").count()) throw new Error("Unsafe source URL was rendered as a clickable link");
-  await radar.locator('.ngi-map-point[data-map-country="JP"] .ngi-map-dot').click();
+  await radar.locator('.ngi-map-point[data-map-country="JP"]').click({ force: true });
   await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("Credentialed source must not become a link"));
   await radar.locator(".ngi-region-topic").first().click();
   if (await radar.locator(".ngi-topic-detail a").count()) throw new Error("Credentialed source URL was rendered as a clickable link");
