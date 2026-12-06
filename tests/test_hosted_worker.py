@@ -48,6 +48,26 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertEqual(set(worker_ids), {"nexus-test-1", "nexus-test-2"})
         self.assertEqual(calls, {"nexus-test-1": 2, "nexus-test-2": 2})
 
+    def test_render_worker_slot_failure_does_not_stop_other_slots(self):
+        calls = {}
+        lock = threading.Lock()
+
+        def claim(_admin, worker_id):
+            with lock:
+                calls[worker_id] = calls.get(worker_id, 0) + 1
+                call_number = calls[worker_id]
+            if worker_id.endswith("-1"):
+                raise RuntimeError("temporary claim failure")
+            return call_number == 1
+
+        with patch("hosted_worker.process_one_job", side_effect=claim):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                claimed = _claim_render_batch(pool, object(), "nexus-test", 2)
+
+        self.assertEqual(claimed, 1)
+        self.assertEqual(calls["nexus-test-1"], 1)
+        self.assertEqual(calls["nexus-test-2"], 2)
+
     def test_platform_variant_voice_settings_follow_target_locale(self):
         base = {"voice_profile": "ko-KR-InJoonNeural", "caption_language": "ko-KR", "voice_rate": 8}
         english = voice_settings_for_locale(base, "en-GB")
