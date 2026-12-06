@@ -49,7 +49,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("D · 오른쪽 메뉴", self.html)
 
     def test_all_navigation_layouts_preserve_identical_content_hierarchy_and_brand_tokens(self):
-        self.assertIn("/* NEXUS theme system: visual themes are independent from navigation layout. */", self.html)
+        self.assertIn("/* Approved fixed theme: Editorial Dark Intelligence. Navigation placement never changes visual tokens. */", self.html)
         self.assertIn(":root[data-layout] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
@@ -129,7 +129,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('"로그아웃":"Sign out"', self.i18n)
         self.assertIn('"AI 콘텐츠 스튜디오":"AI Content Studio"', self.i18n)
 
-    def test_visual_theme_selector_and_accent_preference_persist(self):
+    def test_fixed_theme_and_accent_preference_persist(self):
         self.assertNotIn('id="header-theme"', self.html)
         self.assertNotIn('data-visual-theme=', self.html)
         self.assertIn("document.documentElement.dataset.theme=settings.theme", self.html)
@@ -137,15 +137,15 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('id="accent-preset"', self.html)
         self.assertIn("await persistWorkspaceSettings()", self.html)
 
-    def test_visual_theme_persistence_maps_to_existing_database_enum(self):
+    def test_fixed_theme_persistence_maps_to_existing_database_enum(self):
         self.assertIn("themeStorageMap={editorial_dark:'navy'}", self.html)
-        self.assertIn("themeNameFromStored=value=>", self.html)
+        self.assertIn("themeNameFromStored=()=>", self.html)
         self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertIn("theme:themeNameFromStored(result.settings.theme)", self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light|aurora)$"', self.api)
         self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261204142025_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
 
-    def test_selected_visual_theme_preserves_typography_and_user_accent(self):
+    def test_fixed_visual_theme_preserves_typography_and_user_accent(self):
         self.assertIn("theme:'editorial_dark'", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
         self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#4d8dff')", self.html)
