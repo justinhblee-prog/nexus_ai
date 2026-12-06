@@ -326,9 +326,19 @@ class AutopilotContractTests(unittest.TestCase):
     def test_powershell_launcher_treats_checkpointed_interrupt_as_normal_stop(self):
         launcher = Path(__file__).resolve().parents[1] / "scripts" / "nexus_autopilot.ps1"
         source = launcher.read_text(encoding="utf-8")
-        self.assertIn("$LASTEXITCODE -eq 130", source)
+        self.assertIn("$exitCode -eq 130", source)
         self.assertIn("unfinished jobs were checkpointed and can be resumed", source.lower())
-        self.assertIn("$LASTEXITCODE -ne 0", source)
+        self.assertIn("if (-not $Watch)", source)
+
+    def test_watch_launcher_restarts_only_unexpected_nonzero_exits(self):
+        launcher = Path(__file__).resolve().parents[1] / "scripts" / "nexus_autopilot.ps1"
+        source = launcher.read_text(encoding="utf-8")
+        self.assertIn("$exitCode -ne 0", source)
+        self.assertIn("$RestartDelaySeconds", source)
+        self.assertIn("$MaxRestarts", source)
+        self.assertIn("Start-Sleep -Seconds $RestartDelaySeconds", source)
+        self.assertIn("$exitCode -eq 130", source)
+        self.assertIn("checkpointed work will be resumed", source.lower())
 
     def test_only_one_runner_can_hold_the_queue_lock(self):
         import tempfile

@@ -30,10 +30,10 @@ The coding agent uses only the local Ollama service at `127.0.0.1:11434` and def
 The normal invocation is deliberately bounded and exits after it drains the currently-ready queue. For unattended local operation, use the explicit watch mode:
 
 ```powershell
-.\scripts\nexus_autopilot.ps1 -EnableAgent -Watch -IntervalSeconds 60 -MaxJobs 40 -Workers 2
+.\scripts\nexus_autopilot.ps1 -EnableAgent -Watch -IntervalSeconds 60 -MaxJobs 40 -Workers 2 -RestartDelaySeconds 15
 ```
 
-Watch mode reloads the backlog on every cycle, reacquires the durable queue lock, reconciles task definitions and interrupted claims, and processes newly-ready work. It waits between cycles even when no work is ready. Ctrl+C stops cleanly; task state and attempt history remain checkpointed. The watch loop does not approve gated work, reset exhausted failures, publish content, or deploy. Failed tasks retain bounded retry limits; approval tasks remain blocked until explicitly approved.
+Watch mode reloads the backlog on every cycle, reacquires the durable queue lock, reconciles task definitions and interrupted claims, and processes newly-ready work. It waits between cycles even when no work is ready. Ctrl+C stops cleanly; task state and attempt history remain checkpointed. The watch loop does not approve gated work, reset exhausted failures, publish content, or deploy. Failed tasks retain bounded retry limits; approval tasks remain blocked until explicitly approved. The PowerShell launcher supervises the Python watch process: an unexpected non-zero process exit is restarted after `-RestartDelaySeconds` (15 seconds by default), with durable state reloaded on restart. `-MaxRestarts 0` means unlimited restarts; set a positive value to cap them. Exit code 130 is treated as an intentional operator stop and is never restarted.
 
 ## Execution and recovery
 

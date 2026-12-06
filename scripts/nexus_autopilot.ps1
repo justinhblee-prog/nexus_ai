@@ -8,7 +8,9 @@ param(
     [switch]$RetryFailed,
     [switch]$Plan,
     [switch]$Watch,
-    [int]$IntervalSeconds = 60
+    [int]$IntervalSeconds = 60,
+    [int]$RestartDelaySeconds = 15,
+    [int]$MaxRestarts = 0
 )
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -25,13 +27,32 @@ if ($RetryFailed) { $argsList += "--retry-failed" }
 foreach ($taskId in $ApproveTask) { $argsList += @("--approve-task", $taskId) }
 if ($Plan) { $argsList += "--plan" }
 if ($Watch) { $argsList += @("--watch", "--interval-seconds", "$IntervalSeconds") }
+if ($RestartDelaySeconds -lt 1) { throw "RestartDelaySeconds must be at least 1" }
+if ($MaxRestarts -lt 0) { throw "MaxRestarts cannot be negative (0 means unlimited)" }
 Push-Location $repo
 try {
-    & $python.Source @argsList
-    if ($LASTEXITCODE -eq 130) {
-        Write-Warning "NEXUS autopilot stopped by the operator. Unfinished jobs were checkpointed and can be resumed."
-        return
+    $restartCount = 0
+    while ($true) {
+        & $python.Source @argsList
+        $exitCode = $LASTEXITCODE
+        if ($exitCode -eq 130) {
+            Write-Warning "NEXUS autopilot stopped by the operator. Unfinished jobs were checkpointed and can be resumed."
+            break
+        }
+        if (-not $Watch) {
+            if ($exitCode -ne 0) { throw "NEXUS autopilot exited with code $exitCode" }
+            break
+        }
+        if ($exitCode -eq 0) {
+            Write-Warning "NEXUS watch process exited normally; supervisor is stopping."
+            break
+        }
+        $restartCount++
+        if ($MaxRestarts -gt 0 -and $restartCount -gt $MaxRestarts) {
+            throw "NEXUS watch process failed after $MaxRestarts restart(s); durable checkpoints were preserved."
+        }
+        Write-Warning "NEXUS watch process exited with code $exitCode. Restarting in $RestartDelaySeconds second(s); checkpointed work will be resumed."
+        Start-Sleep -Seconds $RestartDelaySeconds
     }
-    if ($LASTEXITCODE -ne 0) { throw "NEXUS autopilot exited with code $LASTEXITCODE" }
 }
 finally { Pop-Location }
