@@ -146,8 +146,7 @@ def expand_failed_tasks(backlog: dict[str, Any], state: dict[str, Any]) -> int:
         paths = task.get("auto_repair_write_paths")
         if (task.get("kind") != "command" or entry.get("status") != "failed"
                 or not isinstance(paths, list) or not paths
-                or task["id"] in existing
-                or int(entry.get("attempts", 0)) >= int(task.get("max_attempts", 2))):
+                or task["id"] in existing):
             continue
         generated = _build_auto_repair_task(task)
         state["generated_tasks"].append({
