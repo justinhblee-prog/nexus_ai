@@ -99,7 +99,7 @@ try {
     }
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
-    if (path.endsWith("/trends")) return json({ items: [] });
+    if (path.endsWith("/trends")) return json({ ...intelligence, items: intelligence.trends.map(item => ({ ...item, region: item.country_code, source_name: item.source, growth_pct: item.velocity_pct })), scan: { status: "success", source_summary: [{ source_name: "Google Trends KR", status: "success", item_count: 1 }] } });
     if (path.endsWith("/intelligence/overview") || path.endsWith("/intelligence")) { intelligenceFetches += 1; return json(intelligence); }
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
       approvalRequests.push(request.postDataJSON());
