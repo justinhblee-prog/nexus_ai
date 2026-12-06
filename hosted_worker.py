@@ -332,6 +332,7 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
         if project_assets:
             render_kwargs["project_document"] = project_document
             render_kwargs["project_assets"] = project_assets
+        phase_started_at = time.perf_counter()
         video_path, title, script = renderer(job.get("channel_name") or "NEXUS", job.get("persona") or "전문가 톤", job["topic"], openai_key="", script_override=job.get("script") or None, title_override=job.get("title") or None, **render_kwargs)
         if lost_event.is_set():
             raise LeaseLostError("worker lease was lost during rendering")
