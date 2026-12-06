@@ -35,6 +35,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("const interactive = Boolean(NEXUS_MARKET_COORDINATES[country.code])", self.js)
         self.assertIn("latestData = data", self.js)
 
+    def test_youtube_account_connect_button_remains_actionable_for_admin_setup_diagnostics(self):
+        self.assertIn("button.disabled=!canManage;", self.workspace)
+        self.assertNotIn("button.disabled=!p?.connectable;", self.workspace)
+        self.assertIn("startSocialConnect('youtube'", self.workspace)
+        self.assertIn("/'+encodeURIComponent(provider)+'/connect", self.workspace)
+
     def test_market_topic_click_opens_detail_before_separate_creation_action(self):
         self.assertIn("showRegionTrendDetails(selectedTrends[Number(button.dataset.regionTrend)])", self.js)
         self.assertIn("data-region-back", self.js)
