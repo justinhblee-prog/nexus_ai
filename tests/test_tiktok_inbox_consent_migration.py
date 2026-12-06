@@ -3,7 +3,7 @@ import unittest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase" / "migrations" / "20261130100000_nexus_tiktok_inbox_consent.sql"
+MIGRATION = ROOT / "supabase" / "migrations" / "20261204141939_nexus_tiktok_inbox_consent.sql"
 
 
 class TikTokInboxConsentMigrationTests(unittest.TestCase):

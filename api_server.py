@@ -310,6 +310,7 @@ class HostedApprovalDelegationReq(BaseModel):
 class HostedWorkspacePreferencesReq(BaseModel):
     locale: str = Field(default="ko", pattern="^(ko|en|ja)$")
     layout: str = Field(default="intelligence", pattern="^(intelligence|creator|global|operations)$")
+    presentation_mode: str = Field(default="intelligence", pattern="^(intelligence|creator|global|executive)$")
     theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")
     accent: str = Field(default="#4d8dff", pattern="^#[0-9A-Fa-f]{6}$")
     card: str = Field(default="rounded", pattern="^(flat|rounded|glass)$")
@@ -983,27 +984,54 @@ def hosted_topic_queue_delete(workspace_id: str, topic_id: UUID, request: Reques
 
 @app.get("/api/hosted/workspaces/{workspace_id}/preferences")
 def hosted_workspace_preferences_get(workspace_id: str, request: Request):
-    """Read this verified user's appearance preferences for a member workspace."""
+    """Read this verified user's appearance and dashboard presentation preferences."""
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
-    defaults = {"locale": "ko", "layout": "intelligence", "theme": "navy", "accent": "#4d8dff", "card": "rounded", "density": "comfortable", "font": "pretendard", "chart": "expanded"}
+    defaults = {"locale": "ko", "layout": "intelligence", "presentation_mode": "intelligence", "theme": "navy", "accent": "#4d8dff", "card": "rounded", "density": "comfortable", "font": "pretendard", "chart": "expanded"}
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        rows = client.select("workspace_preferences", {"select": "locale,layout,theme,accent,card,density,font,chart,updated_at", "workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{user_id}", "limit": "1"}) or []
+        filters = {"workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{user_id}"}
+        fields = "locale,layout,presentation_mode,theme,accent,card,density,font,chart,updated_at"
+        mode_supported = True
+        try:
+            rows = client.select("workspace_preferences", {"select": fields, **filters, "limit": "1"}) or []
+        except SupabaseRestError as exc:
+            if not _workspace_preferences_missing_presentation_mode(exc):
+                raise
+            mode_supported = False
+            rows = client.select("workspace_preferences", {"select": "locale,layout,theme,accent,card,density,font,chart,updated_at", **filters, "limit": "1"}) or []
         if not rows:
-            return {"settings": defaults, "configured": False, "storage": "server"}
-        settings = {key: rows[0][key] for key in defaults}
-        return {"settings": settings, "configured": True, "updated_at": rows[0].get("updated_at"), "storage": "server"}
+            return {"settings": defaults, "configured": False, "storage": "server", "presentation_mode_supported": mode_supported}
+        settings = {key: rows[0].get(key, defaults[key]) for key in defaults}
+        return {"settings": settings, "configured": True, "updated_at": rows[0].get("updated_at"), "storage": "server", "presentation_mode_supported": mode_supported}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="워크스페이스 설정 저장소의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.") from exc
         _hosted_rest_error(exc)
 
 
+def _workspace_preferences_missing_presentation_mode(exc: SupabaseRestError) -> bool:
+    message = str(exc).lower()
+    return exc.status_code in (400, 404) and "presentation_mode" in message and any(
+        marker in message for marker in ("column", "schema cache", "does not exist", "could not find", "not found")
+    )
+
+
+def _workspace_preferences_write(client, filters: dict, payload: dict, *, update: bool) -> tuple[list, bool]:
+    writer = (lambda values: client.update("workspace_preferences", filters, values)) if update else (lambda values: client.insert("workspace_preferences", values))
+    try:
+        return writer(payload), True
+    except SupabaseRestError as exc:
+        if not _workspace_preferences_missing_presentation_mode(exc):
+            raise
+        legacy_payload = {key: value for key, value in payload.items() if key != "presentation_mode"}
+        return writer(legacy_payload), False
+
+
 @app.put("/api/hosted/workspaces/{workspace_id}/preferences")
 def hosted_workspace_preferences_put(workspace_id: str, req: HostedWorkspacePreferencesReq, request: Request):
-    """Persist allowlisted appearance settings under the verified user/workspace pair."""
+    """Persist allowlisted appearance and dashboard presentation settings."""
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
@@ -1014,18 +1042,18 @@ def hosted_workspace_preferences_put(workspace_id: str, req: HostedWorkspacePref
         _require_workspace_member(client, workspace_id, user_id)
         existing = client.select("workspace_preferences", {"select": "preference_id", **filters, "limit": "1"}) or []
         if existing:
-            rows = client.update("workspace_preferences", filters, {**settings, "updated_at": payload["updated_at"]}) or []
+            rows, mode_supported = _workspace_preferences_write(client, filters, {**settings, "updated_at": payload["updated_at"]}, update=True)
         else:
             try:
-                rows = client.insert("workspace_preferences", payload) or []
+                rows, mode_supported = _workspace_preferences_write(client, filters, payload, update=False)
             except SupabaseRestError as insert_error:
                 # Resolve a concurrent first-save race without widening the RLS scope.
                 if insert_error.status_code != 409:
                     raise
-                rows = client.update("workspace_preferences", filters, {**settings, "updated_at": payload["updated_at"]}) or []
+                rows, mode_supported = _workspace_preferences_write(client, filters, {**settings, "updated_at": payload["updated_at"]}, update=True)
         if not rows:
             raise HTTPException(status_code=403, detail="워크스페이스 설정 저장 권한이 없습니다.")
-        return {"saved": True, "settings": settings, "updated_at": payload["updated_at"], "storage": "server"}
+        return {"saved": True, "settings": settings, "updated_at": payload["updated_at"], "storage": "server", "presentation_mode_supported": mode_supported}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="워크스페이스 설정 저장소의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.") from exc
@@ -1460,17 +1488,23 @@ def _hosted_refresh_display_summary(result: dict) -> None:
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
-def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
+def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily", region: str = "", limit: int = 100):
     """Read shared public trend signals and market aggregates after membership verification."""
     if period not in ("daily", "weekly"):
         raise HTTPException(status_code=422, detail="period must be daily or weekly")
+    if limit < 1 or limit > 500:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
         memberships = client.select("workspace_members", {"select": "role", "workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{request.state.hosted_user['user_id']}", "limit": "1"}) or []
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        result = read_shared_trends(client, limit=100, period_type=period)
+        selected_region = str(region or "").strip().upper()
+        configured_regions = {str(item[0]).strip().upper() for item in getattr(trend_radar, "MARKET_REGIONS", ()) if item and str(item[0]).strip()}
+        if selected_region and selected_region not in (configured_regions | {"GLOBAL"}):
+            raise HTTPException(status_code=422, detail="region is not a configured market or GLOBAL scope")
+        result = read_shared_trends(client, limit=limit, period_type=period, region=selected_region)
         stored_items = result.get("items") or []
         fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         if not fallback_enabled:
@@ -1507,16 +1541,18 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         # Reserve a bounded share for each missing market. The complete
         # fallback payload must stay within the 100-row API response budget.
         fallback_items = []
-        fallback_limits = _trend_fallback_region_limits(fallback_by_region)
+        fallback_limits = _trend_fallback_region_limits(fallback_by_region, total_limit=limit)
         for region in sorted(fallback_by_region):
             ranked = sorted(fallback_by_region[region], key=lambda item: (int(item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()))
             fallback_items.extend({**item, "scope": "on_demand_public_feeds"} for item in ranked[: fallback_limits.get(region, 0)])
+        if selected_region:
+            fallback_items = [item for item in fallback_items if str(item.get("region") or "").strip().upper() == selected_region]
         if not fallback_items:
             return result
 
         for item in stored_items:
             item.setdefault("scope", "shared_public_signals")
-        stored_budget = max(0, 100 - len(fallback_items))
+        stored_budget = max(0, limit - len(fallback_items))
         result["items"] = stored_items[:stored_budget] + fallback_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
@@ -4259,7 +4295,7 @@ def delete_job(job_id: int):
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
-def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
+def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 500, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
     _validate_workspace_id(workspace_id)
     if limit < 1 or limit > 500:
@@ -4277,7 +4313,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # Use the same membership-checked trend reader as the workspace Trends
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
-        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
+        trend_data = hosted_workspace_trends(workspace_id, request, period="daily", region=selected_region, limit=limit)
         items = trend_data.get("items") or []
         rows = [
             {**item, "category": item.get("category") or item.get("matched_channel") or "", "country_code": item.get("region"), "velocity_pct": item.get("growth_pct"), "observed_at": item.get("created_at")}
@@ -4297,6 +4333,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["market_timeseries"] = trend_data.get("market_timeseries") or []
         snapshot["global_timeseries"] = trend_data.get("global_timeseries") or []
         snapshot["country_coverage"] = trend_data.get("country_coverage") or []
+        snapshot["data_quality"] = trend_data.get("data_quality") or {}
         snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
         return snapshot
     except HTTPException:

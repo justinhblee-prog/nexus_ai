@@ -22,6 +22,43 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertLessEqual(max(all_market_limits.values()), 3)
         self.assertGreaterEqual(min(all_market_limits.values()), 2)
 
+    def test_reader_respects_250_item_display_limit(self):
+        client = Mock()
+        rows = [{"region": "KR", "topic": f"Trend {index}", "source_name": "Feed KR", "rank_no": index + 1} for index in range(260)]
+        client.select.side_effect = [rows, [{"status": "success", "completed_at": "2026-12-05T10:00:00+00:00", "source_summary": {}}], []]
+        result = read_shared_trends(client, limit=250, region="KR")
+        self.assertEqual(len(result["items"]), 250)
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 260)
+
+    def test_region_filtered_reader_returns_market_rows_beyond_global_first_page(self):
+        client = Mock()
+        first_page = [
+            {"region": "KR", "topic": f"Korea Trend {index}", "source_name": "Google News KR", "rank_no": index + 1}
+            for index in range(500)
+        ]
+        second_page = [
+            {"region": "KE", "topic": "Kenya-only trend", "source_name": "Google News KE", "rank_no": 1}
+        ]
+        client.select.side_effect = [
+            first_page,
+            second_page,
+            [{"status": "success", "completed_at": "2026-12-05T10:00:00+00:00", "source_summary": {}}],
+            [],
+        ]
+
+        result = read_shared_trends(client, limit=100, region="ke")
+
+        self.assertEqual([item["topic"] for item in result["items"]], ["Kenya-only trend"])
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 500)
+        self.assertEqual(result["market_summary"]["KE"]["signal_count"], 1)
+        self.assertEqual(result["global_summary"]["observed_signal_count"], 501)
+        self.assertEqual(client.select.call_args_list[1].args[1]["offset"], "500")
+        self.assertEqual(client.select.call_args_list[2].args[0], "public_trend_scans")
+
+    def test_region_filtered_reader_rejects_unknown_market(self):
+        with self.assertRaisesRegex(ValueError, "configured market"):
+            read_shared_trends(Mock(), region="ZZ")
+
     def test_reader_preserves_same_topic_from_distinct_sources_in_one_market(self):
         client = Mock()
         client.select.side_effect = [
@@ -74,6 +111,10 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(result["items"][2]["source_url"], "http://example.test/b")
         self.assertIsNone(result["items"][3]["source_url"])
         self.assertEqual(result["scan"]["status"], "partial")
+        self.assertEqual(result["data_quality"]["raw_valid_signal_count"], 5)
+        self.assertEqual(result["data_quality"]["unique_signal_count"], 4)
+        self.assertEqual(result["data_quality"]["duplicate_signal_count"], 1)
+        self.assertEqual(result["data_quality"]["dedupe_key"], "region + source_name + normalized_topic")
         self.assertEqual(client.select.call_args_list[1].args[1]["order"], "updated_at.desc")
         self.assertTrue(result["available"])
 
@@ -100,6 +141,74 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertIsNone(result["items"][0]["source_rank_percentile"])
         self.assertEqual(client.select.call_args_list[0].args[0], "public_trend_signals")
         self.assertEqual(client.select.call_args_list[0].args[1]["period_type"], "eq.weekly")
+
+    def test_reader_paginates_complete_signal_inventory_for_market_aggregates(self):
+        client = Mock()
+        first_page = [
+            {"region": "KR", "topic": f"Korea Trend {index}", "source_name": "Google News KR", "rank_no": index + 1}
+            for index in range(500)
+        ]
+        second_page = [
+            {"region": "US", "topic": f"US Trend {index}", "source_name": "Google News US", "rank_no": index + 1}
+            for index in range(175)
+        ]
+        client.select.side_effect = [
+            first_page,
+            second_page,
+            [{"status": "success", "completed_at": "2026-12-05T10:00:00+00:00", "source_summary": {}}],
+            [],
+        ]
+
+        result = read_shared_trends(client, limit=100)
+
+        self.assertEqual(len(result["items"]), 100)
+        self.assertEqual(result["market_summary"]["KR"]["signal_count"], 500)
+        self.assertEqual(result["market_summary"]["US"]["signal_count"], 175)
+        self.assertFalse(result["inventory_truncated"])
+        self.assertEqual(client.select.call_args_list[0].args[1]["offset"], "0")
+        self.assertEqual(client.select.call_args_list[1].args[1]["offset"], "500")
+        self.assertEqual(client.select.call_args_list[2].args[0], "public_trend_scans")
+
+    def test_inventory_cap_does_not_mark_exactly_5000_rows_as_truncated(self):
+        client = Mock()
+        pages = [
+            [
+                {"region": "KR", "topic": f"Exact cap trend {offset + index}", "source_name": "Google News KR", "rank_no": offset + index + 1}
+                for index in range(500)
+            ]
+            for offset in range(0, 5000, 500)
+        ]
+        client.select.side_effect = [*pages, [], [], []]
+
+        result = read_shared_trends(client, limit=1)
+
+        self.assertEqual(result["global_summary"]["observed_signal_count"], 5000)
+        self.assertFalse(result["inventory_truncated"])
+        self.assertEqual(client.select.call_args_list[10].args[1]["limit"], "1")
+        self.assertEqual(client.select.call_args_list[10].args[1]["offset"], "5000")
+
+    def test_inventory_cap_reports_truncation_only_when_sentinel_row_exists(self):
+        client = Mock()
+        pages = [
+            [
+                {"region": "KR", "topic": f"Capped trend {offset + index}", "source_name": "Google News KR", "rank_no": offset + index + 1}
+                for index in range(500)
+            ]
+            for offset in range(0, 5000, 500)
+        ]
+        client.select.side_effect = [
+            *pages,
+            [{"region": "US", "topic": "Beyond inventory cap", "source_name": "Google News US", "rank_no": 1}],
+            [],
+            [],
+        ]
+
+        result = read_shared_trends(client, limit=1)
+
+        self.assertEqual(result["global_summary"]["observed_signal_count"], 5000)
+        self.assertTrue(result["inventory_truncated"])
+        self.assertEqual(client.select.call_args_list[10].args[1]["limit"], "1")
+        self.assertEqual(client.select.call_args_list[10].args[1]["offset"], "5000")
 
     def test_market_aggregates_count_all_signals_even_when_items_are_paginated(self):
         client = Mock()
@@ -148,9 +257,13 @@ class SharedTrendStoreTests(unittest.TestCase):
         result = read_shared_trends(client)
         item = result["items"][0]
         self.assertEqual(item["growth_pct"], 100.0)
+        self.assertEqual(item["rank_change"], 2)
+        self.assertEqual(item["previous_source_rank"], 3)
         self.assertEqual(len(item["history"]), 2)
         self.assertTrue(result["growth_series_available"])
+        self.assertTrue(result["rank_movement_available"])
         self.assertEqual(result["market_summary"]["US"]["growth_signal_count"], 1)
+        self.assertEqual(result["market_summary"]["US"]["rank_movement_signal_count"], 1)
 
     def test_failed_source_is_marked_stale_and_has_no_growth_rate(self):
         client = Mock()
@@ -189,10 +302,11 @@ class SharedTrendPersistenceTests(unittest.TestCase):
         self.assertIn("NEXUS_SUPABASE_SECRET_KEY", workflow)
         self.assertIn("NEXUS_SUPABASE_SERVICE_ROLE_KEY", workflow)
         self.assertIn("from hosted_trend_worker import run_once", workflow)
+        self.assertIn("ref: 924d305725e5c26a0b0121320972e9ff6422742e", workflow)
         self.assertIn("No Supabase writes were made", workflow)
 
     def test_observation_migration_region_constraint_matches_all_collector_markets(self):
-        migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
+        migration = Path("supabase/migrations/20261204142005_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
         constraint = migration.split("region text NOT NULL CHECK (region IN (", 1)[1].split("))", 1)[0]
         allowed_regions = {part.strip().strip("'") for part in constraint.split(",")}
         self.assertEqual(allowed_regions, set(OBSERVATION_REGIONS))
@@ -239,6 +353,62 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual({item["region"] for item in signal_rows}, {"KR", "CA", "KE", "GLOBAL"})
             observation_rows = admin.insert_public_trend_observations.call_args.args[0]
             self.assertEqual([item["region"] for item in observation_rows], ["KR", "CA", "KE"])
+
+    def test_persist_period_publishes_all_rows_beyond_previous_500_row_cap(self):
+        total_rows = 750
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            regions = sorted(OBSERVATION_REGIONS)
+            rows = [
+                ("daily", regions[index % len(regions)], index + 1, f"Trend {index:04d}",
+                 "Feed", None, index, "source points", None, None, None,
+                 "2026-12-05T00:00:00")
+                for index in range(total_rows)
+            ]
+            conn.executemany("INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-12-05T00:00:00", "2026-12-05T00:01:00",
+                 total_rows, 1, 0, json.dumps({"Feed": {"status": "success"}})),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin, "daily", str(path)), total_rows)
+            signal_rows = [
+                row
+                for call_args in admin.upsert_public_trend_signals.call_args_list
+                for row in call_args.args[0]
+            ]
+            observation_rows = [
+                row
+                for call_args in admin.insert_public_trend_observations.call_args_list
+                for row in call_args.args[0]
+            ]
+            self.assertEqual(len(signal_rows), total_rows)
+            self.assertEqual(len(observation_rows), total_rows)
+            self.assertEqual(len({row["topic"] for row in signal_rows}), total_rows)
+            self.assertTrue(all(len(call_args.args[0]) <= 50 for call_args in admin.upsert_public_trend_signals.call_args_list))
+            self.assertTrue(all(len(call_args.args[0]) <= 50 for call_args in admin.insert_public_trend_observations.call_args_list))
 
     def test_persist_period_upserts_source_rows_and_scan_metadata(self):
         with tempfile.TemporaryDirectory() as temp:

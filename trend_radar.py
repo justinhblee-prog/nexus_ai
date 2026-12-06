@@ -6,6 +6,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor
+import time
+from email.utils import parsedate_to_datetime
 
 from audit_log import _redact_string_value
 from hosted_intelligence import normalize_source_url
@@ -13,6 +15,9 @@ from hosted_intelligence import normalize_source_url
 DB_PATH = "data/studio_data.db"
 HTTP_HEADERS = {"User-Agent": "NEXUS-STUDIO-PRO/1.0 (trend research)"}
 REQUEST_TIMEOUT = 8
+RSS_MAX_ATTEMPTS = 3
+RSS_RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+RSS_MAX_RETRY_AFTER_SECONDS = 8.0
 HN_API_BASE = "https://hacker-news.firebaseio.com/v0"
 HN_TOP_STORIES_URL = f"{HN_API_BASE}/topstories.json"
 MARKET_REGIONS = (
@@ -121,12 +126,43 @@ def _local_name(tag):
     return tag.rsplit("}", 1)[-1].lower()
 
 
+def _rss_retry_delay(response, attempt):
+    headers = getattr(response, "headers", {}) or {}
+    retry_after = headers.get("Retry-After")
+    delay = None
+    if retry_after:
+        try:
+            delay = float(retry_after)
+        except (TypeError, ValueError):
+            try:
+                retry_at = parsedate_to_datetime(str(retry_after))
+                if retry_at.tzinfo is None:
+                    retry_at = retry_at.replace(tzinfo=timezone.utc)
+                delay = (retry_at - datetime.now(timezone.utc)).total_seconds()
+            except (TypeError, ValueError, OverflowError):
+                delay = None
+    if delay is None:
+        delay = min(0.5 * (2 ** attempt), 4.0)
+    return min(RSS_MAX_RETRY_AFTER_SECONDS, max(0.0, delay))
+
+
+def _get_rss_response(url):
+    for attempt in range(RSS_MAX_ATTEMPTS):
+        response = requests.get(url, headers=HTTP_HEADERS, timeout=REQUEST_TIMEOUT)
+        status_code = getattr(response, "status_code", None)
+        if status_code in RSS_RETRYABLE_STATUS_CODES and attempt < RSS_MAX_ATTEMPTS - 1:
+            time.sleep(_rss_retry_delay(response, attempt))
+            continue
+        response.raise_for_status()
+        return response
+    raise requests.RequestException("RSS request exhausted retry attempts")
+
+
 def _parse_rss_safe(geo, label, url):
     items = []
     error = None
     try:
-        response = requests.get(url, headers=HTTP_HEADERS, timeout=REQUEST_TIMEOUT)
-        response.raise_for_status()
+        response = _get_rss_response(url)
         root = ET.fromstring(response.content)
         root_kind = _local_name(root.tag)
         if root_kind not in {"rss", "feed", "rdf"}:
@@ -267,7 +303,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
 
     items = []
     source_summary = {}
-    with ThreadPoolExecutor(max_workers=min(10, len(RSS_FEEDS) + 1)) as executor:
+    with ThreadPoolExecutor(max_workers=min(8, len(RSS_FEEDS) + 1)) as executor:
         futures = [executor.submit(_parse_rss_safe, geo, label, url) for geo, label, url in RSS_FEEDS]
         hn_future = executor.submit(_fetch_hn)
         feed_results = []
@@ -431,7 +467,7 @@ def scan_global_trends(period_type="daily"):
     hn_items, hn_error = _fetch_hn()
     source_results = [("GLOBAL", "Hacker News", hn_url, hn_items, hn_error)]
     try:
-        with ThreadPoolExecutor(max_workers=min(12, len(feeds))) as executor:
+        with ThreadPoolExecutor(max_workers=min(8, len(feeds))) as executor:
             futures = [executor.submit(_parse_rss_safe, geo, label, url) for geo, label, url in feeds]
             for future, (geo, label, url) in zip(futures, feeds):
                 items, error = future.result()

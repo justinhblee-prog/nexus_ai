@@ -18,6 +18,7 @@ on:
       - integration/nexus-global-intelligence-safe-rebase-20261203
       - fix/public-trend-collector-runtime-source-20261205
       - feat/nexus-scheduled-trend-automation-20261205
+      - integration/nexus-safe-stack-20261206
 
 permissions:
   contents: read
@@ -48,7 +49,7 @@ jobs:
       - name: Check out trend collector runtime
         uses: actions/checkout@v4
         with:
-          ref: 7c163046ff00d874b681ac923f2f78d5dae6184f
+          ref: 924d305725e5c26a0b0121320972e9ff6422742e
           path: collector-source
 
       - name: Set up Python

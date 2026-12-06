@@ -3,8 +3,8 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase/migrations/20261203030000_nexus_workspace_approval_policy.sql"
-PRODUCTION_MIGRATION = ROOT / "supabase/migrations/20261203050000_nexus_production_start_approval.sql"
+MIGRATION = ROOT / "supabase/migrations/20261204142012_nexus_workspace_approval_policy.sql"
+PRODUCTION_MIGRATION = ROOT / "supabase/migrations/20261204142018_nexus_production_start_approval.sql"
 
 
 class WorkspaceApprovalPolicyTests(unittest.TestCase):
@@ -111,7 +111,7 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
         self.assertIn("country/category only", self.sql)
 
     def test_saved_topic_queue_preserves_trend_category(self):
-        topic_migration = (ROOT / "supabase/migrations/20261203040000_nexus_topic_queue_category.sql").read_text(encoding="utf-8")
+        topic_migration = (ROOT / "supabase/migrations/20261204142015_nexus_topic_queue_category.sql").read_text(encoding="utf-8")
         self.assertIn("ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT ''", topic_migration)
         self.assertIn('category: str = Field(default="", max_length=128)', self.api)
         self.assertIn("topic_id,topic,source,region,category,source_name,source_url,created_at", self.api)

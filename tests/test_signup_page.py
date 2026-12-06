@@ -235,8 +235,8 @@ class HostedSignupPageContractTests(unittest.TestCase):
     def test_main_workspace_settings_exposes_account_and_channel_management(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
-        self.assertIn("['settings','☷','Workspace Settings']", workspace)
-        self.assertIn("Workspace Settings", workspace)
+        self.assertIn("['settings','☷','워크스페이스 설정']", workspace)
+        self.assertIn("워크스페이스 설정", workspace)
         self.assertIn("계정 및 채널 관리", workspace)
         self.assertNotIn('href="/signup?manage=1"', workspace)
         self.assertIn("data-open-account-management", workspace)
@@ -259,6 +259,25 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", workspace)
         for control in ("card-style", "density", "font-family", "chart-style"):
             self.assertIn('id="' + control + '"', workspace)
+
+    def test_social_connect_buttons_explain_unconfigured_provider_instead_of_disappearing(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        self.assertIn("button.hidden=!canManage;", workspace)
+        self.assertIn("button.disabled=!p?.connectable;", workspace)
+        self.assertIn("button.title=p?.connectable?'':unavailable;", workspace)
+        self.assertIn("connection setup is required.", workspace)
+        self.assertIn("の接続設定が必要です.", workspace)
+        self.assertNotIn("button.hidden=!canManage||!p?.connectable;", workspace)
+
+    def test_platform_account_descriptions_are_localized_and_include_x_as_future_connector(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        for platform in ("youtube", "tiktok", "instagram", "facebook", "linkedin", "x"):
+            self.assertIn(platform + ":{ko:", workspace)
+            self.assertIn("en:", workspace)
+            self.assertIn("ja:", workspace)
+        self.assertIn('"id": "x"', (ROOT / "social_platforms.py").read_text(encoding="utf-8"))
+        self.assertIn("video publishing API access", workspace)
+        self.assertIn("nexus:localechange", workspace)
 
     def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
@@ -334,7 +353,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
             self.assertIn('value="' + theme + '"', workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn('data-layout-choice="' + layout + '"', workspace)
-        self.assertIn("현재 승인된 디자인은 유지하고 메뉴 위치와 정보 배치만 변경합니다.", workspace)
+        self.assertNotIn('class="setting dashboard-presentation-setting"', workspace)
 
 
 if __name__ == "__main__":
