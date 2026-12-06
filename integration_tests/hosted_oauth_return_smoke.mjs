@@ -395,8 +395,29 @@ try {
   // Human review must require the owner/admin confirmation and send approve/reject actions.
   reviewFixturesEnabled = true;
   await page.locator('.nav [data-view="dashboard"]').click();
+  const dashboardRefresh = page.waitForResponse(response =>
+    response.url().includes("/overview") && response.request().method() === "GET"
+  );
   await page.locator("#refresh").click();
-  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("데이터 동기화 완료"));
+  const dashboardRefreshResponse = await dashboardRefresh;
+  if (!dashboardRefreshResponse.ok()) throw new Error("Dashboard overview refresh returned " + dashboardRefreshResponse.status());
+  await page.waitForFunction(() => {
+    const notice = document.querySelector("#notice")?.textContent || "";
+    return notice.includes("데이터 동기화 완료") ||
+      notice.includes("기본 데이터는 갱신됐고") ||
+      notice.includes("핵심 워크스페이스 데이터를 갱신하지 못했습니다");
+  }, null, { timeout: 10000 }).catch(async () => {
+    const state = await page.evaluate(() => ({
+      notice: document.querySelector("#notice")?.textContent || "",
+      activeView: document.querySelector(".view.active")?.id || "",
+      locale: document.documentElement.lang
+    }));
+    throw new Error("Dashboard refresh did not settle: " + JSON.stringify({ state, apiRequests: apiRequests.slice(-20), pageErrors }));
+  });
+  const dashboardNotice = await page.locator("#notice").textContent();
+  if (!dashboardNotice.includes("데이터 동기화 완료")) {
+    throw new Error("Dashboard refresh completed with partial or failed data: " + dashboardNotice);
+  }
   await page.locator('.nav [data-view="studio"]').click();
   if (!(await page.locator("#studio-jobs").innerText()).includes("승인 대기")) {
     throw new Error("A rendered review_pending job was not labeled as awaiting human approval");
