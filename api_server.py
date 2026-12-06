@@ -979,6 +979,7 @@ def hosted_workspace_render_capacity_events(workspace_id: str, request: Request,
                             details[key] = value
             items.append({
                 "job_id": row.get("job_id"),
+                "event_id": row.get("event_id"),
                 "event_type": str(row.get("event_type") or "unknown")[:100],
                 "details": details,
                 "created_at": row.get("created_at"),
