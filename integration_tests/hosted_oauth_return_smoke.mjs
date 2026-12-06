@@ -286,7 +286,7 @@ try {
   if (await page.locator('a[href="/signup?manage=1"]').count()) {
     throw new Error("A legacy account-management link still routes into signup?manage=1");
   }
-  await page.locator('[data-view="publishing"]').click();
+  await page.locator('.nav [data-view="publishing"]').click();
   await page.locator('[data-open-account-management]').click();
   await page.waitForFunction(() => document.querySelector("#heading")?.textContent === "워크스페이스 설정");
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
@@ -349,7 +349,7 @@ try {
   }
 
   // Create a Shorts job and a saved topic through the real UI forms (mocked API).
-  await page.locator('[data-view="studio"]').click();
+  await page.locator('.nav [data-view="studio"]').click();
   if (!(await page.locator("#studio-jobs").innerText()).includes("제작 대기")) {
     throw new Error("A queued job was incorrectly labeled as awaiting human approval");
   }
@@ -366,7 +366,7 @@ try {
   await page.locator("#create-form button[type=\"submit\"]").click();
   await page.waitForFunction(() => document.querySelector("#topic")?.value === "");
   if (createdJobCalls !== 1) throw new Error("AI Content Studio did not submit a Shorts job request");
-  await page.locator('[data-view="discovery"]').click();
+  await page.locator('.nav [data-view="discovery"]').click();
   await page.locator("#saved-topic").fill("NEXUS saved topic smoke");
   await page.locator("#topic-form button").click();
   await page.waitForFunction(() => document.querySelector("#saved-topic")?.value === "");
@@ -374,14 +374,14 @@ try {
 
   // Human review must require the owner/admin confirmation and send approve/reject actions.
   reviewFixturesEnabled = true;
-  await page.locator('[data-view="dashboard"]').click();
+  await page.locator('.nav [data-view="dashboard"]').click();
   await page.locator("#refresh").click();
   await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("데이터 동기화 완료"));
-  await page.locator('[data-view="studio"]').click();
+  await page.locator('.nav [data-view="studio"]').click();
   if (!(await page.locator("#studio-jobs").innerText()).includes("승인 대기")) {
     throw new Error("A rendered review_pending job was not labeled as awaiting human approval");
   }
-  await page.locator('[data-view="review"]').click();
+  await page.locator('.nav [data-view="review"]').click();
   const approvalResponsePromise = page.waitForResponse(response =>
     response.url().endsWith("/approve") && response.request().method() === "POST"
   );
@@ -402,7 +402,7 @@ try {
   }
     // A failing optional topic queue must not blank the core dashboard.
   failTopicQueue = true;
-  await page.locator('[data-view="dashboard"]').click();
+  await page.locator('.nav [data-view="dashboard"]').click();
   await page.locator("#refresh").click();
   await page.waitForFunction(() => document.querySelector("#metrics")?.children.length === 4);
   if (!(await page.locator("#view-dashboard").evaluate(node => node.classList.contains("active")))) {
@@ -420,7 +420,7 @@ try {
   // Exercise every SaaS workspace section and the required top-of-view navigation.
   const workspaceViews = ["dashboard", "discovery", "studio", "review", "publishing", "analytics", "operations", "settings"];
   for (const view of workspaceViews) {
-    await page.locator('[data-view="' + view + '"]').click();
+    await page.locator('.nav [data-view="' + view + '"]').click();
     if (!(await page.locator("#view-" + view).evaluate(node => node.classList.contains("active")))) {
       throw new Error("NEXUS workspace navigation failed: " + view);
     }
@@ -474,7 +474,7 @@ try {
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
     await page.locator("#header-layout").selectOption(layout);
     await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
-    await page.locator('[data-view="dashboard"]').click({ force: true });
+    await page.locator('.nav [data-view="dashboard"]').click({ force: true });
     const visualProfile = await page.evaluate(() => ({
       background: getComputedStyle(document.body).backgroundColor,
       panel: getComputedStyle(document.querySelector(".card")).backgroundColor,
@@ -506,7 +506,7 @@ try {
       JSON.stringify(Object.fromEntries(desktopThemeSnapshots)));
   }
 
-  await page.locator('[data-view="settings"]').click();
+  await page.locator('.nav [data-view="settings"]').click();
   const fixedThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
@@ -531,7 +531,7 @@ try {
     const main = document.querySelector(".main");
     if (main) main.scrollTop = 500;
   });
-  await page.locator('[data-view="discovery"]').click();
+  await page.locator('.nav [data-view="discovery"]').click();
   const scrollState = await page.evaluate(() => ({
     windowY: window.scrollY,
     mainY: document.querySelector(".main")?.scrollTop || 0
@@ -572,7 +572,7 @@ try {
   if (mobileWidth.brandHeight > 26 || mobileWidth.layoutPickerColumns !== 1) {
     throw new Error("NEXUS mobile navigation or layout picker is not compact and readable: " + JSON.stringify(mobileWidth));
   }
-  await page.locator('[data-view="settings"]').click();
+  await page.locator('.nav [data-view="settings"]').click();
   const mobileFixedTheme = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
@@ -594,7 +594,7 @@ try {
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
     throw new Error("NEXUS mobile release must preserve the fixed theme and accent-only controls without overflow: " + JSON.stringify(mobileFixedTheme));
   }
-  await page.locator('[data-view="operations"]').click();
+  await page.locator('.nav [data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth,
@@ -611,7 +611,7 @@ try {
   await page.locator("#header-layout").selectOption("intelligence");
   await page.waitForFunction(() => document.documentElement.dataset.layout === "intelligence");
   for (const view of ["dashboard", "discovery", "studio", "review", "publishing", "analytics", "settings"]) {
-    await page.locator('[data-view="' + view + '"]').click();
+    await page.locator('.nav [data-view="' + view + '"]').click();
     const mobileView = await page.evaluate(() => ({
       viewport: window.innerWidth,
       document: document.documentElement.scrollWidth,
@@ -628,7 +628,7 @@ try {
   const responsiveWidthResults = [];
   for (const width of responsiveWidths) {
     await page.setViewportSize({ width, height: 900 });
-    await page.locator('[data-view="dashboard"]').click();
+    await page.locator('.nav [data-view="dashboard"]').click();
     const metrics = await page.evaluate(() => {
       const main = document.querySelector(".main");
       const map = document.querySelector("#global-intelligence-root .ngi-map-frame");
@@ -650,7 +650,7 @@ try {
   }
   await page.setViewportSize({ width: 1365, height: 900 });
   await page.locator("#header-layout").selectOption("intelligence");
-  await page.locator('[data-view="analytics"]').click();
+  await page.locator('.nav [data-view="analytics"]').click();
   await page.locator("#refresh-analytics").click();
   await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("실제 데이터를 새로 조회했습니다"));
   if (analyticsRefreshCalls !== 1) {
