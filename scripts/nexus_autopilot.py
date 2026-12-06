@@ -811,6 +811,69 @@ def queue_lock(state_path: Path):
         except (OSError, ValueError):
             pass
 
+
+def status_snapshot(backlog: dict[str, Any], state_path: Path = STATE_FILE) -> dict[str, Any]:
+    """Build a read-only operational snapshot without acquiring or changing the queue."""
+    if state_path.exists():
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        if (not isinstance(state, dict) or state.get("version") != 1
+                or not isinstance(state.get("tasks"), dict)):
+            raise ValueError("unsupported or corrupt autopilot state")
+    else:
+        state = {"version": 1, "tasks": {}, "generated_tasks": []}
+
+    tasks = list(backlog["tasks"])
+    known = {task["id"] for task in tasks}
+    for record in state.get("generated_tasks", []):
+        task = record.get("task") if isinstance(record, dict) else None
+        if isinstance(task, dict) and isinstance(task.get("id"), str) and task["id"] not in known:
+            tasks.append(task)
+            known.add(task["id"])
+
+    states = state.get("tasks", {})
+    counts: dict[str, int] = {}
+    ready: list[str] = []
+    running: list[str] = []
+    failed: list[str] = []
+    blocked: list[str] = []
+    for task in tasks:
+        entry = states.get(task["id"], {})
+        status = entry.get("status", "pending")
+        counts[status] = counts.get(status, 0) + 1
+        if status == "running":
+            running.append(task["id"])
+        elif status == "failed":
+            failed.append(task["id"])
+        elif status == "blocked":
+            blocked.append(task["id"])
+        elif status == "pending" and dependencies_done(task, states):
+            ready.append(task["id"])
+
+    lock_path = state_path.with_suffix(state_path.suffix + ".lock")
+    lock: dict[str, Any] = {"exists": lock_path.exists(), "owner_pid": None, "owner_running": None}
+    if lock["exists"]:
+        try:
+            owner_pid = int(lock_path.read_text(encoding="ascii").strip())
+            lock.update(owner_pid=owner_pid, owner_running=_pid_is_running(owner_pid))
+        except (ValueError, OSError) as exc:
+            lock["inspection_error"] = f"{type(exc).__name__}: {exc}"
+
+    return {
+        "state_file": str(state_path),
+        "state_exists": state_path.exists(),
+        "updated_at": state.get("updated_at"),
+        "task_total": len(tasks),
+        "status_counts": counts,
+        "ready_tasks": sorted(ready),
+        "running_tasks": sorted(running),
+        "failed_tasks": sorted(failed),
+        "blocked_tasks": sorted(blocked),
+        "queue_lock": lock,
+        "read_only": True,
+    }
+
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="NEXUS resumable continuous job runner")
     parser.add_argument("--backlog", type=Path, default=BACKLOG)
@@ -827,6 +890,7 @@ def main() -> int:
                         help="parallel independent validation jobs; local code agents remain explicit opt-in")
     parser.add_argument("--timeout", type=int, default=1800)
     parser.add_argument("--plan", action="store_true", help="show dependency-ready jobs without executing")
+    parser.add_argument("--status", action="store_true", help="show read-only queue, task, and lock health")
     parser.add_argument("--watch", action="store_true", help="reconcile and drain the backlog continuously until interrupted")
     parser.add_argument("--interval-seconds", type=int, default=60, help="delay between watch cycles (minimum 10 seconds)")
     args = parser.parse_args()
@@ -834,9 +898,16 @@ def main() -> int:
         parser.error("max-jobs and timeout must be positive; workers must be between 1 and 6")
     if args.interval_seconds < 10:
         parser.error("interval-seconds must be at least 10")
-    if args.plan and args.watch:
-        parser.error("--plan and --watch cannot be used together")
+    if sum((args.plan, args.status, args.watch)) > 1:
+        parser.error("--plan, --status, and --watch are mutually exclusive")
     backlog = load_backlog(args.backlog)
+    if args.status:
+        try:
+            print(json.dumps(status_snapshot(backlog, args.state), ensure_ascii=False, indent=2))
+            return 0
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            print(f"Unable to read autopilot status: {exc}", file=sys.stderr)
+            return 2
     if args.plan:
         state = load_state(args.state)
         states = state.get("tasks", {})
