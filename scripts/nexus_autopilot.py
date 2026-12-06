@@ -858,17 +858,46 @@ def status_snapshot(backlog: dict[str, Any], state_path: Path = STATE_FILE) -> d
         except (ValueError, OSError) as exc:
             lock["inspection_error"] = f"{type(exc).__name__}: {exc}"
 
+    updated_at = state.get("updated_at")
+    state_age_seconds = None
+    if isinstance(updated_at, str):
+        try:
+            updated = dt.datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+            if updated.tzinfo is None:
+                updated = updated.replace(tzinfo=dt.timezone.utc)
+            state_age_seconds = max(
+                0, int((dt.datetime.now(dt.timezone.utc) - updated).total_seconds())
+            )
+        except ValueError:
+            pass
+
+    if lock.get("inspection_error"):
+        process_health = "unknown"
+        orphaned_running = []
+    elif lock["exists"] and lock.get("owner_running") is True:
+        process_health = "active"
+        orphaned_running = []
+    elif running:
+        process_health = "orphaned"
+        orphaned_running = sorted(running)
+    else:
+        process_health = "idle"
+        orphaned_running = []
+
     return {
         "state_file": str(state_path),
         "state_exists": state_path.exists(),
-        "updated_at": state.get("updated_at"),
+        "updated_at": updated_at,
+        "state_age_seconds": state_age_seconds,
         "task_total": len(tasks),
         "status_counts": counts,
         "ready_tasks": sorted(ready),
         "running_tasks": sorted(running),
+        "orphaned_running_tasks": orphaned_running,
         "failed_tasks": sorted(failed),
         "blocked_tasks": sorted(blocked),
         "queue_lock": lock,
+        "process_health": process_health,
         "read_only": True,
     }
 
