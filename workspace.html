@@ -732,7 +732,7 @@ try{
  const themeStorageMap={nexus:'navy'};
  const themeNameFromStored=()=> 'nexus';
  const themeAccentMap={nexus:'#4d8dff'};
- const defaultSettings={locale:'ko',layout:'intelligence',presentation_mode:'intelligence',theme:'nexus',accent:'#4d8dff',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'};const normalizePresentationMode=value=>['intelligence','creator','global','executive'].includes(value)?value:'intelligence';
+ const defaultSettings={locale:'ko',layout:'intelligence',presentation_mode:'intelligence',theme:'nexus',accent:'#4d8dff',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'};
  const readLegacySettings=()=>({locale:localStorage.getItem('nexus-locale')||defaultSettings.locale,layout:localStorage.getItem('nexus-layout')||defaultSettings.layout,presentation_mode:localStorage.getItem('nexus-dashboard-presentation')||defaultSettings.presentation_mode,theme:themeNameFromStored(localStorage.getItem('nexus-theme')||'navy'),accent:localStorage.getItem('nexus-accent')||defaultSettings.accent,card:localStorage.getItem('nexus-card')||defaultSettings.card,density:localStorage.getItem('nexus-density')||defaultSettings.density,font:localStorage.getItem('nexus-font')||defaultSettings.font,chart:localStorage.getItem('nexus-chart')||defaultSettings.chart});
  let settings={...defaultSettings,...readLegacySettings()},settingsStorageMode='local';
  let active=workspaces[0],data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,trendApprovals:[],analytics:null},layout=settings.layout,samplePreview=false,pendingCreateRequestKey=null,pendingCreateFingerprint=null,loadRequestId=0,workspaceSettingsRequestId=0,socialAccountsRequestId=0,analyticsRefreshRequestId=0,tiktokInboxRequestId=0,settingsSaveRequestId=0,lastSuccessfulLoadAt=null,selectedTrendContext=null,approvalCanReview=false,trendApprovalCanReview=false,approvalPreventSelf=true;
@@ -1355,9 +1355,6 @@ const accentMap={blue:'#4d8dff',violet:'#9b87f5',teal:'#39d6a0',coral:'#ff7f73',
 function applySettings(){
  if(window.NEXUS_I18N)window.NEXUS_I18N.setLocale(settings.locale||'ko');
  $('header-locale').value=settings.locale||'ko';
- settings.presentation_mode=normalizePresentationMode(settings.presentation_mode);
- document.documentElement.dataset.presentation=settings.presentation_mode;
-
  document.documentElement.dataset.layout=layout;
  document.querySelectorAll('[data-layout-choice]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.layoutChoice===layout)));
  const layoutNotes={intelligence:'A · 왼쪽 탐색 메뉴',creator:'B · 상단 탐색 메뉴',global:'C · 컴팩트 아이콘 레일',operations:'D · 오른쪽 탐색 메뉴'};
@@ -1383,23 +1380,22 @@ function applySettings(){
  const requestId=++workspaceSettingsRequestId,workspaceId=active.workspace_id;
  let cached=null;
  try{cached=JSON.parse(localStorage.getItem('nexus-workspace-settings:'+verify.user.user_id+':'+workspaceId)||'null')}catch(_){}
- const legacy=readLegacySettings(),fallback=cached||legacy,fallbackMode=normalizePresentationMode(fallback.presentation_mode);
+ const legacy=readLegacySettings(),fallback=cached||legacy;
  try{
   const result=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/preferences');
   if(requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id)return;
   if(result.configured&&result.settings){
-   const presentationMode=result.presentation_mode_supported===false?fallbackMode:normalizePresentationMode(result.settings.presentation_mode||fallbackMode);
-   settings={...defaultSettings,...result.settings,presentation_mode:presentationMode,theme:themeNameFromStored(result.settings.theme)};
+   settings={...defaultSettings,...result.settings,presentation_mode:'intelligence',theme:themeNameFromStored(result.settings.theme)};
    settingsStorageMode=result.presentation_mode_supported===false?'server-with-local-presentation':'server';
    cacheWorkspaceSettings();
   }else{
-   settings={...defaultSettings,...fallback,presentation_mode:fallbackMode,theme:themeNameFromStored(fallback.theme)};
+   settings={...defaultSettings,...fallback,presentation_mode:'intelligence',theme:themeNameFromStored(fallback.theme)};
    if(!cached)settings.accent=themeAccentMap[settings.theme]||defaultSettings.accent;
    settingsStorageMode='server-unconfigured';
   }
  }catch(_){
   if(requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id)return;
-  settings={...defaultSettings,...fallback,presentation_mode:fallbackMode,theme:themeNameFromStored(fallback.theme)};
+  settings={...defaultSettings,...fallback,presentation_mode:'intelligence',theme:themeNameFromStored(fallback.theme)};
   if(!cached)settings.accent=themeAccentMap[settings.theme]||defaultSettings.accent;
   settingsStorageMode='local';
  }
@@ -1412,7 +1408,7 @@ function applySettings(){
  const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings};
  cacheWorkspaceSettings();
  try{
-  const result=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/preferences',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...snapshot,presentation_mode:normalizePresentationMode(snapshot.presentation_mode),theme:themeStorageMap[snapshot.theme]||'navy'})});
+  const result=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/preferences',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'})});
   if(requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id)return false;
   settingsStorageMode=result.presentation_mode_supported===false?'server-with-local-presentation':'server';
   cacheWorkspaceSettings();
