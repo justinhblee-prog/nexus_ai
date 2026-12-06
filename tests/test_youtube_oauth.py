@@ -26,6 +26,11 @@ class GoogleOAuthTests(unittest.TestCase):
         self.assertEqual(config.app_url, "https://api.example.test")
         self.assertIn("redirect_uri=https%3A%2F%2Fapi.example.test", config.authorization_url("state", "challenge"))
 
+    def test_app_origin_is_derived_from_exact_callback_when_optional_setting_is_missing(self):
+        config = GoogleOAuthConfig.from_env({key: value for key, value in ENV.items() if key != "NEXUS_HOSTED_APP_URL"})
+        self.assertEqual(config.app_url, "https://api.example.test")
+        self.assertIn("redirect_uri=https%3A%2F%2Fapi.example.test", config.authorization_url("state", "challenge"))
+
     def test_pkce_and_state_are_unpredictable_and_hashed(self):
         verifier, challenge = create_pkce_pair()
         state, state_hash = create_oauth_state()
