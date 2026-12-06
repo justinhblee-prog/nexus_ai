@@ -1353,6 +1353,7 @@ $('create-form').onsubmit=async e=>{e.preventDefault();const topic=$('topic').va
 $('topic-form').onsubmit=async e=>{e.preventDefault();const topic=$('saved-topic').value.trim();if(!topic)return;try{await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/topic-queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,source:'manual'})});$('saved-topic').value='';await load();say('제작 주제를 저장했습니다.')}catch(err){say(err.message,true)}};
 const accentMap={blue:'#4d8dff',violet:'#9b87f5',teal:'#39d6a0',coral:'#ff7f73',amber:'#f4c16b'};$('accent-preset').onchange=()=>{const key=$('accent-preset').value;if(accentMap[key]){$('accent-color').value=accentMap[key];settings.accent=accentMap[key];applySettings();syncSettings()}};
 function applySettings(){
+ settings={...settings,presentation_mode:'intelligence',theme:'nexus',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'};
  if(window.NEXUS_I18N)window.NEXUS_I18N.setLocale(settings.locale||'ko');
  $('header-locale').value=settings.locale||'ko';
  document.documentElement.dataset.layout=layout;
@@ -1386,7 +1387,7 @@ function applySettings(){
   if(requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id)return;
   if(result.configured&&result.settings){
    settings={...defaultSettings,...result.settings,presentation_mode:'intelligence',theme:themeNameFromStored(result.settings.theme)};
-   settingsStorageMode=result.presentation_mode_supported===false?'server-with-local-presentation':'server';
+   settingsStorageMode='server';
    cacheWorkspaceSettings();
   }else{
    settings={...defaultSettings,...fallback,presentation_mode:'intelligence',theme:themeNameFromStored(fallback.theme)};
@@ -1405,14 +1406,14 @@ function applySettings(){
  applySettings();
  syncSettings();
 }async function persistWorkspaceSettings(){
- const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings};
+ const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings,presentation_mode:'intelligence',theme:'nexus',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'};
  cacheWorkspaceSettings();
  try{
   const result=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/preferences',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'})});
   if(requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id)return false;
-  settingsStorageMode=result.presentation_mode_supported===false?'server-with-local-presentation':'server';
+  settingsStorageMode='server';
   cacheWorkspaceSettings();
-  say(result.presentation_mode_supported===false?'화면 설정은 저장했습니다. 대시보드 시안은 이 브라우저에 저장됩니다.':'설정이 계정과 워크스페이스에 저장되었습니다. 다른 기기에서도 복원됩니다.');
+  say('설정이 계정과 워크스페이스에 저장되었습니다. 다른 기기에서도 복원됩니다.');
   return true;
  }catch(error){
   if(requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id)return false;
