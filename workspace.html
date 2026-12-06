@@ -795,7 +795,7 @@ async function loadRenderCapacity(){
   ].join('');
   phaseBox.innerHTML=stages.map(([label,key])=>{const values=duration(completed,key);return '<div class="statline"><span>'+label+' · n='+values.length+'</span><b>'+fmtMs(percentile(values,.5))+' / '+fmtMs(percentile(values,.95))+'</b></div>'}).join('')||empty('단계별 측정값이 아직 없습니다.');
   badge.textContent=completed.length+'건 완료 표본';
-  notes.textContent='워크스페이스: '+active.workspace_name+'. '+(hasMore?'최근 5,000개 이벤트까지만 조회했습니다. ':'조회 가능한 이벤트 전체를 확인했습니다. ')+'p50/p95는 저장된 이벤트의 관측값이며, 일일 처리량·GPU 성능·병렬 처리 효율을 보장하지 않습니다. 공개 게시나 작업 상태 변경은 수행하지 않았습니다.';
+  notes.textContent='워크스페이스: '+active.workspace_name+'. '+(hasMore?'최대 5,000개 이벤트까지만 조회했습니다. ':'조회 가능한 이벤트 전체를 확인했습니다. ')+'p50/p95는 저장된 이벤트의 관측값이며, 일일 처리량·GPU 성능·병렬 처리 효율을 보장하지 않습니다. 공개 게시나 작업 상태 변경은 수행하지 않았습니다.';
   if(!events.length){box.innerHTML=empty('이 워크스페이스에 저장된 렌더 측정 이벤트가 없습니다. 실제 호스팅 렌더가 완료된 뒤 여기에 표시됩니다.');phaseBox.innerHTML=empty('실측 표본 대기');badge.textContent='실측 데이터 없음'}
  }catch(error){
   if(requestId!==renderCapacityRequestId||workspaceId!==active.workspace_id)return;
