@@ -49,9 +49,18 @@ def analyze_events(payload, concurrency=1, min_samples=20):
         raise ValueError("min_samples must be between 1 and 10000")
 
     by_job = defaultdict(list)
+    seen_event_ids = set()
     for event in _events_from_payload(payload):
         if not isinstance(event, dict) or not event.get("job_id"):
             continue
+        # Page exports may overlap when operators retry pagination. Ignore the
+        # same persisted event twice so duplicated pages cannot inflate samples.
+        event_id = event.get("event_id")
+        if event_id is not None:
+            event_id = str(event_id)
+            if event_id in seen_event_ids:
+                continue
+            seen_event_ids.add(event_id)
         by_job[str(event["job_id"])].append(event)
 
     stage_samples = defaultdict(list)
@@ -71,7 +80,9 @@ def analyze_events(payload, concurrency=1, min_samples=20):
                     stage_samples["generation"].append(elapsed)
                 elif phase == "persisting_media":
                     stage_samples["quality_check"].append(elapsed)
-            elif kind == "render.completed":
+            elif kind == "render.completed" and not completed:
+                # A job contributes at most one terminal success sample even
+                # if a malformed export contains multiple completion records.
                 completed = True
                 persist = _duration_ms(details.get("persisting_media_elapsed_ms"))
                 total = _duration_ms(details.get("total_elapsed_ms"))
