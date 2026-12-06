@@ -87,5 +87,13 @@ Inspect the durable queue without starting a worker, taking the queue lock, retr
 python .\scripts\nexus_autopilot.py --status
 ```
 
+The PowerShell launcher exposes the same read-only view:
+
+```powershell
+.\\scripts\\nexus_autopilot.ps1 -Status
+```
+
+`-Status` is mutually exclusive with `-Plan` and `-Watch`; it does not start the supervisor or enable the local agent.
+
 The JSON snapshot reports the manifest and generated-task totals, counts by task state, dependency-ready tasks, active/failed/blocked task IDs, the last state update timestamp, and whether the queue lock exists and its owner PID appears active. The command is read-only: it never removes a stale lock or rewrites interrupted task entries. An unreadable state or unverifiable lock is reported rather than repaired automatically.
 
