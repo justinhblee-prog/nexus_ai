@@ -9,38 +9,50 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        cls.intelligence = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
-    def test_country_market_panels_and_filters_are_present(self):
-        for region in ("KR", "US", "JP", "GB"):
-            self.assertIn("'" + region + "'", self.html)
-            self.assertIn('value="' + region + '"', self.html)
-        self.assertIn("function renderMarketIntelligence()", self.html)
-        self.assertIn("market.signal_count", self.html)
-        self.assertIn("market.source_count", self.html)
-        self.assertIn("실시간 공개 피드", self.html)
-        self.assertIn("현재 시점 스냅샷만 제공", self.html)
-        self.assertIn("signal_count", self.html)
+    def test_discovery_filter_uses_configured_market_registry_not_four_hardcoded_countries(self):
+        self.assertIn('id="trend-region-filter"', self.html)
         self.assertIn('id="trend-source-filter"', self.html)
-        self.assertIn("source===", self.html)
-        self.assertIn("growth_signal_count", self.html)
+        self.assertIn('id="trend-search"', self.html)
+        self.assertIn('id="trend-period-filter"', self.html)
+        self.assertIn("coverageRegions=Array.isArray(result.country_coverage)", self.html)
+        self.assertIn("regionCodes=[...new Set([...coverageRegions,...observedRegions]", self.html)
+        self.assertIn("new Intl.DisplayNames([settings.locale||'ko'],{type:'region'})", self.html)
+        self.assertNotIn('<option value="KR">대한민국</option>', self.html)
+        self.assertNotIn('<option value="US">미국</option>', self.html)
         self.assertIn("function trendSparkline(item)", self.html)
-        self.assertIn("b.closest('.item')?.querySelector", self.html)
-        self.assertIn("동일 출처 성장", self.html)
+        self.assertIn("source_rank", self.html)
+        self.assertIn("growth_pct", self.html)
 
-    def test_dashboard_discloses_worker_activation_and_missing_live_scan(self):
-        self.assertIn('id="market-operational-status"', self.html)
-        self.assertIn("data.overview?.worker_activation?.trends", self.html)
-        self.assertIn("수집 워커 비활성", self.html)
-        self.assertIn("프로세스 상태 미확인", self.html)
-        self.assertIn("아직 저장된 트렌드 스캔이 없습니다.", self.html)
+    def test_dashboard_uses_one_live_intelligence_component_not_duplicate_placeholder_panels(self):
+        self.assertIn('id="global-intelligence-root"', self.html)
+        self.assertNotIn('id="nexus-global-banner"', self.html)
+        self.assertNotIn('id="market-countries"', self.html)
+        self.assertNotIn('id="global-market-kpis"', self.html)
+        self.assertNotIn("function renderMarketIntelligence()", self.html)
+        self.assertIn("window.NexusGlobalIntelligence.mount", self.html)
+        self.assertIn("initialData:initialIntelligence", self.html)
 
-    def test_market_rank_is_not_misrepresented_as_cross_source_viral_rank(self):
-        self.assertIn("ranking_basis", self.html) if "ranking_basis" in self.html else self.assertIn("출처 내 순위", self.html)
-        self.assertIn("국가 간 종합 순위 아님", self.html)
-        self.assertIn("성장률 데이터 없음", self.html)
+    def test_worker_health_and_activation_are_owned_by_operations_not_market_dashboard(self):
+        self.assertIn('id="worker-status"', self.html)
+        self.assertIn("worker_activation", self.html)
+        self.assertIn("프로세스 생존을 의미하지 않습니다", self.html)
+        self.assertIn('id="view-operations"', self.html)
+        self.assertNotIn('id="market-operational-status"', self.html)
 
-    def test_selected_signal_moves_to_studio_and_is_submitted_with_script(self):
-        self.assertIn("data-start-trend=", self.html)
+    def test_market_rank_and_growth_labels_preserve_source_provenance(self):
+        self.assertIn("source_rank", self.intelligence)
+        self.assertIn("source_rank_percentile", self.intelligence)
+        self.assertIn("velocity_pct", self.html)
+        self.assertIn("growth_pct", self.html)
+        self.assertIn("same market", self.intelligence)
+        self.assertIn("not market-interest scores", self.intelligence)
+
+    def test_selected_signal_moves_to_studio_with_source_context_and_script(self):
+        self.assertIn("onSelect:async trend=>", self.html)
+        self.assertIn("selectedTrendContext={", self.html)
+        self.assertIn("trend_approval_id:approval.approval_id", self.html)
         self.assertIn("go('studio')", self.html)
         self.assertIn('id="studio-script"', self.html)
         self.assertIn('id="studio-scenes"', self.html)
@@ -55,6 +67,21 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("voice_rate:", self.html)
         self.assertIn("voice_pitch:", self.html)
 
+    def test_country_map_and_global_coverage_render_from_observed_market_data(self):
+        self.assertIn("NEXUS_WORLD_COUNTRIES", self.intelligence)
+        self.assertIn("ngi-world-map", self.intelligence)
+        self.assertIn("data-map-detail", self.intelligence)
+        self.assertIn("country_coverage", self.intelligence)
+        self.assertIn("coverage_status", self.intelligence)
+        self.assertIn("not_observed", self.intelligence)
+        self.assertIn("cross_market_topics", self.intelligence)
+        self.assertIn("category_summary", self.intelligence)
+        self.assertIn("global_timeseries", self.intelligence)
+        self.assertIn("sourceRows", self.intelligence)
+        self.assertIn("successRate", self.intelligence)
+        self.assertIn("duplicate_signal_count", self.intelligence)
+        self.assertIn("No global ranking", self.intelligence)
+
     def test_country_signal_can_open_creator_studio_with_selected_topic(self):
         self.assertIn("data-start-trend=", self.html)
         self.assertIn("b.dataset.startTrend", self.html)
@@ -68,22 +95,6 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('id="studio-caption-language"', self.html)
         self.assertIn("scene_plan:", self.html)
         self.assertIn('id="studio-scene-timeline"', self.html)
-
-    def test_global_coverage_and_cross_market_analytics_are_present(self):
-        self.assertIn('id="global-market-kpis"', self.html)
-        self.assertIn('id="country-coverage-list"', self.html)
-        self.assertIn("coverageCodes=[...new Set([...Object.keys(nameMap)", self.html)
-        self.assertIn("'not_observed'", self.html)
-        self.assertIn('<details class="coverage-details" open>', self.html)
-        self.assertIn("configured_region_codes", self.html) if "configured_region_codes" in self.html else self.assertIn("coverageRows", self.html)
-        self.assertIn('id="cross-market-topics"', self.html)
-        self.assertIn('id="category-breakdown"', self.html)
-        self.assertIn("category_summary", self.html)
-        self.assertIn("global_summary", self.html)
-        self.assertIn("configured_market_count", self.html)
-        self.assertIn("cross_market_topics", self.html)
-        self.assertIn("coverage_status", self.html)
-        self.assertIn("미관측 시장은 트렌드가 없다는 뜻이 아닙니다", self.html)
 
     def test_mobile_trend_cards_keep_text_column_full_width(self):
         self.assertIn("@media(max-width:680px)", self.html)
