@@ -118,17 +118,19 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple_blue");
-  if (await page.locator("html").getAttribute("data-theme") !== "apple_blue") throw new Error("Saved Apple Blue visual theme was not restored from workspace preferences");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
+  if (await page.locator("html").getAttribute("data-theme") !== "editorial_dark") throw new Error("Fixed Editorial Dark theme was not restored from workspace preferences");
   await page.locator('.nav [data-view="settings"]').click();
-  if (await page.locator("#header-theme").count() || await page.locator("[data-visual-theme]").count() !== 4) throw new Error("Four visual theme choices are not available");
-  const themeAccents = { spotify_green: "#1ed760", pinterest_red: "#e60023", runway_silver: "#c9ccd1", apple_blue: "#0066cc" };
-  for (const [theme, accent] of Object.entries(themeAccents)) {
-    await page.locator('[data-visual-theme="' + theme + '"]').click();
-    await page.waitForFunction(({ expectedTheme, expectedAccent }) =>
-      document.documentElement.dataset.theme === expectedTheme &&
+  if (await page.locator("#header-theme").count() || await page.locator("[data-visual-theme]").count() !== 0 ||
+      await page.locator("#accent-preset").count() !== 1 || await page.locator("#accent-color").count() !== 1) {
+    throw new Error("Fixed Editorial Dark theme and customizable accent controls are not available");
+  }
+  const accentPresets = { blue: "#4d8dff", violet: "#9b87f5", teal: "#39d6a0", coral: "#ff7f73", amber: "#f4c16b" };
+  for (const [preset, accent] of Object.entries(accentPresets)) {
+    await page.locator("#accent-preset").selectOption(preset);
+    await page.waitForFunction(expectedAccent =>
       getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === expectedAccent,
-      { expectedTheme: theme, expectedAccent: accent }
+      accent
     );
   }
   await page.locator("#accent-preset").selectOption("violet");
