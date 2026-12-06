@@ -1,0 +1,128 @@
+"""Analyze exported NEXUS hosted render events for observed stage latency.
+
+Input is the JSON response body from the workspace job-events API, or a list
+of event objects. The report deliberately separates observed samples from a
+theoretical concurrency ceiling; it never claims synthetic capacity as real.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+from collections import defaultdict
+
+
+def _percentile(values, fraction):
+    ordered = sorted(float(value) for value in values)
+    if not ordered:
+        return None
+    # Nearest-rank percentile, stable for small operational samples.
+    return round(ordered[max(0, math.ceil(fraction * len(ordered)) - 1)], 1)
+
+
+def _events_from_payload(payload):
+    if isinstance(payload, list):
+        return payload
+    if isinstance(payload, dict) and isinstance(payload.get("items"), list):
+        return payload["items"]
+    raise ValueError("Input must be an event list or an API response containing items")
+
+
+def analyze_events(payload, concurrency=1, min_samples=20):
+    if not 1 <= concurrency <= 8:
+        raise ValueError("concurrency must be between 1 and 8")
+    if not 1 <= min_samples <= 10000:
+        raise ValueError("min_samples must be between 1 and 10000")
+
+    by_job = defaultdict(list)
+    for event in _events_from_payload(payload):
+        if not isinstance(event, dict) or not event.get("job_id"):
+            continue
+        by_job[str(event["job_id"])].append(event)
+
+    stage_samples = defaultdict(list)
+    completed_total = []
+    completed_jobs = 0
+    failed_jobs = 0
+    for events in by_job.values():
+        events.sort(key=lambda item: str(item.get("created_at") or ""))
+        completed = False
+        for event in events:
+            kind = event.get("event_type")
+            details = event.get("details") if isinstance(event.get("details"), dict) else {}
+            elapsed = details.get("previous_phase_elapsed_ms")
+            if kind == "render.phase" and isinstance(elapsed, (int, float)) and elapsed >= 0:
+                phase = details.get("phase")
+                if phase == "quality_check":
+                    stage_samples["generation"].append(elapsed)
+                elif phase == "persisting_media":
+                    stage_samples["quality_check"].append(elapsed)
+            elif kind == "render.completed":
+                completed = True
+                persist = details.get("persisting_media_elapsed_ms")
+                total = details.get("total_elapsed_ms")
+                if isinstance(persist, (int, float)) and persist >= 0:
+                    stage_samples["media_persistence"].append(persist)
+                if isinstance(total, (int, float)) and total >= 0:
+                    completed_total.append(total)
+            elif kind == "render.failed":
+                failed_jobs += 1
+        if completed:
+            completed_jobs += 1
+
+    stages = {}
+    for name in ("generation", "quality_check", "media_persistence"):
+        values = stage_samples[name]
+        stages[name] = {
+            "sample_count": len(values),
+            "p50_ms": _percentile(values, 0.50),
+            "p95_ms": _percentile(values, 0.95),
+            "sufficient_samples": len(values) >= min_samples,
+        }
+
+    total_count = len(completed_total)
+    total_p95 = _percentile(completed_total, 0.95)
+    enough = total_count >= min_samples
+    theoretical = None
+    if enough and total_p95 and total_p95 > 0:
+        theoretical = round(concurrency * 86400000 / total_p95, 1)
+
+    return {
+        "measurement_type": "observed_hosted_job_events",
+        "completed_jobs": completed_jobs,
+        "failed_attempt_events": failed_jobs,
+        "total_duration_sample_count": total_count,
+        "total_duration_p50_ms": _percentile(completed_total, 0.50),
+        "total_duration_p95_ms": total_p95,
+        "minimum_samples_required": min_samples,
+        "sufficient_samples_for_capacity_estimate": enough,
+        "configured_worker_concurrency": concurrency,
+        "theoretical_daily_ceiling_outputs": theoretical,
+        "capacity_estimate_note": (
+            "Theoretical upper bound only: concurrency multiplied by 24h / "
+            "observed p95 single-job duration. Not a measured daily throughput "
+            "guarantee; excludes queue gaps, resource contention, retries, "
+            "platform variants, and provider limits."
+        ),
+        "stages": stages,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("events_json", help="JSON file exported from the workspace job-events API")
+    parser.add_argument("--concurrency", type=int, default=1, help="Configured hosted render workers (1-8)")
+    parser.add_argument("--min-samples", type=int, default=20, help="Minimum completed samples before capacity math")
+    parser.add_argument("--output", help="Optional report JSON path")
+    args = parser.parse_args()
+    payload = json.loads(Path(args.events_json).read_text(encoding="utf-8"))
+    report = analyze_events(payload, concurrency=args.concurrency, min_samples=args.min_samples)
+    rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    if args.output:
+        Path(args.output).write_text(rendered, encoding="utf-8")
+    print(rendered, end="")
+
+
+if __name__ == "__main__":
+    main()
