@@ -57,6 +57,29 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertTrue(TRACK_TEST_PATTERNS["l2"])
         self.assertTrue(TRACK_TEST_PATTERNS["l3"])
 
+    def test_watch_mode_reloads_backlog_and_runs_repeated_bounded_cycles(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            backlog = {"tasks": []}
+            with patch.object(autopilot, "load_backlog", side_effect=[backlog, backlog]) as load_backlog, \
+                 patch.object(autopilot, "run", side_effect=[0, 1]) as run, \
+                 patch.object(autopilot.time, "sleep") as sleep:
+                result = autopilot.watch(
+                    Path("automation/backlog.json"), state_path,
+                    interval_seconds=60, max_cycles=2,
+                )
+            self.assertEqual(result, 1)
+            self.assertEqual(load_backlog.call_count, 2)
+            self.assertEqual(run.call_count, 2)
+            sleep.assert_called_once_with(60)
+
+    def test_watch_mode_rejects_too_short_polling_interval(self):
+        with self.assertRaisesRegex(ValueError, "at least 10 seconds"):
+            autopilot.watch(
+                Path("automation/backlog.json"), Path("state.json"),
+                interval_seconds=5, max_cycles=1,
+            )
+
     def test_cycle_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "cycle"):
             autopilot._assert_acyclic([
