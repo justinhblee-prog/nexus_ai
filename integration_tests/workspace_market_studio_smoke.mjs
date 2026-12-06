@@ -120,7 +120,7 @@ try {
   const radar = page.locator("#global-intelligence-root");
   await page.waitForFunction(() => document.documentElement.dataset.theme === "nexus");
   if (await page.locator("html").getAttribute("data-theme") !== "nexus") throw new Error("Fixed Editorial Dark Intelligence theme was not restored from workspace preferences");
-  await page.locator('[data-view="settings"]').click();
+  await page.locator('.nav [data-view="settings"]').click();
   if (await page.locator("#header-theme").count()) throw new Error("Legacy brand theme selector must not be present");
   await page.locator("#accent-preset").selectOption("violet");
   await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#9b87f5");
@@ -129,7 +129,7 @@ try {
   const savedAccentResponse = await accentSaveResponse;
   if (!savedAccentResponse.ok()) throw new Error("Accent preference save returned " + savedAccentResponse.status());
   if (preferencesSaveBody?.theme !== "navy" || preferencesSaveBody?.accent !== "#9b87f5") throw new Error("Accent preference was not persisted under the fixed theme: " + JSON.stringify(preferencesSaveBody));
-  await page.locator('[data-view="dashboard"]').click();
+  await page.locator('.nav [data-view="dashboard"]').click();
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
   if (await radar.locator(".ngi-map-point").count() !== 46 || await radar.locator(".ngi-country-shape").count() < 170) throw new Error("World map must render country boundaries and all 46 configured markets, including unobserved markets");
   const dashboardBox = await radar.boundingBox();
@@ -155,7 +155,7 @@ try {
       await page.locator("#approval-delegation-form").count() !== 1) {
     throw new Error("Dashboard approval shortcut did not open approval and delegation controls");
   }
-  await page.locator('[data-view="dashboard"]').click();
+  await page.locator('.nav [data-view="dashboard"]').click();
   await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
 
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
@@ -213,14 +213,14 @@ try {
   const viewportChecks = [];
   for (const [width, height] of [[344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
-    await page.locator('[data-view="dashboard"]').click();
+    await page.locator('.nav [data-view="dashboard"]').click();
     const metrics = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, rootWidth: document.querySelector("#global-intelligence-root")?.getBoundingClientRect().width || 0 }));
     if (metrics.scrollWidth > metrics.width + 2 || metrics.rootWidth > metrics.width + 2) {
       throw new Error("Global Intelligence overflows at " + width + "px: " + JSON.stringify(metrics));
     }
     viewportChecks.push(width);
 
-    await page.locator('[data-view="studio"]').click();
+    await page.locator('.nav [data-view="studio"]').click();
     const studioMetrics = await page.evaluate(() => {
       const form = document.querySelector("#create-form .form");
       const planner = document.querySelector("#production-plan-form");
@@ -237,7 +237,7 @@ try {
     }
 
     for (const view of ["review", "publishing", "analytics", "operations", "settings"]) {
-      await page.locator('[data-view="' + view + '"]').click();
+      await page.locator('.nav [data-view="' + view + '"]').click();
       await page.waitForFunction(name => document.querySelector("#view-" + name)?.classList.contains("active"), view);
       const metrics = await page.evaluate(() => ({
         width: innerWidth,
