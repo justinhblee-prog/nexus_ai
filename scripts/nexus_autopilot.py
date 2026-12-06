@@ -620,6 +620,8 @@ def watch(backlog_path: Path, state_path: Path, *, enable_agent: bool = False,
                     max_jobs=max_jobs, workers=workers, timeout=timeout,
                     state_path=state_path,
                 )
+            if last_code == 130:
+                return 130
             cycle += 1
             if max_cycles is not None and cycle >= max_cycles:
                 break
