@@ -90,6 +90,15 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         client.update.assert_called_once()
         self.assertEqual(client.update.call_args.args[1], {"workspace_id": f"eq.{WORKSPACE_ID}", "user_id": f"eq.{USER_ID}"})
 
+
+    def test_put_accepts_aurora_theme_used_by_spotify_green_visual_preset(self):
+        payload = self.payload()
+        payload.theme = "aurora"
+        with patch.object(self.api, "get_supabase_client", return_value=self.client):
+            self.api.hosted_workspace_preferences_put(WORKSPACE_ID, payload, self.request())
+        inserted = self.client.insert.call_args.args[1]
+        self.assertEqual(inserted["theme"], "aurora")
+
     def test_put_rejects_invalid_accent_and_layout(self):
         with self.assertRaises(Exception):
             self.api.HostedWorkspacePreferencesReq(layout="unknown")
