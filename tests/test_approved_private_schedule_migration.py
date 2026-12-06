@@ -3,7 +3,7 @@ import unittest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase" / "migrations" / "20261129160000_nexus_approved_private_job_schedules.sql"
+MIGRATION = ROOT / "supabase" / "migrations" / "20261204141854_nexus_approved_private_job_schedules.sql"
 
 
 class ApprovedPrivateScheduleMigrationTests(unittest.TestCase):
@@ -37,7 +37,7 @@ class ApprovedPrivateScheduleMigrationTests(unittest.TestCase):
         self.assertIn("cancellation must transition an active schedule", self.sql)
 
     def test_due_worker_is_separate_and_schedule_rows_are_excluded_from_immediate_queue(self):
-        worker_migration = (ROOT / "supabase" / "migrations" / "20261129180000_nexus_due_scheduled_private_upload_worker.sql").read_text(encoding="utf-8").lower()
+        worker_migration = (ROOT / "supabase" / "migrations" / "20261204141857_nexus_due_scheduled_private_upload_worker.sql").read_text(encoding="utf-8").lower()
         self.assertIn("claim_next_due_scheduled_shorts_job", worker_migration)
         self.assertIn("s.scheduled_at<=now()", worker_migration)
         self.assertIn("s.status='scheduled'", worker_migration)
