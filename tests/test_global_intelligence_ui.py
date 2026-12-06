@@ -93,6 +93,14 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(':root[data-theme="runwayml"] .ngi-kpis', self.css)
         self.assertIn(':root[data-theme="apple"] .ngi-header', self.css)
 
+    def test_four_data_presentations_rearrange_the_same_live_dashboard_panels(self):
+        for mode in ("intelligence", "creator", "global", "executive"):
+            self.assertIn(f':root[data-presentation="{mode}"] #global-intelligence-root', self.css)
+        self.assertIn(":root[data-presentation] #global-intelligence-root .ngi-map-intelligence", self.css)
+        self.assertIn(":root[data-presentation] #global-intelligence-root .ngi-pipeline", self.css)
+        self.assertIn(":root[data-presentation] #global-intelligence-root .ngi-section[aria-label=\"Country coverage\"]", self.css)
+        self.assertIn("@media(max-width:680px)", self.css)
+
     def test_studio_exposes_script_storyboard_voice_and_caption_editing_workspace(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         for control in ('id="studio-title"', 'id="studio-script"', 'id="studio-scenes"', 'id="studio-voice"', 'id="studio-caption"', 'id="studio-scene-timeline"'):

@@ -310,6 +310,7 @@ class HostedApprovalDelegationReq(BaseModel):
 class HostedWorkspacePreferencesReq(BaseModel):
     locale: str = Field(default="ko", pattern="^(ko|en|ja)$")
     layout: str = Field(default="intelligence", pattern="^(intelligence|creator|global|operations)$")
+    presentation_mode: str = Field(default="intelligence", pattern="^(intelligence|creator|global|executive)$")
     theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")
     accent: str = Field(default="#4d8dff", pattern="^#[0-9A-Fa-f]{6}$")
     card: str = Field(default="rounded", pattern="^(flat|rounded|glass)$")
@@ -983,27 +984,54 @@ def hosted_topic_queue_delete(workspace_id: str, topic_id: UUID, request: Reques
 
 @app.get("/api/hosted/workspaces/{workspace_id}/preferences")
 def hosted_workspace_preferences_get(workspace_id: str, request: Request):
-    """Read this verified user's appearance preferences for a member workspace."""
+    """Read this verified user's appearance and dashboard presentation preferences."""
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
-    defaults = {"locale": "ko", "layout": "intelligence", "theme": "navy", "accent": "#4d8dff", "card": "rounded", "density": "comfortable", "font": "pretendard", "chart": "expanded"}
+    defaults = {"locale": "ko", "layout": "intelligence", "presentation_mode": "intelligence", "theme": "navy", "accent": "#4d8dff", "card": "rounded", "density": "comfortable", "font": "pretendard", "chart": "expanded"}
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        rows = client.select("workspace_preferences", {"select": "locale,layout,theme,accent,card,density,font,chart,updated_at", "workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{user_id}", "limit": "1"}) or []
+        filters = {"workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{user_id}"}
+        fields = "locale,layout,presentation_mode,theme,accent,card,density,font,chart,updated_at"
+        mode_supported = True
+        try:
+            rows = client.select("workspace_preferences", {"select": fields, **filters, "limit": "1"}) or []
+        except SupabaseRestError as exc:
+            if not _workspace_preferences_missing_presentation_mode(exc):
+                raise
+            mode_supported = False
+            rows = client.select("workspace_preferences", {"select": "locale,layout,theme,accent,card,density,font,chart,updated_at", **filters, "limit": "1"}) or []
         if not rows:
-            return {"settings": defaults, "configured": False, "storage": "server"}
-        settings = {key: rows[0][key] for key in defaults}
-        return {"settings": settings, "configured": True, "updated_at": rows[0].get("updated_at"), "storage": "server"}
+            return {"settings": defaults, "configured": False, "storage": "server", "presentation_mode_supported": mode_supported}
+        settings = {key: rows[0].get(key, defaults[key]) for key in defaults}
+        return {"settings": settings, "configured": True, "updated_at": rows[0].get("updated_at"), "storage": "server", "presentation_mode_supported": mode_supported}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="워크스페이스 설정 저장소의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.") from exc
         _hosted_rest_error(exc)
 
 
+def _workspace_preferences_missing_presentation_mode(exc: SupabaseRestError) -> bool:
+    message = str(exc).lower()
+    return exc.status_code in (400, 404) and "presentation_mode" in message and any(
+        marker in message for marker in ("column", "schema cache", "does not exist", "could not find", "not found")
+    )
+
+
+def _workspace_preferences_write(client, filters: dict, payload: dict, *, update: bool) -> tuple[list, bool]:
+    writer = (lambda values: client.update("workspace_preferences", filters, values)) if update else (lambda values: client.insert("workspace_preferences", values))
+    try:
+        return writer(payload), True
+    except SupabaseRestError as exc:
+        if not _workspace_preferences_missing_presentation_mode(exc):
+            raise
+        legacy_payload = {key: value for key, value in payload.items() if key != "presentation_mode"}
+        return writer(legacy_payload), False
+
+
 @app.put("/api/hosted/workspaces/{workspace_id}/preferences")
 def hosted_workspace_preferences_put(workspace_id: str, req: HostedWorkspacePreferencesReq, request: Request):
-    """Persist allowlisted appearance settings under the verified user/workspace pair."""
+    """Persist allowlisted appearance and dashboard presentation settings."""
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
@@ -1014,18 +1042,18 @@ def hosted_workspace_preferences_put(workspace_id: str, req: HostedWorkspacePref
         _require_workspace_member(client, workspace_id, user_id)
         existing = client.select("workspace_preferences", {"select": "preference_id", **filters, "limit": "1"}) or []
         if existing:
-            rows = client.update("workspace_preferences", filters, {**settings, "updated_at": payload["updated_at"]}) or []
+            rows, mode_supported = _workspace_preferences_write(client, filters, {**settings, "updated_at": payload["updated_at"]}, update=True)
         else:
             try:
-                rows = client.insert("workspace_preferences", payload) or []
+                rows, mode_supported = _workspace_preferences_write(client, filters, payload, update=False)
             except SupabaseRestError as insert_error:
                 # Resolve a concurrent first-save race without widening the RLS scope.
                 if insert_error.status_code != 409:
                     raise
-                rows = client.update("workspace_preferences", filters, {**settings, "updated_at": payload["updated_at"]}) or []
+                rows, mode_supported = _workspace_preferences_write(client, filters, {**settings, "updated_at": payload["updated_at"]}, update=True)
         if not rows:
             raise HTTPException(status_code=403, detail="워크스페이스 설정 저장 권한이 없습니다.")
-        return {"saved": True, "settings": settings, "updated_at": payload["updated_at"], "storage": "server"}
+        return {"saved": True, "settings": settings, "updated_at": payload["updated_at"], "storage": "server", "presentation_mode_supported": mode_supported}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="워크스페이스 설정 저장소의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.") from exc

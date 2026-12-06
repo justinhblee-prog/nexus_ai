@@ -49,7 +49,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         )
 
     def payload(self, locale="ko"):
-        return self.api.HostedWorkspacePreferencesReq(locale=locale, layout="global", theme="charcoal", accent="#9b87f5", card="glass", density="compact", font="system", chart="compact")
+        return self.api.HostedWorkspacePreferencesReq(locale=locale, layout="global", presentation_mode="executive", theme="charcoal", accent="#9b87f5", card="glass", density="compact", font="system", chart="compact")
 
     def test_get_returns_safe_defaults_when_no_saved_row_exists(self):
         client = Mock()
@@ -60,7 +60,8 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         self.assertFalse(result["configured"])
         self.assertEqual(result["settings"]["locale"], "ko")
         self.assertEqual(result["settings"]["layout"], "intelligence")
-        client.select.assert_called_with("workspace_preferences", {"select": "locale,layout,theme,accent,card,density,font,chart,updated_at", "workspace_id": f"eq.{WORKSPACE_ID}", "user_id": f"eq.{USER_ID}", "limit": "1"})
+        client.select.assert_called_with("workspace_preferences", {"select": "locale,layout,presentation_mode,theme,accent,card,density,font,chart,updated_at", "workspace_id": f"eq.{WORKSPACE_ID}", "user_id": f"eq.{USER_ID}", "limit": "1"})
+        self.assertTrue(result["presentation_mode_supported"])
 
     def test_put_inserts_for_verified_user_and_workspace(self):
         client = Mock()
@@ -75,7 +76,9 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         self.assertEqual(inserted["user_id"], USER_ID)
         self.assertEqual(inserted["locale"], "en")
         self.assertEqual(inserted["layout"], "global")
+        self.assertEqual(inserted["presentation_mode"], "executive")
         self.assertEqual(inserted["accent"], "#9b87f5")
+        self.assertTrue(result["presentation_mode_supported"])
 
     def test_put_updates_existing_row_without_changing_owner_scope(self):
         client = Mock()
@@ -91,7 +94,38 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         with self.assertRaises(Exception):
             self.api.HostedWorkspacePreferencesReq(layout="unknown")
         with self.assertRaises(Exception):
+            self.api.HostedWorkspacePreferencesReq(presentation_mode="operations")
+        with self.assertRaises(Exception):
             self.api.HostedWorkspacePreferencesReq(accent="red")
+
+    def test_get_falls_back_when_preview_database_has_not_applied_mode_column(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            SupabaseRestError(400, "column workspace_preferences.presentation_mode does not exist"),
+            [{"locale": "ja", "layout": "global", "theme": "navy", "accent": "#4d8dff", "card": "rounded", "density": "comfortable", "font": "pretendard", "chart": "expanded"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_preferences_get(WORKSPACE_ID, self.request())
+        self.assertFalse(result["presentation_mode_supported"])
+        self.assertEqual(result["settings"]["presentation_mode"], "intelligence")
+        self.assertEqual(result["settings"]["locale"], "ja")
+
+    def test_put_preserves_other_preferences_when_mode_column_is_not_available(self):
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], []]
+        client.insert.side_effect = [
+            SupabaseRestError(400, "Could not find the 'presentation_mode' column in the schema cache"),
+            [{"layout": "global"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, self.payload("en"), self.request())
+        self.assertTrue(result["saved"])
+        self.assertFalse(result["presentation_mode_supported"])
+        self.assertEqual(len(client.insert.call_args_list), 2)
+        self.assertIn("presentation_mode", client.insert.call_args_list[0].args[1])
+        self.assertNotIn("presentation_mode", client.insert.call_args_list[1].args[1])
+        self.assertEqual(client.insert.call_args_list[1].args[1]["locale"], "en")
 
     def test_locale_is_allowlisted_and_defaults_to_korean(self):
         self.assertEqual(self.api.HostedWorkspacePreferencesReq().locale, "ko")

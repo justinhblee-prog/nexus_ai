@@ -20,12 +20,27 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("$('header-layout').onchange=async()=>", self.html)
         self.assertIn("await persistWorkspaceSettings()", self.html)
 
+    def test_dashboard_presentations_are_separate_from_navigation_placement(self):
+        for mode in ("intelligence", "creator", "global", "executive"):
+            self.assertIn('data-presentation-choice="' + mode + '"', self.html)
+            self.assertIn('value="' + mode + '"', self.html)
+        self.assertIn("presentation_mode:'intelligence'", self.html)
+        self.assertIn("dataset.presentation=settings.presentation_mode", self.html)
+        self.assertIn("presentation_mode:normalizePresentationMode(snapshot.presentation_mode)", self.html)
+        self.assertIn('id="header-layout"', self.html)
+        self.assertIn('id="dashboard-presentation"', self.html)
+        migration = (ROOT / "supabase" / "migrations" / "20261206155706_nexus_dashboard_presentation_mode.sql").read_text(encoding="utf-8")
+        self.assertIn("presentation_mode text NOT NULL DEFAULT 'intelligence'", migration)
+        self.assertIn("'executive'", migration)
+        self.assertIn('"대시보드 시안":"Dashboard presentation"', self.i18n)
+        self.assertIn('"대시보드 시안":"ダッシュボード表示"', self.i18n)
+
     def test_switching_navigation_views_resets_the_page_to_top(self):
         self.assertIn("window.scrollTo({top:0,behavior:'auto'})", self.html)
         self.assertIn("function go(name)", self.html)
 
     def test_layout_presets_share_the_nexus_theme_and_only_move_navigation(self):
-        self.assertIn("현재 승인된 디자인은 유지하고 메뉴 위치와 정보 배치만 변경합니다.", self.html)
+        self.assertIn("탐색 메뉴 위치", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
         self.assertIn(':root[data-layout="global"] .app{grid-template-columns:76px', self.html)
         self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.html)
@@ -44,7 +59,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
-        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
+        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',presentation_mode:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
 
     def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):
         self.assertIn('id="studio-source-context"', self.html)
@@ -69,7 +84,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_settings_save_response_cannot_cross_workspace_boundary(self):
         self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings}", self.html)
         self.assertIn("encodeURIComponent(workspaceId)+'/preferences'", self.html)
-        self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
+        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:normalizePresentationMode(snapshot.presentation_mode),theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertGreaterEqual(self.html.count("requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id"), 2)
         self.assertIn("settingsSaveRequestId++;", self.html)
 
@@ -130,7 +145,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
         self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
         self.assertIn("themeNameFromStored", self.html)
-        self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
+        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:normalizePresentationMode(snapshot.presentation_mode),theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertIn("theme:themeNameFromStored(result.settings.theme)", self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
         self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261204142025_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
