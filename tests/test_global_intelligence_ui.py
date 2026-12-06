@@ -53,6 +53,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("data-open-operations", self.js)
         self.assertIn('onNavigate?.("operations")', self.js)
 
+    def test_candidate_row_numbers_are_local_ranks_and_source_metrics_follow_locale(self):
+        self.assertIn("map((item, rowIndex)", self.js)
+        self.assertIn("String(rowIndex + 1).padStart(2", self.js)
+        self.assertIn('"Google Trends approximate search traffic": localized("Google Trends 추정 검색량"', self.js)
+        self.assertIn("sourceMetricLabel(item.source_score_label)", self.js)
+
     def test_quality_metrics_are_computed_from_inventory_and_deduplication_definition_is_visible(self):
         self.assertIn('"raw_valid_signal_count": raw_valid_signal_count', self.store)
         self.assertIn('"unique_signal_count": len(all_items)', self.store)
