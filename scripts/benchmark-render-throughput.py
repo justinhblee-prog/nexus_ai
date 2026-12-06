@@ -73,8 +73,16 @@ def run_benchmark(count=30, duration=3, output_dir="output/engine-benchmark", en
                 error = (proc.stderr or "ffmpeg_failed")[-1200:]
         except subprocess.TimeoutExpired:
             error = f"ffmpeg_timeout_after_{timeout}s"
+        except OSError as exc:
+            error = f"ffmpeg_launch_failed:{type(exc).__name__}:{exc}"
         elapsed = time.perf_counter() - started
-        qa = validate_video(str(output)) if not error else {"ok": False, "errors": [error], "metadata": {}}
+        qa = {"ok": False, "errors": [error], "metadata": {}}
+        if not error:
+            try:
+                qa = validate_video(str(output))
+            except Exception as exc:
+                error = f"video_qa_failed:{type(exc).__name__}:{exc}"
+                qa = {"ok": False, "errors": [error], "metadata": {}}
         ok = not error and qa.get("ok", False)
         if not ok:
             error = error or ",".join(qa.get("errors", []))
