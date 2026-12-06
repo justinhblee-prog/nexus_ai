@@ -55,7 +55,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
-        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',presentation_mode:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
+        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',presentation_mode:'intelligence',theme:'nexus',accent:'#4d8dff'", self.html)
 
     def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):
         self.assertIn('id="studio-source-context"', self.html)
@@ -129,25 +129,24 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('"로그아웃":"Sign out"', self.i18n)
         self.assertIn('"AI 콘텐츠 스튜디오":"AI Content Studio"', self.i18n)
 
-    def test_header_theme_switcher_persists_four_reference_theme_choices(self):
-        self.assertIn('id="header-theme"', self.html)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('value="' + theme + '"', self.html)
-        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", self.html)
-        self.assertIn("$('header-theme').onchange=async()=>", self.html)
-        self.assertIn("await persistWorkspaceSettings()", self.html)
+    def test_editorial_theme_is_fixed_and_accent_preference_persists(self):
+        self.assertNotIn('id="header-theme"', self.html)
         self.assertNotIn('data-visual-theme="', self.html)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", self.html)
+        self.assertIn('id="accent-color"', self.html)
+        self.assertIn('id="accent-preset"', self.html)
+        self.assertIn("await persistWorkspaceSettings()", self.html)
 
     def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
-        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
-        self.assertIn("themeNameFromStored", self.html)
+        self.assertIn("themeStorageMap={nexus:'navy'}", self.html)
+        self.assertIn("themeNameFromStored=()=> 'nexus'", self.html)
         self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:normalizePresentationMode(snapshot.presentation_mode),theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertIn("theme:themeNameFromStored(result.settings.theme)", self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
         self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261204142025_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
 
-    def test_brand_themes_preserve_nexus_typography_and_selected_accent(self):
-        self.assertIn("const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
+    def test_fixed_editorial_theme_preserves_typography_and_user_accent(self):
+        self.assertIn("const themeAccentMap={nexus:'#4d8dff'}", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
         self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#1ed760')", self.html)
         self.assertIn(":root[data-layout] .card{background:var(--panel)", self.html)
@@ -243,14 +242,15 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("].map(x=>'<div class=\"statline\"><span>'+x[0]+'</span><b>'+fmt(x[1])+'</b></div>')", self.html)
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
-    def test_legacy_custom_accent_controls_are_hidden_and_header_theme_switcher_is_active(self):
-        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", self.html)
-        for control in ("card-style", "density", "font-family", "chart-style"):
-            self.assertIn('id="' + control + '"', self.html)
+    def test_appearance_settings_only_expose_accent_control_under_fixed_design_system(self):
+        self.assertIn(":root[data-layout] .appearance-customization>.setting{display:block!important}", self.html)
+        self.assertIn('id="accent-color"', self.html)
+        self.assertIn('id="accent-preset"', self.html)
+        for control in ("card-style", "density", "font-family", "chart-style", "header-theme"):
+            self.assertNotIn('id="' + control + '"', self.html)
         self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
         self.assertNotIn('data-visual-theme="', self.html)
-        self.assertIn('id="header-theme"', self.html)
-        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
+        self.assertIn("themeAccentMap={nexus:'#4d8dff'}", self.html)
 
     def test_live_workspace_states_and_editor_controls_are_localized_in_english_and_japanese(self):
         for source in (
