@@ -25,7 +25,8 @@ def test_apply_settings_preserves_selected_theme_and_preferences():
     assert "accent:'#4d8dff',card:'rounded'" not in apply_settings
 
 
-def test_layouts_explain_distinct_dashboard_perspectives():
+def test_layouts_explain_distinct_navigation_compositions():
     source = WORKSPACE.read_text(encoding="utf-8")
-    for phrase in ("국가별 트렌드와 기회 지표", "브리프와 제작 흐름", "국가·출처·점수·변화", "작업 큐·승인·워커"):
+    for phrase in ("intelligence:'A · 왼쪽 탐색 메뉴'", "creator:'B · 상단 탐색 메뉴'", "global:'C · 컴팩트 아이콘 레일'", "operations:'D · 오른쪽 탐색 메뉴'"):
         assert phrase in source
+    assert "이 설정은 탐색 메뉴 위치만 바꿉니다." in source
