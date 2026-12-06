@@ -105,7 +105,7 @@ try {
     ], category_summary: [
       { category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }
     ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" }, observation_store_available: false });
-    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { layout: "intelligence", theme: "light", accent: "#e60023", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
+    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { layout: "intelligence", theme: "navy", accent: "#4d8dff", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
     if (path.endsWith("/preferences") && request.method() === "PUT") { preferencesSaveBody = request.postDataJSON(); return json({ ok: true }); }
     if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
     if (path.endsWith("/schedules")) return json({ items: [] });
@@ -118,14 +118,18 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
-  if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
-  const themeSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
-  await page.locator("#header-theme").selectOption("apple");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple");
-  const savedThemeResponse = await themeSaveResponse;
-  if (!savedThemeResponse.ok()) throw new Error("Header theme preference save returned " + savedThemeResponse.status());
-  if (preferencesSaveBody?.theme !== "charcoal" || preferencesSaveBody?.accent !== "#0066cc") throw new Error("Selected Apple theme was not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "nexus");
+  if (await page.locator("html").getAttribute("data-theme") !== "nexus") throw new Error("Fixed Editorial Dark Intelligence theme was not restored from workspace preferences");
+  await page.locator('[data-view="settings"]').click();
+  if (await page.locator("#header-theme").count()) throw new Error("Legacy brand theme selector must not be present");
+  await page.locator("#accent-preset").selectOption("violet");
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#9b87f5");
+  const accentSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#save-settings").click();
+  const savedAccentResponse = await accentSaveResponse;
+  if (!savedAccentResponse.ok()) throw new Error("Accent preference save returned " + savedAccentResponse.status());
+  if (preferencesSaveBody?.theme !== "navy" || preferencesSaveBody?.accent !== "#9b87f5") throw new Error("Accent preference was not persisted under the fixed theme: " + JSON.stringify(preferencesSaveBody));
+  await page.locator('[data-view="dashboard"]').click();
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
   if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
   if (!(await radar.locator(".ngi-kpis").innerText()).includes("4")) throw new Error("Observed market and signal KPIs did not render");
