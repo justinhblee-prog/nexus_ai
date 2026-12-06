@@ -459,7 +459,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("데이터 동기화 완료"));
 
   // Exercise every SaaS workspace section and the required top-of-view navigation.
-  const workspaceViews = ["dashboard", "discovery", "studio", "review", "publishing", "analytics", "operations", "settings"];
+  const workspaceViews = ["dashboard", "discovery", "planning", "studio", "review", "publishing", "analytics", "operations", "settings"];
   for (const view of workspaceViews) {
     await page.locator('.nav [data-view="' + view + '"]').click();
     if (!(await page.locator("#view-" + view).evaluate(node => node.classList.contains("active")))) {
