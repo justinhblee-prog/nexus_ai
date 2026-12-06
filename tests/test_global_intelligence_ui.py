@@ -52,6 +52,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("for (const [sourceName, sourceInfo] of sourceRows)", self.js)
         self.assertIn("sourceInfo.status === \"failed\"", self.js)
 
+    def test_additional_research_resources_are_separated_from_connected_feeds(self):
+        for resource in ("Google Trends", "Google Trends API", "네이버 데이터랩", "썸트렌드", "유통데이터 서비스 플랫폼", "대학내일20대연구소"):
+            self.assertIn(resource, self.js)
+        self.assertIn("API access unverified", self.js)
+        self.assertIn("not counted as automated data", self.js)
+        self.assertIn('target="_blank" rel="noopener noreferrer"', self.js)
+
     def test_discovery_radar_heading_has_localized_name(self):
         self.assertIn("<h3>공개 트렌드 레이더</h3>", self.workspace)
         self.assertIn('"공개 트렌드 레이더":"Trend Radar · Public Trends"', self.i18n)
