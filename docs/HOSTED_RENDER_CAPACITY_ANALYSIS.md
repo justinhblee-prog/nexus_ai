@@ -8,9 +8,19 @@ python scripts/analyze-render-capacity.py .\render-events.json --concurrency 2 -
 ```
 
 The input can be the API response object containing an `items` array or a
-plain array of event objects. Do not combine workspaces: export only the
-workspace whose capacity is being evaluated. Preserve the event fields
-`job_id`, `event_type`, `details`, and `created_at`.
+plain array of event objects. Export from the authenticated, workspace-scoped
+endpoint:
+
+```
+GET /api/hosted/workspaces/{workspace_id}/render-capacity-events?limit=500&offset=0
+```
+
+Follow `next_offset` while `has_more` is true and combine every page into one
+JSON `items` array before analysis. The endpoint checks workspace membership,
+returns only render phase/completion/failure events, and filters event details
+through a strict allowlist. Do not combine workspaces: analyze one workspace
+at a time. Preserve the event fields `job_id`, `event_type`, `details`, and
+`created_at`.
 
 The report calculates p50/p95 stage durations and completed-job duration from
 observed hosted events. Capacity math is withheld until the configured minimum
