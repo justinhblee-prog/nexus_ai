@@ -381,7 +381,12 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
         result = admin.finish_shorts_job(job_id, lease_token, True, output_storage_key=storage_key, title=str(title)[:200], script=str(script)[:12000], max_attempts=max_attempts)
         if result not in ("review_pending", {"finish_shorts_job": "review_pending"}):
             raise SupabaseAdminError("Rendered job did not enter human review")
-        _record_job_event(admin, job, "render.completed", {"status": "review_pending", "total_elapsed_ms": max(0, round((time.perf_counter() - job_started_at) * 1000))})
+        completed_at = time.perf_counter()
+        _record_job_event(admin, job, "render.completed", {
+            "status": "review_pending",
+            "persisting_media_elapsed_ms": max(0, round((completed_at - phase_started_at) * 1000)),
+            "total_elapsed_ms": max(0, round((completed_at - job_started_at) * 1000)),
+        })
         logger.info("Hosted Shorts job %s rendered and queued for human review", job_id)
         return True
     except Exception as exc:
