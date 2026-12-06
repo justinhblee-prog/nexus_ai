@@ -12,7 +12,7 @@ def test_analytics_only_shows_provider_backed_metrics_and_discloses_missing_geog
     assert 'id="analytics-channels"' in analytics
     assert 'id="refresh-analytics"' in analytics
     assert 'id="analytics-geography-status"' in analytics
-    assert "현재 연결된 플랫폼 Analytics API에서 국가별 시청자 데이터가 제공되지 않습니다." in analytics
+    assert "현재 NEXUS Analytics에는 국가별 시청자 데이터 연결이 완료되지 않았습니다. 실제 데이터 연결 후 이 영역에 표시합니다." in analytics
     assert "대한민국 · KR" not in analytics
     assert "미국 · US" not in analytics
     assert "성과 데이터 연결 대기" not in analytics
