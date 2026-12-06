@@ -94,8 +94,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
     def test_put_accepts_aurora_theme_used_by_spotify_green_visual_preset(self):
         client = Mock()
         client.select.side_effect = [[{"role": "owner"}], []]
-        payload = self.payload()
-        payload.theme = "aurora"
+        payload = self.api.HostedWorkspacePreferencesReq(locale="ko", layout="global", presentation_mode="executive", theme="aurora", accent="#9b87f5", card="glass", density="compact", font="system", chart="compact")
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, payload, self.request())
         self.assertTrue(result["saved"])
