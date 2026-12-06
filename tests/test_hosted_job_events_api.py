@@ -165,5 +165,67 @@ class HostedJobEventsApiTests(unittest.TestCase):
         client.select.assert_not_called()
 
 
+    def test_capacity_event_export_is_workspace_scoped_and_credential_safe(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "editor"}],
+            [{
+                "job_id": str(JOB_ID),
+                "event_id": "event-capacity",
+                "event_type": "render.completed",
+                "details": {
+                    "phase": "generating",
+                    "total_elapsed_ms": 1200,
+                    "persisting_media_elapsed_ms": 200,
+                    "failure_code": "safe_code",
+                    "access_token": "must-not-leak",
+                    "raw_error": "private details",
+                },
+                "created_at": "2026-12-06T10:00:00Z",
+            }],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_render_capacity_events(WORKSPACE_ID, self.request(), limit=100, offset=0)
+        self.assertEqual(result["items"][0], {
+            "job_id": str(JOB_ID),
+            "event_type": "render.completed",
+            "details": {"total_elapsed_ms": 1200, "persisting_media_elapsed_ms": 200, "failure_code": "safe_code"},
+            "created_at": "2026-12-06T10:00:00Z",
+        })
+        self.assertNotIn("access_token", str(result))
+        query = client.select.call_args_list[1]
+        self.assertEqual(query.args[0], "shorts_job_events")
+        self.assertEqual(query.args[1]["workspace_id"], f"eq.{WORKSPACE_ID}")
+        self.assertEqual(query.args[1]["event_type"], "in.(render.phase,render.completed,render.failed)")
+
+    def test_capacity_event_export_paginates_and_rejects_invalid_limits(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "editor"}],
+            [{"job_id": str(JOB_ID), "event_type": "render.phase", "details": {"phase": "quality_check", "previous_phase_elapsed_ms": 250}, "created_at": "2026-12-06T10:00:00Z"}] * 3,
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_render_capacity_events(WORKSPACE_ID, self.request(), limit=2, offset=4)
+        self.assertEqual(len(result["items"]), 2)
+        self.assertTrue(result["has_more"])
+        self.assertEqual(result["next_offset"], 6)
+        self.assertEqual(client.select.call_args_list[1].args[1]["limit"], "3")
+        invalid_client = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=invalid_client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_render_capacity_events(WORKSPACE_ID, self.request(), limit=501)
+        self.assertEqual(raised.exception.status_code, 422)
+        invalid_client.select.assert_not_called()
+
+    def test_nonmember_cannot_export_capacity_events(self):
+        client = Mock()
+        client.select.return_value = []
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_render_capacity_events(WORKSPACE_ID, self.request())
+        self.assertEqual(raised.exception.status_code, 404)
+        client.select.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
