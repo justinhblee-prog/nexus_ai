@@ -71,7 +71,18 @@ MARKET_REGIONS = (
 
 # Independent Google News and Google Trends feeds per configured market.
 RSS_FEEDS = tuple(
-    feed for code, name, language, geo, trends_language in MARKET_REGIONS for feed in ((code, f"Google News {code}", f"https://news.google.com/rss?hl={language}&gl={geo}&ceid={geo}:{trends_language}"), (code, f"Google Trends {code}", f"https://trends.google.com/trending/rss?geo={geo}"))
+    feed
+    for code, name, language, geo, trends_language in MARKET_REGIONS
+    for feed in (
+        (
+            code,
+            f"Google News {code}",
+            # Google News expects the Korean language code "ko", not the
+            # locale-form "ko-KR" used by the display/market metadata.
+            f"https://news.google.com/rss?hl={'ko' if code == 'KR' else language}&gl={geo}&ceid={geo}:{trends_language}",
+        ),
+        (code, f"Google Trends {code}", f"https://trends.google.com/trending/rss?geo={geo}"),
+    )
 ) + (("GB", "BBC News", "https://feeds.bbci.co.uk/news/rss.xml"),)
 
 
