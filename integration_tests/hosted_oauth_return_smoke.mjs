@@ -214,7 +214,7 @@ try {
         channels: []
       });
     }
-    if (path.endsWith("/intelligence")) return json({
+    if (path.endsWith("/intelligence/overview") || path.endsWith("/intelligence")) return json({
       as_of: "2026-12-03T00:00:00Z",
       total: 3,
       regions: [{ country_code: "KR", trend_count: 1 }, { country_code: "US", trend_count: 1 }, { country_code: "JP", trend_count: 1 }],
