@@ -374,7 +374,9 @@ try {
   if (!topicSaveResponse.ok()) throw new Error("Content Planning topic save returned " + topicSaveResponse.status());
   if (createdTopicCalls !== 1) throw new Error("Content Planning POST did not reach the workspace topic-queue API");
   await page.locator('.nav [data-view="dashboard"]').click();
+  const topicQueueRefresh = page.waitForResponse(response => response.url().endsWith("/topic-queue") && response.request().method() === "GET");
   await page.locator("#refresh").click();
+  await topicQueueRefresh;
   await page.locator('.nav [data-view="planning"]').click();
   await page.waitForFunction(() => document.querySelector("#topic-list")?.textContent.includes("NEXUS saved topic smoke"));
 
