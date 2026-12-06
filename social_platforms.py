@@ -56,6 +56,15 @@ PLATFORM_DEFINITIONS = (
         "publish_adapter_ready": False,
         "publish_status": "linkedin_product_permissions_and_adapter_required",
     },
+    {
+        "id": "x",
+        "label": "X",
+        "detail": "X 계정 권한과 동영상 게시 API 접근을 검증한 뒤 연결을 제공합니다.",
+        "capabilities": ["account_connect", "video_publish", "analytics"],
+        "adapter_ready": False,
+        "publish_adapter_ready": False,
+        "publish_status": "x_product_permissions_and_adapter_required",
+    },
 )
 
 

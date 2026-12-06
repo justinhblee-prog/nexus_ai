@@ -19,14 +19,14 @@ class SocialPlatformCatalogTests(unittest.TestCase):
 
     def test_platform_catalog_distinguishes_configured_and_future_connectors(self):
         items = get_social_platform_catalog({})
-        self.assertEqual({item["id"] for item in items}, {"youtube", "tiktok", "instagram", "facebook", "linkedin"})
+        self.assertEqual({item["id"] for item in items}, {"youtube", "tiktok", "instagram", "facebook", "linkedin", "x"})
         for provider in items:
             self.assertTrue(provider["multiple_accounts"])
         tiktok = next(item for item in items if item["id"] == "tiktok")
         self.assertEqual(tiktok["status"], "setup_required")
         self.assertFalse(tiktok["connectable"])
         for provider in items:
-            if provider["id"] in {"instagram", "facebook", "linkedin"}:
+            if provider["id"] in {"instagram", "facebook", "linkedin", "x"}:
                 self.assertEqual(provider["status"], "coming_soon")
                 self.assertFalse(provider["connectable"])
 
@@ -48,7 +48,7 @@ class SocialPlatformCatalogTests(unittest.TestCase):
         self.assertTrue(providers["tiktok"]["connectable"])
         self.assertFalse(providers["tiktok"]["publish_adapter_ready"])
         self.assertEqual(providers["tiktok"]["publish_status"], "creator_inbox_video_upload_provider_approval_required")
-        for platform_id in ("instagram", "facebook", "linkedin"):
+        for platform_id in ("instagram", "facebook", "linkedin", "x"):
             self.assertFalse(providers[platform_id]["publish_adapter_ready"])
 
     def test_tiktok_is_connectable_after_server_credentials_are_configured(self):

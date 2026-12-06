@@ -269,6 +269,16 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("の接続設定が必要です.", workspace)
         self.assertNotIn("button.hidden=!canManage||!p?.connectable;", workspace)
 
+    def test_platform_account_descriptions_are_localized_and_include_x_as_future_connector(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        for platform in ("youtube", "tiktok", "instagram", "facebook", "linkedin", "x"):
+            self.assertIn(platform + ":{ko:", workspace)
+            self.assertIn("en:", workspace)
+            self.assertIn("ja:", workspace)
+        self.assertIn('"id": "x"', (ROOT / "social_platforms.py").read_text(encoding="utf-8"))
+        self.assertIn("video publishing API access", workspace)
+        self.assertIn("nexus:localechange", workspace)
+
     def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         for layout in ("intelligence", "creator", "global", "operations"):

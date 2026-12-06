@@ -747,6 +747,7 @@ window.nexusNavigate=go;
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>go(b.dataset.view));
 document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>go(b.dataset.goto));
 $('settings-shortcut').onclick=()=>go('settings');document.querySelectorAll('[data-open-account-management]').forEach(b=>b.onclick=()=>go('settings'));$('refresh-accounts').onclick=()=>loadSocialAccounts();$('connect-youtube').onclick=()=>startSocialConnect('youtube',$('connect-youtube'));$('connect-tiktok').onclick=()=>startSocialConnect('tiktok',$('connect-tiktok'));$('logout').onclick=async()=>{await sb.auth.signOut();location.replace('/signup')};
+document.addEventListener('nexus:localechange',()=>{if($('view-settings')?.classList.contains('active'))void loadSocialAccounts()});
 $('workspace-choice').innerHTML=workspaces.map(w=>'<option value="'+esc(w.workspace_id)+'">'+esc(w.workspace_name)+' · '+esc(w.member_role)+'</option>').join('');
 $('workspace-choice').onchange=async e=>{const next=workspaces.find(w=>w.workspace_id===e.target.value);if(!next||next.workspace_id===active.workspace_id)return;active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;settingsSaveRequestId++;$('refresh-analytics').disabled=false;$('refresh-analytics').textContent='실제 Analytics 새로고침';lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null};render();renderTopics();renderTrends();say('워크스페이스 변경됨 · 새 데이터 확인 전까지 이전 워크스페이스 데이터는 표시하지 않습니다.');await loadWorkspaceSettings();if(active.workspace_id===next.workspace_id){await loadApprovalGovernance();if(document.getElementById('view-settings')?.classList.contains('active'))await loadSocialAccounts();await load()}};
 const setMetric=(node,items)=>$(node).innerHTML=items.map(x=>'<article class="card metric"><span class="label">'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong><small>'+esc(x[2]||'실제 워크스페이스 데이터')+'</small></article>').join('');
@@ -827,13 +828,22 @@ async function loadSocialAccounts(){
  const connections=connectionResult.status==='fulfilled'?(connectionResult.value.items||[]):null;
  const channels=channelResult.status==='fulfilled'?(channelResult.value.items||[]):null;
  const labels=Object.fromEntries((platforms||[]).map(p=>[p.id,p.label]));
+ const locale=window.NEXUS_I18N?.getLocale?.()||'ko';
+ const platformDetails={
+  youtube:{ko:'Google 계정을 여러 개 연결하고 각 계정의 YouTube 채널을 관리할 수 있습니다.',en:'Connect multiple Google accounts and manage the YouTube channels on each account.',ja:'複数のGoogleアカウントを接続し、それぞれのYouTubeチャンネルを管理できます。'},
+  tiktok:{ko:'계정 연결을 지원합니다. Creator Inbox 전달은 video.upload 권한과 앱 승인이 필요하며, 직접 공개 게시 기능은 현재 비활성화되어 있습니다.',en:'Account connection is available. Creator Inbox delivery requires video.upload permission and app approval; direct public posting is currently disabled.',ja:'アカウント接続に対応しています。Creator Inboxへの送信にはvideo.upload権限とアプリ承認が必要です。直接公開する機能は現在無効です。'},
+  instagram:{ko:'Meta 계정 권한과 Instagram Reels 게시 API 검증을 준비하고 있습니다.',en:'Instagram Reels publishing is planned pending Meta account permissions and API validation.',ja:'Metaアカウント権限とInstagram Reels投稿APIの検証を準備中です。'},
+  facebook:{ko:'Meta 페이지 연결 및 Reels 게시 권한 검증을 준비하고 있습니다.',en:'Facebook Page connection and Reels publishing permissions are planned pending validation.',ja:'Metaページ接続とReels投稿権限の検証を準備中です。'},
+  linkedin:{ko:'조직·개인 계정 권한과 게시 API 승인을 검증한 뒤 연결을 제공합니다.',en:'LinkedIn account connection will follow validation of account permissions and publishing API access.',ja:'アカウント権限と投稿APIアクセスを検証した後、LinkedIn接続を提供します。'},
+  x:{ko:'X 계정 권한과 동영상 게시 API 접근을 검증한 뒤 연결을 제공합니다.',en:'X account connection will follow validation of account permissions and video publishing API access.',ja:'アカウント権限と動画投稿APIアクセスを検証した後、X接続を提供します。'}
+ };
  if(platforms===null){platformNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'플랫폼 상태를 불러오지 못했습니다.'}))}
  else for(const p of platforms){
   const card=document.createElement('article');card.className='card';
   const title=document.createElement('h3');title.textContent=p.label||p.id;
   const status=document.createElement('span');status.className='pill '+(Number(p.connected_account_count||0)>0?'green':'amber');
-  status.textContent=Number(p.connected_account_count||0)>0?'연결됨 '+Number(p.connected_account_count||0)+'개':({ready:'연결 가능',setup_required:'운영자 설정 필요',coming_soon:'연동 준비 중'}[p.status]||'상태 확인 필요');
-  const detail=document.createElement('p');detail.className='muted';detail.textContent=(p.detail||'')+' · 연결 계정 '+Number(p.connected_account_count||0)+'개';
+  status.textContent=Number(p.connected_account_count||0)>0?(locale==='en'?'Connected · ':locale==='ja'?'接続済み · ':'연결됨 ')+Number(p.connected_account_count||0)+(locale==='en'?'':locale==='ja'?'件':'개'):(locale==='en'?{ready:'Available',setup_required:'Setup required',coming_soon:'Coming soon'}[p.status]:locale==='ja'?{ready:'接続可能',setup_required:'設定が必要',coming_soon:'近日対応'}[p.status]:{ready:'연결 가능',setup_required:'운영자 설정 필요',coming_soon:'연동 준비 중'}[p.status])||'상태 확인 필요';
+  const detail=document.createElement('p');detail.className='muted';const accountCount=locale==='en'?Number(p.connected_account_count||0)+' connected accounts':locale==='ja'?Number(p.connected_account_count||0)+'件の接続アカウント':'연결 계정 '+Number(p.connected_account_count||0)+'개';detail.textContent=(platformDetails[p.id]?.[locale]||p.detail||'')+' · '+accountCount;
   card.append(title,status,detail);platformNode.appendChild(card);
  }
  if(connections===null)connectionNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'연결 계정 목록을 불러오지 못했습니다.'}));
