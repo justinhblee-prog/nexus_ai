@@ -1360,7 +1360,7 @@ $('studio-subtitle-export').onclick=()=>{if(!activeStudioProject)return;const cu
 $('studio-jobs').addEventListener('click',e=>{const b=e.target.closest('[data-studio-project]');if(b)loadStudioProject(b.dataset.studioProject,b.dataset.studioStage)});
 $('create-form').onsubmit=async e=>{e.preventDefault();const topic=$('topic').value.trim(),title=$('studio-title').value.trim(),draftScript=$('studio-script').value.trim(),script=draftScript,channel_id=$('channel').value,platform_ids=[...document.querySelectorAll('[data-target-platform]:checked')].map(node=>node.dataset.targetPlatform),locale=$('target-locale').value.trim(),platform_locales=locale?Object.fromEntries(platform_ids.map(platform_id=>[platform_id,locale])):{};if(!topic||!channel_id){say('게시 채널을 먼저 연결하고 주제를 입력하세요.',true);return}if(!platform_ids.length){say('파생 제작 플랫폼을 하나 이상 선택하세요.',true);return}const studio_settings={voice_profile:$('studio-voice').value,voice_rate:Number($('studio-voice-rate').value),voice_pitch:Number($('studio-voice-pitch').value),caption_style:$('studio-caption').value,caption_language:$('studio-caption-language').value,scene_plan:$('studio-scenes').value.split(/\n+/).map(line=>line.trim()).filter(Boolean).slice(0,8),...(selectedTrendContext?{trend_context:selectedTrendContext}:{})},payload={channel_id,topic,title,script,platform_ids,platform_locales,studio_settings},fingerprint=JSON.stringify(payload);if(!pendingCreateRequestKey||pendingCreateFingerprint!==fingerprint){pendingCreateRequestKey=crypto.randomUUID();pendingCreateFingerprint=fingerprint}try{const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,idempotency_key:pendingCreateRequestKey})});pendingCreateRequestKey=null;pendingCreateFingerprint=null;if(result.job?.job_id)await loadStudioProject(result.job.job_id,result.job.stage);$('topic').value='';$('studio-title').value='';$('studio-script').value='';$('studio-scenes').value='';$('target-locale').value='';selectedTrendContext=null;renderStudioTrendContext();say(result.idempotent_replay?'기존 제작 요청을 확인했습니다. 중복 작업은 생성되지 않았습니다.':'대본과 제작 브리프를 포함한 작업 요청을 등록했습니다.');await load()}catch(err){say(err.message,true)}};
 $('topic-form').onsubmit=async e=>{e.preventDefault();const topic=$('saved-topic').value.trim();if(!topic)return;try{await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/topic-queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,source:'manual'})});$('saved-topic').value='';await load();say('제작 주제를 저장했습니다.')}catch(err){say(err.message,true)}};
-const accentMap={blue:'#4d8dff',violet:'#9b87f5',teal:'#39d6a0',coral:'#ff7f73',amber:'#f4c16b',spotify:'#1ed760',pinterest:'#e60023',silver:'#c9ccd1',apple:'#0066cc'};$('accent-preset').onchange=()=>{const key=$('accent-preset').value;if(accentMap[key]){$('accent-color').value=accentMap[key];settings.accent=accentMap[key];applySettings();syncSettings()}};
+const accentMap={blue:'#4d8dff',violet:'#9b87f5',teal:'#39d6a0',coral:'#ff7f73',amber:'#f4c16b'};$('accent-preset').onchange=()=>{const key=$('accent-preset').value;if(accentMap[key]){$('accent-color').value=accentMap[key];settings.accent=accentMap[key];applySettings();syncSettings()}};
 function applySettings(){
  settings={...settings,presentation_mode:'intelligence',theme:'editorial_dark',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'};
  if(window.NEXUS_I18N)window.NEXUS_I18N.setLocale(settings.locale||'ko');
@@ -1383,7 +1383,7 @@ function applySettings(){
   $('header-locale').value=settings.locale||'ko';
   $('layout').value=layout;
   $('header-layout').value=layout;
-  $('accent-color').value=settings.accent||themeAccentMap[settings.theme]||'#1ed760';
+  $('accent-color').value=settings.accent||'#4d8dff';
   
   $('accent-preset').value=Object.keys(accentMap).find(key=>accentMap[key].toLowerCase()===String(settings.accent||'').toLowerCase())||'custom';
  }function readSettingsControls(){settings={...settings,layout:$('layout').value,accent:$('accent-color').value,card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'};layout=settings.layout}
@@ -1401,18 +1401,18 @@ function applySettings(){
    cacheWorkspaceSettings();
   }else{
    settings={...defaultSettings,...fallback,presentation_mode:'intelligence',theme:themeNameFromStored(fallback.theme)};
-   if(!cached)settings.accent=themeAccentMap[settings.theme]||defaultSettings.accent;
+   if(!cached)settings.accent=defaultSettings.accent;
    settingsStorageMode='server-unconfigured';
   }
  }catch(_){
   if(requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id)return;
   settings={...defaultSettings,...fallback,presentation_mode:'intelligence',theme:themeNameFromStored(fallback.theme)};
-  if(!cached)settings.accent=themeAccentMap[settings.theme]||defaultSettings.accent;
+  if(!cached)settings.accent=defaultSettings.accent;
   settingsStorageMode='local';
  }
  if(requestId!==workspaceSettingsRequestId||workspaceId!==active.workspace_id)return;
  layout=settings.layout;
- if(!settings.accent)settings.accent=themeAccentMap[settings.theme]||defaultSettings.accent;
+ if(!settings.accent)settings.accent=defaultSettings.accent;
  applySettings();
  syncSettings();
 }async function persistWorkspaceSettings(){
