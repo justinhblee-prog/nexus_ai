@@ -105,7 +105,7 @@ try {
     ], category_summary: [
       { category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }
     ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" }, observation_store_available: false });
-    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { layout: "intelligence", theme: "navy", accent: "#4d8dff", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
+    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { layout: "intelligence", theme: "navy", accent: "#0066cc", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
     if (path.endsWith("/preferences") && request.method() === "PUT") { preferencesSaveBody = request.postDataJSON(); return json({ ok: true }); }
     if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
     if (path.endsWith("/schedules")) return json({ items: [] });
@@ -118,8 +118,8 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify_green");
-  if (await page.locator("html").getAttribute("data-theme") !== "spotify_green") throw new Error("Default Spotify Green visual theme was not restored");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple_blue");
+  if (await page.locator("html").getAttribute("data-theme") !== "apple_blue") throw new Error("Saved Apple Blue visual theme was not restored from workspace preferences");
   await page.locator('.nav [data-view="settings"]').click();
   if (await page.locator("#header-theme").count() || await page.locator("[data-visual-theme]").count() !== 4) throw new Error("Four visual theme choices are not available");
   const themeAccents = { spotify_green: "#1ed760", pinterest_red: "#e60023", runway_silver: "#c9ccd1", apple_blue: "#0066cc" };
