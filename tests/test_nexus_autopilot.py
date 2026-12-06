@@ -82,14 +82,15 @@ class AutopilotContractTests(unittest.TestCase):
         restored_target = next(task for task in restored["tasks"] if task["id"] == "automation-check")
         self.assertIn(generated["id"], restored_target["depends_on"])
 
-    def test_failed_check_is_not_expanded_without_opt_in_or_retry_budget(self):
+    def test_failed_check_requires_opt_in_but_can_repair_after_retry_budget(self):
         task = {"id": "check", "kind": "command", "command": ["git", "diff", "--check"], "max_attempts": 1}
         backlog = {"tasks": [task]}
         state = {"tasks": {"check": {"status": "failed", "attempts": 1}}, "generated_tasks": []}
         self.assertEqual(autopilot.expand_failed_tasks(backlog, state), 0)
-        task["auto_repair_write_paths"] = ["scripts/nexus_autopilot.py"]
-        self.assertEqual(autopilot.expand_failed_tasks(backlog, state), 0)
         self.assertEqual(state["generated_tasks"], [])
+        task["auto_repair_write_paths"] = ["scripts/nexus_autopilot.py"]
+        self.assertEqual(autopilot.expand_failed_tasks(backlog, state), 1)
+        self.assertEqual(len(state["generated_tasks"]), 1)
 
     def test_watch_mode_reloads_backlog_and_runs_repeated_bounded_cycles(self):
         with tempfile.TemporaryDirectory() as folder:
