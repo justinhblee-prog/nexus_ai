@@ -9,6 +9,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        cls.css = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
         cls.intelligence = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
     def test_discovery_filter_uses_configured_market_registry_not_four_hardcoded_countries(self):
@@ -69,7 +70,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("voice_pitch:", self.html)
 
     def test_country_map_labels_do_not_block_country_shape_interaction(self):
-        self.assertIn('.ngi-map-points text{pointer-events:none!important}', self.html)
+        self.assertIn('.ngi-map-points text{pointer-events:none!important}', self.css)
 
     def test_country_map_and_global_coverage_render_from_observed_market_data(self):
         self.assertIn("NEXUS_WORLD_COUNTRIES", self.intelligence)
