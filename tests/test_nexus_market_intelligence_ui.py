@@ -44,6 +44,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
     def test_market_rank_and_growth_labels_preserve_source_provenance(self):
         self.assertIn("source_rank", self.intelligence)
         self.assertIn("sourceRank = item.source_rank", self.intelligence)
+        self.assertIn("source_rank_percentile", self.html)
         self.assertIn("velocity_pct", self.html)
         self.assertIn("growth_pct", self.html)
         self.assertIn("same market", self.intelligence)
@@ -75,7 +76,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("coverage_status", self.intelligence)
         self.assertIn("not_observed", self.intelligence)
         self.assertIn("cross_market_topics", self.intelligence)
-        self.assertIn("category_summary", self.intelligence)
+        self.assertIn("category_summary:rawTrendData.category_summary||[]", self.html)
         self.assertIn("global_timeseries", self.intelligence)
         self.assertIn("sourceRows", self.intelligence)
         self.assertIn("successRate", self.intelligence)
