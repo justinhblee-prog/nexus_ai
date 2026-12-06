@@ -285,6 +285,8 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
     uploaded = False
     asset_created = False
     finish_attempted = False
+    job_started_at = time.perf_counter()
+    phase_started_at = job_started_at
     try:
         _record_job_event(admin, job, "render.started", {"stage": "drafting", "attempt": job.get("attempts")})
         _record_job_event(admin, job, "render.phase", {"phase": "generating"})
@@ -333,13 +335,15 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
         video_path, title, script = renderer(job.get("channel_name") or "NEXUS", job.get("persona") or "전문가 톤", job["topic"], openai_key="", script_override=job.get("script") or None, title_override=job.get("title") or None, **render_kwargs)
         if lost_event.is_set():
             raise LeaseLostError("worker lease was lost during rendering")
-        _record_job_event(admin, job, "render.phase", {"phase": "quality_check"})
+        _record_job_event(admin, job, "render.phase", {"phase": "quality_check", "previous_phase_elapsed_ms": max(0, round((time.perf_counter() - phase_started_at) * 1000))})
+        phase_started_at = time.perf_counter()
         qa = validator(video_path)
         _record_qa_event(admin, job, qa if isinstance(qa, dict) else {})
         if not qa.get("ok"):
             safe_codes = _safe_qa_summary(qa).get("qa_error_codes") or ["video_quality_failed"]
             raise RenderQualityError(",".join(safe_codes))
-        _record_job_event(admin, job, "render.phase", {"phase": "persisting_media"})
+        _record_job_event(admin, job, "render.phase", {"phase": "persisting_media", "previous_phase_elapsed_ms": max(0, round((time.perf_counter() - phase_started_at) * 1000))})
+        phase_started_at = time.perf_counter()
         size_bytes = os.path.getsize(video_path)
         if size_bytes <= 1024 or size_bytes > MAX_RENDER_BYTES:
             raise RenderQualityError("rendered_video_size_out_of_range")
@@ -377,9 +381,11 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
         result = admin.finish_shorts_job(job_id, lease_token, True, output_storage_key=storage_key, title=str(title)[:200], script=str(script)[:12000], max_attempts=max_attempts)
         if result not in ("review_pending", {"finish_shorts_job": "review_pending"}):
             raise SupabaseAdminError("Rendered job did not enter human review")
+        _record_job_event(admin, job, "render.completed", {"status": "review_pending", "total_elapsed_ms": max(0, round((time.perf_counter() - job_started_at) * 1000))})
         logger.info("Hosted Shorts job %s rendered and queued for human review", job_id)
         return True
     except Exception as exc:
+        _record_job_event(admin, job, "render.failed", {"failure_code": _safe_render_failure_code(exc), "total_elapsed_ms": max(0, round((time.perf_counter() - job_started_at) * 1000))})
         if not finish_attempted and asset_created and storage_key:
             try:
                 admin.delete_asset(storage_key)
