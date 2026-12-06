@@ -329,7 +329,14 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
 
     def test_malformed_request_trend_metadata_is_rejected_before_approval_lookup(self):
         approval_id = "55555555-5555-4555-8555-555555555555"
-        for field, value in (("region", None), ("source_url", ["https://example.com"]), ("category", {}), ("source_name", 17)):
+        for field, value in (
+            ("region", None),
+            ("source_url", ["https://example.com"]),
+            ("category", {}),
+            ("source_name", 17),
+            ("source_score_label", {"label": "approximate"}),
+            ("observed_at", 1234567890),
+        ):
             with self.subTest(field=field, value=value):
                 context = {
                     "trend_approval_id": approval_id,

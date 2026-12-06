@@ -104,6 +104,7 @@ def main() -> None:
         "fix/nexus-trend-approval-conflict-fail-closed-20261206",
         "fix/nexus-governance-stack-bases-20261206",
         "fix/nexus-approved-trend-row-shape-guard-20261206",
+        "fix/nexus-approved-trend-row-integrity-20261206",
         # Explicitly permitted stacked bases for the local-agent runtime hardening chain.
         "feat/nexus-local-agent-track-tasks-20261205",
         "feat/nexus-agent-write-scope-guard-v2-20261205",

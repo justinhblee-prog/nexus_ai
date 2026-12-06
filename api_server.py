@@ -1850,6 +1850,14 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             context_rank = trend_context_for_scope.get("source_rank")
             if context_rank is not None and (isinstance(context_rank, bool) or not isinstance(context_rank, int) or context_rank < 1):
                 raise HTTPException(status_code=422, detail="Trend source rank must be a positive integer")
+            context_score_label = trend_context_for_scope.get("source_score_label")
+            context_observed_at = trend_context_for_scope.get("observed_at")
+            if context_score_label is not None and not isinstance(context_score_label, str):
+                raise HTTPException(status_code=422, detail="Trend source score label must be text")
+            if context_observed_at is not None and not isinstance(context_observed_at, str):
+                raise HTTPException(status_code=422, detail="Trend observation timestamp must be text")
+            if len((context_score_label or "").strip()) > 160 or len((context_observed_at or "").strip()) > 64:
+                raise HTTPException(status_code=422, detail="Trend context metadata is too long")
             approval_id = str(trend_context_for_scope.get("trend_approval_id") or "")
             try:
                 approval_id = str(UUID(approval_id))
@@ -1970,8 +1978,14 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 source_rank = trend_context.get("source_rank")
                 if source_rank is not None and (isinstance(source_rank, bool) or not isinstance(source_rank, int) or source_rank < 1):
                     raise HTTPException(status_code=422, detail="Trend source rank must be a positive integer")
-                source_score_label = str(trend_context.get("source_score_label") or "").strip()
-                observed_at = str(trend_context.get("observed_at") or "").strip()
+                raw_source_score_label = trend_context.get("source_score_label")
+                raw_observed_at = trend_context.get("observed_at")
+                if raw_source_score_label is not None and not isinstance(raw_source_score_label, str):
+                    raise HTTPException(status_code=422, detail="Trend source score label must be text")
+                if raw_observed_at is not None and not isinstance(raw_observed_at, str):
+                    raise HTTPException(status_code=422, detail="Trend observation timestamp must be text")
+                source_score_label = (raw_source_score_label or "").strip()
+                observed_at = (raw_observed_at or "").strip()
                 if len(source_score_label) > 160 or len(observed_at) > 64:
                     raise HTTPException(status_code=422, detail="Trend context metadata is too long")
                 trend_context = {
