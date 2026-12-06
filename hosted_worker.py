@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from concurrent.futures import ThreadPoolExecutor
 import os
 import socket
 import tempfile
@@ -26,6 +27,16 @@ logger = logging.getLogger("nexus.hosted_worker")
 MAX_RENDER_BYTES = 100 * 1024 * 1024
 DEFAULT_LEASE_SECONDS = 600
 DEFAULT_MAX_ATTEMPTS = 3
+MAX_RENDER_WORKERS = 8
+
+
+def _configured_worker_concurrency(raw_value=None):
+    """Return a conservative bounded render concurrency (default remains serial)."""
+    value = os.getenv("NEXUS_HOSTED_WORKER_CONCURRENCY", "1") if raw_value is None else raw_value
+    try:
+        return max(1, min(MAX_RENDER_WORKERS, int(value)))
+    except (TypeError, ValueError):
+        return 1
 
 
 class RenderQualityError(RuntimeError):
@@ -396,18 +407,46 @@ def run_worker():
         poll_seconds = max(1, min(60, int(os.getenv("NEXUS_HOSTED_WORKER_POLL_SECONDS", "5"))))
     except ValueError:
         poll_seconds = 5
-    logger.info("Hosted Shorts render worker started.")
-    while True:
-        try:
-            claimed = process_one_job(admin, worker_id)
-            if not claimed:
+    concurrency = _configured_worker_concurrency()
+    logger.info("Hosted Shorts render worker started (concurrency=%s).", concurrency)
+    if concurrency == 1:
+        # Preserve the existing serial execution path unless parallelism is
+        # explicitly configured by the operator.
+        while True:
+            try:
+                claimed = process_one_job(admin, worker_id)
+                if not claimed:
+                    time.sleep(poll_seconds)
+            except KeyboardInterrupt:
+                logger.info("Hosted Shorts render worker stopped.")
+                return
+            except Exception as exc:
+                logger.warning("Hosted worker loop recovered from %s", type(exc).__name__)
                 time.sleep(poll_seconds)
-        except KeyboardInterrupt:
-            logger.info("Hosted Shorts render worker stopped.")
-            return
-        except Exception as exc:
-            logger.warning("Hosted worker loop recovered from %s", type(exc).__name__)
-            time.sleep(poll_seconds)
+
+    # Each concurrent call claims through the database's atomic lease RPC.
+    # Unique worker IDs make lease ownership and operational logs distinguishable.
+    with ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="nexus-render") as pool:
+        while True:
+            try:
+                futures = [
+                    pool.submit(process_one_job, admin, f"{worker_id}-{slot + 1}")
+                    for slot in range(concurrency)
+                ]
+                claimed_count = 0
+                for future in futures:
+                    try:
+                        claimed_count += bool(future.result())
+                    except Exception as exc:
+                        logger.warning("Concurrent render slot recovered from %s", type(exc).__name__)
+                if claimed_count == 0:
+                    time.sleep(poll_seconds)
+            except KeyboardInterrupt:
+                logger.info("Hosted Shorts render worker stopping after active render slots finish.")
+                return
+            except Exception as exc:
+                logger.warning("Hosted worker pool recovered from %s", type(exc).__name__)
+                time.sleep(poll_seconds)
 
 
 if __name__ == "__main__":
