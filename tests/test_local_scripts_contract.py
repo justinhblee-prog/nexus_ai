@@ -24,6 +24,12 @@ class LocalOperationsScriptContractTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertIn(required, script)
 
+    def test_autopilot_launcher_exposes_read_only_status_without_watch_mode(self):
+        script = (ROOT / "scripts" / "nexus_autopilot.ps1").read_text(encoding="utf-8")
+        self.assertIn("[switch]$Status", script)
+        self.assertIn('if ($Status) { $argsList += "--status" }', script)
+        self.assertIn('$Status -and ($Plan -or $Watch)', script)
+
     def test_local_scripts_do_not_remove_data_or_rewrite_git_history(self):
         for name in ("setup-local-nexus.ps1", "verify-local-nexus.ps1"):
             script = (ROOT / "scripts" / name).read_text(encoding="utf-8").lower()
