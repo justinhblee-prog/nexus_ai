@@ -122,6 +122,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('const translated=dictionaries[activeLocale]?.[core]||core', self.i18n)
         self.assertIn("글로벌 트렌드 분석", self.workspace)
 
+    def test_primary_workspace_actions_have_english_and_japanese_copy(self):
+        for source in ("AI 콘텐츠 제작으로 이동", "트렌드 분석으로 이동", "로컬 AI 번역", "전체 과정 따라하기 →", "동의하고 Creator Inbox로 전달"):
+            self.assertIn(source, self.i18n)
+        for translation in ("Open AI content production", "Translate with local AI", "AIコンテンツ制作へ", "ローカルAIで翻訳"):
+            self.assertIn(translation, self.i18n)
+
     def test_primary_workspace_headings_have_korean_english_and_japanese_copy(self):
         for source in ("Global Trend Intelligence", "Daily Hybrid Production Plan", "Human Review & Approval", "Publishing & Distribution", "TikTok Creator Inbox", "Global Analytics", "Operations Intelligence"):
             self.assertIn(source, self.i18n)
