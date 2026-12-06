@@ -80,7 +80,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_settings_save_response_cannot_cross_workspace_boundary(self):
         self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings}", self.html)
         self.assertIn("encodeURIComponent(workspaceId)+'/preferences'", self.html)
-        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:normalizePresentationMode(snapshot.presentation_mode),theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
+        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertGreaterEqual(self.html.count("requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id"), 2)
         self.assertIn("settingsSaveRequestId++;", self.html)
 
@@ -140,7 +140,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
         self.assertIn("themeStorageMap={nexus:'navy'}", self.html)
         self.assertIn("themeNameFromStored=()=> 'nexus'", self.html)
-        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:normalizePresentationMode(snapshot.presentation_mode),theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
+        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertIn("theme:themeNameFromStored(result.settings.theme)", self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
         self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261204142025_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
