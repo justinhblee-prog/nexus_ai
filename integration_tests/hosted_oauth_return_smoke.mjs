@@ -471,7 +471,7 @@ try {
         mapMarkets: document.querySelectorAll("#global-intelligence-root .ngi-map-point").length,
         countryShapes: document.querySelectorAll("#global-intelligence-root .ngi-country-shape").length,
         landmassFill: getComputedStyle(document.querySelector("#global-intelligence-root .ngi-country-shape")).fill,
-        pipelineStages: document.querySelectorAll("#global-intelligence-root .ngi-pipeline-stage").length,
+        pipelineStages: document.querySelectorAll("#global-intelligence-root .ngi-production-status > b").length,
         duplicateTitleHidden: getComputedStyle(document.querySelector("#view-dashboard>.dashboard-toolbar>div:first-child").parentElement.firstElementChild).display === "none",
         sampleControlVisible: getComputedStyle(document.querySelector("#sample-toggle")).display !== "none"
       }));
