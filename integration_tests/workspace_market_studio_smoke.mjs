@@ -131,18 +131,23 @@ try {
   if (preferencesSaveBody?.theme !== "navy" || preferencesSaveBody?.accent !== "#9b87f5") throw new Error("Accent preference was not persisted under the fixed theme: " + JSON.stringify(preferencesSaveBody));
   await page.locator('[data-view="dashboard"]').click();
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
-  if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
-  if (!(await radar.locator(".ngi-kpis").innerText()).includes("4")) throw new Error("Observed market and signal KPIs did not render");
   if (await radar.locator(".ngi-map-point").count() !== 46 || await radar.locator(".ngi-country-shape").count() < 170) throw new Error("World map must render country boundaries and all 46 configured markets, including unobserved markets");
   const dashboardBox = await radar.boundingBox();
-  const mapBox = await radar.locator(".ngi-market-map").boundingBox();
-  const crossMarketBox = await radar.locator('[aria-label="Cross market topics"]').boundingBox();
-  if (!dashboardBox || !mapBox || mapBox.width < dashboardBox.width * 0.9) throw new Error("PC world map must occupy at least 90% of the Global Intelligence canvas width");
-  if (!crossMarketBox || crossMarketBox.y < mapBox.y + mapBox.height - 8) throw new Error("Cross-market details must follow the full-width PC world map");
-  if (!(await radar.locator('[aria-label="Cross market topics"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
-  if (!(await radar.locator('[aria-label="Category intelligence"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
-  if (!(await radar.locator('[aria-label="Global observation timeline"]').innerText()).includes("실제 관측 이력이 쌓이면")) throw new Error("Empty observation history was not presented honestly");
-  if (!(await radar.locator('[aria-label="Country coverage"]').innerText()).includes("독일")) throw new Error("Unobserved market coverage did not render");
+  const layoutBox = await radar.locator(".ngi-global-layout").boundingBox();
+  const mapBox = await radar.locator(".ngi-map-frame").boundingBox();
+  const regionPanelBox = await radar.locator(".ngi-region-panel").boundingBox();
+  const crossMarketBox = await radar.locator(".ngi-shared-trends").boundingBox();
+  if (!dashboardBox || !layoutBox || layoutBox.width < dashboardBox.width * 0.9 ||
+      !mapBox || mapBox.width < layoutBox.width * 0.55 ||
+      !regionPanelBox || regionPanelBox.width < layoutBox.width * 0.18) {
+    throw new Error("PC map and persistent country detail panel must share the full intelligence canvas");
+  }
+  if (!(await radar.locator(".ngi-global-area .ngi-area-heading b").innerText()).includes("4 / 46")) throw new Error("Observed market coverage KPI did not render");
+  if (!crossMarketBox || crossMarketBox.y < mapBox.y + mapBox.height - 8) throw new Error("Cross-market analysis must follow the map and country detail panel");
+  if (!(await radar.locator(".ngi-shared-trends").innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
+  if (!(await radar.locator(".ngi-category-intelligence").innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render from the category summary");
+  if (!(await radar.locator(".ngi-growth-chart").innerText()).includes("저장된 날짜별 관측 이력이 없습니다.")) throw new Error("Empty observation history was not presented honestly");
+  if (!(await radar.locator(".ngi-coverage-details").textContent()).includes("독일")) throw new Error("Unobserved market coverage did not render");
 
   await radar.locator("[data-open-operations]").click();
   await page.waitForFunction(() => document.querySelector("#view-operations")?.classList.contains("active"));
@@ -154,9 +159,12 @@ try {
   await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
 
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
-  if (await radar.locator('[data-filter="country"]').inputValue() !== "KR") throw new Error("Selecting a country on the world map did not filter its trend signals");
-  if (await radar.locator(".ngi-trend:visible").count() !== 1) throw new Error("Country selection did not isolate the matching trend");
-  await radar.locator('[data-select="0"]').click();
+  await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("Korea AI Creator Trend"));
+  if (await radar.locator(".ngi-region-topic").count() !== 1) throw new Error("Country selection did not populate the persistent country detail panel");
+  await radar.locator(".ngi-region-topic").first().click();
+  const selectedTrendDetail = await radar.locator(".ngi-topic-detail").innerText();
+  if (!selectedTrendDetail.includes("Google Trends KR") || !selectedTrendDetail.includes("82")) throw new Error("Selected country topic detail lost source metric provenance");
+  await radar.locator(".ngi-topic-create").click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (!trendApprovalRequestBody || trendApprovalRequestBody.topic !== "Korea AI Creator Trend" ||
       trendApprovalRequestBody.region !== "KR" || trendApprovalRequestBody.source_name !== "Google Trends KR") {
