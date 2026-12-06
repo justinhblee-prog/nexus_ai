@@ -35,6 +35,8 @@ def test_navigation_layouts_change_dock_without_changing_theme():
         assert selector in source
     assert ":root[data-layout]{color-scheme:dark;--bg:#050811;--panel:#0b101d;--inset:#060a14" in source
     assert ":root[data-layout] .card{background:var(--panel);border-color:var(--line);border-radius:16px;box-shadow:none" in source
+    assert ":root[data-layout] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))!important}" in source
+    assert ":root[data-layout] .main{max-width:1680px!important" in source
 
 
 def test_fixed_theme_uses_the_approved_design_tokens():
