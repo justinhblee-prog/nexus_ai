@@ -1,5 +1,7 @@
 # NEXUS STUDIO PRO — Product Design Baseline
 
+> **Historical record — superseded for current implementation.** The active design contract is `DESIGN.md` and `docs/NEXUS_SCREEN_BLUEPRINT.md`. The four presentation modes and independently selectable brand themes below are retained as decision history; do not use them to override the current fixed Editorial Dark Intelligence theme or the A/B/C/D navigation-placement contract.
+
 Status: carried-forward product decisions; implementation target for the active Draft PR.
 Updated: 2026-11-27
 Repository: `justinhblee-prog/nexus_ai`
