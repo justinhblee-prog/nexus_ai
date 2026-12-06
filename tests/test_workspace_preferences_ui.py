@@ -23,7 +23,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_navigation_layout_does_not_apply_legacy_dashboard_presentation_modes(self):
         self.assertIn("presentation_mode:'intelligence'", self.html)
         self.assertNotIn("dataset.presentation=settings.presentation_mode", self.html)
-        self.assertIn("presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'aurora'", self.html)
+        self.assertIn("presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'", self.html)
         self.assertIn('id="header-layout"', self.html)
         self.assertNotIn('id="dashboard-presentation"', self.html)
         self.assertNotIn('data-presentation-choice=', self.html)
@@ -55,7 +55,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
-        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',presentation_mode:'intelligence',theme:'spotify_green',accent:'#1ed760'", self.html)
+        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',presentation_mode:'intelligence',theme:'editorial_dark',accent:'#4d8dff'", self.html)
 
     def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):
         self.assertIn('id="studio-source-context"', self.html)
@@ -78,9 +78,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("서버 저장은 실패했습니다:", self.html)
 
     def test_settings_save_response_cannot_cross_workspace_boundary(self):
-        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings,presentation_mode:'intelligence',theme:settings.theme||'spotify_green',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'}", self.html)
+        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings,presentation_mode:'intelligence',theme:'editorial_dark',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'}", self.html)
         self.assertIn("encodeURIComponent(workspaceId)+'/preferences'", self.html)
-        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'aurora'})", self.html)
+        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertGreaterEqual(self.html.count("requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id"), 2)
         self.assertIn("settingsSaveRequestId++;", self.html)
 
@@ -131,24 +131,24 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
 
     def test_visual_theme_selector_and_accent_preference_persist(self):
         self.assertNotIn('id="header-theme"', self.html)
-        self.assertIn('data-visual-theme="spotify_green"', self.html)
+        self.assertNotIn('data-visual-theme=', self.html)
         self.assertIn("document.documentElement.dataset.theme=settings.theme", self.html)
         self.assertIn('id="accent-color"', self.html)
         self.assertIn('id="accent-preset"', self.html)
         self.assertIn("await persistWorkspaceSettings()", self.html)
 
     def test_visual_theme_persistence_maps_to_existing_database_enum(self):
-        self.assertIn("themeStorageMap={spotify_green:'aurora',pinterest_red:'charcoal',runway_silver:'black',apple_blue:'navy'}", self.html)
+        self.assertIn("themeStorageMap={editorial_dark:'navy'}", self.html)
         self.assertIn("themeNameFromStored=value=>", self.html)
-        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'aurora'})", self.html)
+        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertIn("theme:themeNameFromStored(result.settings.theme)", self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light|aurora)$"', self.api)
         self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261204142025_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
 
     def test_selected_visual_theme_preserves_typography_and_user_accent(self):
-        self.assertIn("const themeAccentMap={spotify_green:'#1ed760',pinterest_red:'#e60023',runway_silver:'#c9ccd1',apple_blue:'#0066cc'}", self.html)
+        self.assertIn("theme:'editorial_dark'", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
-        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||themeAccentMap[settings.theme]||'#1ed760')", self.html)
+        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#4d8dff')", self.html)
         self.assertIn(":root[data-layout] .card{background:var(--panel)", self.html)
 
     def test_workspace_refresh_ignores_out_of_order_responses(self):
@@ -242,15 +242,15 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("].map(x=>'<div class=\"statline\"><span>'+x[0]+'</span><b>'+fmt(x[1])+'</b></div>')", self.html)
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
-    def test_appearance_settings_expose_theme_selector_and_accent_control(self):
+    def test_appearance_settings_expose_fixed_theme_and_accent_control(self):
         self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:block!important}", self.html)
         self.assertIn('id="accent-color"', self.html)
         self.assertIn('id="accent-preset"', self.html)
         for control in ("card-style", "density", "font-family", "chart-style"):
             self.assertNotIn('id="' + control + '"', self.html)
-        self.assertIn("visual-theme-setting", self.html)
-        self.assertIn('data-visual-theme="spotify_green"', self.html)
-        self.assertIn("const themeAccentMap={spotify_green:'#1ed760',pinterest_red:'#e60023',runway_silver:'#c9ccd1',apple_blue:'#0066cc'}", self.html)
+        self.assertNotIn("visual-theme-setting", self.html)
+        self.assertNotIn('data-visual-theme=', self.html)
+        self.assertIn("theme:'editorial_dark'", self.html)
 
     def test_live_workspace_states_and_editor_controls_are_localized_in_english_and_japanese(self):
         for source in (
