@@ -288,7 +288,7 @@ try {
   }
   await page.locator('[data-view="publishing"]').click();
   await page.locator('[data-open-account-management]').click();
-  await page.waitForFunction(() => document.querySelector("#heading")?.textContent === "Settings");
+  await page.waitForFunction(() => document.querySelector("#heading")?.textContent === "워크스페이스 설정");
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   if (new URL(page.url()).pathname !== "/") {
     throw new Error("Account management left the authenticated NEXUS workspace");
