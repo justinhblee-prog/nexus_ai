@@ -62,6 +62,24 @@
   "전체 제작 과정":"制作ワークフロー全体","트렌드 선택과 기획":"トレンド発見と企画",
   "검토와 게시 준비":"確認と公開準備","반려 콘텐츠 · 수정 후 재검수":"差し戻しコンテンツ・修正後に再確認"
  });
+ Object.assign(dictionaries.ko,{
+  "AI 콘텐츠 제작으로 이동":"AI 콘텐츠 제작으로 이동","트렌드 분석으로 이동":"트렌드 분석으로 이동","로컬 AI 번역":"로컬 AI 번역",
+  "전체 과정 따라하기 →":"전체 과정 따라하기 →","트렌드부터 따라하기 →":"트렌드부터 따라하기 →","승인부터 따라하기 →":"승인부터 따라하기 →",
+  "실패 변형 재시도":"실패 변형 재시도","출처 연결 해제":"출처 연결 해제","Studio에서 제작":"Studio에서 제작",
+  "동의하고 Creator Inbox로 전달":"동의하고 Creator Inbox로 전달","파형":"파형"
+ });
+ Object.assign(dictionaries.en,{
+  "AI 콘텐츠 제작으로 이동":"Open AI content production","트렌드 분석으로 이동":"Open trend analysis","로컬 AI 번역":"Translate with local AI",
+  "전체 과정 따라하기 →":"Follow the complete workflow →","트렌드부터 따라하기 →":"Start with trend discovery →","승인부터 따라하기 →":"Start with review and approval →",
+  "실패 변형 재시도":"Retry failed variant","출처 연결 해제":"Disconnect source","Studio에서 제작":"Create in Studio",
+  "동의하고 Creator Inbox로 전달":"Consent and send to Creator Inbox","파형":"Waveform"
+ });
+ Object.assign(dictionaries.ja,{
+  "AI 콘텐츠 제작으로 이동":"AIコンテンツ制作へ","트렌드 분석으로 이동":"トレンド分析へ","로컬 AI 번역":"ローカルAIで翻訳",
+  "전체 과정 따라하기 →":"全ワークフローを体験 →","트렌드부터 따라하기 →":"トレンド発見から開始 →","승인부터 따라하기 →":"確認・承認から開始 →",
+  "실패 변형 재시도":"失敗したバリエーションを再試行","출처 연결 해제":"ソース接続を解除","Studio에서 제작":"Studioで制作",
+  "동의하고 Creator Inbox로 전달":"同意してCreator Inboxへ送信","파형":"波形"
+ });
  const localeNames={ko:'한국어',en:'English',ja:'日本語'};
  const translatedNodes=new WeakMap();
  const translatedAttributes=new WeakMap();
