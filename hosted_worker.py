@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import os
 import socket
 import tempfile
@@ -26,6 +27,38 @@ logger = logging.getLogger("nexus.hosted_worker")
 MAX_RENDER_BYTES = 100 * 1024 * 1024
 DEFAULT_LEASE_SECONDS = 600
 DEFAULT_MAX_ATTEMPTS = 3
+MAX_RENDER_WORKERS = 8
+
+
+def _configured_worker_concurrency(raw_value=None):
+    """Return a conservative bounded render concurrency (default remains serial)."""
+    value = os.getenv("NEXUS_HOSTED_WORKER_CONCURRENCY", "1") if raw_value is None else raw_value
+    try:
+        return max(1, min(MAX_RENDER_WORKERS, int(value)))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _claim_render_batch(pool, admin, worker_id, concurrency):
+    """Keep slots busy while work exists, then return when every slot is idle."""
+    active = {
+        pool.submit(process_one_job, admin, f"{worker_id}-{slot + 1}"): slot
+        for slot in range(concurrency)
+    }
+    claimed_count = 0
+    while active:
+        completed, _ = wait(active, return_when=FIRST_COMPLETED)
+        for future in completed:
+            slot = active.pop(future)
+            try:
+                claimed = bool(future.result())
+            except Exception as exc:
+                logger.warning("Concurrent render slot recovered from %s", type(exc).__name__)
+                claimed = False
+            if claimed:
+                claimed_count += 1
+                active[pool.submit(process_one_job, admin, f"{worker_id}-{slot + 1}")] = slot
+    return claimed_count
 
 
 class RenderQualityError(RuntimeError):
@@ -252,6 +285,8 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
     uploaded = False
     asset_created = False
     finish_attempted = False
+    job_started_at = time.perf_counter()
+    phase_started_at = job_started_at
     try:
         _record_job_event(admin, job, "render.started", {"stage": "drafting", "attempt": job.get("attempts")})
         _record_job_event(admin, job, "render.phase", {"phase": "generating"})
@@ -297,16 +332,19 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
         if project_assets:
             render_kwargs["project_document"] = project_document
             render_kwargs["project_assets"] = project_assets
+        phase_started_at = time.perf_counter()
         video_path, title, script = renderer(job.get("channel_name") or "NEXUS", job.get("persona") or "전문가 톤", job["topic"], openai_key="", script_override=job.get("script") or None, title_override=job.get("title") or None, **render_kwargs)
         if lost_event.is_set():
             raise LeaseLostError("worker lease was lost during rendering")
-        _record_job_event(admin, job, "render.phase", {"phase": "quality_check"})
+        _record_job_event(admin, job, "render.phase", {"phase": "quality_check", "previous_phase_elapsed_ms": max(0, round((time.perf_counter() - phase_started_at) * 1000))})
+        phase_started_at = time.perf_counter()
         qa = validator(video_path)
         _record_qa_event(admin, job, qa if isinstance(qa, dict) else {})
         if not qa.get("ok"):
             safe_codes = _safe_qa_summary(qa).get("qa_error_codes") or ["video_quality_failed"]
             raise RenderQualityError(",".join(safe_codes))
-        _record_job_event(admin, job, "render.phase", {"phase": "persisting_media"})
+        _record_job_event(admin, job, "render.phase", {"phase": "persisting_media", "previous_phase_elapsed_ms": max(0, round((time.perf_counter() - phase_started_at) * 1000))})
+        phase_started_at = time.perf_counter()
         size_bytes = os.path.getsize(video_path)
         if size_bytes <= 1024 or size_bytes > MAX_RENDER_BYTES:
             raise RenderQualityError("rendered_video_size_out_of_range")
@@ -344,9 +382,16 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
         result = admin.finish_shorts_job(job_id, lease_token, True, output_storage_key=storage_key, title=str(title)[:200], script=str(script)[:12000], max_attempts=max_attempts)
         if result not in ("review_pending", {"finish_shorts_job": "review_pending"}):
             raise SupabaseAdminError("Rendered job did not enter human review")
+        completed_at = time.perf_counter()
+        _record_job_event(admin, job, "render.completed", {
+            "status": "review_pending",
+            "persisting_media_elapsed_ms": max(0, round((completed_at - phase_started_at) * 1000)),
+            "total_elapsed_ms": max(0, round((completed_at - job_started_at) * 1000)),
+        })
         logger.info("Hosted Shorts job %s rendered and queued for human review", job_id)
         return True
     except Exception as exc:
+        _record_job_event(admin, job, "render.failed", {"failure_code": _safe_render_failure_code(exc), "total_elapsed_ms": max(0, round((time.perf_counter() - job_started_at) * 1000))})
         if not finish_attempted and asset_created and storage_key:
             try:
                 admin.delete_asset(storage_key)
@@ -396,18 +441,37 @@ def run_worker():
         poll_seconds = max(1, min(60, int(os.getenv("NEXUS_HOSTED_WORKER_POLL_SECONDS", "5"))))
     except ValueError:
         poll_seconds = 5
-    logger.info("Hosted Shorts render worker started.")
-    while True:
-        try:
-            claimed = process_one_job(admin, worker_id)
-            if not claimed:
+    concurrency = _configured_worker_concurrency()
+    logger.info("Hosted Shorts render worker started (concurrency=%s).", concurrency)
+    if concurrency == 1:
+        # Preserve the existing serial execution path unless parallelism is
+        # explicitly configured by the operator.
+        while True:
+            try:
+                claimed = process_one_job(admin, worker_id)
+                if not claimed:
+                    time.sleep(poll_seconds)
+            except KeyboardInterrupt:
+                logger.info("Hosted Shorts render worker stopped.")
+                return
+            except Exception as exc:
+                logger.warning("Hosted worker loop recovered from %s", type(exc).__name__)
                 time.sleep(poll_seconds)
-        except KeyboardInterrupt:
-            logger.info("Hosted Shorts render worker stopped.")
-            return
-        except Exception as exc:
-            logger.warning("Hosted worker loop recovered from %s", type(exc).__name__)
-            time.sleep(poll_seconds)
+
+    # Each concurrent call claims through the database's atomic lease RPC.
+    # Unique worker IDs make lease ownership and operational logs distinguishable.
+    with ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="nexus-render") as pool:
+        while True:
+            try:
+                claimed_count = _claim_render_batch(pool, admin, worker_id, concurrency)
+                if claimed_count == 0:
+                    time.sleep(poll_seconds)
+            except KeyboardInterrupt:
+                logger.info("Hosted Shorts render worker stopping after active render slots finish.")
+                return
+            except Exception as exc:
+                logger.warning("Hosted worker pool recovered from %s", type(exc).__name__)
+                time.sleep(poll_seconds)
 
 
 if __name__ == "__main__":
