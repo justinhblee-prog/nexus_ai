@@ -20,10 +20,10 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("$('header-layout').onchange=async()=>", self.html)
         self.assertIn("await persistWorkspaceSettings()", self.html)
 
-    def test_dashboard_does_not_expose_four_fake_layouts_as_the_agreed_analytics_mockups(self):
+    def test_navigation_layout_does_not_apply_legacy_dashboard_presentation_modes(self):
         self.assertIn("presentation_mode:'intelligence'", self.html)
-        self.assertIn("dataset.presentation=settings.presentation_mode", self.html)
-        self.assertIn("presentation_mode:normalizePresentationMode(snapshot.presentation_mode)", self.html)
+        self.assertNotIn("dataset.presentation=settings.presentation_mode", self.html)
+        self.assertIn("presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'", self.html)
         self.assertIn('id="header-layout"', self.html)
         self.assertNotIn('id="dashboard-presentation"', self.html)
         self.assertNotIn('data-presentation-choice=', self.html)
