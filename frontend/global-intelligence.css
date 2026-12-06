@@ -606,8 +606,8 @@
 #global-intelligence-root .ngi-map-point text{fill:#d9eaff;stroke:#071321}
 #global-intelligence-root .ngi-map-pulse{animation:ngi-map-pulse 2.6s ease-out infinite}
 #global-intelligence-root .ngi-map-point.is-observed .ngi-map-dot{fill:#38e0bd;stroke:#d9fff8}
-/* Signal markers are visual overlays; country geometry owns map selection and keyboard interaction. */
-#global-intelligence-root .ngi-map-points{pointer-events:none!important}
+/* Marker labels stay decorative so they do not block country geometry; marker dots remain interactive. */
+#global-intelligence-root .ngi-map-points text{pointer-events:none!important}
 #global-intelligence-root .ngi-map-points .ngi-map-point{pointer-events:all!important;cursor:pointer}
 #global-intelligence-root .ngi-map-points .ngi-map-point>*{pointer-events:all}
 #global-intelligence-root .ngi-map-point.is-selected .ngi-map-dot{fill:#c4a7ff;stroke:#fff;filter:drop-shadow(0 0 9px #9c7bff)}
