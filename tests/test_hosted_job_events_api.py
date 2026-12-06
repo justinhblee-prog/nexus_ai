@@ -189,7 +189,7 @@ class HostedJobEventsApiTests(unittest.TestCase):
         self.assertEqual(result["items"][0], {
             "job_id": str(JOB_ID),
             "event_type": "render.completed",
-            "details": {"total_elapsed_ms": 1200, "persisting_media_elapsed_ms": 200, "failure_code": "safe_code"},
+            "details": {"phase": "generating", "total_elapsed_ms": 1200, "persisting_media_elapsed_ms": 200, "failure_code": "safe_code"},
             "created_at": "2026-12-06T10:00:00Z",
         })
         self.assertNotIn("access_token", str(result))
