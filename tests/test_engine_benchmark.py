@@ -34,6 +34,33 @@ class EngineBenchmarkTests(unittest.TestCase):
                 benchmark.run_benchmark(**kwargs)
 
 
+    def test_qa_exception_marks_output_failed_and_removes_partial_media(self):
+        fake_media = SimpleNamespace(get_ffmpeg_exe=lambda: "ffmpeg")
+        with tempfile.TemporaryDirectory() as output_dir:
+            with patch.dict("sys.modules", {"imageio_ffmpeg": fake_media}):
+                with patch.object(benchmark, "select_video_encoder", return_value="libx264"):
+                    def fake_render(command, **kwargs):
+                        Path(command[-1]).write_bytes(b"incomplete-media")
+                        return SimpleNamespace(returncode=0, stderr="")
+                    with patch.object(benchmark.subprocess, "run", side_effect=fake_render):
+                        with patch.object(benchmark, "validate_video", side_effect=RuntimeError("corrupt container")):
+                            result = benchmark.run_benchmark(count=1, duration=1, output_dir=output_dir, execute=True)
+            self.assertEqual(result["failed_outputs"], 1)
+            self.assertIn("video_qa_failed:RuntimeError", result["records"][0]["error"])
+            self.assertEqual(result["records"][0]["size_bytes"], 0)
+            self.assertFalse((Path(output_dir) / "synthetic_001.mp4").exists())
+
+    def test_ffmpeg_launch_error_is_recorded_without_aborting_batch(self):
+        fake_media = SimpleNamespace(get_ffmpeg_exe=lambda: "ffmpeg")
+        with tempfile.TemporaryDirectory() as output_dir:
+            with patch.dict("sys.modules", {"imageio_ffmpeg": fake_media}):
+                with patch.object(benchmark, "select_video_encoder", return_value="libx264"):
+                    with patch.object(benchmark.subprocess, "run", side_effect=OSError("executable missing")):
+                        result = benchmark.run_benchmark(count=1, duration=1, output_dir=output_dir, execute=True)
+            self.assertEqual(result["failed_outputs"], 1)
+            self.assertIn("ffmpeg_launch_failed:OSError", result["records"][0]["error"])
+            self.assertEqual(result["records"][0]["size_bytes"], 0)
+
     def test_execute_uses_bounded_parallel_workers_and_reports_all_outputs(self):
         barrier = threading.Barrier(2)
         lock = threading.Lock()
