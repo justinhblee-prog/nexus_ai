@@ -74,7 +74,7 @@ def get_social_platform_catalog(env: Mapping[str, str] | None = None) -> list[di
     values = os.environ if env is None else env
     tiktok_ready = all(values.get(key, "").strip() for key in ("NEXUS_TIKTOK_CLIENT_KEY", "NEXUS_TIKTOK_CLIENT_SECRET", "NEXUS_TIKTOK_OAUTH_REDIRECT_URI", "NEXUS_HOSTED_APP_URL"))
     google_redirect = urlparse(values.get("NEXUS_GOOGLE_OAUTH_REDIRECT_URI", "").strip())
-    google_app_url = values.get("NEXUS_HOSTED_APP_URL", "").strip()
+    google_app_url = values.get("NEXUS_HOSTED_APP_URL", "").strip().rstrip("/")
     google_ready = (
         bool(values.get("NEXUS_GOOGLE_OAUTH_CLIENT_ID", "").strip())
         and bool(values.get("NEXUS_GOOGLE_OAUTH_CLIENT_SECRET", "").strip())
