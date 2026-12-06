@@ -1,3 +1,15 @@
+# Autopilot process-health observability — 2026-12-06
+
+- Work item: `NEXUS-AUTOPILOT-ORPHAN-HEALTH-20261206`.
+- Status: **IMPLEMENTED_UNVERIFIED**. PR [#117](https://github.com/justinhblee-prog/nexus_ai/pull/117) remains Draft/Open/Unmerged.
+- Branch: `feat/nexus-autopilot-logon-resume-20261206`; implementation commits: `a9d9e26877fb96f39978d723b4455a73f359f992` (read-only status health fields) and `fc5d413daac95410636221e088effd692fa9103f` (orphan detection regression test).
+- Changed paths: `scripts/nexus_autopilot.py`, `tests/test_nexus_autopilot.py`.
+- Acceptance: read-only `--status` distinguishes active, idle, orphaned, and unknown process health; exposes state age and orphaned running task IDs; does not mutate state or lock files.
+- Verification: focused regression test added. Exact-head GitHub Actions for `fc5d413daac95410636221e088effd692fa9103f` had not started at ledger update time; mark VERIFIED only after exact-head Actions pass.
+- Safety: no task restart, approval, upload, publish, merge, deployment, paid service, or local-device action performed.
+
+---
+
 # Live Supabase read-only reconciliation — 2026-12-04
 
 - Project: `ai_studio` / `lmdhgqfqvfyymfrovaty`, region `ap-northeast-2`, status `ACTIVE_HEALTHY`.
