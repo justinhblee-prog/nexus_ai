@@ -44,3 +44,14 @@ def test_content_geometry_and_typography_are_locked_across_layouts():
     assert ':root[data-layout] body{background:radial-gradient' in source
     assert ':root[data-layout] .grid{grid-template-columns:repeat(4,minmax(0,1fr))}' in source
     assert ':root[data-layout] .two{grid-template-columns:repeat(2,minmax(0,1fr))}' in source
+
+
+def test_nine_workspace_destinations_have_matching_content_views():
+    source = WORKSPACE.read_text(encoding="utf-8")
+    menu_keys = (
+        "dashboard", "discovery", "planning", "studio", "review",
+        "publishing", "analytics", "operations", "settings",
+    )
+    for key in menu_keys:
+        assert "['" + key + "'" in source
+        assert 'id="view-' + key + '"' in source
