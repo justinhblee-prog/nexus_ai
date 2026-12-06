@@ -548,7 +548,7 @@ try {
   }
 
   await page.locator('.nav [data-view="settings"]').click();
-  const fixedThemeState = await page.evaluate(() => ({
+  const visualThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
     themeCount: document.querySelectorAll(".visual-theme-choice").length,
@@ -560,11 +560,11 @@ try {
     }),
     legacyAppearanceControlsAbsent: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => !document.querySelector(selector))
   }));
-  if (fixedThemeState.theme !== "nexus" || fixedThemeState.visualThemeCount !== 0 ||
-      fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 0 ||
-      fixedThemeState.headerThemeOptions.length !== 0 ||
-      !fixedThemeState.accentControlsVisible || !fixedThemeState.legacyAppearanceControlsAbsent) {
-    throw new Error("NEXUS must keep one fixed Editorial Dark Intelligence theme with accent-only customization: " + JSON.stringify(fixedThemeState));
+  if (visualThemeState.theme !== "apple_blue" || visualThemeState.visualThemeCount !== 1 ||
+      visualThemeState.themeCount !== 4 || visualThemeState.headerThemeCount !== 0 ||
+      visualThemeState.headerThemeOptions.length !== 0 ||
+      !visualThemeState.accentControlsVisible || !visualThemeState.legacyAppearanceControlsAbsent) {
+    throw new Error("NEXUS must keep four selectable visual themes independent from navigation layout: " + JSON.stringify(visualThemeState));
   }
 
   await page.evaluate(() => {
