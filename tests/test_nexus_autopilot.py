@@ -73,6 +73,18 @@ class AutopilotContractTests(unittest.TestCase):
             self.assertEqual(run.call_count, 2)
             sleep.assert_called_once_with(60)
 
+    def test_watch_mode_exits_when_runner_reports_operator_interrupt(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(autopilot, "load_backlog", return_value={"tasks": []}), \
+                 patch.object(autopilot, "run", return_value=130), \
+                 patch.object(autopilot.time, "sleep") as sleep:
+                result = autopilot.watch(
+                    Path("automation/backlog.json"), Path(folder) / "state.json",
+                    interval_seconds=60, max_cycles=3,
+                )
+            self.assertEqual(result, 130)
+            sleep.assert_not_called()
+
     def test_watch_mode_rejects_too_short_polling_interval(self):
         with self.assertRaisesRegex(ValueError, "at least 10 seconds"):
             autopilot.watch(
