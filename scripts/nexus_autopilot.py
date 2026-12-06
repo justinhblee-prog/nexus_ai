@@ -79,25 +79,53 @@ def load_backlog(path: Path = BACKLOG) -> dict[str, Any]:
     return data
 
 
+def _build_auto_repair_task(target: dict[str, Any]) -> dict[str, Any]:
+    """Return the only supported generated-task shape for an opted-in check."""
+    target_id = target["id"]
+    generated_id = f"auto-repair-{target_id}"
+    dependencies = [dep for dep in target.get("depends_on", []) if dep != generated_id]
+    paths = target.get("auto_repair_write_paths")
+    if not isinstance(paths, list) or not paths:
+        raise ValueError(f"task {target_id} has no auto-repair write allowlist")
+    return {
+        "id": generated_id,
+        "kind": "agent",
+        "depends_on": dependencies,
+        "priority": max(1, int(target.get("priority", 100)) - 1),
+        "max_attempts": 1,
+        "write_paths": list(paths),
+        "prompt": (
+            "Repair one failed NEXUS acceptance task. Read AGENTS.md, "
+            "docs/DEVELOPMENT_OPERATING_PROCESS.md and docs/DEVELOPMENT_WORK_LEDGER.md first. "
+            "Inspect the exact failure, make the smallest safe correction only within the "
+            "declared write_paths, add or update a focused regression test, and run the "
+            "appropriate predefined check after the final edit. Do not weaken tests, "
+            "remove approval gates, use paid or hosted services, publish, or deploy. "
+            f"Failed task: {target_id}\\nCommand: {target.get('command', [])}"
+        ),
+    }
+
+
 def merge_generated_tasks(backlog: dict[str, Any], state: dict[str, Any]) -> int:
-    """Restore previously approved-by-policy generated repair tasks from durable state."""
+    """Restore only deterministic, manifest-authorized repair tasks from durable state."""
     tasks = backlog["tasks"]
     by_id = {task["id"]: task for task in tasks}
     added = 0
     for generated in state.get("generated_tasks", []):
         if not isinstance(generated, dict) or not isinstance(generated.get("task"), dict):
             raise ValueError("invalid generated task record in autopilot state")
-        task = generated["task"]
         target_id = generated.get("target_task_id")
-        if task.get("kind") != "agent" or not isinstance(task.get("id"), str):
-            raise ValueError("generated tasks must be named agent tasks")
+        target = by_id.get(target_id)
+        if target is None:
+            raise ValueError(f"generated task references unknown target: {target_id}")
+        expected = _build_auto_repair_task(target)
+        task = generated["task"]
+        if task != expected:
+            raise ValueError(f"generated repair task does not match manifest policy: {target_id}")
         if task["id"] not in by_id:
             tasks.append(task)
             by_id[task["id"]] = task
             added += 1
-        target = by_id.get(target_id)
-        if target is None:
-            raise ValueError(f"generated task references unknown target: {target_id}")
         deps = target.setdefault("depends_on", [])
         if task["id"] not in deps:
             deps.append(task["id"])
@@ -121,24 +149,7 @@ def expand_failed_tasks(backlog: dict[str, Any], state: dict[str, Any]) -> int:
                 or task["id"] in existing
                 or int(entry.get("attempts", 0)) >= int(task.get("max_attempts", 2))):
             continue
-        generated_id = f"auto-repair-{task['id']}"
-        generated = {
-            "id": generated_id,
-            "kind": "agent",
-            "depends_on": list(task.get("depends_on", [])),
-            "priority": max(1, int(task.get("priority", 100)) - 1),
-            "max_attempts": 1,
-            "write_paths": list(paths),
-            "prompt": (
-                "Repair one failed NEXUS acceptance task. Read AGENTS.md, "
-                "docs/DEVELOPMENT_OPERATING_PROCESS.md and docs/DEVELOPMENT_WORK_LEDGER.md first. "
-                "Inspect the exact failure, make the smallest safe correction only within the "
-                "declared write_paths, add or update a focused regression test, and run the "
-                "appropriate predefined check after the final edit. Do not weaken tests, "
-                "remove approval gates, use paid or hosted services, publish, or deploy. "
-                f"Failed task: {task['id']}\nCommand: {task.get('command', [])}"
-            ),
-        }
+        generated = _build_auto_repair_task(task)
         state["generated_tasks"].append({
             "target_task_id": task["id"], "task": generated, "created_at": now(),
         })
