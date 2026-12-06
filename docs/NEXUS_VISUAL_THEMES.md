@@ -1,5 +1,7 @@
 # NEXUS STUDIO PRO — Four visual themes
 
+> **Historical reference — not the active theme picker contract.** The active design contract is `DESIGN.md` and `docs/NEXUS_SCREEN_BLUEPRINT.md`: one fixed Editorial Dark Intelligence theme. The four references below remain design research only and are not selectable product themes unless a later approved blueprint explicitly restores them.
+
 This document records the four visual references used by the Workspace Settings theme picker. The existing A/B/C/D workspace layouts remain independent; users can combine any layout with any visual theme.
 
 ## Source references
