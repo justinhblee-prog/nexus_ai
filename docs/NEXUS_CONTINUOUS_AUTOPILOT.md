@@ -25,6 +25,16 @@ From the repository root in PowerShell, with the project virtual environment act
 
 The coding agent uses only the local Ollama service at `127.0.0.1:11434` and defaults to the already-configured `qwen2.5-coder:7b` model. Override with `NEXUS_AUTOPILOT_MODEL` only if another local model is installed. The runner never downloads model weights. If Ollama or the model is unavailable, the job is marked blocked and can be resumed after the local dependency is available.
 
+## Continuous local watch mode
+
+The normal invocation is deliberately bounded and exits after it drains the currently-ready queue. For unattended local operation, use the explicit watch mode:
+
+```powershell
+.\scripts\nexus_autopilot.ps1 -EnableAgent -Watch -IntervalSeconds 60 -MaxJobs 40 -Workers 2
+```
+
+Watch mode reloads the backlog on every cycle, reacquires the durable queue lock, reconciles task definitions and interrupted claims, and processes newly-ready work. It waits between cycles even when no work is ready. Ctrl+C stops cleanly; task state and attempt history remain checkpointed. The watch loop does not approve gated work, reset exhausted failures, publish content, or deploy. Failed tasks retain bounded retry limits; approval tasks remain blocked until explicitly approved.
+
 ## Execution and recovery
 
 - Tasks are defined in `automation/backlog.json`; each has a stable ID, dependencies, priority, bounded retries, and a task kind.
