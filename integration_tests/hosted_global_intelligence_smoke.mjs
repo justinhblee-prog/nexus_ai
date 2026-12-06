@@ -189,30 +189,27 @@ try {
   }
   await page.locator('.nav [data-view="settings"]').click();
   if (await page.locator("#header-theme").count() ||
-      await page.locator("[data-visual-theme]").count() !== 4 ||
+      await page.locator("[data-visual-theme]").count() !== 0 ||
       await page.locator("#accent-preset").count() !== 1 ||
       await page.locator("#accent-color").count() !== 1) {
-    throw new Error("The workspace must expose four visual themes and customizable accent controls");
+    throw new Error("The workspace must expose one fixed Editorial Dark theme and customizable accent controls");
   }
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple_blue");
-  const themeAccents = { spotify_green: "#1ed760", pinterest_red: "#e60023", runway_silver: "#c9ccd1", apple_blue: "#0066cc" };
-  for (const [theme, accent] of Object.entries(themeAccents)) {
-    await page.locator('[data-visual-theme="' + theme + '"]').click();
-    await page.waitForFunction(({ expectedTheme, expectedAccent }) =>
-      document.documentElement.dataset.theme === expectedTheme &&
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
+  const accentPresets = { blue: "#4d8dff", violet: "#9b87f5", teal: "#39d6a0", coral: "#ff7f73", amber: "#f4c16b" };
+  for (const [preset, accent] of Object.entries(accentPresets)) {
+    await page.locator("#accent-preset").selectOption(preset);
+    await page.waitForFunction(expectedAccent =>
       getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === expectedAccent,
-      { expectedTheme: theme, expectedAccent: accent }
+      accent
     );
   }
-  await page.locator("#accent-preset").selectOption("violet");
-  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#9b87f5");
   await page.locator("#accent-preset").selectOption("blue");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple_blue");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
   const accentSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#save-settings").click();
   const accentSaveResponse = await accentSave;
   if (!accentSaveResponse.ok() || preferenceWrites.at(-1)?.theme !== "navy" || preferenceWrites.at(-1)?.accent !== "#4d8dff") {
-    throw new Error("Four-theme appearance settings were not persisted under the selected theme");
+    throw new Error("Fixed-theme appearance settings were not persisted under the selected theme");
   }
   await page.locator('.nav [data-view="dashboard"]').click();
 
