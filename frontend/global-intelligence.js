@@ -182,7 +182,56 @@
     const sourceMix = document.createElement("div");
     sourceMix.className = "ngi-source-breakdown";
     sourceMix.innerHTML = `<h4>${localized("실제 트렌드 출처", "Actual trend sources", "実際のトレンドソース")}</h4><p>${localized("시장별 수집 연결을 출처 유형별로 묶었습니다. 숫자는 성공·실패 수집 연결 수입니다.", "Configured collection feeds grouped by provider. Counts show successful and failed feeds.", "設定済みの収集フィードを提供元別に集計しています。件数は成功・失敗したフィード数です。")}</p>${sourceKinds.size ? `<ul>${[...sourceKinds.entries()].sort((a,b)=>b[1].total-a[1].total||a[0].localeCompare(b[0])).map(([kind,group])=>`<li><span>${esc(sourceKindLabel(kind))}</span><b>${number(group.successful)} / ${number(group.total)} ${localized("성공", "successful", "成功")}</b>${group.failed ? `<small>${number(group.failed)} ${localized("실패", "failed", "失敗")}</small>` : ""}</li>`).join("")}</ul>` : `<div class="ngi-empty">${localized("출처별 수집 이력이 제공되지 않았습니다.", "Source-level collection history was not provided.", "ソース別の収集履歴はありません。")}</div>`}`;
+
     root.querySelector(".ngi-quality-grid")?.insertAdjacentElement("afterend", sourceMix);
+
+    // External research resources are shown separately from connected feeds.
+    // They are reference links, not evidence of API ingestion or live metrics.
+    const referenceResources = document.createElement("section");
+    referenceResources.className = "ngi-source-breakdown ngi-reference-resources";
+    const resources = [
+      {
+        name: "Google Trends",
+        url: "https://trends.google.co.kr/trends/",
+        detail: localized("국가별 검색 관심도와 급상승 검색어를 직접 탐색합니다.", "Explore country-level search interest and rising queries.", "国別の検索関心と急上昇キーワードを確認します。"),
+        status: localized("웹 참고 · API 알파 접근 제한", "Web reference · API alpha access restricted", "Web参照・APIアルファ利用制限")
+      },
+      {
+        name: "Google Trends API",
+        url: "https://developers.google.com/search/apis/trends",
+        detail: localized("공식 API는 제한된 알파 테스트 신청 방식입니다.", "The official API is available through a limited alpha program.", "公式APIは限定アルファプログラムへの申請制です。"),
+        status: localized("신청 승인 전 자동 수집 불가", "No automated ingestion before alpha access", "アルファ利用承認前は自動取得不可")
+      },
+      {
+        name: "네이버 데이터랩",
+        url: "https://datalab.naver.com/",
+        detail: localized("국내 검색어·쇼핑 관심도와 기간별 추이를 살펴봅니다.", "Review Korean search and shopping interest over time.", "韓国の検索・ショッピング関心の推移を確認します。"),
+        status: localized("API HUB 이관 및 무료 한도 확인 필요", "API Hub migration and free quota must be verified", "API HUB移行と無料枠の確認が必要")
+      },
+      {
+        name: "썸트렌드",
+        url: "https://some.co.kr/",
+        detail: localized("키워드·연관어·감성·커뮤니티 여론 분석 참고 자료입니다.", "Reference for keywords, related terms, sentiment and community discussion.", "キーワード・関連語・感情・コミュニティ分析の参考資料です。"),
+        status: localized("참고 링크 · API 계약 미확인", "Reference link · API access unverified", "参考リンク・API利用条件未確認")
+      },
+      {
+        name: "유통데이터 서비스 플랫폼",
+        url: "https://retaildb.or.kr/data/insight",
+        detail: localized("상품 키워드, 유통·판매 및 미디어 추이 리포트를 확인합니다.", "Review product keywords, retail/sales and media trend reports.", "商品キーワード、流通・販売・メディア動向レポートを確認します。"),
+        status: localized("참고 링크 · API 계약 미확인", "Reference link · API access unverified", "参考リンク・API利用条件未確認")
+      },
+      {
+        name: "대학내일20대연구소",
+        url: "https://www.20slab.org/Curation/1",
+        detail: localized("세대별 소비 행동과 인식 변화 리포트를 참고합니다.", "Reference generational consumer behavior and perception reports.", "世代別の消費行動と意識変化レポートを参照します。"),
+        status: localized("리포트 참고 · API 연동 미확인", "Report reference · API integration unverified", "レポート参照・API連携未確認")
+      }
+    ];
+    referenceResources.innerHTML = `<h4>${localized("추가 시장 조사 리소스", "Additional market research resources", "追加の市場調査リソース")}</h4><p>${localized("아래 자료는 분석 보조 링크입니다. 연결된 수집 피드와 구분하며, API 권한·무료 사용량이 확인되기 전에는 자동 수집 데이터로 계산하지 않습니다.", "These are research references, separate from connected feeds. They are not counted as automated data until API access and free-tier limits are verified.", "以下は調査用リンクです。接続済みフィードとは区別し、API権限と無料利用枠を確認するまでは自動取得データとして集計しません。")}</p><ul>${resources.map((item) => {
+      const href = safeUrl(item.url);
+      return `<li><span><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(item.name)}</a><small>${esc(item.detail)}</small></span><b>${esc(item.status)}</b></li>`;
+    }).join("")}</ul>`;
+    sourceMix.insertAdjacentElement("afterend", referenceResources);
     root.querySelectorAll("[data-map-country]").forEach((element) => {
       const select = () => onRegionSelect?.(String(element.dataset.mapCountry || "").toUpperCase());
       element.addEventListener("click", select);
