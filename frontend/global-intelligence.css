@@ -608,6 +608,8 @@
 #global-intelligence-root .ngi-map-point.is-observed .ngi-map-dot{fill:#38e0bd;stroke:#d9fff8}
 /* Signal markers are visual overlays; country geometry owns map selection and keyboard interaction. */
 #global-intelligence-root .ngi-map-points{pointer-events:none!important}
+#global-intelligence-root .ngi-map-points .ngi-map-point{pointer-events:all!important;cursor:pointer}
+#global-intelligence-root .ngi-map-points .ngi-map-point>*{pointer-events:all}
 #global-intelligence-root .ngi-map-point.is-selected .ngi-map-dot{fill:#c4a7ff;stroke:#fff;filter:drop-shadow(0 0 9px #9c7bff)}
 #global-intelligence-root .ngi-cross-market{min-width:0;align-content:start;padding:20px;border-color:#34305f;background:radial-gradient(ellipse at 100% 0%,#895bff26,transparent 48%),linear-gradient(145deg,#15152c,#0a1020)}
 #global-intelligence-root .ngi-cross-market .ngi-overlap-grid{grid-template-columns:minmax(0,1fr);gap:9px}
