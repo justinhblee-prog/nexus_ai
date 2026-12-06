@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - feat/nexus-autopilot-failure-task-expansion-20261206
+      - feat/nexus-autopilot-logon-resume-20261206
       - feat/nexus-autopilot-process-supervisor-20261206
       - feat/nexus-continuous-watch-loop-20261206
       - fix/nexus-approved-trend-row-integrity-20261206
@@ -150,6 +151,18 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+
+      - name: Parse Windows autopilot launchers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          foreach ($path in @("scripts/nexus_autopilot.ps1", "scripts/install_nexus_autopilot_task.ps1")) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $path).Path, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count -gt 0) { $parseErrors | Format-List | Out-String | Write-Error }
+            "PowerShell syntax valid: $path"
+          }
 
       - name: Install backup crypto dependency
         shell: pwsh

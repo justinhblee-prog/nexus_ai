@@ -104,6 +104,22 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(autopilot.expand_failed_tasks(backlog, state), 1)
         self.assertEqual(len(state["generated_tasks"]), 1)
 
+    def test_windows_logon_resume_installer_is_opt_in_and_user_scoped(self):
+        installer = (Path(__file__).resolve().parents[1] / "scripts" / "install_nexus_autopilot_task.ps1").read_text(encoding="utf-8")
+        self.assertIn("[switch]$Uninstall", installer)
+        self.assertIn("New-ScheduledTaskTrigger -AtLogOn -User $userId", installer)
+        self.assertIn("New-ScheduledTaskPrincipal -UserId $userId -LogonType Interactive -RunLevel Limited", installer)
+        self.assertIn("-ExecutionTimeLimit ([TimeSpan]::Zero)", installer)
+        self.assertIn("-RestartCount 999", installer)
+        self.assertIn('"-WindowStyle", "Hidden"', installer)
+        self.assertIn('"-PythonPath", "`"$PythonPath`""', installer)
+        launcher = (Path(__file__).resolve().parents[1] / "scripts" / "nexus_autopilot.ps1").read_text(encoding="utf-8")
+        self.assertIn("[string]$PythonPath = \"\"", launcher)
+        self.assertIn("& $pythonSource @argsList", launcher)
+        self.assertIn("Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false", installer)
+        self.assertNotIn("-RunLevel Highest", installer)
+        self.assertNotIn("Register-ScheduledTask", installer.split("if ($Uninstall)")[0])
+
     def test_watch_mode_reloads_backlog_and_runs_repeated_bounded_cycles(self):
         with tempfile.TemporaryDirectory() as folder:
             state_path = Path(folder) / "state.json"
@@ -689,6 +705,81 @@ class LocalAgentBacklogContractTests(unittest.TestCase):
                     with autopilot.queue_lock(state_path):
                         pass
             self.assertEqual(lock_path.read_text(encoding="ascii"), "25632")
+
+
+    def test_status_snapshot_is_read_only_and_reports_task_and_lock_health(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            lock_path = state_path.with_suffix(".json.lock")
+            state_path.write_text(json.dumps({
+                "version": 1,
+                "updated_at": "2026-12-06T00:00:00+00:00",
+                "tasks": {
+                    "done": {"status": "succeeded"},
+                    "active": {"status": "running"},
+                    "broken": {"status": "failed"},
+                    "waiting": {"status": "pending"},
+                },
+                "generated_tasks": [],
+            }), encoding="utf-8")
+            lock_path.write_text("12345", encoding="ascii")
+            original_state = state_path.read_text(encoding="utf-8")
+            original_lock = lock_path.read_text(encoding="ascii")
+            backlog = {"tasks": [
+                {"id": "done", "kind": "command", "depends_on": []},
+                {"id": "active", "kind": "command", "depends_on": ["done"]},
+                {"id": "broken", "kind": "command", "depends_on": []},
+                {"id": "waiting", "kind": "command", "depends_on": ["done"]},
+            ]}
+            with patch.object(autopilot, "_pid_is_running", return_value=True):
+                snapshot = autopilot.status_snapshot(backlog, state_path)
+            self.assertTrue(snapshot["read_only"])
+            self.assertEqual(snapshot["status_counts"], {
+                "succeeded": 1, "running": 1, "failed": 1, "pending": 1,
+            })
+            self.assertEqual(snapshot["ready_tasks"], ["waiting"])
+            self.assertEqual(snapshot["running_tasks"], ["active"])
+            self.assertEqual(snapshot["failed_tasks"], ["broken"])
+            self.assertEqual(snapshot["queue_lock"]["owner_pid"], 12345)
+            self.assertTrue(snapshot["queue_lock"]["owner_running"])
+            self.assertEqual(state_path.read_text(encoding="utf-8"), original_state)
+            self.assertEqual(lock_path.read_text(encoding="ascii"), original_lock)
+
+    def test_status_snapshot_marks_running_tasks_orphaned_without_live_lock(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            state_path.write_text(json.dumps({
+                "version": 1,
+                "updated_at": "2026-12-06T00:00:00+00:00",
+                "tasks": {"interrupted": {"status": "running"}},
+                "generated_tasks": [],
+            }), encoding="utf-8")
+            backlog = {"tasks": [
+                {"id": "interrupted", "kind": "command", "depends_on": []},
+            ]}
+
+            snapshot = autopilot.status_snapshot(backlog, state_path)
+
+            self.assertEqual(snapshot["process_health"], "orphaned")
+            self.assertEqual(snapshot["orphaned_running_tasks"], ["interrupted"])
+            self.assertEqual(snapshot["running_tasks"], ["interrupted"])
+            self.assertTrue(snapshot["read_only"])
+            self.assertFalse(state_path.with_suffix(".json.lock").exists())
+
+    def test_status_snapshot_handles_missing_state_without_creating_files(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "missing.json"
+            snapshot = autopilot.status_snapshot({
+                "tasks": [{"id": "first", "kind": "command", "depends_on": []}]
+            }, state_path)
+            self.assertFalse(snapshot["state_exists"])
+            self.assertEqual(snapshot["ready_tasks"], ["first"])
+            self.assertFalse(state_path.exists())
+            self.assertFalse(state_path.with_suffix(".json.lock").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

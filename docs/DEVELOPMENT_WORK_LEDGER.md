@@ -1,3 +1,15 @@
+# Autopilot process-health observability — 2026-12-06
+
+- Work item: `NEXUS-AUTOPILOT-ORPHAN-HEALTH-20261206`.
+- Status: **IMPLEMENTED_UNVERIFIED**. PR [#117](https://github.com/justinhblee-prog/nexus_ai/pull/117) remains Draft/Open/Unmerged.
+- Branch: `feat/nexus-autopilot-logon-resume-20261206`; implementation commits: `a9d9e26877fb96f39978d723b4455a73f359f992` (read-only status health fields) and `fc5d413daac95410636221e088effd692fa9103f` (orphan detection regression test).
+- Changed paths: `scripts/nexus_autopilot.py`, `tests/test_nexus_autopilot.py`.
+- Acceptance: read-only `--status` distinguishes active, idle, orphaned, and unknown process health; exposes state age and orphaned running task IDs; does not mutate state or lock files.
+- Verification: focused regression test added. Exact-head GitHub Actions for `fc5d413daac95410636221e088effd692fa9103f` had not started at ledger update time; mark VERIFIED only after exact-head Actions pass.
+- Safety: no task restart, approval, upload, publish, merge, deployment, paid service, or local-device action performed.
+
+---
+
 # Live Supabase read-only reconciliation — 2026-12-04
 
 - Project: `ai_studio` / `lmdhgqfqvfyymfrovaty`, region `ap-northeast-2`, status `ACTIVE_HEALTHY`.
@@ -1426,3 +1438,22 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Read-only verification against live Supabase project `ai_studio` / `lmdhgqfqvfyymfrovaty` confirmed daily and weekly scans both `success`, each with 94 successful sources and 0 failed sources; each period persisted 500 current signal rows across 46 regions. The scan summary reports 1,036 collected items per period before the 500-row persisted inventory cap. The observation history contains 3,000 rows. Latest signal timestamps were 2026-12-05 00:59:35 UTC (daily) and 01:00:23 UTC (weekly).
 - This supersedes the earlier statement that the first scheduled post-change run had not yet been observed. Scheduled ingestion and persistence are now **VERIFIED for this run**; continued six-hour reliability still requires observing subsequent scheduled runs.
 - The database check was SELECT-only. No migration, manual write, worker activation, credential change, upload, or publication was performed. Human review and provider approval gates remain enforced.
+
+
+## NEXUS-AUTOPILOT-STATUS-HEALTH-20261206 — exact-head verification
+
+- PR [#117](https://github.com/justinhblee-prog/nexus_ai/pull/117), branch `feat/nexus-autopilot-logon-resume-20261206`, process-health implementation head `07cdd78496dc0ae264809688f8e89ffcc299089c`.
+- Exact-head GitHub Actions all **SUCCESS**: NEXUS validation [47614985543](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47614985543), NEXUS UI/runtime [47614985560](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47614985560), and isolated Supabase migration validation [47614985601](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47614985601). Vercel check succeeded.
+- The process-health change reports active/idle/orphaned/unknown state, identifies stranded running task IDs without mutating the queue, and includes durable-state age. Regression coverage verifies orphan detection while preserving read-only status behavior.
+- Documentation now explains these fields and the distinction between status inspection and recovery on the next normal runner invocation.
+- Current PR remains **OPEN / DRAFT / UNMERGED / mergeable**. No scheduled task was installed on the user's PC, no local process was started, and no merge, deployment, live database mutation, approval, or publishing action was performed. The Windows logon-resume installer remains opt-in and must be run by the user on their PC.
+- The documentation-only follow-up commit requires its own exact-head CI before it can be marked verified.
+
+
+## PR stack and exact-head audit — 2026-12-06 16:40 KST
+
+- Re-read live PR metadata for #109–#117. All nine remain OPEN / DRAFT / UNMERGED / mergeable; no review approvals were present in the metadata checked. No branch was retargeted and no PR was merged.
+- Reconciled the stacked commit ancestry with GitHub compare results. #109→#110, #110→#111, #112→#113, and #113→#117 each have `behind_by=0`; the intermediate PRs are descendants of the expected prior heads. PR #112's recorded `base_sha` (`f0f4470...`) is older than PR #111's current head (`95edaff...`), but compare #111 head→#112 head reports `ahead_by=15, behind_by=0`: the newer #111 head is included in #112's history. Treat the PR metadata base SHA as a stale creation-time snapshot, not proof of a current ancestry break.
+- Exact PR #109 UI/runtime failure was inspected from run #47543648480, job `validate`. The failing step was `Enforce NEXUS development governance`, with the exact message: `unexpected PR base branch`. The event environment identifies base ref `test/nexus-approved-trend-context-integrity-20261206` and base SHA `a386cadd...`. Docker/runtime render, Windows backup/restore, and other downstream steps shown in that run succeeded or were skipped after the governance gate. This is a governance allowlist failure, not a demonstrated application/runtime regression. PR #110's own UI/runtime and isolated Supabase checks succeeded; do not rewrite PR #109's historical failed check as success.
+- PR #117 latest exact head `872f21ffd2a7e16cd960f6c9893c135b2a22893d`: NEXUS validation run #47620841886, UI/runtime run #47620841840, and isolated Supabase migration run #47620841827 all completed SUCCESS; Vercel status is SUCCESS. No pull_request run was returned for a later push event, and the user PC's Task Scheduler/local runner remains unverified and uninstalled.
+- Safety boundary unchanged: no merge, deployment, live Supabase mutation, task approval, provider upload/publication, paid service, or local PC action was performed.

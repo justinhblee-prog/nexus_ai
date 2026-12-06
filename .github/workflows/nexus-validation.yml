@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - feat/nexus-autopilot-failure-task-expansion-20261206
+      - feat/nexus-autopilot-logon-resume-20261206
       - feat/nexus-autopilot-process-supervisor-20261206
       - feat/nexus-continuous-watch-loop-20261206
       - fix/nexus-approved-trend-row-integrity-20261206

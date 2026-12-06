@@ -24,6 +24,19 @@ class LocalOperationsScriptContractTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertIn(required, script)
 
+    def test_autopilot_launcher_exposes_read_only_status_without_watch_mode(self):
+        script = (ROOT / "scripts" / "nexus_autopilot.ps1").read_text(encoding="utf-8")
+        self.assertIn("[switch]$Status", script)
+        self.assertIn('$Status -and ($Plan -or $Watch -or $EnableAgent -or $RetryFailed -or $ApproveTask.Count -gt 0)', script)
+        self.assertIn('$argsList = @((Join-Path $PSScriptRoot "nexus_autopilot.py"), "--status")', script)
+        self.assertIn('if ($Status) {\n    $argsList = @((Join-Path $PSScriptRoot "nexus_autopilot.py"), "--status")\n} else {\n    $argsList = @(', script)
+        status_block = script.split("if ($Status) {", 1)[1].split("} else {", 1)[0]
+        self.assertNotIn("--max-jobs", status_block)
+        self.assertNotIn("--workers", status_block)
+        self.assertNotIn("--enable-agent", status_block)
+        self.assertNotIn("--retry-failed", status_block)
+        self.assertNotIn("--approve-task", status_block)
+
     def test_local_scripts_do_not_remove_data_or_rewrite_git_history(self):
         for name in ("setup-local-nexus.ps1", "verify-local-nexus.ps1"):
             script = (ROOT / "scripts" / name).read_text(encoding="utf-8").lower()
