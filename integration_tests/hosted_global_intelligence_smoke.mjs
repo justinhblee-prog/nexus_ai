@@ -83,7 +83,7 @@ try {
       return json({ saved: true, settings: payload, storage: "server" });
     }
     if (path.endsWith("/preferences")) return json({ configured: true, settings: {
-      locale: savedLocale, layout: "intelligence", theme: "navy", accent: "#1ed760",
+      locale: savedLocale, layout: "intelligence", theme: "navy", accent: "#4d8dff",
       card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded"
     }, storage: "server" });
     if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
@@ -175,14 +175,23 @@ try {
   if (approvalRequests.length !== approvalsBeforeDemo || jobRequests.length !== jobsBeforeDemo) {
     throw new Error("Demo preview mutated approval or production job state");
   }
-  for (const theme of ["spotify", "pinterest", "runwayml", "apple"]) {
-    const themeSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
-    await page.locator("#header-theme").selectOption(theme);
-    await themeSave;
-    if (await page.locator("#header-theme").inputValue() !== theme) {
-      throw new Error("Approved reference theme could not be selected: " + theme);
-    }
+  await page.locator('[data-view="settings"]').click();
+  if (await page.locator("#header-theme").count() ||
+      await page.locator("#accent-preset").count() !== 1 ||
+      await page.locator("#accent-color").count() !== 1) {
+    throw new Error("The fixed workspace theme must expose accent-only appearance controls");
   }
+  await page.locator("#accent-preset").selectOption("violet");
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#9b87f5");
+  await page.locator("#accent-preset").selectOption("blue");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "nexus");
+  const accentSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#save-settings").click();
+  const accentSaveResponse = await accentSave;
+  if (!accentSaveResponse.ok() || preferenceWrites.at(-1)?.theme !== "navy" || preferenceWrites.at(-1)?.accent !== "#4d8dff") {
+    throw new Error("Accent-only appearance settings were not persisted under the fixed theme");
+  }
+  await page.locator('[data-view="dashboard"]').click();
 
   // Keep the selected market while switching the workspace language.
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
