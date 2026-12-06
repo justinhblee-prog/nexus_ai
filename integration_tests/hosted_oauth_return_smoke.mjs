@@ -465,6 +465,10 @@ try {
     if (!(await page.locator("#view-" + view).evaluate(node => node.classList.contains("active")))) {
       throw new Error("NEXUS workspace navigation failed: " + view);
     }
+    const activeNavigation = await page.locator(".nav [data-view].active").getAttribute("data-view");
+    if (activeNavigation !== view) {
+      throw new Error("Workspace heading and active navigation are inconsistent: expected " + view + ", received " + activeNavigation);
+    }
     await page.evaluate(() => window.getSelection()?.removeAllRanges());
     if (view === "dashboard") {
       const dashboardCheck = await page.evaluate(() => ({
