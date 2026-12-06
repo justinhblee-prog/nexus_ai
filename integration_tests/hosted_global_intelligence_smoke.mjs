@@ -196,8 +196,8 @@ try {
   // Keep the selected market while switching the workspace language.
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
   await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="KR"]')?.getAttribute("aria-pressed") === "true");
-  await page.waitForSelector(".ngi-map-detail .ngi-country-panel");
-  const selectedCountryPanel = await page.locator(".ngi-map-detail .ngi-country-panel").innerText();
+  await page.waitForSelector(".ngi-region-panel .ngi-region-topic");
+  const selectedCountryPanel = await page.locator(".ngi-region-panel").innerText();
   if (!selectedCountryPanel.includes("South Korea") && !selectedCountryPanel.includes("대한민국")) {
     throw new Error("Selecting a country on the world map did not reveal its country intelligence panel");
   }
@@ -210,7 +210,7 @@ try {
   if (await page.locator('.ngi-country-shape[data-map-country="KR"]').getAttribute("aria-pressed") !== "true") {
     throw new Error("Changing to English reset the selected country on the world map");
   }
-  if (await page.locator(".ngi-map-legend").innerText().then(text => !text.includes("Signals observed"))) {
+  if (!(await page.locator(".ngi-global-footnote").first().innerText()).includes("Map color shows collection state")) {
     throw new Error("World map status legend was not localized to English");
   }
   if (await page.locator("#header-layout").getAttribute("aria-label") !== "Quick layout") {
@@ -237,7 +237,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "設定");
   await japaneseSave;
   await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="US"] title')?.textContent.includes("アメリカ合衆国"));
-  if (await page.locator(".ngi-map-legend").innerText().then(text => !text.includes("シグナルあり"))) {
+  if (!(await page.locator(".ngi-global-footnote").first().innerText()).includes("地図の色は収集状態")) {
     throw new Error("World map status legend was not localized to Japanese");
   }
   if (await page.locator("#header-layout").getAttribute("aria-label") !== "レイアウト切替") {
