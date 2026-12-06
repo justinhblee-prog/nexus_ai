@@ -43,7 +43,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
 
     def test_market_rank_and_growth_labels_preserve_source_provenance(self):
         self.assertIn("source_rank", self.intelligence)
-        self.assertIn("source_rank_percentile", self.intelligence)
+        self.assertIn("sourceRank = item.source_rank", self.intelligence)
         self.assertIn("velocity_pct", self.html)
         self.assertIn("growth_pct", self.html)
         self.assertIn("same market", self.intelligence)
@@ -80,7 +80,9 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("sourceRows", self.intelligence)
         self.assertIn("successRate", self.intelligence)
         self.assertIn("duplicate_signal_count", self.intelligence)
-        self.assertIn("No global ranking", self.intelligence)
+        self.assertIn("item.market_count", self.intelligence)
+        self.assertIn("item.source_count", self.intelligence)
+        self.assertNotIn("global_rank", self.intelligence)
 
     def test_country_signal_can_open_creator_studio_with_selected_topic(self):
         self.assertIn("data-start-trend=", self.html)
