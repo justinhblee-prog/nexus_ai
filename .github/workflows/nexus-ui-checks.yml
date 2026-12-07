@@ -5,6 +5,7 @@ on:
     branches:
       - "main"
       - "integration/nexus-main-product-stack-20261205"
+      - "integration/nexus-safe-stack-20261206"
       - "feat/backend-followup-orchestration"
       - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"
