@@ -357,12 +357,13 @@ class AutopilotContractTests(unittest.TestCase):
         content = (
             'Need inspect first. {"name":"read_file","arguments":{"path":"AGENTS.md"}} '
             '```json {"name":"run_check","arguments":{"check":"python_compile"}} ``` '
+            '{"name":"append_file","arguments":{"path":"docs/DEVELOPMENT_WORK_LEDGER.md","content":"entry"}} '
             '{"name":"delete_file","arguments":{"path":"important.txt"}} '
             '{"name":"read_file","arguments":"not-an-object"}'
         )
         calls = autopilot._extract_text_tool_calls(content)
         self.assertEqual([call["function"]["name"] for call in calls],
-                         ["read_file", "run_check"])
+                         ["read_file", "run_check", "append_file"])
         self.assertEqual(calls[0]["function"]["arguments"], {"path": "AGENTS.md"})
 
     def test_run_agent_executes_text_tool_calls_and_requires_post_edit_check(self):
