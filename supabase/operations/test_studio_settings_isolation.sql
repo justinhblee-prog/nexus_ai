@@ -39,7 +39,7 @@ VALUES
 BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
-DO $
+DO $studio_revision$
 DECLARE
   v_first jsonb;
   v_second jsonb;
@@ -128,7 +128,7 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$studio_revision$;
 COMMIT;
 
 BEGIN;
@@ -161,7 +161,7 @@ UPDATE public.shorts_jobs SET stage='rendering'
 BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
-DO $
+DO $studio_revision_lock$
 BEGIN
   BEGIN
     PERFORM public.restore_hosted_studio_project_revision(
@@ -175,7 +175,7 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$studio_revision_lock$;
 COMMIT;
 
 BEGIN;
