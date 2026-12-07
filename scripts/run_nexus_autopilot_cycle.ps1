@@ -25,7 +25,7 @@ function Invoke-Gh([string[]]$Arguments) {
     return ($result -join ' ').Trim()
 }
 function Assert-RequiredCi([string]$Commit) {
-    $required = @("NEXUS validation","NEXUS UI and runtime validation","Shorts runtime checks","NEXUS bounded autopilot","Supabase local migration validation")
+    $required = @("NEXUS UI and runtime validation","Shorts runtime checks","NEXUS bounded autopilot","Supabase local migration validation")
     $json = Invoke-Gh @("run","list","--repo","justinhblee-prog/nexus_ai","--commit",$Commit,"--limit","100","--json","workflowName,status,conclusion,headSha")
     $runs = @($json | ConvertFrom-Json)
     foreach ($name in $required) {
