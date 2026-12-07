@@ -1,3 +1,15 @@
+# STUDIO-SUBTITLE-IMPORT-GUARD-20261207 — bounded SRT/WebVTT import
+
+- **Status: IMPLEMENTED + EXACT-HEAD CI VERIFIED.** Subtitle import now rejects files larger than 2 MiB, more than 3,000 cues, invalid seconds/minutes when an hour field is present, non-positive cue durations, and cues extending beyond the current project's duration. The active caption track is replaced only after the entire file has parsed successfully, preserving existing cues on failure.
+- **Regression:** `test_subtitle_import_enforces_file_cue_timestamp_and_project_duration_bounds` checks each import guard. User guide now documents the import limits.
+- **Files:** `workspace.html`, `tests/test_studio_timeline_ui_contract.py`, `docs/product/NEXUS_STUDIO_TIMELINE_USER_GUIDE.md`.
+- **Exact tested code HEAD:** `967a28732cdd4974ee0f4c7790753f6eda4e4049`. Python suite: **1,188 tests passed**; frontend syntax passed.
+- **All five exact-head workflows passed:** NEXUS validation [47808031551](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47808031551), NEXUS UI/runtime [47808031524](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47808031524), Shorts runtime [47808031526](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47808031526), bounded autopilot [47808031586](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47808031586), and isolated Supabase migration validation [47808031532](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47808031532). Verified real MP4 render/inspection in both production runtime workflows, Playwright browser interaction, Windows encrypted backup/isolated restore, local migration replay/RLS and DB lint.
+- **Limits:** CI validation does not replace actual user-PC/mobile-device acceptance. No live database changes, production deployment, hosted worker activation, paid services, provider uploads or public publishing.
+- **PR safety:** #131 remains Draft/Open/Unmerged.
+
+---
+
 # NEXUS-STUDIO-REVISION-SPLIT-VERIFY-20261207 — exact-head CI reconciliation
 
 - **Status: CODE + ISOLATED CI VERIFIED; external/device acceptance remains open.**
