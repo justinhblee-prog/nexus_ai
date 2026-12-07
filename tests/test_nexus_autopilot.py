@@ -429,6 +429,12 @@ class AutopilotContractTests(unittest.TestCase):
                          ["python_tests", "frontend_index"])
 
 
+    def test_supervisor_forces_utf8_for_windows_python_processes(self):
+        supervisor = Path(__file__).resolve().parents[1] / "scripts" / "run_nexus_autopilot_cycle.ps1"
+        source = supervisor.read_text(encoding="utf-8")
+        self.assertIn("$env:PYTHONUTF8 = '1'", source)
+        self.assertIn("$env:PYTHONIOENCODING = 'utf-8'", source)
+
     def test_supervisor_rechecks_pr_base_before_push(self):
         supervisor = Path(__file__).resolve().parents[1] / "scripts" / "run_nexus_autopilot_cycle.ps1"
         source = supervisor.read_text(encoding="utf-8")
