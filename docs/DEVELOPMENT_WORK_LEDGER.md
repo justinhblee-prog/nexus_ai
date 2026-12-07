@@ -1524,3 +1524,16 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - **Regression coverage:** `tests/test_studio_project.py::test_split_rebases_keyframes_and_preserves_only_outer_transitions` covers a 2x playback-rate clip, boundary keyframe duplication/rebasing, timeline continuity, and outer-fade preservation.
 - **Commits:** implementation `b56b875ffbb2435983f46556e95dbb50040013ae`; regression test `b811b94737bd46f3bd540df84135b9ffda06ebe0`.
 - **Verification state:** exact-head CI was queued/in progress for `b811b94737bd46f3bd540df84135b9ffda06ebe0` at ledger update. Do not mark verified until all required exact-head workflows/checks complete. No live DB, production, publish, or paid-service action.
+---
+
+# NEXUS-AUTOPILOT-SUPERVISOR-20261207 — recurring local orchestration
+
+- Status: IMPLEMENTED_UNVERIFIED; Windows installation and unattended runtime pending.
+- Added a recurring agent task after the L0 acceptance gate. The runner can requeue only this named agent task once per cycle while preserving all prior attempt history.
+- Added a current-user Windows Task Scheduler installer and a guarded cycle supervisor. Each cycle checks PR #131 Draft/Open/Unmerged state, exact feature branch, clean worktree, local Ollama model, and five exact-head GitHub Actions workflows before code editing.
+- Agent work is limited to one unfinished ledger item per cycle, requires a post-edit Python test check, updates the ledger, and cannot edit workflow/orchestration governance files. The supervisor additionally compiles and runs the full Python suite, rejects protected paths, commits only validated changes, and fast-forward-pushes only to the PR #131 feature branch.
+- Added push-triggered bounded-autopilot validation for this feature branch and regression tests for recurring task requeue/history preservation.
+- Files: .github/workflows/nexus-autopilot.yml, automation/backlog.json, scripts/nexus_autopilot.py, scripts/install_nexus_autopilot_task.ps1, scripts/run_nexus_autopilot_cycle.ps1, tests/test_nexus_autopilot.py, docs/NEXUS_CONTINUOUS_AUTOPILOT.md.
+- External setup: run the installer once on the user's Windows PC after syncing the latest PR branch. GitHub CLI/Git credentials and the existing local Ollama model must already be available. The PC must be awake for scheduled cycles.
+- Verification: exact-head CI pending; Windows Task Scheduler registration, local Ollama execution, Git push, and recurring unattended operation are not verified from this session.
+- Safety: PR #131 remains Draft/Open/Unmerged. No main push, merge, force push, live database change, worker activation, paid service, provider upload, public publishing, or production deployment.
