@@ -138,7 +138,7 @@ class AutopilotContractTests(unittest.TestCase):
         agent = tasks["continuous-engineering-agent"]
         self.assertEqual(agent["depends_on"], ["l1-quality-track"])
         self.assertLess(agent["priority"], tasks["l2-process-integration"]["priority"])
-        self.assertIn("l0-nexus-product-completion", tasks["l0-nexus-product-completion"]["depends_on"])
+        self.assertIn("integration-regression", tasks["l0-nexus-product-completion"]["depends_on"])
 
     def test_completed_job_automatically_unlocks_next_job(self):
         import tempfile
