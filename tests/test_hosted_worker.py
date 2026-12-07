@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -41,6 +43,37 @@ class HostedWorkerTests(unittest.TestCase):
 
             self.assertEqual(removed, 1)
             self.assertFalse(os.path.exists(stale))
+
+    def test_orphan_temp_recovery_removes_assets_after_abrupt_subprocess_exit(self):
+        with tempfile.TemporaryDirectory() as root:
+            script = (
+                "import os, sys; "
+                "from hosted_worker import _create_worker_temp_dir; "
+                "path = _create_worker_temp_dir(sys.argv[1]); "
+                "open(os.path.join(path, 'source.mp4'), 'wb').write(b'private-source'); "
+                "print(path, flush=True); "
+                "os._exit(0)"
+            )
+            child = subprocess.run(
+                [sys.executable, "-c", script, root],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            orphan = child.stdout.strip()
+            self.assertTrue(os.path.isfile(os.path.join(orphan, "source.mp4")))
+            old_time = 100_000
+            os.utime(orphan, (old_time, old_time))
+
+            removed = _cleanup_orphan_worker_temp_dirs(
+                temp_root=root,
+                min_age_seconds=3600,
+                now=200_000,
+            )
+
+            self.assertEqual(removed, 1)
+            self.assertFalse(os.path.exists(orphan))
 
     def test_orphan_temp_recovery_keeps_live_process_directories(self):
         with tempfile.TemporaryDirectory() as root:
