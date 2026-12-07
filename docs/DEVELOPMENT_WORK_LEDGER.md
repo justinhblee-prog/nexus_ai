@@ -1468,3 +1468,12 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - This is offline worker-control-flow coverage only; it does not simulate persistent filesystem crash/restart, target lease service behavior, target ClamAV, or customer media.
 - Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**.
 - Safety: test-only; no live provider calls, DB writes, deployment, upload, publication, merge, main write, force-push, or shared-branch rewrite.
+
+
+## Hosted worker lease-loss governance follow-up — 2026-12-07
+
+- PR [#126](https://github.com/justinhblee-prog/nexus_ai/pull/126), branch `test/hosted-render-worker-midflight-lease-loss-20261207`, exact test head `c31dd81d4d65e463067b014c6dd96c56ff3439ef`: bounded autopilot succeeded; its isolated Supabase validation failed closed because the PR base ref was not in the governance allowlist. This is a governance gate failure, not a database migration or worker test failure.
+- PR [#128](https://github.com/justinhblee-prog/nexus_ai/pull/128), branch `fix/governance-allow-hosted-worker-lease-test-20261207`, exact governance head `3bd7aeee2d65d5133d3a51a73e4c30c6dabdaf11`: bounded autopilot run [47738096688](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47738096688) **SUCCESS**; isolated Supabase migration validation run [47738096689](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47738096689) **SUCCESS**. The latter replayed local migrations and passed tenant/ACL checks and schema lint; no live Supabase project was changed.
+- The governance follow-up adds only the explicit `test/hosted-render-worker-midflight-lease-loss-20261207` stack base. PR #126's historical failed check remains failed; do not describe it as retroactively repaired. Re-running PR #126 after the governance change requires a subsequent event on that PR branch.
+- The mid-flight lease-loss regression is deterministic offline control-flow coverage only. Persistent filesystem crash/restart, customer media, target ClamAV, production-like storage, and live lease service behavior remain unverified.
+- Both PRs remain OPEN / DRAFT / UNMERGED. No merge, main write, deployment, provider call, live DB write, upload, publication, force-push, or paid service.
