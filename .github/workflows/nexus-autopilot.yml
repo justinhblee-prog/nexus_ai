@@ -13,6 +13,7 @@ on:
       - feat/nexus-continuous-autopilot-20261204
       - feat/nexus-l0-l3-orchestration-20261204
       - integration/nexus-l0-l3-finalization-20261204
+      - feat/nexus-studio-persistent-undo-redo-20261207
   workflow_dispatch:
     inputs:
       max_jobs:
@@ -35,7 +36,7 @@ concurrency:
 
 jobs:
   validate-queue:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/nexus-continuous-autopilot-20261204' || github.ref == 'refs/heads/feat/nexus-l0-l3-orchestration-20261204' || github.ref == 'refs/heads/integration/nexus-l0-l3-finalization-20261204'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/feat/nexus-continuous-autopilot-20261204' || github.ref == 'refs/heads/feat/nexus-l0-l3-orchestration-20261204' || github.ref == 'refs/heads/integration/nexus-l0-l3-finalization-20261204' || github.ref == 'refs/heads/feat/nexus-studio-persistent-undo-redo-20261207'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

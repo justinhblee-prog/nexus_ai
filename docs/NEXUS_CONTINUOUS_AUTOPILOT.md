@@ -49,3 +49,27 @@ No paid APIs or infrastructure, model downloads, GPU inference, live Supabase wr
 ## Current acceptance snapshot — 2026-12-04
 
 The six L1 tracks, L2 process integration, L3 activity/task validation, integration regression, and L0 code-acceptance gate all passed on `59e06c6f96e2aed0420502433d0cb2f594fa1c72` in [autopilot run 47335500303](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47335500303). Owner-gated local GPU sampling, live Supabase rollout, and provider E2E tasks remain blocked pending explicit approval. The latest available Preview is READY at [the f91fc snapshot](https://neural-network-aydj2z3it-justinhblee-9540.vercel.app), which contains the same application code but predates later documentation-only commits; the exact later head is rate-limited by Vercel. See `docs/DEVELOPMENT_WORK_LEDGER.md` for the exact track counts and CI evidence.
+
+## Recurring local Windows orchestration
+
+GitHub-hosted Actions validates pushed commits; it cannot host the private local Ollama model. Continuous code editing runs on the owner's Windows PC using the existing local runner. Install the supervisor once after updating the local clone to the latest PR #131 branch:
+
+~~~powershell
+.\scripts\install_nexus_autopilot_task.ps1 -RepositoryPath "C:\path\to\nexus_ai"
+~~~
+
+The installer checks the exact feature branch, clean working tree, GitHub CLI authentication, Git credential integration, Ollama service, and the already-installed qwen2.5-coder:7b model. It does not download model weights. It registers a current-user Task Scheduler job at logon and every 30 minutes while Windows is available.
+
+Each cycle verifies PR #131 is still OPEN/Draft/Unmerged on the expected branch and requires all five required GitHub Actions workflows to be successful on the exact local HEAD. It then runs the resumable DAG and one bounded coding-agent task. The recurring task selects one unfinished ledger item, adds a regression test, and updates the ledger. After a passing agent check, full Python suite, compile check, and diff checks, the supervisor commits and fast-forward-pushes only to feat/nexus-studio-persistent-undo-redo-20261207. Pushes trigger the bounded autopilot workflow and PR checks; the next cycle waits for exact-head CI before editing again.
+
+Branch divergence, dirty worktree, missing model/credentials, incomplete or failed CI, blocked paths, or test failures stop the cycle. It never resets, stashes, rebases, force-pushes, merges, deploys, changes live databases, activates workers, or publishes. Logs and resumable state are stored under .nexus-autopilot/.
+
+Uninstall with:
+
+~~~powershell
+.\scripts\install_nexus_autopilot_task.ps1 -Uninstall
+~~~
+
+This is unattended while the user's Windows PC is awake and the account session is available; it is not a cloud daemon. Device, live-provider, publishing, and release approvals remain separate.
+
+The local runner binds every queue checkpoint to the exact source commit. When the PR branch head changes, all non-approval task results are invalidated and re-run; explicit owner approvals remain recorded. This prevents a previously successful task from being reused against newer code.

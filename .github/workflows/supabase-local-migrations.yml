@@ -13,6 +13,9 @@ on:
       - "docs/DEVELOPMENT_WORK_LEDGER.md"
       - "docs/BUILD_STATUS.md"
       - "docs/PROJECT_HANDOVER_CURRENT.md"
+  push:
+    branches:
+      - feat/nexus-studio-persistent-undo-redo-20261207
   workflow_dispatch:
 
 permissions:

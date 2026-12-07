@@ -378,6 +378,50 @@ def execute_task(task: dict[str, Any], cwd: Path, enable_agent: bool,
 
 
 
+def reset_state_for_source(state: dict[str, Any], backlog: dict[str, Any], source_head: str) -> bool:
+    """Invalidate non-approval task results when the checked-out source commit changes."""
+    if not source_head or state.get("source_head") == source_head:
+        return False
+    states = state.setdefault("tasks", {})
+    for task in backlog["tasks"]:
+        if task.get("kind") == "approval":
+            continue
+        entry = states.setdefault(task["id"], {"status": "pending", "attempts": 0, "history": []})
+        previous = entry.get("status", "pending")
+        if previous != "pending" or int(entry.get("attempts", 0)) != 0:
+            entry.update(status="pending", attempts=0, invalidated_by_source=source_head)
+            entry.setdefault("history", []).append({
+                "status": "pending", "kind": "source-head-invalidation",
+                "previous_status": previous, "source_head": source_head, "at": now(),
+            })
+    state["source_head"] = source_head
+    state.setdefault("history", []).append({
+        "kind": "source-head-change", "source_head": source_head, "at": now(),
+    })
+    return True
+
+
+def repeat_agent_task(backlog: dict[str, Any], state: dict[str, Any], task_id: str) -> int:
+    """Requeue one recurring agent task while preserving its complete history."""
+    task = next((item for item in backlog["tasks"] if item["id"] == task_id), None)
+    if task is None or task.get("kind") != "agent":
+        raise ValueError(f"repeat task must name an agent backlog item: {task_id}")
+    entry = state.setdefault("tasks", {}).setdefault(
+        task_id, {"status": "pending", "attempts": 0, "history": []}
+    )
+    if entry.get("status") in {"succeeded", "failed", "blocked"}:
+        previous_status = entry.get("status")
+        previous_attempts = int(entry.get("attempts", 0))
+        entry.update(status="pending", attempts=0, requeued_at=now())
+        entry.setdefault("history", []).append({
+            "status": "pending", "kind": "recurring-agent-cycle",
+            "previous_status": previous_status,
+            "previous_attempts": previous_attempts, "at": now(),
+        })
+        return 1
+    return 0
+
+
 def requeue_failed_tasks(state: dict[str, Any]) -> int:
     """Explicitly requeue failed tasks while retaining every prior attempt record."""
     count = 0
@@ -548,6 +592,10 @@ def main() -> int:
                         help="allow manifest-defined local Ollama/Qwen code-edit jobs")
     parser.add_argument("--retry-failed", action="store_true",
                         help="requeue failed tasks only; retain their complete history")
+    parser.add_argument("--repeat-agent-task",
+                        help="requeue one named recurring agent task; preserve all prior history")
+    parser.add_argument("--source-head",
+                        help="invalidate prior non-approval task results when the source commit changes")
     parser.add_argument("--approve-task", action="append", default=[],
                         help="explicitly approve a named approval-gated backlog task; repeat as needed")
     parser.add_argument("--max-jobs", type=int, default=100,
@@ -574,7 +622,16 @@ def main() -> int:
             if args.retry_failed:
                 requeued = requeue_failed_tasks(state)
                 print(f"Requeued {requeued} failed task(s); prior history preserved.")
+                save_state(state)
+            if args.source_head:
+                invalidated = reset_state_for_source(state, backlog, args.source_head)
+                if invalidated:
+                    print(f"Invalidated stale non-approval task results for source HEAD {args.source_head}.")
                 save_state(state, args.state)
+            if args.repeat_agent_task:
+                requeued = repeat_agent_task(backlog, state, args.repeat_agent_task)
+                print(f"Requeued recurring agent task {args.repeat_agent_task}: {requeued}; prior history preserved.")
+                save_state(state)
             try:
                 apply_approvals(backlog, state, args.approve_task)
             except ValueError as exc:

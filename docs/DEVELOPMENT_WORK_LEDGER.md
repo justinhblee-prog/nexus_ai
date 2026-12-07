@@ -1,3 +1,66 @@
+# STUDIO-RENDER-LOCALE-ROUTING-20261207 — saved locale drives dub and captions
+
+- **Status: IMPLEMENTED; exact-head CI verification pending.** Renderer now uses the explicit render locale or the project's saved `render_language` to select one localized audio track and matching captions. Locale tags such as `ja-JP` and `en-US` normalize to their supported base language. If multiple localized audio tracks exist without a selected locale, rendering fails closed instead of mixing languages together.
+- **Regression:** `test_saved_render_language_selects_matching_dub_and_captions` verifies saved Japanese locale selection and regional tag matching; `test_multiple_localized_dubs_require_an_explicit_render_locale` verifies ambiguous audio is rejected.
+- **Files:** `studio_timeline_renderer.py`, `tests/test_studio_timeline_renderer.py`.
+- **Verification:** exact-head CI pending. No claim of completion until all five required workflows pass.
+- **Safety:** PR #131 remains Draft/Open/Unmerged. No live database, deployment, worker activation, paid service, provider upload or publishing.
+
+---
+
+# STUDIO-CAPTION-TEXT-GUARD-20261207 — reject blank subtitle cues
+
+- **Status: IMPLEMENTED; exact-head CI verification pending.** Canonical project validation now rejects empty and whitespace-only caption cue text, in addition to enforcing the existing string type and 2,000-character ceiling. This prevents blank cue records from being persisted and silently omitted during MP4 rendering.
+- **Regression:** `test_rejects_empty_or_whitespace_only_caption_text` covers empty, spaces-only, and newline/tab-only cue text.
+- **Files:** `studio_project.py`, `tests/test_studio_project.py`, `docs/product/NEXUS_STUDIO_TIMELINE_USER_GUIDE.md`.
+- **Verification:** awaiting all five required exact-HEAD workflows; no completion claim until they pass.
+- **Safety:** PR #131 remains Draft/Open/Unmerged. No live database, deployment, worker activation, paid service, provider upload or publishing.
+
+---
+
+# STUDIO-SUBTITLE-IMPORT-GUARD-20261207 — bounded SRT/WebVTT import
+
+- **Status: IMPLEMENTED + EXACT-HEAD CI VERIFIED.** Subtitle import now rejects files larger than 2 MiB, more than 3,000 cues, invalid seconds/minutes when an hour field is present, non-positive cue durations, and cues extending beyond the current project's duration. The active caption track is replaced only after the entire file has parsed successfully, preserving existing cues on failure.
+- **Regression:** `test_subtitle_import_enforces_file_cue_timestamp_and_project_duration_bounds` checks each import guard. User guide now documents the import limits.
+- **Files:** `workspace.html`, `tests/test_studio_timeline_ui_contract.py`, `docs/product/NEXUS_STUDIO_TIMELINE_USER_GUIDE.md`.
+- **Exact tested code HEAD:** `967a28732cdd4974ee0f4c7790753f6eda4e4049`. Python suite: **1,188 tests passed**; frontend syntax passed.
+- **All five exact-head workflows passed:** NEXUS validation [47808031551](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47808031551), NEXUS UI/runtime [47808031524](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47808031524), Shorts runtime [47808031526](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47808031526), bounded autopilot [47808031586](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47808031586), and isolated Supabase migration validation [47808031532](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47808031532). Verified real MP4 render/inspection in both production runtime workflows, Playwright browser interaction, Windows encrypted backup/isolated restore, local migration replay/RLS and DB lint.
+- **Limits:** CI validation does not replace actual user-PC/mobile-device acceptance. No live database changes, production deployment, hosted worker activation, paid services, provider uploads or public publishing.
+- **PR safety:** #131 remains Draft/Open/Unmerged.
+
+---
+
+# NEXUS-STUDIO-REVISION-SPLIT-VERIFY-20261207 — exact-head CI reconciliation
+
+- **Status: CODE + ISOLATED CI VERIFIED; external/device acceptance remains open.**
+- **Canonical candidate:** PR [#131](https://github.com/justinhblee-prog/nexus_ai/pull/131), branch `feat/nexus-studio-persistent-undo-redo-20261207`, base `integration/nexus-safe-stack-20261206`.
+- **Exact tested HEAD:** `81c49c5ab7791885485e844510ac40ffeeacf60b`. All five PR-triggered workflows completed SUCCESS on this exact SHA:
+  - [NEXUS validation #47806158658](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158658): Python tests and frontend syntax.
+  - [NEXUS UI/runtime #47806158720](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158720): UI validation, production render integration, Windows encrypted backup/isolated restore.
+  - [Shorts runtime #47806158675](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158675): Python checks and production render integration.
+  - [Bounded autopilot #47806158697](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158697): queue validation.
+  - [Isolated Supabase #47806158763](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158763): PostgreSQL migration replay and lint.
+- **Python regression evidence:** exact-head job ran **1,187 tests; all passed** (`Ran 1187 tests ... OK`). This includes the new split-keyframe/transition regression and revision-navigation/API/migration/UI contracts.
+- **Studio timeline split fix:** split keyframes are partitioned at the cut; the boundary state is retained on both clips; right-side keyframe times are rebased; only the two outer transitions remain. Regression: `test_split_rebases_keyframes_and_preserves_only_outer_transitions`.
+- **Revision navigation:** membership-scoped bounded history metadata and editor-only, queued-job, optimistic-revision-guarded restore append a new immutable revision through the canonical writer. UI includes session undo/redo and saved-version restore; stale history responses are ignored after project switching.
+- **Localization:** English/Japanese translations were added for 72 previously untranslated static workspace strings with regression coverage. This does not establish full localization of every runtime-generated string.
+- **UI evidence:** desktop/mobile Playwright validation and screenshot artifact [16054286016](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158720/artifacts/16054286016) uploaded. Production render integration and Windows encrypted backup/isolated restore passed in CI. These are CI-hosted checks, not user-PC installation/device acceptance.
+- **Stack safety:** PR #131 remains **Draft / Open / Unmerged**. Compare against its base reports **44 commits ahead and 6 behind**; do not merge, rebase, cherry-pick, or otherwise integrate this divergent stack without a separate ancestry/base audit and explicit approval.
+- **Remaining acceptance:** real user-PC browser/desktop installation and artifact playback; authenticated hosted two-user RLS/API E2E; owner-approved live migration window with backup/rollback; provider-authorized private YouTube/TikTok E2E; full end-to-end trend→edit→subtitle→dub→render→review workflow. No live migrations, live DB writes, worker activation, paid services, production deployment, provider uploads, or public publishing were performed.
+
+---
+
+# NEXUS-UI-LOCALE-20261207 — workspace localization gap closure
+
+- **Status: IMPLEMENTED_UNVERIFIED.** Added English and Japanese translations for 72 previously untranslated workspace strings covering trend analysis/planning, local AI generation guidance, audience analytics states, walkthrough guidance, navigation preferences, publishing/account guidance, and operational messages.
+- **Regression coverage:** added `test_workspace_planning_walkthrough_and_account_guidance_are_localized` and `test_remaining_static_workspace_empty_and_review_states_are_localized` to `tests/test_studio_timeline_ui_contract.py`; they assert both locale mappings for every added source string.
+- **Track:** Frontend / Localization. **Branch:** `feat/nexus-studio-persistent-undo-redo-20261207`; **PR:** [#131](https://github.com/justinhblee-prog/nexus_ai/pull/131), remains Draft/Open/Unmerged.
+- **Implementation commit:** `443f8b3c992a7be2a2239a356209d0194c77bc1a` (following the revision-history stale-response guard at `fcd7d2d8455605c10b1a915c458222a6e00f1b75)).
+- **Verification:** all five exact-code-head workflows passed on `a5bdf3a986bac79f66743d51d5822a52aa77bdd7`: NEXUS validation [47804082450](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47804082450), NEXUS UI/runtime [47804082400](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47804082400), Shorts runtime [47804082510](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47804082510), bounded autopilot [47804082311](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47804082311), and isolated Supabase validation [47804082775](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47804082775). All nine check-runs report SUCCESS on that exact SHA, including Python tests, frontend syntax, UI/runtime, MP4 render integration, Windows encrypted backup/restore, migration replay/RLS and DB lint. No local user-PC browser/desktop execution was available in this session. Do not infer full-product localization from these 44 additions; remaining runtime-generated and unenumerated strings still require inventory.
+- **Safety:** no merge, Production deployment, live database change, worker activation, paid service, public publishing, force-push, or history rewrite.
+
+---
+
 # Live Supabase read-only reconciliation — 2026-12-04
 
 - Project: `ai_studio` / `lmdhgqfqvfyymfrovaty`, region `ap-northeast-2`, status `ACTIVE_HEALTHY`.
@@ -1453,3 +1516,26 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - **Browser/runtime evidence:** hosted Playwright browser interactions passed for all nine workspace destinations, four navigation placements, desktop/mobile layouts, workspace preferences persistence, Discovery topic save, trend-to-Studio handoff, storyboard and voice preview, human review approve/reject, honest worker status, Analytics refresh and failure recovery, and mobile no-overflow checks. Production runtime image and MP4 render integration passed. Windows encrypted backup and isolated restore passed.
 - **Screenshots:** [nexus-workspace-ui-screenshots artifact](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47700696583/artifacts/16008223730), 21 desktop/mobile PNGs, retained until 2026-12-13.
 - **Boundaries:** this verifies repository code and CI, not a fresh current-head hosted Preview or a live provider OAuth round trip. Do not claim those are complete. No Production deployment, PR merge, live Supabase mutation, credential/consent change, worker activation, public publishing, or paid upgrade was performed.
+
+## Studio split-edit correctness — 2026-12-07 (KST)
+
+- **Finding:** the canonical timeline split command copied all keyframes to both resulting clips. For a clip with animated keyframes after the split point, the left segment could fail canonical validation because those keyframe times exceeded its shortened duration; the right segment retained the original local time origin. The command also duplicated both edge fades at the new internal cut.
+- **Implementation:** `studio_project.py` now partitions keyframes at the split boundary, retains the boundary keyframe on both sides for visual continuity, rebases right-segment keyframe times to its new source-in point, and preserves only the original outer fades (`transition_in` on the left, `transition_out` on the right). The newly-created internal cut has no accidental fade.
+- **Regression coverage:** `tests/test_studio_project.py::test_split_rebases_keyframes_and_preserves_only_outer_transitions` covers a 2x playback-rate clip, boundary keyframe duplication/rebasing, timeline continuity, and outer-fade preservation.
+- **Commits:** implementation `b56b875ffbb2435983f46556e95dbb50040013ae`; regression test `b811b94737bd46f3bd540df84135b9ffda06ebe0`.
+- **Verification state:** exact-head CI was queued/in progress for `b811b94737bd46f3bd540df84135b9ffda06ebe0` at ledger update. Do not mark verified until all required exact-head workflows/checks complete. No live DB, production, publish, or paid-service action.
+---
+
+# NEXUS-AUTOPILOT-SUPERVISOR-20261207 — recurring local orchestration
+
+- Status: IMPLEMENTED_UNVERIFIED; Windows installation and unattended runtime pending.
+- Added a recurring agent task after the L0 acceptance gate. The runner can requeue only this named agent task once per cycle while preserving all prior attempt history.
+- Added a current-user Windows Task Scheduler installer and a guarded cycle supervisor. Each cycle checks PR #131 Draft/Open/Unmerged state, exact feature branch, clean worktree, local Ollama model, and five exact-head GitHub Actions workflows before code editing.
+- Agent work is limited to one unfinished ledger item per cycle, requires a post-edit Python test check, updates the ledger, and cannot edit workflow/orchestration governance files. The supervisor additionally compiles and runs the full Python suite, rejects protected paths, commits only validated changes, and fast-forward-pushes only to the PR #131 feature branch.
+- Added push-triggered bounded-autopilot validation for this feature branch and regression tests for recurring task requeue/history preservation.
+- Files: .github/workflows/nexus-autopilot.yml, automation/backlog.json, scripts/nexus_autopilot.py, scripts/install_nexus_autopilot_task.ps1, scripts/run_nexus_autopilot_cycle.ps1, tests/test_nexus_autopilot.py, docs/NEXUS_CONTINUOUS_AUTOPILOT.md.
+- External setup: run the installer once on the user's Windows PC after syncing the latest PR branch. GitHub CLI/Git credentials and the existing local Ollama model must already be available. The PC must be awake for scheduled cycles.
+- Verification: exact-head CI pending; Windows Task Scheduler registration, local Ollama execution, Git push, and recurring unattended operation are not verified from this session.
+- Safety: PR #131 remains Draft/Open/Unmerged. No main push, merge, force push, live database change, worker activation, paid service, provider upload, public publishing, or production deployment.
+- Added exact-source-head state invalidation: on a new PR commit, every non-approval DAG task is reset and revalidated while explicit owner approvals and full attempt history are retained.
+- Regression coverage: source-head changes invalidate stale command results but preserve approval state; repeating the recurring agent task preserves history.
