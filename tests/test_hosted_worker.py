@@ -350,6 +350,42 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertTrue(processed)
         admin.upload_storage_object.assert_not_called()
 
+    def test_worker_lease_loss_during_render_prevents_media_upload(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.heartbeat_shorts_job.return_value = True
+        lost = threading.Event()
+
+        def lose_lease(_admin, _job_id, _lease_token, _stop_event, lost_event, _lease_seconds):
+            lost_event.set()
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+
+        def renderer(*_args, **_kwargs):
+            self.assertTrue(lost.wait(2), "heartbeat did not report lease loss")
+            return path, "Title", "Script"
+
+        def heartbeat_with_controlled_loss(_admin, _job_id, _lease_token, _stop_event, lost_event, _lease_seconds):
+            lost_event.set()
+            lost.set()
+
+        validator = Mock(return_value={"ok": True, "errors": []})
+        try:
+            with patch("hosted_worker._heartbeat_loop", side_effect=heartbeat_with_controlled_loss):
+                processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator, lease_seconds=60)
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+
+        self.assertTrue(processed)
+        validator.assert_not_called()
+        admin.upload_storage_object.assert_not_called()
+        admin.create_asset.assert_not_called()
+        admin.finish_shorts_job.assert_called_once()
+        self.assertFalse(admin.finish_shorts_job.call_args.args[2])
+
     def test_platform_variant_is_rendered_qa_checked_and_saved_for_review(self):
         admin = Mock()
         admin.claim_next_shorts_job.return_value = JOB
