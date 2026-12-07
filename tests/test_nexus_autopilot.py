@@ -382,11 +382,12 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(overlap, [])
 
 
-    def test_backlog_has_recurring_agent_after_l0_gate(self):
+    def test_backlog_has_recurring_agent_after_l1_quality_gate(self):
         tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
         agent = tasks["continuous-engineering-agent"]
         self.assertEqual(agent["kind"], "agent")
-        self.assertEqual(agent["depends_on"], ["l0-nexus-product-completion"])
+        self.assertEqual(agent["depends_on"], ["l1-quality-track"])
+        self.assertLess(agent["priority"], tasks["l2-process-integration"]["priority"])
         self.assertEqual(agent["max_attempts"], 1)
         self.assertIn("docs/DEVELOPMENT_WORK_LEDGER.md", agent["prompt"])
         self.assertIn("python_tests", agent["prompt"])
