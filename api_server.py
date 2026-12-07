@@ -1704,7 +1704,10 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 rotated_refresh_token = credentials.refresh_token
                 if rotated_refresh_token and rotated_refresh_token != refresh_token:
                     encrypted_refresh = encrypt_refresh_token(rotated_refresh_token)
-                    admin.upsert_credential(connection_id, workspace_id, encrypted_refresh["ciphertext_hex"], encrypted_refresh["key_version"], sorted(required_scopes), credentials.expiry.isoformat() if credentials.expiry else None)
+                     # Keep every scope the user originally granted. The Analytics client uses
+                # only its read-only subset; persisting that subset here would silently
+                # remove youtube.upload from the stored Publishing capability.
+                admin.upsert_credential(connection_id, workspace_id, encrypted_refresh["ciphertext_hex"], encrypted_refresh["key_version"], sorted(scopes), credentials.expiry.isoformat() if credentials.expiry else None)
                 analytics = build("youtubeAnalytics", "v2", credentials=credentials, cache_discovery=False)
                 youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
                 report = analytics.reports().query(ids="channel==MINE", startDate=start_text, endDate=end_text, metrics="views,estimatedMinutesWatched,averageViewDuration,likes,comments,shares,subscribersGained,subscribersLost").execute()
