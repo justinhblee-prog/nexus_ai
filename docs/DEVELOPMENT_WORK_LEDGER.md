@@ -1531,7 +1531,7 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Status: IMPLEMENTED_UNVERIFIED; Windows installation and unattended runtime pending.
 - Added a recurring agent task after the L0 acceptance gate. The runner can requeue only this named agent task once per cycle while preserving all prior attempt history.
 - Added a current-user Windows Task Scheduler installer and a guarded cycle supervisor. Each cycle checks PR #131 Draft/Open/Unmerged state, exact feature branch, clean worktree, local Ollama model, and four required exact-head GitHub Actions workflows before code editing.
-- Agent work is limited to one unfinished ledger item per cycle, requires a post-edit Python test check, updates the ledger, and cannot edit workflow/orchestration governance files. The supervisor additionally compiles and runs the full Python suite, rejects protected paths, commits only validated changes, and fast-forward-pushes only to the PR #131 feature branch.
+- Agent work is limited to one unfinished ledger item per cycle, requires both post-edit Python test and frontend syntax checks, updates the ledger, and cannot edit workflow/orchestration governance files. The supervisor additionally compiles and runs the full Python suite, rejects protected paths, commits only validated changes, and fast-forward-pushes only to the PR #131 feature branch.
 - Added push-triggered bounded-autopilot validation for this feature branch and regression tests for recurring task requeue/history preservation.
 - Files: .github/workflows/nexus-autopilot.yml, automation/backlog.json, scripts/nexus_autopilot.py, scripts/install_nexus_autopilot_task.ps1, scripts/run_nexus_autopilot_cycle.ps1, tests/test_nexus_autopilot.py, docs/NEXUS_CONTINUOUS_AUTOPILOT.md.
 - External setup: run the installer once on the user's Windows PC after syncing the latest PR branch. GitHub CLI/Git credentials and the existing local Ollama model must already be available. The PC must be awake for scheduled cycles.
@@ -1539,3 +1539,4 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Safety: PR #131 remains Draft/Open/Unmerged. No main push, merge, force push, live database change, worker activation, paid service, provider upload, public publishing, or production deployment.
 - Added exact-source-head state invalidation: on a new PR commit, every non-approval DAG task is reset and revalidated while explicit owner approvals and full attempt history are retained.
 - Regression coverage: source-head changes invalidate stale command results but preserve approval state; repeating the recurring agent task preserves history.
+- Added .nexus-autopilot/ to .gitignore so local state, lock files, and cycle logs cannot enter automated commits.
