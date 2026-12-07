@@ -770,7 +770,7 @@ class SignedSessionTests(unittest.TestCase):
             if table == "workspace_members":
                 return [{"role": "owner"}]
             if table == "youtube_connections":
-                return [{"connection_id": connection_id, "display_name": "NEXUS YouTube", "status": "connected", "scopes": []}]
+                return [{"connection_id": connection_id, "display_name": "NEXUS YouTube", "status": "connected", "scopes": ["https://www.googleapis.com/auth/yt-analytics.readonly", "https://www.googleapis.com/auth/youtube.readonly"]}]
             if table == "shorts_channels":
                 self.assertEqual(params["workspace_id"], "eq." + workspace_id)
                 return [{"channel_id": channel_id, "connection_id": connection_id, "provider_channel_id": "UC_TEST", "display_name": "NEXUS Test Channel"}]
