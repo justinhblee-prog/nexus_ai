@@ -58,9 +58,9 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
             {"channel_id": "UC_NEXUS", "title": "NEXUS Channel"}
         ]
 
-    def invoke(self):
+    def invoke(self, code="authorization-code", state=STATE, error=None):
         return api_server.hosted_youtube_callback(
-            callback_request(), code="authorization-code", state=STATE
+            callback_request(), code=code, state=state, error=error
         )
 
     def patches(self):
@@ -72,6 +72,49 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
                 "key_version": "test-key-v1",
             }),
         )
+
+    def test_missing_state_is_rejected_before_creating_admin_client(self):
+        with patch("api_server.SupabaseAdminRestClient") as admin_factory:
+            with self.assertRaises(api_server.HTTPException) as raised:
+                self.invoke(state=None)
+        self.assertEqual(raised.exception.status_code, 400)
+        admin_factory.assert_not_called()
+
+    def test_invalid_or_replayed_state_is_rejected(self):
+        self.admin.consume_oauth_state.return_value = None
+        with self.patches()[0], self.patches()[1], self.patches()[2]:
+            with self.assertRaises(api_server.HTTPException) as raised:
+                self.invoke()
+        self.assertEqual(raised.exception.status_code, 400)
+        self.config.exchange_code.assert_not_called()
+
+    def test_provider_denial_consumes_state_and_does_not_exchange_code(self):
+        with self.patches()[0], self.patches()[1], self.patches()[2]:
+            response = api_server.hosted_youtube_callback(
+                callback_request(), code=None, state=STATE, error="access_denied"
+            )
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["location"], "https://app.example.test/signup?youtube=denied")
+        self.config.exchange_code.assert_not_called()
+        self.admin.upsert_connection.assert_not_called()
+
+    def test_missing_refresh_token_requires_reauthorization_without_persisting(self):
+        self.config.exchange_code.return_value = {"access_token": "access-token"}
+        with self.patches()[0], self.patches()[1], self.patches()[2]:
+            response = self.invoke()
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["location"], "https://app.example.test/signup?youtube=reauth_required")
+        self.config.fetch_account.assert_not_called()
+        self.admin.upsert_connection.assert_not_called()
+        self.admin.upsert_credential.assert_not_called()
+
+    def test_redirect_uri_mismatch_fails_before_exchange(self):
+        self.admin.consume_oauth_state.return_value["redirect_uri"] = "https://attacker.example/callback"
+        with self.patches()[0], self.patches()[1], self.patches()[2]:
+            with self.assertRaises(api_server.HTTPException) as raised:
+                self.invoke()
+        self.assertEqual(raised.exception.status_code, 400)
+        self.config.exchange_code.assert_not_called()
 
     def test_membership_revoked_during_consent_stops_before_google_exchange(self):
         self.admin.list_account_user_memberships.return_value = [
