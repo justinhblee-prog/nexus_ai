@@ -281,7 +281,8 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
     ]
     deadline = time.monotonic() + timeout
     transcript: list[str] = []
-    verified_check = False
+    verified_checks: set[str] = set()
+    required_checks = set(task.get("required_checks", []))
     changes_since_check = False
     for _ in range(24):
         if time.monotonic() >= deadline:
@@ -305,8 +306,10 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
         if not tool_calls:
             final = message.get("content", "")
             transcript.append(final)
-            if not final or not verified_check or changes_since_check:
-                return 1, "Agent must run a passing check after its last file edit before the job can complete.\\n" + "\\n".join(transcript)[-16000:]
+            checks_satisfied = required_checks.issubset(verified_checks) if required_checks else bool(verified_checks)
+            if not final or not checks_satisfied or changes_since_check:
+                missing = sorted(required_checks - verified_checks)
+                return 1, "Agent must run every required passing check after its last file edit before the job can complete. Missing: " + str(missing) + "\\n" + "\\n".join(transcript)[-16000:]
             return 0, "\\n".join(transcript)[-16000:]
         for call in tool_calls:
             fn = call.get("function", {})
@@ -317,8 +320,9 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             output = _ollama_tool_call(name, args, cwd)
             if name == "write_file" and output.startswith("OK: wrote "):
                 changes_since_check = True
+                verified_checks.clear()
             if name == "run_check" and output.startswith("EXIT 0"):
-                verified_check = True
+                verified_checks.add(str(args.get("check", "")))
                 changes_since_check = False
             transcript.append(f"{name}: {output[:2000]}")
             messages.append({"role": "tool", "name": name, "content": output})
