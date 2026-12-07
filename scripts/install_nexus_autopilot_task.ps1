@@ -11,7 +11,8 @@ $repo = (Resolve-Path $RepositoryPath).Path
 $branch = "feat/nexus-studio-persistent-undo-redo-20261207"
 $git = Get-Command git -ErrorAction Stop
 $gh = Get-Command gh -ErrorAction Stop
-$python = Get-Command python -ErrorAction Stop
+$venvPython = Join-Path $repo ".venv\Scripts\python.exe"
+if (Test-Path $venvPython -PathType Leaf) { $python = Get-Item $venvPython } else { $python = Get-Command python -ErrorAction Stop }
 $ollama = Get-Command ollama -ErrorAction Stop
 function Invoke-Checked {
     param([string]$File,[string[]]$Arguments,[string]$Failure)
