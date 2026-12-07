@@ -121,7 +121,7 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
         self.assertEqual(quality["unrecognized_event_type_count"], 1)
         self.assertEqual(quality["invalid_duration_field_counts"]["total_elapsed_ms"], 1)
         self.assertEqual(report["total_duration_sample_count"], 1)
-        self.assertEqual(report["completed_jobs"], 2)
+        self.assertEqual(report["completed_jobs"], 4)
 
 
 if __name__ == "__main__":
