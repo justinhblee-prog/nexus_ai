@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -226,6 +227,21 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertIn("$LASTEXITCODE -eq 130", source)
         self.assertIn("unfinished jobs were checkpointed and can be resumed", source.lower())
         self.assertIn("$LASTEXITCODE -ne 0", source)
+
+    def test_process_liveness_detects_current_and_missing_processes(self):
+        self.assertTrue(autopilot._process_is_alive(os.getpid()))
+        self.assertFalse(autopilot._process_is_alive(2147483647))
+
+    @unittest.skipUnless(os.name == "nt", "Windows API stale-lock recovery")
+    def test_queue_lock_recovers_stale_windows_process_id(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            state_path = Path(folder) / "state.json"
+            lock_path = state_path.with_suffix(".json.lock")
+            lock_path.write_text("2147483647", encoding="ascii")
+            with autopilot.queue_lock(state_path):
+                self.assertTrue(lock_path.exists())
+            self.assertFalse(lock_path.exists())
 
     def test_only_one_runner_can_hold_the_queue_lock(self):
         import tempfile
