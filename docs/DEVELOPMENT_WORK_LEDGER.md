@@ -1580,3 +1580,12 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Added regression coverage for the idle state and confirmed the PowerShell supervisor parses successfully.
 - Local Windows autopilot contract suite: 45 tests passed; Python compile and diff checks passed. Exact-head GitHub CI is pending on the new supervisor revision.
 - No code changes were committed or pushed by the no-safe-work cycle. PR #131 remains Draft/Open/Unmerged; all approval gates remain untouched.
+
+## Studio editor role-gate correction — 2026-12-08 (KST)
+
+- **Status: IMPLEMENTED_UNVERIFIED.** The Studio editor UI previously enabled mutations for every queued job regardless of workspace membership role. Backend RPCs already required owner/admin/editor, so viewers could see active edit controls and only discover the restriction after a rejected API request.
+- **Change:** `loadStudioProject` now enables editing only when the job is queued and the active workspace role is owner, admin, or editor. Queued jobs opened by viewers receive an explicit read-only explanation; non-queued jobs retain the render-lock explanation.
+- **Regression:** the Studio timeline UI contract now asserts the role allowlist, stage gate, viewer read-only status, and absence of the old stage-only permission check.
+- **Commits:** implementation `90a769c1a99ca68463133189c51916e089a298de`; regression test `fc382f2a5fe8c5055f91e04d49a9ce79c7d1ac24`.
+- **Verification:** awaiting local focused test, full Python suite, JavaScript syntax, and exact-head GitHub Actions on the current PR head.
+- **Safety:** PR #131 remains Draft/Open/Unmerged. No live database writes, production deployment, provider actions, or public publishing.
