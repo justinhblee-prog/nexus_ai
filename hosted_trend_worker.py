@@ -28,10 +28,16 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
+        recommendation_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(trend_recommendations)")
+        }
+        # Older local radar databases may predate the category column. Preserve
+        # compatibility while carrying the real category whenever it exists.
+        category_projection = "matched_channel" if "matched_channel" in recommendation_columns else "NULL AS matched_channel"
         rows = [
             dict(row)
             for row in conn.execute(
-                """SELECT region, rank_no, topic, source_name, source_url,
+                f"""SELECT region, rank_no, topic, {category_projection}, source_name, source_url,
                       source_score, source_score_label, growth_pct, viral_score,
                       ai_reason, created_at
                FROM trend_recommendations WHERE period_type=?
@@ -71,6 +77,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
                 "region": str(row.get("region") or "UN"),
                 "rank_no": max(1, int(row.get("rank_no") or 1)),
                 "topic": topic[:500],
+                "matched_channel": str(row.get("matched_channel") or "").strip()[:80] or None,
                 "source_name": source_name[:120],
                 "source_url": source_url,
                 "source_score": row.get("source_score"),
