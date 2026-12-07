@@ -170,6 +170,32 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertIn("project_document", captured)
         self.assertIn("project_assets", captured)
         admin.get_studio_asset.assert_called_once_with("asset-video-1", JOB["workspace_id"])
+        self.assertFalse(os.path.exists(captured["project_assets"]["asset-video-1"]))
+
+    def test_studio_source_temp_asset_is_removed_when_renderer_raises(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.get_job_studio_project.return_value = {
+            "schema_version": 1,
+            "project_id": "project-1",
+            "revision": 1,
+            "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
+            "duration_ms": 5000,
+            "tracks": [{"id": "video-1", "kind": "video", "order": 0, "clips": [{"id": "clip-1", "asset_id": "asset-video-1", "source_in_ms": 0, "source_out_ms": 5000, "timeline_start_ms": 0, "rate": 1.0}]}],
+        }
+        admin.get_studio_asset.return_value = {"asset_id": "asset-video-1", "media_type": "video/mp4", "content": b"private-source-video"}
+        captured = {}
+
+        def failing_renderer(*args, **kwargs):
+            captured["asset_path"] = kwargs["project_assets"]["asset-video-1"]
+            self.assertTrue(os.path.isfile(captured["asset_path"]))
+            raise RuntimeError("controlled renderer failure")
+
+        self.assertTrue(process_one_job(admin, "worker-test", renderer=failing_renderer))
+        self.assertIn("asset_path", captured)
+        self.assertFalse(os.path.exists(captured["asset_path"]))
+        admin.finish_shorts_job.assert_called_once()
+        self.assertFalse(admin.finish_shorts_job.call_args.args[2])
 
     def test_ambiguous_finish_response_preserves_media_and_asset(self):
         admin = Mock()
