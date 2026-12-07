@@ -197,6 +197,40 @@ class HostedWorkerTests(unittest.TestCase):
         admin.finish_shorts_job.assert_called_once()
         self.assertFalse(admin.finish_shorts_job.call_args.args[2])
 
+    def test_studio_source_temp_asset_is_removed_when_temp_write_fails(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.get_job_studio_project.return_value = {
+            "schema_version": 1,
+            "project_id": "project-1",
+            "revision": 1,
+            "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
+            "duration_ms": 5000,
+            "tracks": [{"id": "video-1", "kind": "video", "order": 0, "clips": [{"id": "clip-1", "asset_id": "asset-video-1", "source_in_ms": 0, "source_out_ms": 5000, "timeline_start_ms": 0, "rate": 1.0}]}],
+        }
+        admin.get_studio_asset.return_value = {"asset_id": "asset-video-1", "media_type": "video/mp4", "content": b"private-source-video"}
+        original_named_temporary_file = tempfile.NamedTemporaryFile
+        created = {}
+
+        class FailingWriteHandle:
+            def __enter__(self):
+                self.handle = original_named_temporary_file(prefix="nexus-studio-asset-", suffix=".mp4", delete=False)
+                created["path"] = self.handle.name
+                return self
+
+            def write(self, _content):
+                raise OSError("controlled partial write failure")
+
+            def __exit__(self, exc_type, exc, traceback):
+                self.handle.close()
+
+        with patch("hosted_worker.tempfile.NamedTemporaryFile", return_value=FailingWriteHandle()):
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=Mock()))
+        self.assertIn("path", created)
+        self.assertFalse(os.path.exists(created["path"]))
+        admin.finish_shorts_job.assert_called_once()
+        self.assertFalse(admin.finish_shorts_job.call_args.args[2])
+
     def test_ambiguous_finish_response_preserves_media_and_asset(self):
         admin = Mock()
         admin.list_job_platform_variants.return_value = []
