@@ -729,3 +729,11 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - The hosted worker now registers the temp path before writing downloaded Studio source bytes, preventing an untracked partial file if the write raises.
 - Added a deterministic regression for write failure and cleanup. Exact updated-head CI is pending; do not mark verified until it passes.
 - Forced process termination and persistent filesystem crash/restart cleanup remain unverified.
+
+
+## 2026-12-07 — hosted worker temp restart recovery
+
+- Added process-scoped private temp storage for downloaded Studio source assets and startup cleanup limited to same-host directories whose owning PID is confirmed absent.
+- The cleanup is fail-safe: live/current PIDs, other host namespaces, unknown directory names, symlinks, and ambiguous process-liveness errors are not removed.
+- Offline tests cover dead-owner cleanup, live/current preservation, cross-host isolation, and symlink handling. Exact-head CI is pending.
+- Limitation: this simulates restart cleanup using an abandoned directory; it does not prove a forced process kill or target persistent-volume behavior. PID reuse can cause a harmless stale directory to be retained.
