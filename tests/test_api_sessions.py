@@ -410,7 +410,7 @@ class SignedSessionTests(unittest.TestCase):
         config = types.SimpleNamespace(
             redirect_uri=admin_state["redirect_uri"],
             app_url="https://app.example.test",
-            exchange_code=Mock(return_value={"access_token": "temporary-access", "refresh_token": "refresh-secret", "scope": "youtube.upload youtube.readonly", "expires_in": 3600}),
+            exchange_code=Mock(return_value={"access_token": "temporary-access", "refresh_token": "refresh-secret", "scope": "openid https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly", "expires_in": 3600}),
             fetch_account=Mock(return_value={"account_id": "google-account-123", "email": "owner@example.test", "name": "Owner"}),
             fetch_channels=Mock(return_value=[{"channel_id": "UC123", "title": "NEXUS"}, {"channel_id": "UC456", "title": "Second"}]),
         )
@@ -456,7 +456,7 @@ class SignedSessionTests(unittest.TestCase):
         config = types.SimpleNamespace(
             redirect_uri=admin_state["redirect_uri"],
             app_url="https://app.example.test",
-            exchange_code=Mock(return_value={"access_token": "temporary-access", "refresh_token": "refresh-secret", "scope": "youtube.upload", "expires_in": 3600}),
+            exchange_code=Mock(return_value={"access_token": "temporary-access", "refresh_token": "refresh-secret", "scope": "openid https://www.googleapis.com/auth/youtube.upload", "expires_in": 3600}),
             fetch_account=Mock(return_value={"account_id": "google-account-123"}),
             fetch_channels=Mock(return_value=[{"channel_id": "UC123", "title": "NEXUS"}]),
         )
