@@ -585,5 +585,5 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 
 - Branch `fix/hosted-worker-temp-orphan-recovery-20261207` (parent PR #126) places downloaded Studio timeline sources in a private per-job temp directory with an owner marker. Normal and handled-exception cleanup removes the directory.
 - Startup cleanup is restricted to aged (24-hour minimum), marked, same-host directories whose recorded PID is confirmed absent. It retains live-PID, fresh, foreign-host, malformed/unmarked, and symlink candidates.
-- Regression tests simulate a stale same-host orphan and verify fail-closed retention cases. This is not a real forced-process-kill test and does not prove a persistent hosted filesystem survives restart. Foreign-host orphans remain for safety; PID reuse may conservatively retain stale data.
+- Regression tests launch a child process that writes an asset and exits abruptly via `os._exit(0)`; the parent then runs same-host stale-directory reconciliation. This proves the helper's behavior on the CI runner's temporary filesystem, not on the target persistent hosted filesystem. Foreign-host orphans remain for safety; PID reuse may conservatively retain stale data.
 - Exact-head CI must pass before this work item can be called verified. No merge, deployment, live provider, live DB mutation, upload, publication, or paid service.
