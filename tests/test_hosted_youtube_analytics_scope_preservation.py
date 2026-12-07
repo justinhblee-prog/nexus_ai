@@ -24,6 +24,11 @@ class HostedYouTubeAnalyticsScopePreservationTests(unittest.TestCase):
         self.assertIn('encrypted_refresh["key_version"], sorted(scopes)', self.route)
         self.assertNotIn('encrypted_refresh["key_version"], sorted(required_scopes)', self.route)
 
+
+    def test_cached_metrics_require_current_analytics_authorization(self):
+        self.assertIn('analytics_required_scopes.issubset(set(item.get("scopes") or []))', self.route)
+        self.assertIn('required_scopes = analytics_required_scopes', self.route)
+
     def test_unavailable_analytics_never_fabricates_metrics(self):
         self.assertIn('"status": "scope_required"', self.route)
         self.assertIn('"views": None', self.route)
