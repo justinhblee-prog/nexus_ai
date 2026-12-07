@@ -13,6 +13,7 @@ import logging
 import shutil
 import stat
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 import os
 import socket
 import tempfile
@@ -32,6 +33,8 @@ DEFAULT_LEASE_SECONDS = 600
 DEFAULT_MAX_ATTEMPTS = 3
 MAX_RENDER_WORKERS = 8
 WORKER_TEMP_DIR_PREFIX = "nexus-worker-assets-"
+PLATFORM_VARIANT_TEMP_DIR_PREFIX = "nexus-platform-variant-"
+WORKER_TEMP_DIR_PREFIXES = (WORKER_TEMP_DIR_PREFIX, PLATFORM_VARIANT_TEMP_DIR_PREFIX)
 WORKER_TEMP_OWNER_FILENAME = ".nexus-worker-owner.json"
 DEFAULT_ORPHAN_TEMP_MIN_AGE_SECONDS = 24 * 60 * 60
 
@@ -49,10 +52,10 @@ def _worker_pid_is_running(pid):
     return True
 
 
-def _create_worker_temp_dir(temp_root=None, hostname=None, pid=None):
+def _create_worker_temp_dir(temp_root=None, hostname=None, pid=None, prefix=WORKER_TEMP_DIR_PREFIX):
     """Create a private per-job directory with a small crash-recovery ownership marker."""
     root = temp_root or tempfile.gettempdir()
-    directory = tempfile.mkdtemp(prefix=WORKER_TEMP_DIR_PREFIX, dir=root)
+    directory = tempfile.mkdtemp(prefix=prefix, dir=root)
     marker = {
         "version": 1,
         "hostname": hostname or socket.gethostname(),
@@ -70,6 +73,20 @@ def _create_worker_temp_dir(temp_root=None, hostname=None, pid=None):
         shutil.rmtree(directory, ignore_errors=True)
         raise
     return directory
+
+
+@contextmanager
+def _managed_worker_temp_dir(prefix):
+    directory = _create_worker_temp_dir(prefix=prefix)
+    try:
+        yield directory
+    finally:
+        try:
+            shutil.rmtree(directory)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            logger.warning("Could not remove temporary worker directory %s", os.path.basename(directory))
 
 
 def _cleanup_orphan_worker_temp_dirs(
@@ -92,7 +109,7 @@ def _cleanup_orphan_worker_temp_dirs(
         return 0
     with entries:
         for entry in entries:
-            if not entry.name.startswith(WORKER_TEMP_DIR_PREFIX):
+            if not entry.name.startswith(WORKER_TEMP_DIR_PREFIXES):
                 continue
             try:
                 if not entry.is_dir(follow_symlinks=False):
