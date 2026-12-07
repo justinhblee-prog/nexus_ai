@@ -39,7 +39,7 @@ try {
     $lock.Flush()
     $null = Get-Command git -ErrorAction Stop
     $null = Get-Command gh -ErrorAction Stop
-    $python = if ($PythonPath) { if (-not (Test-Path $PythonPath -PathType Leaf)) { throw "Configured Python executable is missing: $PythonPath" }; Get-Item $PythonPath } else { (Get-Command python -ErrorAction Stop) }
+    $pythonExecutable = if ($PythonPath) { if (-not (Test-Path $PythonPath -PathType Leaf)) { throw "Configured Python executable is missing: $PythonPath" }; $PythonPath } else { (Get-Command python -ErrorAction Stop).Source }
     $ollama = Get-Command ollama -ErrorAction Stop
     $currentBranch = (Invoke-Git @("branch","--show-current")).Text
     if ($currentBranch -ne $Branch) { throw "Wrong branch '$currentBranch'; expected '$Branch'. No branch switching is performed." }
@@ -68,7 +68,7 @@ try {
     Assert-RequiredCi $head
     $runner = Join-Path $repo "scripts\nexus_autopilot.py"
     $runnerArgs = @($runner,"--enable-agent","--source-head",$head,"--repeat-agent-task","continuous-engineering-agent","--max-jobs","$MaxJobs","--workers","$Workers","--timeout","$TimeoutSeconds")
-    & $python.FullName @runnerArgs 2>&1 | Tee-Object -FilePath $log -Append
+    & $pythonExecutable @runnerArgs 2>&1 | Tee-Object -FilePath $log -Append
     if ($LASTEXITCODE -ne 0) { throw "NEXUS autopilot exited with code $LASTEXITCODE." }
     $statePath = Join-Path $stateDir "state.json"
     if (-not (Test-Path $statePath)) { throw "Autopilot state file was not created." }
