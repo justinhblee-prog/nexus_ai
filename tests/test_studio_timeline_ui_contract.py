@@ -216,5 +216,42 @@ class StudioTimelineUiContractTests(unittest.TestCase):
                 self.assertIn(f'"{source}": "{english}"', locale_file)
                 self.assertIn(f'"{source}": "{japanese}"', locale_file)
 
+    def test_remaining_static_workspace_empty_and_review_states_are_localized(self):
+        locale_file = pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8")
+        translations = {
+            "REV 0 · 기록 0": ("REV 0 · 0 revisions", "REV 0 · 履歴 0"),
+            "7단계": ("7 steps", "7ステップ"),
+            "약 5분": ("About 5 min", "約5分"),
+            "3단계": ("3 steps", "3ステップ"),
+            "약 2분": ("About 2 min", "約2分"),
+            "4단계": ("4 steps", "4ステップ"),
+            "약 3분": ("About 3 min", "約3分"),
+            "— 화면 이동과 기능 위치 안내만 수행합니다. 콘텐츠 생성, 승인, 계정 변경, 예약 저장, 외부 게시 등 실제 작업은 사용자가 해당 화면에서 직접 실행해야 합니다.": ("— This guide only navigates screens and highlights features. Users must perform all real actions themselves, including content generation, approvals, account changes, scheduling and external publishing.", "— このガイドは画面移動と機能の場所を案内するだけです。コンテンツ生成、承認、アカウント変更、予約保存、外部投稿などの実操作は、ユーザー自身が各画面で行ってください。"),
+            "반려된 작업은 승인 상태를 되돌리지 않습니다. 수정본은 별도 작업으로 생성되어 렌더·QA를 다시 통과해야 합니다.": ("Rejecting a job does not reverse its approval state. Revisions are created as a separate job and must pass rendering and QA again.", "却下しても承認状態は巻き戻りません。修正版は別ジョブとして作成され、レンダリングとQAを再度通過する必要があります。"),
+            "아직 기록된 작업 이벤트가 없습니다.": ("No job events have been recorded yet.", "ジョブイベントはまだ記録されていません。"),
+            "플랫폼별 파생본이 없습니다.": ("No platform variants are available.", "プラットフォーム別の派生版はありません。"),
+            "계획 계산 실패": ("Failed to calculate the plan", "計画の計算に失敗しました"),
+            "미리보기 실패:": ("Preview failed:", "プレビューに失敗しました："),
+            "비공개 파일을 열 수 없습니다.": ("Unable to open the private file.", "非公開ファイルを開けません。"),
+            "제목 없는 제작 요청": ("Untitled production request", "タイトルのない制作リクエスト"),
+            "제목 미작성": ("Title not provided", "タイトル未入力"),
+            "상태 미정": ("Status unavailable", "状態不明"),
+            "요청자 본인 승인 금지": ("Requesters cannot approve their own requests", "申請者本人は承認できません"),
+            "활성 채널 중복": ("Duplicate active channels", "有効なチャンネルが重複しています"),
+            "스냅샷 저장 실패": ("Snapshot save failed", "スナップショットの保存に失敗しました"),
+            "스냅샷 저장됨": ("Snapshot saved", "スナップショットを保存しました"),
+            "정책 API 연결 실패": ("Policy API connection failed", "ポリシーAPIへの接続に失敗しました"),
+            "작업 ID": ("Job ID", "ジョブID"),
+            "출처 미상": ("Source unavailable", "出典不明"),
+            "사유 없음": ("No reason provided", "理由なし"),
+            "최종 검수": ("Final review", "最終レビュー"),
+            "트렌드 1차 승인": ("Initial trend approval", "トレンド一次承認"),
+            "제작 시작 승인": ("Production start approval", "制作開始承認"),
+        }
+        for source, (english, japanese) in translations.items():
+            with self.subTest(source=source):
+                self.assertIn(f'"{source}": "{english}"', locale_file)
+                self.assertIn(f'"{source}": "{japanese}"', locale_file)
+
 if __name__ == "__main__":
     unittest.main()
