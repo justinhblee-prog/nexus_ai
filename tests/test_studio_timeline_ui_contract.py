@@ -213,8 +213,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         }
         for source, (english, japanese) in translations.items():
             with self.subTest(source=source):
-                self.assertIn(f'"{source}":"{english}"', locale_file)
-                self.assertIn(f'"{source}":"{japanese}"', locale_file)
+                self.assertIn(f'"{source}": "{english}"', locale_file)
+                self.assertIn(f'"{source}": "{japanese}"', locale_file)
 
 if __name__ == "__main__":
     unittest.main()
