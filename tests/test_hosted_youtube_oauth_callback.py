@@ -1,5 +1,6 @@
 import hashlib
 import unittest
+from contextlib import ExitStack
 from unittest.mock import Mock, patch
 
 from starlette.requests import Request
@@ -64,14 +65,14 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
         )
 
     def patches(self):
-        return (
-            patch("api_server.SupabaseAdminRestClient", return_value=self.admin),
-            patch.object(api_server.GoogleOAuthConfig, "from_env", return_value=self.config),
-            patch("api_server.encrypt_refresh_token", return_value={
-                "ciphertext_hex": "encrypted-refresh-token",
-                "key_version": "test-key-v1",
-            }),
-        )
+        stack = ExitStack()
+        stack.enter_context(patch.object(api_server, "SupabaseAdminRestClient", autospec=True, return_value=self.admin))
+        stack.enter_context(patch.object(api_server.GoogleOAuthConfig, "from_env", return_value=self.config))
+        stack.enter_context(patch.object(api_server, "encrypt_refresh_token", return_value={
+            "ciphertext_hex": "encrypted-refresh-token",
+            "key_version": "test-key-v1",
+        }))
+        return stack
 
     def test_missing_state_is_rejected_before_creating_admin_client(self):
         with patch("api_server.SupabaseAdminRestClient") as admin_factory:
@@ -82,7 +83,7 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
 
     def test_invalid_or_replayed_state_is_rejected(self):
         self.admin.consume_oauth_state.return_value = None
-        with self.patches()[0], self.patches()[1], self.patches()[2]:
+        with self.patches():
             with self.assertRaises(api_server.HTTPException) as raised:
                 self.invoke()
         self.assertEqual(raised.exception.status_code, 400)
