@@ -2401,6 +2401,32 @@ def hosted_tiktok_connect(workspace_id: str, request: Request):
         raise HTTPException(status_code=503, detail="TikTok OAuth is not configured") from exc
 
 
+def _mark_social_oauth_connection_reauth_required(admin, connection_id: str, workspace_id: str, provider: str) -> None:
+    """Never leave a provider connection appearing healthy after partial OAuth persistence."""
+    try:
+        updated = admin.update_connection(
+            connection_id,
+            workspace_id,
+            {"status": "reauth_required", "updated_at": datetime.now(timezone.utc).isoformat()},
+        )
+    except Exception as exc:
+        logger.critical(
+            "%s OAuth partial persistence could not be marked for reauthorization",
+            provider,
+            exc_info=True,
+        )
+        raise HTTPException(
+            status_code=503,
+            detail=f"{provider} OAuth persistence is incomplete; connection status could not be made safe",
+        ) from exc
+    if not updated:
+        logger.critical("%s OAuth partial persistence status update matched no connection", provider)
+        raise HTTPException(
+            status_code=503,
+            detail=f"{provider} OAuth persistence is incomplete; connection status could not be made safe",
+        )
+
+
 @app.get("/api/hosted/tiktok/callback")
 def hosted_tiktok_callback(code: str | None = None, state: str | None = None, error: str | None = None, error_description: str | None = None):
     if not state:
@@ -2457,7 +2483,7 @@ def hosted_tiktok_callback(code: str | None = None, state: str | None = None, er
             admin.upsert_credential(connection_id, state_data["workspace_id"], encrypted["ciphertext_hex"], encrypted["key_version"], scopes, token_expires_at, provider="tiktok")
             admin.upsert_channel({"workspace_id": state_data["workspace_id"], "connection_id": connection_id, "platform": "tiktok", "provider_channel_id": account["account_id"], "display_name": account.get("display_name") or "TikTok account", "created_by": state_data["user_id"]})
         except SupabaseAdminError:
-            admin.update_connection(connection_id, state_data["workspace_id"], {"status": "reauth_required", "updated_at": datetime.now(timezone.utc).isoformat()})
+            _mark_social_oauth_connection_reauth_required(admin, connection_id, state_data["workspace_id"], "TikTok")
             raise
         return RedirectResponse(f"{expected_return_uri}?tiktok=connected", status_code=303)
     except HTTPException:
@@ -2614,7 +2640,7 @@ def hosted_youtube_callback(request: Request, code: str | None = None, state: st
             for channel in channels:
                 admin.upsert_channel({"workspace_id": state_data["workspace_id"], "connection_id": connection_id, "platform": "youtube", "provider_channel_id": channel["channel_id"], "display_name": channel["title"], "created_by": state_data["user_id"]})
         except SupabaseAdminError:
-            admin.update_connection(connection_id, state_data["workspace_id"], {"status": "reauth_required", "updated_at": datetime.now(timezone.utc).isoformat()})
+            _mark_social_oauth_connection_reauth_required(admin, connection_id, state_data["workspace_id"], "YouTube")
             raise
         logger.info("YouTube OAuth callback completed stage=complete channel_count=%s request_id=%s", len(channels), request_id)
         return RedirectResponse(f"{expected_return_uri}?youtube=connected", status_code=303)
