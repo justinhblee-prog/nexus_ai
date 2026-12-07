@@ -131,6 +131,17 @@ class HostedTikTokOAuthCallbackTests(unittest.TestCase):
         self.admin.upsert_connection.assert_not_called()
         self.admin.upsert_credential.assert_not_called()
 
+    def test_partial_credential_persistence_requires_safe_reauth_status(self):
+        self.admin.upsert_credential.side_effect = api_server.SupabaseAdminError("credential write failed")
+        self.admin.update_connection.return_value = []
+        with self.patches():
+            with self.assertRaises(api_server.HTTPException) as raised:
+                self.invoke()
+
+        self.assertEqual(raised.exception.status_code, 503)
+        self.admin.update_connection.assert_called_once()
+        self.assertEqual(self.admin.update_connection.call_args.args[2]["status"], "reauth_required")
+
     def test_membership_downgrade_during_consent_stops_before_persistence(self):
         self.admin.list_account_user_memberships.side_effect = [
             [{"workspace_id": WORKSPACE_ID, "role": "owner"}],
