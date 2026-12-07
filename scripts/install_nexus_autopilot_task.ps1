@@ -36,7 +36,7 @@ if ($localHead -ne $remoteHead) {
 }
 Invoke-Checked $gh.Source @("auth","status","--hostname","github.com") "GitHub CLI authentication is required."
 Invoke-Checked $gh.Source @("auth","setup-git") "Could not configure Git to use authenticated GitHub CLI."
-$model = "qwen2.5-coder:7b"
+$model = if ($env:NEXUS_AUTOPILOT_MODEL) { $env:NEXUS_AUTOPILOT_MODEL } else { "qwen2.5-coder:7b" }
 $modelList = & $ollama.Source list 2>&1
 if (($modelList -join " ") -notmatch [regex]::Escape($model)) { throw "Required local model '$model' is not installed. No model download is attempted." }
 try { $null = Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 4 }
