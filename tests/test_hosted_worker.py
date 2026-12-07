@@ -1,11 +1,12 @@
 import os
 import tempfile
 import threading
+import uuid
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock, patch
 
-from hosted_worker import RenderQualityError, _safe_render_failure_code, _configured_worker_concurrency, _claim_render_batch, voice_settings_for_locale, process_one_job
+from hosted_worker import RenderQualityError, _safe_render_failure_code, _configured_worker_concurrency, _claim_render_batch, _cleanup_orphaned_worker_temp_dirs, _get_worker_temp_dir, _process_is_alive, voice_settings_for_locale, process_one_job
 
 
 JOB = {"job_id": "22222222-2222-4222-8222-222222222222", "workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "lease_token": "lease-token", "topic": "AI creator workflow", "title": "", "script": "", "channel_name": "NEXUS Channel", "persona": "전문가 톤"}
@@ -565,6 +566,72 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertEqual(admin.finish_shorts_job.call_args.args[2], True)
         admin.upload_storage_object.assert_called_once()
         admin.create_asset.assert_called_once()
+
+
+class HostedWorkerTempRecoveryTests(unittest.TestCase):
+    def test_process_liveness_probe_preserves_files_when_access_is_ambiguous(self):
+        with patch("hosted_worker.os.kill", side_effect=PermissionError("access denied")):
+            self.assertTrue(_process_is_alive(424242))
+        with patch("hosted_worker.os.kill", side_effect=OSError("process state unavailable")):
+            self.assertTrue(_process_is_alive(424242))
+        with patch("hosted_worker.os.kill", side_effect=ProcessLookupError("process exited")):
+            self.assertFalse(_process_is_alive(424242))
+
+    def test_worker_temp_directory_name_is_recognized_by_startup_sweeper(self):
+        import hosted_worker
+
+        with tempfile.TemporaryDirectory() as root:
+            previous = hosted_worker._WORKER_TEMP_DIR
+            hosted_worker._WORKER_TEMP_DIR = None
+            try:
+                with patch("hosted_worker._worker_temp_root", return_value=root), patch("hosted_worker.socket.gethostname", return_value="node-a"), patch("hosted_worker.os.getpid", return_value=424242):
+                    path = _get_worker_temp_dir()
+                self.assertRegex(os.path.basename(path), r"^node-a-424242-[0-9a-f]{32}$")
+                self.assertTrue(os.path.isdir(path))
+            finally:
+                hosted_worker._WORKER_TEMP_DIR = previous
+
+    def test_startup_cleanup_removes_only_dead_same_host_worker_directories(self):
+        with tempfile.TemporaryDirectory() as root:
+            stale = os.path.join(root, f"node-a-424242-{uuid.uuid4().hex}")
+            active = os.path.join(root, f"node-a-525252-{uuid.uuid4().hex}")
+            foreign = os.path.join(root, f"node-b-424242-{uuid.uuid4().hex}")
+            current = os.path.join(root, f"node-a-999999-{uuid.uuid4().hex}")
+            for directory in (stale, active, foreign, current):
+                os.makedirs(directory)
+                with open(os.path.join(directory, "source.mp4"), "wb") as handle:
+                    handle.write(b"private-source")
+            removed = _cleanup_orphaned_worker_temp_dirs(
+                hostname="node-a",
+                temp_root=root,
+                process_alive=lambda pid: pid == 525252,
+                current_pid=999999,
+            )
+            self.assertEqual(removed, 1)
+            self.assertFalse(os.path.exists(stale))
+            self.assertTrue(os.path.isfile(os.path.join(active, "source.mp4")))
+            self.assertTrue(os.path.isfile(os.path.join(foreign, "source.mp4")))
+            self.assertTrue(os.path.isfile(os.path.join(current, "source.mp4")))
+
+    def test_startup_cleanup_does_not_follow_temp_directory_symlinks(self):
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as outside:
+            marker = os.path.join(outside, "keep.txt")
+            with open(marker, "w", encoding="utf-8") as handle:
+                handle.write("must remain")
+            link = os.path.join(root, f"node-a-424242-{uuid.uuid4().hex}")
+            try:
+                os.symlink(outside, link, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable on this runner")
+            removed = _cleanup_orphaned_worker_temp_dirs(
+                hostname="node-a",
+                temp_root=root,
+                process_alive=lambda _pid: False,
+                current_pid=999999,
+            )
+            self.assertEqual(removed, 0)
+            self.assertTrue(os.path.islink(link))
+            self.assertTrue(os.path.isfile(marker))
 
 
 if __name__ == "__main__":

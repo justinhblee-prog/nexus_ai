@@ -579,3 +579,11 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - A follow-up worker fix registers the temp path in the cleanup list immediately after file creation and before writing source bytes. This closes the partial-write exception leak.
 - Regression coverage injects a controlled write failure, then checks that the temp file is removed and the job fails safely.
 - Await exact-head CI before marking verified. This does not implement or prove cleanup after forced process termination or filesystem restart.
+
+
+## 2026-12-07 — hosted worker temp restart recovery
+
+- PR follow-up branch `test/hosted-worker-temp-restart-cleanup-20261207` isolates downloaded Studio timeline assets under a per-process private temp directory.
+- Startup cleanup is restricted to the exact hostname namespace and directory naming convention. It removes only directories whose numeric owner PID is confirmed dead; live/current PIDs and symlink entries are preserved. Ambiguous process inspection fails closed.
+- Added offline tests for orphan cleanup and isolation boundaries. Await exact-head CI before marking verified.
+- This remains a deterministic simulated restart cleanup test, not a forced-kill/persistent-volume acceptance test. PID reuse can conservatively leave an orphan. No production host, customer media, ClamAV, provider, or deployment behavior has been validated.

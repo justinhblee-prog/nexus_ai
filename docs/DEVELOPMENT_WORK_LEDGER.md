@@ -1486,3 +1486,13 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Fixed an exception-path gap: the worker now records ownership of the newly created Studio source temp path before writing bytes, so a failed/partial write remains visible to the existing `finally` cleanup.
 - Added a regression using a controlled temp-file write failure; it verifies the partial temp file is removed and the job is finalized unsuccessfully.
 - Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. This remains handled-exception cleanup coverage, not forced-process crash/restart recovery.
+
+
+## Hosted worker temp-directory restart recovery — 2026-12-07
+
+- Work item: `NEXUS-HOSTED-WORKER-TEMP-RESTART-CLEANUP-20261207`, stacked on PR #126 branch `test/hosted-render-worker-midflight-lease-loss-20261207`.
+- Studio source assets now live in a private, process-scoped worker temp directory rather than the shared system temp root.
+- On worker startup, a bounded namespace scan removes only same-host worker temp directories whose owner PID is definitely no longer running. Live/current PIDs, other hosts, unrelated names, and symlink entries are preserved. Ambiguous process-inspection errors fail safe and preserve data.
+- Added deterministic offline tests for dead-owner cleanup, live/current PID preservation, cross-host isolation, and symlink non-following.
+- Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. This is a simulated restart janitor test, not a forced-kill end-to-end test or proof of behavior on the eventual persistent target filesystem. PID reuse may conservatively leave an orphan directory; no live process directory is intentionally reclaimed.
+- Safety: no live provider calls, DB writes, deployment, upload, publication, merge, main write, force-push, shared-branch rewrite, or paid service.
