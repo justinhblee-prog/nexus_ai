@@ -123,6 +123,23 @@ class AutopilotContractTests(unittest.TestCase):
                 autopilot._safe_repo_path(Path.cwd(), unsafe)
 
 
+    def test_agent_write_file_accepts_multiline_utf8_content(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            expected = "NEXUS 자동화\n다음 작업\n"
+            result = autopilot._ollama_tool_call(
+                "write_file", {"path": "notes.txt", "content": expected}, Path(folder)
+            )
+            self.assertTrue(result.startswith("OK: wrote "), result)
+            self.assertEqual((Path(folder) / "notes.txt").read_text(encoding="utf-8"), expected)
+
+    def test_recurring_agent_is_unlocked_after_l1_quality_not_l0(self):
+        tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
+        agent = tasks["continuous-engineering-agent"]
+        self.assertEqual(agent["depends_on"], ["l1-quality-track"])
+        self.assertLess(agent["priority"], tasks["l2-process-integration"]["priority"])
+        self.assertIn("l0-nexus-product-completion", tasks["l0-nexus-product-completion"]["depends_on"])
+
     def test_completed_job_automatically_unlocks_next_job(self):
         import tempfile
         backlog = {"tasks": [
