@@ -66,7 +66,7 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
 
     def patches(self):
         stack = ExitStack()
-        stack.enter_context(patch.object(api_server, "SupabaseAdminRestClient", autospec=True, return_value=self.admin))
+        stack.enter_context(patch.object(api_server, "SupabaseAdminRestClient", return_value=self.admin))
         stack.enter_context(patch.object(api_server.GoogleOAuthConfig, "from_env", return_value=self.config))
         stack.enter_context(patch.object(api_server, "encrypt_refresh_token", return_value={
             "ciphertext_hex": "encrypted-refresh-token",
@@ -90,7 +90,7 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
         self.config.exchange_code.assert_not_called()
 
     def test_provider_denial_consumes_state_and_does_not_exchange_code(self):
-        with self.patches()[0], self.patches()[1], self.patches()[2]:
+        with self.patches():
             response = api_server.hosted_youtube_callback(
                 callback_request(), code=None, state=STATE, error="access_denied"
             )
@@ -101,7 +101,7 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
 
     def test_missing_refresh_token_requires_reauthorization_without_persisting(self):
         self.config.exchange_code.return_value = {"access_token": "access-token"}
-        with self.patches()[0], self.patches()[1], self.patches()[2]:
+        with self.patches():
             response = self.invoke()
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.headers["location"], "https://app.example.test/signup?youtube=reauth_required")
@@ -111,7 +111,7 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
 
     def test_redirect_uri_mismatch_fails_before_exchange(self):
         self.admin.consume_oauth_state.return_value["redirect_uri"] = "https://attacker.example/callback"
-        with self.patches()[0], self.patches()[1], self.patches()[2]:
+        with self.patches():
             with self.assertRaises(api_server.HTTPException) as raised:
                 self.invoke()
         self.assertEqual(raised.exception.status_code, 400)
@@ -121,7 +121,7 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
         self.admin.list_account_user_memberships.return_value = [
             {"workspace_id": WORKSPACE_ID, "role": "viewer"}
         ]
-        with self.patches()[0], self.patches()[1], self.patches()[2]:
+        with self.patches():
             with self.assertRaises(api_server.HTTPException) as raised:
                 self.invoke()
 
@@ -134,7 +134,7 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
         self.admin.upsert_credential.assert_not_called()
 
     def test_successful_callback_uses_stored_pkce_and_persists_verified_channel(self):
-        with self.patches()[0], self.patches()[1], self.patches()[2]:
+        with self.patches():
             response = self.invoke()
 
         self.assertEqual(response.status_code, 303)
@@ -167,7 +167,7 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
             [{"workspace_id": WORKSPACE_ID, "role": "owner"}],
             [{"workspace_id": WORKSPACE_ID, "role": "editor"}],
         ]
-        with self.patches()[0], self.patches()[1], self.patches()[2]:
+        with self.patches():
             with self.assertRaises(api_server.HTTPException) as raised:
                 self.invoke()
 
