@@ -7,10 +7,13 @@ and stops at human review; it never uploads to YouTube.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import logging
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import os
+import re
+import shutil
 import socket
 import tempfile
 import threading
@@ -28,6 +31,78 @@ MAX_RENDER_BYTES = 100 * 1024 * 1024
 DEFAULT_LEASE_SECONDS = 600
 DEFAULT_MAX_ATTEMPTS = 3
 MAX_RENDER_WORKERS = 8
+_WORKER_TEMP_DIR = None
+_WORKER_TEMP_LOCK = threading.Lock()
+
+
+def _safe_temp_component(value):
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", str(value))[:80] or "unknown"
+
+
+def _worker_temp_root():
+    return os.path.join(tempfile.gettempdir(), "nexus-hosted-worker-tmp")
+
+
+def _process_is_alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError as exc:
+        # Treat ambiguous OS errors conservatively: never delete a possibly live
+        # worker's files just because process inspection was inconclusive.
+        return exc.errno != errno.ESRCH
+
+
+def _cleanup_orphaned_worker_temp_dirs(hostname=None, temp_root=None, process_alive=None, current_pid=None):
+    """Remove only worker temp dirs whose same-host owner PID is definitely gone."""
+    host = _safe_temp_component(hostname or socket.gethostname())
+    root = temp_root or _worker_temp_root()
+    if os.path.islink(root) or not os.path.isdir(root):
+        return 0
+    is_alive = process_alive or _process_is_alive
+    this_pid = os.getpid() if current_pid is None else int(current_pid)
+    pattern = re.compile(rf"^{re.escape(host)}-(\\d+)-[0-9a-f]{{32}}$")
+    removed = 0
+    try:
+        entries = list(os.scandir(root))
+    except OSError:
+        logger.warning("Could not inspect hosted worker temp root")
+        return 0
+    for entry in entries:
+        match = pattern.fullmatch(entry.name)
+        if not match or entry.is_symlink() or not entry.is_dir(follow_symlinks=False):
+            continue
+        owner_pid = int(match.group(1))
+        if owner_pid == this_pid or is_alive(owner_pid):
+            continue
+        try:
+            shutil.rmtree(entry.path)
+            removed += 1
+        except OSError:
+            logger.warning("Could not remove orphaned hosted worker temp directory")
+    return removed
+
+
+def _get_worker_temp_dir():
+    """Return one private temp directory shared by this process's render threads."""
+    global _WORKER_TEMP_DIR
+    with _WORKER_TEMP_LOCK:
+        if _WORKER_TEMP_DIR and os.path.isdir(_WORKER_TEMP_DIR) and not os.path.islink(_WORKER_TEMP_DIR):
+            return _WORKER_TEMP_DIR
+        root = _worker_temp_root()
+        os.makedirs(root, mode=0o700, exist_ok=True)
+        if os.path.islink(root) or not os.path.isdir(root):
+            raise OSError("Hosted worker temp root is not a private directory")
+        host = _safe_temp_component(socket.gethostname())
+        _WORKER_TEMP_DIR = tempfile.mkdtemp(
+            prefix=f"{host}-{os.getpid()}-{uuid.uuid4().hex}",
+            dir=root,
+        )
+        return _WORKER_TEMP_DIR
 
 
 def _configured_worker_concurrency(raw_value=None):
@@ -321,7 +396,7 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
                 total_asset_bytes += len(content)
                 if len(content) > 100 * 1024 * 1024 or total_asset_bytes > 500 * 1024 * 1024:
                     raise SupabaseAdminError("Studio timeline source media exceeds the render worker budget", 413)
-                with tempfile.NamedTemporaryFile(prefix="nexus-studio-asset-", suffix=extension, delete=False) as handle:
+                with tempfile.NamedTemporaryFile(prefix="nexus-studio-asset-", suffix=extension, dir=_get_worker_temp_dir(), delete=False) as handle:
                     # Register ownership before writing so a partial/failed write is
                     # still covered by the worker's finally cleanup.
                     project_asset_paths.append(handle.name)
@@ -443,6 +518,9 @@ def run_worker():
         poll_seconds = max(1, min(60, int(os.getenv("NEXUS_HOSTED_WORKER_POLL_SECONDS", "5"))))
     except ValueError:
         poll_seconds = 5
+    orphaned_temp_dirs = _cleanup_orphaned_worker_temp_dirs()
+    if orphaned_temp_dirs:
+        logger.info("Removed %s orphaned hosted worker temp directories", orphaned_temp_dirs)
     concurrency = _configured_worker_concurrency()
     logger.info("Hosted Shorts render worker started (concurrency=%s).", concurrency)
     if concurrency == 1:
