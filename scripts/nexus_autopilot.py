@@ -204,7 +204,7 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
                 return "ERROR: appended text must be non-empty and no larger than 20 KB"
             if path.stat().st_size > 1_000_000:
                 return "ERROR: ledger exceeds 1 MB safety limit"
-            needs_newline = path.stat().st_size > 0 and not path.read_bytes().endswith(b"\\n")
+            needs_newline = path.stat().st_size > 0 and not path.read_bytes().endswith(b"\n")
             with path.open("a", encoding="utf-8", newline="\n") as stream:
                 if needs_newline:
                     stream.write("\n")
