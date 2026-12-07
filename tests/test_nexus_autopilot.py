@@ -368,5 +368,23 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(state["tasks"]["cycle"]["attempts"], 0)
         self.assertEqual(len(state["tasks"]["cycle"]["history"]), 2)
 
+
+    def test_source_head_change_invalidates_only_non_approval_results(self):
+        backlog = {"tasks": [
+            {"id": "build", "kind": "command"},
+            {"id": "approval", "kind": "approval"},
+        ]}
+        state = {"source_head": "old", "tasks": {
+            "build": {"status": "succeeded", "attempts": 1, "history": [{"status": "succeeded"}]},
+            "approval": {"status": "succeeded", "attempts": 1, "history": [{"status": "succeeded"}]},
+        }}
+        changed = autopilot.reset_state_for_source(state, backlog, "new")
+        self.assertTrue(changed)
+        self.assertEqual(state["tasks"]["build"]["status"], "pending")
+        self.assertEqual(state["tasks"]["build"]["attempts"], 0)
+        self.assertEqual(state["tasks"]["approval"]["status"], "succeeded")
+        self.assertEqual(state["source_head"], "new")
+        self.assertFalse(autopilot.reset_state_for_source(state, backlog, "new"))
+
 if __name__ == "__main__":
     unittest.main()
