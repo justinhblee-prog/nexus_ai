@@ -65,7 +65,7 @@ try {
     }
     Assert-RequiredCi $head
     $runner = Join-Path $repo "scripts\nexus_autopilot.py"
-    $runnerArgs = @($runner,"--enable-agent","--repeat-agent-task","continuous-engineering-agent","--max-jobs","$MaxJobs","--workers","$Workers","--timeout","$TimeoutSeconds")
+    $runnerArgs = @($runner,"--enable-agent","--source-head",$head,"--repeat-agent-task","continuous-engineering-agent","--max-jobs","$MaxJobs","--workers","$Workers","--timeout","$TimeoutSeconds")
     & $python.Source @runnerArgs 2>&1 | Tee-Object -FilePath $log -Append
     if ($LASTEXITCODE -ne 0) { throw "NEXUS autopilot exited with code $LASTEXITCODE." }
     $statePath = Join-Path $stateDir "state.json"
