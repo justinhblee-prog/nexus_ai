@@ -43,9 +43,9 @@ try {
     $ollama = Get-Command ollama -ErrorAction Stop
     $currentBranch = (Invoke-Git @("branch","--show-current")).Text
     if ($currentBranch -ne $Branch) { throw "Wrong branch '$currentBranch'; expected '$Branch'. No branch switching is performed." }
-    $pr = Invoke-Gh @("pr","view","$PullRequest","--repo","justinhblee-prog/nexus_ai","--json","state,isDraft,mergedAt,headRefName,headRefOid")
+    $pr = Invoke-Gh @("pr","view","$PullRequest","--repo","justinhblee-prog/nexus_ai","--json","state,isDraft,mergedAt,headRefName,headRefOid,baseRefName")
     $prData = $pr | ConvertFrom-Json
-    if ($prData.state -ne "OPEN" -or -not $prData.isDraft -or $prData.mergedAt -or $prData.headRefName -ne $Branch) { throw "PR #$PullRequest is not OPEN/Draft/Unmerged on expected branch. Refusing to run." }
+    if ($prData.state -ne "OPEN" -or -not $prData.isDraft -or $prData.mergedAt -or $prData.headRefName -ne $Branch -or $prData.baseRefName -ne "integration/nexus-safe-stack-20261206") { throw "PR #$PullRequest is not OPEN/Draft/Unmerged on the approved branch/base. Refusing to run." }
     $dirty = (Invoke-Git @("status","--porcelain","--untracked-files=all")).Text
     if ($dirty) { throw "Working tree is not clean. No files are staged, reset, stashed, or overwritten." }
     $null = Invoke-Gh @("auth","status","--hostname","github.com")
@@ -56,6 +56,7 @@ try {
     $null = Invoke-Git @("fetch","--quiet","origin",$Branch)
     $head = (Invoke-Git @("rev-parse","HEAD")).Text
     $remote = (Invoke-Git @("rev-parse","refs/remotes/origin/$Branch")).Text
+    if ($prData.headRefOid -ne $remote) { throw "PR head SHA differs from origin/$Branch; refusing to act on a stale PR reference." }
     if ($remote -ne $head) {
         $ancestor = Invoke-Git @("merge-base","--is-ancestor",$remote,$head) -AllowFailure
         if ($ancestor.Code -ne 0) { throw "Local branch is behind or diverged from origin. Automatic pull/rebase is prohibited." }
@@ -94,7 +95,7 @@ try {
     $null = Invoke-Git @("commit","-m","chore(autopilot): validated local agent increment")
     $newHead = (Invoke-Git @("rev-parse","HEAD")).Text
     $prAfter = (Invoke-Gh @("pr","view","$PullRequest","--repo","justinhblee-prog/nexus_ai","--json","state,isDraft,mergedAt,headRefName,headRefOid")) | ConvertFrom-Json
-    if ($prAfter.state -ne "OPEN" -or -not $prAfter.isDraft -or $prAfter.mergedAt -or $prAfter.headRefName -ne $Branch) { throw "PR safety state changed before push. Commit retained locally; no push attempted." }
+    if ($prAfter.state -ne "OPEN" -or -not $prAfter.isDraft -or $prAfter.mergedAt -or $prAfter.headRefName -ne $Branch -or $prAfter.baseRefName -ne "integration/nexus-safe-stack-20261206" -or $prAfter.headRefOid -ne $head) { throw "PR safety state or head changed before push. Commit retained locally; no push attempted." }
     $remoteNow = (Invoke-Git @("ls-remote","origin","refs/heads/$Branch")).Text -split "\s+" | Select-Object -First 1
     if ($remoteNow -ne $head) { throw "Remote branch changed during cycle. Commit retained locally; no force push or rebase." }
     $null = Invoke-Git @("push","origin","HEAD:refs/heads/$Branch")
