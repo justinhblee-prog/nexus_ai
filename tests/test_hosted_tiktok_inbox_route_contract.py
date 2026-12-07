@@ -83,8 +83,13 @@ class HostedTikTokInboxRouteContractTests(unittest.TestCase):
         self.assertIn("if(!confirm(", ui)
         self.assertIn("consent_confirmed:true", ui)
         self.assertIn("idempotency_key:'nexus-'+crypto.randomUUID()", ui)
-        self.assertIn("TikTok 앱에서 최종 게시를 직접 완료", ui)
-        self.assertIn("중복 전송은 자동 재시도하지 않습니다", ui)
+        self.assertIn("const messages={", ui)
+        for locale in ("ko:{", "en:{", "ja:{"):
+            self.assertIn(locale, ui)
+        for key in ("consent:", "confirm:", "sending:", "reconcileNeeded:", "uncertain:", "inboxDone:"):
+            self.assertIn(key, ui)
+        self.assertIn("Complete final publishing in the TikTok app.", ui)
+        self.assertIn("重複防止のため自動再試行は行いません。", ui)
 
 
 if __name__ == "__main__":
