@@ -143,7 +143,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             "studioHistoryBusy",
             "activeStudioProjectJobId!==targetJobId",
             "revision:1,profile:",
-            "document.addEventListener('nexus:localechange',updateStudioHistoryControls)",
+            "document.addEventListener('nexus:localechange',()=>{renderStudioRevisionOptions();updateStudioHistoryControls()})",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.ui)
