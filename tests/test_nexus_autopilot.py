@@ -143,6 +143,10 @@ class AutopilotContractTests(unittest.TestCase):
             )
             self.assertTrue(result.startswith("NEXUS-ledger\n"))
             self.assertEqual(len(result), 30_000)
+            tail_result = autopilot._ollama_tool_call(
+                "read_file", {"path": "ledger.md", "tail": True}, Path(folder)
+            )
+            self.assertEqual(tail_result, payload[-30_000:])
 
     def test_agent_appends_ledger_without_replacing_existing_large_content(self):
         import tempfile
