@@ -119,6 +119,14 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn('"로컬 Qwen3-TTS · 내 PC":"ローカルQwen3-TTS · このPC"', locale_file)
 
 
+    def test_revision_history_ignores_stale_responses_after_switching_projects(self):
+        loader_start = self.ui.index("async function loadStudioRevisionHistory(jobId)")
+        loader_end = self.ui.index("async function restoreStudioRevision", loader_start)
+        loader = self.ui[loader_start:loader_end]
+        self.assertIn("const requestedJobId=jobId", loader)
+        self.assertIn("studioProjectUrl(requestedJobId)", loader)
+        self.assertEqual(loader.count("if(activeStudioProjectJobId!==requestedJobId)return;"), 2)
+
     def test_revision_undo_redo_controls_use_append_only_workspace_restore_api(self):
         for marker in (
             'id="studio-project-undo"',
