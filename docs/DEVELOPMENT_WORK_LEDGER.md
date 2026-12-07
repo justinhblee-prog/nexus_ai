@@ -1486,3 +1486,16 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Fixed an exception-path gap: the worker now records ownership of the newly created Studio source temp path before writing bytes, so a failed/partial write remains visible to the existing `finally` cleanup.
 - Added a regression using a controlled temp-file write failure; it verifies the partial temp file is removed and the job is finalized unsuccessfully.
 - Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. This remains handled-exception cleanup coverage, not forced-process crash/restart recovery.
+
+
+## Hosted worker orphaned Studio temp directory recovery — 2026-12-07
+
+- Work item: `NEXUS-HOSTED-WORKER-TEMP-ORPHAN-RECOVERY-20261207`.
+- Parent: PR #126 branch `test/hosted-render-worker-midflight-lease-loss-20261207`, exact parent head `b5639358d33085ae42f456848b0ab52948dd1f2d`.
+- Each claimed render job now receives a private `nexus-worker-assets-*` directory and an owner marker containing schema version, hostname, PID, and creation time. Downloaded Studio timeline assets are created inside that directory.
+- Normal/handled-exception cleanup removes the entire job directory. At worker startup, reconciliation scans only the exact private-directory prefix and removes a directory only when its marker is a regular file, schema is recognized, host matches this worker, age meets the 24-hour minimum, and the recorded PID is confirmed absent. Unknown, fresh, live-process, foreign-host, unmarked, or symlink entries are retained.
+- Added deterministic tests for a real child subprocess exiting via `os._exit(0)` with a leftover asset, stale same-host dead-PID cleanup, live PID retention, foreign-host/fresh retention, unmarked directory retention, symlink safety, and normal/exception directory cleanup.
+- Verification: implementation/test commit `9929a4bdf5319fcf962d1d1dd427c6dc5eedb0a0` passed NEXUS validation run [47765061244](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47765061244) (Python tests + frontend syntax), local Supabase validation [47765061331](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47765061331), and bounded autopilot [47765061281](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47765061281). The Python job ran 1,200 tests and explicitly passed the abrupt-subprocess-exit, stale-owner cleanup, live-owner retention, foreign-host/fresh retention, unmarked/symlink safety, and handled-exception cleanup cases.
+- Status: **OFFLINE_CI_VERIFIED**. The subprocess test exercises abrupt process termination and recovery on the CI runner's temporary filesystem, with age advanced deterministically; it is not validation on the target hosted/persistent filesystem. Different-host leftovers are intentionally retained. PID reuse can cause safe retention rather than deletion.
+- The full validation workflow was explicitly enabled for this stacked branch by a narrow target-branch trigger entry; the same workflow definition is carried in this PR head to avoid a branch-only trigger discrepancy.
+- Safety: code/tests/docs only; no live provider calls, DB writes, deployment, upload, publication, merge, main write, force-push, shared-branch rewrite, or paid service.

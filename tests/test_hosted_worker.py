@@ -1,17 +1,163 @@
 import os
+import subprocess
+import sys
 import tempfile
+import time
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock, patch
 
-from hosted_worker import RenderQualityError, _safe_render_failure_code, _configured_worker_concurrency, _claim_render_batch, voice_settings_for_locale, process_one_job
+from hosted_worker import (
+    RenderQualityError,
+    _safe_render_failure_code,
+    _configured_worker_concurrency,
+    _claim_render_batch,
+    _create_worker_temp_dir,
+    _cleanup_orphan_worker_temp_dirs,
+    WORKER_TEMP_OWNER_FILENAME,
+    voice_settings_for_locale,
+    process_one_job,
+)
 
 
 JOB = {"job_id": "22222222-2222-4222-8222-222222222222", "workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "lease_token": "lease-token", "topic": "AI creator workflow", "title": "", "script": "", "channel_name": "NEXUS Channel", "persona": "전문가 톤"}
 
 
 class HostedWorkerTests(unittest.TestCase):
+    def test_orphan_temp_recovery_removes_only_aged_dead_local_worker_dirs(self):
+        with tempfile.TemporaryDirectory() as root:
+            stale = _create_worker_temp_dir(root, hostname="worker-host", pid=424242)
+            asset_path = os.path.join(stale, "source.mp4")
+            with open(asset_path, "wb") as handle:
+                handle.write(b"orphaned-private-source")
+            old_time = 100_000
+            os.utime(stale, (old_time, old_time))
+
+            removed = _cleanup_orphan_worker_temp_dirs(
+                temp_root=root,
+                min_age_seconds=3600,
+                now=200_000,
+                hostname="worker-host",
+                pid_is_running=lambda _pid: False,
+            )
+
+            self.assertEqual(removed, 1)
+            self.assertFalse(os.path.exists(stale))
+
+    def test_orphan_temp_recovery_removes_assets_after_abrupt_subprocess_exit(self):
+        with tempfile.TemporaryDirectory() as root:
+            script = (
+                "import os, sys; "
+                "from hosted_worker import _create_worker_temp_dir; "
+                "path = _create_worker_temp_dir(sys.argv[1]); "
+                "open(os.path.join(path, 'source.mp4'), 'wb').write(b'private-source'); "
+                "print(path, flush=True); "
+                "os._exit(0)"
+            )
+            child = subprocess.run(
+                [sys.executable, "-c", script, root],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            orphan = child.stdout.strip()
+            self.assertTrue(os.path.isfile(os.path.join(orphan, "source.mp4")))
+            old_time = 100_000
+            os.utime(orphan, (old_time, old_time))
+
+            removed = _cleanup_orphan_worker_temp_dirs(
+                temp_root=root,
+                min_age_seconds=3600,
+                now=200_000,
+            )
+
+            self.assertEqual(removed, 1)
+            self.assertFalse(os.path.exists(orphan))
+
+    def test_orphan_temp_recovery_keeps_live_process_directories(self):
+        with tempfile.TemporaryDirectory() as root:
+            active = _create_worker_temp_dir(root, hostname="worker-host", pid=123)
+            old_time = 100_000
+            os.utime(active, (old_time, old_time))
+
+            removed = _cleanup_orphan_worker_temp_dirs(
+                temp_root=root,
+                min_age_seconds=3600,
+                now=200_000,
+                hostname="worker-host",
+                pid_is_running=lambda _pid: True,
+            )
+
+            self.assertEqual(removed, 0)
+            self.assertTrue(os.path.isdir(active))
+            self.assertTrue(os.path.isfile(os.path.join(active, WORKER_TEMP_OWNER_FILENAME)))
+
+    def test_orphan_temp_recovery_keeps_foreign_host_and_fresh_directories(self):
+        with tempfile.TemporaryDirectory() as root:
+            foreign = _create_worker_temp_dir(root, hostname="another-host", pid=424242)
+            fresh = _create_worker_temp_dir(root, hostname="worker-host", pid=424243)
+            old_time = 100_000
+            os.utime(foreign, (old_time, old_time))
+
+            removed = _cleanup_orphan_worker_temp_dirs(
+                temp_root=root,
+                min_age_seconds=3600,
+                now=200_000,
+                hostname="worker-host",
+                pid_is_running=lambda _pid: False,
+            )
+
+            self.assertEqual(removed, 0)
+            self.assertTrue(os.path.isdir(foreign))
+            self.assertTrue(os.path.isdir(fresh))
+
+    def test_platform_variant_temp_directory_is_recovered_after_process_exit(self):
+        with tempfile.TemporaryDirectory() as root:
+            code = (
+                "import os; from hosted_worker import _create_worker_temp_dir; "
+                "p=_create_worker_temp_dir(temp_root=os.environ['TEMP_ROOT'], "
+                "hostname='host-a', pid=987654, prefix='nexus-platform-variant-'); "
+                "open(os.path.join(p, 'variant.mp4'), 'wb').write(b'partial'); os._exit(0)"
+            )
+            env = dict(os.environ, TEMP_ROOT=root, PYTHONPATH=os.getcwd())
+            subprocess.run([sys.executable, "-c", code], env=env, check=True)
+            entries = os.listdir(root)
+            self.assertEqual(len(entries), 1)
+            self.assertTrue(entries[0].startswith("nexus-platform-variant-"))
+            directory = os.path.join(root, entries[0])
+            old = time.time() - 48 * 60 * 60
+            os.utime(directory, (old, old))
+            removed = _cleanup_orphan_worker_temp_dirs(
+                temp_root=root, now=time.time(), hostname="host-a",
+                pid_is_running=lambda pid: False,
+            )
+            self.assertEqual(removed, 1)
+            self.assertFalse(os.path.exists(directory))
+
+    def test_orphan_temp_recovery_ignores_unmarked_and_symlink_entries(self):
+        with tempfile.TemporaryDirectory() as root:
+            unmarked = tempfile.mkdtemp(prefix="nexus-worker-assets-", dir=root)
+            old_time = 100_000
+            os.utime(unmarked, (old_time, old_time))
+            target = tempfile.mkdtemp(dir=root)
+            link = os.path.join(root, "nexus-worker-assets-link")
+            os.symlink(target, link)
+
+            removed = _cleanup_orphan_worker_temp_dirs(
+                temp_root=root,
+                min_age_seconds=3600,
+                now=200_000,
+                hostname="worker-host",
+                pid_is_running=lambda _pid: False,
+            )
+
+            self.assertEqual(removed, 0)
+            self.assertTrue(os.path.isdir(unmarked))
+            self.assertTrue(os.path.islink(link))
+            self.assertTrue(os.path.isdir(target))
+
     def test_render_worker_concurrency_is_opt_in_and_bounded(self):
         self.assertEqual(_configured_worker_concurrency(""), 1)
         self.assertEqual(_configured_worker_concurrency("invalid"), 1)
@@ -171,6 +317,7 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertIn("project_assets", captured)
         admin.get_studio_asset.assert_called_once_with("asset-video-1", JOB["workspace_id"])
         self.assertFalse(os.path.exists(captured["project_assets"]["asset-video-1"]))
+        self.assertFalse(os.path.exists(os.path.dirname(captured["project_assets"]["asset-video-1"])))
 
     def test_studio_source_temp_asset_is_removed_when_renderer_raises(self):
         admin = Mock()
@@ -194,6 +341,44 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertTrue(process_one_job(admin, "worker-test", renderer=failing_renderer))
         self.assertIn("asset_path", captured)
         self.assertFalse(os.path.exists(captured["asset_path"]))
+        self.assertFalse(os.path.exists(os.path.dirname(captured["asset_path"])))
+        admin.finish_shorts_job.assert_called_once()
+        self.assertFalse(admin.finish_shorts_job.call_args.args[2])
+
+    def test_studio_source_temp_directory_is_removed_when_upload_fails(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.get_job_studio_project.return_value = {
+            "schema_version": 1,
+            "project_id": "project-1",
+            "revision": 1,
+            "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
+            "duration_ms": 5000,
+            "tracks": [{"id": "video-1", "kind": "video", "order": 0, "clips": [{"id": "clip-1", "asset_id": "asset-video-1", "source_in_ms": 0, "source_out_ms": 5000, "timeline_start_ms": 0, "rate": 1.0}]}],
+        }
+        admin.get_studio_asset.return_value = {"asset_id": "asset-video-1", "media_type": "video/mp4", "content": b"private-source-video"}
+        admin.upload_storage_object.side_effect = RuntimeError("controlled upload failure")
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            output_path = handle.name
+        captured = {}
+
+        def renderer(*args, **kwargs):
+            source_path = kwargs["project_assets"]["asset-video-1"]
+            captured["source_path"] = source_path
+            self.assertTrue(os.path.isfile(source_path))
+            return output_path, "Timeline title", "Timeline script"
+
+        try:
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=Mock(return_value={"ok": True, "errors": []})))
+        finally:
+            if os.path.exists(output_path):
+                os.remove(output_path)
+
+        self.assertIn("source_path", captured)
+        self.assertFalse(os.path.exists(captured["source_path"]))
+        self.assertFalse(os.path.exists(os.path.dirname(captured["source_path"])))
+        admin.upload_storage_object.assert_called_once()
         admin.finish_shorts_job.assert_called_once()
         self.assertFalse(admin.finish_shorts_job.call_args.args[2])
 

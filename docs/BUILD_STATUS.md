@@ -729,3 +729,12 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - The hosted worker now registers the temp path before writing downloaded Studio source bytes, preventing an untracked partial file if the write raises.
 - Added a deterministic regression for write failure and cleanup. Exact updated-head CI is pending; do not mark verified until it passes.
 - Forced process termination and persistent filesystem crash/restart cleanup remain unverified.
+
+
+## 2026-12-07 — hosted worker orphaned temp directory recovery
+
+- New Draft follow-up branch `fix/hosted-worker-temp-orphan-recovery-20261207` isolates Studio source temp assets in private per-job directories with an owner marker.
+- Startup reconciliation is deliberately fail-closed: only directories older than 24 hours, with a recognized regular marker, matching hostname, and confirmed-dead PID are removed. Live, fresh, foreign-host, malformed, unmarked, and symlink entries are preserved.
+- Regression tests include a child subprocess that exits abruptly with `os._exit(0)`, followed by same-host orphan cleanup, plus preservation boundaries; normal and handled-exception job cleanup assert the whole per-job directory is removed.
+- Implementation/test commit `9929a4bdf5319fcf962d1d1dd427c6dc5eedb0a0` passed NEXUS validation [47765061244](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47765061244), isolated local Supabase validation [47765061331](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47765061331), and bounded autopilot [47765061281](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47765061281). The Python suite ran 1,200 tests and includes the abrupt-subprocess-exit recovery regression.
+- Status: **OFFLINE_CI_VERIFIED**. This demonstrates abrupt subprocess-exit recovery on the CI runner's temporary filesystem only; target hosted/persistent filesystem recovery, multi-host cleanup, and production acceptance remain unverified.

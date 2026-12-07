@@ -579,3 +579,12 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - A follow-up worker fix registers the temp path in the cleanup list immediately after file creation and before writing source bytes. This closes the partial-write exception leak.
 - Regression coverage injects a controlled write failure, then checks that the temp file is removed and the job fails safely.
 - Await exact-head CI before marking verified. This does not implement or prove cleanup after forced process termination or filesystem restart.
+
+
+## 2026-12-07 — hosted worker orphan recovery follow-up
+
+- Branch `fix/hosted-worker-temp-orphan-recovery-20261207` (parent PR #126) places downloaded Studio timeline sources in a private per-job temp directory with an owner marker. Normal and handled-exception cleanup removes the directory.
+- Startup cleanup is restricted to aged (24-hour minimum), marked, same-host directories whose recorded PID is confirmed absent. It retains live-PID, fresh, foreign-host, malformed/unmarked, and symlink candidates.
+- Regression tests launch a child process that writes an asset and exits abruptly via `os._exit(0)`; the parent then runs same-host stale-directory reconciliation. This proves the helper's behavior on the CI runner's temporary filesystem, not on the target persistent hosted filesystem. Foreign-host orphans remain for safety; PID reuse may conservatively retain stale data.
+- Implementation/test commit `9929a4bdf5319fcf962d1d1dd427c6dc5eedb0a0` passed NEXUS validation (Python + frontend syntax), isolated local Supabase migration validation, and bounded autopilot. The Python log explicitly confirms the abrupt-subprocess orphan-recovery test passed within the 1,200-test suite.
+- This is offline CI verification only. Target hosted/persistent filesystem behavior, multi-host cleanup, and production acceptance remain unverified. No merge, deployment, live provider, live DB mutation, upload, publication, or paid service.

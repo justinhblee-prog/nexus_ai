@@ -8,8 +8,12 @@ and stops at human review; it never uploads to YouTube.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
+import shutil
+import stat
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 import os
 import socket
 import tempfile
@@ -28,6 +32,116 @@ MAX_RENDER_BYTES = 100 * 1024 * 1024
 DEFAULT_LEASE_SECONDS = 600
 DEFAULT_MAX_ATTEMPTS = 3
 MAX_RENDER_WORKERS = 8
+WORKER_TEMP_DIR_PREFIX = "nexus-worker-assets-"
+PLATFORM_VARIANT_TEMP_DIR_PREFIX = "nexus-platform-variant-"
+WORKER_TEMP_DIR_PREFIXES = (WORKER_TEMP_DIR_PREFIX, PLATFORM_VARIANT_TEMP_DIR_PREFIX)
+WORKER_TEMP_OWNER_FILENAME = ".nexus-worker-owner.json"
+DEFAULT_ORPHAN_TEMP_MIN_AGE_SECONDS = 24 * 60 * 60
+
+
+def _worker_pid_is_running(pid):
+    """Return True when a PID exists; unknown permission/platform errors fail safe."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return True
+    return True
+
+
+def _create_worker_temp_dir(temp_root=None, hostname=None, pid=None, prefix=WORKER_TEMP_DIR_PREFIX):
+    """Create a private per-job directory with a small crash-recovery ownership marker."""
+    root = temp_root or tempfile.gettempdir()
+    directory = tempfile.mkdtemp(prefix=prefix, dir=root)
+    marker = {
+        "version": 1,
+        "hostname": hostname or socket.gethostname(),
+        "pid": int(pid if pid is not None else os.getpid()),
+        "created_at": time.time(),
+    }
+    marker_path = os.path.join(directory, WORKER_TEMP_OWNER_FILENAME)
+    try:
+        descriptor = os.open(marker_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump(marker, handle, separators=(",", ":"))
+            handle.flush()
+            os.fsync(handle.fileno())
+    except Exception:
+        shutil.rmtree(directory, ignore_errors=True)
+        raise
+    return directory
+
+
+@contextmanager
+def _managed_worker_temp_dir(prefix):
+    directory = _create_worker_temp_dir(prefix=prefix)
+    try:
+        yield directory
+    finally:
+        try:
+            shutil.rmtree(directory)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            logger.warning("Could not remove temporary worker directory %s", os.path.basename(directory))
+
+
+def _cleanup_orphan_worker_temp_dirs(
+    temp_root=None,
+    min_age_seconds=DEFAULT_ORPHAN_TEMP_MIN_AGE_SECONDS,
+    now=None,
+    hostname=None,
+    pid_is_running=None,
+):
+    """Remove only aged, marked job dirs owned by a dead process on this host."""
+    root = temp_root or tempfile.gettempdir()
+    current_time = time.time() if now is None else float(now)
+    current_host = hostname or socket.gethostname()
+    is_running = pid_is_running or _worker_pid_is_running
+    removed = 0
+    try:
+        entries = os.scandir(root)
+    except OSError:
+        logger.warning("Could not scan worker temp root for orphaned job directories")
+        return 0
+    with entries:
+        for entry in entries:
+            if not entry.name.startswith(WORKER_TEMP_DIR_PREFIXES):
+                continue
+            try:
+                if not entry.is_dir(follow_symlinks=False):
+                    continue
+                directory_stat = entry.stat(follow_symlinks=False)
+                if current_time - directory_stat.st_mtime < max(0, min_age_seconds):
+                    continue
+                marker_path = os.path.join(entry.path, WORKER_TEMP_OWNER_FILENAME)
+                marker_stat = os.lstat(marker_path)
+                if not stat.S_ISREG(marker_stat.st_mode):
+                    continue
+                with open(marker_path, "r", encoding="utf-8") as handle:
+                    marker = json.load(handle)
+                if not isinstance(marker, dict) or marker.get("version") != 1:
+                    continue
+                if marker.get("hostname") != current_host:
+                    continue
+                pid = marker.get("pid")
+                if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+                    continue
+                if is_running(pid):
+                    continue
+                # mkdtemp creates a private directory; rmtree does not follow
+                # symlink entries inside it. Invalid or uncertain ownership is kept.
+                shutil.rmtree(entry.path)
+                removed += 1
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError, TypeError, json.JSONDecodeError):
+                logger.warning("Could not safely reconcile worker temp directory %s", entry.name)
+    return removed
+
 
 
 def _configured_worker_concurrency(raw_value=None):
@@ -280,6 +394,7 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
     heartbeat.start()
 
     video_path = None
+    worker_temp_dir = None
     project_asset_paths = []
     storage_key = None
     uploaded = False
@@ -288,6 +403,7 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
     job_started_at = time.perf_counter()
     phase_started_at = job_started_at
     try:
+        worker_temp_dir = _create_worker_temp_dir()
         _record_job_event(admin, job, "render.started", {"stage": "drafting", "attempt": job.get("attempts")})
         _record_job_event(admin, job, "render.phase", {"phase": "generating"})
         # Settings are loaded through the server-only adapter; user JWTs never receive service credentials.
@@ -321,7 +437,7 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
                 total_asset_bytes += len(content)
                 if len(content) > 100 * 1024 * 1024 or total_asset_bytes > 500 * 1024 * 1024:
                     raise SupabaseAdminError("Studio timeline source media exceeds the render worker budget", 413)
-                with tempfile.NamedTemporaryFile(prefix="nexus-studio-asset-", suffix=extension, delete=False) as handle:
+                with tempfile.NamedTemporaryFile(prefix="nexus-studio-asset-", suffix=extension, delete=False, dir=worker_temp_dir) as handle:
                     # Register ownership before writing so a partial/failed write is
                     # still covered by the worker's finally cleanup.
                     project_asset_paths.append(handle.name)
@@ -427,6 +543,11 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
                     os.remove(asset_path)
                 except OSError:
                     logger.warning("Could not remove local Studio source asset for job %s", job_id)
+        if worker_temp_dir and os.path.isdir(worker_temp_dir):
+            try:
+                shutil.rmtree(worker_temp_dir)
+            except OSError:
+                logger.warning("Could not remove worker temp directory for job %s", job_id)
 
 
 def run_worker():
@@ -438,6 +559,9 @@ def run_worker():
     except SupabaseAdminError as exc:
         logger.error("Hosted render worker configuration is invalid (%s)", type(exc).__name__)
         return
+    recovered_temp_dirs = _cleanup_orphan_worker_temp_dirs()
+    if recovered_temp_dirs:
+        logger.info("Removed %s orphaned hosted-worker temp directories", recovered_temp_dirs)
     worker_id = os.getenv("NEXUS_HOSTED_WORKER_ID", "").strip() or f"{socket.gethostname()}-{os.getpid()}"
     try:
         poll_seconds = max(1, min(60, int(os.getenv("NEXUS_HOSTED_WORKER_POLL_SECONDS", "5"))))
