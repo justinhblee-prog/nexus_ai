@@ -8,6 +8,7 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $log = Join-Path $logDir ("cycle-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".log")
 $lockPath = Join-Path $stateDir "supervisor.lock"
 $lock = $null
+$lockAcquired = $false
 function Write-Log([string]$Message) { Add-Content -LiteralPath $log -Value ("[{0}] {1}" -f (Get-Date -Format o),$Message) }
 function Invoke-Git([string[]]$Arguments,[switch]$AllowFailure) {
     $result = & git -C $repo @Arguments 2>&1
@@ -32,6 +33,7 @@ function Assert-RequiredCi([string]$Commit) {
 }
 try {
     $lock = [System.IO.File]::Open($lockPath,[System.IO.FileMode]::CreateNew,[System.IO.FileAccess]::Write,[System.IO.FileShare]::None)
+    $lockAcquired = $true
     $lockBytes = [System.Text.Encoding]::UTF8.GetBytes([string]$PID)
     $lock.Write($lockBytes,0,$lockBytes.Length)
     $lock.Flush()
@@ -101,5 +103,5 @@ try {
 catch { Write-Log ("BLOCKED: " + $_.Exception.Message); exit 1 }
 finally {
     if ($lock) { $lock.Dispose() }
-    if (Test-Path $lockPath) { Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue }
+    if ($lockAcquired -and (Test-Path $lockPath)) { Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue }
 }
