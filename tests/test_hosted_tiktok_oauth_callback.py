@@ -142,6 +142,17 @@ class HostedTikTokOAuthCallbackTests(unittest.TestCase):
         self.admin.update_connection.assert_called_once()
         self.assertEqual(self.admin.update_connection.call_args.args[2]["status"], "reauth_required")
 
+    def test_channel_persistence_failure_marks_connection_for_reauthorization(self):
+        self.admin.upsert_channel.side_effect = api_server.SupabaseAdminError("channel write failed")
+        self.admin.update_connection.return_value = [{"connection_id": CONNECTION_ID}]
+        with self.patches():
+            response = self.invoke()
+
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("tiktok=error", response.headers["location"])
+        self.admin.update_connection.assert_called_once()
+        self.assertEqual(self.admin.update_connection.call_args.args[2]["status"], "reauth_required")
+
     def test_membership_downgrade_during_consent_stops_before_persistence(self):
         self.admin.list_account_user_memberships.side_effect = [
             [{"workspace_id": WORKSPACE_ID, "role": "owner"}],
