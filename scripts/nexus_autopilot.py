@@ -175,7 +175,7 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
                 if item.name in {".git", ".nexus-autopilot", ".venv", "venv", "node_modules", "__pycache__"}:
                     continue
                 entries.append(item.name + ("/" if item.is_dir() else ""))
-            return "\\n".join(entries[:250])
+            return "\n".join(entries[:250])
         if name == "read_file":
             path = _safe_repo_path(cwd, str(args["path"]))
             if not path.is_file():
@@ -204,7 +204,7 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
                 return "ERROR: unknown check name"
             result = subprocess.run(command, cwd=cwd, text=True, stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, timeout=900, check=False)
-            return f"EXIT {result.returncode}\\n{result.stdout[-12000:]}"
+            return f"EXIT {result.returncode}\n{result.stdout[-12000:]}"
     except Exception as exc:
         return f"ERROR: {type(exc).__name__}: {exc}"
     return "ERROR: unsupported tool"
@@ -277,7 +277,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             "with keys name and arguments, using only list_files/read_file/write_file/run_check; "
             "do not wrap it in markdown or invent tool names."
         )},
-        {"role": "user", "content": prompt + "\\n\\nPrevious failed attempts (diagnose and avoid repeating the same failure):\\n" + prior_text},
+        {"role": "user", "content": prompt + "\n\nPrevious failed attempts (diagnose and avoid repeating the same failure):\n" + prior_text},
     ]
     deadline = time.monotonic() + timeout
     transcript: list[str] = []
@@ -309,8 +309,8 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             checks_satisfied = required_checks.issubset(verified_checks) if required_checks else bool(verified_checks)
             if not final or not checks_satisfied or changes_since_check:
                 missing = sorted(required_checks - verified_checks)
-                return 1, "Agent must run every required passing check after its last file edit before the job can complete. Missing: " + str(missing) + "\\n" + "\\n".join(transcript)[-16000:]
-            return 0, "\\n".join(transcript)[-16000:]
+                return 1, "Agent must run every required passing check after its last file edit before the job can complete. Missing: " + str(missing) + "\n" + "\n".join(transcript)[-16000:]
+            return 0, "\n".join(transcript)[-16000:]
         for call in tool_calls:
             fn = call.get("function", {})
             name = fn.get("name", "")
@@ -326,7 +326,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
                 changes_since_check = False
             transcript.append(f"{name}: {output[:2000]}")
             messages.append({"role": "tool", "name": name, "content": output})
-    return 1, "local Ollama agent reached the 24-turn tool-call limit\\n" + "\\n".join(transcript)[-12000:]
+    return 1, "local Ollama agent reached the 24-turn tool-call limit\n" + "\n".join(transcript)[-12000:]
 
 
 def apply_approvals(backlog: dict[str, Any], state: dict[str, Any],
@@ -367,17 +367,17 @@ def execute_task(task: dict[str, Any], cwd: Path, enable_agent: bool,
             "prompt": (
                 "A declared NEXUS validation job failed. Diagnose the root cause, "
                 "make the smallest safe correction, and run a passing predefined check "
-                "after the final edit. Do not weaken tests or repository guardrails.\\n"
-                f"Failed job: {task.get('id')} / {task.get('title', '')}\\n"
-                f"Command: {task.get('command', [])}\\n"
-                f"Exit code: {code}\\nOutput:\\n{output[-10000:]}"
+                "after the final edit. Do not weaken tests or repository guardrails.\n"
+                f"Failed job: {task.get('id')} / {task.get('title', '')}\n"
+                f"Command: {task.get('command', [])}\n"
+                f"Exit code: {code}\nOutput:\n{output[-10000:]}"
             ),
         }
         repair_code, repair_output = run_agent(repair_task, cwd, timeout)
         if repair_code != 0:
-            return repair_code, output + "\\n[repair attempt]\\n" + repair_output
+            return repair_code, output + "\n[repair attempt]\n" + repair_output
         retry_code, retry_output = run_command(task.get("command", []), cwd, timeout)
-        return retry_code, output + "\\n[repair applied]\\n" + repair_output + "\\n[retest]\\n" + retry_output
+        return retry_code, output + "\n[repair applied]\n" + repair_output + "\n[retest]\n" + retry_output
     return code, output
 
 
