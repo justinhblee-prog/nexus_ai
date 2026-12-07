@@ -1707,7 +1707,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                     encrypted_refresh = encrypt_refresh_token(rotated_refresh_token)
                     # Keep every scope the user originally granted. The Analytics client uses
                     # only its read-only subset; persisting that subset here would silently
-                    # remove youtube.upload from the stored Publishing capability.
+                    # remove the separately granted upload permission from Publishing.
                     admin.upsert_credential(connection_id, workspace_id, encrypted_refresh["ciphertext_hex"], encrypted_refresh["key_version"], sorted(scopes), credentials.expiry.isoformat() if credentials.expiry else None)
                 analytics = build("youtubeAnalytics", "v2", credentials=credentials, cache_discovery=False)
                 youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
