@@ -1,3 +1,14 @@
+## Current work — 2026-12-07 — render telemetry data-quality diagnostics
+
+- Work item `NEXUS-RENDER-TELEMETRY-DATA-QUALITY-20261207`: **IMPLEMENTED_UNVERIFIED**.
+- Draft PR [#124](https://github.com/justinhblee-prog/nexus_ai/pull/124), branch `feat/render-capacity-data-quality-20261207`, stacked on PR #122's hosted-render-worker branch.
+- Code/test commit: `ce43853648a267a55c1e9334756fea071528db8a`; adds malformed/duplicate telemetry counters and regression coverage.
+- Exact final-head Python-quality validation has not completed. The bounded-autopilot workflow is not a substitute for the analyzer test suite.
+- No customer/production media, persistent-storage recovery, target ClamAV, production storage, legal retention, live provider, or deployment validation is claimed.
+- PR remains Draft/Open/Unmerged. No merge, deployment, live DB/provider action, publication, paid service, or protected-branch write.
+
+---
+
 ## Authoritative status — 2026-12-04 — NEXUS L0-L3 exact-head acceptance
 
 - Canonical repository: `justinhblee-prog/nexus_ai`. Current candidate: PR [#81](https://github.com/justinhblee-prog/nexus_ai/pull/81), branch `integration/nexus-l0-l3-finalization-20261204`, exact application/test HEAD `59e06c6f96e2aed0420502433d0cb2f594fa1c72`, base `feat/nexus-studio-audio-waveform-20261204` at `1a8608cba8a91e7e3c6f385e137b37645fe91c96`.
