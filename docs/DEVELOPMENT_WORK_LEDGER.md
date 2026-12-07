@@ -1478,3 +1478,11 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Corrected the PR #126 fail-closed governance allowlist by adding only its exact base `feat/hosted-render-worker-concurrency-20261206`; no wildcard or main-write permission.
 - Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. These tests cover normal and handled-exception cleanup only; abrupt process termination, persistent filesystem restart recovery, and orphan janitor behavior remain **NOT VERIFIED** and are not claimed.
 - Safety: offline test/governance/docs only; no live provider, live database mutation, deployment, upload, publication, merge, main write, force-push, shared-branch rewrite, or paid service.
+
+
+## Hosted worker partial Studio asset write cleanup — 2026-12-07
+
+- Follow-up to `NEXUS-HOSTED-WORKER-STUDIO-TEMP-ASSET-CLEANUP-20261207`.
+- Fixed an exception-path gap: the worker now records ownership of the newly created Studio source temp path before writing bytes, so a failed/partial write remains visible to the existing `finally` cleanup.
+- Added a regression using a controlled temp-file write failure; it verifies the partial temp file is removed and the job is finalized unsuccessfully.
+- Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. This remains handled-exception cleanup coverage, not forced-process crash/restart recovery.
