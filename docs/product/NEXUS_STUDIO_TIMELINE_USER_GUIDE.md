@@ -29,6 +29,7 @@ Open a queued job in the workspace job list and choose **타임라인 편집**. 
 - Enter a reviewed KO / EN / JA translation in **다국어 AI 더빙 트랙 생성**. Choose the existing Edge TTS server voice or the optional **로컬 Qwen3-TTS** engine. Qwen runs only through the user's loopback service at 127.0.0.1:8766; it uses built-in language-specific voices and returns WAV. The editor splits the script into bounded sentence segments, saves each segment as a private workspace audio asset, and places the segments sequentially on the same language-tagged audio track. Setup is documented in [NEXUS local TTS worker](NEXUS_LOCAL_TTS_WORKER.md).
 - Each generated voice segment also creates a timed subtitle cue aligned to its audio segment. The selected dub locale is stored in the versioned project. Rendering uses only that locale's dub track and subtitle track; other language dubs remain in the project for later exports. This does not automatically translate the script: provide a reviewed translation for each language.
 - The selected subtitle language is rendered as timed overlays. Review and correct cues before saving.
+- The saved project `render_language` selects the matching localized audio and caption tracks when no per-render override is supplied. Regional tags such as `ja-JP` and `en-US` resolve to the supported base language. If multiple localized audio tracks exist without a selected render language, rendering is rejected instead of mixing languages.
 
 ## Current limits
 
