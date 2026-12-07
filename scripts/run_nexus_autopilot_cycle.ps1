@@ -175,6 +175,12 @@ try {
     }
     $state = Get-Content -Raw -LiteralPath $statePath | ConvertFrom-Json
     $agentState = $state.tasks.'continuous-engineering-agent'
+    $agentHistory = @($agentState.history)
+    $lastAgentAttempt = if ($agentHistory.Count -gt 0) { $agentHistory[-1] } else { $null }
+    if ($agentState.status -eq "blocked" -and $lastAgentAttempt.kind -eq "no-safe-work") {
+        Write-Log "IDLE: no unblocked implementation item remains; waiting for backlog or source-head change. Approval gates remain untouched."
+        exit 0
+    }
     if (-not $agentState -or $agentState.status -ne "succeeded") {
         throw "Recurring coding-agent task did not succeed; no commit or push is permitted."
     }
