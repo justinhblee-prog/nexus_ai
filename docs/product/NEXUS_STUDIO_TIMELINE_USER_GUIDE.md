@@ -21,6 +21,7 @@ Open a queued job in the workspace job list and choose **타임라인 편집**. 
 ## Save and render
 
 - Project saves use optimistic revisions; stale writes return a conflict rather than overwriting newer edits.
+- **실행 취소 / 다시 실행** controls restore the prior/current editor-session snapshot through the revision-safe API. Every restore is appended as a new immutable revision; stale concurrent edits return a conflict. The session undo/redo stack resets when a project is reopened, while the full revision metadata remains retained.
 - Editing is limited to queued jobs. The render worker loads the saved project revision and its workspace-owned assets, then composes the timeline into MP4 using the existing FFmpeg/MoviePy pipeline.
 - Background music and source-video audio remain mixed with narration. An explicitly language-tagged dub track suppresses the default script narration for that locale, preventing double voices.
 - Enter a reviewed KO / EN / JA translation in **다국어 AI 더빙 트랙 생성**. Choose the existing Edge TTS server voice or the optional **로컬 Qwen3-TTS** engine. Qwen runs only through the user's loopback service at 127.0.0.1:8766; it uses built-in language-specific voices and returns WAV. The editor splits the script into bounded sentence segments, saves each segment as a private workspace audio asset, and places the segments sequentially on the same language-tagged audio track. Setup is documented in [NEXUS local TTS worker](NEXUS_LOCAL_TTS_WORKER.md).
