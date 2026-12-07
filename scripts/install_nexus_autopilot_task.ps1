@@ -55,7 +55,8 @@ $logon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($daily,$logon) -Principal $principal -Settings $settings -Description "Runs NEXUS local Ollama coding agent after exact-head GitHub CI gates; commits and fast-forward-pushes only validated work to PR #131 feature branch." -Force | Out-Null
-Write-Output "Installed: $TaskName"
+Start-ScheduledTask -TaskName $TaskName
+Write-Output "Installed and started initial cycle: $TaskName"
 Write-Output "Repository: $repo"
 Write-Output "Branch: $branch"
 Write-Output "Schedule: at user logon and every 30 minutes while Windows is available."
