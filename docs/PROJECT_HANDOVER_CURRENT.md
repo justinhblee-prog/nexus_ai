@@ -563,3 +563,12 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Read-only verification against live Supabase project `ai_studio` / `lmdhgqfqvfyymfrovaty` confirmed daily and weekly scans both `success`, each with 94 successful sources and 0 failed sources; each period persisted 500 current signal rows across 46 regions. The scan summary reports 1,036 collected items per period before the 500-row persisted inventory cap. The observation history contains 3,000 rows. Latest signal timestamps were 2026-12-05 00:59:35 UTC (daily) and 01:00:23 UTC (weekly).
 - This supersedes the earlier statement that the first scheduled post-change run had not yet been observed. Scheduled ingestion and persistence are now **VERIFIED for this run**; continued six-hour reliability still requires observing subsequent scheduled runs.
 - The database check was SELECT-only. No migration, manual write, worker activation, credential change, upload, or publication was performed. Human review and provider approval gates remain enforced.
+
+
+## 2026-12-07 — hosted worker temp-file cleanup follow-up
+
+- PR #126 adds offline regression coverage for removal of downloaded Studio timeline source temp files after both successful rendering and a handled renderer exception. The test also confirms the failed job is finalized as unsuccessful.
+- PR #126's governance checker adds only its exact stack base `feat/hosted-render-worker-concurrency-20261206`; this addresses the earlier governance gate mismatch without widening permissions.
+- Updated-head CI must be checked against the final commit SHA before marking verified.
+- Explicit limitation: Python `finally` cleanup does not execute after forced process termination. Persistent filesystem crash/restart cleanup is still **NOT VERIFIED**; do not describe these tests as crash recovery.
+- No merge, deployment, live provider call, live DB mutation, upload, publication, or paid service.
