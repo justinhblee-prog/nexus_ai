@@ -1,3 +1,13 @@
+# STUDIO-CAPTION-TEXT-GUARD-20261207 — reject blank subtitle cues
+
+- **Status: IMPLEMENTED; exact-head CI verification pending.** Canonical project validation now rejects empty and whitespace-only caption cue text, in addition to enforcing the existing string type and 2,000-character ceiling. This prevents blank cue records from being persisted and silently omitted during MP4 rendering.
+- **Regression:** `test_rejects_empty_or_whitespace_only_caption_text` covers empty, spaces-only, and newline/tab-only cue text.
+- **Files:** `studio_project.py`, `tests/test_studio_project.py`, `docs/product/NEXUS_STUDIO_TIMELINE_USER_GUIDE.md`.
+- **Verification:** awaiting all five required exact-HEAD workflows; no completion claim until they pass.
+- **Safety:** PR #131 remains Draft/Open/Unmerged. No live database, deployment, worker activation, paid service, provider upload or publishing.
+
+---
+
 # STUDIO-SUBTITLE-IMPORT-GUARD-20261207 — bounded SRT/WebVTT import
 
 - **Status: IMPLEMENTED + EXACT-HEAD CI VERIFIED.** Subtitle import now rejects files larger than 2 MiB, more than 3,000 cues, invalid seconds/minutes when an hour field is present, non-positive cue durations, and cues extending beyond the current project's duration. The active caption track is replaced only after the entire file has parsed successfully, preserving existing cues on failure.
