@@ -1457,3 +1457,14 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Exact PR #109 UI/runtime failure was inspected from run #47543648480, job `validate`. The failing step was `Enforce NEXUS development governance`, with the exact message: `unexpected PR base branch`. The event environment identifies base ref `test/nexus-approved-trend-context-integrity-20261206` and base SHA `a386cadd...`. Docker/runtime render, Windows backup/restore, and other downstream steps shown in that run succeeded or were skipped after the governance gate. This is a governance allowlist failure, not a demonstrated application/runtime regression. PR #110's own UI/runtime and isolated Supabase checks succeeded; do not rewrite PR #109's historical failed check as success.
 - PR #117 latest exact head `872f21ffd2a7e16cd960f6c9893c135b2a22893d`: NEXUS validation run #47620841886, UI/runtime run #47620841840, and isolated Supabase migration run #47620841827 all completed SUCCESS; Vercel status is SUCCESS. No pull_request run was returned for a later push event, and the user PC's Task Scheduler/local runner remains unverified and uninstalled.
 - Safety boundary unchanged: no merge, deployment, live Supabase mutation, task approval, provider upload/publication, paid service, or local PC action was performed.
+
+
+## Hosted render mid-flight lease-loss regression — 2026-12-07
+
+- Work item: `NEXUS-HOSTED-RENDER-MIDFLIGHT-LEASE-LOSS-20261207`.
+- Parent: hosted worker concurrency Draft PR #122, exact base head `78c2d2baedc04220a6ab0fef50a0968f9ab7ce21`.
+- Dedicated branch: `test/hosted-render-worker-midflight-lease-loss-20261207`.
+- Adds a deterministic regression in which the heartbeat thread reports lease loss while the renderer is still running. The renderer is allowed to return, but the worker must stop before QA, storage upload, asset creation, or successful completion.
+- This is offline worker-control-flow coverage only; it does not simulate persistent filesystem crash/restart, target lease service behavior, target ClamAV, or customer media.
+- Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**.
+- Safety: test-only; no live provider calls, DB writes, deployment, upload, publication, merge, main write, force-push, or shared-branch rewrite.
