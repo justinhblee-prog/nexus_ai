@@ -613,5 +613,32 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             persist_period(Mock(), "monthly", "unused.db")
 
 
+    def test_reader_preserves_persisted_category_for_global_intelligence(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{
+                "region": "KR", "rank_no": 1, "topic": "AI agent launch",
+                "matched_channel": "Future Leak", "source_name": "Google Trends KR",
+                "source_url": "https://example.test/trend", "source_score": 81,
+                "source_score_label": "Google Trends index", "created_at": "2026-12-06T00:00:00",
+            }],
+            [{
+                "status": "success", "completed_at": "2026-12-06T00:01:00",
+                "source_summary": {"Google Trends KR": {"region": "KR", "status": "success"}},
+            }],
+            [],
+        ]
+
+        result = read_shared_trends(client, limit=10)
+
+        projection = client.select.call_args_list[0].args[1]["select"].split(",")
+        self.assertIn("matched_channel", projection)
+        self.assertEqual(result["items"][0]["matched_channel"], "Future Leak")
+        self.assertEqual(result["category_summary"], [{
+            "category": "Future Leak", "signal_count": 1, "market_count": 1,
+            "source_count": 1, "regions": ["KR"],
+        }])
+
+
 if __name__ == "__main__":
     unittest.main()
