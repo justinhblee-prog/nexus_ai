@@ -218,6 +218,10 @@ class HostedWorkerTests(unittest.TestCase):
                 created["path"] = self.handle.name
                 return self
 
+            @property
+            def name(self):
+                return self.handle.name
+
             def write(self, _content):
                 raise OSError("controlled partial write failure")
 
