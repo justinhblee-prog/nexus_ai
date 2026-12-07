@@ -47,7 +47,7 @@ from hosted_trend_store import read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, YOUTUBE_SCOPES, create_oauth_state, create_pkce_pair
-from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError
+from tiktok_oauth import TIKTOK_SCOPES, TikTokOAuthConfig, TikTokOAuthError
 from tiktok_hosted_credentials import TikTokHostedCredentialError, resolve_tiktok_inbox_access_token
 from tiktok_inbox_consent import TIKTOK_INBOX_CONSENT_VERSION, TikTokInboxConsentError, build_tiktok_inbox_consent_snapshot
 from tiktok_inbox_delivery import TikTokInboxDeliveryError, deliver_approved_variant_to_tiktok_inbox, reconcile_tiktok_inbox_delivery
@@ -2426,6 +2426,13 @@ def hosted_tiktok_callback(code: str | None = None, state: str | None = None, er
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
 
         token_data = config.exchange_code(code)
+        granted_scopes = {scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()}
+        required_scopes = set(TIKTOK_SCOPES)
+        if config.inbox_upload_enabled:
+            required_scopes.add("video.upload")
+        if not required_scopes.issubset(granted_scopes):
+            raise TikTokOAuthError("TikTok did not grant the required account and enabled upload scopes")
+        scopes = [scope for scope in (*TIKTOK_SCOPES, "video.upload") if scope in granted_scopes]
         account = config.fetch_account(token_data["access_token"])
         if account["account_id"] != token_data.get("open_id"):
             raise TikTokOAuthError("TikTok account identity did not match the token subject")
@@ -2433,7 +2440,6 @@ def hosted_tiktok_callback(code: str | None = None, state: str | None = None, er
         if not refresh_token:
             raise TikTokOAuthError("TikTok did not return a refresh token")
         encrypted = encrypt_refresh_token(refresh_token, provider="tiktok")
-        scopes = [scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()]
         refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
         token_expires_at = (datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)).isoformat()
 
