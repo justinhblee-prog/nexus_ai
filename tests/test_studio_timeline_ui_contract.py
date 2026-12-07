@@ -124,6 +124,13 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             'id="studio-project-undo"',
             'id="studio-project-redo"',
             'id="studio-project-history"',
+            'id="studio-project-history-select"',
+            'id="studio-project-history-restore"',
+            "studioRevisionHistory",
+            "renderStudioRevisionOptions",
+            "rememberStudioRevision",
+            "direction==='history'",
+            "studioUndoStack=[previousContentRevision]",
             "studioUndoStack",
             "studioRedoStack",
             "loadStudioRevisionHistory",
@@ -143,6 +150,9 @@ class StudioTimelineUiContractTests(unittest.TestCase):
                 self.assertIn(marker, self.ui)
         self.assertIn('"실행 취소":"Undo"', pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8"))
         self.assertIn('"실행 취소":"元に戻す"', pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8"))
+        locale_file = pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8")
+        self.assertIn('"버전 복원":"Restore version"', locale_file)
+        self.assertIn('"버전 복원":"バージョンを復元"', locale_file)
         self.assertIn("!activeStudioProjectEditable||studioHistoryBusy||studioUndoStack.length===0", self.ui)
         self.assertIn("!activeStudioProjectEditable||studioHistoryBusy||studioRedoStack.length===0", self.ui)
 
