@@ -378,6 +378,29 @@ def execute_task(task: dict[str, Any], cwd: Path, enable_agent: bool,
 
 
 
+def reset_state_for_source(state: dict[str, Any], backlog: dict[str, Any], source_head: str) -> bool:
+    """Invalidate non-approval task results when the checked-out source commit changes."""
+    if not source_head or state.get("source_head") == source_head:
+        return False
+    states = state.setdefault("tasks", {})
+    for task in backlog["tasks"]:
+        if task.get("kind") == "approval":
+            continue
+        entry = states.setdefault(task["id"], {"status": "pending", "attempts": 0, "history": []})
+        previous = entry.get("status", "pending")
+        if previous != "pending" or int(entry.get("attempts", 0)) != 0:
+            entry.update(status="pending", attempts=0, invalidated_by_source=source_head)
+            entry.setdefault("history", []).append({
+                "status": "pending", "kind": "source-head-invalidation",
+                "previous_status": previous, "source_head": source_head, "at": now(),
+            })
+    state["source_head"] = source_head
+    state.setdefault("history", []).append({
+        "kind": "source-head-change", "source_head": source_head, "at": now(),
+    })
+    return True
+
+
 def repeat_agent_task(backlog: dict[str, Any], state: dict[str, Any], task_id: str) -> int:
     """Requeue one recurring agent task while preserving its complete history."""
     task = next((item for item in backlog["tasks"] if item["id"] == task_id), None)
@@ -571,6 +594,8 @@ def main() -> int:
                         help="requeue failed tasks only; retain their complete history")
     parser.add_argument("--repeat-agent-task",
                         help="requeue one named recurring agent task; preserve all prior history")
+    parser.add_argument("--source-head",
+                        help="invalidate prior non-approval task results when the source commit changes")
     parser.add_argument("--approve-task", action="append", default=[],
                         help="explicitly approve a named approval-gated backlog task; repeat as needed")
     parser.add_argument("--max-jobs", type=int, default=100,
@@ -598,6 +623,11 @@ def main() -> int:
                 requeued = requeue_failed_tasks(state)
                 print(f"Requeued {requeued} failed task(s); prior history preserved.")
                 save_state(state)
+            if args.source_head:
+                invalidated = reset_state_for_source(state, backlog, args.source_head)
+                if invalidated:
+                    print(f"Invalidated stale non-approval task results for source HEAD {args.source_head}.")
+                save_state(state, args.state)
             if args.repeat_agent_task:
                 requeued = repeat_agent_task(backlog, state, args.repeat_agent_task)
                 print(f"Requeued recurring agent task {args.repeat_agent_task}: {requeued}; prior history preserved.")
