@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$RepositoryPath = (Split-Path -Parent $PSScriptRoot),[string]$Branch = "feat/nexus-studio-persistent-undo-redo-20261207",[int]$PullRequest = 131,[int]$MaxJobs = 40,[int]$Workers = 2,[int]$TimeoutSeconds = 1800)
+param([string]$RepositoryPath = (Split-Path -Parent $PSScriptRoot),[string]$Branch = "feat/nexus-studio-persistent-undo-redo-20261207",[int]$PullRequest = 131,[int]$MaxJobs = 40,[int]$Workers = 2,[int]$TimeoutSeconds = 1800,[string]$PythonPath = "")
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path $RepositoryPath).Path
 $stateDir = Join-Path $repo ".nexus-autopilot"
@@ -37,7 +37,7 @@ try {
     $lock.Flush()
     $null = Get-Command git -ErrorAction Stop
     $null = Get-Command gh -ErrorAction Stop
-    $python = Get-Command python -ErrorAction Stop
+    $python = if ($PythonPath) { if (-not (Test-Path $PythonPath -PathType Leaf)) { throw "Configured Python executable is missing: $PythonPath" }; Get-Item $PythonPath } else { (Get-Command python -ErrorAction Stop) }
     $ollama = Get-Command ollama -ErrorAction Stop
     $currentBranch = (Invoke-Git @("branch","--show-current")).Text
     if ($currentBranch -ne $Branch) { throw "Wrong branch '$currentBranch'; expected '$Branch'. No branch switching is performed." }
@@ -66,7 +66,7 @@ try {
     Assert-RequiredCi $head
     $runner = Join-Path $repo "scripts\nexus_autopilot.py"
     $runnerArgs = @($runner,"--enable-agent","--source-head",$head,"--repeat-agent-task","continuous-engineering-agent","--max-jobs","$MaxJobs","--workers","$Workers","--timeout","$TimeoutSeconds")
-    & $python.Source @runnerArgs 2>&1 | Tee-Object -FilePath $log -Append
+    & $python.FullName @runnerArgs 2>&1 | Tee-Object -FilePath $log -Append
     if ($LASTEXITCODE -ne 0) { throw "NEXUS autopilot exited with code $LASTEXITCODE." }
     $statePath = Join-Path $stateDir "state.json"
     if (-not (Test-Path $statePath)) { throw "Autopilot state file was not created." }
@@ -81,9 +81,9 @@ try {
     $blockedPatterns = @('^\.github/','^AGENTS\.md$','^automation/backlog\.json$','^docs/DEVELOPMENT_OPERATING_PROCESS\.md$','^scripts/nexus_autopilot(\.py|\.ps1)$','^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.Source -m compileall -q scripts tests
+    & $python.FullName -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.Source -m unittest discover -s tests -p "test_*.py"
+    & $python.FullName -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
