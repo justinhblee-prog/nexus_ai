@@ -99,5 +99,30 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
         self.assertEqual(report["total_duration_sample_count"], 1)
 
 
+    def test_reports_input_data_quality_without_counting_bad_rows(self):
+        events = [
+            None,
+            {"event_id": "missing-job", "event_type": "render.completed", "details": {"total_elapsed_ms": 100}},
+            {"event_id": "duplicate", "job_id": "job-1", "event_type": "render.completed", "details": {"total_elapsed_ms": 100}},
+            {"event_id": "duplicate", "job_id": "job-1", "event_type": "render.completed", "details": {"total_elapsed_ms": 100}},
+            {"event_id": "bad-details", "job_id": "job-2", "event_type": "render.completed", "details": "not-an-object"},
+            {"event_id": "bad-duration", "job_id": "job-3", "event_type": "render.completed", "details": {"total_elapsed_ms": True}},
+            {"event_id": "unknown-type", "job_id": "job-4", "event_type": "job.created", "details": {}},
+            {"event_id": "valid", "job_id": "job-5", "event_type": "render.completed", "details": {"total_elapsed_ms": 900}},
+        ]
+        report = capacity.analyze_events(events, min_samples=1)
+        quality = report["data_quality"]
+        self.assertEqual(quality["input_event_count"], 8)
+        self.assertEqual(quality["accepted_event_count"], 5)
+        self.assertEqual(quality["ignored_non_object_event_count"], 1)
+        self.assertEqual(quality["ignored_missing_job_id_count"], 1)
+        self.assertEqual(quality["duplicate_event_id_count"], 1)
+        self.assertEqual(quality["non_object_details_count"], 1)
+        self.assertEqual(quality["unrecognized_event_type_count"], 1)
+        self.assertEqual(quality["invalid_duration_field_counts"]["total_elapsed_ms"], 1)
+        self.assertEqual(report["total_duration_sample_count"], 1)
+        self.assertEqual(report["completed_jobs"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
