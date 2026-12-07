@@ -581,6 +581,12 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertIn("$matchedRun = $null", source)
         self.assertIn("foreach ($run in $runs)", source)
 
+    def test_local_autopilot_scheduler_repeats_every_minute(self):
+        installer = Path(__file__).resolve().parents[1] / "scripts" / "install_nexus_autopilot_task.ps1"
+        source = installer.read_text(encoding="utf-8")
+        self.assertIn("New-TimeSpan -Minutes 1", source)
+        self.assertNotIn("New-TimeSpan -Minutes 30", source)
+
     def test_local_autopilot_state_and_logs_are_gitignored(self):
         ignore = (Path(__file__).resolve().parents[1] / ".gitignore").read_text(encoding="utf-8")
         self.assertIn(".nexus-autopilot/", ignore.splitlines())

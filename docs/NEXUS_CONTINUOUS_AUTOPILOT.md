@@ -58,7 +58,7 @@ GitHub-hosted Actions validates pushed commits; it cannot host the private local
 .\scripts\install_nexus_autopilot_task.ps1 -RepositoryPath "C:\path\to\nexus_ai"
 ~~~
 
-The installer checks the exact feature branch, clean working tree, GitHub CLI authentication, Git credential integration, Ollama service, and the already-installed qwen2.5-coder:7b model. It does not download model weights. It registers a current-user Task Scheduler job at logon and every 30 minutes while Windows is available.
+The installer checks the exact feature branch, clean working tree, GitHub CLI authentication, Git credential integration, Ollama service, and the already-installed qwen2.5-coder:7b model. It does not download model weights. It registers a current-user Task Scheduler job at logon and every minute while Windows is available.
 
 Each cycle verifies PR #131 is still OPEN/Draft/Unmerged on the expected branch and requires all four required GitHub Actions workflows to be successful on the exact local HEAD. It then runs the resumable DAG and one bounded coding-agent task. The recurring task selects one unfinished ledger item, adds a regression test, and updates the ledger. After a passing agent check, full Python suite, compile check, and diff checks, the supervisor commits and fast-forward-pushes only to feat/nexus-studio-persistent-undo-redo-20261207. Pushes trigger the bounded autopilot workflow and PR checks; the next cycle waits for exact-head CI before editing again.
 

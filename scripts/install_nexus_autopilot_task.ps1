@@ -51,7 +51,7 @@ $powerShell = (Get-Command powershell.exe -ErrorAction Stop).Source
 $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $cycleScript + '" -RepositoryPath "' + $repo + '" -PythonPath "' + $pythonPath + '" -GitPath "' + $git.Source + '" -GhPath "' + $gh.Source + '" -OllamaPath "' + $ollama.Source + '"'
 $action = New-ScheduledTaskAction -Execute $powerShell -Argument $arguments
 $firstRun = (Get-Date).AddMinutes(2)
-$daily = New-ScheduledTaskTrigger -Once -At $firstRun -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Days 3650)
+$daily = New-ScheduledTaskTrigger -Once -At $firstRun -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650)
 $logon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
@@ -60,6 +60,6 @@ Start-ScheduledTask -TaskName $TaskName
 Write-Output "Installed and started initial cycle: $TaskName"
 Write-Output "Repository: $repo"
 Write-Output "Branch: $branch"
-Write-Output "Schedule: at user logon and every 30 minutes while Windows is available."
+Write-Output "Schedule: at user logon and every minute while Windows is available."
 Write-Output "First cycle waits for all required GitHub Actions checks on the exact local HEAD."
 Write-Output "Uninstall with: .\scripts\install_nexus_autopilot_task.ps1 -Uninstall"
