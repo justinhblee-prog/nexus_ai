@@ -420,7 +420,7 @@ try {
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
   }
-  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, navigationLayouts: layoutChecks, trendToStudio: "passed", liveStoryboard: "passed", versionedStudioProjectSubtitleSave: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
+  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, navigationLayouts: layoutChecks, trendToStudio: "passed", liveStoryboard: "passed", versionedStudioProjectSubtitleSave: "passed", studioUndoRedo: "passed", historicalRevisionRestore: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
 } finally {
   await browser.close();
 }
