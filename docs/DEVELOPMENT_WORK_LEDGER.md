@@ -1,3 +1,17 @@
+# Render telemetry data-quality diagnostics — 2026-12-07
+
+- Work item: `NEXUS-RENDER-TELEMETRY-DATA-QUALITY-20261207`.
+- Status: **IMPLEMENTED_UNVERIFIED**. Draft PR [#124](https://github.com/justinhblee-prog/nexus_ai/pull/124), branch `feat/render-capacity-data-quality-20261207`, base `feat/hosted-render-worker-concurrency-20261206`.
+- Code/test head before documentation reconciliation: `ce43853648a267a55c1e9334756fea071528db8a`.
+- Changed paths: `scripts/analyze-render-capacity.py`, `tests/test_render_capacity_analysis.py`.
+- Adds explicit report diagnostics for input/accepted rows, ignored malformed rows, missing job IDs, duplicate event IDs, malformed details, unknown event types, and invalid duration fields. Existing latency percentiles and theoretical-only capacity boundary remain unchanged.
+- Regression coverage includes mixed valid/invalid rows and confirms malformed records do not inflate duration samples.
+- Verification: the bounded-autopilot PR workflow run `47725230603` was pending on the earlier code/test head; it does not execute the render-capacity analyzer tests. Full Python-quality validation for the exact final head remains outstanding. Do not mark VERIFIED until the relevant test suite passes on the exact head.
+- External/target gates unchanged: no customer media, persistent-FS crash/restart/lease-loss, target ClamAV, production-like storage, resource/egress, legal retention, provider, or deployment validation is claimed.
+- Safety: offline analysis + tests only; no live provider calls, Supabase writes/migrations, uploads, publishing, deployment, merge, main write, force-push, or paid services.
+
+---
+
 # Autopilot process-health observability — 2026-12-06
 
 - Work item: `NEXUS-AUTOPILOT-ORPHAN-HEALTH-20261206`.
