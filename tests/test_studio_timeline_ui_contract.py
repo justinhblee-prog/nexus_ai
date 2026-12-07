@@ -118,5 +118,26 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn('"로컬 Qwen3-TTS · 내 PC":"ローカルQwen3-TTS · このPC"', locale_file)
 
 
+    def test_revision_undo_redo_controls_use_append_only_workspace_restore_api(self):
+        for marker in (
+            'id="studio-project-undo"',
+            'id="studio-project-redo"',
+            'id="studio-project-history"',
+            "studioUndoStack",
+            "studioRedoStack",
+            "loadStudioRevisionHistory",
+            "restoreStudioRevision",
+            "'/restore'",
+            "'/revisions?limit=100'",
+            "expected_revision:activeStudioProject.revision",
+            "studioContentRevision=targetRevision",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.ui)
+        self.assertIn('"실행 취소":"Undo"', pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8"))
+        self.assertIn('"실행 취소":"元に戻す"', pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8"))
+        self.assertIn("!activeStudioProjectEditable||studioUndoStack.length===0", self.ui)
+        self.assertIn("!activeStudioProjectEditable||studioRedoStack.length===0", self.ui)
+
 if __name__ == "__main__":
     unittest.main()
