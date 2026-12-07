@@ -321,6 +321,43 @@ class HostedWorkerTests(unittest.TestCase):
         admin.finish_shorts_job.assert_called_once()
         self.assertFalse(admin.finish_shorts_job.call_args.args[2])
 
+    def test_studio_source_temp_directory_is_removed_when_upload_fails(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.get_job_studio_project.return_value = {
+            "schema_version": 1,
+            "project_id": "project-1",
+            "revision": 1,
+            "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
+            "duration_ms": 5000,
+            "tracks": [{"id": "video-1", "kind": "video", "order": 0, "clips": [{"id": "clip-1", "asset_id": "asset-video-1", "source_in_ms": 0, "source_out_ms": 5000, "timeline_start_ms": 0, "rate": 1.0}]}],
+        }
+        admin.get_studio_asset.return_value = {"asset_id": "asset-video-1", "media_type": "video/mp4", "content": b"private-source-video"}
+        admin.upload_storage_object.side_effect = RuntimeError("controlled upload failure")
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            output_path = handle.name
+        captured = {}
+
+        def renderer(*args, **kwargs):
+            source_path = kwargs["project_assets"]["asset-video-1"]
+            captured["source_path"] = source_path
+            self.assertTrue(os.path.isfile(source_path))
+            return output_path, "Timeline title", "Timeline script"
+
+        try:
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=renderer, validator=Mock(return_value={"ok": True, "errors": []})))
+        finally:
+            if os.path.exists(output_path):
+                os.remove(output_path)
+
+        self.assertIn("source_path", captured)
+        self.assertFalse(os.path.exists(captured["source_path"]))
+        self.assertFalse(os.path.exists(os.path.dirname(captured["source_path"])))
+        admin.upload_storage_object.assert_called_once()
+        admin.finish_shorts_job.assert_called_once()
+        self.assertFalse(admin.finish_shorts_job.call_args.args[2])
+
     def test_studio_source_temp_asset_is_removed_when_temp_write_fails(self):
         admin = Mock()
         admin.claim_next_shorts_job.return_value = JOB
