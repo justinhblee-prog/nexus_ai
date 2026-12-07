@@ -1589,3 +1589,12 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - **Commits:** implementation `90a769c1a99ca68463133189c51916e089a298de`; regression test `fc382f2a5fe8c5055f91e04d49a9ce79c7d1ac24`.
 - **Verification:** awaiting local focused test, full Python suite, JavaScript syntax, and exact-head GitHub Actions on the current PR head.
 - **Safety:** PR #131 remains Draft/Open/Unmerged. No live database writes, production deployment, provider actions, or public publishing.
+
+## Studio persistent undo/redo browser acceptance — 2026-12-08 (KST)
+
+- **Status: IMPLEMENTED_UNVERIFIED pending exact-head CI.** Extended `integration_tests/workspace_market_studio_smoke.mjs` with a deterministic revision API fixture that stores immutable project snapshots and rejects stale restore requests.
+- **Browser coverage:** after saving a subtitle edit, Chromium clicks Undo (REV 2 -> REV 3, restoring revision 1), Redo (REV 3 -> REV 4, restoring revision 2), then selects historical revision 1 (REV 4 -> REV 5). The test checks request revision guards, restored cue counts, and append-only revision IDs `1,2,3,4,5`.
+- **Local Windows evidence:** focused Studio UI contract tests passed (19 tests); `workspace.html` JavaScript syntax passed; the updated Playwright workspace smoke completed with `result: passed` across 14 responsive widths and the undo/redo/history assertions; `git diff --check` passed.
+- **Commits:** browser interaction coverage `24666ad008b002d86cdfea1a04b04ad660281810`; result summary `3fe854e90e9bc670d09a236761c4d8338d7a59c3`.
+- **Next verification:** run the full Python suite and inspect all exact-head GitHub Actions workflows for the latest PR commit. Keep PR #131 Draft/Open/Unmerged.
+- **Safety:** fixture-only in-memory API behavior; no live DB writes, provider actions, deployment, or publication.
