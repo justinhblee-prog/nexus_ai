@@ -1468,3 +1468,13 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - This is offline worker-control-flow coverage only; it does not simulate persistent filesystem crash/restart, target lease service behavior, target ClamAV, or customer media.
 - Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**.
 - Safety: test-only; no live provider calls, DB writes, deployment, upload, publication, merge, main write, force-push, or shared-branch rewrite.
+
+
+## Hosted worker temporary Studio asset cleanup regression — 2026-12-07
+
+- Work item: `NEXUS-HOSTED-WORKER-STUDIO-TEMP-ASSET-CLEANUP-20261207`, stacked on PR #126 branch `test/hosted-render-worker-midflight-lease-loss-20261207`.
+- Added a deterministic exception-path regression: a saved Studio source asset is downloaded to a worker temp file, the renderer confirms the file is present and raises a controlled exception, and the test verifies the worker removes the temp file and records a failed job.
+- Strengthened the existing successful timeline-render test to assert that its downloaded source temp file is removed after normal completion.
+- Corrected the PR #126 fail-closed governance allowlist by adding only its exact base `feat/hosted-render-worker-concurrency-20261206`; no wildcard or main-write permission.
+- Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. These tests cover normal and handled-exception cleanup only; abrupt process termination, persistent filesystem restart recovery, and orphan janitor behavior remain **NOT VERIFIED** and are not claimed.
+- Safety: offline test/governance/docs only; no live provider, live database mutation, deployment, upload, publication, merge, main write, force-push, shared-branch rewrite, or paid service.
