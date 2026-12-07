@@ -10,6 +10,21 @@ let voicePreviewBody = null;
 let createJobBody = null;
 let savedStudioProject = null;
 let preferencesSaveBody = null;
+const clone = value => JSON.parse(JSON.stringify(value));
+const initialStudioProject = {
+  schema_version: 1, project_id: "project-smoke-1", revision: 1,
+  profile: { width: 1080, height: 1920, fps_num: 30, fps_den: 1 },
+  duration_ms: 60000, language_variants: ["ko"],
+  tracks: [
+    { id: "video-track-1", kind: "video", order: 0, clips: [] },
+    { id: "audio-track-1", kind: "audio", order: 1, clips: [] },
+    { id: "caption-track-ko", kind: "caption", order: 2, language: "ko",
+      cues: [{ id: "cue-existing-1", start_ms: 0, end_ms: 1800, text: "기존 자막" }] }
+  ]
+};
+let currentStudioProject = clone(initialStudioProject);
+const studioRevisionDocuments = new Map([[1, clone(initialStudioProject)]]);
+const studioRevisionRows = [{ revision: 1, created_at: "2026-12-07T00:00:00Z" }];
 const trends = [
   { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", observed_at: "2026-12-02T00:00:00Z", history: [] },
   { region: "US", topic: "US Robotics Trend", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", rank_no: 1, source_rank: 1, source_score: 79, history: [] },
@@ -43,23 +58,32 @@ try {
       createJobBody = request.postDataJSON();
       return json({ job: { job_id: "job-trend-context-1" }, idempotent_replay: false });
     }
+    if (path.endsWith("/studio-project/revisions") && request.method() === "GET") {
+      return json({ revisions: clone(studioRevisionRows) });
+    }
+    if (path.endsWith("/studio-project/restore") && request.method() === "POST") {
+      const body = request.postDataJSON();
+      const historical = studioRevisionDocuments.get(body.target_revision);
+      if (!historical || body.expected_revision !== currentStudioProject.revision) {
+        return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ detail: "revision conflict" }) });
+      }
+      const restored = { ...clone(historical), revision: body.expected_revision + 1 };
+      currentStudioProject = clone(restored);
+      studioRevisionDocuments.set(restored.revision, clone(restored));
+      studioRevisionRows.push({ revision: restored.revision, created_at: "2026-12-07T00:00:00Z" });
+      return json({ saved: true, revision: restored.revision, project: restored });
+    }
     if (path.endsWith("/studio-project") && request.method() === "GET") {
-      return json({ project: {
-        schema_version: 1, project_id: "project-smoke-1", revision: 1,
-        profile: { width: 1080, height: 1920, fps_num: 30, fps_den: 1 },
-        duration_ms: 60000, language_variants: ["ko"],
-        tracks: [
-          { id: "video-track-1", kind: "video", order: 0, clips: [] },
-          { id: "audio-track-1", kind: "audio", order: 1, clips: [] },
-          { id: "caption-track-ko", kind: "caption", order: 2, language: "ko",
-            cues: [{ id: "cue-existing-1", start_ms: 0, end_ms: 1800, text: "기존 자막" }] }
-        ]
-      } });
+      return json({ project: clone(currentStudioProject) });
     }
     if (path.endsWith("/studio-project") && request.method() === "PUT") {
       const body = request.postDataJSON();
       savedStudioProject = body.project;
-      return json({ project: { ...body.project, revision: body.expected_revision + 1 } });
+      const saved = { ...clone(body.project), revision: body.expected_revision + 1 };
+      currentStudioProject = clone(saved);
+      studioRevisionDocuments.set(saved.revision, clone(saved));
+      studioRevisionRows.push({ revision: saved.revision, created_at: "2026-12-07T00:00:00Z" });
+      return json({ project: saved });
     }
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
@@ -263,6 +287,46 @@ try {
   }
   await page.waitForFunction(() => document.querySelector("#studio-project-revision")?.textContent === "REV 2");
 
+  // Verify server-backed undo, redo and historical restore create new immutable revisions.
+  const undoResponse = page.waitForResponse(response => response.url().endsWith("/studio-project/restore") && response.request().method() === "POST");
+  await page.locator("#studio-project-undo").click();
+  const undone = await undoResponse;
+  const undoBody = undone.request().postDataJSON();
+  if (!undone.ok() || undoBody.expected_revision !== 2 || undoBody.target_revision !== 1) {
+    throw new Error("Undo did not request the previous immutable revision: " + JSON.stringify(undoBody));
+  }
+  await page.waitForFunction(() => document.querySelector("#studio-project-revision")?.textContent === "REV 3");
+  if (await page.locator("#studio-cue-rows tr[data-cue-id]").count() !== 1 || !(await page.locator("#studio-project-redo").isEnabled())) {
+    throw new Error("Undo did not restore the previous subtitle document or enable redo");
+  }
+
+  const redoResponse = page.waitForResponse(response => response.url().endsWith("/studio-project/restore") && response.request().method() === "POST");
+  await page.locator("#studio-project-redo").click();
+  const redone = await redoResponse;
+  const redoBody = redone.request().postDataJSON();
+  if (!redone.ok() || redoBody.expected_revision !== 3 || redoBody.target_revision !== 2) {
+    throw new Error("Redo did not restore the saved post-edit revision: " + JSON.stringify(redoBody));
+  }
+  await page.waitForFunction(() => document.querySelector("#studio-project-revision")?.textContent === "REV 4");
+  if (await page.locator("#studio-cue-rows tr[data-cue-id]").count() !== 2) {
+    throw new Error("Redo did not restore the edited subtitle document");
+  }
+
+  await page.locator("#studio-project-history-select").selectOption("1");
+  const historyRestoreResponse = page.waitForResponse(response => response.url().endsWith("/studio-project/restore") && response.request().method() === "POST");
+  await page.locator("#studio-project-history-restore").click();
+  const historyRestore = await historyRestoreResponse;
+  const historyRestoreBody = historyRestore.request().postDataJSON();
+  if (!historyRestore.ok() || historyRestoreBody.expected_revision !== 4 || historyRestoreBody.target_revision !== 1) {
+    throw new Error("Historical restore did not use the selected immutable revision: " + JSON.stringify(historyRestoreBody));
+  }
+  await page.waitForFunction(() => document.querySelector("#studio-project-revision")?.textContent === "REV 5");
+  if (await page.locator("#studio-cue-rows tr[data-cue-id]").count() !== 1 || studioRevisionRows.length !== 5) {
+    throw new Error("Historical restore did not append a new revision without rewriting history");
+  }
+  if (studioRevisionRows.map(row => row.revision).join(",") !== "1,2,3,4,5") {
+    throw new Error("Studio revision history is not append-only: " + JSON.stringify(studioRevisionRows));
+  }
   // Verify the four navigation docks are independently selectable while the approved visual theme and accent remain fixed.
   const layoutChecks = [];
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
