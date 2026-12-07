@@ -572,3 +572,10 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Updated-head CI must be checked against the final commit SHA before marking verified.
 - Explicit limitation: Python `finally` cleanup does not execute after forced process termination. Persistent filesystem crash/restart cleanup is still **NOT VERIFIED**; do not describe these tests as crash recovery.
 - No merge, deployment, live provider call, live DB mutation, upload, publication, or paid service.
+
+
+## 2026-12-07 — partial Studio temp-write cleanup
+
+- A follow-up worker fix registers the temp path in the cleanup list immediately after file creation and before writing source bytes. This closes the partial-write exception leak.
+- Regression coverage injects a controlled write failure, then checks that the temp file is removed and the job fails safely.
+- Await exact-head CI before marking verified. This does not implement or prove cleanup after forced process termination or filesystem restart.
