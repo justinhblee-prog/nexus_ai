@@ -59,8 +59,8 @@ try {
     if ($remote -ne $head) {
         $ancestor = Invoke-Git @("merge-base","--is-ancestor",$remote,$head) -AllowFailure
         if ($ancestor.Code -ne 0) { throw "Local branch is behind or diverged from origin. Automatic pull/rebase is prohibited." }
-        $subjects = (Invoke-Git @("log","--format=%s","$remote..$head")).Text -split [Environment]::NewLine | Where-Object {$_}
-        if ($subjects.Count -eq 0 -or @($subjects | Where-Object {$_ -notlike "chore(autopilot): *"}).Count -gt 0) { throw "Local-only commits are not all supervisor-generated; refusing automatic push." }
+        $subjects = @(& $script:GitExecutable -C $repo log --format=%s "$remote..$head" 2>&1 | Where-Object { $_ })
+        if ($LASTEXITCODE -ne 0 -or $subjects.Count -eq 0 -or @($subjects | Where-Object { $_ -notlike "chore(autopilot): *" }).Count -gt 0) { throw "Local-only commits are not all supervisor-generated; refusing automatic push." }
         $null = Invoke-Git @("push","origin","HEAD:refs/heads/$Branch")
         Write-Log "Recovered a previously validated fast-forward push to $Branch."
         exit 0
