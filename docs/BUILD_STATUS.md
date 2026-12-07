@@ -722,3 +722,10 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Its governance checker now explicitly permits the exact intended base `feat/hosted-render-worker-concurrency-20261206`, fixing the previously observed base-allowlist mismatch in the branch's own checker.
 - Exact updated-head CI is pending; status remains **IMPLEMENTED_AWAITING_EXACT_HEAD_CI** until the relevant workflows pass.
 - This is not crash/restart recovery: abrupt process termination and persistent filesystem orphan cleanup remain unverified. No target storage, ClamAV, customer media, provider, or production acceptance is implied.
+
+
+## 2026-12-07 — Studio source temp partial-write cleanup
+
+- The hosted worker now registers the temp path before writing downloaded Studio source bytes, preventing an untracked partial file if the write raises.
+- Added a deterministic regression for write failure and cleanup. Exact updated-head CI is pending; do not mark verified until it passes.
+- Forced process termination and persistent filesystem crash/restart cleanup remain unverified.
