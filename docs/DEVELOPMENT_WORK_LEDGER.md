@@ -1486,3 +1486,14 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Fixed an exception-path gap: the worker now records ownership of the newly created Studio source temp path before writing bytes, so a failed/partial write remains visible to the existing `finally` cleanup.
 - Added a regression using a controlled temp-file write failure; it verifies the partial temp file is removed and the job is finalized unsuccessfully.
 - Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. This remains handled-exception cleanup coverage, not forced-process crash/restart recovery.
+
+
+## Hosted worker orphaned Studio temp directory recovery — 2026-12-07
+
+- Work item: `NEXUS-HOSTED-WORKER-TEMP-ORPHAN-RECOVERY-20261207`.
+- Parent: PR #126 branch `test/hosted-render-worker-midflight-lease-loss-20261207`, exact parent head `b5639358d33085ae42f456848b0ab52948dd1f2d`.
+- Each claimed render job now receives a private `nexus-worker-assets-*` directory and an owner marker containing schema version, hostname, PID, and creation time. Downloaded Studio timeline assets are created inside that directory.
+- Normal/handled-exception cleanup removes the entire job directory. At worker startup, reconciliation scans only the exact private-directory prefix and removes a directory only when its marker is a regular file, schema is recognized, host matches this worker, age meets the 24-hour minimum, and the recorded PID is confirmed absent. Unknown, fresh, live-process, foreign-host, unmarked, or symlink entries are retained.
+- Added deterministic tests for stale same-host dead-PID cleanup, live PID retention, foreign-host/fresh retention, unmarked directory retention, symlink safety, and normal/exception directory cleanup.
+- Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. This is a simulated stale-directory reconciliation test, not a destructive process-kill test or validation on a persistent hosted filesystem. Different-host leftovers are intentionally retained. PID reuse can cause safe retention rather than deletion.
+- Safety: code/tests/docs only; no live provider calls, DB writes, deployment, upload, publication, merge, main write, force-push, shared-branch rewrite, or paid service.
