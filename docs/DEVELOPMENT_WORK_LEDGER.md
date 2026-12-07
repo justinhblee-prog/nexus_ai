@@ -1457,3 +1457,32 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Exact PR #109 UI/runtime failure was inspected from run #47543648480, job `validate`. The failing step was `Enforce NEXUS development governance`, with the exact message: `unexpected PR base branch`. The event environment identifies base ref `test/nexus-approved-trend-context-integrity-20261206` and base SHA `a386cadd...`. Docker/runtime render, Windows backup/restore, and other downstream steps shown in that run succeeded or were skipped after the governance gate. This is a governance allowlist failure, not a demonstrated application/runtime regression. PR #110's own UI/runtime and isolated Supabase checks succeeded; do not rewrite PR #109's historical failed check as success.
 - PR #117 latest exact head `872f21ffd2a7e16cd960f6c9893c135b2a22893d`: NEXUS validation run #47620841886, UI/runtime run #47620841840, and isolated Supabase migration run #47620841827 all completed SUCCESS; Vercel status is SUCCESS. No pull_request run was returned for a later push event, and the user PC's Task Scheduler/local runner remains unverified and uninstalled.
 - Safety boundary unchanged: no merge, deployment, live Supabase mutation, task approval, provider upload/publication, paid service, or local PC action was performed.
+
+
+## Hosted render mid-flight lease-loss regression — 2026-12-07
+
+- Work item: `NEXUS-HOSTED-RENDER-MIDFLIGHT-LEASE-LOSS-20261207`.
+- Parent: hosted worker concurrency Draft PR #122, exact base head `78c2d2baedc04220a6ab0fef50a0968f9ab7ce21`.
+- Dedicated branch: `test/hosted-render-worker-midflight-lease-loss-20261207`.
+- Adds a deterministic regression in which the heartbeat thread reports lease loss while the renderer is still running. The renderer is allowed to return, but the worker must stop before QA, storage upload, asset creation, or successful completion.
+- This is offline worker-control-flow coverage only; it does not simulate persistent filesystem crash/restart, target lease service behavior, target ClamAV, or customer media.
+- Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**.
+- Safety: test-only; no live provider calls, DB writes, deployment, upload, publication, merge, main write, force-push, or shared-branch rewrite.
+
+
+## Hosted worker temporary Studio asset cleanup regression — 2026-12-07
+
+- Work item: `NEXUS-HOSTED-WORKER-STUDIO-TEMP-ASSET-CLEANUP-20261207`, stacked on PR #126 branch `test/hosted-render-worker-midflight-lease-loss-20261207`.
+- Added a deterministic exception-path regression: a saved Studio source asset is downloaded to a worker temp file, the renderer confirms the file is present and raises a controlled exception, and the test verifies the worker removes the temp file and records a failed job.
+- Strengthened the existing successful timeline-render test to assert that its downloaded source temp file is removed after normal completion.
+- Corrected the PR #126 fail-closed governance allowlist by adding only its exact base `feat/hosted-render-worker-concurrency-20261206`; no wildcard or main-write permission.
+- Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. These tests cover normal and handled-exception cleanup only; abrupt process termination, persistent filesystem restart recovery, and orphan janitor behavior remain **NOT VERIFIED** and are not claimed.
+- Safety: offline test/governance/docs only; no live provider, live database mutation, deployment, upload, publication, merge, main write, force-push, shared-branch rewrite, or paid service.
+
+
+## Hosted worker partial Studio asset write cleanup — 2026-12-07
+
+- Follow-up to `NEXUS-HOSTED-WORKER-STUDIO-TEMP-ASSET-CLEANUP-20261207`.
+- Fixed an exception-path gap: the worker now records ownership of the newly created Studio source temp path before writing bytes, so a failed/partial write remains visible to the existing `finally` cleanup.
+- Added a regression using a controlled temp-file write failure; it verifies the partial temp file is removed and the job is finalized unsuccessfully.
+- Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. This remains handled-exception cleanup coverage, not forced-process crash/restart recovery.

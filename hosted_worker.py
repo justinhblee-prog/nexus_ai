@@ -322,8 +322,10 @@ def process_one_job(admin, worker_id, renderer=None, validator=None, lease_secon
                 if len(content) > 100 * 1024 * 1024 or total_asset_bytes > 500 * 1024 * 1024:
                     raise SupabaseAdminError("Studio timeline source media exceeds the render worker budget", 413)
                 with tempfile.NamedTemporaryFile(prefix="nexus-studio-asset-", suffix=extension, delete=False) as handle:
-                    handle.write(content)
+                    # Register ownership before writing so a partial/failed write is
+                    # still covered by the worker's finally cleanup.
                     project_asset_paths.append(handle.name)
+                    handle.write(content)
                     project_assets[asset_id] = handle.name
         # Empty key is deliberate: hosted free tier must not trigger paid OpenAI/DALL-E calls.
         render_kwargs = {}

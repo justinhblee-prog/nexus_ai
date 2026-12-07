@@ -714,3 +714,18 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Read-only verification against live Supabase project `ai_studio` / `lmdhgqfqvfyymfrovaty` confirmed daily and weekly scans both `success`, each with 94 successful sources and 0 failed sources; each period persisted 500 current signal rows across 46 regions. The scan summary reports 1,036 collected items per period before the 500-row persisted inventory cap. The observation history contains 3,000 rows. Latest signal timestamps were 2026-12-05 00:59:35 UTC (daily) and 01:00:23 UTC (weekly).
 - This supersedes the earlier statement that the first scheduled post-change run had not yet been observed. Scheduled ingestion and persistence are now **VERIFIED for this run**; continued six-hour reliability still requires observing subsequent scheduled runs.
 - The database check was SELECT-only. No migration, manual write, worker activation, credential change, upload, or publication was performed. Human review and provider approval gates remain enforced.
+
+
+## 2026-12-07 — hosted worker temp asset cleanup regression
+
+- PR #126 branch `test/hosted-render-worker-midflight-lease-loss-20261207` now includes successful-path and renderer-exception-path assertions that downloaded Studio source temp files are removed.
+- Its governance checker now explicitly permits the exact intended base `feat/hosted-render-worker-concurrency-20261206`, fixing the previously observed base-allowlist mismatch in the branch's own checker.
+- Exact updated-head CI is pending; status remains **IMPLEMENTED_AWAITING_EXACT_HEAD_CI** until the relevant workflows pass.
+- This is not crash/restart recovery: abrupt process termination and persistent filesystem orphan cleanup remain unverified. No target storage, ClamAV, customer media, provider, or production acceptance is implied.
+
+
+## 2026-12-07 — Studio source temp partial-write cleanup
+
+- The hosted worker now registers the temp path before writing downloaded Studio source bytes, preventing an untracked partial file if the write raises.
+- Added a deterministic regression for write failure and cleanup. Exact updated-head CI is pending; do not mark verified until it passes.
+- Forced process termination and persistent filesystem crash/restart cleanup remain unverified.

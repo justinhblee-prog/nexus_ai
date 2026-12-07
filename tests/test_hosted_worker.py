@@ -170,6 +170,70 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertIn("project_document", captured)
         self.assertIn("project_assets", captured)
         admin.get_studio_asset.assert_called_once_with("asset-video-1", JOB["workspace_id"])
+        self.assertFalse(os.path.exists(captured["project_assets"]["asset-video-1"]))
+
+    def test_studio_source_temp_asset_is_removed_when_renderer_raises(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.get_job_studio_project.return_value = {
+            "schema_version": 1,
+            "project_id": "project-1",
+            "revision": 1,
+            "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
+            "duration_ms": 5000,
+            "tracks": [{"id": "video-1", "kind": "video", "order": 0, "clips": [{"id": "clip-1", "asset_id": "asset-video-1", "source_in_ms": 0, "source_out_ms": 5000, "timeline_start_ms": 0, "rate": 1.0}]}],
+        }
+        admin.get_studio_asset.return_value = {"asset_id": "asset-video-1", "media_type": "video/mp4", "content": b"private-source-video"}
+        captured = {}
+
+        def failing_renderer(*args, **kwargs):
+            captured["asset_path"] = kwargs["project_assets"]["asset-video-1"]
+            self.assertTrue(os.path.isfile(captured["asset_path"]))
+            raise RuntimeError("controlled renderer failure")
+
+        self.assertTrue(process_one_job(admin, "worker-test", renderer=failing_renderer))
+        self.assertIn("asset_path", captured)
+        self.assertFalse(os.path.exists(captured["asset_path"]))
+        admin.finish_shorts_job.assert_called_once()
+        self.assertFalse(admin.finish_shorts_job.call_args.args[2])
+
+    def test_studio_source_temp_asset_is_removed_when_temp_write_fails(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.get_job_studio_project.return_value = {
+            "schema_version": 1,
+            "project_id": "project-1",
+            "revision": 1,
+            "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
+            "duration_ms": 5000,
+            "tracks": [{"id": "video-1", "kind": "video", "order": 0, "clips": [{"id": "clip-1", "asset_id": "asset-video-1", "source_in_ms": 0, "source_out_ms": 5000, "timeline_start_ms": 0, "rate": 1.0}]}],
+        }
+        admin.get_studio_asset.return_value = {"asset_id": "asset-video-1", "media_type": "video/mp4", "content": b"private-source-video"}
+        original_named_temporary_file = tempfile.NamedTemporaryFile
+        created = {}
+
+        class FailingWriteHandle:
+            def __enter__(self):
+                self.handle = original_named_temporary_file(prefix="nexus-studio-asset-", suffix=".mp4", delete=False)
+                created["path"] = self.handle.name
+                return self
+
+            @property
+            def name(self):
+                return self.handle.name
+
+            def write(self, _content):
+                raise OSError("controlled partial write failure")
+
+            def __exit__(self, exc_type, exc, traceback):
+                self.handle.close()
+
+        with patch("hosted_worker.tempfile.NamedTemporaryFile", return_value=FailingWriteHandle()):
+            self.assertTrue(process_one_job(admin, "worker-test", renderer=Mock()))
+        self.assertIn("path", created)
+        self.assertFalse(os.path.exists(created["path"]))
+        admin.finish_shorts_job.assert_called_once()
+        self.assertFalse(admin.finish_shorts_job.call_args.args[2])
 
     def test_ambiguous_finish_response_preserves_media_and_asset(self):
         admin = Mock()
@@ -349,6 +413,42 @@ class HostedWorkerTests(unittest.TestCase):
                 os.remove(path)
         self.assertTrue(processed)
         admin.upload_storage_object.assert_not_called()
+
+    def test_worker_lease_loss_during_render_prevents_media_upload(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.heartbeat_shorts_job.return_value = True
+        lost = threading.Event()
+
+        def lose_lease(_admin, _job_id, _lease_token, _stop_event, lost_event, _lease_seconds):
+            lost_event.set()
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+
+        def renderer(*_args, **_kwargs):
+            self.assertTrue(lost.wait(2), "heartbeat did not report lease loss")
+            return path, "Title", "Script"
+
+        def heartbeat_with_controlled_loss(_admin, _job_id, _lease_token, _stop_event, lost_event, _lease_seconds):
+            lost_event.set()
+            lost.set()
+
+        validator = Mock(return_value={"ok": True, "errors": []})
+        try:
+            with patch("hosted_worker._heartbeat_loop", side_effect=heartbeat_with_controlled_loss):
+                processed = process_one_job(admin, "worker-test", renderer=renderer, validator=validator, lease_seconds=60)
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+
+        self.assertTrue(processed)
+        validator.assert_not_called()
+        admin.upload_storage_object.assert_not_called()
+        admin.create_asset.assert_not_called()
+        admin.finish_shorts_job.assert_called_once()
+        self.assertFalse(admin.finish_shorts_job.call_args.args[2])
 
     def test_platform_variant_is_rendered_qa_checked_and_saved_for_review(self):
         admin = Mock()
