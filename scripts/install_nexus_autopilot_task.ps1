@@ -35,6 +35,8 @@ try { $null = Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutS
 catch { throw "Ollama must already be running at http://127.0.0.1:11434. No model download or service start is attempted." }
 $cycleScript = Join-Path $repo "scripts\run_nexus_autopilot_cycle.ps1"
 if (-not (Test-Path $cycleScript -PathType Leaf)) { throw "Missing cycle supervisor: $cycleScript" }
+$pythonPath = $python.Source
+if (-not $pythonPath) { $pythonPath = $python.FullName }
 $powerShell = (Get-Command powershell.exe -ErrorAction Stop).Source
 $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $cycleScript + '" -RepositoryPath "' + $repo + '" -PythonPath "' + $python.Source + '"'
 $action = New-ScheduledTaskAction -Execute $powerShell -Argument $arguments
