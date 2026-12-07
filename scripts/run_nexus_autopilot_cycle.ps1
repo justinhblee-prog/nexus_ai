@@ -12,6 +12,9 @@ param(
     [string]$OllamaPath = ""
 )
 $ErrorActionPreference = "Stop"
+# Repository text is UTF-8; force Python UTF-8 mode on Windows hosts whose locale defaults to CP949.
+$env:PYTHONUTF8 = '1'
+$env:PYTHONIOENCODING = 'utf-8'
 $repo = (Resolve-Path $RepositoryPath).Path
 $script:GitExecutable = if ($GitPath) { $GitPath } else { (Get-Command git -ErrorAction Stop).Source }
 $script:GitHubExecutable = if ($GhPath) { $GhPath } else { (Get-Command gh -ErrorAction Stop).Source }
