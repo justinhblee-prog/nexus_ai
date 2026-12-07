@@ -729,3 +729,11 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - The hosted worker now registers the temp path before writing downloaded Studio source bytes, preventing an untracked partial file if the write raises.
 - Added a deterministic regression for write failure and cleanup. Exact updated-head CI is pending; do not mark verified until it passes.
 - Forced process termination and persistent filesystem crash/restart cleanup remain unverified.
+
+
+## 2026-12-07 — hosted worker orphaned temp directory recovery
+
+- New Draft follow-up branch `fix/hosted-worker-temp-orphan-recovery-20261207` isolates Studio source temp assets in private per-job directories with an owner marker.
+- Startup reconciliation is deliberately fail-closed: only directories older than 24 hours, with a recognized regular marker, matching hostname, and confirmed-dead PID are removed. Live, fresh, foreign-host, malformed, unmarked, and symlink entries are preserved.
+- Regression tests cover stale simulated orphan removal and preservation boundaries; normal and handled-exception job cleanup assert the whole per-job directory is removed.
+- Exact-head CI is pending. This does not claim forced-kill testing, persistent target filesystem recovery, multi-host cleanup, or production acceptance.
