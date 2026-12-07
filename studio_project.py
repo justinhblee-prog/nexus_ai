@@ -112,8 +112,11 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                     raise ProjectValidationError("cue_end_must_follow_start")
                 if duration and end > duration:
                     raise ProjectValidationError("cue_exceeds_project_duration")
-                if not isinstance(cue.get("text"), str) or len(cue.get("text", "")) > 2000:
+                cue_text = cue.get("text")
+                if not isinstance(cue_text, str) or len(cue_text) > 2000:
                     raise ProjectValidationError("cue_text_must_be_string_within_limit")
+                if not cue_text.strip():
+                    raise ProjectValidationError("cue_text_must_not_be_empty")
             continue
 
         clips = track.get("clips", [])
