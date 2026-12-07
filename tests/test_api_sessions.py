@@ -696,7 +696,7 @@ class SignedSessionTests(unittest.TestCase):
         config = Mock()
         config.app_url = "https://app.example.test"
         config.redirect_uri = state_data["redirect_uri"]
-        config.exchange_code.return_value = {"access_token": "ACCESS_TOKEN_SENTINEL", "refresh_token": "REFRESH_TOKEN_SENTINEL", "scope": "https://www.googleapis.com/auth/youtube.upload", "expires_in": 3600}
+        config.exchange_code.return_value = {"access_token": "ACCESS_TOKEN_SENTINEL", "refresh_token": "REFRESH_TOKEN_SENTINEL", "scope": "openid https://www.googleapis.com/auth/youtube.upload", "expires_in": 3600}
         config.fetch_account.return_value = {"account_id": "GOOGLE_ACCOUNT_SENTINEL", "email": "private@example.test"}
         config.fetch_channels.return_value = [{"channel_id": "YOUTUBE_CHANNEL_SENTINEL", "title": "Private Test Channel"}]
 
