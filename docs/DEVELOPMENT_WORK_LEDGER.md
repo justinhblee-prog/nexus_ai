@@ -1,3 +1,13 @@
+# STUDIO-RENDER-LOCALE-ROUTING-20261207 — saved locale drives dub and captions
+
+- **Status: IMPLEMENTED; exact-head CI verification pending.** Renderer now uses the explicit render locale or the project's saved `render_language` to select one localized audio track and matching captions. Locale tags such as `ja-JP` and `en-US` normalize to their supported base language. If multiple localized audio tracks exist without a selected locale, rendering fails closed instead of mixing languages together.
+- **Regression:** `test_saved_render_language_selects_matching_dub_and_captions` verifies saved Japanese locale selection and regional tag matching; `test_multiple_localized_dubs_require_an_explicit_render_locale` verifies ambiguous audio is rejected.
+- **Files:** `studio_timeline_renderer.py`, `tests/test_studio_timeline_renderer.py`.
+- **Verification:** exact-head CI pending. No claim of completion until all five required workflows pass.
+- **Safety:** PR #131 remains Draft/Open/Unmerged. No live database, deployment, worker activation, paid service, provider upload or publishing.
+
+---
+
 # STUDIO-CAPTION-TEXT-GUARD-20261207 — reject blank subtitle cues
 
 - **Status: IMPLEMENTED; exact-head CI verification pending.** Canonical project validation now rejects empty and whitespace-only caption cue text, in addition to enforcing the existing string type and 2,000-character ceiling. This prevents blank cue records from being persisted and silently omitted during MP4 rendering.
