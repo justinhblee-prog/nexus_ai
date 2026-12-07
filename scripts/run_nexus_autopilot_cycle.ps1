@@ -160,7 +160,7 @@ try {
     Assert-RequiredCi $head
     $runner = Join-Path $repo "scripts\nexus_autopilot.py"
     $runnerArgs = @(
-        $runner, "--enable-agent", "--source-head", $head,
+        $runner, "--enable-agent", "--retry-failed", "--source-head", $head,
         "--repeat-agent-task", "continuous-engineering-agent",
         "--max-jobs", "$MaxJobs", "--workers", "$Workers", "--timeout", "$TimeoutSeconds"
     )
