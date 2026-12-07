@@ -26,6 +26,14 @@ $currentBranch = Invoke-Checked $git.Source @("-C",$repo,"branch","--show-curren
 if ($currentBranch -ne $branch) { throw "Checkout must be on $branch; current branch is $currentBranch. No checkout or rebase is performed." }
 $dirty = Invoke-Checked $git.Source @("-C",$repo,"status","--porcelain","--untracked-files=all") "Cannot inspect Git working tree."
 if ($dirty) { throw "Working tree must be clean before installation. Preserve or commit existing local changes first." }
+Invoke-Checked $git.Source @("-C",$repo,"fetch","--quiet","origin",$branch) "Could not fetch the PR branch."
+$localHead = Invoke-Checked $git.Source @("-C",$repo,"rev-parse","HEAD") "Cannot read local HEAD."
+$remoteHead = Invoke-Checked $git.Source @("-C",$repo,"rev-parse","refs/remotes/origin/$branch") "Cannot read remote PR branch."
+if ($localHead -ne $remoteHead) {
+    $null = & $git.Source -C $repo merge-base --is-ancestor $localHead $remoteHead 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "Local branch is not a strict ancestor of origin/$branch. Automatic rebase/reset is prohibited." }
+    Invoke-Checked $git.Source @("-C",$repo,"merge","--ff-only","origin/$branch") "Safe fast-forward update failed."
+}
 Invoke-Checked $gh.Source @("auth","status","--hostname","github.com") "GitHub CLI authentication is required."
 Invoke-Checked $gh.Source @("auth","setup-git") "Could not configure Git to use authenticated GitHub CLI."
 $model = "qwen2.5-coder:7b"
