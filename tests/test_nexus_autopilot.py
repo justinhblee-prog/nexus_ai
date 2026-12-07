@@ -429,6 +429,11 @@ class AutopilotContractTests(unittest.TestCase):
                          ["python_tests", "frontend_index"])
 
 
+    def test_supervisor_requeues_failed_backlog_jobs_each_cycle(self):
+        supervisor = Path(__file__).resolve().parents[1] / "scripts" / "run_nexus_autopilot_cycle.ps1"
+        source = supervisor.read_text(encoding="utf-8")
+        self.assertIn('"--retry-failed"', source)
+
     def test_supervisor_forces_utf8_for_windows_python_processes(self):
         supervisor = Path(__file__).resolve().parents[1] / "scripts" / "run_nexus_autopilot_cycle.ps1"
         source = supervisor.read_text(encoding="utf-8")
