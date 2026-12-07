@@ -10,6 +10,7 @@ import argparse
 import concurrent.futures
 import contextlib
 import datetime as dt
+import hashlib
 import json
 import os
 import shlex
@@ -330,7 +331,20 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             final = message.get("content", "")
             transcript.append(final)
             checks_satisfied = required_checks.issubset(verified_checks) if required_checks else bool(verified_checks)
-            if not final or not checks_satisfied or changes_since_check:
+            if not final:
+                return 1, "Agent returned an empty final response.\n" + "\n".join(transcript)[-16000:]
+            if not changes_since_check and not required_checks.issubset(verified_checks):
+                # A no-op/blocked cycle still runs the required checks, but is not
+                # misreported as an implementation success.
+                for check in sorted(required_checks - verified_checks):
+                    output = _ollama_tool_call("run_check", {"check": check}, cwd)
+                    transcript.append(f"run_check({check}): {output[:2000]}")
+                    if output.startswith("EXIT 0"):
+                        verified_checks.add(check)
+                    else:
+                        return 1, "No code changes were made and required check failed: " + check + "\n" + "\n".join(transcript)[-16000:]
+                return 125, "NO_SAFE_WORK: Agent made no repository file changes; no implementation was claimed. Required checks passed.\n" + "\n".join(transcript)[-16000:]
+            if not checks_satisfied or changes_since_check:
                 missing = sorted(required_checks - verified_checks)
                 return 1, "Agent must run every required passing check after its last file edit before the job can complete. Missing: " + str(missing) + "\n" + "\n".join(transcript)[-16000:]
             return 0, "\n".join(transcript)[-16000:]
@@ -428,6 +442,11 @@ def reset_state_for_source(state: dict[str, Any], backlog: dict[str, Any], sourc
     return True
 
 
+def _backlog_digest(backlog: dict[str, Any]) -> str:
+    encoded = json.dumps(backlog, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def repeat_agent_task(backlog: dict[str, Any], state: dict[str, Any], task_id: str) -> int:
     """Requeue one recurring agent task while preserving its complete history."""
     task = next((item for item in backlog["tasks"] if item["id"] == task_id), None)
@@ -436,6 +455,11 @@ def repeat_agent_task(backlog: dict[str, Any], state: dict[str, Any], task_id: s
     entry = state.setdefault("tasks", {}).setdefault(
         task_id, {"status": "pending", "attempts": 0, "history": []}
     )
+    history = entry.get("history", [])
+    if (entry.get("status") == "blocked" and history
+            and history[-1].get("kind") == "no-safe-work"
+            and history[-1].get("backlog_digest") == _backlog_digest(backlog)):
+        return 0
     if entry.get("status") in {"succeeded", "failed", "blocked"}:
         previous_status = entry.get("status")
         previous_attempts = int(entry.get("attempts", 0))
@@ -527,10 +551,14 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
                     entry = states[task_id]
                     status = "succeeded" if code == 0 else ("blocked" if code == 125 else "failed")
                     entry.update(status=status, finished_at=now(), exit_code=code)
-                    entry.setdefault("history", []).append({
+                    history_item = {
                         "attempt": entry["attempts"], "status": status,
                         "exit_code": code, "output": output, "at": now(),
-                    })
+                    }
+                    if code == 125 and output.startswith("NO_SAFE_WORK:"):
+                        history_item["kind"] = "no-safe-work"
+                        history_item["backlog_digest"] = _backlog_digest(backlog)
+                    entry.setdefault("history", []).append(history_item)
                     if status == "succeeded":
                         completed_this_run += 1
                     save_state(state, state_path)
