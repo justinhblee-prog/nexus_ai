@@ -131,7 +131,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             "'/restore'",
             "'/revisions?limit=100'",
             "expected_revision:activeStudioProject.revision",
-            "studioContentRevision=targetRevision",
+            "studioContentRevision=Number(activeStudioProject.revision)",
             "studioUndoStack.pop()",
             "studioRedoStack.pop()",
             "studioHistoryBusy",
