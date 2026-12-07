@@ -49,7 +49,7 @@ try {
     $dirty = (Invoke-Git @("status","--porcelain","--untracked-files=all")).Text
     if ($dirty) { throw "Working tree is not clean. No files are staged, reset, stashed, or overwritten." }
     $null = Invoke-Gh @("auth","status","--hostname","github.com")
-    $model = "qwen2.5-coder:7b"
+    $model = if ($env:NEXUS_AUTOPILOT_MODEL) { $env:NEXUS_AUTOPILOT_MODEL } else { "qwen2.5-coder:7b" }
     $modelList = & $script:OllamaExecutable list 2>&1
     if (($modelList -join " ") -notmatch [regex]::Escape($model)) { throw "Local Ollama model '$model' is missing; no download is attempted." }
     $null = Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 4
