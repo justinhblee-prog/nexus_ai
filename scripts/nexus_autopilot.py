@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BACKLOG = ROOT / "automation" / "backlog.json"
 STATE_DIR = ROOT / ".nexus-autopilot"
 STATE_FILE = STATE_DIR / "state.json"
+MAX_AGENT_TURNS = 48
 ALLOWED_COMMANDS = {
     ("python", "-m", "pytest"),
     ("python", "-m", "unittest"),
@@ -191,6 +192,24 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8", newline="\n")
             return f"OK: wrote {path.relative_to(cwd)} ({len(content)} characters)"
+        if name == "append_file":
+            relative = str(args.get("path", "")).replace("\\\\", "/")
+            if relative != "docs/DEVELOPMENT_WORK_LEDGER.md":
+                return "ERROR: append_file is restricted to docs/DEVELOPMENT_WORK_LEDGER.md"
+            path = _safe_repo_path(cwd, relative)
+            content = args.get("content")
+            if not path.is_file():
+                return "ERROR: ledger file not found"
+            if not isinstance(content, str) or not content.strip() or len(content.encode("utf-8")) > 20_000:
+                return "ERROR: appended text must be non-empty and no larger than 20 KB"
+            if path.stat().st_size > 1_000_000:
+                return "ERROR: ledger exceeds 1 MB safety limit"
+            needs_newline = path.stat().st_size > 0 and not path.read_bytes().endswith(b"\\n")
+            with path.open("a", encoding="utf-8", newline="\\n") as stream:
+                if needs_newline:
+                    stream.write("\\n")
+                stream.write(content.rstrip() + "\\n")
+            return f"OK: appended {len(content)} characters to {relative}"
         if name == "run_check":
             checks = {
                 "python_tests": ["python", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"],
@@ -214,7 +233,7 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
 def _extract_text_tool_calls(content: str) -> list[dict[str, Any]]:
     """Extract Qwen's JSON-in-content tool calls without interpreting arbitrary text."""
     decoder = json.JSONDecoder()
-    allowed = {"list_files", "read_file", "write_file", "run_check"}
+    allowed = {"list_files", "read_file", "write_file", "append_file", "run_check"}
     calls: list[dict[str, Any]] = []
     cursor = 0
     while cursor < len(content):
@@ -259,6 +278,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
         {"type": "function", "function": {"name": "list_files", "description": "List repository files in a relative directory.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
         {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 repository file (max 500 KB; returns the first 30,000 characters).", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
         {"type": "function", "function": {"name": "write_file", "description": "Create or replace a UTF-8 repository file. Deletion and protected paths are unavailable.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
+        {"type": "function", "function": {"name": "append_file", "description": "Append a short UTF-8 progress entry only to docs/DEVELOPMENT_WORK_LEDGER.md; preserves all existing ledger content.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
         {"type": "function", "function": {"name": "run_check", "description": "Run one predefined safe repository check.", "parameters": {"type": "object", "properties": {"check": {"type": "string", "enum": ["python_tests", "python_compile", "git_diff_check", "frontend_index"]}}, "required": ["check"]}}},
     ]
     prior = task.get("_previous_attempts", [])
@@ -271,10 +291,10 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             "live Supabase writes, deployments, publishing, git reset/clean/stash/checkout, "
             "or destructive commands. Do not repeat VERIFIED ledger items. Inspect before "
             "editing; make small complete changes, add regression tests, run relevant checks. "
-            "The current supervisor-verified target is branch feat/nexus-studio-persistent-undo-redo-20261207 / PR #131; if AGENTS.md contains stale branch or PR references, this target overrides only those references. Keep all other repository guardrails. The work ledger may be large; read_file returns its first 30,000 characters. Do not repeatedly retry oversized files or guess missing paths. Use only the provided repository tools. Never claim a check passed unless its "
+            "The current supervisor-verified target is branch feat/nexus-studio-persistent-undo-redo-20261207 / PR #131; if AGENTS.md contains stale branch or PR references, this target overrides only those references. Keep all other repository guardrails. The work ledger may be large; read_file returns its first 30,000 characters. Read each required guidance file once, do not re-read them or guess paths, and NEVER rewrite the large work ledger with write_file. Append one concise ledger entry using append_file only. Use only the provided repository tools. Never claim a check passed unless its "
             "tool result shows exit 0. If blocked by approval/device/provider, explain and stop. "
             "If native tool_calls are unavailable, emit exactly one JSON object in message content "
-            "with keys name and arguments, using only list_files/read_file/write_file/run_check; "
+            "with keys name and arguments, using only list_files/read_file/write_file/append_file/run_check; "
             "do not wrap it in markdown or invent tool names."
         )},
         {"role": "user", "content": prompt + "\n\nPrevious failed attempts (diagnose and avoid repeating the same failure):\n" + prior_text},
@@ -284,7 +304,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
     verified_checks: set[str] = set()
     required_checks = set(task.get("required_checks", []))
     changes_since_check = False
-    for _ in range(24):
+    for _ in range(MAX_AGENT_TURNS):
         if time.monotonic() >= deadline:
             return 124, "local Ollama agent exceeded its time budget"
         payload = json.dumps({"model": model, "messages": messages, "tools": tool_defs,
@@ -318,7 +338,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             if not isinstance(args, dict):
                 args = {}
             output = _ollama_tool_call(name, args, cwd)
-            if name == "write_file" and output.startswith("OK: wrote "):
+            if (name == "write_file" and output.startswith("OK: wrote ")) or (name == "append_file" and output.startswith("OK: appended ")):
                 changes_since_check = True
                 verified_checks.clear()
             if name == "run_check" and output.startswith("EXIT 0"):
@@ -326,7 +346,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
                 changes_since_check = False
             transcript.append(f"{name}: {output[:2000]}")
             messages.append({"role": "tool", "name": name, "content": output})
-    return 1, "local Ollama agent reached the 24-turn tool-call limit\n" + "\n".join(transcript)[-12000:]
+    return 1, f"local Ollama agent reached the {MAX_AGENT_TURNS}-turn tool-call limit\n" + "\n".join(transcript)[-12000:]
 
 
 def apply_approvals(backlog: dict[str, Any], state: dict[str, Any],
