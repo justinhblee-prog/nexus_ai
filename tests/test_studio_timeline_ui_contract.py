@@ -131,6 +131,10 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             "'/revisions?limit=100'",
             "expected_revision:activeStudioProject.revision",
             "studioContentRevision=targetRevision",
+            "studioUndoStack.pop()",
+            "studioRedoStack.pop()",
+            "revision:1,profile:",
+            "document.addEventListener('nexus:localechange',updateStudioHistoryControls)",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.ui)
