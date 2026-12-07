@@ -1537,3 +1537,5 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - External setup: run the installer once on the user's Windows PC after syncing the latest PR branch. GitHub CLI/Git credentials and the existing local Ollama model must already be available. The PC must be awake for scheduled cycles.
 - Verification: exact-head CI pending; Windows Task Scheduler registration, local Ollama execution, Git push, and recurring unattended operation are not verified from this session.
 - Safety: PR #131 remains Draft/Open/Unmerged. No main push, merge, force push, live database change, worker activation, paid service, provider upload, public publishing, or production deployment.
+- Added exact-source-head state invalidation: on a new PR commit, every non-approval DAG task is reset and revalidated while explicit owner approvals and full attempt history are retained.
+- Regression coverage: source-head changes invalidate stale command results but preserve approval state; repeating the recurring agent task preserves history.
