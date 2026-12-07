@@ -65,7 +65,7 @@ def _cleanup_orphaned_worker_temp_dirs(hostname=None, temp_root=None, process_al
         return 0
     is_alive = process_alive or _process_is_alive
     this_pid = os.getpid() if current_pid is None else int(current_pid)
-    pattern = re.compile(rf"^{re.escape(host)}-(\d+)-[0-9a-f]{{32}}$")
+    pattern = re.compile(rf"^{re.escape(host)}-([0-9]+)-[0-9a-f]{{32}}$")
     removed = 0
     try:
         entries = list(os.scandir(root))
