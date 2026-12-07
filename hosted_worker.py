@@ -98,10 +98,8 @@ def _get_worker_temp_dir():
         if os.path.islink(root) or not os.path.isdir(root):
             raise OSError("Hosted worker temp root is not a private directory")
         host = _safe_temp_component(socket.gethostname())
-        _WORKER_TEMP_DIR = tempfile.mkdtemp(
-            prefix=f"{host}-{os.getpid()}-{uuid.uuid4().hex}",
-            dir=root,
-        )
+        _WORKER_TEMP_DIR = os.path.join(root, f"{host}-{os.getpid()}-{uuid.uuid4().hex}")
+        os.mkdir(_WORKER_TEMP_DIR, mode=0o700)
         return _WORKER_TEMP_DIR
 
 
