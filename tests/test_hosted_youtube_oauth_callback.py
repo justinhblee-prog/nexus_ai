@@ -1,0 +1,137 @@
+import hashlib
+import unittest
+from unittest.mock import Mock, patch
+
+from starlette.requests import Request
+
+import api_server
+
+
+USER_ID = "11111111-1111-4111-8111-111111111111"
+WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
+CONNECTION_ID = "33333333-3333-4333-8333-333333333333"
+STATE = "one-time-oauth-state"
+
+
+def callback_request():
+    return Request({
+        "type": "http",
+        "method": "GET",
+        "path": "/api/hosted/youtube/callback",
+        "headers": [(b"x-vercel-id", b"oauth-callback-test")],
+        "query_string": b"",
+        "server": ("nexus.invalid", 443),
+        "scheme": "https",
+        "http_version": "1.1",
+    })
+
+
+class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
+    def setUp(self):
+        self.admin = Mock()
+        self.admin.consume_oauth_state.return_value = {
+            "user_id": USER_ID,
+            "workspace_id": WORKSPACE_ID,
+            "redirect_uri": "https://api.example.test/api/hosted/youtube/callback",
+            "return_uri": "https://app.example.test/signup",
+            "code_verifier": "stored-pkce-verifier",
+        }
+        self.admin.list_account_user_memberships.return_value = [
+            {"workspace_id": WORKSPACE_ID, "role": "owner"}
+        ]
+        self.admin.upsert_connection.return_value = [{"connection_id": CONNECTION_ID}]
+        self.config = Mock()
+        self.config.redirect_uri = "https://api.example.test/api/hosted/youtube/callback"
+        self.config.app_url = "https://app.example.test"
+        self.config.exchange_code.return_value = {
+            "access_token": "access-token",
+            "refresh_token": "refresh-token",
+            "expires_in": 3600,
+            "scope": "openid https://www.googleapis.com/auth/youtube.upload",
+        }
+        self.config.fetch_account.return_value = {
+            "account_id": "google-subject-123",
+            "email": "owner@example.test",
+            "name": "Workspace Owner",
+        }
+        self.config.fetch_channels.return_value = [
+            {"channel_id": "UC_NEXUS", "title": "NEXUS Channel"}
+        ]
+
+    def invoke(self):
+        return api_server.hosted_youtube_callback(
+            callback_request(), code="authorization-code", state=STATE
+        )
+
+    def patches(self):
+        return (
+            patch("api_server.SupabaseAdminRestClient", return_value=self.admin),
+            patch.object(api_server.GoogleOAuthConfig, "from_env", return_value=self.config),
+            patch("api_server.encrypt_refresh_token", return_value={
+                "ciphertext_hex": "encrypted-refresh-token",
+                "key_version": "test-key-v1",
+            }),
+        )
+
+    def test_membership_revoked_during_consent_stops_before_google_exchange(self):
+        self.admin.list_account_user_memberships.return_value = [
+            {"workspace_id": WORKSPACE_ID, "role": "viewer"}
+        ]
+        with self.patches()[0], self.patches()[1], self.patches()[2]:
+            with self.assertRaises(api_server.HTTPException) as raised:
+                self.invoke()
+
+        self.assertEqual(raised.exception.status_code, 403)
+        self.admin.consume_oauth_state.assert_called_once_with(
+            hashlib.sha256(STATE.encode("utf-8")).hexdigest()
+        )
+        self.config.exchange_code.assert_not_called()
+        self.admin.upsert_connection.assert_not_called()
+        self.admin.upsert_credential.assert_not_called()
+
+    def test_successful_callback_uses_stored_pkce_and_persists_verified_channel(self):
+        with self.patches()[0], self.patches()[1], self.patches()[2]:
+            response = self.invoke()
+
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["location"], "https://app.example.test/signup?youtube=connected")
+        self.config.exchange_code.assert_called_once_with(
+            "authorization-code", "stored-pkce-verifier"
+        )
+        self.config.fetch_account.assert_called_once_with("access-token")
+        self.config.fetch_channels.assert_called_once_with("access-token")
+        self.admin.upsert_connection.assert_called_once()
+        self.admin.upsert_credential.assert_called_once_with(
+            CONNECTION_ID,
+            WORKSPACE_ID,
+            "encrypted-refresh-token",
+            "test-key-v1",
+            ["openid", "https://www.googleapis.com/auth/youtube.upload"],
+            unittest.mock.ANY,
+        )
+        self.admin.upsert_channel.assert_called_once_with({
+            "workspace_id": WORKSPACE_ID,
+            "connection_id": CONNECTION_ID,
+            "platform": "youtube",
+            "provider_channel_id": "UC_NEXUS",
+            "display_name": "NEXUS Channel",
+            "created_by": USER_ID,
+        })
+
+    def test_membership_downgrade_before_persist_prevents_credential_write(self):
+        self.admin.list_account_user_memberships.side_effect = [
+            [{"workspace_id": WORKSPACE_ID, "role": "owner"}],
+            [{"workspace_id": WORKSPACE_ID, "role": "editor"}],
+        ]
+        with self.patches()[0], self.patches()[1], self.patches()[2]:
+            with self.assertRaises(api_server.HTTPException) as raised:
+                self.invoke()
+
+        self.assertEqual(raised.exception.status_code, 403)
+        self.config.exchange_code.assert_called_once()
+        self.admin.upsert_connection.assert_not_called()
+        self.admin.upsert_credential.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
