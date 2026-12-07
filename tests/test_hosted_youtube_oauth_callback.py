@@ -109,6 +109,24 @@ class HostedYouTubeOAuthCallbackTests(unittest.TestCase):
         self.admin.upsert_connection.assert_not_called()
         self.admin.upsert_credential.assert_not_called()
 
+    def test_missing_required_upload_scope_fails_before_account_or_persistence(self):
+        self.config.exchange_code.return_value = {
+            "access_token": "access-token",
+            "refresh_token": "refresh-token",
+            "expires_in": 3600,
+            "scope": "openid email https://www.googleapis.com/auth/youtube.readonly",
+        }
+        with self.patches():
+            response = self.invoke()
+
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers["location"], "https://app.example.test/signup?youtube=error")
+        self.config.fetch_account.assert_not_called()
+        self.config.fetch_channels.assert_not_called()
+        self.admin.upsert_connection.assert_not_called()
+        self.admin.upsert_credential.assert_not_called()
+        self.admin.upsert_channel.assert_not_called()
+
     def test_redirect_uri_mismatch_fails_before_exchange(self):
         self.admin.consume_oauth_state.return_value["redirect_uri"] = "https://attacker.example/callback"
         with self.patches():
