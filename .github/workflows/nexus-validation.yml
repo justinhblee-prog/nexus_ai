@@ -3,6 +3,8 @@ name: NEXUS validation
 on:
   pull_request:
     branches:
+      # Explicitly run the full Python/UI suite for the hosted-worker safety stack.
+      - test/hosted-render-worker-midflight-lease-loss-20261207
       - feat/nexus-autopilot-failure-task-expansion-20261206
       - feat/nexus-autopilot-logon-resume-20261206
       - feat/nexus-autopilot-process-supervisor-20261206
