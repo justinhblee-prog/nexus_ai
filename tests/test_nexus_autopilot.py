@@ -412,5 +412,10 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual([call.args[1]["check"] for call in tool.call_args_list],
                          ["python_tests", "frontend_index"])
 
+
+    def test_local_autopilot_state_and_logs_are_gitignored(self):
+        ignore = (Path(__file__).resolve().parents[1] / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn(".nexus-autopilot/", ignore.splitlines())
+
 if __name__ == "__main__":
     unittest.main()
