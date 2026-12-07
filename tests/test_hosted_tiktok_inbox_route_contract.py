@@ -84,6 +84,9 @@ class HostedTikTokInboxRouteContractTests(unittest.TestCase):
         self.assertIn("consent_confirmed:true", ui)
         self.assertIn("idempotency_key:'nexus-'+crypto.randomUUID()", ui)
         self.assertIn("const messages={", ui)
+        for panel_key in ("panelTitle:", "panelIntro:"):
+            self.assertIn(panel_key, ui)
+        self.assertIn("void loadTikTokInboxVariants()", self.workspace)
         for locale in ("ko:{", "en:{", "ja:{"):
             self.assertIn(locale, ui)
         for key in ("consent:", "confirm:", "sending:", "reconcileNeeded:", "uncertain:", "inboxDone:"):
