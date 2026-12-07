@@ -622,7 +622,7 @@ def main() -> int:
             if args.retry_failed:
                 requeued = requeue_failed_tasks(state)
                 print(f"Requeued {requeued} failed task(s); prior history preserved.")
-                save_state(state)
+                save_state(state, args.state)
             if args.source_head:
                 invalidated = reset_state_for_source(state, backlog, args.source_head)
                 if invalidated:
@@ -631,7 +631,7 @@ def main() -> int:
             if args.repeat_agent_task:
                 requeued = repeat_agent_task(backlog, state, args.repeat_agent_task)
                 print(f"Requeued recurring agent task {args.repeat_agent_task}: {requeued}; prior history preserved.")
-                save_state(state)
+                save_state(state, args.state)
             try:
                 apply_approvals(backlog, state, args.approve_task)
             except ValueError as exc:
