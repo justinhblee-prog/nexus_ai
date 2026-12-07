@@ -54,16 +54,20 @@ function Assert-RequiredCi([string]$Commit) {
         "--commit", $Commit, "--limit", "100",
         "--json", "workflowName,status,conclusion,headSha"
     )
-    $runs = @($json | ConvertFrom-Json)
+    $runs = ConvertFrom-Json -InputObject $json
     foreach ($name in $required) {
-        $match = @($runs | Where-Object {
-            $_.workflowName -eq $name -and $_.headSha -eq $Commit
-        } | Select-Object -First 1)
-        if ($match.Count -eq 0) {
+        $matchedRun = $null
+        foreach ($run in $runs) {
+            if ([string]$run.workflowName -ceq $name -and [string]$run.headSha -ceq $Commit) {
+                $matchedRun = $run
+                break
+            }
+        }
+        if ($null -eq $matchedRun) {
             throw "Waiting: required workflow '$name' has no run for exact HEAD $Commit."
         }
-        if ($match[0].status -ne "completed" -or $match[0].conclusion -ne "success") {
-            throw "Waiting: '$name' is $($match[0].status)/$($match[0].conclusion) for exact HEAD $Commit."
+        if ($matchedRun.status -ne "completed" -or $matchedRun.conclusion -ne "success") {
+            throw "Waiting: '$name' is $($matchedRun.status)/$($matchedRun.conclusion) for exact HEAD $Commit."
         }
     }
 }
