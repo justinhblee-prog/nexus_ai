@@ -413,6 +413,12 @@ class AutopilotContractTests(unittest.TestCase):
                          ["python_tests", "frontend_index"])
 
 
+    def test_supervisor_rechecks_pr_base_before_push(self):
+        supervisor = Path(__file__).resolve().parents[1] / "scripts" / "run_nexus_autopilot_cycle.ps1"
+        source = supervisor.read_text(encoding="utf-8")
+        self.assertIn('"state,isDraft,mergedAt,headRefName,headRefOid,baseRefName"', source)
+        self.assertIn('$prAfter.baseRefName -ne "integration/nexus-safe-stack-20261206"', source)
+
     def test_local_autopilot_state_and_logs_are_gitignored(self):
         ignore = (Path(__file__).resolve().parents[1] / ".gitignore").read_text(encoding="utf-8")
         self.assertIn(".nexus-autopilot/", ignore.splitlines())
