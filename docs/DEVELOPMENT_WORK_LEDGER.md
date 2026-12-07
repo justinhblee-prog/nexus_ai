@@ -1,7 +1,7 @@
 # NEXUS-AUTOPILOT-PR-BASE-GUARD-20261207 — repair supervised push gate
 
-- **Status: IMPLEMENTED_UNVERIFIED.** Fixed the recurring Windows supervisor's final PR safety recheck: its `gh pr view` field selection now includes `baseRefName`, which the subsequent guard already requires to equal `integration/nexus-safe-stack-20261206`. Previously the field was omitted, so the pre-push guard evaluated an absent value and stopped every changed cycle before push.
-- **Regression:** `test_supervisor_rechecks_pr_base_before_push` asserts the selected PR fields include `baseRefName` and that the expected base remains enforced.
+- **Status: IMPLEMENTED_UNVERIFIED.** Rebuilt the recurring Windows supervisor as a clean, complete script after finding duplicated orphaned PowerShell fragments appended after its `finally` block. Fixed the final PR safety recheck to request `baseRefName` before enforcing `integration/nexus-safe-stack-20261206`. The exact-HEAD gate now requires all five CI workflows, including `NEXUS validation`, before local agent execution.
+- **Regression:** `test_supervisor_rechecks_pr_base_before_push` asserts both PR queries request `baseRefName`, the expected base remains enforced, the script has one terminal `finally` block with no appended fragments, and all five CI gates are required.
 - **Files:** `scripts/run_nexus_autopilot_cycle.ps1`, `tests/test_nexus_autopilot.py`.
 - **Verification:** awaiting exact-head GitHub Actions after this commit. No local Windows Task Scheduler installation or Ollama execution is claimed.
 - **Automation model:** existing local Windows Task Scheduler invokes the bounded supervisor at logon and every 30 minutes; the supervisor waits for exact-HEAD GitHub Actions, runs the local Ollama/Qwen agent, checks changes, then fast-forward-pushes only to PR #131's approved feature branch. No main push, merge, force-push, deployment, live DB write, or publishing.
