@@ -735,5 +735,5 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 
 - New Draft follow-up branch `fix/hosted-worker-temp-orphan-recovery-20261207` isolates Studio source temp assets in private per-job directories with an owner marker.
 - Startup reconciliation is deliberately fail-closed: only directories older than 24 hours, with a recognized regular marker, matching hostname, and confirmed-dead PID are removed. Live, fresh, foreign-host, malformed, unmarked, and symlink entries are preserved.
-- Regression tests cover stale simulated orphan removal and preservation boundaries; normal and handled-exception job cleanup assert the whole per-job directory is removed.
-- Exact-head CI is pending. This does not claim forced-kill testing, persistent target filesystem recovery, multi-host cleanup, or production acceptance.
+- Regression tests include a child subprocess that exits abruptly with `os._exit(0)`, followed by same-host orphan cleanup, plus preservation boundaries; normal and handled-exception job cleanup assert the whole per-job directory is removed.
+- Exact-head CI is pending. This demonstrates abrupt subprocess-exit recovery on the CI runner's temporary filesystem only; target hosted/persistent filesystem recovery, multi-host cleanup, and production acceptance remain unverified.
