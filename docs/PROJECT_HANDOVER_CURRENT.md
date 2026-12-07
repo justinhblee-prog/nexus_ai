@@ -579,3 +579,11 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - A follow-up worker fix registers the temp path in the cleanup list immediately after file creation and before writing source bytes. This closes the partial-write exception leak.
 - Regression coverage injects a controlled write failure, then checks that the temp file is removed and the job fails safely.
 - Await exact-head CI before marking verified. This does not implement or prove cleanup after forced process termination or filesystem restart.
+
+
+## 2026-12-07 — hosted worker orphan recovery follow-up
+
+- Branch `fix/hosted-worker-temp-orphan-recovery-20261207` (parent PR #126) places downloaded Studio timeline sources in a private per-job temp directory with an owner marker. Normal and handled-exception cleanup removes the directory.
+- Startup cleanup is restricted to aged (24-hour minimum), marked, same-host directories whose recorded PID is confirmed absent. It retains live-PID, fresh, foreign-host, malformed/unmarked, and symlink candidates.
+- Regression tests simulate a stale same-host orphan and verify fail-closed retention cases. This is not a real forced-process-kill test and does not prove a persistent hosted filesystem survives restart. Foreign-host orphans remain for safety; PID reuse may conservatively retain stale data.
+- Exact-head CI must pass before this work item can be called verified. No merge, deployment, live provider, live DB mutation, upload, publication, or paid service.
