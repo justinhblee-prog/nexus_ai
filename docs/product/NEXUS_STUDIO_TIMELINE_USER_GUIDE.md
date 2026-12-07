@@ -15,6 +15,7 @@ Open a queued job in the workspace job list and choose **타임라인 편집**. 
 ## Subtitle tracks
 
 - KO, EN, and JA subtitle tracks are independent. Subtitle imports are limited to 2 MB and 3,000 cues per project; invalid timestamp ranges and cues beyond the project duration are rejected before replacing the active track. Select a language track, add or edit cue text and millisecond start/end times, or import an SRT/WebVTT file.
+- Empty or whitespace-only cue text is rejected by the canonical project validator; remove the cue or enter text before saving.
 - Export the selected track as SRT or WebVTT.
 - A local WhisperX service can generate timed cues from a local audio/video file. See [NEXUS local ASR worker](NEXUS_LOCAL_ASR_WORKER.md). The source file is sent to the loopback service, not to the hosted API.
 
