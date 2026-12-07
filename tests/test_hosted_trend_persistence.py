@@ -410,6 +410,50 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertTrue(all(len(call_args.args[0]) <= 50 for call_args in admin.upsert_public_trend_signals.call_args_list))
             self.assertTrue(all(len(call_args.args[0]) <= 50 for call_args in admin.insert_public_trend_observations.call_args_list))
 
+    def test_persist_period_preserves_matched_channel_for_hosted_category_breakdown(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    matched_channel TEXT, source_name TEXT, source_url TEXT,
+                    source_score INTEGER, source_score_label TEXT, growth_pct INTEGER,
+                    viral_score INTEGER, ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            conn.execute(
+                """INSERT INTO trend_recommendations
+                   (period_type,region,rank_no,topic,matched_channel,source_name,
+                    source_url,source_score,source_score_label,growth_pct,viral_score,
+                    ai_reason,created_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                ("daily","KR",1,"AI workflow automation","Technology","Feed KR",
+                 "https://example.test/ai",88,"source points",None,None,None,
+                 "2026-12-06T00:00:00"),
+            )
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily","success","2026-12-06T00:00:00","2026-12-06T00:01:00",
+                 1,1,0,json.dumps({"Feed KR":{"status":"success"}})),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin,"daily",str(path)),1)
+            signal = admin.upsert_public_trend_signals.call_args.args[0][0]
+            self.assertEqual(signal["matched_channel"],"Technology")
+
     def test_persist_period_upserts_source_rows_and_scan_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "radar.db"
