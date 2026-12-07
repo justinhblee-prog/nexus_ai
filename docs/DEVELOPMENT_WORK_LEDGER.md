@@ -1565,3 +1565,12 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Added exact-source-head state invalidation: on a new PR commit, every non-approval DAG task is reset and revalidated while explicit owner approvals and full attempt history are retained.
 - Regression coverage: source-head changes invalidate stale command results but preserve approval state; repeating the recurring agent task preserves history.
 - Added .nexus-autopilot/ to .gitignore so local state, lock files, and cycle logs cannot enter automated commits.
+## Windows autopilot resilience follow-up — 2026-12-07 (KST)
+
+- Corrected Windows Python UTF-8 defaults in the supervisor and added regression coverage; the local host had defaulted to CP949 and failed reading UTF-8 repository sources.
+- Extended the bounded Ollama agent loop from 24 to 48 turns. Added a dedicated append-only append_file tool restricted to this ledger, blocked full-file replacement through write_file, and added read_file(tail=true) so the agent sees the newest ledger entries without truncating historical content.
+- Removed stale previous-attempt transcripts from the next agent prompt. The recurring task now reads the ledger tail and requires both post-edit checks even when no implementation change is safe.
+- Added no-safe-work handling: a no-edit cycle runs both required checks, is recorded as blocked rather than as a product implementation success, and is not requeued again until the backlog or source head changes.
+- Regression coverage includes append-only preservation for a large ledger, write-path restrictions, tail reads, 48-turn bound, append tool parsing, no-op check execution, and same-backlog retry suppression.
+- Local Windows autopilot suite: 44 tests passed; Python compile, frontend JavaScript syntax and git diff --check passed. Full exact-head CI for the current PR head remains pending.
+- PR #131 remains Draft/Open/Unmerged. No main write/merge, live DB mutation, production deployment, provider upload, public publishing, paid service, or approval-gated action was performed.
