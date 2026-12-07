@@ -59,7 +59,10 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("'/commands'", self.ui)
         self.assertIn("expected_revision:activeStudioProject.revision", self.ui)
         self.assertIn("expected_revision:initial?0:activeStudioProject.revision", self.ui)
-        self.assertIn("activeStudioProjectEditable=stage===", self.ui)
+        self.assertIn("const canEditStudio=['owner','admin','editor'].includes(active.member_role)", self.ui)
+        self.assertIn("activeStudioProjectEditable=stage==='queued'&&canEditStudio", self.ui)
+        self.assertIn("stage!=='queued'?", self.ui)
+        self.assertIn("현재 워크스페이스 역할은 읽기 전용입니다.", self.ui)
 
     def test_srt_vtt_import_export_and_three_languages_are_available(self):
         self.assertIn('accept=".srt,.vtt"', self.ui)
@@ -143,6 +146,15 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("const requestedJobId=jobId", loader)
         self.assertIn("studioProjectUrl(requestedJobId)", loader)
         self.assertEqual(loader.count("if(activeStudioProjectJobId!==requestedJobId)return;"), 2)
+
+    def test_studio_editor_mutations_are_disabled_for_viewer_members(self):
+        loader_start = self.ui.index("async function loadStudioProject(")
+        loader_end = self.ui.index("async function saveStudioProject(", loader_start)
+        loader = self.ui[loader_start:loader_end]
+        self.assertIn("const canEditStudio=['owner','admin','editor'].includes(active.member_role)", loader)
+        self.assertIn("activeStudioProjectEditable=stage==='queued'&&canEditStudio", loader)
+        self.assertNotIn("activeStudioProjectEditable=stage==='queued';", loader)
+        self.assertIn("현재 워크스페이스 역할은 읽기 전용입니다.", loader)
 
     def test_revision_undo_redo_controls_use_append_only_workspace_restore_api(self):
         for marker in (
