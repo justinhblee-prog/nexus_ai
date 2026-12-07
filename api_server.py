@@ -1545,7 +1545,7 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         for region in sorted(fallback_by_region):
             ranked = sorted(fallback_by_region[region], key=lambda item: (int(item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()))
             fallback_items.extend({**item, "scope": "on_demand_public_feeds"} for item in ranked[: fallback_limits.get(region, 0)])
-        if selected_region and selected_region != "GLOBAL":
+        if selected_region:
             fallback_items = [item for item in fallback_items if str(item.get("region") or "").strip().upper() == selected_region]
         if not fallback_items:
             return result
