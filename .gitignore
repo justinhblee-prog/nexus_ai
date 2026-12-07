@@ -61,3 +61,4 @@ backups/
 
 # Local Graphify knowledge graph and visual report
 graphify-out/
+.nexus-autopilot/
