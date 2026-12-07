@@ -144,6 +144,33 @@ class AutopilotContractTests(unittest.TestCase):
             self.assertTrue(result.startswith("NEXUS-ledger\n"))
             self.assertEqual(len(result), 30_000)
 
+    def test_agent_appends_ledger_without_replacing_existing_large_content(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = Path(folder, "docs", "DEVELOPMENT_WORK_LEDGER.md")
+            ledger.parent.mkdir()
+            original = "# Existing ledger\\n" + ("verified history\\n" * 18000)
+            ledger.write_text(original, encoding="utf-8")
+            entry = "## New cycle\\n- Status: IMPLEMENTED_UNVERIFIED"
+            result = autopilot._ollama_tool_call(
+                "append_file",
+                {"path": "docs/DEVELOPMENT_WORK_LEDGER.md", "content": entry},
+                Path(folder),
+            )
+            self.assertTrue(result.startswith("OK: appended "), result)
+            self.assertEqual(ledger.read_text(encoding="utf-8"), original + entry + "\\n")
+
+    def test_agent_append_tool_rejects_paths_outside_the_ledger(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            result = autopilot._ollama_tool_call(
+                "append_file", {"path": "README.md", "content": "unsafe"}, Path(folder)
+            )
+            self.assertIn("restricted", result)
+
+    def test_agent_turn_limit_is_bounded_and_exceeds_previous_limit(self):
+        self.assertEqual(autopilot.MAX_AGENT_TURNS, 48)
+
     def test_agent_write_file_accepts_multiline_utf8_content(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
