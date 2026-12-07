@@ -183,7 +183,8 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
                 return "ERROR: file not found"
             if path.stat().st_size > 500_000:
                 return "ERROR: file exceeds 500 KB limit"
-            return path.read_text(encoding="utf-8")[:30000]
+            text = path.read_text(encoding="utf-8")
+            return text[-30000:] if args.get("tail") is True else text[:30000]
         if name == "write_file":
             if str(args.get("path", "")).replace(chr(92), "/") == "docs/DEVELOPMENT_WORK_LEDGER.md":
                 return "ERROR: use append_file for the large development ledger; replacement is disabled"
@@ -278,13 +279,13 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
         return 2, "agent task has no prompt"
     tool_defs = [
         {"type": "function", "function": {"name": "list_files", "description": "List repository files in a relative directory.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
-        {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 repository file (max 500 KB; returns the first 30,000 characters).", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
+        {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 repository file (max 500 KB; returns the first 30,000 characters).", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "tail": {"type": "boolean"}}, "required": ["path"]}}},
         {"type": "function", "function": {"name": "write_file", "description": "Create or replace a UTF-8 repository file. Deletion and protected paths are unavailable.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
         {"type": "function", "function": {"name": "append_file", "description": "Append a short UTF-8 progress entry only to docs/DEVELOPMENT_WORK_LEDGER.md; preserves all existing ledger content.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
         {"type": "function", "function": {"name": "run_check", "description": "Run one predefined safe repository check.", "parameters": {"type": "object", "properties": {"check": {"type": "string", "enum": ["python_tests", "python_compile", "git_diff_check", "frontend_index"]}}, "required": ["check"]}}},
     ]
     prior = task.get("_previous_attempts", [])
-    prior_text = json.dumps(prior, ensure_ascii=False)[-10000:] if prior else "None"
+    prior_text = ("Previous cycle returned without running the required post-edit checks. Do not repeat that: make one bounded implementation increment, append the ledger, then run BOTH required checks after the final edit." if prior else "None")
     messages = [
         {"role": "system", "content": (
             "You are the local NEXUS repository coding agent. Read AGENTS.md, "
@@ -293,7 +294,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             "live Supabase writes, deployments, publishing, git reset/clean/stash/checkout, "
             "or destructive commands. Do not repeat VERIFIED ledger items. Inspect before "
             "editing; make small complete changes, add regression tests, run relevant checks. "
-            "The current supervisor-verified target is branch feat/nexus-studio-persistent-undo-redo-20261207 / PR #131; if AGENTS.md contains stale branch or PR references, this target overrides only those references. Keep all other repository guardrails. The work ledger may be large; read_file returns its first 30,000 characters. Read each required guidance file once, do not re-read them or guess paths, and NEVER rewrite the large work ledger with write_file. Append one concise ledger entry using append_file only. Use only the provided repository tools. Never claim a check passed unless its "
+            "The current supervisor-verified target is branch feat/nexus-studio-persistent-undo-redo-20261207 / PR #131; if AGENTS.md contains stale branch or PR references, this target overrides only those references. Keep all other repository guardrails. The work ledger may be large; read_file returns at most 30,000 characters. Read AGENTS.md and docs/DEVELOPMENT_OPERATING_PROCESS.md once each, then read docs/DEVELOPMENT_WORK_LEDGER.md once with tail=true to inspect the newest entries. Do not reread guidance files or guess paths. NEVER rewrite the large work ledger with write_file. Append one concise ledger entry using append_file only. Use only the provided repository tools. Never claim a check passed unless its "
             "tool result shows exit 0. If blocked by approval/device/provider, explain and stop. "
             "If native tool_calls are unavailable, emit exactly one JSON object in message content "
             "with keys name and arguments, using only list_files/read_file/write_file/append_file/run_check; "
