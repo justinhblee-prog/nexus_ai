@@ -112,6 +112,29 @@ class HostedWorkerTests(unittest.TestCase):
             self.assertTrue(os.path.isdir(foreign))
             self.assertTrue(os.path.isdir(fresh))
 
+    def test_platform_variant_temp_directory_is_recovered_after_process_exit(self):
+        with tempfile.TemporaryDirectory() as root:
+            code = (
+                "import os; from hosted_worker import _create_worker_temp_dir; "
+                "p=_create_worker_temp_dir(temp_root=os.environ['TEMP_ROOT'], "
+                "hostname='host-a', pid=987654, prefix='nexus-platform-variant-'); "
+                "open(os.path.join(p, 'variant.mp4'), 'wb').write(b'partial'); os._exit(0)"
+            )
+            env = dict(os.environ, TEMP_ROOT=root, PYTHONPATH=os.getcwd())
+            subprocess.run([sys.executable, "-c", code], env=env, check=True)
+            entries = os.listdir(root)
+            self.assertEqual(len(entries), 1)
+            self.assertTrue(entries[0].startswith("nexus-platform-variant-"))
+            directory = os.path.join(root, entries[0])
+            old = time.time() - 48 * 60 * 60
+            os.utime(directory, (old, old))
+            removed = _cleanup_orphan_worker_temp_dirs(
+                temp_root=root, now=time.time(), hostname="host-a",
+                pid_is_running=lambda pid: False,
+            )
+            self.assertEqual(removed, 1)
+            self.assertFalse(os.path.exists(directory))
+
     def test_orphan_temp_recovery_ignores_unmarked_and_symlink_entries(self):
         with tempfile.TemporaryDirectory() as root:
             unmarked = tempfile.mkdtemp(prefix="nexus-worker-assets-", dir=root)
