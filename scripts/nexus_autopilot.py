@@ -193,7 +193,7 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
             path.write_text(content, encoding="utf-8", newline="\n")
             return f"OK: wrote {path.relative_to(cwd)} ({len(content)} characters)"
         if name == "append_file":
-            relative = str(args.get("path", "")).replace("\\\\", "/")
+            relative = str(args.get("path", "")).replace(chr(92), "/")
             if relative != "docs/DEVELOPMENT_WORK_LEDGER.md":
                 return "ERROR: append_file is restricted to docs/DEVELOPMENT_WORK_LEDGER.md"
             path = _safe_repo_path(cwd, relative)
@@ -205,10 +205,10 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
             if path.stat().st_size > 1_000_000:
                 return "ERROR: ledger exceeds 1 MB safety limit"
             needs_newline = path.stat().st_size > 0 and not path.read_bytes().endswith(b"\\n")
-            with path.open("a", encoding="utf-8", newline="\\n") as stream:
+            with path.open("a", encoding="utf-8", newline="\n") as stream:
                 if needs_newline:
-                    stream.write("\\n")
-                stream.write(content.rstrip() + "\\n")
+                    stream.write("\n")
+                stream.write(content.rstrip() + "\n")
             return f"OK: appended {len(content)} characters to {relative}"
         if name == "run_check":
             checks = {
