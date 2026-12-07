@@ -71,3 +71,5 @@ Uninstall with:
 ~~~
 
 This is unattended while the user's Windows PC is awake and the account session is available; it is not a cloud daemon. Device, live-provider, publishing, and release approvals remain separate.
+
+The local runner binds every queue checkpoint to the exact source commit. When the PR branch head changes, all non-approval task results are invalidated and re-run; explicit owner approvals remain recorded. This prevents a previously successful task from being reused against newer code.
