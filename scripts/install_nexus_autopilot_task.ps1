@@ -24,8 +24,10 @@ $remoteUrl = Invoke-Checked $git.Source @("-C",$repo,"remote","get-url","origin"
 if ($remoteUrl -notmatch "github\.com[:/]justinhblee-prog/nexus_ai(?:\.git)?$") { throw "Origin must point to github.com/justinhblee-prog/nexus_ai." }
 $currentBranch = Invoke-Checked $git.Source @("-C",$repo,"branch","--show-current") "Cannot determine current Git branch."
 if ($currentBranch -ne $branch) { throw "Checkout must be on $branch; current branch is $currentBranch. No checkout or rebase is performed." }
-$dirty = Invoke-Checked $git.Source @("-C",$repo,"status","--porcelain","--untracked-files=all") "Cannot inspect Git working tree."
-if ($dirty) { throw "Working tree must be clean before installation. Preserve or commit existing local changes first." }
+$dirtyLines = & $git.Source -C $repo status --porcelain --untracked-files=all 2>&1
+if ($LASTEXITCODE -ne 0) { throw "Cannot inspect Git working tree." }
+$unexpectedChanges = @($dirtyLines | Where-Object { $_ -and $_ -notmatch "^\?\? \.nexus-autopilot(/|$)" })
+if ($unexpectedChanges.Count -gt 0) { throw ("Working tree has non-autopilot changes. Preserve or commit them first: " + ($unexpectedChanges -join " ")) }
 Invoke-Checked $git.Source @("-C",$repo,"fetch","--quiet","origin",$branch) "Could not fetch the PR branch."
 $localHead = Invoke-Checked $git.Source @("-C",$repo,"rev-parse","HEAD") "Cannot read local HEAD."
 $remoteHead = Invoke-Checked $git.Source @("-C",$repo,"rev-parse","refs/remotes/origin/$branch") "Cannot read remote PR branch."
