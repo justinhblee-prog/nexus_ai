@@ -460,6 +460,43 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertIn("python_tests", agent["prompt"])
         self.assertIn("frontend_index", agent["prompt"])
 
+    def test_repeat_agent_task_suppresses_same_no_safe_work_until_backlog_changes(self):
+        backlog = {"tasks": [{"id": "agent", "kind": "agent", "prompt": "v1"}]}
+        digest = autopilot._backlog_digest(backlog)
+        state = {"version": 1, "tasks": {"agent": {
+            "status": "blocked", "attempts": 1,
+            "history": [{"status": "blocked", "kind": "no-safe-work", "backlog_digest": digest}],
+        }}}
+        self.assertEqual(autopilot.repeat_agent_task(backlog, state, "agent"), 0)
+        self.assertEqual(state["tasks"]["agent"]["status"], "blocked")
+        backlog["tasks"][0]["prompt"] = "v2"
+        self.assertEqual(autopilot.repeat_agent_task(backlog, state, "agent"), 1)
+        self.assertEqual(state["tasks"]["agent"]["status"], "pending")
+
+    def test_no_edit_agent_cycle_runs_required_checks_and_returns_blocked(self):
+        class FakeResponse:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self):
+                return json.dumps({"message": {"content": "No safe implementation item remains."}}).encode("utf-8")
+
+        with patch.object(autopilot.urllib.request, "urlopen", return_value=FakeResponse()):
+            with patch.object(
+                autopilot, "_ollama_tool_call",
+                side_effect=["EXIT 0\\npython tests passed", "EXIT 0\\nfrontend syntax passed"],
+            ) as tool:
+                code, output = autopilot.run_agent(
+                    {"prompt": "Inspect and make one safe increment.",
+                     "required_checks": ["python_tests", "frontend_index"]},
+                    Path.cwd(), 60,
+                )
+        self.assertEqual(code, 125, output)
+        self.assertIn("NO_SAFE_WORK:", output)
+        self.assertEqual([call.args[1]["check"] for call in tool.call_args_list],
+                         ["frontend_index", "python_tests"])
+
     def test_repeat_agent_task_requeues_named_agent_and_preserves_history(self):
         backlog = {"tasks": [{"id": "cycle", "kind": "agent"}]}
         state = {"tasks": {"cycle": {"status": "succeeded", "attempts": 1,
