@@ -421,6 +421,9 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(source.count("finally {"), 1)
         self.assertTrue(source.rstrip().endswith("}"))
         self.assertIn('"NEXUS validation"', source)
+        self.assertIn("ConvertFrom-Json -InputObject $json", source)
+        self.assertIn("$matchedRun = $null", source)
+        self.assertIn("foreach ($run in $runs)", source)
 
     def test_local_autopilot_state_and_logs_are_gitignored(self):
         ignore = (Path(__file__).resolve().parents[1] / ".gitignore").read_text(encoding="utf-8")
