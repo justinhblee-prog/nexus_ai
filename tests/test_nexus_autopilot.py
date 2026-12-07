@@ -416,8 +416,11 @@ class AutopilotContractTests(unittest.TestCase):
     def test_supervisor_rechecks_pr_base_before_push(self):
         supervisor = Path(__file__).resolve().parents[1] / "scripts" / "run_nexus_autopilot_cycle.ps1"
         source = supervisor.read_text(encoding="utf-8")
-        self.assertIn('"state,isDraft,mergedAt,headRefName,headRefOid,baseRefName"', source)
+        self.assertEqual(source.count('"state,isDraft,mergedAt,headRefName,headRefOid,baseRefName"'), 2)
         self.assertIn('$prAfter.baseRefName -ne "integration/nexus-safe-stack-20261206"', source)
+        self.assertEqual(source.count("finally {"), 1)
+        self.assertTrue(source.rstrip().endswith("}"))
+        self.assertIn('"NEXUS validation"', source)
 
     def test_local_autopilot_state_and_logs_are_gitignored(self):
         ignore = (Path(__file__).resolve().parents[1] / ".gitignore").read_text(encoding="utf-8")
