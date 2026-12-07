@@ -1482,3 +1482,15 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Changes: correct the sample-count assertion and assert nearest-rank p50; add only `feat/hosted-render-worker-concurrency-20261206` as an explicit Draft stack base. No broad wildcard or main-write permission was added.
 - Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. Re-run all applicable checks on the repair PR head before marking verified.
 - Safety: offline analyzer/test/governance-only; no provider calls, live database writes/migrations, deployment, upload, publication, merge, main write, force-push, or paid services.
+
+
+## Render telemetry CI repair — exact-head acceptance — 2026-12-07
+
+- Work item: `NEXUS-RENDER-TELEMETRY-DATA-QUALITY-CI-REPAIR-20261207` — **VERIFIED** for offline regression and isolated migration CI.
+- Draft PR [#125](https://github.com/justinhblee-prog/nexus_ai/pull/125), branch `fix/render-capacity-data-quality-ci-20261207`, exact HEAD `d67db5039194e094e7b45c8582488628fe2109a5`; base `feat/hosted-render-worker-concurrency-20261206` at `78c2d2baedc04220a6ab0fef50a0968f9ab7ce21`.
+- Bounded autopilot run [47726083213](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47726083213): SUCCESS; exact job log: 1,193 tests, OK; 23 scoped workflow tasks succeeded, no pending/failed tasks; external/device/provider gates remain blocked.
+- Isolated Supabase run [47726083407](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47726083407): SUCCESS; local migration replay, tenant/ACL checks, scheduled upload claim atomic cap/concurrency/retry/finalization checks, and schema lint passed. No live project was changed.
+- Root causes repaired: telemetry regression expected one sample although two unique valid completion events were present; governance omitted the explicit hosted-render-worker stack base. The test now asserts sample count 2 and nearest-rank p50 100.0; allowlist adds only the specific stack base.
+- PR #124 remains unchanged and still has its original failed exact-head runs; PR #125 is the repair candidate. Both remain Draft/Open/Unmerged.
+- This verification does not close BUILD-00352 target validation or authorize BUILD-00353 provider calls / BUILD-00354 deployment. No customer media, target storage, target ClamAV, live provider, or production-like environment acceptance is claimed.
+- Safety: no merge, main write, deployment, upload/publication, live DB mutation, force-push, shared branch rewrite, paid service, or artifact deletion.
