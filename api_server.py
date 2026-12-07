@@ -46,7 +46,7 @@ from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from hosted_trend_store import read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
-from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
+from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, YOUTUBE_SCOPES, create_oauth_state, create_pkce_pair
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError
 from tiktok_hosted_credentials import TikTokHostedCredentialError, resolve_tiktok_inbox_access_token
 from tiktok_inbox_consent import TIKTOK_INBOX_CONSENT_VERSION, TikTokInboxConsentError, build_tiktok_inbox_consent_snapshot
@@ -2571,7 +2571,11 @@ def hosted_youtube_callback(request: Request, code: str | None = None, state: st
         channels = config.fetch_channels(token_data["access_token"])
         stage = "encrypt_refresh_token"
         encrypted = encrypt_refresh_token(refresh_token)
-        scopes = (token_data.get("scope") or "").split()
+        granted_scopes = set((token_data.get("scope") or "").split())
+        required_scopes = {"openid", "https://www.googleapis.com/auth/youtube.upload"}
+        if not required_scopes.issubset(granted_scopes):
+            raise GoogleOAuthError("Google did not grant the required YouTube upload and account identity scopes")
+        scopes = [scope for scope in YOUTUBE_SCOPES if scope in granted_scopes]
         expires_in = max(60, int(token_data.get("expires_in") or 3600))
         token_expires_at = (datetime.now(timezone.utc) + timedelta(seconds=expires_in)).isoformat()
         # Re-check immediately before privileged persistence as the Google round
