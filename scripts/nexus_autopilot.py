@@ -553,6 +553,50 @@ def run(backlog: dict[str, Any], state: dict[str, Any], *,
     return 1 if failed else 0
 
 
+def _process_is_alive(pid: int) -> bool:
+    """Check a process ID portably; Windows os.kill(pid, 0) does not map
+    missing processes to ProcessLookupError consistently.
+    """
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            error = ctypes.get_last_error()
+            if error in {87, 1168}:  # ERROR_INVALID_PARAMETER / ERROR_NOT_FOUND
+                return False
+            if error == 5:  # ERROR_ACCESS_DENIED: fail closed
+                raise PermissionError(error, ctypes.FormatError(error))
+            raise OSError(error, ctypes.FormatError(error))
+        try:
+            exit_code = wintypes.DWORD()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                error = ctypes.get_last_error()
+                if error == 5:
+                    raise PermissionError(error, ctypes.FormatError(error))
+                raise OSError(error, ctypes.FormatError(error))
+            return exit_code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+
+
 @contextlib.contextmanager
 def queue_lock(state_path: Path):
     """A small cross-platform exclusive lock with stale-process recovery."""
@@ -567,9 +611,8 @@ def queue_lock(state_path: Path):
         except FileExistsError:
             try:
                 owner_pid = int(lock_path.read_text(encoding="ascii").strip())
-                os.kill(owner_pid, 0)
-                raise RuntimeError("another NEXUS autopilot process holds the queue lock")
-            except ProcessLookupError:
+                if _process_is_alive(owner_pid):
+                    raise RuntimeError("another NEXUS autopilot process holds the queue lock")
                 lock_path.unlink(missing_ok=True)
             except PermissionError:
                 raise RuntimeError("queue lock belongs to another process")
