@@ -46,7 +46,7 @@ if (-not (Test-Path $cycleScript -PathType Leaf)) { throw "Missing cycle supervi
 $pythonPath = $python.Source
 if (-not $pythonPath) { $pythonPath = $python.FullName }
 $powerShell = (Get-Command powershell.exe -ErrorAction Stop).Source
-$arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $cycleScript + '" -RepositoryPath "' + $repo + '" -PythonPath "' + $pythonPath + '"'
+$arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $cycleScript + '" -RepositoryPath "' + $repo + '" -PythonPath "' + $pythonPath + '" -GitPath "' + $git.Source + '" -GhPath "' + $gh.Source + '" -OllamaPath "' + $ollama.Source + '"'
 $action = New-ScheduledTaskAction -Execute $powerShell -Argument $arguments
 $daily = New-ScheduledTaskTrigger -Daily -At "12:05AM"
 $daily.Repetition.Interval = "PT30M"
