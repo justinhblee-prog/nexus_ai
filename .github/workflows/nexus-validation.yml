@@ -19,6 +19,7 @@ on:
       - fix/nexus-hn-item-payload-resilience-20261204
       - integration/nexus-l1-frontend-backend-studio-20261204
       - feat/nexus-studio-audio-waveform-20261204
+      - integration/nexus-safe-stack-20261206
   push:
     branches:
       - feat/nexus-qwen-tts-gpu-guard-20261204
