@@ -1,3 +1,23 @@
+# NEXUS-STUDIO-REVISION-SPLIT-VERIFY-20261207 — exact-head CI reconciliation
+
+- **Status: CODE + ISOLATED CI VERIFIED; external/device acceptance remains open.**
+- **Canonical candidate:** PR [#131](https://github.com/justinhblee-prog/nexus_ai/pull/131), branch `feat/nexus-studio-persistent-undo-redo-20261207`, base `integration/nexus-safe-stack-20261206`.
+- **Exact tested HEAD:** `81c49c5ab7791885485e844510ac40ffeeacf60b`. All five PR-triggered workflows completed SUCCESS on this exact SHA:
+  - [NEXUS validation #47806158658](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158658): Python tests and frontend syntax.
+  - [NEXUS UI/runtime #47806158720](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158720): UI validation, production render integration, Windows encrypted backup/isolated restore.
+  - [Shorts runtime #47806158675](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158675): Python checks and production render integration.
+  - [Bounded autopilot #47806158697](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158697): queue validation.
+  - [Isolated Supabase #47806158763](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158763): PostgreSQL migration replay and lint.
+- **Python regression evidence:** exact-head job ran **1,187 tests; all passed** (`Ran 1187 tests ... OK`). This includes the new split-keyframe/transition regression and revision-navigation/API/migration/UI contracts.
+- **Studio timeline split fix:** split keyframes are partitioned at the cut; the boundary state is retained on both clips; right-side keyframe times are rebased; only the two outer transitions remain. Regression: `test_split_rebases_keyframes_and_preserves_only_outer_transitions`.
+- **Revision navigation:** membership-scoped bounded history metadata and editor-only, queued-job, optimistic-revision-guarded restore append a new immutable revision through the canonical writer. UI includes session undo/redo and saved-version restore; stale history responses are ignored after project switching.
+- **Localization:** English/Japanese translations were added for 72 previously untranslated static workspace strings with regression coverage. This does not establish full localization of every runtime-generated string.
+- **UI evidence:** desktop/mobile Playwright validation and screenshot artifact [16054286016](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47806158720/artifacts/16054286016) uploaded. Production render integration and Windows encrypted backup/isolated restore passed in CI. These are CI-hosted checks, not user-PC installation/device acceptance.
+- **Stack safety:** PR #131 remains **Draft / Open / Unmerged**. Compare against its base reports **44 commits ahead and 6 behind**; do not merge, rebase, cherry-pick, or otherwise integrate this divergent stack without a separate ancestry/base audit and explicit approval.
+- **Remaining acceptance:** real user-PC browser/desktop installation and artifact playback; authenticated hosted two-user RLS/API E2E; owner-approved live migration window with backup/rollback; provider-authorized private YouTube/TikTok E2E; full end-to-end trend→edit→subtitle→dub→render→review workflow. No live migrations, live DB writes, worker activation, paid services, production deployment, provider uploads, or public publishing were performed.
+
+---
+
 # NEXUS-UI-LOCALE-20261207 — workspace localization gap closure
 
 - **Status: IMPLEMENTED_UNVERIFIED.** Added English and Japanese translations for 72 previously untranslated workspace strings covering trend analysis/planning, local AI generation guidance, audience analytics states, walkthrough guidance, navigation preferences, publishing/account guidance, and operational messages.
