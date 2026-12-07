@@ -99,7 +99,7 @@ try {
     $null = Invoke-Git @("diff","--check")
     & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
@@ -121,9 +121,9 @@ finally {
 ,'^\.gitignore,'^docs/DEVELOPMENT_OPERATING_PROCESS\.md$','^scripts/nexus_autopilot(\.py|\.ps1)$','^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
@@ -145,9 +145,9 @@ finally {
 ,'^automation/backlog\.json,'^docs/DEVELOPMENT_OPERATING_PROCESS\.md$','^scripts/nexus_autopilot(\.py|\.ps1)$','^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
@@ -169,9 +169,9 @@ finally {
 ,'^docs/DEVELOPMENT_OPERATING_PROCESS\.md$','^scripts/nexus_autopilot(\.py|\.ps1)$','^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
@@ -193,9 +193,9 @@ finally {
 ,'^tests/test_development_governance\.py,'^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
@@ -217,9 +217,9 @@ finally {
 ,'^\.gitignore,'^docs/DEVELOPMENT_OPERATING_PROCESS\.md$','^scripts/nexus_autopilot(\.py|\.ps1)$','^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
@@ -241,9 +241,9 @@ finally {
 ,'^automation/backlog\.json,'^docs/DEVELOPMENT_OPERATING_PROCESS\.md$','^scripts/nexus_autopilot(\.py|\.ps1)$','^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
@@ -265,9 +265,9 @@ finally {
 ,'^docs/DEVELOPMENT_OPERATING_PROCESS\.md$','^scripts/nexus_autopilot(\.py|\.ps1)$','^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
@@ -289,9 +289,9 @@ finally {
 ,'^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
@@ -313,9 +313,9 @@ finally {
 ,'^\.gitignore,'^docs/DEVELOPMENT_OPERATING_PROCESS\.md$','^scripts/nexus_autopilot(\.py|\.ps1)$','^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
@@ -337,9 +337,9 @@ finally {
 ,'^automation/backlog\.json,'^docs/DEVELOPMENT_OPERATING_PROCESS\.md$','^scripts/nexus_autopilot(\.py|\.ps1)$','^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
@@ -361,9 +361,9 @@ finally {
 ,'^docs/DEVELOPMENT_OPERATING_PROCESS\.md$','^scripts/nexus_autopilot(\.py|\.ps1)$','^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
-    & $python.FullName -m unittest discover -s tests -p "test_*.py"
+    & $pythonExecutable -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
     $null = Invoke-Git @("add","--all")
     $staged = @((Invoke-Git @("diff","--cached","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
