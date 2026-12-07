@@ -149,16 +149,16 @@ class AutopilotContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             ledger = Path(folder, "docs", "DEVELOPMENT_WORK_LEDGER.md")
             ledger.parent.mkdir()
-            original = "# Existing ledger\\n" + ("verified history\\n" * 18000)
+            original = "# Existing ledger\n" + ("verified history\n" * 18000)
             ledger.write_text(original, encoding="utf-8")
-            entry = "## New cycle\\n- Status: IMPLEMENTED_UNVERIFIED"
+            entry = "## New cycle\n- Status: IMPLEMENTED_UNVERIFIED"
             result = autopilot._ollama_tool_call(
                 "append_file",
                 {"path": "docs/DEVELOPMENT_WORK_LEDGER.md", "content": entry},
                 Path(folder),
             )
             self.assertTrue(result.startswith("OK: appended "), result)
-            self.assertEqual(ledger.read_text(encoding="utf-8"), original + entry + "\\n")
+            self.assertEqual(ledger.read_text(encoding="utf-8"), original + entry + "\n")
 
     def test_agent_append_tool_rejects_paths_outside_the_ledger(self):
         import tempfile
