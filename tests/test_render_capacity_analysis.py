@@ -120,7 +120,10 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
         self.assertEqual(quality["non_object_details_count"], 1)
         self.assertEqual(quality["unrecognized_event_type_count"], 1)
         self.assertEqual(quality["invalid_duration_field_counts"]["total_elapsed_ms"], 1)
-        self.assertEqual(report["total_duration_sample_count"], 1)
+        # The first non-duplicate completion and the final valid completion
+        # are both valid samples; malformed rows and the duplicate are excluded.
+        self.assertEqual(report["total_duration_sample_count"], 2)
+        self.assertEqual(report["total_duration_p50_ms"], 100.0)
         self.assertEqual(report["completed_jobs"], 4)
 
 
