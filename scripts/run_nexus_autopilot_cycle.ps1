@@ -1,7 +1,10 @@
 [CmdletBinding()]
-param([string]$RepositoryPath = (Split-Path -Parent $PSScriptRoot),[string]$Branch = "feat/nexus-studio-persistent-undo-redo-20261207",[int]$PullRequest = 131,[int]$MaxJobs = 40,[int]$Workers = 2,[int]$TimeoutSeconds = 1800,[string]$PythonPath = "")
+param([string]$RepositoryPath = (Split-Path -Parent $PSScriptRoot),[string]$Branch = "feat/nexus-studio-persistent-undo-redo-20261207",[int]$PullRequest = 131,[int]$MaxJobs = 40,[int]$Workers = 2,[int]$TimeoutSeconds = 1800,[string]$PythonPath = "",[string]$GitPath = "",[string]$GhPath = "",[string]$OllamaPath = "")
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path $RepositoryPath).Path
+$script:GitExecutable = if ($GitPath) { $GitPath } else { (Get-Command git -ErrorAction Stop).Source }
+$script:GitHubExecutable = if ($GhPath) { $GhPath } else { (Get-Command gh -ErrorAction Stop).Source }
+$script:OllamaExecutable = if ($OllamaPath) { $OllamaPath } else { (Get-Command ollama -ErrorAction Stop).Source }
 $stateDir = Join-Path $repo ".nexus-autopilot"
 $logDir = Join-Path $stateDir "logs"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
@@ -11,13 +14,13 @@ $lock = $null
 $lockAcquired = $false
 function Write-Log([string]$Message) { Add-Content -LiteralPath $log -Value ("[{0}] {1}" -f (Get-Date -Format o),$Message) }
 function Invoke-Git([string[]]$Arguments,[switch]$AllowFailure) {
-    $result = & git -C $repo @Arguments 2>&1
+    $result = & $script:GitExecutable -C $repo @Arguments 2>&1
     $code = $LASTEXITCODE
     if ($code -ne 0 -and -not $AllowFailure) { throw "git $($Arguments -join ' ') failed ($code): $($result -join ' ')" }
     return [pscustomobject]@{Code=$code;Text=($result -join ' ').Trim()}
 }
 function Invoke-Gh([string[]]$Arguments) {
-    $result = & gh @Arguments 2>&1
+    $result = & $script:GitHubExecutable @Arguments 2>&1
     if ($LASTEXITCODE -ne 0) { throw "gh $($Arguments -join ' ') failed: $($result -join ' ')" }
     return ($result -join ' ').Trim()
 }
@@ -37,10 +40,7 @@ try {
     $lockBytes = [System.Text.Encoding]::UTF8.GetBytes([string]$PID)
     $lock.Write($lockBytes,0,$lockBytes.Length)
     $lock.Flush()
-    $null = Get-Command git -ErrorAction Stop
-    $null = Get-Command gh -ErrorAction Stop
     $pythonExecutable = if ($PythonPath) { if (-not (Test-Path $PythonPath -PathType Leaf)) { throw "Configured Python executable is missing: $PythonPath" }; $PythonPath } else { (Get-Command python -ErrorAction Stop).Source }
-    $ollama = Get-Command ollama -ErrorAction Stop
     $currentBranch = (Invoke-Git @("branch","--show-current")).Text
     if ($currentBranch -ne $Branch) { throw "Wrong branch '$currentBranch'; expected '$Branch'. No branch switching is performed." }
     $pr = Invoke-Gh @("pr","view","$PullRequest","--repo","justinhblee-prog/nexus_ai","--json","state,isDraft,mergedAt,headRefName,headRefOid,baseRefName")
@@ -50,7 +50,7 @@ try {
     if ($dirty) { throw "Working tree is not clean. No files are staged, reset, stashed, or overwritten." }
     $null = Invoke-Gh @("auth","status","--hostname","github.com")
     $model = "qwen2.5-coder:7b"
-    $modelList = & $ollama.Source list 2>&1
+    $modelList = & $script:OllamaExecutable list 2>&1
     if (($modelList -join " ") -notmatch [regex]::Escape($model)) { throw "Local Ollama model '$model' is missing; no download is attempted." }
     $null = Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 4
     $null = Invoke-Git @("fetch","--quiet","origin",$Branch)
