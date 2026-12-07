@@ -118,6 +118,8 @@ def main() -> None:
         "integration/nexus-agent-runtime-on-product-stack-20261205",
         # Explicit base for hosted render worker lease-loss and temp-file cleanup tests.
         "feat/hosted-render-worker-concurrency-20261206",
+        # Exact parent branch for hosted worker temp-file crash recovery.
+        "test/hosted-render-worker-midflight-lease-loss-20261207",
     }
     # A dedicated main-based integration PR is permitted only while Draft.
     # This does not authorize direct pushes or merging; all existing approval gates remain.
