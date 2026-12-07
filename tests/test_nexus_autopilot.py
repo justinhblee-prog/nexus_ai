@@ -123,6 +123,16 @@ class AutopilotContractTests(unittest.TestCase):
                 autopilot._safe_repo_path(Path.cwd(), unsafe)
 
 
+    def test_agent_tool_outputs_use_real_newline_separators(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "alpha.txt").write_text("a", encoding="utf-8")
+            Path(folder, "beta.txt").write_text("b", encoding="utf-8")
+            listing = autopilot._ollama_tool_call("list_files", {"path": "."}, Path(folder))
+            self.assertEqual(listing, "alpha.txt\nbeta.txt")
+            check = autopilot._ollama_tool_call("run_check", {"check": "python_compile"}, Path.cwd())
+            self.assertTrue(check.startswith("EXIT 0\n"), check[:200])
+
     def test_agent_write_file_accepts_multiline_utf8_content(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
