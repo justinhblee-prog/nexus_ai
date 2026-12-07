@@ -160,6 +160,20 @@ class AutopilotContractTests(unittest.TestCase):
             self.assertTrue(result.startswith("OK: appended "), result)
             self.assertEqual(ledger.read_text(encoding="utf-8"), original + entry + "\n")
 
+    def test_agent_cannot_replace_the_large_development_ledger(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = Path(folder, "docs", "DEVELOPMENT_WORK_LEDGER.md")
+            ledger.parent.mkdir()
+            ledger.write_text("preserve all history", encoding="utf-8")
+            result = autopilot._ollama_tool_call(
+                "write_file",
+                {"path": "docs/DEVELOPMENT_WORK_LEDGER.md", "content": "truncated"},
+                Path(folder),
+            )
+            self.assertIn("use append_file", result)
+            self.assertEqual(ledger.read_text(encoding="utf-8"), "preserve all history")
+
     def test_agent_append_tool_rejects_paths_outside_the_ledger(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
