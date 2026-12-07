@@ -133,6 +133,17 @@ class AutopilotContractTests(unittest.TestCase):
             check = autopilot._ollama_tool_call("run_check", {"check": "python_compile"}, Path.cwd())
             self.assertTrue(check.startswith("EXIT 0\n"), check[:200])
 
+    def test_agent_can_read_current_work_ledger_size(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            payload = "NEXUS-ledger\n" + ("x" * 260_000)
+            Path(folder, "ledger.md").write_text(payload, encoding="utf-8")
+            result = autopilot._ollama_tool_call(
+                "read_file", {"path": "ledger.md"}, Path(folder)
+            )
+            self.assertTrue(result.startswith("NEXUS-ledger\n"))
+            self.assertEqual(len(result), 30_000)
+
     def test_agent_write_file_accepts_multiline_utf8_content(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
