@@ -180,8 +180,8 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
             path = _safe_repo_path(cwd, str(args["path"]))
             if not path.is_file():
                 return "ERROR: file not found"
-            if path.stat().st_size > 250_000:
-                return "ERROR: file exceeds 250 KB limit"
+            if path.stat().st_size > 500_000:
+                return "ERROR: file exceeds 500 KB limit"
             return path.read_text(encoding="utf-8")[:30000]
         if name == "write_file":
             path = _safe_repo_path(cwd, str(args["path"]))
@@ -257,7 +257,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
         return 2, "agent task has no prompt"
     tool_defs = [
         {"type": "function", "function": {"name": "list_files", "description": "List repository files in a relative directory.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
-        {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 repository file (max 250 KB).", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
+        {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 repository file (max 500 KB; returns the first 30,000 characters).", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
         {"type": "function", "function": {"name": "write_file", "description": "Create or replace a UTF-8 repository file. Deletion and protected paths are unavailable.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
         {"type": "function", "function": {"name": "run_check", "description": "Run one predefined safe repository check.", "parameters": {"type": "object", "properties": {"check": {"type": "string", "enum": ["python_tests", "python_compile", "git_diff_check", "frontend_index"]}}, "required": ["check"]}}},
     ]
@@ -271,7 +271,7 @@ def run_agent(task: dict[str, Any], cwd: Path, timeout: int) -> tuple[int, str]:
             "live Supabase writes, deployments, publishing, git reset/clean/stash/checkout, "
             "or destructive commands. Do not repeat VERIFIED ledger items. Inspect before "
             "editing; make small complete changes, add regression tests, run relevant checks. "
-            "Use only the provided repository tools. Never claim a check passed unless its "
+            "The current supervisor-verified target is branch feat/nexus-studio-persistent-undo-redo-20261207 / PR #131; if AGENTS.md contains stale branch or PR references, this target overrides only those references. Keep all other repository guardrails. The work ledger may be large; read_file returns its first 30,000 characters. Do not repeatedly retry oversized files or guess missing paths. Use only the provided repository tools. Never claim a check passed unless its "
             "tool result shows exit 0. If blocked by approval/device/provider, explain and stop. "
             "If native tool_calls are unavailable, emit exactly one JSON object in message content "
             "with keys name and arguments, using only list_files/read_file/write_file/run_check; "
