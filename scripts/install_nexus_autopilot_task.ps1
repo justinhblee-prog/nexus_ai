@@ -11,7 +11,7 @@ $repo = (Resolve-Path $RepositoryPath).Path
 $branch = "feat/nexus-studio-persistent-undo-redo-20261207"
 $git = Get-Command git -ErrorAction Stop
 $gh = Get-Command gh -ErrorAction Stop
-$null = Get-Command python -ErrorAction Stop
+$python = Get-Command python -ErrorAction Stop
 $ollama = Get-Command ollama -ErrorAction Stop
 function Invoke-Checked {
     param([string]$File,[string[]]$Arguments,[string]$Failure)
@@ -35,7 +35,7 @@ catch { throw "Ollama must already be running at http://127.0.0.1:11434. No mode
 $cycleScript = Join-Path $repo "scripts\run_nexus_autopilot_cycle.ps1"
 if (-not (Test-Path $cycleScript -PathType Leaf)) { throw "Missing cycle supervisor: $cycleScript" }
 $powerShell = (Get-Command powershell.exe -ErrorAction Stop).Source
-$arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $cycleScript + '" -RepositoryPath "' + $repo + '"'
+$arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $cycleScript + '" -RepositoryPath "' + $repo + '" -PythonPath "' + $python.Source + '"'
 $action = New-ScheduledTaskAction -Execute $powerShell -Argument $arguments
 $daily = New-ScheduledTaskTrigger -Daily -At "12:05AM"
 $daily.Repetition.Interval = "PT30M"
