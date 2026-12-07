@@ -189,7 +189,7 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
             if not isinstance(content, str) or len(content.encode("utf-8")) > 250_000:
                 return "ERROR: content must be text no larger than 250 KB"
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content, encoding="utf-8", newline="\\n")
+            path.write_text(content, encoding="utf-8", newline="\n")
             return f"OK: wrote {path.relative_to(cwd)} ({len(content)} characters)"
         if name == "run_check":
             checks = {
