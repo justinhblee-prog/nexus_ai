@@ -119,6 +119,23 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn('"로컬 Qwen3-TTS · 내 PC":"ローカルQwen3-TTS · このPC"', locale_file)
 
 
+
+    def test_subtitle_import_enforces_file_cue_timestamp_and_project_duration_bounds(self):
+        handler_start = self.ui.index("$('studio-subtitle-import').onchange=")
+        handler_end = self.ui.index("$('studio-subtitle-export-vtt').onclick=", handler_start)
+        handler = self.ui[handler_start:handler_end]
+        for marker in (
+            "file.size>2*1024*1024",
+            "cues.length>=3000",
+            "seconds>59||(m[1]&&minutes>59)",
+            "end_ms>activeStudioProject.duration_ms",
+            "자막 파일은 2MB 이하",
+            "자막 구간은 최대 3,000개",
+            "타임스탬프 범위 오류",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, handler)
+
     def test_revision_history_ignores_stale_responses_after_switching_projects(self):
         loader_start = self.ui.index("async function loadStudioRevisionHistory(jobId)")
         loader_end = self.ui.index("async function restoreStudioRevision", loader_start)
