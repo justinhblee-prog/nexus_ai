@@ -21,8 +21,8 @@ class HostedYouTubeAnalyticsScopePreservationTests(unittest.TestCase):
     def test_rotated_refresh_token_preserves_all_previously_granted_scopes(self):
         self.assertIn('Credentials(token=None, refresh_token=refresh_token', self.route)
         self.assertIn('scopes=sorted(required_scopes)', self.route)
-        self.assertIn('encrypted["key_version"], sorted(scopes)', self.route)
-        self.assertNotIn('encrypted["key_version"], sorted(required_scopes)', self.route)
+        self.assertIn('encrypted_refresh["key_version"], sorted(scopes)', self.route)
+        self.assertNotIn('encrypted_refresh["key_version"], sorted(required_scopes)', self.route)
 
     def test_unavailable_analytics_never_fabricates_metrics(self):
         self.assertIn('"status": "scope_required"', self.route)
