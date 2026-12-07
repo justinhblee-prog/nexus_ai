@@ -46,6 +46,14 @@ class StudioProjectContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ProjectValidationError, "source_in_ms_must_be_integer"):
             validate_project_document(project)
 
+    def test_rejects_empty_or_whitespace_only_caption_text(self):
+        for text in ("", "   ", "\n\t"):
+            with self.subTest(text=repr(text)):
+                project = sample_project()
+                project["tracks"][1]["cues"][0]["text"] = text
+                with self.assertRaisesRegex(ProjectValidationError, "cue_text_must_not_be_empty"):
+                    validate_project_document(project)
+
     def test_rejects_duplicate_element_ids(self):
         project = sample_project()
         project["tracks"][1]["cues"][0]["id"] = "clip-1"
