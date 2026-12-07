@@ -1574,6 +1574,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
             raise HTTPException(status_code=404, detail="Workspace not found")
 
         connections = client.select("youtube_connections", {"select": "connection_id,display_name,status,scopes", "workspace_id": f"eq.{workspace_id}", "provider": "eq.youtube", "status": "in.(connected,reauth_required)", "order": "created_at.asc"}) or []
+        analytics_required_scopes = {"https://www.googleapis.com/auth/yt-analytics.readonly", "https://www.googleapis.com/auth/youtube.readonly"}
         today = date.today()
         end_date = today - timedelta(days=2)
         start_date = end_date - timedelta(days=27)
@@ -1582,7 +1583,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
         channel_rows = (
             client.select("shorts_channels", {"select": "channel_id,connection_id,provider_channel_id,display_name", "workspace_id": f"eq.{workspace_id}", "connection_id": "in.(" + ",".join(connection_ids) + ")", "platform": "eq.youtube", "is_active": "eq.true"}) or [] if connection_ids else []
         )
-        if connections and all(item.get("status") == "connected" for item in connections) and channel_rows and not refresh:
+        if connections and all(item.get("status") == "connected" and analytics_required_scopes.issubset(set(item.get("scopes") or [])) for item in connections) and channel_rows and not refresh:
             cutoff = (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat(timespec="seconds")
             channel_ids = [str(item["channel_id"]) for item in channel_rows]
             snapshots = client.select("shorts_analytics_snapshots", {"select": "channel_id,metrics,fetched_at", "workspace_id": f"eq.{workspace_id}", "channel_id": "in.(" + ",".join(channel_ids) + ")", "period": "eq.month", "fetched_at": f"gte.{cutoff}", "order": "fetched_at.desc"}) or []
@@ -1686,7 +1687,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 channel_results.append({"connection_id": connection_id, "display_name": connection.get("display_name") or "YouTube", "status": "reauth_required"})
                 continue
             scopes = set(connection.get("scopes") or [])
-            required_scopes = {"https://www.googleapis.com/auth/yt-analytics.readonly", "https://www.googleapis.com/auth/youtube.readonly"}
+            required_scopes = analytics_required_scopes
             if not required_scopes.issubset(scopes):
                 channel_results.append({"connection_id": connection_id, "display_name": connection.get("display_name") or "YouTube", "status": "scope_required"})
                 continue
