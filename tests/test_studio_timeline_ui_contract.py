@@ -143,8 +143,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
                 self.assertIn(marker, self.ui)
         self.assertIn('"실행 취소":"Undo"', pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8"))
         self.assertIn('"실행 취소":"元に戻す"', pathlib.Path("frontend/i18n.js").read_text(encoding="utf-8"))
-        self.assertIn("!activeStudioProjectEditable||studioUndoStack.length===0", self.ui)
-        self.assertIn("!activeStudioProjectEditable||studioRedoStack.length===0", self.ui)
+        self.assertIn("studioHistoryBusy||!activeStudioProjectEditable||studioUndoStack.length===0", self.ui)
+        self.assertIn("studioHistoryBusy||!activeStudioProjectEditable||studioRedoStack.length===0", self.ui)
 
 if __name__ == "__main__":
     unittest.main()
