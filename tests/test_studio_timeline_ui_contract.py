@@ -134,6 +134,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             "studioContentRevision=targetRevision",
             "studioUndoStack.pop()",
             "studioRedoStack.pop()",
+            "studioHistoryBusy",
+            "activeStudioProjectJobId!==targetJobId",
             "revision:1,profile:",
             "document.addEventListener('nexus:localechange',updateStudioHistoryControls)",
         ):
