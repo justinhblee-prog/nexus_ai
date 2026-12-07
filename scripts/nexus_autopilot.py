@@ -185,6 +185,8 @@ def _ollama_tool_call(name: str, args: dict[str, Any], cwd: Path) -> str:
                 return "ERROR: file exceeds 500 KB limit"
             return path.read_text(encoding="utf-8")[:30000]
         if name == "write_file":
+            if str(args.get("path", "")).replace(chr(92), "/") == "docs/DEVELOPMENT_WORK_LEDGER.md":
+                return "ERROR: use append_file for the large development ledger; replacement is disabled"
             path = _safe_repo_path(cwd, str(args["path"]))
             content = args.get("content")
             if not isinstance(content, str) or len(content.encode("utf-8")) > 250_000:
