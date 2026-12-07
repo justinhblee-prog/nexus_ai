@@ -357,6 +357,7 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(agent["max_attempts"], 1)
         self.assertIn("docs/DEVELOPMENT_WORK_LEDGER.md", agent["prompt"])
         self.assertIn("python_tests", agent["prompt"])
+        self.assertIn("frontend_index", agent["prompt"])
 
     def test_repeat_agent_task_requeues_named_agent_and_preserves_history(self):
         backlog = {"tasks": [{"id": "cycle", "kind": "agent"}]}
