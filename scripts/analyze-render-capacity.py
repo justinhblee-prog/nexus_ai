@@ -1,4 +1,4 @@
-""""Analyze exported NEXUS hosted render events for observed stage latency.
+"""Analyze exported NEXUS hosted render events for observed stage latency.
 
 Input is the JSON response body from the workspace job-events API, or a list
 of event objects. The report deliberately separates observed samples from a
