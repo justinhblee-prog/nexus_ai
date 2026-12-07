@@ -93,13 +93,16 @@
   "현재 NEXUS Analytics에는 국가별 시청자 데이터 연결이 완료되지 않았습니다. 실제 데이터 연결 후 이 영역에 표시합니다.":"NEXUS Analyticsには国別視聴者データがまだ統合されていません。検証済みデータの接続後、この領域に表示します。"
  });
  Object.assign(dictionaries.ko,{
-  "실행 취소":"실행 취소","다시 실행":"다시 실행"
+  "실행 취소":"실행 취소","다시 실행":"다시 실행",
+  "저장된 버전 선택":"저장된 버전 선택","이전 버전 선택":"이전 버전 선택","버전 복원":"버전 복원"
  });
  Object.assign(dictionaries.en,{
-  "실행 취소":"Undo","다시 실행":"Redo"
+  "실행 취소":"Undo","다시 실행":"Redo",
+  "저장된 버전 선택":"Select saved version","이전 버전 선택":"Select a previous version","버전 복원":"Restore version"
  });
  Object.assign(dictionaries.ja,{
-  "실행 취소":"元に戻す","다시 실행":"やり直す"
+  "실행 취소":"元に戻す","다시 실행":"やり直す",
+  "저장된 버전 선택":"保存済みバージョンを選択","이전 버전 선택":"以前のバージョンを選択","버전 복원":"バージョンを復元"
  });
  const localeNames={ko:'한국어',en:'English',ja:'日本語'};
  const translatedNodes=new WeakMap();
