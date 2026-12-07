@@ -6,7 +6,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock, patch
 
-from hosted_worker import RenderQualityError, _safe_render_failure_code, _configured_worker_concurrency, _claim_render_batch, _cleanup_orphaned_worker_temp_dirs, voice_settings_for_locale, process_one_job
+from hosted_worker import RenderQualityError, _safe_render_failure_code, _configured_worker_concurrency, _claim_render_batch, _cleanup_orphaned_worker_temp_dirs, _get_worker_temp_dir, voice_settings_for_locale, process_one_job
 
 
 JOB = {"job_id": "22222222-2222-4222-8222-222222222222", "workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "lease_token": "lease-token", "topic": "AI creator workflow", "title": "", "script": "", "channel_name": "NEXUS Channel", "persona": "전문가 톤"}
@@ -569,6 +569,20 @@ class HostedWorkerTests(unittest.TestCase):
 
 
 class HostedWorkerTempRecoveryTests(unittest.TestCase):
+    def test_worker_temp_directory_name_is_recognized_by_startup_sweeper(self):
+        import hosted_worker
+
+        with tempfile.TemporaryDirectory() as root:
+            previous = hosted_worker._WORKER_TEMP_DIR
+            hosted_worker._WORKER_TEMP_DIR = None
+            try:
+                with patch("hosted_worker._worker_temp_root", return_value=root), patch("hosted_worker.socket.gethostname", return_value="node-a"), patch("hosted_worker.os.getpid", return_value=424242):
+                    path = _get_worker_temp_dir()
+                self.assertRegex(os.path.basename(path), r"^node-a-424242-[0-9a-f]{32}$")
+                self.assertTrue(os.path.isdir(path))
+            finally:
+                hosted_worker._WORKER_TEMP_DIR = previous
+
     def test_startup_cleanup_removes_only_dead_same_host_worker_directories(self):
         with tempfile.TemporaryDirectory() as root:
             stale = os.path.join(root, f"node-a-424242-{uuid.uuid4().hex}")
