@@ -107,7 +107,7 @@ try {
     $null = Invoke-Git @("diff","--cached","--check")
     $null = Invoke-Git @("commit","-m","chore(autopilot): validated local agent increment")
     $newHead = (Invoke-Git @("rev-parse","HEAD")).Text
-    $prAfter = (Invoke-Gh @("pr","view","$PullRequest","--repo","justinhblee-prog/nexus_ai","--json","state,isDraft,mergedAt,headRefName,headRefOid")) | ConvertFrom-Json
+    $prAfter = (Invoke-Gh @("pr","view","$PullRequest","--repo","justinhblee-prog/nexus_ai","--json","state,isDraft,mergedAt,headRefName,headRefOid,baseRefName")) | ConvertFrom-Json
     if ($prAfter.state -ne "OPEN" -or -not $prAfter.isDraft -or $prAfter.mergedAt -or $prAfter.headRefName -ne $Branch -or $prAfter.baseRefName -ne "integration/nexus-safe-stack-20261206" -or $prAfter.headRefOid -ne $head) { throw "PR safety state or head changed before push. Commit retained locally; no push attempted." }
     $remoteNow = (Invoke-Git @("ls-remote","origin","refs/heads/$Branch")).Text -split "\s+" | Select-Object -First 1
     if ($remoteNow -ne $head) { throw "Remote branch changed during cycle. Commit retained locally; no force push or rebase." }
