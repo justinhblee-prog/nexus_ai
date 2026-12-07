@@ -348,5 +348,25 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(state["tasks"]["edit"]["status"], "succeeded")
         self.assertEqual(overlap, [])
 
+
+    def test_backlog_has_recurring_agent_after_l0_gate(self):
+        tasks = {task["id"]: task for task in autopilot.load_backlog()["tasks"]}
+        agent = tasks["continuous-engineering-agent"]
+        self.assertEqual(agent["kind"], "agent")
+        self.assertEqual(agent["depends_on"], ["l0-nexus-product-completion"])
+        self.assertEqual(agent["max_attempts"], 1)
+        self.assertIn("docs/DEVELOPMENT_WORK_LEDGER.md", agent["prompt"])
+        self.assertIn("python_tests", agent["prompt"])
+
+    def test_repeat_agent_task_requeues_named_agent_and_preserves_history(self):
+        backlog = {"tasks": [{"id": "cycle", "kind": "agent"}]}
+        state = {"tasks": {"cycle": {"status": "succeeded", "attempts": 1,
+                                     "history": [{"status": "succeeded"}]}}}
+        count = autopilot.repeat_agent_task(backlog, state, "cycle")
+        self.assertEqual(count, 1)
+        self.assertEqual(state["tasks"]["cycle"]["status"], "pending")
+        self.assertEqual(state["tasks"]["cycle"]["attempts"], 0)
+        self.assertEqual(len(state["tasks"]["cycle"]["history"]), 2)
+
 if __name__ == "__main__":
     unittest.main()
