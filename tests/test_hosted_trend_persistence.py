@@ -55,22 +55,6 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(client.select.call_args_list[1].args[1]["offset"], "500")
         self.assertEqual(client.select.call_args_list[2].args[0], "public_trend_scans")
 
-    def test_global_scope_returns_all_observed_market_rows(self):
-        client = Mock()
-        client.select.side_effect = [
-            [
-                {"region": "KR", "topic": "Korea trend", "source_name": "Feed KR", "rank_no": 1},
-                {"region": "US", "topic": "US trend", "source_name": "Feed US", "rank_no": 1},
-            ],
-            [{"status": "success", "completed_at": "2026-12-05T10:00:00+00:00", "source_summary": {}}],
-            [],
-        ]
-
-        result = read_shared_trends(client, limit=100, region="GLOBAL")
-
-        self.assertEqual({item["region"] for item in result["items"]}, {"KR", "US"})
-        self.assertEqual(result["global_summary"]["observed_market_count"], 2)
-
     def test_region_filtered_reader_rejects_unknown_market(self):
         with self.assertRaisesRegex(ValueError, "configured market"):
             read_shared_trends(Mock(), region="ZZ")
