@@ -80,10 +80,24 @@ try {
     $changed = @((Invoke-Git @("diff","--name-only")).Text -split [Environment]::NewLine | Where-Object {$_})
     $untracked = @((Invoke-Git @("ls-files","--others","--exclude-standard")).Text -split [Environment]::NewLine | Where-Object {$_})
     $paths = @($changed + $untracked | Select-Object -Unique)
-    $blockedPatterns = @('^\.github/','^AGENTS\.md,'^docs/DEVELOPMENT_OPERATING_PROCESS\.md$','^scripts/(nexus_autopilot|nexus_track_acceptance|check-development-governance)(\.py|\.ps1),'^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$','^supabase/migrations/','(^|/)\.env($|\.)','(^|/)(secrets?|credentials?|tokens?)(/|$)','\.(pem|key|p12|pfx|sqlite|db)$','(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/')
+    $blockedPatterns = @(
+        '^\.github/',
+        '^AGENTS\.md$',
+        '^\.gitignore$',
+        '^automation/backlog\.json$',
+        '^docs/DEVELOPMENT_OPERATING_PROCESS\.md$',
+        '^scripts/(nexus_autopilot|nexus_track_acceptance|check-development-governance)(\.py|\.ps1)$',
+        '^tests/test_development_governance\.py$',
+        '^scripts/(install_nexus_autopilot_task|run_nexus_autopilot_cycle)\.ps1$',
+        '^supabase/migrations/',
+        '(^|/)\.env($|\.)',
+        '(^|/)(secrets?|credentials?|tokens?)(/|$)',
+        '\.(pem|key|p12|pfx|sqlite|db)$',
+        '(^|/)(node_modules|backups|uploads|\.nexus-autopilot)/'
+    )
     foreach ($path in $paths) { foreach ($pattern in $blockedPatterns) { if ($path -match $pattern) { throw "Changed path is outside unattended push allowlist: $path. Changes remain local for review." } } }
     $null = Invoke-Git @("diff","--check")
-    & $python.FullName -m compileall -q scripts tests
+    & $pythonExecutable -m compileall -q scripts tests
     if ($LASTEXITCODE -ne 0) { throw "Python compile check failed; no commit or push." }
     & $python.FullName -m unittest discover -s tests -p "test_*.py"
     if ($LASTEXITCODE -ne 0) { throw "Full Python test suite failed; no commit or push." }
