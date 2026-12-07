@@ -551,6 +551,13 @@ class AutopilotContractTests(unittest.TestCase):
                          ["python_tests", "frontend_index"])
 
 
+    def test_supervisor_treats_no_safe_work_as_idle_success(self):
+        supervisor = Path(__file__).resolve().parents[1] / "scripts" / "run_nexus_autopilot_cycle.ps1"
+        source = supervisor.read_text(encoding="utf-8")
+        self.assertIn('$lastAgentAttempt.kind -eq "no-safe-work"', source)
+        self.assertIn('IDLE: no unblocked implementation item remains', source)
+        self.assertIn('waiting for backlog or source-head change', source)
+
     def test_supervisor_requeues_failed_backlog_jobs_each_cycle(self):
         supervisor = Path(__file__).resolve().parents[1] / "scripts" / "run_nexus_autopilot_cycle.ps1"
         source = supervisor.read_text(encoding="utf-8")
