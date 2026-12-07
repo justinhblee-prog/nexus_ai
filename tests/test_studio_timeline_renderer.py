@@ -118,6 +118,77 @@ class StudioTimelineRendererTests(unittest.TestCase):
                 finally:
                     rendered.close()
 
+    def test_saved_render_language_selects_matching_dub_and_captions(self):
+        from moviepy import VideoFileClip
+
+        with tempfile.TemporaryDirectory() as directory:
+            image_path = Path(directory) / "source.png"
+            en_path = Path(directory) / "en.wav"
+            ja_path = Path(directory) / "ja.wav"
+            Image.new("RGB", (360, 640), (30, 90, 150)).save(image_path)
+            sample_rate = 22050
+            for path, seconds in ((en_path, 1), (ja_path, 2)):
+                with wave.open(str(path), "wb") as audio:
+                    audio.setnchannels(1)
+                    audio.setsampwidth(2)
+                    audio.setframerate(sample_rate)
+                    audio.writeframes(b"\\x00\\x00" * sample_rate * seconds)
+            project = {
+                "schema_version": 1, "project_id": "saved-locale-test", "revision": 1,
+                "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+                "duration_ms": 2000, "render_language": "ja-JP",
+                "tracks": [
+                    {"id": "image", "kind": "image", "order": 0, "clips": [{
+                        "id": "image-clip", "asset_id": "image",
+                        "source_in_ms": 0, "source_out_ms": 1000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                    {"id": "en-audio", "kind": "audio", "language": "en", "order": 1, "clips": [{
+                        "id": "en-clip", "asset_id": "en",
+                        "source_in_ms": 0, "source_out_ms": 1000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                    {"id": "ja-audio", "kind": "audio", "language": "ja", "order": 2, "clips": [{
+                        "id": "ja-clip", "asset_id": "ja",
+                        "source_in_ms": 0, "source_out_ms": 2000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                    {"id": "en-caption", "kind": "caption", "language": "en-US", "order": 3,
+                     "cues": [{"id": "en-cue", "start_ms": 0, "end_ms": 900, "text": "English"}]},
+                    {"id": "ja-caption", "kind": "caption", "language": "ja-JP", "order": 4,
+                     "cues": [{"id": "ja-cue", "start_ms": 0, "end_ms": 900, "text": "日本語"}]},
+                ],
+            }
+            output = Path(directory) / "saved-ja.mp4"
+            render_studio_timeline(
+                project, {"image": str(image_path), "en": str(en_path), "ja": str(ja_path)},
+                str(output),
+            )
+            rendered = VideoFileClip(str(output))
+            try:
+                self.assertAlmostEqual(rendered.duration, 2.0, delta=0.15)
+            finally:
+                rendered.close()
+
+    def test_multiple_localized_dubs_require_an_explicit_render_locale(self):
+        project = {
+            "schema_version": 1, "project_id": "ambiguous-locale-test", "revision": 1,
+            "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+            "duration_ms": 1000,
+            "tracks": [
+                {"id": "en", "kind": "audio", "language": "en", "clips": [{
+                    "id": "en-clip", "asset_id": "en", "source_in_ms": 0,
+                    "source_out_ms": 1000, "timeline_start_ms": 0, "rate": 1.0,
+                }]},
+                {"id": "ja", "kind": "audio", "language": "ja", "clips": [{
+                    "id": "ja-clip", "asset_id": "ja", "source_in_ms": 0,
+                    "source_out_ms": 1000, "timeline_start_ms": 0, "rate": 1.0,
+                }]},
+            ],
+        }
+        with self.assertRaisesRegex(ValueError, "studio_timeline_render_language_required"):
+            render_studio_timeline(project, {}, "unused.mp4")
+
     def test_voiceover_is_mixed_with_explicit_audio_and_extends_caption_tail(self):
         from moviepy import VideoFileClip
 
