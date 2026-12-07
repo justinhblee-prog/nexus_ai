@@ -2565,17 +2565,17 @@ def hosted_youtube_callback(request: Request, code: str | None = None, state: st
         if not refresh_token:
             logger.warning("YouTube OAuth callback stopped stage=refresh_token_missing request_id=%s", request_id)
             return RedirectResponse(f"{expected_return_uri}?youtube=reauth_required", status_code=303)
+        granted_scopes = set((token_data.get("scope") or "").split())
+        required_scopes = {"openid", "https://www.googleapis.com/auth/youtube.upload"}
+        if not required_scopes.issubset(granted_scopes):
+            raise GoogleOAuthError("Google did not grant the required YouTube upload and account identity scopes")
+        scopes = [scope for scope in YOUTUBE_SCOPES if scope in granted_scopes]
         stage = "verify_google_account"
         account = config.fetch_account(token_data["access_token"])
         stage = "fetch_youtube_channels"
         channels = config.fetch_channels(token_data["access_token"])
         stage = "encrypt_refresh_token"
         encrypted = encrypt_refresh_token(refresh_token)
-        granted_scopes = set((token_data.get("scope") or "").split())
-        required_scopes = {"openid", "https://www.googleapis.com/auth/youtube.upload"}
-        if not required_scopes.issubset(granted_scopes):
-            raise GoogleOAuthError("Google did not grant the required YouTube upload and account identity scopes")
-        scopes = [scope for scope in YOUTUBE_SCOPES if scope in granted_scopes]
         expires_in = max(60, int(token_data.get("expires_in") or 3600))
         token_expires_at = (datetime.now(timezone.utc) + timedelta(seconds=expires_in)).isoformat()
         # Re-check immediately before privileged persistence as the Google round
