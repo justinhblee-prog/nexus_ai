@@ -148,7 +148,18 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
     height = int(profile.get("height") or 1920)
     fps = float(profile.get("fps_num") or 30) / float(profile.get("fps_den") or 1)
     tracks = sorted(project.get("tracks") or [], key=lambda item: int(item.get("order", 0)))
-    target_audio_language = str(caption_language or "").split("-")[0].lower()
+    # One render locale governs both dubbed audio and captions. Prefer the
+    # explicit call argument, then the project's saved render language.
+    target_audio_language = str(
+        caption_language or project.get("render_language") or ""
+    ).split("-")[0].lower()
+    localized_audio_languages = {
+        str(track.get("language")).split("-")[0].lower()
+        for track in tracks
+        if track.get("kind") == "audio" and track.get("language") and track.get("clips")
+    }
+    if not target_audio_language and len(localized_audio_languages) > 1:
+        raise ValueError("studio_timeline_render_language_required")
     media_tracks = [
         track for track in tracks
         if track.get("kind") in {"video", "image", "audio"}
@@ -231,7 +242,7 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
             if track.get("kind") != "caption":
                 continue
             language = track.get("language") or "ko"
-            if target_caption_language and language != target_caption_language:
+            if target_caption_language and str(language).split("-")[0].lower() != target_caption_language:
                 continue
             for cue in track.get("cues") or []:
                 start = int(cue.get("start_ms") or 0) / 1000
