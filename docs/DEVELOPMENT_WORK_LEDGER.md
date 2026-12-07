@@ -1574,3 +1574,9 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Regression coverage includes append-only preservation for a large ledger, write-path restrictions, tail reads, 48-turn bound, append tool parsing, no-op check execution, and same-backlog retry suppression.
 - Local Windows autopilot suite: 44 tests passed; Python compile, frontend JavaScript syntax and git diff --check passed. Full exact-head CI for the current PR head remains pending.
 - PR #131 remains Draft/Open/Unmerged. No main write/merge, live DB mutation, production deployment, provider upload, public publishing, paid service, or approval-gated action was performed.
+## No-safe-work scheduler status handling — 2026-12-07 (KST)
+
+- The Windows supervisor now treats the explicit no-safe-work blocked state as an intentional idle cycle (exit 0), rather than a failed scheduled task. It will wait for a backlog or source-head change before another coding-agent attempt.
+- Added regression coverage for the idle state and confirmed the PowerShell supervisor parses successfully.
+- Local Windows autopilot contract suite: 45 tests passed; Python compile and diff checks passed. Exact-head GitHub CI is pending on the new supervisor revision.
+- No code changes were committed or pushed by the no-safe-work cycle. PR #131 remains Draft/Open/Unmerged; all approval gates remain untouched.
