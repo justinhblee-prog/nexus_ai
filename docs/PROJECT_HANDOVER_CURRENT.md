@@ -563,3 +563,10 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Read-only verification against live Supabase project `ai_studio` / `lmdhgqfqvfyymfrovaty` confirmed daily and weekly scans both `success`, each with 94 successful sources and 0 failed sources; each period persisted 500 current signal rows across 46 regions. The scan summary reports 1,036 collected items per period before the 500-row persisted inventory cap. The observation history contains 3,000 rows. Latest signal timestamps were 2026-12-05 00:59:35 UTC (daily) and 01:00:23 UTC (weekly).
 - This supersedes the earlier statement that the first scheduled post-change run had not yet been observed. Scheduled ingestion and persistence are now **VERIFIED for this run**; continued six-hour reliability still requires observing subsequent scheduled runs.
 - The database check was SELECT-only. No migration, manual write, worker activation, credential change, upload, or publication was performed. Human review and provider approval gates remain enforced.
+
+
+## 2026-12-07 — hosted render worker lease-loss follow-up
+
+- PR #126 adds a deterministic mid-render lease-loss test; exact test head `c31dd81d4d65e463067b014c6dd96c56ff3439ef` has bounded-autopilot SUCCESS. Its Supabase validation was blocked by the PR-base allowlist gate.
+- PR #128 adds the explicit stack-base allowlist entry. Exact governance code head `3bd7aeee2d65d5133d3a51a73e4c30c6dabdaf11` passed bounded autopilot #47738096688 and isolated Supabase validation #47738096689. A subsequent documentation-only commit `43d3310a33ac1e8ab1efeb6d75d2a7be1edd769e` requires fresh exact-head CI.
+- Remaining: persistent filesystem crash/restart test, target storage/lease/ClamAV verification, customer media, and production-like resource/egress validation. No live provider, live database mutation, deployment, or paid service was used.
