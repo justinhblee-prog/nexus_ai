@@ -92,6 +92,15 @@
   "시청자 지역 분석":"視聴者の地域分析",
   "현재 NEXUS Analytics에는 국가별 시청자 데이터 연결이 완료되지 않았습니다. 실제 데이터 연결 후 이 영역에 표시합니다.":"NEXUS Analyticsには国別視聴者データがまだ統合されていません。検証済みデータの接続後、この領域に表示します。"
  });
+ Object.assign(dictionaries.ko,{
+  "실행 취소":"실행 취소","다시 실행":"다시 실행"
+ });
+ Object.assign(dictionaries.en,{
+  "실행 취소":"Undo","다시 실행":"Redo"
+ });
+ Object.assign(dictionaries.ja,{
+  "실행 취소":"元に戻す","다시 실행":"やり直す"
+ });
  const localeNames={ko:'한국어',en:'English',ja:'日本語'};
  const translatedNodes=new WeakMap();
  const translatedAttributes=new WeakMap();
