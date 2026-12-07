@@ -387,5 +387,30 @@ class AutopilotContractTests(unittest.TestCase):
         self.assertEqual(state["source_head"], "new")
         self.assertFalse(autopilot.reset_state_for_source(state, backlog, "new"))
 
+
+    def test_run_agent_requires_every_declared_post_edit_check(self):
+        class FakeResponse:
+            def __init__(self, message):
+                self.payload = json.dumps({"message": {"content": message}}).encode("utf-8")
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return self.payload
+
+        responses = [
+            FakeResponse('{"name":"run_check","arguments":{"check":"python_tests"}}'),
+            FakeResponse('{"name":"run_check","arguments":{"check":"frontend_index"}}'),
+            FakeResponse("Cycle checks complete."),
+        ]
+        with patch.object(autopilot.urllib.request, "urlopen", side_effect=responses):
+            with patch.object(autopilot, "_ollama_tool_call",
+                              side_effect=["EXIT 0\\npython tests passed", "EXIT 0\\nfrontend syntax passed"]) as tool:
+                code, output = autopilot.run_agent(
+                    {"prompt": "Validate both required checks.", "required_checks": ["python_tests", "frontend_index"]},
+                    Path.cwd(), 60
+                )
+        self.assertEqual(code, 0, output)
+        self.assertEqual([call.args[1]["check"] for call in tool.call_args_list],
+                         ["python_tests", "frontend_index"])
+
 if __name__ == "__main__":
     unittest.main()
