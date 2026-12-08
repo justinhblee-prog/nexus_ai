@@ -1,8 +1,8 @@
-"""Conservative cross-language trend identity candidate mining.
+"""Conservative cross-language trend identity candidate mining and review.
 
-Candidates are review suggestions only. Shared named-entity tokens do not prove
-that two localized headlines describe the same event, topic, or propagation path.
-No canonical identity is assigned by this module.
+Candidates are suggestions only. Shared named-entity tokens do not prove that two
+localized headlines describe the same event, topic, or propagation path. Canonical
+identity is assigned only after an explicit human approval.
 """
 from __future__ import annotations
 
@@ -10,10 +10,12 @@ import hashlib
 import json
 import re
 import sqlite3
+from datetime import datetime, timezone
 from itertools import combinations
 from typing import Any
 
 from hosted_intelligence import normalize_source_url
+from trend_identity import normalize_topic_identity
 
 _ENTITY_TOKEN = re.compile(
     r"(?<![\w])(?:[A-Z]{2,}[A-Za-z0-9-]*|[A-Z][a-z][A-Za-z0-9-]{2,}|"
@@ -41,10 +43,11 @@ def extract_entity_anchors(topic: Any) -> tuple[str, ...]:
 def build_cross_language_candidates(
     items: list[dict[str, Any]],
     market_languages: dict[str, str],
+    period_type: str = "daily",
     limit: int = 500,
 ) -> list[dict[str, Any]]:
     """Build pending review pairs from shared named entities across language markets."""
-    if not isinstance(items, list) or not isinstance(market_languages, dict):
+    if period_type not in {"daily", "weekly"} or not isinstance(items, list) or not isinstance(market_languages, dict):
         return []
     grouped: dict[str, list[dict[str, Any]]] = {}
     for raw in items:
@@ -63,12 +66,12 @@ def build_cross_language_candidates(
         if not anchors:
             continue
         entry = {
+            "period_type": period_type,
             "region": region,
             "language": language,
             "topic": topic[:500],
             "source_name": source_name[:120],
             "source_url": url,
-            "created_at": str(raw.get("created_at") or "")[:64] or None,
             "category": str(raw.get("matched_channel") or "")[:80],
         }
         for anchor in anchors:
@@ -106,6 +109,7 @@ def build_cross_language_candidates(
             "candidate_id": candidate_id,
             "candidate_type": "shared_entity_across_languages",
             "candidate_status": "pending_human_review",
+            "period_type": period_type,
             "shared_entity_anchors": anchors,
             "market_count": len({item["region"] for item in evidence}),
             "language_count": len({item["language"] for item in evidence}),
@@ -132,6 +136,7 @@ def _ensure_candidate_table(connection: sqlite3.Connection) -> None:
             candidate_id TEXT PRIMARY KEY,
             candidate_type TEXT NOT NULL,
             candidate_status TEXT NOT NULL,
+            period_type TEXT NOT NULL DEFAULT 'daily',
             regions_json TEXT NOT NULL,
             languages_json TEXT NOT NULL,
             evidence_json TEXT NOT NULL,
@@ -139,7 +144,9 @@ def _ensure_candidate_table(connection: sqlite3.Connection) -> None:
             created_at TEXT NOT NULL,
             reviewed_at TEXT,
             reviewer_id TEXT,
-            review_note TEXT
+            review_note TEXT,
+            canonical_topic_id TEXT,
+            canonical_topic_label TEXT
         )"""
     )
 
@@ -155,13 +162,14 @@ def persist_identity_candidates(
     for candidate in candidates or []:
         cursor = connection.execute(
             """INSERT OR IGNORE INTO trend_identity_candidates
-               (candidate_id,candidate_type,candidate_status,regions_json,languages_json,
+               (candidate_id,candidate_type,candidate_status,period_type,regions_json,languages_json,
                 evidence_json,interpretation,created_at)
-               VALUES (?,?,?,?,?,?,?,?)""",
+               VALUES (?,?,?,?,?,?,?,?,?)""",
             (
                 candidate["candidate_id"],
                 candidate["candidate_type"],
                 candidate["candidate_status"],
+                candidate.get("period_type", "daily"),
                 json.dumps(candidate["regions"], ensure_ascii=False),
                 json.dumps(candidate["languages"], ensure_ascii=False),
                 json.dumps(candidate["evidence"], ensure_ascii=False, sort_keys=True),
@@ -184,9 +192,9 @@ def list_identity_candidates(
         raise ValueError("Invalid candidate review status")
     safe_limit = max(1, min(500, int(limit)))
     query = (
-        "SELECT candidate_id,candidate_type,candidate_status,regions_json,languages_json,"
-        "evidence_json,interpretation,created_at,reviewed_at,reviewer_id,review_note "
-        "FROM trend_identity_candidates"
+        "SELECT candidate_id,candidate_type,candidate_status,period_type,regions_json,languages_json,"
+        "evidence_json,interpretation,created_at,reviewed_at,reviewer_id,review_note,"
+        "canonical_topic_id,canonical_topic_label FROM trend_identity_candidates"
     )
     params: tuple[Any, ...] = ()
     if status != "all":
@@ -196,8 +204,90 @@ def list_identity_candidates(
     rows = connection.execute(query, (*params, safe_limit)).fetchall()
     return [{
         "candidate_id": row[0], "candidate_type": row[1], "candidate_status": row[2],
-        "regions": json.loads(row[3]), "languages": json.loads(row[4]),
-        "evidence": json.loads(row[5]), "interpretation": row[6],
-        "created_at": row[7], "reviewed_at": row[8], "reviewer_id": row[9],
-        "review_note": row[10],
+        "period_type": row[3], "regions": json.loads(row[4]), "languages": json.loads(row[5]),
+        "evidence": json.loads(row[6]), "interpretation": row[7], "created_at": row[8],
+        "reviewed_at": row[9], "reviewer_id": row[10], "review_note": row[11],
+        "canonical_topic_id": row[12], "canonical_topic_label": row[13],
     } for row in rows]
+
+
+def review_identity_candidate(
+    connection: sqlite3.Connection,
+    candidate_id: str,
+    decision: str,
+    reviewer_id: str,
+    review_note: str,
+    canonical_topic_id: str = "",
+    canonical_topic_label: str = "",
+) -> dict[str, Any]:
+    """Approve/reject one candidate; approval stamps evidence-backed IDs onto exact source rows."""
+    if decision not in {"approve", "reject"}:
+        raise ValueError("decision must be approve or reject")
+    reviewer = str(reviewer_id or "").strip()[:120]
+    note = str(review_note or "").strip()[:1000]
+    if len(reviewer) < 3 or len(note) < 10:
+        raise ValueError("A reviewer ID and a review note of at least 10 characters are required")
+    _ensure_candidate_table(connection)
+    row = connection.execute(
+        """SELECT candidate_status,period_type,evidence_json FROM trend_identity_candidates
+           WHERE candidate_id=?""",
+        (str(candidate_id or "").strip(),),
+    ).fetchone()
+    if not row:
+        raise ValueError("Identity candidate was not found")
+    if row[0] != "pending_human_review":
+        raise ValueError("Only pending identity candidates can be reviewed")
+    evidence = json.loads(row[2])
+    reviewed_at = datetime.now(timezone.utc).isoformat()
+    updated_signals = 0
+    if decision == "approve":
+        identity_id = str(canonical_topic_id or "").strip().casefold()
+        label = str(canonical_topic_label or "").strip()[:240]
+        if not identity_id or not label or len(evidence) < 2:
+            raise ValueError("Approval requires a canonical ID, label, and at least two evidence records")
+        assignments = []
+        for item in evidence:
+            normalized = normalize_topic_identity({
+                "canonical_topic_id": identity_id,
+                "canonical_topic_label": label,
+                "canonical_topic_language": item.get("language"),
+                "canonical_topic_match_method": "human_verified",
+                "canonical_topic_evidence": note,
+                "canonical_topic_evidence_url": item.get("source_url"),
+            })
+            if not normalized:
+                raise ValueError("Canonical identity metadata or evidence failed validation")
+            cursor = connection.execute(
+                """UPDATE trend_recommendations
+                   SET canonical_topic_id=?,canonical_topic_label=?,canonical_topic_language=?,
+                       canonical_topic_match_method=?,canonical_topic_evidence=?,canonical_topic_evidence_url=?
+                   WHERE period_type=? AND region=? AND source_name=? AND topic=?""",
+                (
+                    normalized["canonical_topic_id"], normalized["canonical_topic_label"],
+                    normalized["canonical_topic_language"], normalized["canonical_topic_match_method"],
+                    normalized["canonical_topic_evidence"], normalized["canonical_topic_evidence_url"],
+                    row[1], item["region"], item["source_name"], item["topic"],
+                ),
+            )
+            updated_signals += max(0, cursor.rowcount)
+            assignments.append(normalized)
+        if updated_signals != len(evidence):
+            raise ValueError("Candidate evidence no longer matches every current source observation")
+        status = "approved"
+    else:
+        identity_id = None
+        label = None
+        status = "rejected"
+    connection.execute(
+        """UPDATE trend_identity_candidates SET candidate_status=?,reviewed_at=?,reviewer_id=?,
+           review_note=?,canonical_topic_id=?,canonical_topic_label=? WHERE candidate_id=?""",
+        (status, reviewed_at, reviewer, note, identity_id, label, candidate_id),
+    )
+    connection.commit()
+    return {
+        "candidate_id": candidate_id,
+        "candidate_status": status,
+        "updated_signal_count": updated_signals,
+        "canonical_topic_id": identity_id,
+        "canonical_topic_label": label,
+    }
