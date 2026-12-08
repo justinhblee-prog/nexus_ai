@@ -2,16 +2,11 @@
 
 Status: implementation baseline for the existing NEXUS STUDIO PRO workspace.
 Repository: `justinhblee-prog/nexus_ai`.
-Reference visual language: **Editorial Dark Intelligence**.
+Selectable visual references: **Spotify · Pinterest · RunwayML · Apple** (independent of A/B/C/D navigation placement).
 
 ## Non-negotiable visual rule
 
-Use one consistent NEXUS visual theme across every navigation layout:
-- Canvas `#050811`, primary card `#0B101D`, inset `#060A14`, border `#202A3D`.
-- Primary text `#F4F7FB`, muted text `#91A0B8`, blue `#4D8DFF`, green `#39D6A0`, amber `#F4C16B`, rose `#FB8295`.
-- Pretendard first for Korean UI; restrained typography, precise data hierarchy, thin borders, no oversized marketing hero.
-- Layout variants may move the navigation only (left sidebar, top navigation, icon rail, right sidebar). They must not change palette, typography, card treatment, content hierarchy, or data.
-- Desktop and mobile must expose the same destinations and capabilities.
+Expose four selectable visual themes in the authenticated workspace header: Spotify, Pinterest, RunwayML, and Apple. Each uses an original NEXUS visual treatment informed by its reference profile, without copying brand artwork, logos, or proprietary fonts. Keep Pretendard as the first Korean UI font and preserve restrained typography, precise data hierarchy, and no oversized marketing hero. The four A/B/C/D layout variants may move the navigation only (left sidebar, top navigation, icon rail, right sidebar); switching layouts must preserve the currently selected theme, content hierarchy, and data. Desktop and mobile must expose the same destinations and capabilities.
 
 ## Navigation and screen hierarchy
 
@@ -75,7 +70,7 @@ Use one consistent NEXUS visual theme across every navigation layout:
 
 9. **Workspace Settings**
    - Workspace members and roles, account/security, integrations, notifications and retention.
-   - Navigation layout placement preference only; preserve the common visual theme.
+   - Independent visual theme selection (Spotify, Pinterest, RunwayML, Apple) and navigation layout placement preference; persist both across sessions and devices.
    - Workspace preferences persist across sessions and devices.
 
 ## Data and honesty rules
@@ -94,8 +89,8 @@ Global Intelligence → Country/Trend Discovery → Content Planning → AI Cont
 
 ## Acceptance criteria
 
-- The same Editorial Dark Intelligence theme is visible in every navigation layout.
-- Only menu placement changes between navigation layouts.
+- All four visual themes are selectable and persist across sessions.
+- Changing A/B/C/D changes navigation placement only and preserves the selected visual theme.
 - Every screen above is represented in the authenticated workspace navigation/content hierarchy, including the dedicated Content Planning workspace.
 - Global/country analysis is data-backed and distinguishes unavailable, stale, empty and successful states.
 - Selecting a trend transfers its topic and provenance into Studio.

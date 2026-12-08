@@ -1,14 +1,14 @@
 # NEXUS STUDIO PRO — Design System
 
-> A single fixed visual theme with four navigation-placement options for the authenticated NEXUS workspace. The approved screen hierarchy is defined in `docs/NEXUS_SCREEN_BLUEPRINT.md`.
+> Four independently selectable visual themes and four navigation-placement options for the authenticated NEXUS workspace. The approved screen hierarchy is defined in `docs/NEXUS_SCREEN_BLUEPRINT.md`.
 
 ## 1. Product intent
 
 NEXUS is a professional, multi-workspace creator intelligence product. Its interface must make account state, content workflows, review gates, publishing permissions, analytics provenance, and operational health understandable at a glance. The visual system must never make sample data look real or imply that a worker, connection, or upload succeeded when it has not been verified.
 
-## 2. Fixed visual theme and navigation placement
+## 2. Independent visual themes and navigation placement
 
-All four options use the same Editorial Dark Intelligence theme, typography, card treatment, content hierarchy and data. They change **navigation placement only**:
+The header theme selector exposes four NEXUS visual profiles inspired by the requested design references: Spotify, Pinterest, RunwayML, and Apple. Use original NEXUS components and styling; do not copy brand logos, proprietary fonts, illustrations, or exact page compositions. The A/B/C/D navigation options remain independent and change **navigation placement only**; changing navigation must preserve the selected visual theme.
 
 | Option | Navigation placement |
 |---|---|
@@ -21,7 +21,7 @@ Do not change the theme, palette, card geometry, typography, content density or 
 
 ## 3. Semantic color roles
 
-Use one fixed Editorial Dark Intelligence palette in every navigation option. Do not switch palettes when the navigation placement changes.
+Each selected visual theme supplies its own semantic palette and surface treatment. The selected theme must remain unchanged when switching A/B/C/D navigation placement.
 
 | Token | Role |
 |---|---|
@@ -81,7 +81,7 @@ Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep t
 - Keep authentication, OAuth, tenant authorization, review approval, and publishing behavior unchanged during visual work.
 
 **Don't**
-- Don't introduce alternate color themes or change the visual theme when navigation placement changes.
+- Don't change the selected visual theme when navigation placement changes.
 - Don't copy reference brand logos, proprietary fonts, illustrations, or exact page compositions.
 - Don't invent analytics, connection state, queue activity, worker health, or publish success.
 - Don't weaken human approval, private-upload defaults, tenant isolation, or permission checks for visual convenience.
@@ -90,7 +90,7 @@ Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep t
 ## 9. Acceptance checklist
 
 - [ ] A/B/C/D navigation placements are independently selectable and remain selected after workspace reload.
-- [ ] The Editorial Dark Intelligence palette and typography remain identical across A/B/C/D.
+- [ ] Spotify, Pinterest, RunwayML, and Apple themes are selectable from the header and persist across sessions.\n- [ ] Switching A/B/C/D navigation placement preserves the currently selected visual theme.
 - [ ] All nine workspace menu destinations work in each layout.
 - [ ] Desktop, tablet, and 320px mobile layouts have no clipped content or horizontal page overflow.
 - [ ] Keyboard focus and disabled/loading/error states are visible.
