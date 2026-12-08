@@ -92,7 +92,7 @@ def build_cross_language_candidates(
         for entry in entries:
             key = (entry["region"], entry["language"], entry["topic"].casefold(), entry["source_name"])
             unique[key] = entry
-        ordered = sorted(unique.values(), key=lambda x: (x["region"], x["source_name"], x["topic"].casefold()))
+        ordered = sorted(unique.values(), key=lambda x: (x["region"], x["source_name"], x["topic"].casefold()))[:24]
         for left, right in combinations(ordered, 2):
             if left["region"] == right["region"] or left["language"] == right["language"]:
                 continue
