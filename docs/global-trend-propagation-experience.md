@@ -131,6 +131,12 @@ A propagation event should be representable without fabricating values:
 
 The schema is illustrative. Do not persist or expose a field as observed unless its source and semantics are established. Null means unavailable; it must not be coerced to zero. Relationship confidence must not be invented when the underlying model does not produce it.
 
+## Current evidence-timeline implementation
+
+The selected-trend panel currently renders a **chronological source-observation ledger** from the available cross-market evidence records. Entries are ordered by parsed ISO-8601 record time, with missing or malformed timestamps placed last. Each entry retains its market, source name, timestamp, and validated source link when available.
+
+This ledger is intentionally labelled **observation order — not a propagation path**. It does not draw directional arcs, infer a causal origin, or claim that an earlier recorded observation transmitted the topic to a later market. Those capabilities remain gated on explicit source-linked relationships or defensible canonical topic/entity evidence. The current cross-market match remains normalized exact-title overlap only.
+
 ## Analytical guardrails
 
 - Distinguish **observed**, **derived**, **hypothesis**, and **forecast** in labels, color, tooltips, exports, and AI prose.
