@@ -8,6 +8,7 @@ import time
 
 import trend_radar
 from hosted_intelligence import normalize_source_url
+from trend_identity import normalize_topic_identity
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 
 logger = logging.getLogger("nexus.hosted_trend_worker")
@@ -27,12 +28,23 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
+        recommendation_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(trend_recommendations)")
+        }
+        identity_columns = (
+            "canonical_topic_id", "canonical_topic_label", "canonical_topic_language",
+            "canonical_topic_match_method", "canonical_topic_evidence", "canonical_topic_evidence_url",
+        )
+        identity_projection = ", ".join(
+            column if column in recommendation_columns else f"NULL AS {column}"
+            for column in identity_columns
+        )
         rows = [dict(row) for row in conn.execute(
-            """SELECT region, rank_no, topic, source_name, source_url,
-                      source_score, source_score_label, growth_pct, viral_score,
-                      ai_reason, created_at
-               FROM trend_recommendations WHERE period_type=?
-               ORDER BY rank_no, region, source_name, created_at DESC LIMIT 500""",
+            f"""SELECT region, rank_no, topic, source_name, source_url,
+                       source_score, source_score_label, growth_pct, viral_score,
+                       ai_reason, created_at, {identity_projection}
+                FROM trend_recommendations WHERE period_type=?
+                ORDER BY rank_no, region, source_name, created_at DESC LIMIT 500""",
             (period_type,),
         ).fetchall()]
         scan_row = conn.execute(
@@ -64,7 +76,9 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
         if not topic or not source_name:
             continue
         source_url = normalize_source_url(str(row.get("source_url") or "")) or None
+        identity = normalize_topic_identity(row)
         payload.append({
+            **(identity or {}),
             "period_type": period_type,
             "region": str(row.get("region") or "UN"),
             "rank_no": max(1, int(row.get("rank_no") or 1)),
@@ -92,6 +106,10 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "source_score_label": item["source_score_label"],
             "source_rank": item["rank_no"],
             "observed_at": observed_at or item.get("created_at"),
+            **{key: item[key] for key in (
+                "canonical_topic_id", "canonical_topic_label", "canonical_topic_language",
+                "canonical_topic_match_method", "canonical_topic_evidence", "canonical_topic_evidence_url",
+            ) if item.get(key) is not None},
         }
         for item in payload
         if item["source_name"] in successful_sources
