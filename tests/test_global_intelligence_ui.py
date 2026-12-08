@@ -199,6 +199,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("entry.source_url", self.js)
         self.assertIn("ngi-overlap-evidence", self.js)
         self.assertIn("시장별 관측 출처", self.js)
+        self.assertIn("동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다", self.js)
         self.assertIn("noopener noreferrer", self.js)
 
     def test_selected_market_detail_preserves_unknown_metrics_and_coverage(self):
