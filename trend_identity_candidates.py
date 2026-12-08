@@ -262,43 +262,54 @@ def review_identity_candidate(
         label = str(canonical_topic_label or "").strip()[:240]
         if not identity_id or not label or len(evidence) < 2:
             raise ValueError("Approval requires a canonical ID, label, and at least two evidence records")
-        for item in evidence:
-            normalized = normalize_topic_identity({
-                "canonical_topic_id": identity_id,
-                "canonical_topic_label": label,
-                "canonical_topic_language": item.get("language"),
-                "canonical_topic_match_method": "human_verified",
-                "canonical_topic_evidence": note,
-                "canonical_topic_evidence_url": item.get("source_url"),
-            })
-            if not normalized:
-                raise ValueError("Canonical identity metadata or evidence failed validation")
-            cursor = connection.execute(
-                """UPDATE trend_recommendations
-                   SET canonical_topic_id=?,canonical_topic_label=?,canonical_topic_language=?,
-                       canonical_topic_match_method=?,canonical_topic_evidence=?,canonical_topic_evidence_url=?
-                   WHERE period_type=? AND region=? AND source_name=? AND topic=?""",
-                (
-                    normalized["canonical_topic_id"], normalized["canonical_topic_label"],
-                    normalized["canonical_topic_language"], normalized["canonical_topic_match_method"],
-                    normalized["canonical_topic_evidence"], normalized["canonical_topic_evidence_url"],
-                    row[1], item["region"], item["source_name"], item["topic"],
-                ),
-            )
-            updated_signals += max(0, cursor.rowcount)
-        if updated_signals != len(evidence):
-            raise ValueError("Candidate evidence no longer matches every current source observation")
         status = "approved"
     else:
         identity_id = None
         label = None
         status = "rejected"
-    connection.execute(
-        """UPDATE trend_identity_candidates SET candidate_status=?,reviewed_at=?,reviewer_id=?,
-           review_note=?,canonical_topic_id=?,canonical_topic_label=? WHERE candidate_id=?""",
-        (status, reviewed_at, reviewer, note, identity_id, label, candidate_id),
-    )
-    connection.commit()
+
+    # A candidate can touch several source rows. Keep the review decision and every
+    # identity stamp atomic so stale evidence cannot leave a partially approved topic.
+    connection.execute("SAVEPOINT nexus_identity_candidate_review")
+    try:
+        if decision == "approve":
+            for item in evidence:
+                normalized = normalize_topic_identity({
+                    "canonical_topic_id": identity_id,
+                    "canonical_topic_label": label,
+                    "canonical_topic_language": item.get("language"),
+                    "canonical_topic_match_method": "human_verified",
+                    "canonical_topic_evidence": note,
+                    "canonical_topic_evidence_url": item.get("source_url"),
+                })
+                if not normalized:
+                    raise ValueError("Canonical identity metadata or evidence failed validation")
+                cursor = connection.execute(
+                    """UPDATE trend_recommendations
+                       SET canonical_topic_id=?,canonical_topic_label=?,canonical_topic_language=?,
+                           canonical_topic_match_method=?,canonical_topic_evidence=?,canonical_topic_evidence_url=?
+                       WHERE period_type=? AND region=? AND source_name=? AND topic=?""",
+                    (
+                        normalized["canonical_topic_id"], normalized["canonical_topic_label"],
+                        normalized["canonical_topic_language"], normalized["canonical_topic_match_method"],
+                        normalized["canonical_topic_evidence"], normalized["canonical_topic_evidence_url"],
+                        row[1], item["region"], item["source_name"], item["topic"],
+                    ),
+                )
+                updated_signals += max(0, cursor.rowcount)
+            if updated_signals != len(evidence):
+                raise ValueError("Candidate evidence no longer matches every current source observation")
+        connection.execute(
+            """UPDATE trend_identity_candidates SET candidate_status=?,reviewed_at=?,reviewer_id=?,
+               review_note=?,canonical_topic_id=?,canonical_topic_label=? WHERE candidate_id=?""",
+            (status, reviewed_at, reviewer, note, identity_id, label, candidate_id),
+        )
+        connection.execute("RELEASE SAVEPOINT nexus_identity_candidate_review")
+        connection.commit()
+    except Exception:
+        connection.execute("ROLLBACK TO SAVEPOINT nexus_identity_candidate_review")
+        connection.execute("RELEASE SAVEPOINT nexus_identity_candidate_review")
+        raise
     return {
         "candidate_id": candidate_id,
         "candidate_status": status,
