@@ -2,6 +2,7 @@
 from unittest.mock import Mock
 
 from hosted_trend_store import REGIONS, read_shared_trends
+from trend_identity import normalize_topic_identity
 from supabase_rest import SupabaseRestError
 
 
@@ -121,3 +122,124 @@ def test_missing_observation_table_keeps_trend_read_model_available_during_rollo
     assert result["observations_available"] is False
     assert result["observation_store_available"] is False
     assert result["global_timeseries"] == []
+
+
+from trend_identity import normalize_topic_identity
+
+
+def test_normalizes_only_explicit_evidence_backed_canonical_identity():
+    identity = normalize_topic_identity({
+        "canonical_topic_id": " Wikidata:Q42 ",
+        "canonical_topic_label": "Douglas Adams",
+        "canonical_topic_language": "EN",
+        "canonical_topic_match_method": "curated_alias_registry",
+        "canonical_topic_evidence": "Reviewed against the canonical entity record",
+        "canonical_topic_evidence_url": "https://www.wikidata.org/wiki/Q42",
+    })
+    assert identity == {
+        "canonical_topic_id": "wikidata:q42",
+        "canonical_topic_label": "Douglas Adams",
+        "canonical_topic_language": "en",
+        "canonical_topic_match_method": "curated_alias_registry",
+        "canonical_topic_evidence": "Reviewed against the canonical entity record",
+        "canonical_topic_evidence_url": "https://www.wikidata.org/wiki/Q42",
+    }
+
+
+def test_rejects_identity_without_method_language_or_evidence():
+    base = {
+        "canonical_topic_id": "wikidata:q42",
+        "canonical_topic_label": "Douglas Adams",
+        "canonical_topic_language": "en",
+        "canonical_topic_match_method": "curated_alias_registry",
+        "canonical_topic_evidence": "reviewed",
+    }
+    assert normalize_topic_identity({**base, "canonical_topic_evidence": ""}) is None
+    assert normalize_topic_identity({**base, "canonical_topic_match_method": "semantic_guess"}) is None
+    assert normalize_topic_identity({**base, "canonical_topic_language": "not a language"}) is None
+    assert normalize_topic_identity({**base, "canonical_topic_id": "bad id"}) is None
+    assert normalize_topic_identity({**base, "canonical_topic_id": "x" * 129}) is None
+
+
+def test_rejects_unsafe_identity_evidence_urls_without_other_evidence():
+    base = {
+        "canonical_topic_id": "entity:42",
+        "canonical_topic_label": "Example entity",
+        "canonical_topic_language": "ja",
+        "canonical_topic_match_method": "human_verified",
+        "canonical_topic_evidence_url": "javascript:alert(1)",
+    }
+    assert normalize_topic_identity(base) is None
+
+
+def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "인공지능 에이전트", "source_name": "KR Feed",
+             "source_url": "https://example.kr/a", "created_at": "2026-12-09T00:00:00Z", "rank_no": 1,
+             "canonical_topic_id": "nexus:ai-agent", "canonical_topic_label": "AI agent",
+             "canonical_topic_language": "ko", "canonical_topic_match_method": "curated_alias_registry",
+             "canonical_topic_evidence": "Curated multilingual alias record"},
+            {"region": "US", "topic": "AI agent", "source_name": "US Feed",
+             "source_url": "https://example.com/a", "created_at": "2026-12-09T00:01:00Z", "rank_no": 1,
+             "canonical_topic_id": "nexus:ai-agent", "canonical_topic_label": "AI agent",
+             "canonical_topic_language": "en", "canonical_topic_match_method": "curated_alias_registry",
+             "canonical_topic_evidence": "Curated multilingual alias record"},
+            {"region": "JP", "topic": "AIエージェント", "source_name": "JP Feed",
+             "source_url": "https://example.jp/a", "created_at": "2026-12-09T00:02:00Z", "rank_no": 1,
+             "canonical_topic_id": "nexus:ai-agent", "canonical_topic_label": "AI agent",
+             "canonical_topic_language": "ja", "canonical_topic_match_method": "curated_alias_registry",
+             "canonical_topic_evidence": "Curated multilingual alias record"},
+            {"region": "FR", "topic": "agent IA", "source_name": "FR Feed",
+             "source_url": "https://example.fr/a", "created_at": "2026-12-09T00:03:00Z", "rank_no": 1},
+        ],
+        [{"status": "success", "completed_at": "2026-12-09T00:05:00Z", "source_summary": {}}],
+        [],
+    ]
+    result = read_shared_trends(client)
+    groups = result["cross_language_topics"]
+    assert len(groups) == 1
+    group = groups[0]
+    assert group["canonical_topic_id"] == "nexus:ai-agent"
+    assert group["languages"] == ["en", "ja", "ko"]
+    assert group["regions"] == ["JP", "KR", "US"]
+    assert group["market_count"] == 3
+    assert group["relationship_claim"] == "verified_entity_identity_only"
+    assert [entry["region"] for entry in group["market_evidence"]] == ["KR", "US", "JP"]
+    assert result["items"][-1].get("canonical_topic_id") is None
+
+
+def test_conflicting_canonical_labels_are_withheld_from_cross_language_groups():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "토픽", "source_name": "KR",
+             "canonical_topic_id": "entity:shared", "canonical_topic_label": "Label A",
+             "canonical_topic_language": "ko", "canonical_topic_match_method": "human_verified",
+             "canonical_topic_evidence": "review A"},
+            {"region": "US", "topic": "Topic", "source_name": "US",
+             "canonical_topic_id": "entity:shared", "canonical_topic_label": "Label B",
+             "canonical_topic_language": "en", "canonical_topic_match_method": "human_verified",
+             "canonical_topic_evidence": "review B"},
+        ],
+        [{"status": "success", "completed_at": "2026-12-09T00:05:00Z", "source_summary": {}}],
+        [],
+    ]
+    assert read_shared_trends(client)["cross_language_topics"] == []
+
+
+def test_falls_back_to_legacy_select_when_identity_migration_is_not_applied():
+    client = Mock()
+    client.select.side_effect = [
+        SupabaseRestError(400, "column canonical_topic_id does not exist"),
+        [{"region": "KR", "topic": "Topic", "source_name": "KR"}],
+        [{"status": "success", "source_summary": {}}],
+        [],
+    ]
+    result = read_shared_trends(client)
+    assert result["items"][0]["topic"] == "Topic"
+    assert result["cross_language_topics"] == []
+    assert result["canonical_identity_metadata_available"] is False
+    assert client.select.call_count == 4
+
