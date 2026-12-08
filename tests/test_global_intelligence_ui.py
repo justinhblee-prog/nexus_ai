@@ -202,6 +202,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("ngi-overlap-evidence", self.js)
         self.assertIn("시장별 관측 출처", self.js)
         self.assertIn("동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다", self.js)
+        self.assertIn("cross_language_topics", self.js)
+        self.assertIn("VERIFIED CANONICAL ENTITY", self.js)
+        self.assertIn("data-canonical-topic", self.js)
+        self.assertIn("동일 canonical ID와 검증 근거로 연결된 현지어 관측입니다", self.js)
         self.assertIn("noopener noreferrer", self.js)
 
     def test_country_cards_preserve_unknown_source_health_counts(self):
