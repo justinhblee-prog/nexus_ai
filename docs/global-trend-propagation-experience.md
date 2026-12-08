@@ -149,7 +149,7 @@ The isolated `gdelt_doc.py` client:
 - preserves the provider's original source-country label and seen timestamp; it does not infer ISO country codes, publication time, popularity, or sentiment
 - emits article-mention evidence only; it does not establish origin, causal propagation, reach, or cross-market influence
 
-A workspace-member endpoint is available at `GET /api/hosted/workspaces/{workspace_id}/intelligence/news-evidence?query=...&timespan=24h&limit=20`. It requires `NEXUS_GDELT_EVIDENCE_ENABLED=true` (default off), checks workspace membership, limits each response to 50 articles, shares one process-local paced client, and returns `persisted=false`. The endpoint is a manual selected-topic lookup; it is not wired to the dashboard's trend-selection event and does not run in the background.
+A workspace-member endpoint is available at `GET /api/hosted/workspaces/{workspace_id}/intelligence/news-evidence?query=...&timespan=24h&limit=20`. It requires `NEXUS_GDELT_EVIDENCE_ENABLED=true` (default off), checks workspace membership, limits each response to 50 articles, shares one process-local paced client, and returns `persisted=false`. When the server flag is enabled, the selected-trend panel exposes an explicit **news evidence lookup** button (last seven days, up to 30 articles); no provider request occurs on trend selection alone. Results are rendered as a separate, non-persisted article-evidence layer and never added to observed trend counts.
 
 This adapter is not connected to the scheduled collector, does not write to SQLite/Supabase, and is not called automatically. It is free/public and no credentials are required, but it remains an isolated opt-in capability pending explicit product wiring and operational review.
 
