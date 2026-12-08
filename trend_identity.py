@@ -25,6 +25,8 @@ def normalize_topic_identity(row: dict[str, Any]) -> dict[str, str] | None:
     method = str(row.get("canonical_topic_match_method") or "").strip()
     evidence = str(row.get("canonical_topic_evidence") or "").strip()[:1000]
     evidence_url = normalize_source_url(row.get("canonical_topic_evidence_url"), 2048)
+    if evidence_url and not evidence_url.startswith("https://"):
+        evidence_url = ""
     if not (
         _ID_RE.fullmatch(identity)
         and label
