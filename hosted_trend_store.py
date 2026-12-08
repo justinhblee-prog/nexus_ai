@@ -89,9 +89,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
         page = client.select(
             "public_trend_signals",
             {
-                "select": "region,rank_no,topic,matched_channel,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
+                "select": "region,rank_no,source_rank,topic,matched_channel,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
                 "period_type": f"eq.{period_type}",
-                "order": "rank_no.asc,created_at.desc,region.asc,source_name.asc,topic.asc",
+                "order": "source_rank.asc.nullslast,rank_no.asc,created_at.desc,region.asc,source_name.asc,topic.asc",
                 "limit": str(requested),
                 "offset": str(offset),
             },
@@ -131,7 +131,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
         key = (item.get("region"), str(item.get("source_name") or ""))
         source_groups.setdefault(key, []).append(item)
     for group in source_groups.values():
-        ranked = sorted(group, key=lambda item: (int(item.get("source_rank") or item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()))
+        ranked = sorted(group, key=lambda item: (int(item.get("source_rank") if item.get("source_rank") is not None else item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()))
         denominator = len(ranked) - 1
         for index, item in enumerate(ranked):
             item["source_rank_percentile"] = round((1 - index / denominator) * 100, 1) if denominator > 0 else None
@@ -203,7 +203,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
         item["previous_source_rank"] = None
         if not item["stale"] and current_scan_at and len(history) >= 2:
             previous = next((obs for stamp, obs in reversed(history) if stamp < current_scan_at), None)
-            current_rank = item.get("rank_no")
+            current_rank = item.get("source_rank") if item.get("source_rank") is not None else item.get("rank_no")
             previous_rank = previous.get("source_rank") if previous else None
             if (
                 isinstance(current_rank, (int, float)) and not isinstance(current_rank, bool)
@@ -241,7 +241,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
             "rank_movement_signal_count": sum(item.get("rank_change") is not None for item in market_items),
             "stale_signal_count": sum(bool(item.get("stale")) for item in market_items),
             "top_signal": market_items[0]["topic"] if market_items else None,
-            "best_source_rank": min((int(item.get("rank_no") or 0) for item in market_items if item.get("rank_no") is not None), default=None),
+            "best_source_rank": min((int(item.get("source_rank") if item.get("source_rank") is not None else item.get("rank_no")) for item in market_items if item.get("source_rank") is not None or item.get("rank_no") is not None), default=None),
         }
     growth_available = any(item.get("growth_pct") is not None for item in all_items)
     # Cross-market overlap is an observed co-occurrence count, not a synthetic
