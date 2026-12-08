@@ -340,7 +340,7 @@
         const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
         const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === region);
         if (region && market && detail) {
-          detail.textContent = (market.name || region) + " · " + number(market.signal_count || 0) + "개 신호 · 소스 " + number(market.successful_source_count || 0) + "/" + number(market.configured_source_count || 0) + " 성공 · " + coverageLabel(market.coverage_status || "not_observed");
+          detail.textContent = (market.name || region) + " · " + number(market.signal_count) + "개 신호 · 소스 " + number(market.successful_source_count) + "/" + number(market.configured_source_count) + " 성공 · " + coverageLabel(market.coverage_status);
         } else if (region && detail && configuredMarkets.has(region)) {
           detail.textContent = region + " · 설정된 수집 대상 시장입니다. 아직 관측 데이터가 반환되지 않았습니다.";
         } else if (region && detail) {
