@@ -268,6 +268,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     # global popularity score. Only topics present in >=2 distinct markets qualify.
     topic_markets = {}
     for item in all_items:
+        # GLOBAL, UN, and unrecognized source scopes are not country markets.
+        # They must not manufacture cross-market spread or propagation evidence.
+        if item.get("region") not in REGIONS:
+            continue
         normalized = " ".join(str(item.get("topic") or "").casefold().split())
         if not normalized:
             continue
