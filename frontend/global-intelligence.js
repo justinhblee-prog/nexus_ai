@@ -94,6 +94,8 @@
     const total = Number(global.display_signal_count ?? global.observed_signal_count ?? visibleTrendCount);
     const countries = Number(global.display_market_count ?? global.observed_market_count ?? new Set(trends.map((t) => t.country_code).filter(Boolean)).size);
     const configured = Number(global.configured_market_count ?? coverage.length);
+    const freshMarkets = global.fresh_observed_market_count == null ? null : Number(global.fresh_observed_market_count);
+    const staleOnlyMarkets = global.stale_only_market_count == null ? null : Number(global.stale_only_market_count);
     const sources = Number(global.display_source_count ?? global.observed_source_count ?? new Set(trends.map((t) => t.source).filter(Boolean)).size);
     const coveragePct = global.display_coverage_pct ?? global.coverage_pct;
     const cards = trends.map((trend, index) => {
@@ -254,7 +256,7 @@
     root.innerHTML = `
       <section class="ngi-shell" aria-label="Global intelligence dashboard">
         <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Command Center</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
-        <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(coveragePct)}</strong></div></div>
+        <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong><small class="ngi-kpi-detail">최신 신호 ${number(freshMarkets)} · 과거 신호만 ${number(staleOnlyMarkets)}</small></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(coveragePct)}</strong></div></div>
         <div class="ngi-map-intelligence">${mapMarkup}${crossMarketMarkup}${crossLanguageMarkup}</div>
         ${identityCandidateMarkup}
         ${intelligencePanels}
