@@ -1,3 +1,15 @@
+## NEXUS-MARKET-SCOPE-OVERLAP-GUARD-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Scope: cross-market exact-title overlap and evidence rails must count only the configured country/market allowlist. `GLOBAL`, `UN`, and unrecognized region codes remain source observations but cannot manufacture multi-market spread, market counts, or propagation evidence.
+- Track: backend/data intelligence; write sets `hosted_trend_store.py` and `tests/test_hosted_trend_store.py`.
+- Implementation commit: `30560da6670a16afae9c1b62f35632e4302d3d7d`; regression test commit: `0f90345c87bce5dbf3eebff12d530d3973e8d9cc`.
+- Acceptance: a topic observed in KR and US plus GLOBAL/UN/ZZ is reported as two country markets with only KR/US evidence; non-market scopes alone do not produce cross-market topics.
+- Verification: reconcile CI against the final PR head SHA before marking VERIFIED.
+- Safety: read-model aggregation and unit-test fixtures only; no hosted DB writes, worker activation, provider requests, paid services, merge, or Production deployment.
+
+---
+
 ## NEXUS-MULTILINGUAL-IDENTITY-ATOMIC-REVIEW-20261209
 
 - **Status: IMPLEMENTED_UNVERIFIED — exact-head CI running; no live/provider action.**
