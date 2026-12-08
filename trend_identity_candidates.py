@@ -21,10 +21,19 @@ _ENTITY_TOKEN = re.compile(
     r"(?<![\w])(?:[A-Z]{2,}[A-Za-z0-9-]*|[A-Z][a-z][A-Za-z0-9-]{2,}|"
     r"[a-z][A-Z][A-Za-z0-9-]{2,}|[A-Za-z]+[0-9][A-Za-z0-9.-]*)(?![\w])"
 )
-_GENERIC_TOKENS = frozenset({
+_GENERIC_TOKENS = frozenset(token.casefold() for token in {
     "AI", "CEO", "CFO", "CTO", "GDP", "API", "USA", "US", "UK", "EU",
     "UN", "IPO", "ETF", "USD", "EUR", "FAQ", "DIY", "WWW", "HTTP", "HTTPS",
     "PDF", "TV", "PC", "IT", "VR", "AR", "MR", "COVID",
+    "KR", "JP", "FR", "DE", "ES", "IT", "BR", "MX", "IN", "ID", "SG",
+    "MY", "TH", "PH", "VN", "TR", "NL", "SE", "NO", "DK", "FI", "PL",
+    "CH", "AT", "BE", "AR", "CL", "CO", "ZA", "NG", "EG", "AE", "SA",
+    "NZ", "IE", "PT", "IL", "HK", "TW", "PK", "BD", "KE", "CN", "RU",
+    "Breaking", "Latest", "News", "Live", "Video", "Update", "Updates",
+    "Report", "Reports", "Analysis", "Opinion", "Exclusive", "Today",
+    "Yesterday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+    "Saturday", "Sunday", "Watch", "Explainer", "What", "Why", "How",
+    "This", "That", "After", "Before", "More", "Here", "Now", "First",
 })
 
 
@@ -35,7 +44,7 @@ def extract_entity_anchors(topic: Any) -> tuple[str, ...]:
     found = {
         match.group(0).casefold()
         for match in _ENTITY_TOKEN.finditer(topic)
-        if match.group(0).upper() not in _GENERIC_TOKENS
+        if match.group(0).casefold() not in _GENERIC_TOKENS
     }
     return tuple(sorted(found))
 
