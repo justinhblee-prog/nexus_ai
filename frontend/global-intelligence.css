@@ -9,6 +9,7 @@
 .ngi-kpis>div{padding:17px;border:1px solid var(--line,#263c5d);border-radius:13px;background:var(--panel,#0b101d)}
 .ngi-kpis small{display:block;color:var(--muted,#91a0b8);font-size:9px;letter-spacing:.12em}
 .ngi-kpis strong{display:block;font-size:clamp(23px,3vw,32px);margin-top:7px;font-variant-numeric:tabular-nums}
+.ngi-kpis .ngi-kpi-detail{display:block;margin-top:7px;font-size:10px;letter-spacing:0;color:var(--muted,#91a0b8);line-height:1.4}
 .ngi-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted,#91a0b8);font-size:11px}
 .ngi-toolbar label{display:flex;align-items:center;gap:7px}.ngi-toolbar select{background:var(--inset,#060a14);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
 .ngi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
