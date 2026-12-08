@@ -205,6 +205,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("cross_language_topics", self.js)
         self.assertIn("VERIFIED CANONICAL ENTITY", self.js)
         self.assertIn("data-canonical-topic", self.js)
+        self.assertIn("crossLanguageMarkup", self.js)
+        self.assertIn("VERIFIED CANONICAL ENTITY", self.js)
+        self.assertIn("canonicalEvidence.map", self.js)
         self.assertIn("동일 canonical ID와 검증 근거로 연결된 현지어 관측입니다", self.js)
         self.assertIn("noopener noreferrer", self.js)
 
