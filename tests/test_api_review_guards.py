@@ -62,13 +62,18 @@ class ApiReviewGuardTests(unittest.TestCase):
 
     def test_identity_candidate_review_api_requires_explicit_human_decision(self):
         pending = {"candidate_id": "candidate:test", "candidate_status": "pending_human_review"}
+        local_request = types.SimpleNamespace(client=types.SimpleNamespace(host="127.0.0.1"))
         with patch.object(self.api.trend_radar, "get_identity_candidates", return_value=[pending], create=True):
-            result = self.api.get_radar_identity_candidates()
+            result = self.api.get_radar_identity_candidates(request=local_request)
         self.assertTrue(result["review_required"])
         self.assertEqual(result["count"], 1)
         with self.assertRaises(HTTPException) as invalid_status:
-            self.api.get_radar_identity_candidates(status="unverified")
+            self.api.get_radar_identity_candidates(request=local_request, status="unverified")
         self.assertEqual(invalid_status.exception.status_code, 400)
+        remote_request = types.SimpleNamespace(client=types.SimpleNamespace(host="10.0.0.8"))
+        with self.assertRaises(HTTPException) as remote_access:
+            self.api.get_radar_identity_candidates(request=remote_request)
+        self.assertEqual(remote_access.exception.status_code, 403)
 
         req = self.api.RadarIdentityCandidateReviewReq(
             decision="approve",
@@ -80,7 +85,7 @@ class ApiReviewGuardTests(unittest.TestCase):
         reviewed = {"candidate_id": "candidate:test", "candidate_status": "approved",
                     "updated_signal_count": 2}
         with patch.object(self.api.trend_radar, "review_identity_candidate", return_value=reviewed, create=True) as review:
-            result = self.api.review_radar_identity_candidate("candidate:test", req)
+            result = self.api.review_radar_identity_candidate("candidate:test", req, request=local_request)
         self.assertTrue(result["ok"])
         self.assertEqual(result["result"]["candidate_status"], "approved")
         review.assert_called_once_with(
