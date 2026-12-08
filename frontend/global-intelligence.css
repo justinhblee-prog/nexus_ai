@@ -39,6 +39,7 @@
 .ngi-market-count small{font-size:9px;color:var(--muted,#91a0b8);font-weight:500}
 .ngi-market-status{padding-top:6px;border-top:1px solid var(--line,#263c5d)}
 .ngi-market.is-observed{border-color:#2b806c88;background:linear-gradient(145deg,#12352f55,var(--inset,#060a14))}
+.ngi-market.is-stale{border-color:#a8793d99;background:linear-gradient(145deg,#3a2b1655,var(--inset,#060a14))}
 .ngi-market.is-failed{border-color:#a45b6a88}
 .ngi-market.is-idle{opacity:.82}
 .ngi-disclaimer{font-size:10px;line-height:1.5;color:var(--muted,#91a0b8)}
