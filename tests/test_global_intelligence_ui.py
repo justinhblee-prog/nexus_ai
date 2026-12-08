@@ -194,6 +194,16 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#global-intelligence-root .ngi-map-intelligence", self.css)
         self.assertIn("#global-intelligence-root .ngi-map-frame{min-height:clamp(330px", self.css)
 
+    def test_selected_trend_propagation_panel_uses_observed_market_evidence_only(self):
+        self.assertIn('data-propagation-panel', self.js)
+        self.assertIn('TREND PROPAGATION INTELLIGENCE', self.js)
+        self.assertIn('crossMarket.find', self.js)
+        self.assertIn('다중 시장 공통 관측', self.js)
+        self.assertIn('최초 발원 확정 아님', self.js)
+        self.assertIn('국가 간 전파 순서·인과관계가 확인된 경로를 의미하지 않습니다.', self.js)
+        self.assertIn('.ngi-propagation-network', self.css)
+        self.assertIn('.ngi-propagation-origin', self.css)
+
     def test_pipeline_stages_render_as_readable_status_cards(self):
         self.assertIn(".ngi-pipeline-flow{display:grid", self.css)
         self.assertIn(".ngi-pipeline-stage{", self.css)
