@@ -31,6 +31,14 @@ When an optional adapter is implemented, it must:
 
 No Naver API HUB credentials are assumed to exist. This change does not create credentials, call the API, or enable the adapter.
 
+## NAVER API HUB adapter implementation
+
+- The optional client is implemented in `naver_datalab.py`; it targets the current API HUB endpoint and credential headers documented by NAVER.
+- It is disabled unless `NEXUS_NAVER_DATALAB_ENABLED=true`, requires server-side `NEXUS_NAVER_DATALAB_CLIENT_ID` and `NEXUS_NAVER_DATALAB_CLIENT_SECRET`, and validates the provider's five-group / twenty-keyword limits.
+- Every request requires a caller-supplied atomic durable monthly budget guard. Without that guard, no provider request is sent. The configurable local budget defaults to 1,000 and cannot exceed the documented 50,000 monthly ceiling.
+- The adapter returns provider-native ratios with the per-keyword-group peak=100 normalization scope. It does not combine ratios across groups, infer absolute search volume, cache results, or persist provider response data.
+- The adapter is not wired into scheduled collection and is not activated by credentials alone. A durable budget-guard implementation, API HUB credentials, legal retention review, and separate opt-in are required before operational use.
+
 ## Collection and publishing guardrails
 
 - Push-triggered collector runs are validation-only and must never write to Supabase.
