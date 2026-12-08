@@ -254,3 +254,33 @@ def test_falls_back_to_legacy_select_when_identity_migration_is_not_applied():
     assert result["canonical_identity_metadata_available"] is False
     assert client.select.call_count == 5
 
+
+
+def test_cross_market_overlap_excludes_global_unknown_and_unrecognized_scopes():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
+             "source_url": "https://example.kr/a", "created_at": "2026-12-09T00:00:00Z"},
+            {"region": "US", "topic": "AI agents", "source_name": "US Feed",
+             "source_url": "https://example.com/a", "created_at": "2026-12-09T00:01:00Z"},
+            {"region": "GLOBAL", "topic": "AI agents", "source_name": "Global Feed",
+             "source_url": "https://example.org/global", "created_at": "2026-12-09T00:02:00Z"},
+            {"region": "UN", "topic": "AI agents", "source_name": "Unknown Feed",
+             "source_url": "https://example.net/unknown", "created_at": "2026-12-09T00:03:00Z"},
+            {"region": "ZZ", "topic": "AI agents", "source_name": "Unmapped Feed",
+             "source_url": "https://example.zz/a", "created_at": "2026-12-09T00:04:00Z"},
+            {"region": "GLOBAL", "topic": "single scope", "source_name": "Global Feed"},
+        ],
+        [{"status": "success", "completed_at": "2026-12-09T00:05:00Z", "source_summary": {}}],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+
+    assert len(result["cross_market_topics"]) == 1
+    group = result["cross_market_topics"][0]
+    assert group["topic"] == "AI agents"
+    assert group["regions"] == ["KR", "US"]
+    assert group["market_count"] == 2
+    assert [entry["region"] for entry in group["market_evidence"]] == ["KR", "US"]
