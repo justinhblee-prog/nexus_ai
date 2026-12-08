@@ -5,6 +5,7 @@ ratios. Callers must supply a durable monthly budget guard before any request.
 """
 from __future__ import annotations
 
+import math
 import os
 from datetime import date, datetime, timezone
 from typing import Callable
@@ -18,6 +19,8 @@ NAVER_MAX_GROUPS = 5
 NAVER_MAX_KEYWORDS_PER_GROUP = 20
 NAVER_PROVIDER_MONTHLY_LIMIT = 50_000
 NAVER_DEFAULT_MONTHLY_BUDGET = 1_000
+NAVER_MAX_RESPONSE_RESULTS = NAVER_MAX_GROUPS
+NAVER_MAX_POINTS_PER_RESULT = 5_000
 
 
 class NaverDataLabError(RuntimeError):
@@ -88,7 +91,11 @@ def fetch_naver_datalab_trends(
         raise NaverDataLabError("NAVER monthly request budget is outside the allowed range")
 
     month = datetime.now(timezone.utc).strftime("%Y-%m")
-    if budget_guard(month, budget) is not True:
+    try:
+        reserved = budget_guard(month, budget)
+    except Exception:
+        raise NaverDataLabError("NAVER monthly request budget could not be reserved") from None
+    if reserved is not True:
         raise NaverDataLabError("NAVER monthly request budget exhausted")
 
     payload = {
@@ -124,25 +131,39 @@ def fetch_naver_datalab_trends(
         raise NaverDataLabError("NAVER API HUB returned an invalid response") from None
 
     results = body.get("results") if isinstance(body, dict) else None
-    if not isinstance(results, list):
-        raise NaverDataLabError("NAVER API HUB response did not contain trend results")
+    if not isinstance(results, list) or len(results) > NAVER_MAX_RESPONSE_RESULTS:
+        raise NaverDataLabError("NAVER API HUB response did not contain valid trend results")
     safe_results = []
     for result in results:
-        if not isinstance(result, dict) or not isinstance(result.get("data"), list):
-            continue
+        if (
+            not isinstance(result, dict)
+            or not isinstance(result.get("data"), list)
+            or len(result["data"]) > NAVER_MAX_POINTS_PER_RESULT
+        ):
+            raise NaverDataLabError("NAVER API HUB returned an invalid trend result")
+        raw_keywords = result.get("keywords")
+        if not isinstance(raw_keywords, list):
+            raise NaverDataLabError("NAVER API HUB returned invalid keyword metadata")
         points = []
         for point in result["data"]:
             if not isinstance(point, dict):
                 continue
             period, ratio = point.get("period"), point.get("ratio")
-            if not isinstance(period, str) or not isinstance(ratio, (int, float)) or isinstance(ratio, bool):
+            if (
+                not isinstance(period, str)
+                or not period
+                or len(period) > 32
+                or not isinstance(ratio, (int, float))
+                or isinstance(ratio, bool)
+            ):
                 continue
-            if not 0 <= float(ratio) <= 100:
+            numeric_ratio = float(ratio)
+            if not math.isfinite(numeric_ratio) or not 0 <= numeric_ratio <= 100:
                 continue
-            points.append({"period": period, "ratio": float(ratio)})
+            points.append({"period": period, "ratio": numeric_ratio})
         safe_results.append({
             "title": str(result.get("title") or "")[:100],
-            "keywords": [str(v)[:100] for v in result.get("keywords", []) if isinstance(v, str)][:20],
+            "keywords": [v[:100] for v in raw_keywords if isinstance(v, str)][:20],
             "data": points,
             "metric_label": "NAVER Search Trend relative ratio",
             "normalization_scope": "each keyword group independently; peak=100",
