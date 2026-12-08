@@ -206,6 +206,11 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('어휘 기반 공통 관측 현황', self.js)
         self.assertIn('const marketCode = /^[A-Z]{2}$/.test(marketCandidate) ? marketCandidate : "";', self.js)
         self.assertIn('Only ISO-3166 alpha-2 codes may drive map selection', self.js)
+        self.assertIn('rawSignals === null || rawSignals === undefined', self.js)
+        self.assertIn('signals === null ? "수치 미제공"', self.js)
+        self.assertIn('trend.observed_at || "관측 시각 미제공"', self.js)
+        self.assertIn('수집 성공', self.js)
+        self.assertIn('.filter((code) => /^[A-Z]{2}$/.test(code))', self.js)
         self.assertIn('.ngi-propagation-network', self.css)
         self.assertIn('.ngi-propagation-origin', self.css)
 
