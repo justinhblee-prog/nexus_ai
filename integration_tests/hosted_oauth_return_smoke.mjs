@@ -591,11 +591,11 @@ try {
     }),
     legacyAppearanceControlsAbsent: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => !document.querySelector(selector))
   }));
-  if (visualThemeState.theme !== "editorial_dark" || visualThemeState.visualThemeCount !== 0 ||
-      visualThemeState.themeCount !== 0 || visualThemeState.headerThemeCount !== 0 ||
-      visualThemeState.headerThemeOptions.length !== 0 ||
+  if (visualThemeState.theme !== "spotify" || visualThemeState.visualThemeCount !== 0 ||
+      visualThemeState.themeCount !== 0 || visualThemeState.headerThemeCount !== 1 ||
+      JSON.stringify(visualThemeState.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
       !visualThemeState.accentControlsVisible || !visualThemeState.legacyAppearanceControlsAbsent) {
-    throw new Error("NEXUS must keep one fixed Editorial Dark theme independent from navigation layout: " + JSON.stringify(visualThemeState));
+    throw new Error("NEXUS must expose the four approved visual themes independently from navigation layout: " + JSON.stringify(visualThemeState));
   }
 
   await page.evaluate(() => {
