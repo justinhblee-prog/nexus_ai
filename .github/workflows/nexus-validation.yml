@@ -15,6 +15,7 @@ on:
       - fix/nexus-approved-trend-row-integrity-20261206
       - fix/nexus-product-autopilot-state-reconciliation-20261205
       - test/nexus-approved-trend-context-integrity-20261206
+      - feat/hosted-render-worker-concurrency-20261206
       - main
       - integration/nexus-main-product-stack-20261205
       - feat/render-capacity-data-quality-20261207
