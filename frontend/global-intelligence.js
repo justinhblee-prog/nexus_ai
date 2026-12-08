@@ -170,7 +170,7 @@
       return `<article class="ngi-market ${statusClass}">
         <div class="ngi-market-head"><strong>${esc(country.name || country.region)}</strong><span>${esc(country.region)}</span></div>
         <b class="ngi-market-count">${number(signalCount(country.signal_count))} <small>signals</small></b>
-        <div class="ngi-market-meta"><span>${number(country.successful_source_count || 0)}/${number(country.configured_source_count || 0)} sources</span><span>${number(country.stale_signal_count || 0)} stale</span></div>
+        <div class="ngi-market-meta"><span>${number(signalCount(country.successful_source_count))}/${number(signalCount(country.configured_source_count))} sources</span><span>${number(signalCount(country.stale_signal_count))} stale</span></div>
         <small class="ngi-market-status">${coverageLabel(status)}</small>
       </article>`;
     }).join("");
