@@ -1,3 +1,14 @@
+## NEXUS-MARKET-COVERAGE-STALE-ONLY-STATUS-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: a market with retained signal rows but a failed latest source scan was labeled `observed`, visually implying fresh coverage despite zero fresh signals.
+- Fix: market coverage now distinguishes fresh `observed` from `stale_only`; global summary separately reports fresh-observed and stale-only market counts while retaining historical observed counts. The map/detail label explicitly warns that only historical signals remain.
+- Track/write sets: backend aggregation `hosted_trend_store.py`; UI label `frontend/global-intelligence.js`; regression test `tests/test_hosted_trend_store.py`.
+- Acceptance: failed latest source with retained signal rows yields stale-only, zero fresh count, one stale count, and correct global totals; successful source behavior remains unchanged.
+- Safety: read-model and UI only; no database writes/migrations, workers, external requests, merge, Production deployment, or paid services.
+
+---
+
 ## NEXUS-IDENTITY-CANDIDATE-PROVENANCE-DEDUP-20261209
 
 - **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
