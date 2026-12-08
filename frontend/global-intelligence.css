@@ -746,3 +746,23 @@
 #global-intelligence-root .ngi-panel-empty{margin:0;padding:18px 10px;border:1px dashed #34445b;border-radius:10px;color:#91a0b8;font-size:11px;text-align:center}
 @media(max-width:1050px){#global-intelligence-root .ngi-intelligence-panels{grid-template-columns:repeat(2,minmax(0,1fr))}#global-intelligence-root .ngi-intel-signals{grid-column:1/-1}}
 @media(max-width:680px){#global-intelligence-root .ngi-intelligence-panels{grid-template-columns:minmax(0,1fr)}#global-intelligence-root .ngi-intel-signals{grid-column:auto}#global-intelligence-root .ngi-intel-panel{padding:14px}}
+
+/* Selected trend propagation briefing: observed markets are shown without inventing directional causality. */
+#global-intelligence-root .ngi-propagation{grid-column:1/-1;min-width:0;background:radial-gradient(ellipse at 12% 0%,#1d91b51c,transparent 42%),linear-gradient(145deg,#0b1728,#070d18);border-color:#2b5270}
+#global-intelligence-root .ngi-propagation-state{display:inline-flex;align-items:center;padding:5px 9px;border:1px solid #3b6683;border-radius:999px;color:#a9e7f2;font-size:10px;white-space:nowrap}
+#global-intelligence-root .ngi-propagation-empty{padding:18px;border:1px dashed #38516a;border-radius:12px;color:#a1b4c9;background:#071321;font-size:12px}
+#global-intelligence-root .ngi-propagation-origin{display:flex;align-items:center;gap:14px;padding:15px;margin:12px 0;border:1px solid #2e6076;border-radius:12px;background:linear-gradient(100deg,#0b2a3a,#0b1728)}
+#global-intelligence-root .ngi-origin-pulse{width:15px;height:15px;flex:0 0 15px;border-radius:50%;background:#67e8f9;box-shadow:0 0 0 7px #22d3ee20,0 0 22px #22d3eeaa}
+#global-intelligence-root .ngi-propagation-origin>div{display:grid;gap:4px;min-width:0}
+#global-intelligence-root .ngi-propagation-origin small{font-size:9px;letter-spacing:.1em;color:#8ec9d9}
+#global-intelligence-root .ngi-propagation-origin strong{font-size:17px;color:#e3f7ff}
+#global-intelligence-root .ngi-propagation-origin span{font-size:11px;color:#9eb9ca;overflow-wrap:anywhere}
+#global-intelligence-root .ngi-propagation-network{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+#global-intelligence-root .ngi-propagation-node{position:relative;display:grid;gap:5px;min-width:0;padding:13px;border:1px solid #31516c;border-radius:11px;background:linear-gradient(145deg,#10253a,#0a1422)}
+#global-intelligence-root .ngi-propagation-node>span{font-size:10px;font-weight:800;letter-spacing:.12em;color:#67e8f9}
+#global-intelligence-root .ngi-propagation-node strong{font-size:13px;color:#e2edf9}
+#global-intelligence-root .ngi-propagation-node small{font-size:10px;color:#91a9c1}
+#global-intelligence-root .ngi-propagation-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+#global-intelligence-root .ngi-propagation-actions button{border:1px solid #39718b;border-radius:8px;padding:8px 12px;background:#103047;color:#c9f4ff;font:inherit;font-size:11px;cursor:pointer}
+#global-intelligence-root .ngi-propagation-actions span{font-size:10px;color:#8fa7bf}
+@media(max-width:600px){#global-intelligence-root .ngi-propagation{padding:13px}#global-intelligence-root .ngi-propagation-origin{padding:12px}#global-intelligence-root .ngi-propagation-network{grid-template-columns:repeat(2,minmax(0,1fr))}}
