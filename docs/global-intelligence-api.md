@@ -6,6 +6,23 @@
 
 The endpoint requires an authenticated hosted session and verifies workspace membership before reading the shared public trend store. The default response size is 100 signals; callers may request 1–500 signals.
 
+## Optional selected-trend news evidence
+
+The intelligence response includes `gdelt_evidence_enabled`, which is false unless the server environment variable `NEXUS_GDELT_EVIDENCE_ENABLED=true` is explicitly set. When enabled, the selected-trend panel exposes a manual news-evidence action. No GDELT request is made merely by loading the dashboard or selecting a trend.
+
+`GET /api/hosted/workspaces/{workspace_id}/intelligence/news-evidence?query=...&timespan=7d&limit=30`
+
+- Requires an authenticated hosted session and workspace membership.
+- The query must contain 1–500 characters; response limit is 1–50 articles.
+- Uses the public GDELT DOC 2.0 API with no API key; requests through one server process are paced at least five seconds apart.
+- Returns article title, source URL, source country, language, domain, and GDELT seen time where provided.
+- Response is ephemeral (`persisted=false`); it does not update trend counts, country coverage, timelines, or propagation edges.
+- Article mentions are not proof of trend origin, popularity, sentiment, or causal cross-market propagation.
+- The feature is disabled by default. It is not a scheduled collector and has no automatic background execution.
+
+The GDELT provider can be temporarily unavailable or rate limited. The API maps provider errors to generic 502 responses rather than returning provider payloads to the browser.
+
+
 Example response:
 
 ```json
