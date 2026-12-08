@@ -99,6 +99,8 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('market ? (market.coverage_status || "unknown") : "not_observed"', self.intelligence)
         self.assertIn('number(market?.signal_count == null ? null : market.signal_count)', self.intelligence)
         self.assertIn('number(selectedMarket?.signal_count == null ? null : selectedMarket.signal_count)', self.intelligence)
+        self.assertIn(".ngi-map-point.is-unknown .ngi-map-dot", self.css)
+        self.assertIn(".ngi-country-shape.is-unknown", self.css)
         self.assertIn('"Status unknown"', self.intelligence)
         self.assertIn("cross_market_topics", self.intelligence)
         self.assertIn("category_summary:rawTrendData.category_summary||[]", self.html)
