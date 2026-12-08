@@ -71,7 +71,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('"공개 트렌드 레이더":"公開トレンドレーダー"', self.i18n)
 
     def test_growth_values_require_same_source_history_and_missing_data_is_explicit(self):
-        self.assertIn('filter((item) => Number.isFinite(Number(item.velocity_pct))', self.js)
+        self.assertIn('filter((item) => item.velocity_pct !== null && item.velocity_pct !== undefined && item.velocity_pct !== "" && Number.isFinite(Number(item.velocity_pct))', self.js)
         self.assertIn("item.history", self.js)
         self.assertIn("현재와 이전 기간의 동일 출처 지표", self.js)
         self.assertIn("same market, source and metric", self.js)
