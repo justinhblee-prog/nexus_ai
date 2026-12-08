@@ -218,6 +218,11 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn('number(market.signal_count || 0)', self.js)
         self.assertNotIn('coverageLabel(market.coverage_status || "not_observed")', self.js)
 
+    def test_cross_market_selection_normalizes_case_and_whitespace_consistently(self):
+        self.assertIn("const normalizeTopic = (value)", self.js)
+        self.assertIn("normalizeTopic(item.topic) === normalizeTopic(topic)", self.js)
+        self.assertIn("normalizeTopic(trend.topic) === normalizeTopic(el.dataset.crossTopic)", self.js)
+
     def test_selected_trend_shows_chronological_evidence_without_claiming_propagation(self):
         self.assertIn("recordedTimeLabel", self.js)
         self.assertIn("Chronological source observations", self.js)
