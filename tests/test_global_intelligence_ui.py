@@ -218,6 +218,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn('number(market.signal_count || 0)', self.js)
         self.assertNotIn('coverageLabel(market.coverage_status || "not_observed")', self.js)
 
+    def test_selected_trend_shows_chronological_evidence_without_claiming_propagation(self):
+        self.assertIn("recordedTimeLabel", self.js)
+        self.assertIn("Chronological source observations", self.js)
+        self.assertIn("관측 기록 타임라인", self.js)
+        self.assertIn("시간순 정렬 · 전파 경로 아님", self.js)
+        self.assertIn("safeUrl(entry.source_url)", self.js)
+        self.assertIn(".ngi-evidence-timeline", self.css)
+        self.assertIn(".ngi-evidence-event time", self.css)
+
     def test_selected_trend_propagation_panel_uses_observed_market_evidence_only(self):
         self.assertIn('data-propagation-panel', self.js)
         self.assertIn('TREND PROPAGATION INTELLIGENCE', self.js)
