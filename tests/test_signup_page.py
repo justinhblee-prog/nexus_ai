@@ -249,12 +249,10 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("/social/platforms", workspace)
         self.assertIn("/social/connections", workspace)
         self.assertIn("data-open-account-management]", workspace)
-        self.assertIn('id="header-theme"', workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('<option value="' + theme + '">', workspace)
+        self.assertNotIn('id="header-theme"', workspace)
+        self.assertNotIn('data-visual-theme=', workspace)
         self.assertIn("document.documentElement.dataset.theme=settings.theme", workspace)
-        self.assertIn("theme:'spotify',accent:'#4d8dff'", workspace)
-        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", workspace)
+        self.assertIn("theme:'editorial_dark',accent:'#4d8dff'", workspace)
         self.assertIn('id="accent-color"', workspace)
         self.assertIn('id="accent-preset"', workspace)
         self.assertIn("#050811", workspace)
@@ -350,16 +348,13 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("NEXUS 로그인 세션이 복원되지 않았습니다.", self.html)
         self.assertIn("showMessage(", self.html)
 
-    def test_workspace_settings_exposes_four_visual_themes_independent_from_navigation_layouts(self):
+    def test_workspace_settings_exposes_fixed_editorial_theme_independent_from_navigation_layouts(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
-        self.assertIn('id="header-theme"', workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('<option value="' + theme + '">', workspace)
-            self.assertIn(':root[data-theme="' + theme + '"]', workspace)
+        self.assertNotIn('data-visual-theme=', workspace)
+        self.assertNotIn('id="header-theme"', workspace)
         self.assertIn("document.documentElement.dataset.theme=settings.theme", workspace)
-        self.assertIn("theme:'spotify',accent:'#4d8dff'", workspace)
-        self.assertIn("Don't change the selected visual theme when navigation placement changes", (ROOT / "DESIGN.md").read_text(encoding="utf-8"))
+        self.assertIn("theme:'editorial_dark',accent:'#4d8dff'", workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn('data-layout-choice="' + layout + '"', workspace)
         self.assertNotIn('class="setting dashboard-presentation-setting"', workspace)

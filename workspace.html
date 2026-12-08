@@ -683,34 +683,33 @@ body{ text-rendering:optimizeLegibility; }
 }
 
 
-/* Approved fixed theme: Editorial Dark Intelligence. Navigation placement never changes visual tokens. */
-:root[data-layout]{color-scheme:dark;--bg:#050811;--panel:#0b101d;--inset:#060a14;--line:#202a3d;--text:#f4f7fb;--muted:#91a0b8;--accent:#4d8dff;--green:#39d6a0;--amber:#f4c16b;--rose:#fb8295;--radius:16px}
+/* Theme tokens are owned exclusively by data-theme; A/B/C/D only position the navigation dock. */
 :root[data-layout] body{background:radial-gradient(ellipse at 18% -10%,#142448 0,transparent 42%),var(--bg);color:var(--text)}
-:root[data-layout] .card{background:var(--panel);border-color:var(--line);border-radius:16px;box-shadow:none;color:var(--text)}
-:root[data-layout] .item,:root[data-layout] .setting{background:var(--inset);border-color:var(--line);border-radius:10px}
-:root[data-layout] .sidebar{background:#080d18;border-color:var(--line)}
-:root[data-layout] .top{background:transparent;border-color:transparent;color:var(--text)}
-:root[data-layout] .nav button{background:transparent;color:#aebbd0;border-radius:10px}
-:root[data-layout] .nav button:hover,:root[data-layout] .nav button.active{background:#14213a;border-color:#29456e;color:#fff}
+:root[data-layout] .card{background:var(--panel);border-color:var(--line);border-radius:var(--radius);box-shadow:none;color:var(--text)}
+:root[data-layout] .item,:root[data-layout] .setting{background:var(--inset);border-color:var(--line);border-radius:var(--radius)}
+:root[data-layout] .sidebar{background:var(--panel);border-color:var(--line)}
+:root[data-layout] .top{background:transparent;border-color:var(--line);color:var(--text)}
+:root[data-layout] .nav button{background:transparent;color:var(--muted);border-radius:var(--radius)}
+:root[data-layout] .nav button:hover,:root[data-layout] .nav button.active{background:color-mix(in srgb,var(--accent) 14%,var(--panel));border-color:color-mix(in srgb,var(--accent) 40%,var(--line));color:var(--text)}
 :root[data-layout] .nav .nav-icon,:root[data-layout] .eyebrow{color:var(--accent)}
-:root[data-layout] .btn{background:var(--inset);border-color:var(--line);color:var(--text);border-radius:9px}
-:root[data-layout] .btn.primary{background:var(--accent);border-color:var(--accent);color:#06101e}
-:root[data-layout] .pill{color:#b9d7ff;background:#102746}
-:root[data-layout] .pill.green{color:#8df0c7;background:#103326}
-:root[data-layout] .pill.amber{color:#f8d28e;background:#382a14}
-:root[data-layout] .pill.rose{color:var(--rose);background:#3b1d29}
+:root[data-layout] .btn{background:var(--inset);border-color:var(--line);color:var(--text);border-radius:var(--radius)}
+:root[data-layout] .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
+:root[data-layout] .pill{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--inset))}
+:root[data-layout] .pill.green{color:var(--green);background:color-mix(in srgb,var(--green) 13%,var(--inset))}
+:root[data-layout] .pill.amber{color:var(--amber);background:color-mix(in srgb,var(--amber) 13%,var(--inset))}
+:root[data-layout] .pill.rose{color:var(--rose);background:color-mix(in srgb,var(--rose) 13%,var(--inset))}
 
 /* Lock shared content hierarchy; only the navigation dock varies by A/B/C/D. */
 :root[data-layout] .main{max-width:1680px!important;padding:26px clamp(16px,3vw,46px) 60px!important}
 :root[data-layout] .top{position:static!important;display:flex!important;align-items:center!important;padding:0!important;margin:0 0 23px!important;border:0!important;border-radius:0!important;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important}
 :root[data-layout] .top h1{font-size:clamp(25px,3vw,34px)!important;letter-spacing:-.04em!important;font-family:inherit!important}
-:root[data-layout] .card{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:none!important}
+:root[data-layout] .card{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:var(--radius)!important;box-shadow:none!important}
 :root[data-layout] .metric{background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:12px!important;padding:16px!important;box-shadow:none!important}
-:root[data-layout] .item,:root[data-layout] .setting{background:var(--inset)!important;border:1px solid var(--line)!important;border-radius:10px!important;padding:11px!important}
-:root[data-layout] .btn{background:var(--inset)!important;border:1px solid var(--line)!important;border-radius:9px!important;padding:9px 12px!important;color:var(--text)!important;box-shadow:none!important}
-:root[data-layout] .btn.primary{background:var(--accent)!important;border-color:var(--accent)!important;color:#06101e!important}
-:root[data-layout] .nav button{font-family:inherit!important;border-radius:10px!important;color:#aebbd0!important;background:transparent!important}
-:root[data-layout] .nav button:hover,:root[data-layout] .nav button.active{background:#14213a!important;border-color:#29456e!important;color:#fff!important;box-shadow:none!important}
+:root[data-layout] .item,:root[data-layout] .setting{background:var(--inset)!important;border:1px solid var(--line)!important;border-radius:var(--radius)!important;padding:11px!important}
+:root[data-layout] .btn{background:var(--inset)!important;border:1px solid var(--line)!important;border-radius:var(--radius)!important;padding:9px 12px!important;color:var(--text)!important;box-shadow:none!important}
+:root[data-layout] .btn.primary{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--on-accent,#fff)!important}
+:root[data-layout] .nav button{font-family:inherit!important;border-radius:var(--radius)!important;color:var(--muted)!important;background:transparent!important}
+:root[data-layout] .nav button:hover,:root[data-layout] .nav button.active{background:color-mix(in srgb,var(--accent) 14%,var(--panel))!important;border-color:color-mix(in srgb,var(--accent) 40%,var(--line))!important;color:var(--text)!important;box-shadow:none!important}
 :root[data-layout] .nav .nav-icon,:root[data-layout] .eyebrow{color:var(--accent)!important}
 :root[data-layout] .grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 :root[data-layout] .two{grid-template-columns:1.25fr .75fr!important}

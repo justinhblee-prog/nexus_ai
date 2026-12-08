@@ -49,7 +49,12 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("D · 오른쪽 메뉴", self.html)
 
     def test_all_navigation_layouts_preserve_identical_content_hierarchy_and_brand_tokens(self):
-        self.assertIn("/* Layout-only enforcement: navigation presets preserve the selected brand theme and content hierarchy. */", self.html)
+        self.assertIn("/* Theme tokens are owned exclusively by data-theme; A/B/C/D only position the navigation dock. */", self.html)
+        self.assertNotIn(":root[data-layout]{color-scheme:dark;--bg:#050811", self.html)
+        self.assertIn(":root[data-theme=\"spotify\"]", self.html)
+        self.assertIn(":root[data-theme=\"pinterest\"]", self.html)
+        self.assertIn(":root[data-theme=\"runwayml\"]", self.html)
+        self.assertIn(":root[data-theme=\"apple\"]", self.html)
         self.assertIn(":root[data-layout] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
