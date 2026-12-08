@@ -70,6 +70,7 @@ _ALLOWED_RPCS = {
     "record_tiktok_inbox_status",
     "get_tiktok_inbox_delivery",
     "list_tiktok_inbox_deliveries",
+    "reserve_naver_search_trend_request",
 }
 
 
@@ -161,6 +162,17 @@ class SupabaseAdminRestClient:
         if period not in {"day", "week", "month"} or not isinstance(metrics, dict):
             raise ValueError("Analytics snapshot payload is invalid")
         return self._call("POST", "shorts_analytics_snapshots", payload={"workspace_id": workspace, "channel_id": channel, "period": period, "metrics": metrics}, prefer="return=minimal")
+
+    def reserve_naver_search_trend_request(self, month, monthly_budget):
+        """Atomically reserve one NAVER provider request against the UTC monthly cap."""
+        if not isinstance(month, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+            raise ValueError("NAVER budget month must use YYYY-MM")
+        if isinstance(monthly_budget, bool) or not isinstance(monthly_budget, int) or not 1 <= monthly_budget <= 50_000:
+            raise ValueError("NAVER monthly budget must be between 1 and 50000")
+        return self.rpc(
+            "reserve_naver_search_trend_request",
+            {"p_month": month, "p_budget": monthly_budget},
+        ) is True
 
     def upsert_public_trend_signals(self, rows):
         if not isinstance(rows, list) or not rows:
