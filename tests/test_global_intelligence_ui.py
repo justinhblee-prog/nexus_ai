@@ -242,6 +242,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_selected_trend_exposes_manual_gdelt_lookup_only_when_server_flag_is_enabled(self):
         self.assertIn('data.gdelt_evidence_enabled ? \'<button type="button" data-gdelt-evidence>', self.js)
         self.assertIn('onFetchNewsEvidence(trend)', self.js)
+        self.assertIn('function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect, onFetchNewsEvidence)', self.js)
         self.assertIn('timespan", "7d"', self.js)
         self.assertIn('persisted', self.api)
         self.assertIn('snapshot["gdelt_evidence_enabled"]', self.api)
