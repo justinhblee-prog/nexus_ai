@@ -67,6 +67,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('resetFilters.addEventListener("click"', self.js)
         self.assertIn('filterEmpty.hidden = trends.length === 0 || visible > 0', self.js)
 
+    def test_market_kpi_separates_fresh_observations_from_stale_history(self):
+        self.assertIn("global.fresh_observed_market_count", self.js)
+        self.assertIn("global.stale_only_market_count", self.js)
+        self.assertIn("최신 신호 ${number(freshMarkets)} · 과거 신호만 ${number(staleOnlyMarkets)}", self.js)
+        self.assertIn("ngi-kpi-detail", self.css)
+
     def test_source_kpi_does_not_claim_observed_sources_are_active(self):
         self.assertIn("OBSERVED SOURCES", self.js)
         self.assertNotIn("ACTIVE SOURCES", self.js)
