@@ -6,6 +6,7 @@ on:
       - main
       - integration/nexus-main-product-stack-20261205
       - integration/nexus-safe-stack-20261206
+      - feat/nexus-trend-source-governance-20261208
       - feat/nexus-editor-subtitles-dubbing-i18n-20261203
       - feat/nexus-studio-gpu-guard-four-theme-20261204
       - feat/nexus-qwen-tts-gpu-guard-20261204
@@ -36,6 +37,7 @@ on:
       - integration/nexus-l0-l3-finalization-20261204
       - feat/nexus-discovery-country-filters-20261208
       - feat/nexus-trend-source-governance-20261208
+      - feat/nexus-naver-datalab-adapter-20261208
 
 permissions:
   contents: read
