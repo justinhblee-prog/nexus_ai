@@ -31,6 +31,7 @@ ALTER TABLE public.public_trend_signals
       AND length(btrim(canonical_topic_label)) BETWEEN 1 AND 240
       AND canonical_topic_language ~ '^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$'
       AND canonical_topic_match_method IN ('curated_alias_registry', 'human_verified', 'provider_entity_id')
+      AND (canonical_topic_match_method <> 'provider_entity_id' OR position(':' in canonical_topic_id) > 1)
       AND length(coalesce(canonical_topic_evidence, '')) <= 1000
       AND (canonical_topic_evidence_url IS NULL OR
         (length(canonical_topic_evidence_url) <= 2048 AND canonical_topic_evidence_url ~ '^https://'))
