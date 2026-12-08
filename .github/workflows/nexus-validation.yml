@@ -3,6 +3,7 @@ name: NEXUS validation
 on:
   pull_request:
     branches:
+      - feat/nexus-trend-source-governance-20261208
       - main
       - integration/nexus-main-product-stack-20261205
       - integration/nexus-safe-stack-20261206
