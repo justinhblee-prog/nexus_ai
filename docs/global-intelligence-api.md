@@ -87,7 +87,7 @@ The current live Supabase project must have the approval-policy migration applie
 
 ## Verified cross-language topic groups
 
-The response includes `cross_language_topics` and `canonical_identity_metadata_available`. Groups are built only from explicit canonical metadata on current market signals. A qualifying record must have:
+The response includes `cross_language_topics`, `canonical_identity_metadata_available`, and `global_summary.cross_language_topic_count`. Groups are built only from explicit canonical metadata on current market signals. A qualifying record must have:
 
 - `canonical_topic_id`: stable, namespaced identifier (maximum 128 characters)
 - `canonical_topic_label`: canonical display label
