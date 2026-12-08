@@ -166,9 +166,15 @@
         <small class="ngi-market-status">${coverageLabel(status)}</small>
       </article>`;
     }).join("");
-    const overlapCards = crossMarket.slice(0, 8).map((item) =>
-      `<button type="button" class="ngi-overlap" data-cross-topic="${esc(item.topic)}" aria-label="확산 트렌드 승인 요청: ${esc(item.topic)}"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small></button>`
-    ).join("");
+    const overlapCards = crossMarket.slice(0, 8).map((item) => {
+      const evidence = Array.isArray(item.market_evidence) ? item.market_evidence : [];
+      const evidenceLinks = evidence.map((entry) => {
+        const url = safeUrl(entry.source_url);
+        const label = [entry.region, entry.source_name || "출처 미확인"].filter(Boolean).join(" · ");
+        return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="관측 출처 열기: ${esc(label)}">${esc(label)} ↗</a>` : `<span>${esc(label)} · 링크 미제공</span>`;
+      }).join("");
+      return `<article class="ngi-overlap"><button type="button" class="ngi-overlap-select" data-cross-topic="${esc(item.topic)}" aria-label="공통 관측 트렌드 선택: ${esc(item.topic)}"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small></button><div class="ngi-overlap-evidence" aria-label="시장별 관측 출처">${evidenceLinks || '<span>시장별 출처 근거 미제공</span>'}</div></article>`;
+    }).join("");
     const crossMarketMarkup = `<section class="ngi-section ngi-cross-market" aria-label="Cross market topics">
       <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL RISING SIGNALS</span><h3>국가 간 확산 트렌드</h3><p class="ngi-disclaimer">플랫폼 점수를 합산하지 않고 실제 관측 시장과 출처 수로 표시합니다.</p></div></div>
       <div class="ngi-overlap-grid">${overlapCards || '<div class="ngi-empty">여러 국가에서 공통으로 관측된 트렌드가 아직 없습니다.</div>'}</div>
