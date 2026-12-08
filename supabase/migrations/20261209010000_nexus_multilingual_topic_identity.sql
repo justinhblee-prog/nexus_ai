@@ -25,8 +25,10 @@ ALTER TABLE public.public_trend_signals
     (canonical_topic_id IS NOT NULL AND canonical_topic_label IS NOT NULL
       AND canonical_topic_language IS NOT NULL AND canonical_topic_match_method IS NOT NULL
       AND canonical_topic_id ~ '^[a-z0-9][a-z0-9._:-]{0,127}
+      AND length(btrim(coalesce(canonical_topic_evidence, ''))) <= 1000
+      AND (canonical_topic_evidence_url IS NULL OR canonical_topic_evidence_url ~ '^https://')
       AND (length(btrim(coalesce(canonical_topic_evidence, ''))) > 0
-        OR canonical_topic_evidence_url ~ '^https://'))
+        OR (canonical_topic_evidence_url IS NOT NULL AND canonical_topic_evidence_url ~ '^https://')))
   );
 
 ALTER TABLE public.public_trend_signal_observations
