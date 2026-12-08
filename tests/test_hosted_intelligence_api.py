@@ -54,6 +54,24 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             },
         })
 
+    def test_intelligence_snapshot_exposes_cross_language_identity_metadata(self):
+        client = Mock()
+        trend_data = {
+            "items": [], "scope": "shared_public_signals",
+            "cross_language_topics": [{"canonical_topic_id": "nexus:topic", "languages": ["en", "ko"]}],
+            "canonical_identity_metadata_available": True,
+        }
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "false"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=client
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "hosted_workspace_trends", return_value=trend_data
+        ):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertEqual(result["cross_language_topics"], trend_data["cross_language_topics"])
+        self.assertTrue(result["canonical_identity_metadata_available"])
+
     def test_intelligence_snapshot_exposes_gdelt_feature_flag_as_disabled_by_default(self):
         client = Mock()
         trend_data = {"items": [], "scope": "shared_public_signals"}
