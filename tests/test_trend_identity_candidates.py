@@ -282,3 +282,30 @@ def test_human_approval_rejects_changed_source_url_even_when_topic_row_still_exi
         assert status == ("pending_human_review", None)
     finally:
         connection.close()
+
+
+def test_candidate_mining_preserves_distinct_source_urls_for_same_market_observation():
+    items = [
+        {"region": "KR", "topic": "OpenAI 발표", "source_name": "KR Feed",
+         "source_url": "https://example.kr/story-a", "matched_channel": "Future Leak"},
+        {"region": "KR", "topic": "OpenAI 발표", "source_name": "KR Feed",
+         "source_url": "https://example.kr/story-b", "matched_channel": "Future Leak"},
+        {"region": "JP", "topic": "OpenAI 発表", "source_name": "JP Feed",
+         "source_url": "https://example.jp/story", "matched_channel": "Future Leak"},
+        # Exact duplicate observations remain deduplicated.
+        {"region": "KR", "topic": "OpenAI 발표", "source_name": "KR Feed",
+         "source_url": "https://example.kr/story-a", "matched_channel": "Future Leak"},
+    ]
+    candidates = build_cross_language_candidates(items, {"KR": "ko", "JP": "ja"})
+    assert len(candidates) == 2
+    korean_urls = {
+        candidate["evidence"][0]["source_url"]
+        if candidate["evidence"][0]["region"] == "KR"
+        else candidate["evidence"][1]["source_url"]
+        for candidate in candidates
+    }
+    assert korean_urls == {
+        "https://example.kr/story-a",
+        "https://example.kr/story-b",
+    }
+    assert len({candidate["candidate_id"] for candidate in candidates}) == 2
