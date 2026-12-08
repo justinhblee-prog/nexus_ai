@@ -270,10 +270,10 @@
       const marketNames = regions.map((code) => {
         const market = coverageByRegion.get(code);
         return { code, name: market?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code,
-          status: market?.coverage_status || "not_observed", signals: Number(market?.signal_count || 0) };
+          status: market?.coverage_status || null, signals: market ? Number(market.signal_count ?? 0) : null };
       });
       const hasMultiMarketObservation = marketNames.length > 1;
-      const nodes = marketNames.map((market) => `<article class="ngi-propagation-node"><span>${esc(market.code)}</span><strong>${esc(market.name)}</strong><small>${coverageLabel(market.status)} · ${number(market.signals)} signals</small></article>`).join("");
+      const nodes = marketNames.map((market) => `<article class="ngi-propagation-node"><span>${esc(market.code)}</span><strong>${esc(market.name)}</strong><small>${market.status ? coverageLabel(market.status) + " · " + number(market.signals) + " signals" : "커버리지 미확인 · 수치 없음"}</small></article>`).join("");
       const originName = coverageByRegion.get(marketCode)?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === marketCode)?.name || marketCode || "시장 미확인";
       propagationPanel.innerHTML = `<div class="ngi-section-head"><div><span class="ngi-kicker">SELECTED SIGNAL / ${esc(marketCode || "GLOBAL")}</span><h3>${esc(topic || "제목 미확인")}</h3></div><span class="ngi-propagation-state">${hasMultiMarketObservation ? "다중 시장 공통 관측" : "단일 시장 관측"}</span></div>
         <div class="ngi-propagation-origin"><span class="ngi-origin-pulse"></span><div><small>SELECTED OBSERVATION · 최초 발원 확정 아님</small><strong>${esc(originName)}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${esc(trend.source_status || "관측 시각 미제공")}</span></div></div>
