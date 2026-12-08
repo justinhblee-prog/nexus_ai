@@ -11,6 +11,7 @@ on:
       - feat/nexus-demo-data-aurora-theme-20261203
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
+      - fix/studio-render-source-interval-guard-20261208
   push:
     branches:
       - feat/nexus-global-command-center-20261203
@@ -21,6 +22,7 @@ on:
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
 
+      - fix/studio-render-source-interval-guard-20261208
 permissions:
   contents: read
 
