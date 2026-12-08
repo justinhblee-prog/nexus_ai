@@ -162,6 +162,9 @@ async def enforce_local_origin_and_session(request, call_next):
                 target += f"?{request.url.query}"
             return RedirectResponse(url=target, status_code=307)
     if is_hosted_auth_enabled():
+        # Liveness only: expose no tenant or dependency state to platform probes.
+        if path == "/api/health" and request.method == "GET":
+            return await call_next(request)
         if path in {"/api/hosted/auth-config", "/api/session/status"} and request.method == "GET":
             return await call_next(request)
         if path in {"/api/hosted/youtube/callback", "/api/hosted/tiktok/callback"} and request.method == "GET":
@@ -195,6 +198,12 @@ async def enforce_local_origin_and_session(request, call_next):
         if not verify_session_cookie(request.cookies.get(SESSION_COOKIE_NAME)):
             return JSONResponse(status_code=401, content={"detail": "Authentication required"})
     return await call_next(request)
+
+
+@app.get("/api/health")
+def health_check():
+    """Return process liveness only; do not probe tenant data or external services."""
+    return {"status": "ok"}
 
 
 @app.get("/signup")
