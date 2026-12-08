@@ -307,14 +307,41 @@ try {
   failSocialConnections = false;
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
-  // One fixed Editorial Dark theme; accent and navigation placement remain independently adjustable.
-  if (await page.locator("#header-theme").count() ||
+  // Four independently selectable visual themes; A/B/C/D changes navigation placement only.
+  const themePicker = page.locator("#header-theme");
+  if (await themePicker.count() !== 1 ||
       await page.locator("[data-visual-theme]").count() !== 0 ||
       await page.locator("#accent-preset").count() !== 1 ||
       await page.locator("#accent-color").count() !== 1) {
-    throw new Error("Workspace must expose one fixed Editorial Dark theme and customizable accent controls");
+    throw new Error("Workspace must expose four selectable visual themes and customizable accent controls");
   }
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
+  const themeProfiles = ["spotify", "pinterest", "runwayml", "apple"];
+  for (const theme of themeProfiles) {
+    const themeResponsePromise = page.waitForResponse(response =>
+      response.url().includes("/preferences") && response.request().method() === "PUT"
+    );
+    await themePicker.selectOption(theme);
+    await page.waitForFunction(expected => document.documentElement.dataset.theme === expected, theme);
+    const themeResponse = await themeResponsePromise;
+    if (!themeResponse.ok()) throw new Error("Theme preference API returned " + themeResponse.status());
+  }
+  const layoutResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/preferences") && response.request().method() === "PUT"
+  );
+  await page.locator("#header-layout").selectOption("creator");
+  const layoutResponse = await layoutResponsePromise;
+  if (!layoutResponse.ok()) throw new Error("Navigation layout preference API returned " + layoutResponse.status());
+  if (await page.evaluate(() => document.documentElement.dataset.theme) !== "apple") {
+    throw new Error("Changing navigation placement overwrote the selected visual theme");
+  }
+  const restoreThemeResponsePromise = page.waitForResponse(response =>
+    response.url().includes("/preferences") && response.request().method() === "PUT"
+  );
+  await themePicker.selectOption("spotify");
+  const restoreThemeResponse = await restoreThemeResponsePromise;
+  if (!restoreThemeResponse.ok()) throw new Error("Restoring Spotify theme failed");
+  await page.locator("#header-layout").selectOption("intelligence");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify");
   const themeAccents = {
     blue: "#4d8dff",
     violet: "#9b87f5",
@@ -349,7 +376,7 @@ try {
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = {
-    theme: "editorial_dark", accent: "#4d8dff", density: "comfortable",
+    theme: "spotify", accent: "#4d8dff", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
