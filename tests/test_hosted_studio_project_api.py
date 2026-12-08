@@ -146,5 +146,61 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 409)
 
 
+    def test_revision_history_lists_metadata_through_membership_checked_rpc(self):
+        client = Mock()
+        client.rpc.return_value = [{"revision": 1, "created_at": "2026-12-07T00:00:00Z"}]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_studio_project_revisions(WORKSPACE_ID, JOB_ID, self.request())
+        self.assertEqual(result["revisions"][0]["revision"], 1)
+        client.rpc.assert_called_once_with(
+            "list_hosted_studio_project_revisions",
+            {"p_workspace_id": WORKSPACE_ID, "p_job_id": str(JOB_ID), "p_limit": 100},
+        )
+
+    def test_revision_restore_appends_from_historical_snapshot_with_current_revision_guard(self):
+        client = Mock()
+        restored = {**self.project(), "revision": 4}
+        client.rpc.return_value = {"saved": True, "revision": 4, "project": restored}
+        req = self.api.HostedStudioProjectRestoreReq(expected_revision=3, target_revision=1)
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_studio_project_restore(WORKSPACE_ID, JOB_ID, req, self.request())
+        self.assertEqual(result["revision"], 4)
+        client.rpc.assert_called_once_with(
+            "restore_hosted_studio_project_revision",
+            {
+                "p_workspace_id": WORKSPACE_ID,
+                "p_job_id": str(JOB_ID),
+                "p_expected_revision": 3,
+                "p_target_revision": 1,
+            },
+        )
+
+    def test_revision_restore_rejects_current_or_future_target_before_database_access(self):
+        client = Mock()
+        req = self.api.HostedStudioProjectRestoreReq(expected_revision=3, target_revision=3)
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_studio_project_restore(WORKSPACE_ID, JOB_ID, req, self.request())
+        self.assertEqual(raised.exception.status_code, 422)
+        client.rpc.assert_not_called()
+
+    def test_revision_restore_maps_stale_revision_to_http_409(self):
+        client = Mock()
+        client.rpc.side_effect = SupabaseRestError(400, "Studio project revision conflict")
+        req = self.api.HostedStudioProjectRestoreReq(expected_revision=3, target_revision=1)
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_studio_project_restore(WORKSPACE_ID, JOB_ID, req, self.request())
+        self.assertEqual(raised.exception.status_code, 409)
+
+    def test_revision_history_limit_is_bounded(self):
+        client = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_studio_project_revisions(WORKSPACE_ID, JOB_ID, self.request(), limit=101)
+        self.assertEqual(raised.exception.status_code, 422)
+        client.rpc.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

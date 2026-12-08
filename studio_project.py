@@ -112,8 +112,11 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                     raise ProjectValidationError("cue_end_must_follow_start")
                 if duration and end > duration:
                     raise ProjectValidationError("cue_exceeds_project_duration")
-                if not isinstance(cue.get("text"), str) or len(cue.get("text", "")) > 2000:
+                cue_text = cue.get("text")
+                if not isinstance(cue_text, str) or len(cue_text) > 2000:
                     raise ProjectValidationError("cue_text_must_be_string_within_limit")
+                if not cue_text.strip():
+                    raise ProjectValidationError("cue_text_must_not_be_empty")
             continue
 
         clips = track.get("clips", [])
@@ -242,11 +245,31 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
         right["id"] = _identifier(command.get("new_clip_id"), "new_clip_id")
         if any(item["id"] == right["id"] for item in clips):
             raise ProjectValidationError("duplicate_project_element_id")
-        right["source_in_ms"] = split_at
-        right["timeline_start_ms"] = clip["timeline_start_ms"] + round(
-            (split_at - clip["source_in_ms"]) / clip.get("rate", 1.0)
-        )
+        split_local_ms = round((split_at - clip["source_in_ms"]) / clip.get("rate", 1.0))
+        original_keyframes = clip.get("keyframes", [])
+        if original_keyframes:
+            # Keyframe times are relative to the clip's visible source-in point.
+            # Keep the boundary keyframe on both sides so the visual state is
+            # continuous at the cut; rebase right-side times to the new clip.
+            clip["keyframes"] = [
+                deepcopy(item) for item in original_keyframes
+                if item["time_ms"] <= split_local_ms
+            ]
+            right["keyframes"] = [
+                {**deepcopy(item), "time_ms": item["time_ms"] - split_local_ms}
+                for item in original_keyframes
+                if item["time_ms"] >= split_local_ms
+            ]
+
+        # Preserve only the two outer fades. A cut must not introduce a fade
+        # at the newly-created internal edit point.
+        left_transition_in = clip.get("transition_in_ms", 0)
+        right_transition_out = clip.get("transition_out_ms", 0)
+        clip["transition_out_ms"] = 0
+        right["transition_in_ms"] = 0
         clip["source_out_ms"] = split_at
+        right["source_in_ms"] = split_at
+        right["timeline_start_ms"] = clip["timeline_start_ms"] + split_local_ms
         clips.insert(clip_index + 1, right)
     else:
         raise ProjectValidationError("unsupported_timeline_command")

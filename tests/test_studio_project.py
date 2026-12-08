@@ -46,6 +46,14 @@ class StudioProjectContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ProjectValidationError, "source_in_ms_must_be_integer"):
             validate_project_document(project)
 
+    def test_rejects_empty_or_whitespace_only_caption_text(self):
+        for text in ("", "   ", "\n\t"):
+            with self.subTest(text=repr(text)):
+                project = sample_project()
+                project["tracks"][1]["cues"][0]["text"] = text
+                with self.assertRaisesRegex(ProjectValidationError, "cue_text_must_not_be_empty"):
+                    validate_project_document(project)
+
     def test_rejects_duplicate_element_ids(self):
         project = sample_project()
         project["tracks"][1]["cues"][0]["id"] = "clip-1"
@@ -129,6 +137,37 @@ class StudioProjectContractTests(unittest.TestCase):
         self.assertEqual((left["source_in_ms"], left["source_out_ms"]), (1000, 3000))
         self.assertEqual((right["source_in_ms"], right["source_out_ms"]), (3000, 6000))
         self.assertEqual(right["timeline_start_ms"], 2000)
+
+    def test_split_rebases_keyframes_and_preserves_only_outer_transitions(self):
+        project = sample_project()
+        clip = project["tracks"][0]["clips"][0]
+        clip["rate"] = 2.0
+        clip["transition_in_ms"] = 250
+        clip["transition_out_ms"] = 350
+        clip["keyframes"] = [
+            {"time_ms": 0, "scale": 1.0, "x": 0.5, "y": 0.5},
+            {"time_ms": 1000, "scale": 1.1, "x": 0.4, "y": 0.6},
+            {"time_ms": 2000, "scale": 1.2, "x": 0.3, "y": 0.7},
+        ]
+
+        updated = apply_timeline_command(project, {
+            "type": "split", "track_id": "video-1", "clip_id": "clip-1",
+            "source_at_ms": 3000, "new_clip_id": "clip-2",
+        })
+        left, right = updated["tracks"][0]["clips"]
+        self.assertEqual(left["keyframes"], [
+            {"time_ms": 0, "scale": 1.0, "x": 0.5, "y": 0.5},
+            {"time_ms": 1000, "scale": 1.1, "x": 0.4, "y": 0.6},
+        ])
+        self.assertEqual(right["keyframes"], [
+            {"time_ms": 0, "scale": 1.1, "x": 0.4, "y": 0.6},
+            {"time_ms": 1000, "scale": 1.2, "x": 0.3, "y": 0.7},
+        ])
+        self.assertEqual(left["transition_in_ms"], 250)
+        self.assertEqual(left["transition_out_ms"], 0)
+        self.assertEqual(right["transition_in_ms"], 0)
+        self.assertEqual(right["transition_out_ms"], 350)
+        self.assertEqual(right["timeline_start_ms"], 1000)
 
     def test_rejects_split_outside_clip(self):
         with self.assertRaisesRegex(ProjectValidationError, "split_point_outside_clip"):
