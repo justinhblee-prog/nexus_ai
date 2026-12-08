@@ -284,3 +284,33 @@ def test_cross_market_overlap_excludes_global_unknown_and_unrecognized_scopes():
     assert group["regions"] == ["KR", "US"]
     assert group["market_count"] == 2
     assert [entry["region"] for entry in group["market_evidence"]] == ["KR", "US"]
+
+
+
+def test_stale_only_market_is_not_mislabeled_as_freshly_observed():
+    client = Mock()
+    client.select.side_effect = [
+        [{
+            "region": "KR", "topic": "AI agents", "source_name": "Google Trends KR",
+            "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=KR",
+            "created_at": "2026-12-09T01:00:00Z", "rank_no": 1,
+        }],
+        [{
+            "status": "partial", "completed_at": "2026-12-09T02:00:00Z",
+            "source_summary": {
+                "Google Trends KR": {"region": "KR", "status": "failed", "item_count": 0},
+            },
+        }],
+        [],
+    ]
+
+    result = read_shared_trends(client, limit=30)
+
+    kr = next(item for item in result["country_coverage"] if item["region"] == "KR")
+    assert kr["coverage_status"] == "stale_only"
+    assert kr["signal_count"] == 1
+    assert kr["fresh_signal_count"] == 0
+    assert kr["stale_signal_count"] == 1
+    assert result["global_summary"]["observed_market_count"] == 1
+    assert result["global_summary"]["fresh_observed_market_count"] == 0
+    assert result["global_summary"]["stale_only_market_count"] == 1
