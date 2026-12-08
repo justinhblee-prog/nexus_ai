@@ -288,12 +288,12 @@ def review_identity_candidate(
                     """UPDATE trend_recommendations
                        SET canonical_topic_id=?,canonical_topic_label=?,canonical_topic_language=?,
                            canonical_topic_match_method=?,canonical_topic_evidence=?,canonical_topic_evidence_url=?
-                       WHERE period_type=? AND region=? AND source_name=? AND topic=?""",
+                       WHERE period_type=? AND region=? AND source_name=? AND topic=? AND source_url=?""",
                     (
                         normalized["canonical_topic_id"], normalized["canonical_topic_label"],
                         normalized["canonical_topic_language"], normalized["canonical_topic_match_method"],
                         normalized["canonical_topic_evidence"], normalized["canonical_topic_evidence_url"],
-                        row[1], item["region"], item["source_name"], item["topic"],
+                        row[1], item["region"], item["source_name"], item["topic"], item["source_url"],
                     ),
                 )
                 updated_signals += max(0, cursor.rowcount)
