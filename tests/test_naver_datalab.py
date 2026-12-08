@@ -99,7 +99,7 @@ class NaverDataLabAdapterTests(unittest.TestCase):
     def test_rejects_invalid_dates_and_time_unit(self):
         with self.assertRaises(ValueError):
             naver_datalab.fetch_naver_datalab_trends(
-                self.groups, start_date="2025-12-31", end_date="2026-12-01",
+                self.groups, start_date="2026-12-02", end_date="2026-12-01",
                 budget_guard=lambda *_: True,
             )
         with self.assertRaises(ValueError):
