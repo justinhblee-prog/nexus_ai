@@ -27,6 +27,27 @@ class HostedIntelligenceTests(unittest.TestCase):
                 item = normalize_trend({"topic": "Topic", "source_url": url})
                 self.assertEqual(item["source_url"], "")
 
+    def test_normalize_trend_retains_only_validated_canonical_identity(self):
+        item = normalize_trend({
+            "topic": "AI 에이전트",
+            "canonical_topic_id": "nexus:ai-agent",
+            "canonical_topic_label": "AI agent",
+            "canonical_topic_language": "ko",
+            "canonical_topic_match_method": "curated_alias_registry",
+            "canonical_topic_evidence": "Curated alias entry",
+        })
+        self.assertEqual(item["canonical_topic_id"], "nexus:ai-agent")
+        self.assertEqual(item["canonical_topic_language"], "ko")
+        rejected = normalize_trend({
+            "topic": "AI agent",
+            "canonical_topic_id": "nexus:ai-agent",
+            "canonical_topic_label": "AI agent",
+            "canonical_topic_language": "en",
+            "canonical_topic_match_method": "semantic_guess",
+            "canonical_topic_evidence": "Unverified similarity",
+        })
+        self.assertNotIn("canonical_topic_id", rejected)
+
     def test_source_urls_accept_http_and_https_without_credentials(self):
         for url in ("https://example.com/story", "http://example.com/story"):
             with self.subTest(url=url):
