@@ -37,7 +37,7 @@ No Naver API HUB credentials are assumed to exist. This change does not create c
 - It is disabled unless `NEXUS_NAVER_DATALAB_ENABLED=true`, requires server-side `NEXUS_NAVER_DATALAB_CLIENT_ID` and `NEXUS_NAVER_DATALAB_CLIENT_SECRET`, and validates the provider's five-group / twenty-keyword limits.
 - Every request requires a caller-supplied atomic durable monthly budget guard. Without that guard, no provider request is sent. The configurable local budget defaults to 1,000 and cannot exceed the documented 50,000 monthly ceiling.
 - The adapter returns provider-native ratios with the per-keyword-group peak=100 normalization scope. It does not combine ratios across groups, infer absolute search volume, cache results, or persist provider response data.
-- The adapter is not wired into scheduled collection and is not activated by credentials alone. A durable budget-guard implementation, API HUB credentials, legal retention review, and separate opt-in are required before operational use.
+- The adapter is not wired into scheduled collection and is not activated by credentials alone. The service-role-only `reserve_naver_search_trend_request` RPC provides an atomic shared monthly budget reservation (with a non-increasing cap for the current month); its migration must be applied before a caller can use it. API HUB credentials, legal retention review, and separate opt-in are still required before operational use.
 
 ## Collection and publishing guardrails
 
