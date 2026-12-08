@@ -104,6 +104,8 @@ def analyze_events(payload, concurrency=1, min_samples=20):
     for events in by_job.values():
         events.sort(key=lambda item: str(item.get("created_at") or ""))
         completed = False
+        completion_persist = None
+        completion_total = None
         for event in events:
             kind = event.get("event_type")
             details = event.get("details") if isinstance(event.get("details"), dict) else {}
@@ -114,20 +116,26 @@ def analyze_events(payload, concurrency=1, min_samples=20):
                     stage_samples["generation"].append(elapsed)
                 elif phase == "persisting_media":
                     stage_samples["quality_check"].append(elapsed)
-            elif kind == "render.completed" and not completed:
-                # A job contributes at most one terminal success sample even
-                # if a malformed export contains multiple completion records.
+            elif kind == "render.completed":
+                # The finish RPC writes a terminal event before the worker
+                # appends its measured event. Prefer the first valid duration
+                # across completion records instead of letting the bare RPC
+                # event mask the later telemetry-bearing record.
                 completed = True
                 persist = _duration_ms(details.get("persisting_media_elapsed_ms"))
                 total = _duration_ms(details.get("total_elapsed_ms"))
-                if persist is not None:
-                    stage_samples["media_persistence"].append(persist)
-                if total is not None:
-                    completed_total.append(total)
+                if completion_persist is None and persist is not None:
+                    completion_persist = persist
+                if completion_total is None and total is not None:
+                    completion_total = total
             elif kind == "render.failed":
                 failed_jobs += 1
         if completed:
             completed_jobs += 1
+            if completion_persist is not None:
+                stage_samples["media_persistence"].append(completion_persist)
+            if completion_total is not None:
+                completed_total.append(completion_total)
 
     stages = {}
     for name in ("generation", "quality_check", "media_persistence"):
