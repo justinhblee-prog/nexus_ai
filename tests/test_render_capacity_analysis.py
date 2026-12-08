@@ -25,7 +25,11 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
         self.assertEqual(report["stages"]["generation"]["p50_ms"], 109)
         self.assertEqual(report["stages"]["quality_check"]["sample_count"], 20)
         self.assertEqual(report["stages"]["media_persistence"]["sample_count"], 20)
-        self.assertGreater(report["theoretical_daily_ceiling_outputs"], 0)
+        self.assertGreater(report["theoretical_daily_ceiling_jobs"], 0)
+        self.assertIsNone(report["theoretical_daily_ceiling_jobs"])
+        self.assertIsNone(report["theoretical_daily_ceiling_outputs"])
+        self.assertFalse(report["output_count_available"])
+        self.assertIn("multiple platform variants", report["output_count_note"])
         self.assertIn("Theoretical upper bound only", report["capacity_estimate_note"])
 
     def test_insufficient_samples_never_produce_capacity_claim(self):
