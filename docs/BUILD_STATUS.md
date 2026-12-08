@@ -1,3 +1,17 @@
+## Authoritative update — 2026-12-07 — render telemetry CI repair verified
+
+- Canonical repository: `justinhblee-prog/nexus_ai`. Repair Draft PR [#125](https://github.com/justinhblee-prog/nexus_ai/pull/125), branch `fix/render-capacity-data-quality-ci-20261207`, exact HEAD `d67db5039194e094e7b45c8582488628fe2109a5`, stacked on PR #122 branch `feat/hosted-render-worker-concurrency-20261206`.
+- PR #125 remains **Draft / Open / Unmerged / mergeable**. Parent PR #124 remains Draft/Open/Unmerged; its failing exact-head runs are historical parent evidence and are not represented as repaired on PR #124 itself.
+- Exact-head bounded autopilot [#47726083213](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47726083213): **SUCCESS**. Job log confirms **1,193 tests passed** and the 23-step autopilot checkpoint reports 23 succeeded, zero pending, zero failed within that workflow's scope. Owner/device/provider gates remain blocked.
+- Exact-head isolated Supabase migration validation [#47726083407](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47726083407): **SUCCESS**. Full local migration replay, scheduled-upload claim concurrency/cap checks, tenant isolation/ACL checks, and schema lint passed; `supabase db lint --fail-on error` reported no schema errors. This is isolated CI only, not a live Supabase rollout.
+- Repair changes: mixed telemetry fixture correctly counts two unique valid completion samples and asserts nearest-rank p50; governance explicitly permits the hosted-render-worker stack base. No wildcard or main-write permission was introduced.
+- Offline repair work item `NEXUS-RENDER-TELEMETRY-DATA-QUALITY-CI-REPAIR-20261207`: **VERIFIED** for the exact-head tests and isolated migration workflow above.
+- Separate BUILD-00352 target acceptance remains **IN_PROGRESS / NOT TARGET-VERIFIED**: customer media, persistent filesystem crash/restart/lease-loss, target ClamAV, production-like storage, reconciliation metrics/alerts, resource/disk/egress, and legal retention/hold/provider data still require target evidence and/or owner approval.
+- BUILD-00353 remains **BLOCKED_EXTERNAL** (credentials, spend cap, legal/licensing/privacy, workspace-owned connections, private test accounts). BUILD-00354 remains **BLOCKED_EXTERNAL** (explicit target host/secret/storage/backup/monitoring/test-upload authorization). No live provider calls or deployment.
+- Safety: no merge/close, main write, deployment, upload/publication, live DB mutation, force-push, shared-branch rewrite, paid service, or indexed artifact deletion.
+
+---
+
 ## Current work — 2026-12-07 — render telemetry data-quality diagnostics
 
 - Work item `NEXUS-RENDER-TELEMETRY-DATA-QUALITY-20261207`: **IMPLEMENTED_UNVERIFIED**.

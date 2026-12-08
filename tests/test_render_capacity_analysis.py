@@ -25,13 +25,17 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
         self.assertEqual(report["stages"]["generation"]["p50_ms"], 109)
         self.assertEqual(report["stages"]["quality_check"]["sample_count"], 20)
         self.assertEqual(report["stages"]["media_persistence"]["sample_count"], 20)
-        self.assertGreater(report["theoretical_daily_ceiling_outputs"], 0)
-        self.assertIn("Theoretical upper bound only", report["capacity_estimate_note"])
+        self.assertGreater(report["theoretical_daily_ceiling_jobs"], 0)
+        self.assertIsNone(report["theoretical_daily_ceiling_outputs"])
+        self.assertFalse(report["output_count_available"])
+        self.assertIn("multiple platform variants", report["output_count_note"])
+        self.assertIn("Theoretical job upper bound only", report["capacity_estimate_note"])
 
     def test_insufficient_samples_never_produce_capacity_claim(self):
         events = [{"job_id": "one", "event_type": "render.completed", "details": {"total_elapsed_ms": 1000}}]
         report = capacity.analyze_events(events, concurrency=8, min_samples=20)
         self.assertFalse(report["sufficient_samples_for_capacity_estimate"])
+        self.assertIsNone(report["theoretical_daily_ceiling_jobs"])
         self.assertIsNone(report["theoretical_daily_ceiling_outputs"])
 
     def test_failed_jobs_are_not_counted_as_completed_samples(self):
@@ -98,6 +102,31 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
         self.assertEqual(report["completed_jobs"], 1)
         self.assertEqual(report["total_duration_sample_count"], 1)
 
+    def test_measured_completion_after_terminal_rpc_event_is_not_masked(self):
+        events = [
+            {
+                "event_id": "rpc-terminal",
+                "job_id": "job-1",
+                "event_type": "render.completed",
+                "details": {"attempt": 1, "stage": "review_pending"},
+                "created_at": "2026-12-06T10:00:00Z",
+            },
+            {
+                "event_id": "worker-timing",
+                "job_id": "job-1",
+                "event_type": "render.completed",
+                "details": {"persisting_media_elapsed_ms": 250, "total_elapsed_ms": 1250},
+                "created_at": "2026-12-06T10:00:01Z",
+            },
+        ]
+        report = capacity.analyze_events(events, min_samples=1)
+        self.assertEqual(report["completed_jobs"], 1)
+        self.assertEqual(report["total_duration_sample_count"], 1)
+        self.assertEqual(report["total_duration_p50_ms"], 1250)
+        self.assertEqual(report["stages"]["media_persistence"]["sample_count"], 1)
+        self.assertEqual(report["stages"]["media_persistence"]["p50_ms"], 250)
+        self.assertTrue(report["sufficient_samples_for_capacity_estimate"])
+
 
     def test_reports_input_data_quality_without_counting_bad_rows(self):
         events = [
@@ -120,7 +149,10 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
         self.assertEqual(quality["non_object_details_count"], 1)
         self.assertEqual(quality["unrecognized_event_type_count"], 1)
         self.assertEqual(quality["invalid_duration_field_counts"]["total_elapsed_ms"], 1)
-        self.assertEqual(report["total_duration_sample_count"], 1)
+        # The first non-duplicate completion and the final valid completion
+        # are both valid samples; malformed rows and the duplicate are excluded.
+        self.assertEqual(report["total_duration_sample_count"], 2)
+        self.assertEqual(report["total_duration_p50_ms"], 100.0)
         self.assertEqual(report["completed_jobs"], 4)
 
 

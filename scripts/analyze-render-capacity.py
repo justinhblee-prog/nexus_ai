@@ -104,6 +104,8 @@ def analyze_events(payload, concurrency=1, min_samples=20):
     for events in by_job.values():
         events.sort(key=lambda item: str(item.get("created_at") or ""))
         completed = False
+        completion_persist = None
+        completion_total = None
         for event in events:
             kind = event.get("event_type")
             details = event.get("details") if isinstance(event.get("details"), dict) else {}
@@ -114,20 +116,26 @@ def analyze_events(payload, concurrency=1, min_samples=20):
                     stage_samples["generation"].append(elapsed)
                 elif phase == "persisting_media":
                     stage_samples["quality_check"].append(elapsed)
-            elif kind == "render.completed" and not completed:
-                # A job contributes at most one terminal success sample even
-                # if a malformed export contains multiple completion records.
+            elif kind == "render.completed":
+                # The finish RPC writes a terminal event before the worker
+                # appends its measured event. Prefer the first valid duration
+                # across completion records instead of letting the bare RPC
+                # event mask the later telemetry-bearing record.
                 completed = True
                 persist = _duration_ms(details.get("persisting_media_elapsed_ms"))
                 total = _duration_ms(details.get("total_elapsed_ms"))
-                if persist is not None:
-                    stage_samples["media_persistence"].append(persist)
-                if total is not None:
-                    completed_total.append(total)
+                if completion_persist is None and persist is not None:
+                    completion_persist = persist
+                if completion_total is None and total is not None:
+                    completion_total = total
             elif kind == "render.failed":
                 failed_jobs += 1
         if completed:
             completed_jobs += 1
+            if completion_persist is not None:
+                stage_samples["media_persistence"].append(completion_persist)
+            if completion_total is not None:
+                completed_total.append(completion_total)
 
     stages = {}
     for name in ("generation", "quality_check", "media_persistence"):
@@ -156,12 +164,19 @@ def analyze_events(payload, concurrency=1, min_samples=20):
         "minimum_samples_required": min_samples,
         "sufficient_samples_for_capacity_estimate": enough,
         "configured_worker_concurrency": concurrency,
-        "theoretical_daily_ceiling_outputs": theoretical,
+        "theoretical_daily_ceiling_jobs": theoretical,
+        "theoretical_daily_ceiling_outputs": None,
+        "output_count_available": False,
+        "output_count_note": (
+            "Output count is not measured by job completion events. A completed "
+            "job may create a master and multiple platform variants; do not "
+            "treat the job ceiling as a daily output ceiling."
+        ),
         "capacity_estimate_note": (
-            "Theoretical upper bound only: concurrency multiplied by 24h / "
+            "Theoretical job upper bound only: concurrency multiplied by 24h / "
             "observed p95 single-job duration. Not a measured daily throughput "
             "guarantee; excludes queue gaps, resource contention, retries, "
-            "platform variants, and provider limits."
+            "and provider limits. It is not an output count."
         ),
         "data_quality": quality,
         "stages": stages,

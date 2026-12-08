@@ -1471,3 +1471,26 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Exact PR #109 UI/runtime failure was inspected from run #47543648480, job `validate`. The failing step was `Enforce NEXUS development governance`, with the exact message: `unexpected PR base branch`. The event environment identifies base ref `test/nexus-approved-trend-context-integrity-20261206` and base SHA `a386cadd...`. Docker/runtime render, Windows backup/restore, and other downstream steps shown in that run succeeded or were skipped after the governance gate. This is a governance allowlist failure, not a demonstrated application/runtime regression. PR #110's own UI/runtime and isolated Supabase checks succeeded; do not rewrite PR #109's historical failed check as success.
 - PR #117 latest exact head `872f21ffd2a7e16cd960f6c9893c135b2a22893d`: NEXUS validation run #47620841886, UI/runtime run #47620841840, and isolated Supabase migration run #47620841827 all completed SUCCESS; Vercel status is SUCCESS. No pull_request run was returned for a later push event, and the user PC's Task Scheduler/local runner remains unverified and uninstalled.
 - Safety boundary unchanged: no merge, deployment, live Supabase mutation, task approval, provider upload/publication, paid service, or local PC action was performed.
+
+
+## Render telemetry data-quality CI repair — 2026-12-07
+
+- Work item: `NEXUS-RENDER-TELEMETRY-DATA-QUALITY-CI-REPAIR-20261207`.
+- Parent: Draft PR [#124](https://github.com/justinhblee-prog/nexus_ai/pull/124), exact parent head `29a765fce34523ece0d4ad16e6690505db998089`.
+- Repair branch: `fix/render-capacity-data-quality-ci-20261207`; based directly on the parent head; no shared branch was rewritten.
+- Failure evidence: bounded-autopilot run [47725377355](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47725377355) exposed one assertion mismatch: the fixture contains two unique valid completion events, so the correct duration sample count is 2 (the duplicate, malformed details, and boolean duration remain excluded). Isolated Supabase run [47725377389](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47725377389) stopped at governance because the explicitly intended hosted-render-worker stack base was absent from the allowlist.
+- Changes: correct the sample-count assertion and assert nearest-rank p50; add only `feat/hosted-render-worker-concurrency-20261206` as an explicit Draft stack base. No broad wildcard or main-write permission was added.
+- Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**. Re-run all applicable checks on the repair PR head before marking verified.
+- Safety: offline analyzer/test/governance-only; no provider calls, live database writes/migrations, deployment, upload, publication, merge, main write, force-push, or paid services.
+
+
+## Render telemetry CI repair — exact-head acceptance — 2026-12-07
+
+- Work item: `NEXUS-RENDER-TELEMETRY-DATA-QUALITY-CI-REPAIR-20261207` — **VERIFIED** for offline regression and isolated migration CI.
+- Draft PR [#125](https://github.com/justinhblee-prog/nexus_ai/pull/125), branch `fix/render-capacity-data-quality-ci-20261207`, exact HEAD `d67db5039194e094e7b45c8582488628fe2109a5`; base `feat/hosted-render-worker-concurrency-20261206` at `78c2d2baedc04220a6ab0fef50a0968f9ab7ce21`.
+- Bounded autopilot run [47726083213](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47726083213): SUCCESS; exact job log: 1,193 tests, OK; 23 scoped workflow tasks succeeded, no pending/failed tasks; external/device/provider gates remain blocked.
+- Isolated Supabase run [47726083407](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47726083407): SUCCESS; local migration replay, tenant/ACL checks, scheduled upload claim atomic cap/concurrency/retry/finalization checks, and schema lint passed. No live project was changed.
+- Root causes repaired: telemetry regression expected one sample although two unique valid completion events were present; governance omitted the explicit hosted-render-worker stack base. The test now asserts sample count 2 and nearest-rank p50 100.0; allowlist adds only the specific stack base.
+- PR #124 remains unchanged and still has its original failed exact-head runs; PR #125 is the repair candidate. Both remain Draft/Open/Unmerged.
+- This verification does not close BUILD-00352 target validation or authorize BUILD-00353 provider calls / BUILD-00354 deployment. No customer media, target storage, target ClamAV, live provider, or production-like environment acceptance is claimed.
+- Safety: no merge, main write, deployment, upload/publication, live DB mutation, force-push, shared branch rewrite, paid service, or artifact deletion.
