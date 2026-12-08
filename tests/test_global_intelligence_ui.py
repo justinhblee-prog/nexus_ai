@@ -200,7 +200,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('crossMarket.find', self.js)
         self.assertIn('다중 시장 공통 관측', self.js)
         self.assertIn('최초 발원 확정 아님', self.js)
-        self.assertIn('국가 간 전파 순서·인과관계가 확인된 경로를 의미하지 않습니다.', self.js)
+        self.assertIn('국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.', self.js)
         self.assertIn('shared?.match_method === "normalized_exact_title"', self.js)
         self.assertIn('정규화 제목 일치', self.js)
         self.assertIn('어휘 기반 공통 관측 현황', self.js)
