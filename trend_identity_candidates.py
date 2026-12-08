@@ -158,6 +158,14 @@ def _ensure_candidate_table(connection: sqlite3.Connection) -> None:
             canonical_topic_label TEXT
         )"""
     )
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(trend_identity_candidates)")}
+    for name, definition in (
+        ("period_type", "TEXT NOT NULL DEFAULT 'daily'"),
+        ("canonical_topic_id", "TEXT"),
+        ("canonical_topic_label", "TEXT"),
+    ):
+        if name not in columns:
+            connection.execute(f"ALTER TABLE trend_identity_candidates ADD COLUMN {name} {definition}")
 
 
 def persist_identity_candidates(
