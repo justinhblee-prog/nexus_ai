@@ -1590,7 +1590,13 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
         channel_rows = (
             client.select("shorts_channels", {"select": "channel_id,connection_id,provider_channel_id,display_name", "workspace_id": f"eq.{workspace_id}", "connection_id": "in.(" + ",".join(connection_ids) + ")", "platform": "eq.youtube", "is_active": "eq.true"}) or [] if connection_ids else []
         )
-        if connections and all(item.get("status") == "connected" and analytics_required_scopes.issubset(set(item.get("scopes") or [])) for item in connections) and channel_rows and not refresh:
+        cached_connection_ids = [str(item.get("connection_id") or "") for item in channel_rows]
+        cache_channel_mapping_complete = (
+            len(cached_connection_ids) == len(connection_ids)
+            and set(cached_connection_ids) == set(connection_ids)
+            and len(set(cached_connection_ids)) == len(cached_connection_ids)
+        )
+        if connections and all(item.get("status") == "connected" and analytics_required_scopes.issubset(set(item.get("scopes") or [])) for item in connections) and channel_rows and cache_channel_mapping_complete and not refresh:
             cutoff = (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat(timespec="seconds")
             channel_ids = [str(item["channel_id"]) for item in channel_rows]
             snapshots = client.select("shorts_analytics_snapshots", {"select": "channel_id,metrics,fetched_at", "workspace_id": f"eq.{workspace_id}", "channel_id": "in.(" + ",".join(channel_ids) + ")", "period": "eq.month", "fetched_at": f"gte.{cutoff}", "order": "fetched_at.desc"}) or []
