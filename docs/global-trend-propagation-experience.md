@@ -193,3 +193,16 @@ The read model now supports an optional canonical identity contract for source o
 - The schema migration is additive and optional. The API read model falls back to legacy columns until the migration is applied; null identity metadata is not treated as a match.
 
 No existing rows are backfilled, no aliases are fabricated, and no database migration is applied to the hosted project by this change.
+
+
+## Cross-language identity candidate mining and human review
+
+The collector now creates a separate review queue from fresh, source-attributed observations. It extracts explicit Latin-script named-entity/model tokens (for example, a brand or model string) and proposes a pair only when the exact token appears in two different configured markets with different language tags, safe HTTPS source links, and compatible broad channel classification.
+
+- These are **candidate pairs**, not verified topic matches. The shared token may be a company, product, person, or model mentioned in unrelated stories.
+- The candidate payload preserves each localized title, language, market, source name, source URL, and scan period. It carries no canonical ID and no propagation edge.
+- The candidate queue is append-only/idempotent. Repeated scans do not overwrite review status or notes.
+- Local review endpoints are `GET /api/radar/identity-candidates` and `POST /api/radar/identity-candidates/{candidate_id}/review`.
+- Approval requires a reviewer ID, a substantive review note, a canonical ID and label, and an exact match to every current source observation. Approval stamps `human_verified` metadata onto those precise SQLite signal rows; rejection never assigns identity.
+- The hosted collector forwards only normalized, human-verified metadata to current signal and observation tables. Pending candidates are never promoted automatically.
+- This first pass deliberately favors high-precision explicit entity strings over translation guesses. It does not perform transliteration, machine translation, embedding similarity, or causal propagation inference.
