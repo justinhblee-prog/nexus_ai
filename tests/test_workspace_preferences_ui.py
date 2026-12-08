@@ -49,13 +49,14 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("D · 오른쪽 메뉴", self.html)
 
     def test_all_navigation_layouts_preserve_identical_content_hierarchy_and_brand_tokens(self):
-        self.assertIn("/* Approved fixed theme: Editorial Dark Intelligence. Navigation placement never changes visual tokens. */", self.html)
+        self.assertIn("/* Layout-only enforcement: navigation presets preserve the selected brand theme and content hierarchy. */", self.html)
         self.assertIn(":root[data-layout] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
-        self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
-        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',presentation_mode:'intelligence',theme:'editorial_dark',accent:'#4d8dff'", self.html)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn(':root[data-theme="' + theme + '"]', self.html)
+        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',presentation_mode:'intelligence',theme:'spotify',accent:'#4d8dff'", self.html)
 
     def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):
         self.assertIn('id="studio-source-context"', self.html)
@@ -78,7 +79,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("서버 저장은 실패했습니다:", self.html)
 
     def test_settings_save_response_cannot_cross_workspace_boundary(self):
-        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings,presentation_mode:'intelligence',theme:'editorial_dark',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'}", self.html)
+        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings,presentation_mode:'intelligence',theme:themeNameFromStored(settings.theme),card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'}", self.html)
         self.assertIn("encodeURIComponent(workspaceId)+'/preferences'", self.html)
         self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertGreaterEqual(self.html.count("requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id"), 2)
@@ -129,27 +130,31 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('"로그아웃":"Sign out"', self.i18n)
         self.assertIn('"AI 콘텐츠 스튜디오":"AI Content Studio"', self.i18n)
 
-    def test_fixed_theme_and_accent_preference_persist(self):
-        self.assertNotIn('id="header-theme"', self.html)
-        self.assertNotIn('data-visual-theme=', self.html)
+    def test_four_visual_themes_and_accent_preference_persist(self):
+        self.assertIn('id="header-theme"', self.html)
+        self.assertIn("settings.theme=$('header-theme').value", self.html)
         self.assertIn("document.documentElement.dataset.theme=settings.theme", self.html)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('value="' + theme + '"', self.html)
         self.assertIn('id="accent-color"', self.html)
         self.assertIn('id="accent-preset"', self.html)
         self.assertIn("await persistWorkspaceSettings()", self.html)
 
-    def test_fixed_theme_persistence_maps_to_existing_database_enum(self):
-        self.assertIn("themeStorageMap={editorial_dark:'navy'}", self.html)
-        self.assertIn("themeNameFromStored=()=>", self.html)
+    def test_four_theme_profiles_map_to_existing_database_enum(self):
+        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
+        self.assertIn("themeNameFromStored=(value)=>", self.html)
         self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertIn("theme:themeNameFromStored(result.settings.theme)", self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light|aurora)$"', self.api)
         self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261204142025_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
 
-    def test_fixed_visual_theme_preserves_typography_and_user_accent(self):
-        self.assertIn("theme:'editorial_dark'", self.html)
+    def test_visual_themes_preserve_typography_and_user_accent(self):
+        self.assertIn("theme:'spotify'", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
         self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#4d8dff')", self.html)
         self.assertIn(":root[data-layout] .card{background:var(--panel)", self.html)
+        for token in ("--accent:#1ed760", "--accent:#e60023", "--accent:#c9ccd1", "--accent:#0066cc"):
+            self.assertIn(token, self.html)
 
     def test_workspace_refresh_ignores_out_of_order_responses(self):
         self.assertIn("loadRequestId=0", self.html)
@@ -242,8 +247,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("].map(x=>'<div class=\"statline\"><span>'+x[0]+'</span><b>'+fmt(x[1])+'</b></div>')", self.html)
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
-    def test_appearance_settings_expose_fixed_theme_and_accent_control(self):
+    def test_appearance_settings_expose_four_theme_selector_and_accent_control(self):
+        self.assertIn('id="header-theme"', self.html)
         self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:block!important}", self.html)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('value="' + theme + '"', self.html)
         self.assertIn('id="accent-color"', self.html)
         self.assertIn('id="accent-preset"', self.html)
         for control in ("card-style", "density", "font-family", "chart-style"):
