@@ -191,14 +191,17 @@ def fetch_naver_datalab_trends_with_supabase_budget(
     """Use the server-only Supabase service client as the durable budget guard."""
     if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "").lower() != "true":
         raise NaverDataLabError("NAVER DataLab adapter is disabled")
-    try:
+    def reserve(month: str, budget: int) -> bool:
+        nonlocal admin_client
         if admin_client is None:
-            from supabase_admin import SupabaseAdminRestClient
+            try:
+                from supabase_admin import SupabaseAdminRestClient
 
-            admin_client = SupabaseAdminRestClient()
-        reserve = admin_client.reserve_naver_search_trend_request
-    except Exception:
-        raise NaverDataLabError("NAVER monthly request budget could not be configured") from None
+                admin_client = SupabaseAdminRestClient()
+            except Exception:
+                raise RuntimeError("durable budget client unavailable") from None
+        return admin_client.reserve_naver_search_trend_request(month, budget)
+
     return fetch_naver_datalab_trends(
         keyword_groups,
         start_date=start_date,
