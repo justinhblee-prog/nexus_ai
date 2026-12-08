@@ -103,7 +103,7 @@
     const coverageRows = coverage.map((item) => {
       const code = String(item.region || "").toUpperCase();
       if (!/^[A-Z]{2}$/.test(code)) return "";
-      const status = item.coverage_status || (Number(item.signal_count) > 0 ? "observed" : "not_observed");
+      const status = item.coverage_status || "unknown";
       return `<div class="ngi-coverage-item is-${esc(status)}"><strong>${esc(countryName(code, item.name || code))}</strong><small>${esc(code)} · ${esc(coverageLabel(status))}</small><b>${number(item.signal_count || 0)} ${localized("신호", "signals", "シグナル")}</b></div>`;
     }).join("");
     const coverageDetails = `<details class="ngi-coverage-details" aria-label="${localized("국가 커버리지", "Country coverage", "国別カバレッジ")}"><summary>${localized("국가 커버리지", "Country coverage", "国別カバレッジ")} · ${number(observedMarkets)} / ${number(configuredMarkets)} ${localized("관측 시장", "markets observed", "観測市場")}</summary><div class="ngi-coverage-grid">${coverageRows || `<div class="ngi-empty">${localized("시장 커버리지 데이터가 없습니다.", "No market coverage data is available.", "市場カバレッジデータがありません。")}</div>`}</div></details>`;
