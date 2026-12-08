@@ -30,7 +30,7 @@ def normalize_topic_identity(row: dict[str, Any]) -> dict[str, str] | None:
         and label
         and _LANGUAGE_RE.fullmatch(language)
         and method in _ALLOWED_METHODS
-        and (evidence or evidence_url)
+        and (evidence or evidence_url.startswith("https://"))
     ):
         return None
     return {
