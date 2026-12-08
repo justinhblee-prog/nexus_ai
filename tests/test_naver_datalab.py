@@ -96,6 +96,56 @@ class NaverDataLabAdapterTests(unittest.TestCase):
                 budget_guard=lambda *_: True, session=session,
             )
 
+    def test_sanitizes_non_finite_ratios_and_rejects_unbounded_response_shapes(self):
+        session = Mock()
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {
+            "results": [{
+                "title": "AI",
+                "keywords": ["AI"],
+                "data": [
+                    {"period": "2026-12-01", "ratio": 50},
+                    {"period": "2026-12-02", "ratio": float("nan")},
+                    {"period": "2026-12-03", "ratio": float("inf")},
+                    {"period": "2026-12-04", "ratio": True},
+                ],
+            }]
+        }
+        session.post.return_value = response
+        result = naver_datalab.fetch_naver_datalab_trends(
+            self.groups, start_date="2026-12-01", end_date="2026-12-08",
+            budget_guard=lambda *_: True, session=session,
+        )
+        self.assertEqual(result["results"][0]["data"], [{"period": "2026-12-01", "ratio": 50.0}])
+
+        response.json.return_value = {
+            "results": [{"title": "AI", "keywords": "not-a-list", "data": []}]
+        }
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "keyword metadata"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=lambda *_: True, session=session,
+            )
+
+        response.json.return_value = {"results": [{"title": "AI", "keywords": [], "data": [None] * 5001}]}
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "invalid trend result"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=lambda *_: True, session=session,
+            )
+
+    def test_budget_guard_exceptions_are_sanitized(self):
+        def broken_guard(*_args):
+            raise RuntimeError("secret backend detail")
+
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "could not be reserved") as raised:
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=broken_guard,
+            )
+        self.assertNotIn("secret backend detail", str(raised.exception))
+
     def test_rejects_invalid_dates_and_time_unit(self):
         with self.assertRaises(ValueError):
             naver_datalab.fetch_naver_datalab_trends(
