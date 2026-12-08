@@ -201,5 +201,45 @@ class StudioTimelineRendererTests(unittest.TestCase):
                 )
 
 
+    def test_rejects_video_source_interval_beyond_asset_duration(self):
+        from moviepy import ColorClip
+
+        with tempfile.TemporaryDirectory() as directory:
+            image_path = Path(directory) / "background.png"
+            video_path = Path(directory) / "short.mp4"
+            output_path = Path(directory) / "invalid-video.mp4"
+            Image.new("RGB", (360, 640), (30, 90, 150)).save(image_path)
+            source = ColorClip(size=(360, 640), color=(180, 40, 40), duration=1)
+            try:
+                source.write_videofile(
+                    str(video_path), fps=12, codec="libx264", audio=False, logger=None
+                )
+            finally:
+                source.close()
+            project = {
+                "schema_version": 1, "project_id": "video-source-bound-test", "revision": 1,
+                "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+                "duration_ms": 2000, "language_variants": ["en"],
+                "tracks": [
+                    {"id": "image-track", "kind": "image", "order": 0, "clips": [{
+                        "id": "image-clip", "asset_id": "image-asset",
+                        "source_in_ms": 0, "source_out_ms": 1000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                    {"id": "video-track", "kind": "video", "order": 1, "clips": [{
+                        "id": "video-clip", "asset_id": "video-asset",
+                        "source_in_ms": 0, "source_out_ms": 2000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                ],
+            }
+            with self.assertRaisesRegex(ValueError, "studio_timeline_source_interval_exceeds_asset"):
+                render_studio_timeline(
+                    project,
+                    {"image-asset": str(image_path), "video-asset": str(video_path)},
+                    str(output_path),
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
