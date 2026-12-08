@@ -88,7 +88,7 @@ trend_radar.scan_global_trends
 3. 입력 confirm_live_write=true
 4. NEXUS_SUPABASE_URL 및 NEXUS_SUPABASE_SECRET_KEY 또는 NEXUS_SUPABASE_SERVICE_ROLE_KEY secrets 존재
 
-Schedule 및 push 이벤트는 실제 Supabase 쓰기 수집을 수행하지 않고 skip하도록 되어 있다. 이 문서는 workflow 동작을 설명하는 것이며 현재 repository variable/secrets의 실제 값이나 collector 활성 상태를 주장하지 않는다.
+Schedule 및 push 이벤트는 공개 피드 dry-run만 수행하며 Supabase 쓰기는 하지 않는다. 예약 실행도 사용자별 명시 승인 없이 운영 데이터를 변경하지 않도록 dry-run으로 제한한다. 이 문서는 workflow 동작을 설명하는 것이며 현재 repository variable/secrets의 실제 값이나 collector 활성 상태를 주장하지 않는다.
 
 사용자 명시 승인 전에는 workflow를 수동 실행하거나 위 활성화 조건을 변경하지 않는다. 유료 provider, 유료 API, Production DB 쓰기 및 Production 배포도 별도 승인 없이는 금지한다.
 
