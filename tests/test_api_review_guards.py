@@ -65,6 +65,9 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertIn("/login", routes)
         self.assertIn("/signup", routes)
         self.assertIs(routes["/login"].endpoint, routes["/signup"].endpoint)
+        page = routes["/login"].endpoint()
+        html = open(page.path, encoding="utf-8").read()
+        self.assertIn('selectTab(window.location.pathname === "/login" ? "login" : "signup")', html)
 
     def test_identity_candidate_review_api_requires_explicit_human_decision(self):
         pending = {"candidate_id": "candidate:test", "candidate_status": "pending_human_review"}
