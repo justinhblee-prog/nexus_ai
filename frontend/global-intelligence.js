@@ -45,7 +45,7 @@
       AU:[134,-25],NZ:[174,-41]
     };
 
-  function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect) {
+  function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect, onFetchNewsEvidence) {
     const trends = Array.isArray(data.trends) ? data.trends : [];
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
