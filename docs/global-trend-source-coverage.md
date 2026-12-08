@@ -37,10 +37,12 @@ KR, US, JP, GB, CA, AU, DE, FR, ES, IT, BR, MX, IN, ID, SG, MY, TH, PH, VN, TR, 
 | 기술 | GitHub, Product Hunt | 글로벌 개발자 시장 | Hacker News 외 별도 connector 후보 |
 | 앱/게임 | Google Play, App Store, Steam | 글로벌 | 후보. 공개 API/정책 범위 확인 필요 |
 | 음악/엔터테인먼트 | Spotify charts, Apple Music, YouTube Music | 글로벌·지역별 | 후보. 차트 데이터의 이용 허용 범위 확인 필요 |
-| 뉴스/공공 데이터 | GDELT, 국가별 공개 RSS, World Bank, IMF, OECD, UN Comtrade | 글로벌 | 후보. 일부 공개 데이터는 수집 가능하나 의미·갱신 주기가 다름 |
+| 뉴스/공공 데이터 | GDELT DOC 2.0, GDELT 15분 단위 Events/GKG 파일, 국가별 공개 RSS, World Bank, IMF, OECD, UN Comtrade | 글로벌 | GDELT DOC 2.0에는 선택 트렌드 기사 근거 조회용 격리 adapter 코드가 추가됨(PR #143). 예약 collector 연결·자동수집·DB 저장은 아님. Events/GKG 파일과 거시경제 데이터는 후보 |
 | 과학/문화 | OpenAlex, Crossref, arXiv, Wikidata | 글로벌 | 후보. 트렌드 신호의 목적에 맞는 지표 설계 필요 |
 
 후보 목록은 제품의 장기 확장 범위를 정리한 것이다. 실제 API 연동, 자동 수집, 데이터 저장 또는 운영 활성화가 끝났다는 의미가 아니다.
+
+GDELT DOC 2.0의 격리된 선택 트렌드 증거 조회 client는 PR #143에서 추가되었다. 공식 DOC API는 무료·무키 접근이지만 요청 간격 제한이 있으므로 client는 최소 5초 간격과 제한된 429 재시도를 적용한다. 이 코드는 사용자가 선택한 주제에 대한 뉴스 기사 근거를 조회할 뿐, 글로벌 키워드 발굴 collector나 예약 수집기가 아니다. GDELT의 기사 관측 국가/언어/seen time은 원천 필드 그대로 보존하며 ISO 국가코드·인기도·감성·전파 인과관계를 추정하지 않는다. 공식 문서: https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/ 및 https://www.gdeltproject.org/.
 
 ## 3. NAVER adapter 경계
 
