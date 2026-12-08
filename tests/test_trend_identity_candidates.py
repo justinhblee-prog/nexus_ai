@@ -191,3 +191,48 @@ def test_candidate_queue_is_idempotent_and_does_not_assign_canonical_identity():
         assert list_identity_candidates(connection, status="all")[0]["reviewer_id"] is None
     finally:
         connection.close()
+
+
+def test_candidate_approval_rolls_back_all_identity_stamps_when_any_evidence_is_stale():
+    import pytest
+
+    items = [
+        {"region": "KR", "topic": "OpenAI 발표", "source_name": "KR Feed",
+         "source_url": "https://example.kr/story", "matched_channel": "Future Leak"},
+        {"region": "JP", "topic": "OpenAI 発表", "source_name": "JP Feed",
+         "source_url": "https://example.jp/story", "matched_channel": "Future Leak"},
+    ]
+    candidates = build_cross_language_candidates(items, {"KR": "ko", "JP": "ja"})
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.execute("""CREATE TABLE trend_recommendations (
+            period_type TEXT, region TEXT, source_name TEXT, topic TEXT,
+            canonical_topic_id TEXT, canonical_topic_label TEXT, canonical_topic_language TEXT,
+            canonical_topic_match_method TEXT, canonical_topic_evidence TEXT,
+            canonical_topic_evidence_url TEXT
+        )""")
+        # JP sorts first and matches; KR is deliberately stale/missing.
+        connection.execute(
+            "INSERT INTO trend_recommendations (period_type,region,source_name,topic) VALUES (?,?,?,?)",
+            ("daily", "JP", "JP Feed", "OpenAI 発表"),
+        )
+        persist_identity_candidates(connection, candidates, "2026-12-09T00:00:00Z")
+
+        with pytest.raises(ValueError, match="every current source observation"):
+            review_identity_candidate(
+                connection, candidates[0]["candidate_id"], "approve", "reviewer-01",
+                "원문 두 건을 확인했으나 최신 근거가 누락되었습니다.",
+                canonical_topic_id="nexus:openai-announcement",
+                canonical_topic_label="OpenAI announcement",
+            )
+
+        stamped = connection.execute(
+            "SELECT canonical_topic_id,canonical_topic_match_method FROM trend_recommendations"
+        ).fetchone()
+        status = connection.execute(
+            "SELECT candidate_status,canonical_topic_id FROM trend_identity_candidates"
+        ).fetchone()
+        assert stamped == (None, None)
+        assert status == ("pending_human_review", None)
+    finally:
+        connection.close()
