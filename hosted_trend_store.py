@@ -234,6 +234,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     cross_market_topics = [
         {
             "topic": bucket["topic"],
+            "match_method": "normalized_exact_title",
             "regions": sorted(bucket["regions"]),
             "market_count": len(bucket["regions"]),
             "source_count": len(bucket["sources"]),
