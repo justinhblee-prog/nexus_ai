@@ -98,6 +98,31 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
         self.assertEqual(report["completed_jobs"], 1)
         self.assertEqual(report["total_duration_sample_count"], 1)
 
+    def test_measured_completion_after_terminal_rpc_event_is_not_masked(self):
+        events = [
+            {
+                "event_id": "rpc-terminal",
+                "job_id": "job-1",
+                "event_type": "render.completed",
+                "details": {"attempt": 1, "stage": "review_pending"},
+                "created_at": "2026-12-06T10:00:00Z",
+            },
+            {
+                "event_id": "worker-timing",
+                "job_id": "job-1",
+                "event_type": "render.completed",
+                "details": {"persisting_media_elapsed_ms": 250, "total_elapsed_ms": 1250},
+                "created_at": "2026-12-06T10:00:01Z",
+            },
+        ]
+        report = capacity.analyze_events(events, min_samples=1)
+        self.assertEqual(report["completed_jobs"], 1)
+        self.assertEqual(report["total_duration_sample_count"], 1)
+        self.assertEqual(report["total_duration_p50_ms"], 1250)
+        self.assertEqual(report["stages"]["media_persistence"]["sample_count"], 1)
+        self.assertEqual(report["stages"]["media_persistence"]["p50_ms"], 250)
+        self.assertTrue(report["sufficient_samples_for_capacity_estimate"])
+
 
     def test_reports_input_data_quality_without_counting_bad_rows(self):
         events = [
