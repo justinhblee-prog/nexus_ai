@@ -26,6 +26,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("category==='ALL'||String(t.category||t.topic_category||'other').trim()===category", self.html)
         self.assertIn("momentum==='rising'&&hasGrowth&&growth>0", self.html)
         self.assertIn("momentum==='falling'&&hasGrowth&&growth<0", self.html)
+        self.assertIn("isStale=Boolean(t.stale)", self.html)
         self.assertIn("freshness==='stale'&&isStale", self.html)
         self.assertIn("freshness==='failed'&&isFailed", self.html)
         self.assertIn("coverageRegions=Array.isArray(result.country_coverage)", self.html)
