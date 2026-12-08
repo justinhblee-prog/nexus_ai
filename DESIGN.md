@@ -90,7 +90,8 @@ Use a consistent 4px base spacing rhythm: 4, 8, 12, 16, 24, 32, and 48px. Keep t
 ## 9. Acceptance checklist
 
 - [ ] A/B/C/D navigation placements are independently selectable and remain selected after workspace reload.
-- [ ] Spotify, Pinterest, RunwayML, and Apple themes are selectable from the header and persist across sessions.\n- [ ] Switching A/B/C/D navigation placement preserves the currently selected visual theme.
+- [ ] Spotify, Pinterest, RunwayML, and Apple themes are selectable from the header and persist across sessions.
+- [ ] Switching A/B/C/D navigation placement preserves the currently selected visual theme.
 - [ ] All nine workspace menu destinations work in each layout.
 - [ ] Desktop, tablet, and 320px mobile layouts have no clipped content or horizontal page overflow.
 - [ ] Keyboard focus and disabled/loading/error states are visible.
