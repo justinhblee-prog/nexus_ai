@@ -243,15 +243,18 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         ]
         successful_source_count = sum(details.get("status") == "success" for details in region_health)
         failed_source_count = sum(details.get("status") == "failed" for details in region_health)
+        fresh_signal_count = sum(item.get("source_status") == "success" for item in market_items)
+        stale_signal_count = sum(bool(item.get("stale")) for item in market_items)
         coverage_status = (
-            "observed" if market_items else
+            "observed" if fresh_signal_count else
+            "stale_only" if market_items else
             "scanned_no_signals" if successful_source_count else
             "source_failed" if failed_source_count else
             "not_observed"
         )
         market_summary[region] = {
             "signal_count": len(market_items),
-            "fresh_signal_count": sum(item.get("source_status") == "success" for item in market_items),
+            "fresh_signal_count": fresh_signal_count,
             "source_count": len(sources),
             "configured_source_count": len(region_health),
             "successful_source_count": successful_source_count,
@@ -259,7 +262,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "coverage_status": coverage_status,
             "sources": sources,
             "growth_signal_count": sum(item.get("growth_pct") is not None for item in market_items),
-            "stale_signal_count": sum(bool(item.get("stale")) for item in market_items),
+            "stale_signal_count": stale_signal_count,
             "top_signal": market_items[0]["topic"] if market_items else None,
             "best_source_rank": min((int(item.get("rank_no") or 0) for item in market_items if item.get("rank_no") is not None), default=None),
         }
@@ -395,6 +398,8 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "configured_market_count": len(REGIONS),
         "configured_region_codes": list(REGIONS),
         "observed_market_count": observed_market_count,
+        "fresh_observed_market_count": sum(1 for region in REGIONS if market_summary.get(region, {}).get("fresh_signal_count", 0) > 0),
+        "stale_only_market_count": sum(1 for region in REGIONS if market_summary.get(region, {}).get("coverage_status") == "stale_only"),
         "observed_region_codes": observed_regions,
         "coverage_pct": coverage_pct,
         "observed_signal_count": observed_signal_count,
