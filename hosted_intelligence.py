@@ -60,7 +60,7 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
             velocity = None
     except (OverflowError, TypeError, ValueError):
         velocity = None
-    return {
+    normalized = {
         "topic": topic,
         "country_code": _text(row.get("country_code") or row.get("region"), 8).upper(),
         "category": _text(row.get("category"), 80),
@@ -78,6 +78,12 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "velocity_pct": velocity,
         "observed_at": _text(row.get("observed_at") or row.get("created_at"), 40),
     }
+    # Import lazily to keep the URL normalizer usable by the identity module itself.
+    from trend_identity import normalize_topic_identity
+    identity = normalize_topic_identity(row)
+    if identity:
+        normalized.update(identity)
+    return normalized
 
 
 def build_intelligence_snapshot(rows: Iterable[dict[str, Any]], *, limit: int = 100) -> dict[str, Any]:
