@@ -51,11 +51,13 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
             {"job_id": "job-inf", "event_type": "render.completed", "details": {"total_elapsed_ms": float("inf")}},
             {"job_id": "job-negative", "event_type": "render.phase", "details": {"phase": "quality_check", "previous_phase_elapsed_ms": -1}},
             {"job_id": "job-too-large", "event_type": "render.phase", "details": {"phase": "persisting_media", "previous_phase_elapsed_ms": 2_592_000_001}},
+            {"job_id": "job-overflow", "event_type": "render.completed", "details": {"total_elapsed_ms": 10 ** 1000}},
             {"job_id": "job-valid", "event_type": "render.completed", "details": {"total_elapsed_ms": 700, "persisting_media_elapsed_ms": 200}},
         ]
         report = capacity.analyze_events(events, min_samples=1)
         self.assertEqual(report["total_duration_sample_count"], 1)
         self.assertEqual(report["total_duration_p50_ms"], 700)
+        self.assertEqual(report["data_quality"]["invalid_duration_field_counts"]["total_elapsed_ms"], 4)
         self.assertEqual(report["stages"]["media_persistence"]["sample_count"], 1)
         self.assertEqual(report["stages"]["generation"]["sample_count"], 0)
         self.assertEqual(report["stages"]["quality_check"]["sample_count"], 0)
