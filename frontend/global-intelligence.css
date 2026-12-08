@@ -787,3 +787,17 @@
 .ngi-evidence-event a{font-size:11px;color:var(--accent);text-decoration:none;white-space:nowrap}
 .ngi-evidence-event a:hover{text-decoration:underline}
 @media(max-width:680px){.ngi-evidence-event{grid-template-columns:1fr auto;gap:6px}.ngi-evidence-event time{grid-column:1/-1}.ngi-evidence-event div{grid-column:1}.ngi-evidence-event a,.ngi-evidence-no-link{grid-column:2;grid-row:2}}
+
+
+/* Manually requested GDELT evidence is visually separated from stored observations. */
+.ngi-gdelt-evidence{display:grid;gap:9px;margin-top:12px;padding:12px;border:1px solid rgba(91,164,220,.22);border-radius:12px;background:rgba(5,14,28,.72)}
+.ngi-gdelt-item{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid rgba(130,160,190,.12)}
+.ngi-gdelt-item:last-of-type{border-bottom:0}
+.ngi-gdelt-item>div{display:grid;gap:5px;min-width:0}
+.ngi-gdelt-item strong{color:#e7f2ff;font-size:13px;line-height:1.45}
+.ngi-gdelt-item small,.ngi-gdelt-item>span{color:#8da4bc;font-size:11px;line-height:1.5}
+.ngi-gdelt-item a{flex:none;color:#74c7ff;font-size:11px;text-decoration:none}
+.ngi-gdelt-item a:hover{text-decoration:underline}
+.ngi-propagation-actions [data-gdelt-evidence]{border-color:rgba(80,190,230,.45);color:#9de3ff}
+.ngi-propagation-actions [data-gdelt-evidence]:disabled{opacity:.55;cursor:wait}
+@media(max-width:680px){.ngi-gdelt-item{flex-direction:column;gap:6px}}
