@@ -60,6 +60,8 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             "items": [], "scope": "shared_public_signals",
             "cross_language_topics": [{"canonical_topic_id": "nexus:topic", "languages": ["en", "ko"]}],
             "canonical_identity_metadata_available": True,
+            "identity_candidates": [{"candidate_id": "candidate:abc", "candidate_status": "pending_human_review"}],
+            "identity_candidate_count": 1,
         }
         with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "false"}), patch.object(
             self.api, "_hosted_rest_client", return_value=client
@@ -71,6 +73,8 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             )
         self.assertEqual(result["cross_language_topics"], trend_data["cross_language_topics"])
         self.assertTrue(result["canonical_identity_metadata_available"])
+        self.assertEqual(result["identity_candidates"], trend_data["identity_candidates"])
+        self.assertEqual(result["identity_candidate_count"], 1)
 
     def test_intelligence_snapshot_exposes_gdelt_feature_flag_as_disabled_by_default(self):
         client = Mock()
