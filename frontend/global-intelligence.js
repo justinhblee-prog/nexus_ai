@@ -382,7 +382,9 @@
       el.addEventListener("click", () => {
         const id = el.getAttribute("data-canonical-topic");
         const relatedTrend = trends.find((item) => item.canonical_topic_id === id);
+        el.disabled = !relatedTrend;
         if (relatedTrend) { showPropagation(relatedTrend); onSelect?.(relatedTrend); }
+        else el.title = "현재 표시된 신호 목록에서 이 canonical ID의 개별 관측을 찾을 수 없습니다.";
       });
     });
     root.querySelectorAll("[data-cross-topic]").forEach((el) => {
