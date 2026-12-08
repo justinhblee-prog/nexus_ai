@@ -179,3 +179,17 @@ This adapter is not connected to the scheduled collector, does not write to SQLi
 10. Creating a content brief transfers provenance and data-gap notes into the Studio draft; it does not publish.
 11. The four approved themes preserve all labels, controls, and evidence semantics.
 12. Tests cover empty coverage, partial coverage, source failure, conflicting timestamps, duplicate topics, unsupported relationship claims, and insufficient forecast samples.
+
+
+## Evidence-gated multilingual topic identity
+
+The read model now supports an optional canonical identity contract for source observations. A row can participate only when it includes a validated canonical topic ID, canonical label, BCP-47-style language tag, an allowlisted match method (`curated_alias_registry`, `human_verified`, or namespaced `provider_entity_id`), and a non-empty evidence note or safe HTTPS evidence URL.
+
+- Cross-language groups require the same explicit canonical ID across at least two markets and at least two language tags.
+- Conflicting canonical labels or match methods are withheld rather than silently reconciled.
+- Each member retains its localized topic, market, source, observation timestamp, and identity evidence.
+- The relationship label is `verified_entity_identity_only`; it does not claim that one market caused another market's trend.
+- Exact-title overlap remains a separate, weaker match method. Translation, transliteration, semantic similarity, and simultaneous appearance never create canonical identity automatically.
+- The schema migration is additive and optional. The API read model falls back to legacy columns until the migration is applied; null identity metadata is not treated as a match.
+
+No existing rows are backfilled, no aliases are fabricated, and no database migration is applied to the hosted project by this change.
