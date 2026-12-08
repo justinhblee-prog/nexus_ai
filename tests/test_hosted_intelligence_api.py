@@ -101,6 +101,38 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
                 self.assertEqual(raised.exception.status_code, 422)
             provider.assert_not_called()
 
+    def test_gdelt_provider_errors_are_mapped_without_leaking_provider_details(self):
+        from gdelt_doc import GDELTDocError
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "_get_gdelt_doc_client"
+        ) as provider:
+            provider.return_value.search_articles.side_effect = GDELTDocError("provider payload detail")
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_gdelt_news_evidence(
+                    WORKSPACE_ID, self.request(), query="AI agents"
+                )
+        self.assertEqual(raised.exception.status_code, 502)
+        self.assertEqual(raised.exception.detail, "GDELT returned an unusable response")
+        self.assertNotIn("provider payload detail", raised.exception.detail)
+
+    def test_gdelt_network_errors_are_mapped_to_temporary_provider_unavailable(self):
+        import requests
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "_get_gdelt_doc_client"
+        ) as provider:
+            provider.return_value.search_articles.side_effect = requests.Timeout("private network detail")
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_gdelt_news_evidence(
+                    WORKSPACE_ID, self.request(), query="AI agents"
+                )
+        self.assertEqual(raised.exception.status_code, 502)
+        self.assertEqual(raised.exception.detail, "GDELT evidence provider is temporarily unavailable")
+        self.assertNotIn("private network detail", raised.exception.detail)
+
     def test_endpoint_requires_workspace_membership_and_returns_source_metrics(self):
         client = Mock()
         trend_data = {
