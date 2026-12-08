@@ -16,8 +16,8 @@ from typing import Any
 from hosted_intelligence import normalize_source_url
 
 _ENTITY_TOKEN = re.compile(
-    r"(?<![\\w])(?:[A-Z]{2,}[A-Za-z0-9-]*|[A-Z][a-z][A-Za-z0-9-]{2,}|"
-    r"[a-z][A-Z][A-Za-z0-9-]{2,}|[A-Za-z]+[0-9][A-Za-z0-9.-]*)(?![\\w])"
+    r"(?<![\w])(?:[A-Z]{2,}[A-Za-z0-9-]*|[A-Z][a-z][A-Za-z0-9-]{2,}|"
+    r"[a-z][A-Z][A-Za-z0-9-]{2,}|[A-Za-z]+[0-9][A-Za-z0-9.-]*)(?![\w])"
 )
 _GENERIC_TOKENS = frozenset({
     "AI", "CEO", "CFO", "CTO", "GDP", "API", "USA", "US", "UK", "EU",
@@ -123,8 +123,6 @@ def persist_identity_candidates(
     created_at: str,
 ) -> int:
     """Append pending candidate records without overwriting review decisions."""
-    if not candidates:
-        return 0
     connection.execute(
         """CREATE TABLE IF NOT EXISTS trend_identity_candidates (
             candidate_id TEXT PRIMARY KEY,
@@ -140,6 +138,8 @@ def persist_identity_candidates(
             review_note TEXT
         )"""
     )
+    if not candidates:
+        return 0
     inserted = 0
     for candidate in candidates:
         cursor = connection.execute(
