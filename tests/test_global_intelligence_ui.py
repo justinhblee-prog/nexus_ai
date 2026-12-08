@@ -208,6 +208,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("canonical_identity_metadata_available", self.js)
         self.assertIn("다국어 식별 메타데이터 스키마가 아직 활성화되지 않았습니다", self.js)
         self.assertIn("showPropagation(relatedTrend)", self.js)
+        self.assertIn("현재 표시된 신호 목록에서 이 canonical ID", self.js)
         self.assertIn("crossLanguageMarkup", self.js)
         self.assertIn("VERIFIED CANONICAL ENTITY", self.js)
         self.assertIn("canonicalEvidence.map", self.js)
