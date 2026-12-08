@@ -61,6 +61,43 @@ class NaverDataLabAdapterTests(unittest.TestCase):
         self.assertEqual(result["results"][0]["normalization_scope"], "each keyword group independently; peak=100")
         self.assertEqual(result["storage_policy"], "ephemeral_only_no_persistence_or_cache")
 
+    def test_supabase_service_client_is_wired_as_durable_budget_guard(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"results": []}
+        session.post.return_value = response
+        admin = Mock()
+        admin.reserve_naver_search_trend_request.return_value = True
+
+        result = naver_datalab.fetch_naver_datalab_trends_with_supabase_budget(
+            self.groups,
+            start_date="2026-12-01",
+            end_date="2026-12-08",
+            session=session,
+            admin_client=admin,
+        )
+
+        admin.reserve_naver_search_trend_request.assert_called_once()
+        month, budget = admin.reserve_naver_search_trend_request.call_args.args
+        self.assertRegex(month, r"^\\d{4}-(0[1-9]|1[0-2])$")
+        self.assertEqual(budget, 100)
+        session.post.assert_called_once()
+        self.assertEqual(result["storage_policy"], "ephemeral_only_no_persistence_or_cache")
+
+    def test_supabase_budget_reservation_failure_never_calls_provider(self):
+        session = Mock()
+        admin = Mock()
+        admin.reserve_naver_search_trend_request.return_value = False
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget exhausted"):
+            naver_datalab.fetch_naver_datalab_trends_with_supabase_budget(
+                self.groups,
+                start_date="2026-12-01",
+                end_date="2026-12-08",
+                session=session,
+                admin_client=admin,
+            )
+        session.post.assert_not_called()
+
     def test_budget_exhaustion_prevents_provider_call(self):
         session = Mock()
         with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget exhausted"):
