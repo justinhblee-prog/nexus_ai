@@ -39,6 +39,11 @@ class SignedSessionTests(unittest.TestCase):
             response = self.api.serve_home()
         self.assertEqual(Path(response.path).name, "index.html")
 
+    def test_login_route_serves_shared_auth_page(self):
+        response = self.api.login_page()
+        self.assertEqual(Path(response.path).name, "signup.html")
+        self.assertTrue(response.media_type.startswith("text/html"))
+
     def test_hosted_ui_redirects_unique_preview_host_to_canonical_origin(self):
         async def next_response(_request):
             return Response(status_code=204)
