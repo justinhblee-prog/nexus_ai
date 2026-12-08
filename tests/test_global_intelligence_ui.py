@@ -347,6 +347,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("수집 대상 미설정", script)
         self.assertIn("수집 대상 · 아직 미관측", script)
 
+    def test_global_intelligence_shows_unverified_multilingual_entity_candidates_separately(self):
+        self.assertIn("identity_candidates", self.js)
+        self.assertIn("ENTITY CANDIDATE RADAR", self.js)
+        self.assertIn("pending_human_review", self.js)
+        self.assertIn("공통 고유명사 기반의 조사 후보", self.js)
+        self.assertIn("canonical ID를 부여하지 않으며 전파 증거로 취급하지 않습니다", self.js)
+        self.assertIn(".ngi-identity-candidate-grid", self.css)
+        self.assertIn("HUMAN REVIEW REQUIRED", self.js)
+
     def test_demo_preview_topic_queue_and_save_form_are_read_only(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn("if(samplePreview){", workspace)
