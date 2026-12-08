@@ -9,8 +9,8 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     client = Mock()
     client.select.side_effect = [
         [
-            {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1, "matched_channel": "Future Leak"},
-            {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1, "matched_channel": "Future Leak"},
+            {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=KR", "created_at": "2026-12-02T10:00:00+00:00", "rank_no": 1, "matched_channel": "Future Leak"},
+            {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=US", "created_at": "2026-12-02T10:05:00+00:00", "rank_no": 1, "matched_channel": "Future Leak"},
         ],
         [{
             "status": "success",
@@ -51,6 +51,8 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     evidence = result["cross_market_topics"][0]["market_evidence"]
     assert {entry["region"] for entry in evidence} == {"KR", "US"}
     assert {entry["source_name"] for entry in evidence} == {"Google Trends KR", "Google Trends US"}
+    assert all(entry["source_url"].startswith("https://trends.google.com/") for entry in evidence)
+    assert {entry["recorded_at"] for entry in evidence} == {"2026-12-02T10:00:00+00:00", "2026-12-02T10:05:00+00:00"}
     assert all("recorded_at" in entry for entry in evidence)
     assert result["category_summary"][0]["category"] == "Future Leak"
     assert result["category_summary"][0]["signal_count"] == 2
