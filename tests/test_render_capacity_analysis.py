@@ -26,16 +26,16 @@ class RenderCapacityAnalysisTests(unittest.TestCase):
         self.assertEqual(report["stages"]["quality_check"]["sample_count"], 20)
         self.assertEqual(report["stages"]["media_persistence"]["sample_count"], 20)
         self.assertGreater(report["theoretical_daily_ceiling_jobs"], 0)
-        self.assertIsNone(report["theoretical_daily_ceiling_jobs"])
         self.assertIsNone(report["theoretical_daily_ceiling_outputs"])
         self.assertFalse(report["output_count_available"])
         self.assertIn("multiple platform variants", report["output_count_note"])
-        self.assertIn("Theoretical upper bound only", report["capacity_estimate_note"])
+        self.assertIn("Theoretical job upper bound only", report["capacity_estimate_note"])
 
     def test_insufficient_samples_never_produce_capacity_claim(self):
         events = [{"job_id": "one", "event_type": "render.completed", "details": {"total_elapsed_ms": 1000}}]
         report = capacity.analyze_events(events, concurrency=8, min_samples=20)
         self.assertFalse(report["sufficient_samples_for_capacity_estimate"])
+        self.assertIsNone(report["theoretical_daily_ceiling_jobs"])
         self.assertIsNone(report["theoretical_daily_ceiling_outputs"])
 
     def test_failed_jobs_are_not_counted_as_completed_samples(self):
