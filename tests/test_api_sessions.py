@@ -34,6 +34,23 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(Path(response.path).name, "workspace.html")
         self.assertTrue(response.media_type.startswith("text/html"))
 
+    def test_hosted_liveness_probe_is_public_and_returns_no_tenant_state(self):
+        async def next_response(_request):
+            return Response(status_code=204)
+
+        with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
+            response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/health"), next_response))
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(self.api.health_check(), {"status": "ok"})
+
+    def test_hosted_liveness_probe_does_not_exempt_other_api_routes(self):
+        async def next_response(_request):
+            return Response(status_code=204)
+
+        with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
+            response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response))
+        self.assertEqual(response.status_code, 503)
+
     def test_root_keeps_legacy_dashboard_in_local_mode(self):
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "false"}):
             response = self.api.serve_home()
