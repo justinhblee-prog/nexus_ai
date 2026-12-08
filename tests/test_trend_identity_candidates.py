@@ -87,11 +87,11 @@ def test_human_approval_stamps_verified_identity_only_on_exact_source_rows():
             period_type TEXT, region TEXT, source_name TEXT, topic TEXT,
             canonical_topic_id TEXT, canonical_topic_label TEXT, canonical_topic_language TEXT,
             canonical_topic_match_method TEXT, canonical_topic_evidence TEXT,
-            canonical_topic_evidence_url TEXT
+            canonical_topic_evidence_url TEXT, source_url TEXT
         )""")
         connection.executemany(
-            "INSERT INTO trend_recommendations (period_type,region,source_name,topic) VALUES (?,?,?,?)",
-            [("daily", item["region"], item["source_name"], item["topic"]) for item in items],
+            "INSERT INTO trend_recommendations (period_type,region,source_name,topic,source_url) VALUES (?,?,?,?,?)",
+            [("daily", item["region"], item["source_name"], item["topic"], item["source_url"]) for item in items],
         )
         persist_identity_candidates(connection, candidates, "2026-12-09T00:00:00Z")
         result = review_identity_candidate(
@@ -131,7 +131,7 @@ def test_candidate_approval_requires_human_review_note_and_exact_source_matches(
             period_type TEXT, region TEXT, source_name TEXT, topic TEXT,
             canonical_topic_id TEXT, canonical_topic_label TEXT, canonical_topic_language TEXT,
             canonical_topic_match_method TEXT, canonical_topic_evidence TEXT,
-            canonical_topic_evidence_url TEXT
+            canonical_topic_evidence_url TEXT, source_url TEXT
         )""")
         persist_identity_candidates(connection, candidates, "2026-12-09T00:00:00Z")
         import pytest
@@ -209,12 +209,12 @@ def test_candidate_approval_rolls_back_all_identity_stamps_when_any_evidence_is_
             period_type TEXT, region TEXT, source_name TEXT, topic TEXT,
             canonical_topic_id TEXT, canonical_topic_label TEXT, canonical_topic_language TEXT,
             canonical_topic_match_method TEXT, canonical_topic_evidence TEXT,
-            canonical_topic_evidence_url TEXT
+            canonical_topic_evidence_url TEXT, source_url TEXT
         )""")
         # JP sorts first and matches; KR is deliberately stale/missing.
         connection.execute(
-            "INSERT INTO trend_recommendations (period_type,region,source_name,topic) VALUES (?,?,?,?)",
-            ("daily", "JP", "JP Feed", "OpenAI 発表"),
+            "INSERT INTO trend_recommendations (period_type,region,source_name,topic,source_url) VALUES (?,?,?,?,?)",
+            ("daily", "JP", "JP Feed", "OpenAI 発表", "https://example.jp/story"),
         )
         persist_identity_candidates(connection, candidates, "2026-12-09T00:00:00Z")
 
@@ -233,6 +233,52 @@ def test_candidate_approval_rolls_back_all_identity_stamps_when_any_evidence_is_
             "SELECT candidate_status,canonical_topic_id FROM trend_identity_candidates"
         ).fetchone()
         assert stamped == (None, None)
+        assert status == ("pending_human_review", None)
+    finally:
+        connection.close()
+
+
+def test_human_approval_rejects_changed_source_url_even_when_topic_row_still_exists():
+    import pytest
+
+    items = [
+        {"region": "KR", "topic": "OpenAI 발표", "source_name": "KR Feed",
+         "source_url": "https://example.kr/story", "matched_channel": "Future Leak"},
+        {"region": "JP", "topic": "OpenAI 発表", "source_name": "JP Feed",
+         "source_url": "https://example.jp/story", "matched_channel": "Future Leak"},
+    ]
+    candidates = build_cross_language_candidates(items, {"KR": "ko", "JP": "ja"})
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.execute("""CREATE TABLE trend_recommendations (
+            period_type TEXT, region TEXT, source_name TEXT, topic TEXT, source_url TEXT,
+            canonical_topic_id TEXT, canonical_topic_label TEXT, canonical_topic_language TEXT,
+            canonical_topic_match_method TEXT, canonical_topic_evidence TEXT,
+            canonical_topic_evidence_url TEXT
+        )""")
+        connection.executemany(
+            "INSERT INTO trend_recommendations (period_type,region,source_name,topic,source_url) VALUES (?,?,?,?,?)",
+            [("daily", item["region"], item["source_name"], item["topic"], item["source_url"]) for item in items],
+        )
+        connection.execute(
+            "UPDATE trend_recommendations SET source_url=? WHERE region='JP'",
+            ("https://example.jp/revised-story",),
+        )
+        persist_identity_candidates(connection, candidates, "2026-12-09T00:00:00Z")
+        with pytest.raises(ValueError, match="every current source observation"):
+            review_identity_candidate(
+                connection, candidates[0]["candidate_id"], "approve", "reviewer-01",
+                "원문 링크가 후보 생성 이후 변경되어 재검증이 필요합니다.",
+                canonical_topic_id="nexus:openai-announcement",
+                canonical_topic_label="OpenAI announcement",
+            )
+        rows = connection.execute(
+            "SELECT canonical_topic_id,canonical_topic_match_method FROM trend_recommendations"
+        ).fetchall()
+        status = connection.execute(
+            "SELECT candidate_status,canonical_topic_id FROM trend_identity_candidates"
+        ).fetchone()
+        assert rows == [(None, None), (None, None)]
         assert status == ("pending_human_review", None)
     finally:
         connection.close()
