@@ -185,7 +185,7 @@ This adapter is not connected to the scheduled collector, does not write to SQLi
 
 The read model now supports an optional canonical identity contract for source observations. A row can participate only when it includes a validated canonical topic ID, canonical label, BCP-47-style language tag, an allowlisted match method (`curated_alias_registry`, `human_verified`, or namespaced `provider_entity_id`), and a non-empty evidence note or safe HTTPS evidence URL.
 
-- Cross-language groups require the same explicit canonical ID across at least two markets and at least two language tags.
+- Cross-language groups require the same explicit canonical ID across at least two configured country markets and at least two language tags; `GLOBAL` source scope and unknown regions are excluded from country counts.
 - Conflicting canonical labels or match methods are withheld rather than silently reconciled.
 - Each member retains its localized topic, market, source, observation timestamp, and identity evidence.
 - The relationship label is `verified_entity_identity_only`; it does not claim that one market caused another market's trend.
