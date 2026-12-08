@@ -659,12 +659,12 @@ try {
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "editorial_dark" || mobileFixedTheme.visualThemeCount !== 0 ||
-      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 0 ||
-      mobileFixedTheme.headerThemeOptions.length !== 0 ||
+  if (mobileFixedTheme.theme !== "spotify" || mobileFixedTheme.visualThemeCount !== 0 ||
+      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 1 ||
+      JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
       !mobileFixedTheme.accentControlsVisible || !mobileFixedTheme.legacyAppearanceControlsAbsent ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS mobile release must preserve the fixed Editorial Dark theme and accent controls without overflow: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must preserve the four selectable visual themes and accent controls without overflow: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('.nav [data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
