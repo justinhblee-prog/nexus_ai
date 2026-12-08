@@ -60,6 +60,12 @@ class ApiReviewGuardTests(unittest.TestCase):
         finally:
             db.close()
 
+    def test_login_and_signup_routes_share_the_hosted_auth_page(self):
+        routes = {route.path: route for route in self.api.app.routes}
+        self.assertIn("/login", routes)
+        self.assertIn("/signup", routes)
+        self.assertIs(routes["/login"].endpoint, routes["/signup"].endpoint)
+
     def test_identity_candidate_review_api_requires_explicit_human_decision(self):
         pending = {"candidate_id": "candidate:test", "candidate_status": "pending_human_review"}
         local_request = types.SimpleNamespace(client=types.SimpleNamespace(host="127.0.0.1"))
