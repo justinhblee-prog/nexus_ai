@@ -17,10 +17,11 @@ from hosted_auth import public_auth_config
 
 
 class SupabaseRestError(RuntimeError):
-    def __init__(self, status_code: int, message: str):
+    def __init__(self, status_code: int, message: str, error_code: str | None = None):
         super().__init__(message)
         self.status_code = status_code
         self.public_message = message
+        self.error_code = error_code if isinstance(error_code, str) and re.fullmatch(r"[A-Z0-9]{3,16}", error_code) else None
 
 
 _ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings", "load_hosted_studio_project", "save_hosted_studio_project"}
@@ -89,7 +90,15 @@ class SupabaseRestClient:
                 message = "Supabase rejected the workspace data request"
             else:
                 message = "Supabase data service is temporarily unavailable"
-            raise SupabaseRestError(response.status_code, message)
+            error_code = None
+            try:
+                error_payload = response.json()
+                candidate_code = error_payload.get("code") if isinstance(error_payload, dict) else None
+                if isinstance(candidate_code, str) and re.fullmatch(r"[A-Z0-9]{3,16}", candidate_code):
+                    error_code = candidate_code
+            except (ValueError, TypeError, AttributeError):
+                pass
+            raise SupabaseRestError(response.status_code, message, error_code=error_code)
         try:
             return response.json()
         except ValueError:

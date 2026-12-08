@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 from typing import Mapping
+from urllib.parse import urlparse
 
 
 PLATFORM_DEFINITIONS = (
@@ -56,6 +57,15 @@ PLATFORM_DEFINITIONS = (
         "publish_adapter_ready": False,
         "publish_status": "linkedin_product_permissions_and_adapter_required",
     },
+    {
+        "id": "x",
+        "label": "X",
+        "detail": "X 계정 권한과 동영상 게시 API 접근을 검증한 뒤 연결을 제공합니다.",
+        "capabilities": ["account_connect", "video_publish", "analytics"],
+        "adapter_ready": False,
+        "publish_adapter_ready": False,
+        "publish_status": "x_product_permissions_and_adapter_required",
+    },
 )
 
 
@@ -63,7 +73,31 @@ def get_social_platform_catalog(env: Mapping[str, str] | None = None) -> list[di
     """Return public capability metadata without exposing provider credentials."""
     values = os.environ if env is None else env
     tiktok_ready = all(values.get(key, "").strip() for key in ("NEXUS_TIKTOK_CLIENT_KEY", "NEXUS_TIKTOK_CLIENT_SECRET", "NEXUS_TIKTOK_OAUTH_REDIRECT_URI", "NEXUS_HOSTED_APP_URL"))
-    google_ready = all(values.get(key, "").strip() for key in ("NEXUS_GOOGLE_OAUTH_CLIENT_ID", "NEXUS_GOOGLE_OAUTH_CLIENT_SECRET", "NEXUS_GOOGLE_OAUTH_REDIRECT_URI", "NEXUS_HOSTED_APP_URL"))
+    google_redirect = urlparse(values.get("NEXUS_GOOGLE_OAUTH_REDIRECT_URI", "").strip())
+    google_app_url = values.get("NEXUS_HOSTED_APP_URL", "").strip().rstrip("/")
+    google_ready = (
+        bool(values.get("NEXUS_GOOGLE_OAUTH_CLIENT_ID", "").strip())
+        and bool(values.get("NEXUS_GOOGLE_OAUTH_CLIENT_SECRET", "").strip())
+        and google_redirect.scheme == "https"
+        and bool(google_redirect.netloc)
+        and not google_redirect.username
+        and not google_redirect.password
+        and google_redirect.path == "/api/hosted/youtube/callback"
+        and not google_redirect.query
+        and not google_redirect.fragment
+        and (
+            not google_app_url
+            or (
+                urlparse(google_app_url).scheme == "https"
+                and bool(urlparse(google_app_url).netloc)
+                and not urlparse(google_app_url).username
+                and not urlparse(google_app_url).password
+                and not urlparse(google_app_url).path
+                and not urlparse(google_app_url).query
+                and not urlparse(google_app_url).fragment
+            )
+        )
+    )
     result = []
     for definition in PLATFORM_DEFINITIONS:
         item = dict(definition)

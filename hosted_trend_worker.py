@@ -28,14 +28,21 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
+        recommendation_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(trend_recommendations)")
+        }
+        # Older local radar databases may predate the category column. Preserve
+        # compatibility while carrying the real category whenever it exists.
+        category_projection = "matched_channel" if "matched_channel" in recommendation_columns else "NULL AS matched_channel"
+        source_rank_projection = "source_rank" if "source_rank" in recommendation_columns else "NULL AS source_rank"
         rows = [
             dict(row)
             for row in conn.execute(
-                """SELECT region, rank_no, topic, source_name, source_url,
+                f"""SELECT region, rank_no, {source_rank_projection}, topic, {category_projection}, source_name, source_url,
                       source_score, source_score_label, growth_pct, viral_score,
                       ai_reason, created_at
                FROM trend_recommendations WHERE period_type=?
-               ORDER BY rank_no, region, source_name, created_at DESC LIMIT 500""",
+               ORDER BY rank_no, region, source_name, created_at DESC""",
                 (period_type,),
             ).fetchall()
         ]
@@ -70,7 +77,15 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
                 "period_type": period_type,
                 "region": str(row.get("region") or "UN"),
                 "rank_no": max(1, int(row.get("rank_no") or 1)),
+                "source_rank": (
+                    int(row["source_rank"])
+                    if isinstance(row.get("source_rank"), int)
+                    and not isinstance(row.get("source_rank"), bool)
+                    and row["source_rank"] > 0
+                    else None
+                ),
                 "topic": topic[:500],
+                "matched_channel": str(row.get("matched_channel") or "").strip()[:80] or None,
                 "source_name": source_name[:120],
                 "source_url": source_url,
                 "source_score": row.get("source_score"),
@@ -93,7 +108,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "source_url": item["source_url"],
             "source_score": item["source_score"],
             "source_score_label": item["source_score_label"],
-            "source_rank": item["rank_no"],
+            "source_rank": item["source_rank"],
             "observed_at": observed_at or item.get("created_at"),
         }
         for item in payload

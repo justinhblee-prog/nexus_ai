@@ -490,6 +490,9 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
       loginForm.classList.toggle("hidden", signup);
       passwordForm.classList.add("hidden");
     }
+    const initialAuthMode = window.location.pathname === "/login" ||
+      new URLSearchParams(window.location.search).get("mode") === "login";
+    if (initialAuthMode) selectTab("login");
     async function loadJobs(append = false) {
       const node = document.getElementById("jobs");
       const previousMore = append ? node.querySelector("[data-load-more]") : null;

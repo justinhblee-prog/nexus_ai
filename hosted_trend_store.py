@@ -6,6 +6,9 @@ from datetime import datetime, timezone
 
 from hosted_intelligence import normalize_source_url
 
+SIGNAL_PAGE_SIZE = 500
+MAX_SIGNAL_INVENTORY_ROWS = 5000
+
 REGIONS = ("KR", "US", "JP", "GB", "CA", "AU", "DE", "FR", "ES", "IT", "BR", "MX", "IN", "ID", "SG", "MY", "TH", "PH", "VN", "TR", "NL", "SE", "NO", "DK", "FI", "PL", "CH", "AT", "BE", "AR", "CL", "CO", "ZA", "NG", "EG", "AE", "SA", "NZ", "IE", "PT", "IL", "HK", "TW", "PK", "BD", "KE")
 REGION_NAMES = {
     "KR": "대한민국",
@@ -67,19 +70,65 @@ def _parse_timestamp(value):
         return None
 
 
-def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
+def read_shared_trends(client, limit: int = 30, period_type: str = "daily", region: str = "") -> dict:
     """Return source-local ranks, measured history and honest per-market aggregates."""
     if period_type not in ("daily", "weekly"):
         raise ValueError("period_type must be daily or weekly")
-    safe_limit = max(1, min(100, int(limit)))
-    rows = (
-        client.select(
-            "public_trend_signals", {"select": "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at", "period_type": f"eq.{period_type}", "order": "rank_no.asc,created_at.desc", "limit": str(max(1, min(500, safe_limit * 20)))}
-        )
-        or []
-    )
+    selected_region = str(region or "").strip().upper()
+    if selected_region and selected_region not in (set(REGIONS) | {"GLOBAL"}):
+        raise ValueError("region must be a configured market or GLOBAL")
+    safe_limit = max(1, min(500, int(limit)))
+    rows = []
+    offset = 0
+    page_limit = min(SIGNAL_PAGE_SIZE, MAX_SIGNAL_INVENTORY_ROWS)
+    inventory_truncated = False
+    source_rank_column_available = True
+    while offset <= MAX_SIGNAL_INVENTORY_ROWS:
+        # Read one sentinel row beyond the inventory budget so an exact 5,000-row
+        # inventory is not incorrectly reported as truncated.
+        requested = min(page_limit, MAX_SIGNAL_INVENTORY_ROWS + 1 - offset)
+        signal_params = {
+            "select": (
+                "region,rank_no,source_rank,topic,matched_channel,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at"
+                if source_rank_column_available
+                else "region,rank_no,topic,matched_channel,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at"
+            ),
+            "period_type": f"eq.{period_type}",
+            "order": (
+                "source_rank.asc.nullslast,rank_no.asc,created_at.desc,region.asc,source_name.asc,topic.asc"
+                if source_rank_column_available
+                else "rank_no.asc,created_at.desc,region.asc,source_name.asc,topic.asc"
+            ),
+            "limit": str(requested),
+            "offset": str(offset),
+        }
+        try:
+            page = client.select("public_trend_signals", signal_params) or []
+        except Exception as exc:
+            missing_source_rank = (
+                source_rank_column_available
+                and getattr(exc, "status_code", None) == 400
+                and getattr(exc, "error_code", None) in {"42703", "PGRST204"}
+            )
+            if not missing_source_rank:
+                raise
+            # Rolling Preview deployments can precede the additive database migration.
+            # Fall back to display ranks without fabricating provider-local rank metrics.
+            source_rank_column_available = False
+            signal_params["select"] = "region,rank_no,topic,matched_channel,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at"
+            signal_params["order"] = "rank_no.asc,created_at.desc,region.asc,source_name.asc,topic.asc"
+            page = client.select("public_trend_signals", signal_params) or []
+        remaining = MAX_SIGNAL_INVENTORY_ROWS - len(rows)
+        rows.extend(page[:remaining])
+        if len(page) > remaining:
+            inventory_truncated = True
+            break
+        if not page or len(page) < requested:
+            break
+        offset += len(page)
     all_items = []
     seen = set()
+    raw_valid_signal_count = sum(bool(str(row.get("topic") or "").strip()) for row in rows)
     for row in rows:
         item = dict(row)
         topic = str(item.get("topic") or "").strip()
@@ -104,11 +153,21 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         key = (item.get("region"), str(item.get("source_name") or ""))
         source_groups.setdefault(key, []).append(item)
     for group in source_groups.values():
-        ranked = sorted(group, key=lambda item: (int(item.get("source_rank") or item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()))
+        ranked = sorted(
+            [
+                item for item in group
+                if isinstance(item.get("source_rank"), (int, float))
+                and not isinstance(item.get("source_rank"), bool)
+                and item.get("source_rank") > 0
+            ],
+            key=lambda item: (float(item["source_rank"]), str(item.get("topic") or "").casefold()),
+        )
         denominator = len(ranked) - 1
+        for item in group:
+            item["source_rank_percentile"] = None
+            item["rank_scope"] = "same_region_and_source"
         for index, item in enumerate(ranked):
             item["source_rank_percentile"] = round((1 - index / denominator) * 100, 1) if denominator > 0 else None
-            item["rank_scope"] = "same_region_and_source"
 
     source_summary = scan.get("source_summary") if isinstance(scan.get("source_summary"), dict) else {}
     current_scan_at = _parse_timestamp(scan.get("completed_at"))
@@ -172,8 +231,20 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         history = sorted(history_by_key.get(key, []), key=lambda pair: pair[0])[-7:]
         item["history"] = [{"observed_at": observation.get("observed_at"), "source_score": observation.get("source_score"), "source_score_label": observation.get("source_score_label"), "source_rank": observation.get("source_rank")} for _, observation in history]
         item["growth_pct"] = None
+        item["rank_change"] = None
+        item["previous_source_rank"] = None
         if not item["stale"] and current_scan_at and len(history) >= 2:
             previous = next((obs for stamp, obs in reversed(history) if stamp < current_scan_at), None)
+            current_rank = item.get("source_rank")
+            previous_rank = previous.get("source_rank") if previous else None
+            if (
+                isinstance(current_rank, (int, float)) and not isinstance(current_rank, bool)
+                and isinstance(previous_rank, (int, float)) and not isinstance(previous_rank, bool)
+                and current_rank > 0 and previous_rank > 0
+            ):
+                item["previous_source_rank"] = int(previous_rank)
+                # Positive means the item moved up within the same region and source.
+                item["rank_change"] = int(previous_rank) - int(current_rank)
             current_score = item.get("source_score")
             previous_score = previous.get("source_score") if previous else None
             current_label = item.get("source_score_label")
@@ -199,9 +270,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "coverage_status": coverage_status,
             "sources": sources,
             "growth_signal_count": sum(item.get("growth_pct") is not None for item in market_items),
+            "rank_movement_signal_count": sum(item.get("rank_change") is not None for item in market_items),
             "stale_signal_count": sum(bool(item.get("stale")) for item in market_items),
             "top_signal": market_items[0]["topic"] if market_items else None,
-            "best_source_rank": min((int(item.get("rank_no") or 0) for item in market_items if item.get("rank_no") is not None), default=None),
+            "best_source_rank": min((int(item["source_rank"]) for item in market_items if isinstance(item.get("source_rank"), (int, float)) and not isinstance(item.get("source_rank"), bool) and item.get("source_rank") > 0), default=None),
         }
     growth_available = any(item.get("growth_pct") is not None for item in all_items)
     # Cross-market overlap is an observed co-occurrence count, not a synthetic
@@ -244,8 +316,19 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "coverage_status": "partial" if observed_market_count < len(REGIONS) else "configured_markets_observed",
         "coverage_note": f"설정된 {len(REGIONS)}개 시장 중 실제 데이터가 관측된 {observed_market_count}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
     }
+    display_items = all_items if not selected_region else [item for item in all_items if item["region"] == selected_region]
     return {
-        "items": all_items[:safe_limit],
+        "items": display_items[:safe_limit],
+        "data_quality": {
+            "raw_valid_signal_count": raw_valid_signal_count,
+            "unique_signal_count": len(all_items),
+            "duplicate_signal_count": max(0, raw_valid_signal_count - len(all_items)),
+            "dedupe_key": "region + source_name + normalized_topic",
+            "inventory_truncated": inventory_truncated,
+            "observation_store_available": observation_store_available,
+            "last_scan_at": scan.get("completed_at") or scan.get("updated_at"),
+        },
+        "inventory_truncated": inventory_truncated,
         "scan": scan,
         "market_summary": market_summary,
         "global_summary": global_summary,
@@ -262,5 +345,6 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "observation_store_available": observation_store_available,
         "global_ranking_available": False,
         "growth_series_available": growth_available,
+        "rank_movement_available": any(item.get("rank_change") is not None for item in all_items),
         "ranking_basis": "source_local_rank",
     }

@@ -58,6 +58,63 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert len(result["market_comparison"]) == len(REGIONS)
 
 
+
+def test_uses_provider_source_rank_for_percentiles_movement_and_market_summary():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "Topic A", "source_name": "Google Trends KR", "rank_no": 1, "source_rank": 2, "source_score": 70, "source_score_label": "traffic"},
+            {"region": "KR", "topic": "Topic B", "source_name": "Google Trends KR", "rank_no": 2, "source_rank": 1, "source_score": 90, "source_score_label": "traffic"},
+        ],
+        [{
+            "status": "success",
+            "completed_at": "2026-12-02T10:00:00+00:00",
+            "source_summary": {"Google Trends KR": {"region": "KR", "status": "success", "item_count": 2}},
+        }],
+        [
+            {"region": "KR", "topic": "Topic A", "source_name": "Google Trends KR", "source_rank": 3, "source_score": 60, "source_score_label": "traffic", "observed_at": "2026-12-01T10:00:00+00:00"},
+            {"region": "KR", "topic": "Topic A", "source_name": "Google Trends KR", "source_rank": 2, "source_score": 70, "source_score_label": "traffic", "observed_at": "2026-12-02T10:00:00+00:00"},
+            {"region": "KR", "topic": "Topic B", "source_name": "Google Trends KR", "source_rank": 1, "source_score": 85, "source_score_label": "traffic", "observed_at": "2026-12-01T10:00:00+00:00"},
+            {"region": "KR", "topic": "Topic B", "source_name": "Google Trends KR", "source_rank": 1, "source_score": 90, "source_score_label": "traffic", "observed_at": "2026-12-02T10:00:00+00:00"},
+        ],
+    ]
+
+    result = read_shared_trends(client, limit=30)
+    by_topic = {item["topic"]: item for item in result["items"]}
+
+    assert by_topic["Topic A"]["source_rank"] == 2
+    assert by_topic["Topic A"]["source_rank_percentile"] == 0
+    assert by_topic["Topic A"]["rank_change"] == 1
+    assert by_topic["Topic B"]["source_rank"] == 1
+    assert by_topic["Topic B"]["source_rank_percentile"] == 100
+    assert by_topic["Topic B"]["rank_change"] == 0
+    assert result["market_summary"]["KR"]["best_source_rank"] == 1
+    signal_query = client.select.call_args_list[0].args[0]
+    signal_params = client.select.call_args_list[0].args[1]
+    assert signal_query == "public_trend_signals"
+    assert "source_rank" in signal_params["select"].split(",")
+
+
+def test_reader_falls_back_when_provider_rank_migration_is_not_yet_applied():
+    client = Mock()
+    client.select.side_effect = [
+        SupabaseRestError(400, "Supabase rejected the workspace data request", error_code="PGRST204"),
+        [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1}],
+        [{"status": "success", "completed_at": "2026-12-08T10:00:00+00:00", "source_summary": {}}],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+    item = result["items"][0]
+
+    assert item["topic"] == "AI agents"
+    assert item.get("source_rank") is None
+    assert item["source_rank_percentile"] is None
+    assert result["market_summary"]["KR"]["best_source_rank"] is None
+    fallback_select = client.select.call_args_list[1].args[1]["select"]
+    assert "source_rank" not in fallback_select.split(",")
+
+
 def test_preserves_historical_observations_when_current_scan_has_no_signals():
     client = Mock()
     client.select.side_effect = [

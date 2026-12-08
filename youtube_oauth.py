@@ -40,12 +40,24 @@ class GoogleOAuthConfig:
         app_url = values.get("NEXUS_HOSTED_APP_URL", "").strip().rstrip("/")
         if not client_id or not client_secret:
             raise GoogleOAuthError("Google Web OAuth client configuration is missing")
-        if not redirect_uri.startswith("https://") or not app_url.startswith("https://"):
-            raise GoogleOAuthError("Google OAuth callback and hosted app URLs must use HTTPS")
         parsed_redirect = urlparse(redirect_uri)
-        if parsed_redirect.path != "/api/hosted/youtube/callback" or parsed_redirect.query or parsed_redirect.fragment:
-            raise GoogleOAuthError("Google OAuth redirect URI must be the exact NEXUS callback endpoint")
+        if (
+            parsed_redirect.scheme != "https"
+            or not parsed_redirect.netloc
+            or parsed_redirect.username
+            or parsed_redirect.password
+            or parsed_redirect.path != "/api/hosted/youtube/callback"
+            or parsed_redirect.query
+            or parsed_redirect.fragment
+        ):
+            raise GoogleOAuthError("Google OAuth redirect URI must be the exact HTTPS NEXUS callback endpoint")
+        # A valid callback URI already identifies the hosted app origin. Derive
+        # it when the optional app URL is absent to avoid a disabled Preview flow.
+        if not app_url:
+            app_url = f"{parsed_redirect.scheme}://{parsed_redirect.netloc}"
         parsed_app = urlparse(app_url)
+        if parsed_app.scheme != "https" or not parsed_app.netloc or parsed_app.username or parsed_app.password:
+            raise GoogleOAuthError("NEXUS_HOSTED_APP_URL must be a valid HTTPS origin")
         if parsed_app.path or parsed_app.query or parsed_app.fragment:
             raise GoogleOAuthError("NEXUS_HOSTED_APP_URL must be an origin without a path")
         return cls(client_id, client_secret, redirect_uri, app_url)

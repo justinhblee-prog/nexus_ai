@@ -28,9 +28,9 @@ def check_hacker_news():
         stories = response.json()
         if not isinstance(stories, list) or not stories:
             raise ValueError("top stories response was empty or not a list")
-        return {"source": "Hacker News", "region": "US", "url": HN_TOP_STORIES_URL, "ok": True, "items": len(stories), "error": None}
+        return {"source": "Hacker News", "region": "GLOBAL", "url": HN_TOP_STORIES_URL, "ok": True, "items": len(stories), "error": None}
     except (requests.RequestException, ValueError) as exc:
-        return {"source": "Hacker News", "region": "US", "url": HN_TOP_STORIES_URL, "ok": False, "items": 0, "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
+        return {"source": "Hacker News", "region": "GLOBAL", "url": HN_TOP_STORIES_URL, "ok": False, "items": 0, "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
 
 
 def main():

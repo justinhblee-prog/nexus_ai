@@ -10,9 +10,18 @@ let savedLocale = "ko";
 const preferenceWrites = [];
 const intelligence = {
   as_of: "2026-12-03T00:00:00Z",
-  total: 2,
-  regions: [{ country_code: "KR", trend_count: 2 }],
-  country_coverage: [{ country_code: "KR", trend_count: 2 }],
+  scope: "mixed_shared_and_on_demand_public_feeds",
+  total: 3,
+  global_summary: { configured_market_count: 46, observed_market_count: 3 },
+  regions: [{ country_code: "KR", trend_count: 1 }, { country_code: "US", trend_count: 1 }, { country_code: "JP", trend_count: 1 }],
+  country_coverage: [
+    { region: "KR", name: "대한민국", signal_count: 1, source_count: 1, successful_source_count: 1, configured_source_count: 1, coverage_status: "observed" },
+    { region: "US", name: "미국", signal_count: 1, source_count: 1, successful_source_count: 1, configured_source_count: 1, coverage_status: "observed" },
+    { region: "JP", name: "일본", signal_count: 1, source_count: 1, successful_source_count: 1, configured_source_count: 1, coverage_status: "observed" }
+  ],
+  category_summary: [{ category: "technology", signal_count: 2, market_count: 1, source_count: 1 }],
+  global_timeseries: [],
+  fallback_scan: { status: "partial", source_count: 2 },
   cross_market_topics: [{
     topic: "NEXUS Global Radar Signal",
     market_count: 2,
@@ -83,7 +92,7 @@ try {
       return json({ saved: true, settings: payload, storage: "server" });
     }
     if (path.endsWith("/preferences")) return json({ configured: true, settings: {
-      locale: savedLocale, layout: "intelligence", theme: "navy", accent: "#1ed760",
+      locale: savedLocale, layout: "intelligence", theme: "navy", accent: "#0066cc",
       card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded"
     }, storage: "server" });
     if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
@@ -94,8 +103,8 @@ try {
     }
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
-    if (path.endsWith("/trends")) return json({ items: [] });
-    if (path.endsWith("/intelligence")) { intelligenceFetches += 1; return json(intelligence); }
+    if (path.endsWith("/trends")) return json({ ...intelligence, items: intelligence.trends.map(item => ({ ...item, region: item.country_code, source_name: item.source, growth_pct: item.velocity_pct })), scan: { status: "success", source_summary: [{ source_name: "Google Trends KR", status: "success", item_count: 1 }] } });
+    if (path.endsWith("/intelligence/overview") || path.endsWith("/intelligence")) { intelligenceFetches += 1; return json(intelligence); }
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
       approvalRequests.push(request.postDataJSON());
       return json({ approval: {
@@ -115,28 +124,31 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
-  await radar.locator(".ngi-trend").first().waitFor({ state: "attached", timeout: 15000 });
+  await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 15000 });
   if (!(await radar.innerText()).includes("NEXUS Global Radar Signal")) throw new Error("Global Intelligence API signal did not render");
   if (!(await radar.innerText()).includes("81") || !(await radar.innerText()).includes("Google Trends index")) {
     throw new Error("Source-local score and score label were not displayed");
   }
-  if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
-  if (await radar.locator('a[href^="javascript:"], a[href*="@example.com"]').count()) throw new Error("Unsafe or credentialed source URL was rendered as a clickable link");
+  // Unsafe and credentialed source URLs must remain non-clickable in country details.
+  await radar.locator('.ngi-map-point[data-map-country="US"] .ngi-map-dot').click({ force: true });
+  await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("Unsafe source must not become a link"));
+  await radar.locator(".ngi-region-topic").first().click();
+  if (await radar.locator(".ngi-topic-detail a").count()) throw new Error("Unsafe source URL was rendered as a clickable link");
+  await radar.locator('.ngi-map-point[data-map-country="JP"] .ngi-map-dot').click({ force: true });
+  await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("Credentialed source must not become a link"));
+  await radar.locator(".ngi-region-topic").first().click();
+  if (await radar.locator(".ngi-topic-detail a").count()) throw new Error("Credentialed source URL was rendered as a clickable link");
 
-  // Exercise the actual filter controls, including a valid zero-result combination.
-  await radar.locator('[data-filter="country"]').selectOption("KR");
-  await radar.locator('[data-filter="category"]').selectOption("finance");
-  await radar.locator(".ngi-filter-empty").waitFor({ state: "visible" });
-  if (!(await radar.locator(".ngi-filter-summary").innerText()).includes("0개 표시")) {
-    throw new Error("Zero-match filter feedback did not report zero visible trends");
+  // Selecting a country opens its detail panel; selecting a topic creates an approval, never a job.
+  await radar.locator('.ngi-map-point[data-map-country="KR"] .ngi-map-dot').click({ force: true });
+  await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("NEXUS Global Radar Signal"));
+  await radar.locator(".ngi-region-topic").first().click();
+  const selectedDetail = await radar.locator(".ngi-topic-detail").innerText();
+  if (!selectedDetail.includes("Google Trends KR") || !selectedDetail.includes("81") ||
+      !selectedDetail.includes("비교 가능한 이력 없음") && !selectedDetail.includes("Comparable history unavailable")) {
+    throw new Error("Country topic detail lost source provenance or fabricated a growth value");
   }
-  await radar.locator("[data-reset]").click();
-  // Resetting the country filter also refreshes the global region API; wait for that response to rerender the cards.
-  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-trend:not([hidden])").length === 3, null, { timeout: 10000 });
-  if (await radar.locator(".ngi-filter-empty").isVisible()) throw new Error("Filter reset did not clear the no-match state");
-  if (await radar.locator(".ngi-trend:visible").count() !== 3) throw new Error("Filter reset did not restore all trend cards");
-
-  await radar.locator('[data-select="0"]').click();
+  await radar.locator(".ngi-topic-create").click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (approvalRequests.length !== 1) throw new Error("Selecting a trend did not create exactly one first-stage approval request");
   if (approvalRequests[0].topic !== "NEXUS Global Radar Signal" || approvalRequests[0].region !== "KR" ||
@@ -168,27 +180,44 @@ try {
   await radar.getByText("AI 에이전트 업무 자동화").waitFor({ state: "visible", timeout: 10000 });
   if (!(await radar.innerText()).includes("DEMO")) throw new Error("Demo provenance label was not displayed");
   if (intelligenceFetches !== liveIntelligenceFetches) throw new Error("Demo preview unexpectedly fetched live intelligence");
-  const visibleApprovalActions = await radar.locator(".ngi-card-actions button, .ngi-overlap[data-cross-topic]").evaluateAll(nodes =>
+  const visibleApprovalActions = await radar.locator(".ngi-row-action:not([disabled]), .ngi-topic-create").evaluateAll(nodes =>
     nodes.filter(node => getComputedStyle(node).display !== "none" && node.getClientRects().length > 0).length
   );
   if (visibleApprovalActions) throw new Error("Demo preview exposed visible approval actions");
   if (approvalRequests.length !== approvalsBeforeDemo || jobRequests.length !== jobsBeforeDemo) {
     throw new Error("Demo preview mutated approval or production job state");
   }
-  for (const theme of ["spotify", "pinterest", "runwayml", "apple"]) {
-    const themeSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
-    await page.locator("#header-theme").selectOption(theme);
-    await themeSave;
-    if (await page.locator("#header-theme").inputValue() !== theme) {
-      throw new Error("Approved reference theme could not be selected: " + theme);
-    }
+  await page.locator('.nav [data-view="settings"]').click();
+  if (await page.locator("#header-theme").count() ||
+      await page.locator("[data-visual-theme]").count() !== 0 ||
+      await page.locator("#accent-preset").count() !== 1 ||
+      await page.locator("#accent-color").count() !== 1) {
+    throw new Error("The workspace must expose one fixed Editorial Dark theme and customizable accent controls");
   }
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
+  const accentPresets = { blue: "#4d8dff", violet: "#9b87f5", teal: "#39d6a0", coral: "#ff7f73", amber: "#f4c16b" };
+  for (const [preset, accent] of Object.entries(accentPresets)) {
+    await page.locator("#accent-preset").selectOption(preset);
+    await page.waitForFunction(expectedAccent =>
+      getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === expectedAccent,
+      accent
+    );
+  }
+  await page.locator("#accent-preset").selectOption("blue");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
+  const accentSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#save-settings").click();
+  const accentSaveResponse = await accentSave;
+  if (!accentSaveResponse.ok() || preferenceWrites.at(-1)?.theme !== "navy" || preferenceWrites.at(-1)?.accent !== "#4d8dff") {
+    throw new Error("Fixed-theme appearance settings were not persisted under the selected theme");
+  }
+  await page.locator('.nav [data-view="dashboard"]').click();
 
   // Keep the selected market while switching the workspace language.
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await radar.locator('.ngi-map-point[data-map-country="KR"] .ngi-map-dot').click({ force: true });
   await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="KR"]')?.getAttribute("aria-pressed") === "true");
-  await page.waitForSelector(".ngi-map-detail .ngi-country-panel");
-  const selectedCountryPanel = await page.locator(".ngi-map-detail .ngi-country-panel").innerText();
+  await page.waitForSelector(".ngi-region-panel .ngi-region-topic");
+  const selectedCountryPanel = await page.locator(".ngi-region-panel").innerText();
   if (!selectedCountryPanel.includes("South Korea") && !selectedCountryPanel.includes("대한민국")) {
     throw new Error("Selecting a country on the world map did not reveal its country intelligence panel");
   }
@@ -201,7 +230,7 @@ try {
   if (await page.locator('.ngi-country-shape[data-map-country="KR"]').getAttribute("aria-pressed") !== "true") {
     throw new Error("Changing to English reset the selected country on the world map");
   }
-  if (await page.locator(".ngi-map-legend").innerText().then(text => !text.includes("Signals observed"))) {
+  if (!(await page.locator(".ngi-global-footnote").first().innerText()).includes("Map color shows collection state")) {
     throw new Error("World map status legend was not localized to English");
   }
   if (await page.locator("#header-layout").getAttribute("aria-label") !== "Quick layout") {
@@ -228,7 +257,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#settings-shortcut")?.textContent === "設定");
   await japaneseSave;
   await page.waitForFunction(() => document.querySelector('.ngi-country-shape[data-map-country="US"] title')?.textContent.includes("アメリカ合衆国"));
-  if (await page.locator(".ngi-map-legend").innerText().then(text => !text.includes("シグナルあり"))) {
+  if (!(await page.locator(".ngi-global-footnote").first().innerText()).includes("地図の色は収集状態")) {
     throw new Error("World map status legend was not localized to Japanese");
   }
   if (await page.locator("#header-layout").getAttribute("aria-label") !== "レイアウト切替") {
@@ -264,7 +293,7 @@ try {
     approvedTrendStudioHandoff: "passed",
     productionNotStarted: "passed",
     demoPreviewReadOnly: "passed",
-    fourApprovedThemesSelectable: "passed",
+    fixedThemeAccentPresetsSelectable: "passed",
     mobileViewport: "passed"
   }, null, 2));
 } finally {

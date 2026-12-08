@@ -1,74 +1,25 @@
-# NEXUS STUDIO PRO — Product Design Baseline
+# NEXUS STUDIO PRO — Historical Product Design Decisions
 
-Status: carried-forward product decisions; implementation target for the active Draft PR.
-Updated: 2026-11-27
-Repository: `justinhblee-prog/nexus_ai`
-Working branch: `fix/shorts-runtime-security-bootstrap`
+> **Archive only.** This document records earlier proposals from 2026-11-27. It is not an implementation specification. The current authoritative contracts are `DESIGN.md` and `docs/NEXUS_SCREEN_BLUEPRINT.md`.
 
-This document preserves product decisions across repository migration. A repository change does not reset or reopen these decisions.
+## Decisions retained as history
 
-## 1. Dashboard presentation modes and appearance system
+Earlier product discussions explored four dashboard presentation modes (Intelligence, Creator, Global Analytics, Executive Intelligence) and independently selectable visual themes. These ideas are retained here to explain older screenshots, migrations, and implementation notes.
 
-The product has four selectable dashboard presentation modes, based on the four accepted NEXUS design concepts:
+They are **not active product controls**. Do not implement or restore these presentation modes or brand-inspired theme presets unless a later, explicitly approved product decision supersedes the current design contract.
 
-1. **Intelligence** — KPI and command-center oriented.
-2. **Creator** — production workflow and content workspace oriented.
-3. **Global Analytics** — regional and channel performance oriented.
-4. **Executive Intelligence** — insights and operational decision oriented.
+## Active contract — summary
 
-These are four ways to present the same NEXUS product, not separate products or feature sets. All four modes must expose the same underlying content, data, actions, and seven workspaces. The difference is layout, information hierarchy, and visual presentation only. Do not omit or fabricate data when switching modes.
+- One fixed **Editorial Dark Intelligence** visual theme.
+- Four A/B/C/D navigation placements: left sidebar, top navigation, compact icon rail, right sidebar.
+- Navigation placement changes the location of the navigation dock only. It must not change palette, typography, card treatment, information hierarchy, data, or behavior.
+- A custom accent color remains available; it is not a theme switcher.
+- All nine workspaces remain available in every navigation layout.
+- Preserve real API data, source provenance, tenant isolation, human approval, and private-upload defaults.
+- Desktop, tablet, and mobile must expose the same capabilities without horizontal page overflow.
 
-Appearance is a separate setting from presentation mode. Users can independently customize:
-- base palette / background and surface colors;
-- accent color;
-- card treatment;
-- chart palette;
-- typography scale;
-- information density.
+## Historical proposals (not acceptance criteria)
 
-Changing appearance must not change the selected presentation mode, content, data, or behavior. Persist both selections independently. The initial appearance should be a restrained monochrome palette; do not replace the four accepted presentation modes with color-only theme presets.
+The earlier four presentation modes and visual presets were research concepts, not separate product editions. They must not be treated as current acceptance criteria. Existing database values or CSS selectors retained for backward compatibility do not make those concepts selectable or active.
 
-## 2. Information architecture
-
-Use one persistent application shell with a fixed left sidebar and these seven primary workspaces:
-
-1. **Dashboard**
-2. **AI Content Studio** — video creation and editing live inside this workspace; do not create a separate top-level Video Editor menu.
-3. **Discovery**
-4. **Review**
-5. **Publishing**
-6. **Analytics**
-7. **Operations**
-
-The same data and capabilities apply across all seven workspaces. Preserve the existing application workflows and connect the screens to the real API; do not replace working functionality with static mock data.
-
-## 3. Dashboard
-
-Implement the four accepted dashboard presentation modes described above. All four must use the same live data and common functional content, with different layout and visual hierarchy. Preserve the original accepted concept content; do not substitute generic dashboard mockups. Verify whether these reference assets are actually present before relying on them:
-
-- `NEXUS STUDIO PRO 대시보드.png`
-- `AI 숏폼 콘텐츠 운영 대시보드.png`
-
-The dashboard must be a real application screen, not a screenshot. Its data and actions must be connected to the existing API and queue. Do not redesign the dashboard independently while adding the navigation shell or theme system.
-
-## 4. Implementation constraints
-
-- Desktop and mobile responsive layouts are required.
-- Keep the content placement and functional structure identical across themes.
-- Keep existing API, radar, durable queue, review, QA, and private-upload safeguards intact.
-- Preserve human approval before upload; YouTube upload remains Private.
-- No public publishing automation.
-- Keep the pull request Draft and open. Do not merge, deploy, publish, force-push, or rewrite history.
-- Do not ask the user to re-decide these recorded items. Only report a genuine conflict or missing source artifact that prevents faithful implementation.
-
-## 5. Verification
-
-A design task is complete only after:
-- all seven workspaces are navigable and responsive;
-- Four dashboard presentation modes are selectable and share the same content and data;
-- appearance customization is independent from presentation mode;
-- the four additional themes can be previewed without changing layout or behavior;
-- theme preference persists across reloads;
-- the Dashboard matches the existing design reference composition;
-- all existing production, review, and operations actions still work against the API;
-- browser interaction and mobile layout are checked, not just static markup.
+For current acceptance criteria, see `DESIGN.md` and `docs/NEXUS_SCREEN_BLUEPRINT.md`.

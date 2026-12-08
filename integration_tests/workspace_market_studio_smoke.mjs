@@ -8,6 +8,7 @@ let trendApprovalItems = [];
 let trendApprovalRequestBody = null;
 let voicePreviewBody = null;
 let createJobBody = null;
+let savedStudioProject = null;
 let preferencesSaveBody = null;
 const trends = [
   { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", observed_at: "2026-12-02T00:00:00Z", history: [] },
@@ -42,6 +43,24 @@ try {
       createJobBody = request.postDataJSON();
       return json({ job: { job_id: "job-trend-context-1" }, idempotent_replay: false });
     }
+    if (path.endsWith("/studio-project") && request.method() === "GET") {
+      return json({ project: {
+        schema_version: 1, project_id: "project-smoke-1", revision: 1,
+        profile: { width: 1080, height: 1920, fps_num: 30, fps_den: 1 },
+        duration_ms: 60000, language_variants: ["ko"],
+        tracks: [
+          { id: "video-track-1", kind: "video", order: 0, clips: [] },
+          { id: "audio-track-1", kind: "audio", order: 1, clips: [] },
+          { id: "caption-track-ko", kind: "caption", order: 2, language: "ko",
+            cues: [{ id: "cue-existing-1", start_ms: 0, end_ms: 1800, text: "기존 자막" }] }
+        ]
+      } });
+    }
+    if (path.endsWith("/studio-project") && request.method() === "PUT") {
+      const body = request.postDataJSON();
+      savedStudioProject = body.project;
+      return json({ project: { ...body.project, revision: body.expected_revision + 1 } });
+    }
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
@@ -59,7 +78,7 @@ try {
       return json({ approval });
     }
     if (path.endsWith("/trend-approvals")) return json({ items: trendApprovalItems });
-    if (path.endsWith("/intelligence")) return json({
+    if (path.endsWith("/intelligence/overview") || path.endsWith("/intelligence")) return json({
       as_of: "2026-12-02T00:00:00Z",
       trends: [
         { country_code: "KR", topic: "Korea AI Creator Trend", category: "technology", source: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", source_status: "success", velocity_pct: 12.5, observed_at: "2026-12-02T00:00:00Z" },
@@ -105,7 +124,7 @@ try {
     ], category_summary: [
       { category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }
     ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" }, observation_store_available: false });
-    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { layout: "intelligence", theme: "light", accent: "#e60023", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
+    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { layout: "intelligence", theme: "navy", accent: "#0066cc", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
     if (path.endsWith("/preferences") && request.method() === "PUT") { preferencesSaveBody = request.postDataJSON(); return json({ ok: true }); }
     if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
     if (path.endsWith("/schedules")) return json({ items: [] });
@@ -118,27 +137,47 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
-  if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
-  const themeSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
-  await page.locator("#header-theme").selectOption("apple");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple");
-  const savedThemeResponse = await themeSaveResponse;
-  if (!savedThemeResponse.ok()) throw new Error("Header theme preference save returned " + savedThemeResponse.status());
-  if (preferencesSaveBody?.theme !== "charcoal" || preferencesSaveBody?.accent !== "#0066cc") throw new Error("Selected Apple theme was not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
+  if (await page.locator("html").getAttribute("data-theme") !== "editorial_dark") throw new Error("Fixed Editorial Dark theme was not restored from workspace preferences");
+  await page.locator('.nav [data-view="settings"]').click();
+  if (await page.locator("#header-theme").count() || await page.locator("[data-visual-theme]").count() !== 0 ||
+      await page.locator("#accent-preset").count() !== 1 || await page.locator("#accent-color").count() !== 1) {
+    throw new Error("Fixed Editorial Dark theme and customizable accent controls are not available");
+  }
+  const accentPresets = { blue: "#4d8dff", violet: "#9b87f5", teal: "#39d6a0", coral: "#ff7f73", amber: "#f4c16b" };
+  for (const [preset, accent] of Object.entries(accentPresets)) {
+    await page.locator("#accent-preset").selectOption(preset);
+    await page.waitForFunction(expectedAccent =>
+      getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === expectedAccent,
+      accent
+    );
+  }
+  await page.locator("#accent-preset").selectOption("violet");
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#9b87f5");
+  const accentSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#save-settings").click();
+  const savedAccentResponse = await accentSaveResponse;
+  if (!savedAccentResponse.ok()) throw new Error("Accent preference save returned " + savedAccentResponse.status());
+  if (preferencesSaveBody?.theme !== "navy" || preferencesSaveBody?.accent !== "#9b87f5") throw new Error("Selected visual theme and accent were not persisted: " + JSON.stringify(preferencesSaveBody));
+  await page.locator('.nav [data-view="dashboard"]').click();
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
-  if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
-  if (!(await radar.locator(".ngi-kpis").innerText()).includes("4")) throw new Error("Observed market and signal KPIs did not render");
   if (await radar.locator(".ngi-map-point").count() !== 46 || await radar.locator(".ngi-country-shape").count() < 170) throw new Error("World map must render country boundaries and all 46 configured markets, including unobserved markets");
   const dashboardBox = await radar.boundingBox();
-  const mapBox = await radar.locator(".ngi-market-map").boundingBox();
-  const crossMarketBox = await radar.locator('[aria-label="Cross market topics"]').boundingBox();
-  if (!dashboardBox || !mapBox || mapBox.width < dashboardBox.width * 0.9) throw new Error("PC world map must occupy at least 90% of the Global Intelligence canvas width");
-  if (!crossMarketBox || crossMarketBox.y < mapBox.y + mapBox.height - 8) throw new Error("Cross-market details must follow the full-width PC world map");
-  if (!(await radar.locator('[aria-label="Cross market topics"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
-  if (!(await radar.locator('[aria-label="Category intelligence"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
-  if (!(await radar.locator('[aria-label="Global observation timeline"]').innerText()).includes("실제 관측 이력이 쌓이면")) throw new Error("Empty observation history was not presented honestly");
-  if (!(await radar.locator('[aria-label="Country coverage"]').innerText()).includes("독일")) throw new Error("Unobserved market coverage did not render");
+  const layoutBox = await radar.locator(".ngi-global-layout").boundingBox();
+  const mapBox = await radar.locator(".ngi-map-frame").boundingBox();
+  const regionPanelBox = await radar.locator(".ngi-region-panel").boundingBox();
+  const crossMarketBox = await radar.locator(".ngi-shared-trends").boundingBox();
+  if (!dashboardBox || !layoutBox || layoutBox.width < dashboardBox.width * 0.9 ||
+      !mapBox || mapBox.width < layoutBox.width * 0.55 ||
+      !regionPanelBox || regionPanelBox.width < layoutBox.width * 0.18) {
+    throw new Error("PC map and persistent country detail panel must share the full intelligence canvas");
+  }
+  if (!(await radar.locator(".ngi-global-area .ngi-area-heading b").innerText()).includes("4 / 46")) throw new Error("Observed market coverage KPI did not render");
+  if (!crossMarketBox || crossMarketBox.y < mapBox.y + mapBox.height - 8) throw new Error("Cross-market analysis must follow the map and country detail panel");
+  if (!(await radar.locator(".ngi-shared-trends").innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
+  if (!(await radar.locator(".ngi-category-intelligence").innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render from the category summary");
+  if (!(await radar.locator(".ngi-growth-chart").innerText()).includes("저장된 날짜별 관측 이력이 없습니다.")) throw new Error("Empty observation history was not presented honestly");
+  if (!(await radar.locator(".ngi-coverage-details").textContent()).includes("독일")) throw new Error("Unobserved market coverage did not render");
 
   await radar.locator("[data-open-operations]").click();
   await page.waitForFunction(() => document.querySelector("#view-operations")?.classList.contains("active"));
@@ -146,13 +185,16 @@ try {
       await page.locator("#approval-delegation-form").count() !== 1) {
     throw new Error("Dashboard approval shortcut did not open approval and delegation controls");
   }
-  await page.locator('[data-view="dashboard"]').click();
+  await page.locator('.nav [data-view="dashboard"]').click();
   await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
 
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
-  if (await radar.locator('[data-filter="country"]').inputValue() !== "KR") throw new Error("Selecting a country on the world map did not filter its trend signals");
-  if (await radar.locator(".ngi-trend:visible").count() !== 1) throw new Error("Country selection did not isolate the matching trend");
-  await radar.locator('[data-select="0"]').click();
+  await page.waitForFunction(() => document.querySelector(".ngi-region-panel")?.textContent.includes("Korea AI Creator Trend"));
+  if (await radar.locator(".ngi-region-topic").count() !== 1) throw new Error("Country selection did not populate the persistent country detail panel");
+  await radar.locator(".ngi-region-topic").first().click();
+  const selectedTrendDetail = await radar.locator(".ngi-topic-detail").innerText();
+  if (!selectedTrendDetail.includes("Google Trends KR") || !selectedTrendDetail.includes("82")) throw new Error("Selected country topic detail lost source metric provenance");
+  await radar.locator(".ngi-topic-create").click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (!trendApprovalRequestBody || trendApprovalRequestBody.topic !== "Korea AI Creator Trend" ||
       trendApprovalRequestBody.region !== "KR" || trendApprovalRequestBody.source_name !== "Google Trends KR") {
@@ -198,17 +240,91 @@ try {
     throw new Error("Studio job creation did not persist selected trend provenance: " + JSON.stringify(createJobBody));
   }
 
+  // Exercise the persisted editor project, not just the storyboard form.
+  await page.waitForFunction(() => document.querySelector("#studio-project-revision")?.textContent === "REV 1");
+  if (await page.locator("#studio-cue-rows tr[data-cue-id]").count() !== 1 ||
+      await page.locator("#studio-cue-add").isDisabled()) {
+    throw new Error("Editable timed subtitle project did not load from the project API");
+  }
+  await page.locator("#studio-cue-add").click();
+  const newCue = page.locator("#studio-cue-rows tr[data-cue-id]").last();
+  await newCue.locator("[data-start]").fill("1800");
+  await newCue.locator("[data-end]").fill("3600");
+  await newCue.locator("[data-text]").fill("저장된 타임라인 자막");
+  const projectSaveResponse = page.waitForResponse(response =>
+    response.url().includes("/studio-project") && response.request().method() === "PUT"
+  );
+  await page.locator("#studio-project-save").click();
+  const savedProjectResponse = await projectSaveResponse;
+  if (!savedProjectResponse.ok() ||
+      savedStudioProject?.tracks.find(track => track.kind === "caption" && track.language === "ko")?.cues?.length !== 2 ||
+      !savedStudioProject.tracks.find(track => track.kind === "caption" && track.language === "ko").cues.some(cue => cue.text === "저장된 타임라인 자막")) {
+    throw new Error("Edited timed subtitle cues were not persisted through the versioned Studio project API");
+  }
+  await page.waitForFunction(() => document.querySelector("#studio-project-revision")?.textContent === "REV 2");
+
+  // Verify the four navigation docks are independently selectable while the approved visual theme and accent remain fixed.
+  const layoutChecks = [];
+  for (const layout of ["intelligence", "creator", "global", "operations"]) {
+    const saveResponse = page.waitForResponse(response =>
+      response.url().includes("/preferences") && response.request().method() === "PUT"
+    );
+    await page.locator("#header-layout").selectOption(layout);
+    const response = await saveResponse;
+    if (!response.ok()) throw new Error("Navigation layout preference failed to persist: " + layout);
+    const state = await page.evaluate(() => ({
+      layout: document.documentElement.dataset.layout,
+      theme: document.documentElement.dataset.theme,
+      accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+      navDestinations: [...document.querySelectorAll(".nav [data-view]")].map(node => node.dataset.view)
+    }));
+    const expectedViews = ["dashboard", "discovery", "planning", "studio", "review", "publishing", "analytics", "operations", "settings"];
+    if (state.layout !== layout || state.theme !== "editorial_dark" || state.accent !== "#9b87f5" ||
+        expectedViews.some(view => !state.navDestinations.includes(view))) {
+      throw new Error("Navigation layout changed theme/accent or hid a workspace: " + layout + " " + JSON.stringify(state));
+    }
+    layoutChecks.push(layout);
+  }
+  // Restore the default layout before the responsive workspace sweep.
+  const restoreLayout = page.waitForResponse(response =>
+    response.url().includes("/preferences") && response.request().method() === "PUT"
+  );
+  await page.locator("#header-layout").selectOption("intelligence");
+  await restoreLayout;
+
+  // Check the user-visible publication and analytics guardrails, not just their layout.
+  await page.locator('.nav [data-view="publishing"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-publishing")?.classList.contains("active"));
+  const publishingCopy = await page.locator("#view-publishing").innerText();
+  if (!publishingCopy.includes("최종 승인") || !publishingCopy.includes("비공개") ||
+      !publishingCopy.includes("비활성") || !publishingCopy.includes("자동 게시가 실행되지 않습니다")) {
+    throw new Error("Publishing UI must clearly disclose final approval, private default, and disabled automatic upload");
+  }
+  await page.locator('.nav [data-view="analytics"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-analytics")?.classList.contains("active"));
+  const analyticsCopy = await page.locator("#view-analytics").innerText();
+  if (!analyticsCopy.includes("실제 분석 지표") || !analyticsCopy.includes("국가별 시청자 데이터 연결이 완료되지 않았습니다")) {
+    throw new Error("Analytics UI must disclose unavailable provider metrics rather than imply fabricated data");
+  }
+  await page.locator('.nav [data-view="operations"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-operations")?.classList.contains("active"));
+  const operationsCopy = await page.locator("#view-operations").innerText();
+  if (!operationsCopy.includes("사람의 최종 승인") || !operationsCopy.includes("무단 공개 게시") ||
+      !operationsCopy.includes("관측 불가")) {
+    throw new Error("Operations UI must disclose approval, publishing safety, and unobserved worker health");
+  }
+
   const viewportChecks = [];
-  for (const [width, height] of [[344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
+  for (const [width, height] of [[320, 740], [344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
-    await page.locator('[data-view="dashboard"]').click();
+    await page.locator('.nav [data-view="dashboard"]').click();
     const metrics = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, rootWidth: document.querySelector("#global-intelligence-root")?.getBoundingClientRect().width || 0 }));
     if (metrics.scrollWidth > metrics.width + 2 || metrics.rootWidth > metrics.width + 2) {
       throw new Error("Global Intelligence overflows at " + width + "px: " + JSON.stringify(metrics));
     }
     viewportChecks.push(width);
 
-    await page.locator('[data-view="studio"]').click();
+    await page.locator('.nav [data-view="studio"]').click();
     const studioMetrics = await page.evaluate(() => {
       const form = document.querySelector("#create-form .form");
       const planner = document.querySelector("#production-plan-form");
@@ -225,7 +341,7 @@ try {
     }
 
     for (const view of ["review", "publishing", "analytics", "operations", "settings"]) {
-      await page.locator('[data-view="' + view + '"]').click();
+      await page.locator('.nav [data-view="' + view + '"]').click();
       await page.waitForFunction(name => document.querySelector("#view-" + name)?.classList.contains("active"), view);
       const metrics = await page.evaluate(() => ({
         width: innerWidth,
@@ -240,7 +356,7 @@ try {
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
   }
-  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
+  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, navigationLayouts: layoutChecks, trendToStudio: "passed", liveStoryboard: "passed", versionedStudioProjectSubtitleSave: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
 } finally {
   await browser.close();
 }

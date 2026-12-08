@@ -12,6 +12,17 @@ class SocialPlatformCatalogTests(unittest.TestCase):
         self.assertTrue(youtube["connectable"])
         self.assertTrue(youtube["multiple_accounts"])
 
+    def test_youtube_is_ready_when_callback_origin_can_supply_optional_app_origin(self):
+        env = {"NEXUS_GOOGLE_OAUTH_CLIENT_ID": "configured", "NEXUS_GOOGLE_OAUTH_CLIENT_SECRET": "configured", "NEXUS_GOOGLE_OAUTH_REDIRECT_URI": "https://example.test/api/hosted/youtube/callback"}
+        youtube = next(item for item in get_social_platform_catalog(env) if item["id"] == "youtube")
+        self.assertEqual(youtube["status"], "ready")
+        self.assertTrue(youtube["connectable"])
+
+    def test_youtube_readiness_accepts_trailing_slash_on_hosted_app_origin(self):
+        env = {"NEXUS_GOOGLE_OAUTH_CLIENT_ID": "configured", "NEXUS_GOOGLE_OAUTH_CLIENT_SECRET": "configured", "NEXUS_GOOGLE_OAUTH_REDIRECT_URI": "https://example.test/api/hosted/youtube/callback", "NEXUS_HOSTED_APP_URL": "https://example.test/"}
+        youtube = next(item for item in get_social_platform_catalog(env) if item["id"] == "youtube")
+        self.assertTrue(youtube["connectable"])
+
     def test_missing_youtube_oauth_configuration_is_not_misreported_as_ready(self):
         youtube = next(item for item in get_social_platform_catalog({}) if item["id"] == "youtube")
         self.assertEqual(youtube["status"], "setup_required")
@@ -19,14 +30,14 @@ class SocialPlatformCatalogTests(unittest.TestCase):
 
     def test_platform_catalog_distinguishes_configured_and_future_connectors(self):
         items = get_social_platform_catalog({})
-        self.assertEqual({item["id"] for item in items}, {"youtube", "tiktok", "instagram", "facebook", "linkedin"})
+        self.assertEqual({item["id"] for item in items}, {"youtube", "tiktok", "instagram", "facebook", "linkedin", "x"})
         for provider in items:
             self.assertTrue(provider["multiple_accounts"])
         tiktok = next(item for item in items if item["id"] == "tiktok")
         self.assertEqual(tiktok["status"], "setup_required")
         self.assertFalse(tiktok["connectable"])
         for provider in items:
-            if provider["id"] in {"instagram", "facebook", "linkedin"}:
+            if provider["id"] in {"instagram", "facebook", "linkedin", "x"}:
                 self.assertEqual(provider["status"], "coming_soon")
                 self.assertFalse(provider["connectable"])
 
@@ -48,7 +59,7 @@ class SocialPlatformCatalogTests(unittest.TestCase):
         self.assertTrue(providers["tiktok"]["connectable"])
         self.assertFalse(providers["tiktok"]["publish_adapter_ready"])
         self.assertEqual(providers["tiktok"]["publish_status"], "creator_inbox_video_upload_provider_approval_required")
-        for platform_id in ("instagram", "facebook", "linkedin"):
+        for platform_id in ("instagram", "facebook", "linkedin", "x"):
             self.assertFalse(providers[platform_id]["publish_adapter_ready"])
 
     def test_tiktok_is_connectable_after_server_credentials_are_configured(self):

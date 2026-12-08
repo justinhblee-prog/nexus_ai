@@ -3,7 +3,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase/migrations/20261201020000_nexus_review_revision_jobs.sql"
+MIGRATION = ROOT / "supabase/migrations/20261204141957_nexus_review_revision_jobs.sql"
 
 
 class ReviewRevisionMigrationTests(unittest.TestCase):

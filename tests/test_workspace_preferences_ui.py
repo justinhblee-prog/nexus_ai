@@ -20,15 +20,26 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("$('header-layout').onchange=async()=>", self.html)
         self.assertIn("await persistWorkspaceSettings()", self.html)
 
+    def test_navigation_layout_does_not_apply_legacy_dashboard_presentation_modes(self):
+        self.assertIn("presentation_mode:'intelligence'", self.html)
+        self.assertNotIn("dataset.presentation=settings.presentation_mode", self.html)
+        self.assertIn("presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'", self.html)
+        self.assertIn('id="header-layout"', self.html)
+        self.assertNotIn('id="dashboard-presentation"', self.html)
+        self.assertNotIn('data-presentation-choice=', self.html)
+        migration = (ROOT / "supabase" / "migrations" / "20261206155706_nexus_dashboard_presentation_mode.sql").read_text(encoding="utf-8")
+        self.assertIn("presentation_mode text NOT NULL DEFAULT 'intelligence'", migration)
+        self.assertIn("'executive'", migration)
+
     def test_switching_navigation_views_resets_the_page_to_top(self):
         self.assertIn("window.scrollTo({top:0,behavior:'auto'})", self.html)
         self.assertIn("function go(name)", self.html)
 
-    def test_layout_presets_share_the_nexus_theme_and_only_move_navigation(self):
-        self.assertIn("현재 승인된 디자인은 유지하고 메뉴 위치와 정보 배치만 변경합니다.", self.html)
+    def test_layout_presets_change_navigation_only_and_visual_theme_is_separate(self):
+        self.assertIn("탐색 메뉴 위치", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
         self.assertIn(':root[data-layout="global"] .app{grid-template-columns:76px', self.html)
-        self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.html)
+        self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 244px}', self.html)
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr)", self.html)
         self.assertIn(":root[data-layout] .card{background:var(--panel)", self.html)
@@ -38,13 +49,13 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("D · 오른쪽 메뉴", self.html)
 
     def test_all_navigation_layouts_preserve_identical_content_hierarchy_and_brand_tokens(self):
-        self.assertIn("/* Layout-only enforcement: navigation presets preserve the selected brand theme and content hierarchy. */", self.html)
+        self.assertIn("/* Approved fixed theme: Editorial Dark Intelligence. Navigation placement never changes visual tokens. */", self.html)
         self.assertIn(":root[data-layout] #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}", self.html)
         self.assertIn(':root[data-layout="creator"] .sidebar{position:sticky', self.html)
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
-        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
+        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',presentation_mode:'intelligence',theme:'editorial_dark',accent:'#4d8dff'", self.html)
 
     def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):
         self.assertIn('id="studio-source-context"', self.html)
@@ -67,9 +78,9 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("서버 저장은 실패했습니다:", self.html)
 
     def test_settings_save_response_cannot_cross_workspace_boundary(self):
-        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings}", self.html)
+        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings,presentation_mode:'intelligence',theme:'editorial_dark',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'}", self.html)
         self.assertIn("encodeURIComponent(workspaceId)+'/preferences'", self.html)
-        self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
+        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertGreaterEqual(self.html.count("requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id"), 2)
         self.assertIn("settingsSaveRequestId++;", self.html)
 
@@ -118,27 +129,26 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn('"로그아웃":"Sign out"', self.i18n)
         self.assertIn('"AI 콘텐츠 스튜디오":"AI Content Studio"', self.i18n)
 
-    def test_header_theme_switcher_persists_four_reference_theme_choices(self):
-        self.assertIn('id="header-theme"', self.html)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('value="' + theme + '"', self.html)
-        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", self.html)
-        self.assertIn("$('header-theme').onchange=async()=>", self.html)
+    def test_fixed_theme_and_accent_preference_persist(self):
+        self.assertNotIn('id="header-theme"', self.html)
+        self.assertNotIn('data-visual-theme=', self.html)
+        self.assertIn("document.documentElement.dataset.theme=settings.theme", self.html)
+        self.assertIn('id="accent-color"', self.html)
+        self.assertIn('id="accent-preset"', self.html)
         self.assertIn("await persistWorkspaceSettings()", self.html)
-        self.assertNotIn('data-visual-theme="', self.html)
 
-    def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
-        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
-        self.assertIn("themeNameFromStored", self.html)
-        self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
+    def test_fixed_theme_persistence_maps_to_existing_database_enum(self):
+        self.assertIn("themeStorageMap={editorial_dark:'navy'}", self.html)
+        self.assertIn("themeNameFromStored=()=>", self.html)
+        self.assertIn("body:JSON.stringify({...snapshot,presentation_mode:'intelligence',theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertIn("theme:themeNameFromStored(result.settings.theme)", self.html)
-        self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
-        self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261203184500_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
+        self.assertIn('pattern="^(black|charcoal|navy|light|aurora)$"', self.api)
+        self.assertIn("theme IN ('black', 'charcoal', 'navy', 'light', 'aurora')", (ROOT / "supabase/migrations/20261204142025_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8"))
 
-    def test_brand_themes_preserve_nexus_typography_and_selected_accent(self):
-        self.assertIn("const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
+    def test_fixed_visual_theme_preserves_typography_and_user_accent(self):
+        self.assertIn("theme:'editorial_dark'", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
-        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#1ed760')", self.html)
+        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#4d8dff')", self.html)
         self.assertIn(":root[data-layout] .card{background:var(--panel)", self.html)
 
     def test_workspace_refresh_ignores_out_of_order_responses(self):
@@ -232,14 +242,15 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("].map(x=>'<div class=\"statline\"><span>'+x[0]+'</span><b>'+fmt(x[1])+'</b></div>')", self.html)
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
-    def test_legacy_custom_accent_controls_are_hidden_and_header_theme_switcher_is_active(self):
-        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", self.html)
+    def test_appearance_settings_expose_fixed_theme_and_accent_control(self):
+        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:block!important}", self.html)
+        self.assertIn('id="accent-color"', self.html)
+        self.assertIn('id="accent-preset"', self.html)
         for control in ("card-style", "density", "font-family", "chart-style"):
-            self.assertIn('id="' + control + '"', self.html)
-        self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
-        self.assertNotIn('data-visual-theme="', self.html)
-        self.assertIn('id="header-theme"', self.html)
-        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
+            self.assertNotIn('id="' + control + '"', self.html)
+        self.assertNotIn("visual-theme-setting", self.html)
+        self.assertNotIn('data-visual-theme=', self.html)
+        self.assertIn("theme:'editorial_dark'", self.html)
 
     def test_live_workspace_states_and_editor_controls_are_localized_in_english_and_japanese(self):
         for source in (

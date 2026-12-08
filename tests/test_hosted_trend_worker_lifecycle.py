@@ -10,6 +10,16 @@ class StopPolling(Exception):
 
 
 class HostedTrendWorkerLifecycleTests(unittest.TestCase):
+    def test_public_collector_workflow_requires_manual_confirmation_for_all_live_writes(self):
+        from pathlib import Path
+
+        workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "nexus-public-trend-collector.yml").read_text(encoding="utf-8")
+        self.assertIn("if: github.event_name != 'workflow_dispatch'", workflow)
+        self.assertIn('elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then', workflow)
+        self.assertIn("Scheduled and push events are dry-run-only", workflow)
+        self.assertIn("CONFIRM_LIVE_WRITE", workflow)
+        self.assertIn("if: steps.config.outputs.configured == 'true'", workflow)
+
     def test_worker_is_disabled_by_default_without_creating_admin_or_scanning(self):
         with patch.dict(os.environ, {}, clear=True), \
              patch.object(worker, "SupabaseAdminRestClient") as admin_factory, \

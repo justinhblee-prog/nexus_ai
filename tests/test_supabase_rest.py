@@ -72,6 +72,21 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertIn("RLS", raised.exception.public_message)
         self.assertNotIn("database password", raised.exception.public_message.lower())
 
+    def test_structured_database_error_code_is_retained_without_exposing_provider_message(self):
+        http = Mock()
+        response = Mock(status_code=400)
+        response.json.return_value = {
+            "code": "42703",
+            "message": "column public_trend_signals.source_rank does not exist",
+        }
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        with self.assertRaises(SupabaseRestError) as raised:
+            client.select("public_trend_signals", {"select": "source_rank"})
+        self.assertEqual(raised.exception.error_code, "42703")
+        self.assertEqual(raised.exception.public_message, "Supabase rejected the workspace data request")
+        self.assertNotIn("source_rank", raised.exception.public_message)
+
     def test_ownership_transfer_rpc_uses_verified_user_jwt_and_allowlist(self):
         http = Mock()
         response = Mock(status_code=204)

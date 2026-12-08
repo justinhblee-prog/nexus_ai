@@ -18,6 +18,7 @@ on:
       - integration/nexus-global-intelligence-safe-rebase-20261203
       - fix/public-trend-collector-runtime-source-20261205
       - feat/nexus-scheduled-trend-automation-20261205
+      - integration/nexus-safe-stack-20261206
 
 permissions:
   contents: read
@@ -43,12 +44,13 @@ jobs:
         uses: actions/checkout@v4
 
       # The default branch is intentionally a lightweight integration shell.
-      # Pin the complete collector runtime source so this workflow never imports
-      # a module that is absent from the workflow-dispatch branch.
+      # Pin the complete, verified integration runtime source so this workflow never imports
+      # a module that is absent from the lightweight default-branch shell. Push events
+      # remain dry-run-only; live writes still require the explicit schedule/dispatch gates.
       - name: Check out trend collector runtime
         uses: actions/checkout@v4
         with:
-          ref: 7c163046ff00d874b681ac923f2f78d5dae6184f
+          ref: 4ca4f2582852eb2a74728e9cf69f1251b5ae8f51
           path: collector-source
 
       - name: Set up Python
@@ -64,7 +66,7 @@ jobs:
         run: python -c "import hosted_trend_worker; print('collector_import=ok')"
 
       - name: Dry-run public feed scan without Supabase writes
-        if: github.event_name == 'push'
+        if: github.event_name != 'workflow_dispatch'
         working-directory: collector-source
         env:
           NEXUS_TREND_RADAR_DB_PATH: data/studio_data.db
@@ -97,9 +99,9 @@ jobs:
           if [[ "${NEXUS_TREND_COLLECTOR_ENABLED,,}" != "true" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Trend collection skipped. Explicitly set the repository Actions variable NEXUS_TREND_COLLECTOR_ENABLED=true to opt in."
-          elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" && "$GITHUB_EVENT_NAME" != "schedule" ]]; then
+          elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Collection skipped. Push events are validation-only; live Supabase writes are allowed only for scheduled runs or explicitly confirmed manual runs."
+            echo "::notice::Scheduled and push events are dry-run-only. Live Supabase writes require a manually dispatched run with confirm_live_write=true."
           elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${CONFIRM_LIVE_WRITE,,}" != "true" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Manual collection skipped. Set confirm_live_write=true to authorize this one-off Supabase write."

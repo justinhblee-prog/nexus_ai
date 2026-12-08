@@ -214,7 +214,7 @@ try {
         channels: []
       });
     }
-    if (path.endsWith("/intelligence")) return json({
+    if (path.endsWith("/intelligence/overview") || path.endsWith("/intelligence")) return json({
       as_of: "2026-12-03T00:00:00Z",
       total: 3,
       regions: [{ country_code: "KR", trend_count: 1 }, { country_code: "US", trend_count: 1 }, { country_code: "JP", trend_count: 1 }],
@@ -266,7 +266,7 @@ try {
   });
   await page.waitForSelector("#view-studio.active", { timeout: 10000 });
   await page.waitForFunction(() =>
-    document.querySelector("#heading")?.textContent === "AI Content Studio"
+    document.querySelector("#heading")?.textContent === "AI 콘텐츠 제작"
   );
   const channelOptions = await page.locator("#channel option").allTextContents();
   if (!channelOptions.some(value => value.includes("NEXUS Test Channel"))) {
@@ -286,9 +286,9 @@ try {
   if (await page.locator('a[href="/signup?manage=1"]').count()) {
     throw new Error("A legacy account-management link still routes into signup?manage=1");
   }
-  await page.locator('[data-view="publishing"]').click();
+  await page.locator('.nav [data-view="publishing"]').click();
   await page.locator('[data-open-account-management]').click();
-  await page.waitForFunction(() => document.querySelector("#heading")?.textContent === "Settings");
+  await page.waitForFunction(() => document.querySelector("#heading")?.textContent === "워크스페이스 설정");
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   if (new URL(page.url()).pathname !== "/") {
     throw new Error("Account management left the authenticated NEXUS workspace");
@@ -307,17 +307,31 @@ try {
   failSocialConnections = false;
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
-  // Exactly four approved reference themes are selectable in the workspace header and persist through preferences.
-  const themePicker = page.locator("#header-theme");
-  const themeNames = await themePicker.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
-  if (!(await themePicker.isVisible()) ||
-      JSON.stringify(themeNames) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"])) {
-    throw new Error("Workspace header must expose exactly four approved reference themes");
+  // One fixed Editorial Dark theme; accent and navigation placement remain independently adjustable.
+  if (await page.locator("#header-theme").count() ||
+      await page.locator("[data-visual-theme]").count() !== 0 ||
+      await page.locator("#accent-preset").count() !== 1 ||
+      await page.locator("#accent-color").count() !== 1) {
+    throw new Error("Workspace must expose one fixed Editorial Dark theme and customizable accent controls");
   }
-  await themePicker.selectOption("pinterest");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
-  await themePicker.selectOption("spotify");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
+  const themeAccents = {
+    blue: "#4d8dff",
+    violet: "#9b87f5",
+    teal: "#39d6a0",
+    coral: "#ff7f73",
+    amber: "#f4c16b"
+  };
+  const accentPicker = page.locator("#accent-preset");
+  for (const [preset, accent] of Object.entries(themeAccents)) {
+    await accentPicker.selectOption(preset);
+    await page.waitForFunction(expectedAccent =>
+      getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === expectedAccent,
+      accent
+    );
+  }
+  await accentPicker.selectOption("blue");
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#4d8dff");
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
@@ -335,11 +349,11 @@ try {
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = {
-    theme: "spotify", accent: "#1ed760", density: "comfortable",
+    theme: "editorial_dark", accent: "#4d8dff", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
-  if (preferencesWriteCalls !== 3 || activeTheme !== expectedPreferences.theme ||
+  if (preferencesWriteCalls < 1 || activeTheme !== expectedPreferences.theme ||
       savedPreferences?.theme !== "navy" || savedPreferences?.accent?.toLowerCase() !== expectedPreferences.accent ||
       savedPreferences?.density !== expectedPreferences.density || savedPreferences?.card !== expectedPreferences.card ||
       savedPreferences?.font !== expectedPreferences.font || savedPreferences?.chart !== expectedPreferences.chart) {
@@ -347,7 +361,7 @@ try {
   }
 
   // Create a Shorts job and a saved topic through the real UI forms (mocked API).
-  await page.locator('[data-view="studio"]').click();
+  await page.locator('.nav [data-view="studio"]').click();
   if (!(await page.locator("#studio-jobs").innerText()).includes("제작 대기")) {
     throw new Error("A queued job was incorrectly labeled as awaiting human approval");
   }
@@ -364,22 +378,51 @@ try {
   await page.locator("#create-form button[type=\"submit\"]").click();
   await page.waitForFunction(() => document.querySelector("#topic")?.value === "");
   if (createdJobCalls !== 1) throw new Error("AI Content Studio did not submit a Shorts job request");
-  await page.locator('[data-view="discovery"]').click();
+  await page.locator('.nav [data-view="planning"]').click();
   await page.locator("#saved-topic").fill("NEXUS saved topic smoke");
+  const topicSaveResponsePromise = page.waitForResponse(response => response.url().endsWith("/topic-queue") && response.request().method() === "POST");
   await page.locator("#topic-form button").click();
-  await page.waitForFunction(() => document.querySelector("#saved-topic")?.value === "");
-  if (createdTopicCalls !== 1) throw new Error("Discovery did not save a topic through the workspace API");
+  const topicSaveResponse = await topicSaveResponsePromise;
+  if (!topicSaveResponse.ok()) throw new Error("Content Planning topic save returned " + topicSaveResponse.status());
+  if (createdTopicCalls !== 1) throw new Error("Content Planning POST did not reach the workspace topic-queue API");
+  await page.locator('.nav [data-view="dashboard"]').click();
+  const topicQueueRefresh = page.waitForResponse(response => response.url().endsWith("/topic-queue") && response.request().method() === "GET");
+  await page.locator("#refresh").click();
+  await topicQueueRefresh;
+  await page.locator('.nav [data-view="planning"]').click();
+  await page.waitForFunction(() => document.querySelector("#topic-list")?.textContent.includes("NEXUS saved topic smoke"));
 
   // Human review must require the owner/admin confirmation and send approve/reject actions.
   reviewFixturesEnabled = true;
-  await page.locator('[data-view="dashboard"]').click();
+  await page.locator('.nav [data-view="dashboard"]').click();
+  const dashboardRefresh = page.waitForResponse(response =>
+    response.url().includes("/overview") && response.request().method() === "GET"
+  );
   await page.locator("#refresh").click();
-  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("데이터 동기화 완료"));
-  await page.locator('[data-view="studio"]').click();
+  const dashboardRefreshResponse = await dashboardRefresh;
+  if (!dashboardRefreshResponse.ok()) throw new Error("Dashboard overview refresh returned " + dashboardRefreshResponse.status());
+  await page.waitForFunction(() => {
+    const notice = document.querySelector("#notice")?.textContent || "";
+    return notice.includes("데이터 동기화 완료") ||
+      notice.includes("기본 데이터는 갱신됐고") ||
+      notice.includes("핵심 워크스페이스 데이터를 갱신하지 못했습니다");
+  }, null, { timeout: 10000 }).catch(async () => {
+    const state = await page.evaluate(() => ({
+      notice: document.querySelector("#notice")?.textContent || "",
+      activeView: document.querySelector(".view.active")?.id || "",
+      locale: document.documentElement.lang
+    }));
+    throw new Error("Dashboard refresh did not settle: " + JSON.stringify({ state, apiRequests: apiRequests.slice(-20), pageErrors }));
+  });
+  const dashboardNotice = await page.locator("#notice").textContent();
+  if (!dashboardNotice.includes("데이터 동기화 완료")) {
+    throw new Error("Dashboard refresh completed with partial or failed data: " + dashboardNotice);
+  }
+  await page.locator('.nav [data-view="studio"]').click();
   if (!(await page.locator("#studio-jobs").innerText()).includes("승인 대기")) {
     throw new Error("A rendered review_pending job was not labeled as awaiting human approval");
   }
-  await page.locator('[data-view="review"]').click();
+  await page.locator('.nav [data-view="review"]').click();
   const approvalResponsePromise = page.waitForResponse(response =>
     response.url().endsWith("/approve") && response.request().method() === "POST"
   );
@@ -400,7 +443,7 @@ try {
   }
     // A failing optional topic queue must not blank the core dashboard.
   failTopicQueue = true;
-  await page.locator('[data-view="dashboard"]').click();
+  await page.locator('.nav [data-view="dashboard"]').click();
   await page.locator("#refresh").click();
   await page.waitForFunction(() => document.querySelector("#metrics")?.children.length === 4);
   if (!(await page.locator("#view-dashboard").evaluate(node => node.classList.contains("active")))) {
@@ -416,11 +459,15 @@ try {
   await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("데이터 동기화 완료"));
 
   // Exercise every SaaS workspace section and the required top-of-view navigation.
-  const workspaceViews = ["dashboard", "discovery", "studio", "review", "publishing", "analytics", "operations", "settings"];
+  const workspaceViews = ["dashboard", "discovery", "planning", "studio", "review", "publishing", "analytics", "operations", "settings"];
   for (const view of workspaceViews) {
-    await page.locator('[data-view="' + view + '"]').click();
+    await page.locator('.nav [data-view="' + view + '"]').click();
     if (!(await page.locator("#view-" + view).evaluate(node => node.classList.contains("active")))) {
       throw new Error("NEXUS workspace navigation failed: " + view);
+    }
+    const activeNavigation = await page.locator(".nav [data-view].active").getAttribute("data-view");
+    if (activeNavigation !== view) {
+      throw new Error("Workspace heading and active navigation are inconsistent: expected " + view + ", received " + activeNavigation);
     }
     await page.evaluate(() => window.getSelection()?.removeAllRanges());
     if (view === "dashboard") {
@@ -428,7 +475,7 @@ try {
         mapMarkets: document.querySelectorAll("#global-intelligence-root .ngi-map-point").length,
         countryShapes: document.querySelectorAll("#global-intelligence-root .ngi-country-shape").length,
         landmassFill: getComputedStyle(document.querySelector("#global-intelligence-root .ngi-country-shape")).fill,
-        pipelineStages: document.querySelectorAll("#global-intelligence-root .ngi-pipeline-stage").length,
+        pipelineStages: document.querySelectorAll("#global-intelligence-root .ngi-production-status > b").length,
         duplicateTitleHidden: getComputedStyle(document.querySelector("#view-dashboard>.dashboard-toolbar>div:first-child").parentElement.firstElementChild).display === "none",
         sampleControlVisible: getComputedStyle(document.querySelector("#sample-toggle")).display !== "none"
       }));
@@ -472,7 +519,7 @@ try {
   for (const layout of ["intelligence", "creator", "global", "operations"]) {
     await page.locator("#header-layout").selectOption(layout);
     await page.waitForFunction(value => document.documentElement.dataset.layout === value, layout);
-    await page.locator('[data-view="dashboard"]').click({ force: true });
+    await page.locator('.nav [data-view="dashboard"]').click({ force: true });
     const visualProfile = await page.evaluate(() => ({
       background: getComputedStyle(document.body).backgroundColor,
       panel: getComputedStyle(document.querySelector(".card")).backgroundColor,
@@ -504,24 +551,24 @@ try {
       JSON.stringify(Object.fromEntries(desktopThemeSnapshots)));
   }
 
-  await page.locator('[data-view="settings"]').click();
-  const fixedThemeState = await page.evaluate(() => ({
+  await page.locator('.nav [data-view="settings"]').click();
+  const visualThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
     themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
     headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
-    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
-    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
+    accentControlsVisible: ["#accent-preset", "#accent-color"].every(selector => {
       const control = document.querySelector(selector);
       return control && getComputedStyle(control.closest(".setting")).display !== "none";
-    })
+    }),
+    legacyAppearanceControlsAbsent: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => !document.querySelector(selector))
   }));
-  if (fixedThemeState.theme !== "spotify" || fixedThemeState.visualThemeCount !== 0 ||
-      fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 1 ||
-      JSON.stringify(fixedThemeState.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
-      !fixedThemeState.customAccentControlsHidden || !fixedThemeState.remainingAppearanceControlsVisible) {
-    throw new Error("NEXUS must keep exactly four approved reference themes in the header across menu positions: " + JSON.stringify(fixedThemeState));
+  if (visualThemeState.theme !== "editorial_dark" || visualThemeState.visualThemeCount !== 0 ||
+      visualThemeState.themeCount !== 0 || visualThemeState.headerThemeCount !== 0 ||
+      visualThemeState.headerThemeOptions.length !== 0 ||
+      !visualThemeState.accentControlsVisible || !visualThemeState.legacyAppearanceControlsAbsent) {
+    throw new Error("NEXUS must keep one fixed Editorial Dark theme independent from navigation layout: " + JSON.stringify(visualThemeState));
   }
 
   await page.evaluate(() => {
@@ -529,7 +576,7 @@ try {
     const main = document.querySelector(".main");
     if (main) main.scrollTop = 500;
   });
-  await page.locator('[data-view="discovery"]').click();
+  await page.locator('.nav [data-view="discovery"]').click();
   const scrollState = await page.evaluate(() => ({
     windowY: window.scrollY,
     mainY: document.querySelector(".main")?.scrollTop || 0
@@ -570,29 +617,29 @@ try {
   if (mobileWidth.brandHeight > 26 || mobileWidth.layoutPickerColumns !== 1) {
     throw new Error("NEXUS mobile navigation or layout picker is not compact and readable: " + JSON.stringify(mobileWidth));
   }
-  await page.locator('[data-view="settings"]').click();
+  await page.locator('.nav [data-view="settings"]').click();
   const mobileFixedTheme = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
     themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
     headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
-    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
-    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
+    accentControlsVisible: ["#accent-preset", "#accent-color"].every(selector => {
       const control = document.querySelector(selector);
       return control && getComputedStyle(control.closest(".setting")).display !== "none";
     }),
+    legacyAppearanceControlsAbsent: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => !document.querySelector(selector)),
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "spotify" || mobileFixedTheme.visualThemeCount !== 0 ||
-      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 1 ||
-      JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
-      !mobileFixedTheme.customAccentControlsHidden || !mobileFixedTheme.remainingAppearanceControlsVisible ||
+  if (mobileFixedTheme.theme !== "editorial_dark" || mobileFixedTheme.visualThemeCount !== 0 ||
+      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 0 ||
+      mobileFixedTheme.headerThemeOptions.length !== 0 ||
+      !mobileFixedTheme.accentControlsVisible || !mobileFixedTheme.legacyAppearanceControlsAbsent ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS mobile release must expose exactly four approved reference themes without overflow: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must preserve the fixed Editorial Dark theme and accent controls without overflow: " + JSON.stringify(mobileFixedTheme));
   }
-  await page.locator('[data-view="operations"]').click();
+  await page.locator('.nav [data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth,
@@ -609,7 +656,7 @@ try {
   await page.locator("#header-layout").selectOption("intelligence");
   await page.waitForFunction(() => document.documentElement.dataset.layout === "intelligence");
   for (const view of ["dashboard", "discovery", "studio", "review", "publishing", "analytics", "settings"]) {
-    await page.locator('[data-view="' + view + '"]').click();
+    await page.locator('.nav [data-view="' + view + '"]').click();
     const mobileView = await page.evaluate(() => ({
       viewport: window.innerWidth,
       document: document.documentElement.scrollWidth,
@@ -626,29 +673,29 @@ try {
   const responsiveWidthResults = [];
   for (const width of responsiveWidths) {
     await page.setViewportSize({ width, height: 900 });
-    await page.locator('[data-view="dashboard"]').click();
+    await page.locator('.nav [data-view="dashboard"]').click();
     const metrics = await page.evaluate(() => {
       const main = document.querySelector(".main");
       const map = document.querySelector("#global-intelligence-root .ngi-map-frame");
-      const theme = document.querySelector("#header-theme");
+      const locale = document.querySelector("#header-locale");
       return {
         viewport: window.innerWidth,
         document: document.documentElement.scrollWidth,
         body: document.body.scrollWidth,
         main: main?.getBoundingClientRect().width || 0,
         map: map?.getBoundingClientRect().width || 0,
-        themeRight: theme?.getBoundingClientRect().right || 0
+        localeRight: locale?.getBoundingClientRect().right || 0
       };
     });
     responsiveWidthResults.push({ width, ...metrics });
     if (metrics.document > metrics.viewport + 2 || metrics.body > metrics.viewport + 2 ||
-        metrics.map > metrics.main + 2 || metrics.themeRight > metrics.viewport + 2) {
+        metrics.map > metrics.main + 2 || metrics.localeRight > metrics.viewport + 2) {
       throw new Error("NEXUS foldable/tablet layout overflow at " + width + "px: " + JSON.stringify(responsiveWidthResults));
     }
   }
   await page.setViewportSize({ width: 1365, height: 900 });
   await page.locator("#header-layout").selectOption("intelligence");
-  await page.locator('[data-view="analytics"]').click();
+  await page.locator('.nav [data-view="analytics"]').click();
   await page.locator("#refresh-analytics").click();
   await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("실제 데이터를 새로 조회했습니다"));
   if (analyticsRefreshCalls !== 1) {
@@ -671,7 +718,7 @@ try {
   await returnPage.addInitScript(() => { window.name = "nexus-oauth-return"; });
   await returnPage.goto("http://127.0.0.1:4173/signup?youtube=connected", { waitUntil: "domcontentloaded" });
   await returnPage.waitForSelector("#view-studio.active", { timeout: 10000 });
-  await returnPage.waitForFunction(() => document.querySelector("#heading")?.textContent === "AI Content Studio");
+  await returnPage.waitForFunction(() => document.querySelector("#heading")?.textContent === "AI 콘텐츠 제작");
   const returnedChannelOptions = await returnPage.locator("#channel option").allTextContents();
   if (!returnedChannelOptions.some(value => value.includes("NEXUS Test Channel"))) {
     throw new Error("The cross-tab OAuth return did not load the connected YouTube channel");

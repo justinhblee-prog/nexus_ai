@@ -46,8 +46,8 @@ from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from hosted_trend_store import read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
-from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
-from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError
+from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, YOUTUBE_SCOPES, create_oauth_state, create_pkce_pair
+from tiktok_oauth import TIKTOK_SCOPES, TikTokOAuthConfig, TikTokOAuthError
 from tiktok_hosted_credentials import TikTokHostedCredentialError, resolve_tiktok_inbox_access_token
 from tiktok_inbox_consent import TIKTOK_INBOX_CONSENT_VERSION, TikTokInboxConsentError, build_tiktok_inbox_consent_snapshot
 from tiktok_inbox_delivery import TikTokInboxDeliveryError, deliver_approved_variant_to_tiktok_inbox, reconcile_tiktok_inbox_delivery
@@ -162,6 +162,9 @@ async def enforce_local_origin_and_session(request, call_next):
                 target += f"?{request.url.query}"
             return RedirectResponse(url=target, status_code=307)
     if is_hosted_auth_enabled():
+        # Liveness only: expose no tenant or dependency state to platform probes.
+        if path == "/api/health" and request.method == "GET":
+            return await call_next(request)
         if path in {"/api/hosted/auth-config", "/api/session/status"} and request.method == "GET":
             return await call_next(request)
         if path in {"/api/hosted/youtube/callback", "/api/hosted/tiktok/callback"} and request.method == "GET":
@@ -197,9 +200,22 @@ async def enforce_local_origin_and_session(request, call_next):
     return await call_next(request)
 
 
+@app.get("/api/health")
+def health_check():
+    """Return process liveness only; do not probe tenant data or external services."""
+    return {"status": "ok"}
+
+
 @app.get("/signup")
 def signup_page():
     """Serve the hosted account registration and login experience."""
+    page_path = Path(__file__).resolve().parent / "signup.html"
+    return FileResponse(str(page_path), media_type="text/html; charset=utf-8")
+
+ 
+@app.get("/login")
+def login_page():
+    """Serve the shared account page with the login tab selected."""
     page_path = Path(__file__).resolve().parent / "signup.html"
     return FileResponse(str(page_path), media_type="text/html; charset=utf-8")
 
@@ -310,7 +326,8 @@ class HostedApprovalDelegationReq(BaseModel):
 class HostedWorkspacePreferencesReq(BaseModel):
     locale: str = Field(default="ko", pattern="^(ko|en|ja)$")
     layout: str = Field(default="intelligence", pattern="^(intelligence|creator|global|operations)$")
-    theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")
+    presentation_mode: str = Field(default="intelligence", pattern="^(intelligence|creator|global|executive)$")
+    theme: str = Field(default="aurora", pattern="^(black|charcoal|navy|light|aurora)$")
     accent: str = Field(default="#4d8dff", pattern="^#[0-9A-Fa-f]{6}$")
     card: str = Field(default="rounded", pattern="^(flat|rounded|glass)$")
     density: str = Field(default="comfortable", pattern="^(comfortable|compact)$")
@@ -983,27 +1000,54 @@ def hosted_topic_queue_delete(workspace_id: str, topic_id: UUID, request: Reques
 
 @app.get("/api/hosted/workspaces/{workspace_id}/preferences")
 def hosted_workspace_preferences_get(workspace_id: str, request: Request):
-    """Read this verified user's appearance preferences for a member workspace."""
+    """Read this verified user's appearance and dashboard presentation preferences."""
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
-    defaults = {"locale": "ko", "layout": "intelligence", "theme": "navy", "accent": "#4d8dff", "card": "rounded", "density": "comfortable", "font": "pretendard", "chart": "expanded"}
+    defaults = {"locale": "ko", "layout": "intelligence", "presentation_mode": "intelligence", "theme": "navy", "accent": "#4d8dff", "card": "rounded", "density": "comfortable", "font": "pretendard", "chart": "expanded"}
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        rows = client.select("workspace_preferences", {"select": "locale,layout,theme,accent,card,density,font,chart,updated_at", "workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{user_id}", "limit": "1"}) or []
+        filters = {"workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{user_id}"}
+        fields = "locale,layout,presentation_mode,theme,accent,card,density,font,chart,updated_at"
+        mode_supported = True
+        try:
+            rows = client.select("workspace_preferences", {"select": fields, **filters, "limit": "1"}) or []
+        except SupabaseRestError as exc:
+            if not _workspace_preferences_missing_presentation_mode(exc):
+                raise
+            mode_supported = False
+            rows = client.select("workspace_preferences", {"select": "locale,layout,theme,accent,card,density,font,chart,updated_at", **filters, "limit": "1"}) or []
         if not rows:
-            return {"settings": defaults, "configured": False, "storage": "server"}
-        settings = {key: rows[0][key] for key in defaults}
-        return {"settings": settings, "configured": True, "updated_at": rows[0].get("updated_at"), "storage": "server"}
+            return {"settings": defaults, "configured": False, "storage": "server", "presentation_mode_supported": mode_supported}
+        settings = {key: rows[0].get(key, defaults[key]) for key in defaults}
+        return {"settings": settings, "configured": True, "updated_at": rows[0].get("updated_at"), "storage": "server", "presentation_mode_supported": mode_supported}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="워크스페이스 설정 저장소의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.") from exc
         _hosted_rest_error(exc)
 
 
+def _workspace_preferences_missing_presentation_mode(exc: SupabaseRestError) -> bool:
+    message = str(exc).lower()
+    return exc.status_code in (400, 404) and "presentation_mode" in message and any(
+        marker in message for marker in ("column", "schema cache", "does not exist", "could not find", "not found")
+    )
+
+
+def _workspace_preferences_write(client, filters: dict, payload: dict, *, update: bool) -> tuple[list, bool]:
+    writer = (lambda values: client.update("workspace_preferences", filters, values)) if update else (lambda values: client.insert("workspace_preferences", values))
+    try:
+        return writer(payload), True
+    except SupabaseRestError as exc:
+        if not _workspace_preferences_missing_presentation_mode(exc):
+            raise
+        legacy_payload = {key: value for key, value in payload.items() if key != "presentation_mode"}
+        return writer(legacy_payload), False
+
+
 @app.put("/api/hosted/workspaces/{workspace_id}/preferences")
 def hosted_workspace_preferences_put(workspace_id: str, req: HostedWorkspacePreferencesReq, request: Request):
-    """Persist allowlisted appearance settings under the verified user/workspace pair."""
+    """Persist allowlisted appearance and dashboard presentation settings."""
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
@@ -1014,18 +1058,18 @@ def hosted_workspace_preferences_put(workspace_id: str, req: HostedWorkspacePref
         _require_workspace_member(client, workspace_id, user_id)
         existing = client.select("workspace_preferences", {"select": "preference_id", **filters, "limit": "1"}) or []
         if existing:
-            rows = client.update("workspace_preferences", filters, {**settings, "updated_at": payload["updated_at"]}) or []
+            rows, mode_supported = _workspace_preferences_write(client, filters, {**settings, "updated_at": payload["updated_at"]}, update=True)
         else:
             try:
-                rows = client.insert("workspace_preferences", payload) or []
+                rows, mode_supported = _workspace_preferences_write(client, filters, payload, update=False)
             except SupabaseRestError as insert_error:
                 # Resolve a concurrent first-save race without widening the RLS scope.
                 if insert_error.status_code != 409:
                     raise
-                rows = client.update("workspace_preferences", filters, {**settings, "updated_at": payload["updated_at"]}) or []
+                rows, mode_supported = _workspace_preferences_write(client, filters, {**settings, "updated_at": payload["updated_at"]}, update=True)
         if not rows:
             raise HTTPException(status_code=403, detail="워크스페이스 설정 저장 권한이 없습니다.")
-        return {"saved": True, "settings": settings, "updated_at": payload["updated_at"], "storage": "server"}
+        return {"saved": True, "settings": settings, "updated_at": payload["updated_at"], "storage": "server", "presentation_mode_supported": mode_supported}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="워크스페이스 설정 저장소의 데이터베이스 마이그레이션이 아직 적용되지 않았습니다.") from exc
@@ -1460,17 +1504,23 @@ def _hosted_refresh_display_summary(result: dict) -> None:
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
-def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
+def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily", region: str = "", limit: int = 100):
     """Read shared public trend signals and market aggregates after membership verification."""
     if period not in ("daily", "weekly"):
         raise HTTPException(status_code=422, detail="period must be daily or weekly")
+    if limit < 1 or limit > 500:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
         memberships = client.select("workspace_members", {"select": "role", "workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{request.state.hosted_user['user_id']}", "limit": "1"}) or []
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        result = read_shared_trends(client, limit=100, period_type=period)
+        selected_region = str(region or "").strip().upper()
+        configured_regions = {str(item[0]).strip().upper() for item in getattr(trend_radar, "MARKET_REGIONS", ()) if item and str(item[0]).strip()}
+        if selected_region and selected_region not in (configured_regions | {"GLOBAL"}):
+            raise HTTPException(status_code=422, detail="region is not a configured market or GLOBAL scope")
+        result = read_shared_trends(client, limit=limit, period_type=period, region=selected_region)
         stored_items = result.get("items") or []
         fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         if not fallback_enabled:
@@ -1507,16 +1557,18 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         # Reserve a bounded share for each missing market. The complete
         # fallback payload must stay within the 100-row API response budget.
         fallback_items = []
-        fallback_limits = _trend_fallback_region_limits(fallback_by_region)
+        fallback_limits = _trend_fallback_region_limits(fallback_by_region, total_limit=limit)
         for region in sorted(fallback_by_region):
             ranked = sorted(fallback_by_region[region], key=lambda item: (int(item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()))
             fallback_items.extend({**item, "scope": "on_demand_public_feeds"} for item in ranked[: fallback_limits.get(region, 0)])
+        if selected_region:
+            fallback_items = [item for item in fallback_items if str(item.get("region") or "").strip().upper() == selected_region]
         if not fallback_items:
             return result
 
         for item in stored_items:
             item.setdefault("scope", "shared_public_signals")
-        stored_budget = max(0, 100 - len(fallback_items))
+        stored_budget = max(0, limit - len(fallback_items))
         result["items"] = stored_items[:stored_budget] + fallback_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
@@ -1538,6 +1590,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
             raise HTTPException(status_code=404, detail="Workspace not found")
 
         connections = client.select("youtube_connections", {"select": "connection_id,display_name,status,scopes", "workspace_id": f"eq.{workspace_id}", "provider": "eq.youtube", "status": "in.(connected,reauth_required)", "order": "created_at.asc"}) or []
+        analytics_required_scopes = {"https://www.googleapis.com/auth/yt-analytics.readonly", "https://www.googleapis.com/auth/youtube.readonly"}
         today = date.today()
         end_date = today - timedelta(days=2)
         start_date = end_date - timedelta(days=27)
@@ -1546,7 +1599,13 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
         channel_rows = (
             client.select("shorts_channels", {"select": "channel_id,connection_id,provider_channel_id,display_name", "workspace_id": f"eq.{workspace_id}", "connection_id": "in.(" + ",".join(connection_ids) + ")", "platform": "eq.youtube", "is_active": "eq.true"}) or [] if connection_ids else []
         )
-        if connections and all(item.get("status") == "connected" for item in connections) and channel_rows and not refresh:
+        cached_connection_ids = [str(item.get("connection_id") or "") for item in channel_rows]
+        cache_channel_mapping_complete = (
+            len(cached_connection_ids) == len(connection_ids)
+            and set(cached_connection_ids) == set(connection_ids)
+            and len(set(cached_connection_ids)) == len(cached_connection_ids)
+        )
+        if connections and all(item.get("status") == "connected" and analytics_required_scopes.issubset(set(item.get("scopes") or [])) for item in connections) and channel_rows and cache_channel_mapping_complete and not refresh:
             cutoff = (datetime.now(timezone.utc) - timedelta(hours=12)).isoformat(timespec="seconds")
             channel_ids = [str(item["channel_id"]) for item in channel_rows]
             snapshots = client.select("shorts_analytics_snapshots", {"select": "channel_id,metrics,fetched_at", "workspace_id": f"eq.{workspace_id}", "channel_id": "in.(" + ",".join(channel_ids) + ")", "period": "eq.month", "fetched_at": f"gte.{cutoff}", "order": "fetched_at.desc"}) or []
@@ -1650,7 +1709,7 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 channel_results.append({"connection_id": connection_id, "display_name": connection.get("display_name") or "YouTube", "status": "reauth_required"})
                 continue
             scopes = set(connection.get("scopes") or [])
-            required_scopes = {"https://www.googleapis.com/auth/yt-analytics.readonly", "https://www.googleapis.com/auth/youtube.readonly"}
+            required_scopes = analytics_required_scopes
             if not required_scopes.issubset(scopes):
                 channel_results.append({"connection_id": connection_id, "display_name": connection.get("display_name") or "YouTube", "status": "scope_required"})
                 continue
@@ -1668,7 +1727,10 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 rotated_refresh_token = credentials.refresh_token
                 if rotated_refresh_token and rotated_refresh_token != refresh_token:
                     encrypted_refresh = encrypt_refresh_token(rotated_refresh_token)
-                    admin.upsert_credential(connection_id, workspace_id, encrypted_refresh["ciphertext_hex"], encrypted_refresh["key_version"], sorted(required_scopes), credentials.expiry.isoformat() if credentials.expiry else None)
+                    # Keep every scope the user originally granted. The Analytics client uses
+                    # only its read-only subset; persisting that subset here would silently
+                    # remove the separately granted upload permission from Publishing.
+                    admin.upsert_credential(connection_id, workspace_id, encrypted_refresh["ciphertext_hex"], encrypted_refresh["key_version"], sorted(scopes), credentials.expiry.isoformat() if credentials.expiry else None)
                 analytics = build("youtubeAnalytics", "v2", credentials=credentials, cache_discovery=False)
                 youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
                 report = analytics.reports().query(ids="channel==MINE", startDate=start_text, endDate=end_text, metrics="views,estimatedMinutesWatched,averageViewDuration,likes,comments,shares,subscribersGained,subscribersLost").execute()
@@ -2365,6 +2427,32 @@ def hosted_tiktok_connect(workspace_id: str, request: Request):
         raise HTTPException(status_code=503, detail="TikTok OAuth is not configured") from exc
 
 
+def _mark_social_oauth_connection_reauth_required(admin, connection_id: str, workspace_id: str, provider: str) -> None:
+    """Never leave a provider connection appearing healthy after partial OAuth persistence."""
+    try:
+        updated = admin.update_connection(
+            connection_id,
+            workspace_id,
+            {"status": "reauth_required", "updated_at": datetime.now(timezone.utc).isoformat()},
+        )
+    except Exception as exc:
+        logger.critical(
+            "%s OAuth partial persistence could not be marked for reauthorization",
+            provider,
+            exc_info=True,
+        )
+        raise HTTPException(
+            status_code=503,
+            detail=f"{provider} OAuth persistence is incomplete; connection status could not be made safe",
+        ) from exc
+    if not updated:
+        logger.critical("%s OAuth partial persistence status update matched no connection", provider)
+        raise HTTPException(
+            status_code=503,
+            detail=f"{provider} OAuth persistence is incomplete; connection status could not be made safe",
+        )
+
+
 @app.get("/api/hosted/tiktok/callback")
 def hosted_tiktok_callback(code: str | None = None, state: str | None = None, error: str | None = None, error_description: str | None = None):
     if not state:
@@ -2390,6 +2478,13 @@ def hosted_tiktok_callback(code: str | None = None, state: str | None = None, er
             raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
 
         token_data = config.exchange_code(code)
+        granted_scopes = {scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()}
+        required_scopes = set(TIKTOK_SCOPES)
+        if config.inbox_upload_enabled:
+            required_scopes.add("video.upload")
+        if not required_scopes.issubset(granted_scopes):
+            raise TikTokOAuthError("TikTok did not grant the required account and enabled upload scopes")
+        scopes = [scope for scope in (*TIKTOK_SCOPES, "video.upload") if scope in granted_scopes]
         account = config.fetch_account(token_data["access_token"])
         if account["account_id"] != token_data.get("open_id"):
             raise TikTokOAuthError("TikTok account identity did not match the token subject")
@@ -2397,7 +2492,6 @@ def hosted_tiktok_callback(code: str | None = None, state: str | None = None, er
         if not refresh_token:
             raise TikTokOAuthError("TikTok did not return a refresh token")
         encrypted = encrypt_refresh_token(refresh_token, provider="tiktok")
-        scopes = [scope.strip() for scope in (token_data.get("scope") or "").split(",") if scope.strip()]
         refresh_expires_in = max(60, int(token_data.get("refresh_expires_in") or 15552000))
         token_expires_at = (datetime.now(timezone.utc) + timedelta(seconds=refresh_expires_in)).isoformat()
 
@@ -2415,7 +2509,7 @@ def hosted_tiktok_callback(code: str | None = None, state: str | None = None, er
             admin.upsert_credential(connection_id, state_data["workspace_id"], encrypted["ciphertext_hex"], encrypted["key_version"], scopes, token_expires_at, provider="tiktok")
             admin.upsert_channel({"workspace_id": state_data["workspace_id"], "connection_id": connection_id, "platform": "tiktok", "provider_channel_id": account["account_id"], "display_name": account.get("display_name") or "TikTok account", "created_by": state_data["user_id"]})
         except SupabaseAdminError:
-            admin.update_connection(connection_id, state_data["workspace_id"], {"status": "reauth_required", "updated_at": datetime.now(timezone.utc).isoformat()})
+            _mark_social_oauth_connection_reauth_required(admin, connection_id, state_data["workspace_id"], "TikTok")
             raise
         return RedirectResponse(f"{expected_return_uri}?tiktok=connected", status_code=303)
     except HTTPException:
@@ -2529,13 +2623,17 @@ def hosted_youtube_callback(request: Request, code: str | None = None, state: st
         if not refresh_token:
             logger.warning("YouTube OAuth callback stopped stage=refresh_token_missing request_id=%s", request_id)
             return RedirectResponse(f"{expected_return_uri}?youtube=reauth_required", status_code=303)
+        granted_scopes = set((token_data.get("scope") or "").split())
+        required_scopes = {"openid", "https://www.googleapis.com/auth/youtube.upload"}
+        if not required_scopes.issubset(granted_scopes):
+            raise GoogleOAuthError("Google did not grant the required YouTube upload and account identity scopes")
+        scopes = [scope for scope in YOUTUBE_SCOPES if scope in granted_scopes]
         stage = "verify_google_account"
         account = config.fetch_account(token_data["access_token"])
         stage = "fetch_youtube_channels"
         channels = config.fetch_channels(token_data["access_token"])
         stage = "encrypt_refresh_token"
         encrypted = encrypt_refresh_token(refresh_token)
-        scopes = (token_data.get("scope") or "").split()
         expires_in = max(60, int(token_data.get("expires_in") or 3600))
         token_expires_at = (datetime.now(timezone.utc) + timedelta(seconds=expires_in)).isoformat()
         # Re-check immediately before privileged persistence as the Google round
@@ -2568,7 +2666,7 @@ def hosted_youtube_callback(request: Request, code: str | None = None, state: st
             for channel in channels:
                 admin.upsert_channel({"workspace_id": state_data["workspace_id"], "connection_id": connection_id, "platform": "youtube", "provider_channel_id": channel["channel_id"], "display_name": channel["title"], "created_by": state_data["user_id"]})
         except SupabaseAdminError:
-            admin.update_connection(connection_id, state_data["workspace_id"], {"status": "reauth_required", "updated_at": datetime.now(timezone.utc).isoformat()})
+            _mark_social_oauth_connection_reauth_required(admin, connection_id, state_data["workspace_id"], "YouTube")
             raise
         logger.info("YouTube OAuth callback completed stage=complete channel_count=%s request_id=%s", len(channels), request_id)
         return RedirectResponse(f"{expected_return_uri}?youtube=connected", status_code=303)
@@ -4259,7 +4357,7 @@ def delete_job(job_id: int):
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
-def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
+def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 500, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
     _validate_workspace_id(workspace_id)
     if limit < 1 or limit > 500:
@@ -4277,7 +4375,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # Use the same membership-checked trend reader as the workspace Trends
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
-        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
+        trend_data = hosted_workspace_trends(workspace_id, request, period="daily", region=selected_region, limit=limit)
         items = trend_data.get("items") or []
         rows = [
             {**item, "category": item.get("category") or item.get("matched_channel") or "", "country_code": item.get("region"), "velocity_pct": item.get("growth_pct"), "observed_at": item.get("created_at")}
@@ -4297,6 +4395,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["market_timeseries"] = trend_data.get("market_timeseries") or []
         snapshot["global_timeseries"] = trend_data.get("global_timeseries") or []
         snapshot["country_coverage"] = trend_data.get("country_coverage") or []
+        snapshot["data_quality"] = trend_data.get("data_quality") or {}
         snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
         return snapshot
     except HTTPException:

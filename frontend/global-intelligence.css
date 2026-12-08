@@ -606,6 +606,11 @@
 #global-intelligence-root .ngi-map-point text{fill:#d9eaff;stroke:#071321}
 #global-intelligence-root .ngi-map-pulse{animation:ngi-map-pulse 2.6s ease-out infinite}
 #global-intelligence-root .ngi-map-point.is-observed .ngi-map-dot{fill:#38e0bd;stroke:#d9fff8}
+/* Marker labels stay decorative so they do not block country geometry; marker dots remain interactive. */
+#global-intelligence-root .ngi-map-points text{pointer-events:none!important}
+#global-intelligence-root .ngi-map-pulse{pointer-events:none!important}
+#global-intelligence-root .ngi-map-points .ngi-map-point{pointer-events:all!important;cursor:pointer}
+#global-intelligence-root .ngi-map-points .ngi-map-point>*{pointer-events:all}
 #global-intelligence-root .ngi-map-point.is-selected .ngi-map-dot{fill:#c4a7ff;stroke:#fff;filter:drop-shadow(0 0 9px #9c7bff)}
 #global-intelligence-root .ngi-cross-market{min-width:0;align-content:start;padding:20px;border-color:#34305f;background:radial-gradient(ellipse at 100% 0%,#895bff26,transparent 48%),linear-gradient(145deg,#15152c,#0a1020)}
 #global-intelligence-root .ngi-cross-market .ngi-overlap-grid{grid-template-columns:minmax(0,1fr);gap:9px}
@@ -725,3 +730,215 @@
 @keyframes ngi-country-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:620px){#global-intelligence-root .ngi-country-trend{grid-template-columns:minmax(0,1fr) auto}#global-intelligence-root .ngi-country-trend a{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-country-panel{animation:none}}
+
+/* The analytics hierarchy is stable across the four legacy preference presets. */
+:root[data-presentation] #global-intelligence-root .ngi-five-area{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row;gap:16px}
+:root[data-presentation] #global-intelligence-root .ngi-five-area>*{grid-column:1/-1!important;grid-row:auto!important;order:initial!important}
+
+.ngi-loading--dashboard{min-height:210px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:28px;border:1px solid var(--line,#263c5d);border-radius:18px;background:radial-gradient(ellipse at 50% 0%,rgba(30,215,96,.09),transparent 62%),var(--panel,#0b101d);text-align:center}
+.ngi-loading--dashboard strong{font-size:14px;color:var(--text,#f4f7fb)}
+.ngi-loading__spinner{width:34px;height:34px;border:3px solid rgba(145,160,184,.22);border-top-color:var(--accent,#1ed760);border-radius:50%;animation:ngi-loading-spin .85s linear infinite}
+.ngi-loading__progress{position:relative;width:min(240px,72%);height:4px;overflow:hidden;border-radius:99px;background:rgba(145,160,184,.16)}
+.ngi-loading__progress i{position:absolute;inset:0 auto 0 -42%;width:42%;border-radius:inherit;background:linear-gradient(90deg,transparent,var(--accent,#1ed760),transparent);animation:ngi-loading-sweep 1.5s ease-in-out infinite}
+@keyframes ngi-loading-spin{to{transform:rotate(360deg)}}
+@keyframes ngi-loading-sweep{to{left:100%}}
+@media(prefers-reduced-motion:reduce){.ngi-loading__spinner,.ngi-loading__progress i{animation:none}.ngi-loading__spinner{border-top-color:var(--accent,#1ed760);border-right-color:var(--accent,#1ed760)}}
+
+.ngi-source-breakdown{margin-top:14px;padding:16px;border:1px solid var(--line,#263c5d);border-radius:13px;background:var(--panel,#0b101d)}
+.ngi-source-breakdown h4{margin:0 0 6px;font-size:13px}
+.ngi-source-breakdown>p{margin:0 0 10px;color:var(--muted,#91a0b8);font-size:11px;line-height:1.55}
+.ngi-source-breakdown ul{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.ngi-source-breakdown li{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 10px;border:1px solid var(--line,#263c5d);border-radius:9px;background:var(--inset,#060a14);font-size:11px}
+.ngi-source-breakdown li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ngi-source-breakdown li b{color:var(--green,#39d6a0);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ngi-source-breakdown li small{color:var(--rose,#fb8295);white-space:nowrap}
+.ngi-reference-resources li{align-items:flex-start}
+.ngi-reference-resources li span{display:grid;gap:4px}
+.ngi-reference-resources li a{color:var(--accent,#5b91ff);font-weight:700;text-decoration:none}
+.ngi-reference-resources li a:hover{text-decoration:underline}
+.ngi-reference-resources li span small{white-space:normal;color:var(--muted,#91a0b8);line-height:1.45}
+.ngi-reference-resources li .ngi-reference-status{max-width:230px;white-space:normal;text-align:right;color:var(--muted,#91a0b8);font-weight:500;line-height:1.45}
+@media(max-width:680px){.ngi-reference-resources li{flex-direction:column}.ngi-reference-resources li .ngi-reference-status{max-width:none;text-align:left}}
+.ngi-topic-detail{display:grid;gap:12px;width:100%}
+.ngi-topic-back,.ngi-topic-create{width:100%;padding:9px 11px;border:1px solid var(--line,#263c5d);border-radius:9px;background:var(--inset,#060a14);color:var(--text,#f4f7fb);font:inherit;font-size:11px;text-align:left;cursor:pointer}
+.ngi-topic-back{color:var(--accent,#5b91ff)}
+.ngi-topic-kicker{font-size:10px;color:var(--muted,#91a0b8);overflow-wrap:anywhere}
+.ngi-topic-detail h4{margin:0;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.ngi-topic-detail>p{margin:0;color:var(--muted,#91a0b8);font-size:10px;line-height:1.5}
+.ngi-topic-detail dl{display:grid;gap:7px;margin:0}
+.ngi-topic-detail dl>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line,#263c5d);font-size:10px}
+.ngi-topic-detail dt{color:var(--muted,#91a0b8)}
+.ngi-topic-detail dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ngi-topic-source{display:inline-flex;justify-content:center;padding:9px 11px;border:1px solid var(--line,#263c5d);border-radius:9px;color:var(--accent,#5b91ff);font-size:11px;text-decoration:none}
+.ngi-topic-source.is-unavailable{color:var(--muted,#91a0b8)}
+.ngi-topic-create{background:var(--accent,#1ed760);border-color:transparent;color:#07101d;font-weight:800;text-align:center}
+.ngi-topic-detail button:focus-visible,.ngi-topic-source:focus-visible{outline:2px solid var(--accent,#5b91ff);outline-offset:3px}
+
+/* Five analytical areas are the dashboard's information architecture. */
+#global-intelligence-root .ngi-five-area{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;}
+#global-intelligence-root .ngi-five-area .ngi-header{padding:clamp(20px,2.6vw,32px);}
+#global-intelligence-root .ngi-demo-notice{padding:11px 14px;border:1px solid #fbbf2466;border-radius:11px;background:#fbbf2410;color:#fbbf24;font-size:11px;line-height:1.5;}
+#global-intelligence-root .ngi-analysis-section{display:grid;gap:15px;min-width:0;padding:clamp(16px,2vw,24px);border:1px solid var(--line,#263c5d);border-radius:18px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent,#5b91ff) 5%,var(--panel,#0b101d)),var(--panel,#0b101d) 48%);}
+#global-intelligence-root .ngi-area-heading{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line,#263c5d);}
+#global-intelligence-root .ngi-area-heading>span{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--accent,#5b91ff) 15%,transparent);color:var(--accent,#5b91ff);font-weight:900;font-size:14px;}
+#global-intelligence-root .ngi-area-heading small{color:var(--accent,#5b91ff);font-size:9px;font-weight:900;letter-spacing:.13em;}
+#global-intelligence-root .ngi-area-heading h3{margin-top:4px;font-size:clamp(15px,1.6vw,20px);line-height:1.35;}
+#global-intelligence-root .ngi-area-heading>b{padding:7px 10px;border:1px solid var(--line,#263c5d);border-radius:999px;color:var(--muted,#91a0b8);font-size:10px;white-space:nowrap;}
+#global-intelligence-root .ngi-global-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,.72fr);gap:16px;align-items:stretch;}
+#global-intelligence-root .ngi-five-area .ngi-map-frame{min-width:0;min-height:310px;padding:10px;border:1px solid #233a56;border-radius:14px;background:radial-gradient(ellipse at 48% 45%,#10243a,#07101d 72%);}
+#global-intelligence-root .ngi-five-area .ngi-world-map{display:block;width:100%;height:auto;min-height:0;max-width:100%;aspect-ratio:2/1;}
+#global-intelligence-root .ngi-five-area .ngi-region-panel{display:flex;flex-direction:column;gap:9px;min-width:0;padding:16px;border:1px solid #2b4968;border-radius:14px;background:linear-gradient(155deg,#10243a,#091421);}
+#global-intelligence-root .ngi-region-summary{display:grid;gap:6px;padding-bottom:10px;border-bottom:1px solid #263b53;}
+#global-intelligence-root .ngi-region-summary strong{font-size:18px;}.ngi-region-summary span{color:var(--muted,#91a0b8);font-size:10px;}
+#global-intelligence-root .ngi-region-summary>b{font-size:28px;color:var(--accent,#5b91ff);}.ngi-region-summary>b small{font-size:11px;color:var(--muted,#91a0b8);font-weight:500;}
+#global-intelligence-root .ngi-region-placeholder{display:grid;align-content:center;justify-items:start;gap:9px;height:100%;min-height:220px;}
+#global-intelligence-root .ngi-region-placeholder>span{font-size:30px;color:var(--accent,#5b91ff);}
+#global-intelligence-root .ngi-region-placeholder strong{font-size:16px;}
+#global-intelligence-root .ngi-region-placeholder p,#global-intelligence-root .ngi-global-footnote{margin:0;color:var(--muted,#91a0b8);font-size:10px;line-height:1.65;}
+#global-intelligence-root .ngi-region-topic{display:grid;gap:4px;padding:9px 10px;border:1px solid #263b53;border-radius:9px;background:#071321;color:var(--text,#f4f7fb);text-align:left;cursor:pointer;}
+#global-intelligence-root .ngi-region-topic:hover{border-color:var(--accent,#5b91ff);}
+#global-intelligence-root .ngi-region-topic strong{font-size:11px;}.ngi-region-topic small{color:var(--muted,#91a0b8);font-size:9px;}
+#global-intelligence-root .ngi-global-footnote{padding:0 2px;}
+#global-intelligence-root .ngi-growth-layout{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1.2fr);gap:16px;}
+#global-intelligence-root .ngi-growth-chart{align-self:start;padding:14px;border:1px solid var(--line,#263c5d);border-radius:13px;background:var(--inset,#060a14);}
+#global-intelligence-root .ngi-growth-chart>p{color:var(--muted,#91a0b8);font-size:9px;line-height:1.5;}
+#global-intelligence-root .ngi-growth-list,#global-intelligence-root .ngi-opportunity-list,#global-intelligence-root .ngi-shared-trends{display:grid;gap:8px;min-width:0;}
+#global-intelligence-root .ngi-analysis-row{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(125px,.6fr) auto;align-items:center;gap:10px;padding:10px;border:1px solid var(--line,#263c5d);border-radius:11px;background:var(--inset,#060a14);}
+#global-intelligence-root .ngi-analysis-rank{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#14263a;color:var(--accent,#5b91ff);font-size:10px;font-weight:900;}
+#global-intelligence-root .ngi-analysis-main{display:grid;gap:4px;min-width:0;}.ngi-analysis-main strong{font-size:11px;overflow-wrap:anywhere;}.ngi-analysis-main small,.ngi-analysis-metric small{color:var(--muted,#91a0b8);font-size:9px;line-height:1.4;}
+#global-intelligence-root .ngi-analysis-metric{display:grid;gap:4px;min-width:0;}.ngi-analysis-metric>b{font-size:11px;overflow-wrap:anywhere;}
+#global-intelligence-root .ngi-row-action{padding:7px 9px;border:1px solid color-mix(in srgb,var(--accent,#5b91ff) 45%,var(--line));border-radius:8px;background:color-mix(in srgb,var(--accent,#5b91ff) 10%,transparent);color:var(--accent,#5b91ff);font-size:9px;font-weight:800;cursor:pointer;}
+#global-intelligence-root .ngi-row-action:disabled{opacity:.45;cursor:not-allowed;}
+#global-intelligence-root .ngi-platform-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,.48fr) minmax(0,1fr);align-items:stretch;gap:12px;}
+#global-intelligence-root .ngi-platform-grid article{display:grid;align-content:start;gap:9px;padding:16px;border:1px solid var(--line,#263c5d);border-radius:13px;background:var(--inset,#060a14);}
+#global-intelligence-root .ngi-platform-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#e11d481f;color:#fb7185;font-size:19px;font-weight:900;}
+#global-intelligence-root .ngi-platform-mark.tiktok{background:#22d3ee1c;color:#67e8f9;}
+#global-intelligence-root .ngi-platform-grid h4{font-size:15px;}.ngi-platform-grid strong{font-size:11px;color:var(--muted,#91a0b8);}.ngi-platform-grid p{font-size:10px;line-height:1.6;color:var(--muted,#91a0b8);}
+#global-intelligence-root .ngi-platform-divider{display:grid;place-items:center;padding:10px;color:var(--muted,#91a0b8);font-size:9px;text-align:center;line-height:1.6;}
+#global-intelligence-root .ngi-shared-trends{padding-top:14px;border-top:1px solid var(--line,#263c5d);}.ngi-shared-trends h4{font-size:12px;margin-bottom:2px;}
+#global-intelligence-root .ngi-production-status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px;border:1px solid var(--line,#263c5d);border-radius:12px;background:var(--inset,#060a14);}
+#global-intelligence-root .ngi-production-status span{margin-right:auto;color:var(--muted,#91a0b8);font-size:10px;}.ngi-production-status>b{font-size:10px;}
+#global-intelligence-root .ngi-production-status button{padding:8px 11px;border:0;border-radius:8px;background:var(--accent,#5b91ff);color:#07101d;font-size:10px;font-weight:800;cursor:pointer;}
+#global-intelligence-root .ngi-quality-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;}
+#global-intelligence-root .ngi-quality-grid article{display:grid;gap:8px;padding:14px;border:1px solid var(--line,#263c5d);border-radius:11px;background:var(--inset,#060a14);}
+#global-intelligence-root .ngi-quality-grid small{color:var(--muted,#91a0b8);font-size:10px;}.ngi-quality-grid strong{font-size:21px;font-variant-numeric:tabular-nums;}
+#global-intelligence-root .ngi-quality-foot{padding:12px;border-left:3px solid var(--accent,#5b91ff);background:color-mix(in srgb,var(--accent,#5b91ff) 6%,transparent);color:var(--muted,#91a0b8);font-size:10px;line-height:1.6;}
+#global-intelligence-root .ngi-quality-warning{padding:10px;border:1px solid #fbbf2466;border-radius:9px;color:#fbbf24;font-size:10px;}
+@media(max-width:980px){#global-intelligence-root .ngi-global-layout{grid-template-columns:minmax(0,1fr)}#global-intelligence-root .ngi-region-panel{min-height:180px}#global-intelligence-root .ngi-region-placeholder{min-height:120px}}
+@media(max-width:720px){#global-intelligence-root .ngi-growth-layout{grid-template-columns:minmax(0,1fr)}#global-intelligence-root .ngi-platform-grid{grid-template-columns:1fr 1fr}#global-intelligence-root .ngi-platform-divider{grid-column:1/-1;grid-row:2}#global-intelligence-root .ngi-analysis-row{grid-template-columns:30px minmax(0,1fr) auto}#global-intelligence-root .ngi-analysis-metric{grid-column:2;grid-row:2}#global-intelligence-root .ngi-row-action{grid-column:3;grid-row:1/3}}
+@media(max-width:540px){#global-intelligence-root .ngi-area-heading{grid-template-columns:34px minmax(0,1fr)}#global-intelligence-root .ngi-area-heading>span{width:31px;height:31px}#global-intelligence-root .ngi-area-heading>b{grid-column:2;justify-self:start}#global-intelligence-root .ngi-quality-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#global-intelligence-root .ngi-platform-grid{grid-template-columns:1fr}#global-intelligence-root .ngi-platform-divider{grid-column:auto;grid-row:auto}#global-intelligence-root .ngi-production-status{align-items:flex-start;flex-direction:column}}
+
+/* Four data-backed dashboard presentations. The selected theme and navigation dock
+   remain independent; every mode rearranges the same live panels and actions. */
+.dashboard-presentation-setting{margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.dashboard-presentation-setting>p{max-width:760px;margin:6px 0 12px;color:var(--muted);font-size:12px;line-height:1.6}
+.dashboard-presentation-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dashboard-presentation-choice{display:grid;grid-template-columns:82px minmax(0,1fr);align-items:center;gap:12px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--inset);color:var(--text);text-align:left;cursor:pointer}
+.dashboard-presentation-choice:hover,.dashboard-presentation-choice[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--inset))}
+.dashboard-presentation-choice:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dashboard-presentation-choice strong{display:block;font-size:12px;line-height:1.4}
+.dashboard-presentation-choice small{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.45}
+.dashboard-mode-wireframe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,12px);gap:3px;height:42px;min-width:0}
+.dashboard-mode-wireframe i{display:block;min-width:0;border:1px solid color-mix(in srgb,var(--accent) 24%,var(--line));border-radius:3px;background:var(--panel)}
+.dashboard-mode-wireframe.intelligence i:nth-child(1){grid-column:span 2;grid-row:span 2}
+.dashboard-mode-wireframe.creator i:nth-child(1){grid-row:span 3;background:color-mix(in srgb,var(--accent) 18%,var(--panel))}
+.dashboard-mode-wireframe.global i:nth-child(1){grid-column:span 2;background:color-mix(in srgb,var(--accent) 18%,var(--panel))}
+.dashboard-mode-wireframe.executive i:nth-child(-n+3){background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+.dashboard-mode-picker{display:flex;align-items:center;gap:7px;min-width:170px}
+.dashboard-mode-picker label{color:var(--muted);font-size:11px;white-space:nowrap}
+.dashboard-mode-picker select{min-width:150px;max-width:205px}
+
+:root[data-presentation] #global-intelligence-root .ngi-shell{grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:row;gap:16px}
+:root[data-presentation] #global-intelligence-root .ngi-header,
+:root[data-presentation] #global-intelligence-root .ngi-kpis,
+:root[data-presentation] #global-intelligence-root .ngi-trend-heading,
+:root[data-presentation] #global-intelligence-root .ngi-toolbar,
+:root[data-presentation] #global-intelligence-root .ngi-grid,
+:root[data-presentation] #global-intelligence-root .ngi-foot{grid-column:1/-1}
+:root[data-presentation] #global-intelligence-root .ngi-map-intelligence{grid-column:span 8}
+:root[data-presentation] #global-intelligence-root .ngi-pipeline{grid-column:span 4}
+:root[data-presentation] #global-intelligence-root .ngi-timeline{grid-column:span 5}
+:root[data-presentation] #global-intelligence-root .ngi-section[aria-label="Country coverage"]{grid-column:span 7}
+:root[data-presentation] #global-intelligence-root .ngi-section[aria-label="Public feed health"]{grid-column:span 6}
+:root[data-presentation] #global-intelligence-root .ngi-section[aria-label="Category intelligence"]{grid-column:span 6}
+
+/* Intelligence: market KPIs, interactive map and action pipeline form the command center. */
+:root[data-presentation="intelligence"] #global-intelligence-root .ngi-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+:root[data-presentation="intelligence"] #global-intelligence-root .ngi-map-intelligence{grid-column:1/span 8}
+:root[data-presentation="intelligence"] #global-intelligence-root .ngi-pipeline{grid-column:9/-1}
+
+/* Creator: recent production and source-backed trend cards lead into the same market context. */
+:root[data-presentation="creator"] #global-intelligence-root .ngi-pipeline{order:2;grid-column:1/-1}
+:root[data-presentation="creator"] #global-intelligence-root .ngi-trend-heading{order:3}
+:root[data-presentation="creator"] #global-intelligence-root .ngi-toolbar{order:4}
+:root[data-presentation="creator"] #global-intelligence-root .ngi-grid{order:5;grid-template-columns:repeat(auto-fill,minmax(245px,1fr))}
+:root[data-presentation="creator"] #global-intelligence-root .ngi-map-intelligence{order:6;grid-column:1/-1}
+:root[data-presentation="creator"] #global-intelligence-root .ngi-section[aria-label="Category intelligence"]{order:7;grid-column:span 6}
+:root[data-presentation="creator"] #global-intelligence-root .ngi-timeline{order:8;grid-column:span 6}
+:root[data-presentation="creator"] #global-intelligence-root .ngi-section[aria-label="Country coverage"]{order:9;grid-column:1/-1}
+:root[data-presentation="creator"] #global-intelligence-root .ngi-section[aria-label="Public feed health"]{order:10;grid-column:1/-1}
+
+/* Global Analytics: map, observation timeline, coverage and source quality get equal weight. */
+:root[data-presentation="global"] #global-intelligence-root .ngi-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+:root[data-presentation="global"] #global-intelligence-root .ngi-map-intelligence{grid-column:1/span 8}
+:root[data-presentation="global"] #global-intelligence-root .ngi-timeline{grid-column:9/-1;align-self:stretch}
+:root[data-presentation="global"] #global-intelligence-root .ngi-section[aria-label="Country coverage"]{grid-column:1/-1}
+:root[data-presentation="global"] #global-intelligence-root .ngi-section[aria-label="Public feed health"]{grid-column:span 7}
+:root[data-presentation="global"] #global-intelligence-root .ngi-section[aria-label="Category intelligence"]{grid-column:span 5}
+:root[data-presentation="global"] #global-intelligence-root .ngi-pipeline{grid-column:1/-1}
+
+/* Executive Intelligence: decision signals and risks lead; detail stays available below. */
+:root[data-presentation="executive"] #global-intelligence-root .ngi-header{padding:clamp(22px,3vw,36px);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+:root[data-presentation="executive"] #global-intelligence-root .ngi-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+:root[data-presentation="executive"] #global-intelligence-root .ngi-kpis>div{min-height:108px}
+:root[data-presentation="executive"] #global-intelligence-root .ngi-pipeline{order:2;grid-column:1/span 7}
+:root[data-presentation="executive"] #global-intelligence-root .ngi-section[aria-label="Public feed health"]{order:3;grid-column:8/-1}
+:root[data-presentation="executive"] #global-intelligence-root .ngi-map-intelligence{order:4;grid-column:1/-1}
+:root[data-presentation="executive"] #global-intelligence-root .ngi-timeline{order:5;grid-column:span 4}
+:root[data-presentation="executive"] #global-intelligence-root .ngi-section[aria-label="Country coverage"]{order:6;grid-column:span 8}
+:root[data-presentation="executive"] #global-intelligence-root .ngi-section[aria-label="Category intelligence"]{order:7;grid-column:1/-1}
+
+@media(max-width:980px){
+  :root[data-presentation] #global-intelligence-root .ngi-shell{grid-template-columns:repeat(6,minmax(0,1fr))}
+  :root[data-presentation="intelligence"] #global-intelligence-root .ngi-map-intelligence,
+  :root[data-presentation="global"] #global-intelligence-root .ngi-map-intelligence{grid-column:1/span 4}
+  :root[data-presentation="intelligence"] #global-intelligence-root .ngi-pipeline,
+  :root[data-presentation="global"] #global-intelligence-root .ngi-timeline{grid-column:5/-1}
+  :root[data-presentation="executive"] #global-intelligence-root .ngi-pipeline{grid-column:1/span 4}
+  :root[data-presentation="executive"] #global-intelligence-root .ngi-section[aria-label="Public feed health"]{grid-column:5/-1}
+}
+@media(max-width:680px){
+  .dashboard-presentation-options{grid-template-columns:1fr}
+  .dashboard-mode-picker{width:100%;min-width:0}
+  .dashboard-mode-picker select{flex:1;min-width:0;max-width:none}
+  :root[data-presentation] #global-intelligence-root .ngi-shell{grid-template-columns:minmax(0,1fr);gap:12px}
+  :root[data-presentation] #global-intelligence-root .ngi-shell>*{grid-column:1/-1!important;grid-row:auto!important}
+  :root[data-presentation] #global-intelligence-root .ngi-map-intelligence{grid-template-columns:minmax(0,1fr)}
+}
+
+:root[data-presentation] #global-intelligence-root .ngi-five-area{grid-template-columns:minmax(0,1fr)!important;grid-auto-flow:row;gap:16px}
+:root[data-presentation] #global-intelligence-root .ngi-five-area>*{grid-column:1/-1!important;grid-row:auto!important;order:initial!important}
+
+
+/* Current five-area dashboard: explicit market coverage and category evidence. */
+#global-intelligence-root .ngi-coverage-details{
+ margin-top:12px;padding:12px 14px;border:1px solid var(--line,#263c5d);border-radius:12px;background:var(--panel,#0b101d)
+}
+#global-intelligence-root .ngi-coverage-details>summary{
+ cursor:pointer;list-style:none;color:var(--text,#f4f7fb);font-size:12px;font-weight:700
+}
+#global-intelligence-root .ngi-coverage-details>summary::-webkit-details-marker{display:none}
+#global-intelligence-root .ngi-coverage-details>summary:after{content:"＋";float:right;color:var(--accent,#4d8dff)}
+#global-intelligence-root .ngi-coverage-details[open]>summary:after{content:"−"}
+#global-intelligence-root .ngi-coverage-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:12px;max-height:310px;overflow:auto}
+#global-intelligence-root .ngi-coverage-item{display:grid;gap:4px;min-width:0;padding:9px;border:1px solid var(--line,#263c5d);border-radius:9px;background:var(--inset,#060a14)}
+#global-intelligence-root .ngi-coverage-item strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text,#f4f7fb);font-size:11px}
+#global-intelligence-root .ngi-coverage-item small{color:var(--muted,#91a0b8);font-size:9px}
+#global-intelligence-root .ngi-coverage-item b{color:var(--accent,#4d8dff);font-size:10px}
+#global-intelligence-root .ngi-category-intelligence{display:grid;gap:8px;margin-top:14px;padding:14px;border:1px solid var(--line,#263c5d);border-radius:12px;background:var(--panel,#0b101d)}
+#global-intelligence-root .ngi-category-intelligence h4{margin:0;color:var(--text,#f4f7fb);font-size:12px}
+#global-intelligence-root .ngi-category-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line,#263c5d)}
+#global-intelligence-root .ngi-category-row strong{color:var(--text,#f4f7fb);font-size:11px}
+#global-intelligence-root .ngi-category-row span{color:var(--muted,#91a0b8);font-size:10px;text-align:right}
+@media(max-width:980px){#global-intelligence-root .ngi-coverage-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){#global-intelligence-root .ngi-coverage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#global-intelligence-root .ngi-category-row{align-items:flex-start;flex-direction:column;gap:4px}#global-intelligence-root .ngi-category-row span{text-align:left}}

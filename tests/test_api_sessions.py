@@ -34,10 +34,32 @@ class SignedSessionTests(unittest.TestCase):
         self.assertEqual(Path(response.path).name, "workspace.html")
         self.assertTrue(response.media_type.startswith("text/html"))
 
+    def test_hosted_liveness_probe_is_public_and_returns_no_tenant_state(self):
+        async def next_response(_request):
+            return Response(status_code=204)
+
+        with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
+            response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/health"), next_response))
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(self.api.health_check(), {"status": "ok"})
+
+    def test_hosted_liveness_probe_does_not_exempt_other_api_routes(self):
+        async def next_response(_request):
+            return Response(status_code=204)
+
+        with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
+            response = asyncio.run(self.api.enforce_local_origin_and_session(self._request("/api/overview"), next_response))
+        self.assertEqual(response.status_code, 503)
+
     def test_root_keeps_legacy_dashboard_in_local_mode(self):
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "false"}):
             response = self.api.serve_home()
         self.assertEqual(Path(response.path).name, "index.html")
+
+    def test_login_route_serves_shared_auth_page(self):
+        response = self.api.login_page()
+        self.assertEqual(Path(response.path).name, "signup.html")
+        self.assertTrue(response.media_type.startswith("text/html"))
 
     def test_hosted_ui_redirects_unique_preview_host_to_canonical_origin(self):
         async def next_response(_request):
@@ -410,7 +432,7 @@ class SignedSessionTests(unittest.TestCase):
         config = types.SimpleNamespace(
             redirect_uri=admin_state["redirect_uri"],
             app_url="https://app.example.test",
-            exchange_code=Mock(return_value={"access_token": "temporary-access", "refresh_token": "refresh-secret", "scope": "youtube.upload youtube.readonly", "expires_in": 3600}),
+            exchange_code=Mock(return_value={"access_token": "temporary-access", "refresh_token": "refresh-secret", "scope": "openid https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly", "expires_in": 3600}),
             fetch_account=Mock(return_value={"account_id": "google-account-123", "email": "owner@example.test", "name": "Owner"}),
             fetch_channels=Mock(return_value=[{"channel_id": "UC123", "title": "NEXUS"}, {"channel_id": "UC456", "title": "Second"}]),
         )
@@ -456,7 +478,7 @@ class SignedSessionTests(unittest.TestCase):
         config = types.SimpleNamespace(
             redirect_uri=admin_state["redirect_uri"],
             app_url="https://app.example.test",
-            exchange_code=Mock(return_value={"access_token": "temporary-access", "refresh_token": "refresh-secret", "scope": "youtube.upload", "expires_in": 3600}),
+            exchange_code=Mock(return_value={"access_token": "temporary-access", "refresh_token": "refresh-secret", "scope": "openid https://www.googleapis.com/auth/youtube.upload", "expires_in": 3600}),
             fetch_account=Mock(return_value={"account_id": "google-account-123"}),
             fetch_channels=Mock(return_value=[{"channel_id": "UC123", "title": "NEXUS"}]),
         )
@@ -696,7 +718,7 @@ class SignedSessionTests(unittest.TestCase):
         config = Mock()
         config.app_url = "https://app.example.test"
         config.redirect_uri = state_data["redirect_uri"]
-        config.exchange_code.return_value = {"access_token": "ACCESS_TOKEN_SENTINEL", "refresh_token": "REFRESH_TOKEN_SENTINEL", "scope": "https://www.googleapis.com/auth/youtube.upload", "expires_in": 3600}
+        config.exchange_code.return_value = {"access_token": "ACCESS_TOKEN_SENTINEL", "refresh_token": "REFRESH_TOKEN_SENTINEL", "scope": "openid https://www.googleapis.com/auth/youtube.upload", "expires_in": 3600}
         config.fetch_account.return_value = {"account_id": "GOOGLE_ACCOUNT_SENTINEL", "email": "private@example.test"}
         config.fetch_channels.return_value = [{"channel_id": "YOUTUBE_CHANNEL_SENTINEL", "title": "Private Test Channel"}]
 
@@ -770,7 +792,7 @@ class SignedSessionTests(unittest.TestCase):
             if table == "workspace_members":
                 return [{"role": "owner"}]
             if table == "youtube_connections":
-                return [{"connection_id": connection_id, "display_name": "NEXUS YouTube", "status": "connected", "scopes": []}]
+                return [{"connection_id": connection_id, "display_name": "NEXUS YouTube", "status": "connected", "scopes": ["https://www.googleapis.com/auth/yt-analytics.readonly", "https://www.googleapis.com/auth/youtube.readonly"]}]
             if table == "shorts_channels":
                 self.assertEqual(params["workspace_id"], "eq." + workspace_id)
                 return [{"channel_id": channel_id, "connection_id": connection_id, "provider_channel_id": "UC_TEST", "display_name": "NEXUS Test Channel"}]

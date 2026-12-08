@@ -9,8 +9,8 @@ class WorkspacePreferencesMigrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.sql = (ROOT / "supabase/migrations/20261129050137_nexus_workspace_preferences.sql").read_text(encoding="utf-8")
-        cls.aurora_sql = (ROOT / "supabase/migrations/20261203184500_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8")
-        cls.locale_sql = (ROOT / "supabase/migrations/20261203210000_nexus_workspace_ui_locale.sql").read_text(encoding="utf-8")
+        cls.aurora_sql = (ROOT / "supabase/migrations/20261204142025_nexus_workspace_aurora_theme.sql").read_text(encoding="utf-8")
+        cls.locale_sql = (ROOT / "supabase/migrations/20261204142031_nexus_workspace_ui_locale.sql").read_text(encoding="utf-8")
 
     def test_preferences_are_scoped_to_user_and_workspace(self):
         self.assertIn("workspace_id text NOT NULL REFERENCES public.workspaces(workspace_id) ON DELETE CASCADE", self.sql)
