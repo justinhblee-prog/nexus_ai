@@ -1,3 +1,15 @@
+## NEXUS-MULTILINGUAL-IDENTITY-ATOMIC-REVIEW-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI running; no live/provider action.**
+- Scope: make human approval of a multilingual identity candidate atomic across every matched local trend row and the candidate review record. If any source row is stale/missing, roll back all identity stamps and retain `pending_human_review`.
+- Track: backend/data integrity; isolated write set `trend_identity_candidates.py` and `tests/test_trend_identity_candidates.py`.
+- Implementation commit: `c50a65876cc952ca800f725b2361b7b6737ff2ca`; regression-test commit / code+test head: `adcac78b559fcdcbd3ce057071f0105290d44a4d`.
+- Acceptance: successful approvals stamp all exact evidence rows and approve the candidate; stale evidence stamps none and leaves the candidate pending. Existing identity review and persistence tests remain unchanged.
+- Verification: exact-head runs were triggered for `adcac78b559fcdcbd3ce057071f0105290d44a4d`: NEXUS validation `48175104842` (Python suite in progress; frontend syntax passed), UI/runtime `48175104798` (render + validation in progress; Windows backup/restore passed), isolated Supabase migration validation `48175104821` (pending). Reconcile against the final branch HEAD before marking VERIFIED.
+- Safety: local SQLite test fixtures only; no hosted Supabase schema/data writes, worker activation, provider requests, uploads, paid services, merge, or Production deployment.
+
+---
+
 ## NEXUS-GLOBAL-INTELLIGENCE-INTEGRATION-20261204 — superseding exact-HEAD reconciliation
 
 - **Status: APPLICATION + TESTS + UI/RUNTIME VERIFIED IN ISOLATED CI; live operations and device/provider acceptance remain gated.**
