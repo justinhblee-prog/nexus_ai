@@ -262,7 +262,6 @@ def review_identity_candidate(
         label = str(canonical_topic_label or "").strip()[:240]
         if not identity_id or not label or len(evidence) < 2:
             raise ValueError("Approval requires a canonical ID, label, and at least two evidence records")
-        assignments = []
         for item in evidence:
             normalized = normalize_topic_identity({
                 "canonical_topic_id": identity_id,
@@ -287,7 +286,6 @@ def review_identity_candidate(
                 ),
             )
             updated_signals += max(0, cursor.rowcount)
-            assignments.append(normalized)
         if updated_signals != len(evidence):
             raise ValueError("Candidate evidence no longer matches every current source observation")
         status = "approved"
