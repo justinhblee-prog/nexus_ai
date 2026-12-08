@@ -87,6 +87,8 @@ class HostedAnalyticsContractTests(unittest.TestCase):
         end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/jobs")', start)
         route = self.api[start:end]
         self.assertIn("and channel_rows and not refresh", route)
+        self.assertIn("cache_channel_mapping_complete", route)
+        self.assertIn("len(set(cached_connection_ids)) == len(cached_connection_ids)", route)
         self.assertIn("timedelta(hours=12)", route)
         self.assertIn('client.select("shorts_analytics_snapshots"', route)
         self.assertIn('"workspace_id": f"eq.{workspace_id}"', route)
