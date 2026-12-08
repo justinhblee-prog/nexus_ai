@@ -157,7 +157,10 @@ def fetch_naver_datalab_trends(
                 or isinstance(ratio, bool)
             ):
                 continue
-            numeric_ratio = float(ratio)
+            try:
+                numeric_ratio = float(ratio)
+            except (OverflowError, ValueError):
+                continue
             if not math.isfinite(numeric_ratio) or not 0 <= numeric_ratio <= 100:
                 continue
             points.append({"period": period, "ratio": numeric_ratio})
