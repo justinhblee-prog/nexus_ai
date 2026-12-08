@@ -706,3 +706,43 @@
     min-width: 0;
   }
 }
+
+
+/* Global intelligence command-center detail rail: source-backed panels, no synthetic scores. */
+#global-intelligence-root .ngi-intelligence-panels{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.88fr) minmax(0,1.25fr);
+  gap:14px;align-items:stretch;margin-top:2px;
+}
+#global-intelligence-root .ngi-intel-panel{
+  min-width:0;padding:18px;border:1px solid #263d5c;border-radius:15px;
+  background:radial-gradient(ellipse at 100% 0%,#3678bd18,transparent 48%),linear-gradient(145deg,#0d192b,#080f1c);
+  box-shadow:inset 0 1px 0 #ffffff08,0 12px 28px #0002;
+}
+#global-intelligence-root .ngi-intel-sources{background:radial-gradient(ellipse at 100% 0%,#25b99a16,transparent 48%),linear-gradient(145deg,#0d2028,#080f1c)}
+#global-intelligence-root .ngi-intel-signals{background:radial-gradient(ellipse at 100% 0%,#8b78f71c,transparent 48%),linear-gradient(145deg,#15162c,#080f1c)}
+#global-intelligence-root .ngi-panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:15px}
+#global-intelligence-root .ngi-panel-heading h3{margin:3px 0 0;font-size:17px;letter-spacing:-.025em}
+#global-intelligence-root .ngi-panel-heading>span{flex:0 0 auto;padding:4px 8px;border:1px solid #344c6d;border-radius:999px;color:#a9c6e5;font-size:10px}
+#global-intelligence-root .ngi-region-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin:0 0 13px}
+#global-intelligence-root .ngi-region-row>div{display:flex;align-items:baseline;gap:7px;min-width:0}
+#global-intelligence-root .ngi-region-row strong{font-size:12px;overflow-wrap:anywhere}
+#global-intelligence-root .ngi-region-row span{font-size:10px;color:#8da5c0}
+#global-intelligence-root .ngi-region-row>b{font-size:12px;font-variant-numeric:tabular-nums;color:#d9eaff}
+#global-intelligence-root .ngi-region-row>i{grid-column:1/-1;height:5px;overflow:hidden;border-radius:99px;background:#172a40}
+#global-intelligence-root .ngi-region-row>i>em{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#36c8c0,#6d9cff)}
+#global-intelligence-root .ngi-source-row{display:grid;grid-template-columns:8px minmax(0,1fr);gap:2px 9px;align-items:center;margin:0 0 12px}
+#global-intelligence-root .ngi-source-row strong{font-size:11px;overflow-wrap:anywhere}
+#global-intelligence-root .ngi-source-row small{grid-column:2;color:#91a7bd;font-size:10px}
+#global-intelligence-root .ngi-source-state{width:7px;height:7px;border-radius:50%;background:#64748b;grid-row:1/3}
+#global-intelligence-root .ngi-source-state.is-success{background:#39d6a0;box-shadow:0 0 9px #39d6a077}
+#global-intelligence-root .ngi-source-state.is-failed{background:#fb8295;box-shadow:0 0 9px #fb829577}
+#global-intelligence-root .ngi-signal-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid #26334a}
+#global-intelligence-root .ngi-signal-row:last-child{border-bottom:0}
+#global-intelligence-root .ngi-signal-row>span{font-size:10px;color:#8e9fbc;font-variant-numeric:tabular-nums}
+#global-intelligence-root .ngi-signal-row>div{display:grid;gap:3px;min-width:0}
+#global-intelligence-root .ngi-signal-row strong{font-size:11px;overflow-wrap:anywhere}
+#global-intelligence-root .ngi-signal-row small{font-size:10px;color:#91a7bd;overflow-wrap:anywhere}
+#global-intelligence-root .ngi-signal-row>b{max-width:90px;padding:3px 6px;border:1px solid #39456a;border-radius:6px;color:#c5b7ff;font-size:9px;font-weight:600;text-align:center;overflow-wrap:anywhere}
+#global-intelligence-root .ngi-panel-empty{margin:0;padding:18px 10px;border:1px dashed #34445b;border-radius:10px;color:#91a0b8;font-size:11px;text-align:center}
+@media(max-width:1050px){#global-intelligence-root .ngi-intelligence-panels{grid-template-columns:repeat(2,minmax(0,1fr))}#global-intelligence-root .ngi-intel-signals{grid-column:1/-1}}
+@media(max-width:680px){#global-intelligence-root .ngi-intelligence-panels{grid-template-columns:minmax(0,1fr)}#global-intelligence-root .ngi-intel-signals{grid-column:auto}#global-intelligence-root .ngi-intel-panel{padding:14px}}
