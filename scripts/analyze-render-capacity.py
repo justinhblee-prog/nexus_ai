@@ -164,12 +164,19 @@ def analyze_events(payload, concurrency=1, min_samples=20):
         "minimum_samples_required": min_samples,
         "sufficient_samples_for_capacity_estimate": enough,
         "configured_worker_concurrency": concurrency,
-        "theoretical_daily_ceiling_outputs": theoretical,
+        "theoretical_daily_ceiling_jobs": theoretical,
+        "theoretical_daily_ceiling_outputs": None,
+        "output_count_available": False,
+        "output_count_note": (
+            "Output count is not measured by job completion events. A completed "
+            "job may create a master and multiple platform variants; do not "
+            "treat the job ceiling as a daily output ceiling."
+        ),
         "capacity_estimate_note": (
-            "Theoretical upper bound only: concurrency multiplied by 24h / "
+            "Theoretical job upper bound only: concurrency multiplied by 24h / "
             "observed p95 single-job duration. Not a measured daily throughput "
             "guarantee; excludes queue gaps, resource contention, retries, "
-            "platform variants, and provider limits."
+            "and provider limits. It is not an output count."
         ),
         "data_quality": quality,
         "stages": stages,
