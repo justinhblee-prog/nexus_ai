@@ -313,6 +313,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     # Similar-looking strings, translations, and coincident activity are never enough.
     canonical_buckets = {}
     for item in all_items:
+        # GLOBAL/UN are source scopes or unknown regions, not country markets.
+        if item.get("region") not in REGIONS:
+            continue
         identity = normalize_topic_identity(item)
         if not identity:
             continue
