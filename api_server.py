@@ -4950,8 +4950,15 @@ def run_radar_scan(period: str = "daily"):
         "msg": f"Discovery scan finished: {len(items)} source-attributed items",
     }
 
+def _require_loopback_identity_review(request: Request):
+    host = getattr(getattr(request, "client", None), "host", "")
+    if host not in {"127.0.0.1", "::1"}:
+        raise HTTPException(status_code=403, detail="Identity candidate review is available only from the local machine")
+
+
 @app.get("/api/radar/identity-candidates")
-def get_radar_identity_candidates(status: str = "pending_human_review", limit: int = 100):
+def get_radar_identity_candidates(request: Request, status: str = "pending_human_review", limit: int = 100):
+    _require_loopback_identity_review(request)
     if status not in ("pending_human_review", "approved", "rejected", "all"):
         raise HTTPException(status_code=400, detail="Invalid candidate review status")
     try:
@@ -4962,7 +4969,8 @@ def get_radar_identity_candidates(status: str = "pending_human_review", limit: i
 
 
 @app.post("/api/radar/identity-candidates/{candidate_id}/review")
-def review_radar_identity_candidate(candidate_id: str, req: RadarIdentityCandidateReviewReq):
+def review_radar_identity_candidate(candidate_id: str, req: RadarIdentityCandidateReviewReq, request: Request):
+    _require_loopback_identity_review(request)
     try:
         result = trend_radar.review_identity_candidate(
             candidate_id=candidate_id,
