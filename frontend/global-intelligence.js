@@ -269,17 +269,25 @@
       const marketCode = /^[A-Z]{2}$/.test(marketCandidate) ? marketCandidate : "";
       const shared = crossMarket.find((item) => String(item.topic || "").trim() === topic);
       const matchMethod = shared?.match_method === "normalized_exact_title" ? "정규화 제목 일치" : "매칭 방식 미확인";
-      const regions = [...new Set((Array.isArray(shared?.regions) ? shared.regions : []).map((code) => String(code || "").toUpperCase()).filter(Boolean))];
+      const regions = [...new Set((Array.isArray(shared?.regions) ? shared.regions : [])
+        .map((code) => String(code || "").trim().toUpperCase()).filter((code) => /^[A-Z]{2}$/.test(code)))];
       const marketNames = regions.map((code) => {
         const market = coverageByRegion.get(code);
+        const rawSignals = market?.signal_count;
+        const signals = rawSignals === null || rawSignals === undefined || rawSignals === "" || !Number.isFinite(Number(rawSignals))
+          ? null : Number(rawSignals);
         return { code, name: market?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code,
-          status: market?.coverage_status || null, signals: market ? Number(market.signal_count ?? 0) : null };
+          status: market?.coverage_status || null, signals };
       });
       const hasMultiMarketObservation = marketNames.length > 1;
-      const nodes = marketNames.map((market) => `<article class="ngi-propagation-node"><span>${esc(market.code)}</span><strong>${esc(market.name)}</strong><small>${market.status ? coverageLabel(market.status) + " · " + number(market.signals) + " signals" : "커버리지 미확인 · 수치 없음"}</small></article>`).join("");
+      const nodes = marketNames.map((market) => {
+        const coverageText = market.status ? coverageLabel(market.status) : "커버리지 미확인";
+        const signalText = market.signals === null ? "수치 미제공" : number(market.signals) + " signals";
+        return `<article class="ngi-propagation-node"><span>${esc(market.code)}</span><strong>${esc(market.name)}</strong><small>${esc(coverageText)} · ${esc(signalText)}</small></article>`;
+      }).join("");
       const originName = coverageByRegion.get(marketCode)?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === marketCode)?.name || marketCode || "시장 미확인";
       propagationPanel.innerHTML = `<div class="ngi-section-head"><div><span class="ngi-kicker">SELECTED SIGNAL / ${esc(marketCode || "GLOBAL")}</span><h3>${esc(topic || "제목 미확인")}</h3></div><span class="ngi-propagation-state">${hasMultiMarketObservation ? "다중 시장 공통 관측" : "단일 시장 관측"}</span></div>
-        <div class="ngi-propagation-origin"><span class="ngi-origin-pulse"></span><div><small>SELECTED OBSERVATION · 최초 발원 확정 아님</small><strong>${esc(originName)}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${esc(trend.source_status || "관측 시각 미제공")}</span></div></div>
+        <div class="ngi-propagation-origin"><span class="ngi-origin-pulse"></span><div><small>SELECTED OBSERVATION · 최초 발원 확정 아님</small><strong>${esc(originName)}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${esc(trend.observed_at || "관측 시각 미제공")} · ${esc(({success:"수집 성공",failed:"수집 실패",unknown:"상태 미확인"})[trend.source_status] || "상태 미확인")}</span></div></div>
         <p class="ngi-propagation-match">시장 간 매칭 기준: ${esc(matchMethod)} · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다.</p>
         ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 제목(공백·대소문자 정규화)이 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.</p>` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
         <div class="ngi-propagation-actions"><button type="button" data-propagation-focus="${esc(marketCode)}" ${marketCode ? "" : "disabled"}>관측 시장 지도에서 보기</button><span>관측 사실과 전파 가설을 분리해 표시합니다.</span></div>`;
