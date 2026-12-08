@@ -194,6 +194,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#global-intelligence-root .ngi-map-intelligence", self.css)
         self.assertIn("#global-intelligence-root .ngi-map-frame{min-height:clamp(330px", self.css)
 
+    def test_selected_market_detail_preserves_unknown_metrics_and_coverage(self):
+        self.assertIn('number(market.signal_count) + "개 신호', self.js)
+        self.assertIn('number(market.successful_source_count) + "/" + number(market.configured_source_count)', self.js)
+        self.assertIn('coverageLabel(market.coverage_status);', self.js)
+        self.assertNotIn('number(market.signal_count || 0)', self.js)
+        self.assertNotIn('coverageLabel(market.coverage_status || "not_observed")', self.js)
+
     def test_selected_trend_propagation_panel_uses_observed_market_evidence_only(self):
         self.assertIn('data-propagation-panel', self.js)
         self.assertIn('TREND PROPAGATION INTELLIGENCE', self.js)
