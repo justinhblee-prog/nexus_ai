@@ -9,7 +9,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 from audit_log import _redact_string_value
 from hosted_intelligence import normalize_source_url
-from trend_identity_candidates import (\n    build_cross_language_candidates, list_identity_candidates,\n    persist_identity_candidates, review_identity_candidate as _review_identity_candidate,\n)
+from trend_identity_candidates import (
+    build_cross_language_candidates, list_identity_candidates,
+    persist_identity_candidates, review_identity_candidate as _review_identity_candidate,
+)
 
 DB_PATH = "data/studio_data.db"
 HTTP_HEADERS = {"User-Agent": "NEXUS-STUDIO-PRO/1.0 (trend research)"}
@@ -105,7 +108,13 @@ def init_radar_db():
     for column, definition in (
         ("source_rank", "INTEGER"),
         ("source_score", "INTEGER"),
-        ("source_score_label", "TEXT"),\n        ("canonical_topic_id", "TEXT"),\n        ("canonical_topic_label", "TEXT"),\n        ("canonical_topic_language", "TEXT"),\n        ("canonical_topic_match_method", "TEXT"),\n        ("canonical_topic_evidence", "TEXT"),\n        ("canonical_topic_evidence_url", "TEXT"),
+        ("source_score_label", "TEXT"),
+        ("canonical_topic_id", "TEXT"),
+        ("canonical_topic_label", "TEXT"),
+        ("canonical_topic_language", "TEXT"),
+        ("canonical_topic_match_method", "TEXT"),
+        ("canonical_topic_evidence", "TEXT"),
+        ("canonical_topic_evidence_url", "TEXT"),
     ):
         if column not in recommendation_columns:
             conn.execute(f"ALTER TABLE trend_recommendations ADD COLUMN {column} {definition}")
