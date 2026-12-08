@@ -83,3 +83,18 @@ The module emits `nexus:trend-selected` with `detail.trend` and optionally invok
 ## Production migration gate
 
 The current live Supabase project must have the approval-policy migration applied before the first-stage approval API can operate. That migration is explicitly marked for production only after explicit approval. Do not apply it automatically from CI or from a preview deployment.
+
+
+## Verified cross-language topic groups
+
+The response includes `cross_language_topics` and `canonical_identity_metadata_available`. Groups are built only from explicit canonical metadata on current market signals. A qualifying record must have:
+
+- `canonical_topic_id`: stable, namespaced identifier (maximum 128 characters)
+- `canonical_topic_label`: canonical display label
+- `canonical_topic_language`: language tag
+- `canonical_topic_match_method`: `curated_alias_registry`, `human_verified`, or `provider_entity_id`
+- `canonical_topic_evidence` or a safe HTTPS `canonical_topic_evidence_url`
+
+A group requires at least two distinct markets and two language tags with the same canonical ID. Conflicting labels or match methods are withheld. Each evidence item retains the localized title, market, source, timestamp, and identity evidence. This is entity identity, not a causal propagation edge.
+
+The additive migration `20261209010000_nexus_multilingual_topic_identity.sql` is not automatically applied. Before it is installed, the reader falls back to the legacy select list and reports `canonical_identity_metadata_available=false`. No existing rows are backfilled or assigned guessed IDs.
