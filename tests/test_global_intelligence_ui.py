@@ -343,6 +343,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('not_configured: "수집 대상 미설정"', script)
         self.assertIn('country ? (country.coverage_status || "not_observed") : "not_configured"', script)
         self.assertIn('market ? (market.coverage_status || "not_observed") : "not_configured"', script)
+        self.assertIn('["observed", "stale_only", "scanned_no_signals", "source_failed", "not_observed", "not_configured"]', script)
         self.assertIn(".ngi-country-shape.is-not_configured", styles)
         self.assertIn("수집 대상 미설정", script)
         self.assertIn("수집 대상 · 아직 미관측", script)
