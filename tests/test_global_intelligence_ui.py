@@ -14,6 +14,20 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         cls.css = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
         cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
 
+    def test_command_center_renders_source_backed_regional_source_and_signal_panels(self):
+        self.assertIn('aria-label="Global intelligence breakdown"', self.js)
+        self.assertIn('REGIONAL SIGNALS', self.js)
+        self.assertIn('SOURCE NETWORK', self.js)
+        self.assertIn('DISCOVERED TOPICS', self.js)
+        self.assertIn('regionalLeaders = coverage', self.js)
+        self.assertIn('sourceEntries.slice(0, 7)', self.js)
+        self.assertIn('trends.slice(0, 6)', self.js)
+        self.assertIn('.ngi-intelligence-panels', self.css)
+        self.assertIn('.ngi-region-row', self.css)
+        self.assertIn('.ngi-source-row', self.css)
+        self.assertIn('.ngi-signal-row', self.css)
+        self.assertIn('@media(max-width:680px)', self.css)
+
     def test_dashboard_renders_real_global_observation_timeline(self):
         self.assertIn('Array.isArray(data.global_timeseries)', self.js)
         self.assertIn('GLOBAL SIGNAL MOMENTUM', self.js)
