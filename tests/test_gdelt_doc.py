@@ -36,6 +36,24 @@ class GDELTDocClientTests(unittest.TestCase):
             max_retries=1,
         ), waits
 
+    def test_rejects_non_finite_or_non_numeric_client_limits(self):
+        session = Mock()
+        invalid_options = (
+            {"min_interval_seconds": float("nan")},
+            {"min_interval_seconds": float("inf")},
+            {"min_interval_seconds": True},
+            {"min_interval_seconds": "5"},
+            {"timeout_seconds": float("nan")},
+            {"timeout_seconds": float("inf")},
+            {"timeout_seconds": False},
+            {"max_retries": True},
+            {"max_retries": 1.5},
+        )
+        for options in invalid_options:
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                GDELTDocClient(session=session, **options)
+        session.get.assert_not_called()
+
     def test_normalizes_source_attributed_article_evidence_without_inventing_metrics(self):
         session = Mock()
         session.get.return_value = FakeResponse({"articles": [{
