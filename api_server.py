@@ -247,6 +247,12 @@ class HostedStudioProjectSaveReq(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+class HostedStudioProjectRestoreReq(BaseModel):
+    expected_revision: int = Field(ge=1)
+    target_revision: int = Field(ge=1)
+
+    model_config = ConfigDict(extra="forbid")
+
 
 class WorkspaceOwnershipTransferReq(BaseModel):
     new_owner_id: UUID
@@ -794,6 +800,58 @@ def hosted_studio_project_get(workspace_id: str, job_id: UUID, request: Request)
     except SupabaseRestError as exc:
         if "Workspace job not found" in str(exc):
             raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project/revisions")
+def hosted_studio_project_revisions(workspace_id: str, job_id: UUID, request: Request, limit: int = 100):
+    """List bounded revision metadata without exposing project documents or table access."""
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="Invalid Studio revision history limit")
+    client = _hosted_rest_client(request)
+    try:
+        revisions = client.rpc("list_hosted_studio_project_revisions", {
+            "p_workspace_id": workspace_id, "p_job_id": str(job_id), "p_limit": limit
+        })
+        return {"revisions": revisions if isinstance(revisions, list) else []}
+    except SupabaseRestError as exc:
+        if "workspace job not found" in str(exc).lower():
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project/restore")
+def hosted_studio_project_restore(workspace_id: str, job_id: UUID, req: HostedStudioProjectRestoreReq, request: Request):
+    """Restore an older revision as a new immutable revision, guarded by the current revision."""
+    _validate_workspace_id(workspace_id)
+    if req.target_revision >= req.expected_revision:
+        raise HTTPException(status_code=422, detail="Studio revision restore target must be older")
+    client = _hosted_rest_client(request)
+    try:
+        result = client.rpc("restore_hosted_studio_project_revision", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_expected_revision": req.expected_revision,
+            "p_target_revision": req.target_revision,
+        })
+        if not isinstance(result, dict) or result.get("saved") is not True:
+            raise HTTPException(status_code=503, detail="Studio revision restore could not be confirmed")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        message = str(exc).lower()
+        if "revision conflict" in message:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
+        if "revision not found" in message or "workspace job not found" in message or "studio project not found" in message:
+            raise HTTPException(status_code=404, detail="Studio revision or workspace job was not found") from exc
+        if "locked after approval or render handoff" in message:
+            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
+        if "unavailable workspace asset" in message:
+            raise HTTPException(status_code=403, detail="Historical revision references an unavailable workspace asset") from exc
+        if "workspace editor role required" in message:
+            raise HTTPException(status_code=403, detail="Workspace editor role required") from exc
         _hosted_rest_error(exc)
 
 
