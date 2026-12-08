@@ -95,16 +95,16 @@
       panel.querySelector("[data-region-back]")?.addEventListener("click", () => onRegionSelect?.(selected));
       panel.querySelector("[data-region-create]")?.addEventListener("click", () => onSelect?.(item));
     };
-    const measured = trends.filter((item) => Number.isFinite(Number(item.velocity_pct)) && item.velocity_pct !== null && item.source_status !== "failed" && !item.stale)
+    const measured = trends.filter((item) => item.velocity_pct !== null && item.velocity_pct !== undefined && item.velocity_pct !== "" && Number.isFinite(Number(item.velocity_pct)) && item.source_status !== "failed" && !item.stale)
       .sort((a, b) => Number(b.velocity_pct) - Number(a.velocity_pct));
     const rising = cross.slice().sort((a, b) => Number(b.market_count || 0) - Number(a.market_count || 0) || Number(b.source_count || 0) - Number(a.source_count || 0));
-    const observedMarkets = Number(global.observed_market_count ?? coverage.filter((item) => Number(item.signal_count) > 0).length);
+    const observedMarkets = Number(global.observed_market_count ?? coverage.filter((item) => ["observed", "scanned_no_signals"].includes(item.coverage_status)).length);
     const configuredMarkets = Number(global.configured_market_count ?? coverage.length);
     const coverageRows = coverage.map((item) => {
       const code = String(item.region || "").toUpperCase();
       if (!/^[A-Z]{2}$/.test(code)) return "";
-      const status = item.coverage_status || (Number(item.signal_count) > 0 ? "observed" : "not_observed");
-      return `<div class="ngi-coverage-item is-${esc(status)}"><strong>${esc(countryName(code, item.name || code))}</strong><small>${esc(code)} · ${esc(coverageLabel(status))}</small><b>${number(item.signal_count || 0)} ${localized("신호", "signals", "シグナル")}</b></div>`;
+      const status = item.coverage_status || "unknown";
+      return `<div class="ngi-coverage-item is-${esc(status)}"><strong>${esc(countryName(code, item.name || code))}</strong><small>${esc(code)} · ${esc(coverageLabel(status))}</small><b>${number(item.signal_count == null ? null : item.signal_count)} ${localized("신호", "signals", "シグナル")}</b></div>`;
     }).join("");
     const coverageDetails = `<details class="ngi-coverage-details" aria-label="${localized("국가 커버리지", "Country coverage", "国別カバレッジ")}"><summary>${localized("국가 커버리지", "Country coverage", "国別カバレッジ")} · ${number(observedMarkets)} / ${number(configuredMarkets)} ${localized("관측 시장", "markets observed", "観測市場")}</summary><div class="ngi-coverage-grid">${coverageRows || `<div class="ngi-empty">${localized("시장 커버리지 데이터가 없습니다.", "No market coverage data is available.", "市場カバレッジデータがありません。")}</div>`}</div></details>`;
     const categoryRows = categories.slice(0, 8).map((item) => `<div class="ngi-category-row"><strong>${esc(item.category || localized("미분류", "Uncategorized", "未分類"))}</strong><span>${number(item.signal_count || 0)} ${localized("신호", "signals", "シグナル")} · ${number(item.market_count || 0)} ${localized("시장", "markets", "市場")} · ${number(item.source_count || 0)} ${localized("출처", "sources", "ソース")}</span></div>`).join("");
@@ -112,20 +112,20 @@
     const mapCountries = new Map(coverage.map((item) => [String(item.region || "").toUpperCase(), item]));
     const countryShapes = NEXUS_WORLD_COUNTRIES.map((country) => {
       const market = mapCountries.get(country.code);
-      const status = market?.coverage_status || (NEXUS_MARKET_COORDINATES[country.code] ? "not_observed" : "not_configured");
+      const status = market ? (market.coverage_status || "unknown") : (NEXUS_MARKET_COORDINATES[country.code] ? "not_observed" : "not_configured");
       const interactive = Boolean(NEXUS_MARKET_COORDINATES[country.code]);
-      return `<path class="ngi-country-shape is-${esc(status)}${country.code === selected ? " is-selected" : ""}" d="${country.d}" ${interactive ? `data-map-country="${country.code}" role="button" tabindex="0" aria-pressed="${country.code === selected}"` : ""} aria-label="${esc(countryName(country.code, market?.name || country.name))} · ${number(market?.signal_count || 0)} ${localized("개 관측 신호", "observed signals", "件の観測シグナル")}"><title>${esc(countryName(country.code, market?.name || country.name))} · ${number(market?.signal_count || 0)} ${localized("개 관측 신호", "observed signals", "件の観測シグナル")}</title></path>`;
+      return `<path class="ngi-country-shape is-${esc(status)}${country.code === selected ? " is-selected" : ""}" d="${country.d}" ${interactive ? `data-map-country="${country.code}" role="button" tabindex="0" aria-pressed="${country.code === selected}"` : ""} aria-label="${esc(countryName(country.code, market?.name || country.name))} · ${number(market?.signal_count == null ? null : market.signal_count)} ${localized("개 관측 신호", "observed signals", "件の観測シグナル")}"><title>${esc(countryName(country.code, market?.name || country.name))} · ${number(market?.signal_count == null ? null : market.signal_count)} ${localized("개 관측 신호", "observed signals", "件の観測シグナル")}</title></path>`;
     }).join("");
     const points = Object.entries(NEXUS_MARKET_COORDINATES).map(([code, coords]) => {
       const market = mapCountries.get(code);
       const x = 20 + (coords[0] + 180) / 360 * 960;
       const y = 18 + (90 - coords[1]) / 180 * 464;
-      const status = market?.coverage_status || "not_observed";
+      const status = market ? (market.coverage_status || "unknown") : "not_observed";
       const name = countryName(code, market?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code);
-      return `<g class="ngi-map-point is-${esc(status)}${code === selected ? " is-selected" : ""}" data-map-country="${code}" role="button" tabindex="0" aria-label="${esc(name)} ${localized("시장 선택", "select market", "市場を選択")}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${code}</text><title>${esc(name)} · ${number(market?.signal_count || 0)} ${localized("개 관측 신호", "observed signals", "件の観測シグナル")}</title></g>`;
+      return `<g class="ngi-map-point is-${esc(status)}${code === selected ? " is-selected" : ""}" data-map-country="${code}" role="button" tabindex="0" aria-label="${esc(name)} ${localized("시장 선택", "select market", "市場を選択")}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${code}</text><title>${esc(name)} · ${number(market?.signal_count == null ? null : market.signal_count)} ${localized("개 관측 신호", "observed signals", "件の観測シグナル")}</title></g>`;
     }).join("");
     const marketName = selected ? countryName(selected, selectedMarket?.name || selected) : localized("국가를 선택하세요", "Select a country", "国を選択してください");
-    const regionDetail = selected ? `<div class="ngi-region-summary"><strong>${esc(marketName)}</strong><span>${selectedMarket ? esc(coverageLabel(selectedMarket.coverage_status)) : localized("현재 수집 설정에 포함되지 않은 시장입니다.", "This market is not in the current collection configuration.", "現在の収集設定に含まれていない市場です。")}</span><b>${number(selectedMarket?.signal_count || selectedTrends.length)} <small>${localized("관측 신호", "observed signals", "観測シグナル")}</small></b></div>${selectedTrends.length ? selectedTrends.slice(0, 5).map((item, index) => `<button class="ngi-region-topic" type="button" data-region-trend="${index}"><strong>${esc(item.topic)}</strong><small>${esc(item.source || "—")} · ${esc(sourceMetricLabel(item.source_score_label))}</small></button>`).join("") : `<p class="ngi-empty">${localized("이 시장에서 확인된 트렌드 신호가 아직 없습니다.", "No trend signals have been observed in this market yet.", "この市場で確認されたトレンドシグナルはまだありません。")}</p>`}`
+    const regionDetail = selected ? `<div class="ngi-region-summary"><strong>${esc(marketName)}</strong><span>${selectedMarket ? esc(coverageLabel(selectedMarket.coverage_status)) : localized("현재 수집 설정에 포함되지 않은 시장입니다.", "This market is not in the current collection configuration.", "現在の収集設定に含まれていない市場です。")}</span><b>${number(selectedMarket?.signal_count == null ? null : selectedMarket.signal_count)} <small>${localized("관측 신호", "observed signals", "観測シグナル")}</small></b></div>${selectedTrends.length ? selectedTrends.slice(0, 5).map((item, index) => `<button class="ngi-region-topic" type="button" data-region-trend="${index}"><strong>${esc(item.topic)}</strong><small>${esc(item.source || "—")} · ${esc(sourceMetricLabel(item.source_score_label))}</small></button>`).join("") : `<p class="ngi-empty">${localized("이 시장에서 확인된 트렌드 신호가 아직 없습니다.", "No trend signals have been observed in this market yet.", "この市場で確認されたトレンドシグナルはまだありません。")}</p>`}`
       : `<div class="ngi-region-placeholder"><span>↖</span><strong>${localized("지도에서 국가를 선택하세요", "Choose a country on the map", "地図から国を選択してください")}</strong><p>${localized("선택한 시장의 실제 트렌드와 출처를 여기에서 확인합니다.", "See observed topics and sources for the selected market here.", "選択した市場の実際のトレンドとソースをここで確認できます。")}</p></div>`;
     const trendList = (items, emptyText, growthMode = false) => items.length ? items.slice(0, 8).map((item, rowIndex) => {
       const trendIndex = trends.indexOf(item);

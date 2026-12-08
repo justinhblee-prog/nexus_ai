@@ -64,6 +64,11 @@ class TrendRadarSmokeTests(unittest.TestCase):
         hn_fetch.assert_called_once_with()
         self.assertEqual(result["market_summary"]["KR"]["coverage_status"], "scanned_no_signals")
         self.assertEqual(result["market_summary"]["US"]["coverage_status"], "scanned_no_signals")
+        # Backend global coverage must match the UI, which counts both observed
+        # signals and successful scans that returned no signals.
+        self.assertEqual(result["global_summary"]["observed_market_count"], 2)
+        self.assertEqual(result["global_summary"]["observed_region_codes"], ["KR", "US"])
+        self.assertEqual(result["global_summary"]["coverage_pct"], round(2 / len(trend_radar.MARKET_REGIONS) * 100, 1))
         self.assertEqual(result["market_summary"]["KR"]["failed_source_count"], 0)
         self.assertTrue(all(source["status"] == "success" for source in result["scan"]["source_summary"].values()))
 

@@ -583,6 +583,8 @@
   #view-dashboard>.dashboard-toolbar .toolbar{grid-template-columns:minmax(0,1fr)}
 }
 
+.ngi-map-point.is-unknown .ngi-map-pulse{fill:#8b9bb0;stroke:#8b9bb0;opacity:.08}
+.ngi-map-point.is-unknown .ngi-map-dot{fill:#8b9bb0;stroke:#c3ccd8;filter:none}
 .ngi-map-point.is-not_observed .ngi-map-pulse{fill:#7890ad;stroke:#7890ad;opacity:.1}
 .ngi-map-point.is-not_observed .ngi-map-dot{fill:#7890ad;stroke:#c3d0df;filter:none}
 .ngi-map-point.is-not_configured .ngi-map-pulse{fill:#40516a;stroke:#40516a;opacity:.08}
@@ -659,6 +661,7 @@
 .ngi-country-shape.is-observed{fill:#176056;stroke:#5eead4;stroke-opacity:.8}
 .ngi-country-shape.is-scanned_no_signals{fill:#284965;stroke:#85a9ca;stroke-opacity:.68}
 .ngi-country-shape.is-source_failed{fill:#693746;stroke:#fda4af;stroke-opacity:.85}
+.ngi-country-shape.is-unknown{fill:#263449;stroke:#9aa9bd;stroke-opacity:.62;stroke-dasharray:4 3}
 .ngi-country-shape.is-not_observed{fill:#1a3048;stroke:#6684a3;stroke-opacity:.42}
 .ngi-country-shape.is-not_configured{fill:#101a2a;stroke:#40516a;stroke-opacity:.24;stroke-dasharray:2 2}
 .ngi-country-shape:hover,.ngi-country-shape:focus-visible{fill:#28618a;stroke:#b9e7ff;stroke-opacity:1;stroke-width:1.8;outline:none}
