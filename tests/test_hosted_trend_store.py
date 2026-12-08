@@ -92,6 +92,27 @@ def test_uses_provider_source_rank_for_percentiles_movement_and_market_summary()
     assert signal_query == "public_trend_signals"
     assert "source_rank" in signal_params["select"].split(",")
 
+
+def test_reader_falls_back_when_provider_rank_migration_is_not_yet_applied():
+    client = Mock()
+    client.select.side_effect = [
+        SupabaseRestError(400, "Could not find the 'source_rank' column in the schema cache"),
+        [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1}],
+        [{"status": "success", "completed_at": "2026-12-08T10:00:00+00:00", "source_summary": {}}],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+    item = result["items"][0]
+
+    assert item["topic"] == "AI agents"
+    assert item.get("source_rank") is None
+    assert item["source_rank_percentile"] is None
+    assert result["market_summary"]["KR"]["best_source_rank"] is None
+    fallback_select = client.select.call_args_list[1].args[1]["select"]
+    assert "source_rank" not in fallback_select.split(",")
+
+
 def test_preserves_historical_observations_when_current_scan_has_no_signals():
     client = Mock()
     client.select.side_effect = [
