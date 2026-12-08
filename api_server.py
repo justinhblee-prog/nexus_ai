@@ -5487,6 +5487,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["global_timeseries"] = trend_data.get("global_timeseries") or []
         snapshot["country_coverage"] = trend_data.get("country_coverage") or []
         snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
+        snapshot["gdelt_evidence_enabled"] = os.getenv("NEXUS_GDELT_EVIDENCE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         return snapshot
     except HTTPException:
         raise
