@@ -83,16 +83,21 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
     def test_display_summary_includes_fallback_markets_without_overwriting_persisted_totals(self):
         result = {
             "global_summary": {"configured_market_count": 46, "observed_signal_count": 3, "observed_market_count": 1, "observed_source_count": 1, "coverage_pct": 2.2},
-            "market_summary": {"KR": {"signal_count": 3, "sources": ["Google News KR"]}, "US": {"signal_count": 2, "sources": ["Google Trends US", "Reddit US"]}, "JP": {"signal_count": 0, "sources": []}},
+            "market_summary": {
+                "KR": {"signal_count": 3, "sources": ["Google News KR"], "coverage_status": "observed"},
+                "US": {"signal_count": 2, "sources": ["Google Trends US", "Reddit US"], "coverage_status": "observed"},
+                "JP": {"signal_count": 0, "sources": [], "coverage_status": "scanned_no_signals"},
+                "CA": {"signal_count": 7, "sources": ["Cached feed"], "coverage_status": "source_failed"},
+            },
         }
         self.api._hosted_refresh_display_summary(result)
         summary = result["global_summary"]
         self.assertEqual(summary["observed_signal_count"], 3)
         self.assertEqual(summary["observed_market_count"], 1)
-        self.assertEqual(summary["display_signal_count"], 5)
-        self.assertEqual(summary["display_market_count"], 2)
-        self.assertEqual(summary["display_source_count"], 3)
-        self.assertEqual(summary["display_coverage_pct"], 4.3)
+        self.assertEqual(summary["display_signal_count"], 12)
+        self.assertEqual(summary["display_market_count"], 3)
+        self.assertEqual(summary["display_source_count"], 4)
+        self.assertEqual(summary["display_coverage_pct"], 6.5)
 
     def test_endpoint_does_not_use_scan_completion_as_missing_observation_time(self):
         client = Mock()
