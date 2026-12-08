@@ -6,6 +6,7 @@ from trend_identity_candidates import (
     extract_entity_anchors,
     list_identity_candidates,
     persist_identity_candidates,
+    review_identity_candidate,
 )
 
 
@@ -50,6 +51,75 @@ def test_builds_cross_language_candidates_without_claiming_verified_identity():
     assert len(candidate["evidence"]) == 2
     assert "전파가 입증되지는 않습니다" in candidate["interpretation"]
 
+
+
+def test_human_approval_stamps_verified_identity_only_on_exact_source_rows():
+    items = [
+        {"region": "KR", "topic": "OpenAI 발표", "source_name": "KR Feed",
+         "source_url": "https://example.kr/story", "matched_channel": "Future Leak"},
+        {"region": "JP", "topic": "OpenAI 発表", "source_name": "JP Feed",
+         "source_url": "https://example.jp/story", "matched_channel": "Future Leak"},
+    ]
+    candidates = build_cross_language_candidates(items, {"KR": "ko", "JP": "ja"})
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.execute("""CREATE TABLE trend_recommendations (
+            period_type TEXT, region TEXT, source_name TEXT, topic TEXT,
+            canonical_topic_id TEXT, canonical_topic_label TEXT, canonical_topic_language TEXT,
+            canonical_topic_match_method TEXT, canonical_topic_evidence TEXT,
+            canonical_topic_evidence_url TEXT
+        )""")
+        connection.executemany(
+            "INSERT INTO trend_recommendations (period_type,region,source_name,topic) VALUES (?,?,?,?)",
+            [("daily", item["region"], item["source_name"], item["topic"]) for item in items],
+        )
+        persist_identity_candidates(connection, candidates, "2026-12-09T00:00:00Z")
+        result = review_identity_candidate(
+            connection, candidates[0]["candidate_id"], "approve", "reviewer-01",
+            "원문 출처 두 건의 문맥을 직접 확인했습니다.",
+            canonical_topic_id="nexus:openai-announcement",
+            canonical_topic_label="OpenAI announcement",
+        )
+        rows = connection.execute(
+            "SELECT canonical_topic_id,canonical_topic_language,canonical_topic_match_method,"
+            "canonical_topic_evidence_url FROM trend_recommendations ORDER BY region"
+        ).fetchall()
+        assert result["candidate_status"] == "approved"
+        assert result["updated_signal_count"] == 2
+        assert rows == [
+            ("nexus:openai-announcement", "ja", "human_verified", "https://example.jp/story"),
+            ("nexus:openai-announcement", "ko", "human_verified", "https://example.kr/story"),
+        ]
+        assert list_identity_candidates(connection, status="approved")[0]["canonical_topic_id"] == "nexus:openai-announcement"
+    finally:
+        connection.close()
+
+
+def test_candidate_approval_requires_human_review_note_and_exact_source_matches():
+    items = [
+        {"region": "KR", "topic": "OpenAI 발표", "source_name": "KR Feed",
+         "source_url": "https://example.kr/story", "matched_channel": "Future Leak"},
+        {"region": "JP", "topic": "OpenAI 発表", "source_name": "JP Feed",
+         "source_url": "https://example.jp/story", "matched_channel": "Future Leak"},
+    ]
+    candidates = build_cross_language_candidates(items, {"KR": "ko", "JP": "ja"})
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.execute("""CREATE TABLE trend_recommendations (
+            period_type TEXT, region TEXT, source_name TEXT, topic TEXT,
+            canonical_topic_id TEXT, canonical_topic_label TEXT, canonical_topic_language TEXT,
+            canonical_topic_match_method TEXT, canonical_topic_evidence TEXT,
+            canonical_topic_evidence_url TEXT
+        )""")
+        persist_identity_candidates(connection, candidates, "2026-12-09T00:00:00Z")
+        import pytest
+        with pytest.raises(ValueError):
+            review_identity_candidate(
+                connection, candidates[0]["candidate_id"], "approve", "reviewer-01",
+                "short", "nexus:openai", "OpenAI",
+            )
+    finally:
+        connection.close()
 
 def test_candidate_identity_is_stable_and_deduplicates_multiple_shared_entities():
     items = [
