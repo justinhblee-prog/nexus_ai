@@ -247,7 +247,7 @@ class SharedTrendStoreTests(unittest.TestCase):
     def test_reader_computes_growth_only_from_comparable_historical_observations(self):
         client = Mock()
         client.select.side_effect = [
-            [{"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1, "source_score": 100, "source_score_label": "Google Trends approximate search traffic", "created_at": "2026-12-02T10:00:00+00:00"}],
+            [{"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1, "source_rank": 1, "source_score": 100, "source_score_label": "Google Trends approximate search traffic", "created_at": "2026-12-02T10:00:00+00:00"}],
             [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {"Google Trends US": {"status": "success"}}}],
             [
                 {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 100, "source_score_label": "Google Trends approximate search traffic", "source_rank": 1, "observed_at": "2026-12-02T10:00:00+00:00"},
