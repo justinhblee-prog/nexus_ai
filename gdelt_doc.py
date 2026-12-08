@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import threading
+from math import isfinite
 import time
 from typing import Any
 
@@ -40,12 +41,22 @@ class GDELTDocClient:
         sleep=time.sleep,
         monotonic=time.monotonic,
     ) -> None:
-        if min_interval_seconds < 5.0:
-            raise ValueError("GDELT DOC requests must be paced at least five seconds apart")
-        if timeout_seconds <= 0:
-            raise ValueError("timeout_seconds must be positive")
-        if max_retries < 0 or max_retries > 2:
-            raise ValueError("max_retries must be between 0 and 2")
+        if (
+            isinstance(min_interval_seconds, bool)
+            or not isinstance(min_interval_seconds, (int, float))
+            or not isfinite(min_interval_seconds)
+            or min_interval_seconds < 5.0
+        ):
+            raise ValueError("GDELT DOC requests must be paced at least five finite seconds apart")
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not isfinite(timeout_seconds)
+            or timeout_seconds <= 0
+        ):
+            raise ValueError("timeout_seconds must be a positive finite number")
+        if isinstance(max_retries, bool) or not isinstance(max_retries, int) or not 0 <= max_retries <= 2:
+            raise ValueError("max_retries must be an integer between 0 and 2")
         self.session = session or requests
         self.min_interval_seconds = float(min_interval_seconds)
         self.timeout_seconds = float(timeout_seconds)
