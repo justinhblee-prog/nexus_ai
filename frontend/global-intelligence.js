@@ -174,6 +174,31 @@
       <div class="ngi-overlap-grid">${overlapCards || '<div class="ngi-empty">여러 국가에서 공통으로 관측된 트렌드가 아직 없습니다.</div>'}</div>
     </section>`;
     const maxCategorySignals = Math.max(1, ...categories.map((item) => Number(item.signal_count) || 0));
+    const regionalLeaders = coverage
+      .filter((item) => item && Number.isFinite(Number(item.signal_count)) && Number(item.signal_count) > 0)
+      .slice().sort((a, b) => Number(b.signal_count) - Number(a.signal_count)).slice(0, 6);
+    const regionalMax = Math.max(1, ...regionalLeaders.map((item) => Number(item.signal_count) || 0));
+    const regionalRows = regionalLeaders.map((item) => {
+      const count = Number(item.signal_count) || 0;
+      const width = Math.max(0, Math.min(100, count / regionalMax * 100));
+      return `<div class="ngi-region-row"><div><strong>${esc(item.name || item.region)}</strong><span>${esc(item.region || "")}</span></div><b>${number(count)}</b><i><em style="width:${width.toFixed(1)}%"></em></i></div>`;
+    }).join("");
+    const sourceRows = sourceEntries.slice(0, 7).map(([name, item]) => {
+      const status = item.status === "success" ? "success" : item.status === "failed" ? "failed" : "unknown";
+      const label = status === "success" ? "수집 성공" : status === "failed" ? "수집 실패" : "상태 미확인";
+      return `<div class="ngi-source-row"><span class="ngi-source-state is-${status}"></span><strong>${esc(name)}</strong><small>${esc(item.region || "GLOBAL")} · ${label}</small></div>`;
+    }).join("");
+    const signalHighlights = trends.slice(0, 6).map((item, index) =>
+      `<article class="ngi-signal-row"><span>${String(index + 1).padStart(2, "0")}</span><div><strong>${esc(item.topic || "제목 미확인")}</strong><small>${esc(item.country_code || item.region || "GLOBAL")} · ${esc(item.source_name || "출처 미확인")}</small></div><b>${esc(item.category || "미분류")}</b></article>`
+    ).join("");
+    const intelligencePanels = `<section class="ngi-intelligence-panels" aria-label="Global intelligence breakdown">
+      <article class="ngi-intel-panel ngi-intel-regions"><div class="ngi-panel-heading"><div><span class="ngi-kicker">REGIONAL SIGNALS</span><h3>지역별 주요 관측</h3></div><span>${number(regionalLeaders.length)} markets</span></div>
+        ${regionalRows || '<p class="ngi-panel-empty">실제 관측된 지역 데이터가 아직 없습니다.</p>'}</article>
+      <article class="ngi-intel-panel ngi-intel-sources"><div class="ngi-panel-heading"><div><span class="ngi-kicker">SOURCE NETWORK</span><h3>수집 소스 상태</h3></div><span>${number(sourceEntries.length)} sources</span></div>
+        ${sourceRows || '<p class="ngi-panel-empty">확인된 소스 상태가 없습니다.</p>'}</article>
+      <article class="ngi-intel-panel ngi-intel-signals"><div class="ngi-panel-heading"><div><span class="ngi-kicker">DISCOVERED TOPICS</span><h3>수집된 주요 신호</h3></div><span>${number(trends.length)} loaded</span></div>
+        ${signalHighlights || '<p class="ngi-panel-empty">실제 수집된 트렌드 신호가 아직 없습니다.</p>'}</article>
+    </section>`;
     const categoryRows = categories.slice(0, 8).map((item) => {
       const count = Number(item.signal_count) || 0;
       const width = Math.max(0, Math.min(100, count / maxCategorySignals * 100));
@@ -184,6 +209,7 @@
         <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Command Center</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
         <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(coveragePct)}</strong></div></div>
         <div class="ngi-map-intelligence">${mapMarkup}${crossMarketMarkup}</div>
+        ${intelligencePanels}
         ${pipelineMarkup}
         <section class="ngi-section ngi-timeline" aria-label="Global observation timeline">
           <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL SIGNAL MOMENTUM</span><h3>글로벌 관측 추이</h3><p class="ngi-disclaimer">실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다.</p></div>
