@@ -297,6 +297,20 @@
       // Only ISO-3166 alpha-2 codes may drive map selection; free-form region labels are not coordinates.
       const marketCode = /^[A-Z]{2}$/.test(marketCandidate) ? marketCandidate : "";
       const shared = crossMarket.find((item) => normalizeTopic(item.topic) === normalizeTopic(topic));
+      const canonical = trend.canonical_topic_id
+        ? crossLanguage.find((item) => item.canonical_topic_id === trend.canonical_topic_id)
+        : null;
+      const canonicalEvidence = canonical && Array.isArray(canonical.market_evidence) ? canonical.market_evidence : [];
+      const multilingualPanel = canonical ? `<section class="ngi-multilingual-evidence" aria-label="Verified cross-language identity">
+        <div><span class="ngi-kicker">VERIFIED CANONICAL ENTITY</span><strong>${esc(canonical.canonical_topic_label)}</strong><small>${(Array.isArray(canonical.languages) ? canonical.languages : []).map(esc).join(" · ")} · ${number(canonical.market_count)}개 시장</small></div>
+        <p>동일 canonical ID와 검증 근거로 연결된 현지어 관측입니다. 이는 엔티티 동일성 근거이며 국가 간 전파 순서를 뜻하지 않습니다.</p>
+        ${canonicalEvidence.map((entry) => {
+          const url = safeUrl(entry.source_url);
+          const evidenceUrl = safeUrl(entry.match_evidence_url);
+          const title = [entry.region, entry.language, entry.topic].filter(Boolean).join(" · ");
+          return `<article><span>${esc(title)}</span><small>${esc(entry.match_method)} · ${esc(entry.match_evidence || "근거 설명 미제공")}</small>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">관측 출처 ↗</a>` : ""}${evidenceUrl ? `<a href="${esc(evidenceUrl)}" target="_blank" rel="noopener noreferrer">식별 근거 ↗</a>` : ""}</article>`;
+        }).join("")}
+      </section>` : "";
       const matchMethod = shared?.match_method === "normalized_exact_title" ? "정규화 제목 일치" : "매칭 방식 미확인";
       const regions = [...new Set((Array.isArray(shared?.regions) ? shared.regions : [])
         .map((code) => String(code || "").trim().toUpperCase()).filter((code) => /^[A-Z]{2}$/.test(code)))];
@@ -326,6 +340,7 @@
       propagationPanel.innerHTML = `<div class="ngi-section-head"><div><span class="ngi-kicker">SELECTED SIGNAL / ${esc(marketCode || "GLOBAL")}</span><h3>${esc(topic || "제목 미확인")}</h3></div><span class="ngi-propagation-state">${hasMultiMarketObservation ? "다중 시장 공통 관측" : "단일 시장 관측"}</span></div>
         <div class="ngi-propagation-origin"><span class="ngi-origin-pulse"></span><div><small>SELECTED OBSERVATION · 최초 발원 확정 아님</small><strong>${esc(originName)}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${esc(trend.observed_at || "관측 시각 미제공")} · ${esc(({success:"수집 성공",failed:"수집 실패",unknown:"상태 미확인"})[trend.source_status] || "상태 미확인")}</span></div></div>
         <p class="ngi-propagation-match">시장 간 매칭 기준: ${esc(matchMethod)} · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다.</p>
+        ${multilingualPanel}
         ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 제목(공백·대소문자 정규화)이 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.</p>${evidenceTimeline ? `<div class="ngi-evidence-timeline" aria-label="Chronological source observations"><div class="ngi-evidence-heading"><strong>관측 기록 타임라인</strong><span>시간순 정렬 · 전파 경로 아님</span></div>${evidenceTimeline}</div>` : ""}` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
         <div class="ngi-propagation-actions"><button type="button" data-propagation-focus="${esc(marketCode)}" ${marketCode ? "" : "disabled"}>관측 시장 지도에서 보기</button>${data.gdelt_evidence_enabled ? '<button type="button" data-gdelt-evidence>선택 트렌드 뉴스 근거 조회 · 최근 7일</button>' : ""}<span>관측 사실과 전파 가설을 분리해 표시합니다.</span></div>${data.gdelt_evidence_enabled ? '<div class="ngi-gdelt-evidence" data-gdelt-results aria-live="polite"></div>' : ""}`;
       propagationPanel.querySelector("[data-propagation-focus]")?.addEventListener("click", () => {
