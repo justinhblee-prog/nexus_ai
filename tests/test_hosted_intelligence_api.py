@@ -155,6 +155,9 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
             self.api, "_get_gdelt_doc_client"
         ) as provider:
+            provider.return_value.search_articles.side_effect = ValueError(
+                "timespan must use a supported value such as 24h, 7d, or 2w"
+            )
             with self.assertRaises(HTTPException) as raised:
                 self.api.hosted_workspace_gdelt_news_evidence(
                     WORKSPACE_ID, self.request(), query="AI agents", timespan="invalid"
