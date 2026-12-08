@@ -100,6 +100,9 @@ class TrendRadarSmokeTests(unittest.TestCase):
                     self.assertIn("auto_produced_topics", tables)
                     self.assertIn("source_health", tables)
                     self.assertIn("radar_scans", tables)
+                    columns = {row[1] for row in connection.execute("PRAGMA table_info(trend_recommendations)")}
+                    self.assertIn("canonical_topic_id", columns)
+                    self.assertIn("canonical_topic_evidence_url", columns)
                 finally:
                     connection.close()
             finally:
