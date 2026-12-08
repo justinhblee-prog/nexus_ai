@@ -10,6 +10,7 @@
   const number = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value))
     ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
     : "—";
+  const signalCount = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
   const pct = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value)) ? `${Number(value) > 0 ? "+" : ""}${Number(value).toFixed(1)}%` : "—";
   // External source anchors must not expose credentials or ambiguous URL parsing.
   const safeUrl = (value) => {
@@ -105,14 +106,14 @@
       const y = 18 + (90 - coordinates[1]) / 180 * 464;
       const status = country ? (country.coverage_status || "not_observed") : "not_configured";
       const knownName = country?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code;
-      return { code, name: knownName, x, y, status, signals: Number(country?.signal_count || 0) };
+      return { code, name: knownName, x, y, status, signals: signalCount(country?.signal_count) };
     });
     const countryShapes = NEXUS_WORLD_COUNTRIES.map((country) => {
       const market = coverageByRegion.get(country.code);
       const rawStatus = market ? (market.coverage_status || "not_observed") : "not_configured";
       const status = ["observed", "scanned_no_signals", "source_failed", "not_observed", "not_configured"].includes(rawStatus)
         ? rawStatus : "not_observed";
-      const signals = Number(market?.signal_count || 0);
+      const signals = signalCount(market?.signal_count);
       const name = market?.name || country.name || country.code;
       const selected = country.code === selectedRegion;
       return `<path class="ngi-country-shape is-${esc(status)}${selected ? " is-selected" : ""}" d="${country.d}" data-map-country="${esc(country.code)}" role="button" tabindex="0" aria-pressed="${selected}" aria-label="${esc(name)} 선택 · ${number(signals)}개 신호"><title>${esc(name)} · ${number(signals)}개 신호 · ${esc(coverageLabel(status))}</title></path>`;
@@ -161,7 +162,7 @@
       const statusClass = status === "observed" ? "is-observed" : status === "source_failed" ? "is-failed" : "is-idle";
       return `<article class="ngi-market ${statusClass}">
         <div class="ngi-market-head"><strong>${esc(country.name || country.region)}</strong><span>${esc(country.region)}</span></div>
-        <b class="ngi-market-count">${number(country.signal_count || 0)} <small>signals</small></b>
+        <b class="ngi-market-count">${number(signalCount(country.signal_count))} <small>signals</small></b>
         <div class="ngi-market-meta"><span>${number(country.successful_source_count || 0)}/${number(country.configured_source_count || 0)} sources</span><span>${number(country.stale_signal_count || 0)} stale</span></div>
         <small class="ngi-market-status">${coverageLabel(status)}</small>
       </article>`;
