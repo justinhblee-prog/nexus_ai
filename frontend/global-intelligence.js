@@ -303,7 +303,10 @@
     root.querySelectorAll("[data-cross-topic]").forEach((el) => {
       const relatedTrend = trends.find((trend) => String(trend.topic || "").trim() === el.dataset.crossTopic);
       el.disabled = !relatedTrend;
-      if (relatedTrend) el.addEventListener("click", () => onSelect?.(relatedTrend));
+      if (relatedTrend) el.addEventListener("click", () => {
+        showPropagation(relatedTrend);
+        onSelect?.(relatedTrend);
+      });
       else el.title = "승인 요청에 필요한 개별 출처 신호가 아직 없습니다.";
     });
   }
