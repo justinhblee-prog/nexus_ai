@@ -43,9 +43,11 @@ class GDELTDocClientTests(unittest.TestCase):
             {"min_interval_seconds": float("inf")},
             {"min_interval_seconds": True},
             {"min_interval_seconds": "5"},
+            {"min_interval_seconds": 10**1000},
             {"timeout_seconds": float("nan")},
             {"timeout_seconds": float("inf")},
             {"timeout_seconds": False},
+            {"timeout_seconds": 10**1000},
             {"max_retries": True},
             {"max_retries": 1.5},
         )
