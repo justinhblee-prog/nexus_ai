@@ -98,7 +98,7 @@
     const measured = trends.filter((item) => Number.isFinite(Number(item.velocity_pct)) && item.velocity_pct !== null && item.source_status !== "failed" && !item.stale)
       .sort((a, b) => Number(b.velocity_pct) - Number(a.velocity_pct));
     const rising = cross.slice().sort((a, b) => Number(b.market_count || 0) - Number(a.market_count || 0) || Number(b.source_count || 0) - Number(a.source_count || 0));
-    const observedMarkets = Number(global.observed_market_count ?? coverage.filter((item) => Number(item.signal_count) > 0).length);
+    const observedMarkets = Number(global.observed_market_count ?? coverage.filter((item) => ["observed", "scanned_no_signals"].includes(item.coverage_status)).length);
     const configuredMarkets = Number(global.configured_market_count ?? coverage.length);
     const coverageRows = coverage.map((item) => {
       const code = String(item.region || "").toUpperCase();
