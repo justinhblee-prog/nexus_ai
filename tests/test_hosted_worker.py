@@ -1,15 +1,73 @@
 import os
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock, patch
 
-from hosted_worker import RenderQualityError, _safe_render_failure_code, voice_settings_for_locale, process_one_job
+from hosted_worker import RenderQualityError, _safe_render_failure_code, _configured_worker_concurrency, _claim_render_batch, voice_settings_for_locale, process_one_job
 
 
 JOB = {"job_id": "22222222-2222-4222-8222-222222222222", "workspace_id": "wsp_11111111-1111-4111-8111-111111111111", "lease_token": "lease-token", "topic": "AI creator workflow", "title": "", "script": "", "channel_name": "NEXUS Channel", "persona": "전문가 톤"}
 
 
 class HostedWorkerTests(unittest.TestCase):
+    def test_render_worker_concurrency_is_opt_in_and_bounded(self):
+        self.assertEqual(_configured_worker_concurrency(""), 1)
+        self.assertEqual(_configured_worker_concurrency("invalid"), 1)
+        self.assertEqual(_configured_worker_concurrency("0"), 1)
+        self.assertEqual(_configured_worker_concurrency("1"), 1)
+        self.assertEqual(_configured_worker_concurrency("4"), 4)
+        self.assertEqual(_configured_worker_concurrency("99"), 8)
+        with patch.dict(os.environ, {"NEXUS_HOSTED_WORKER_CONCURRENCY": "3"}):
+            self.assertEqual(_configured_worker_concurrency(), 3)
+        with patch.dict(os.environ, {"NEXUS_HOSTED_WORKER_CONCURRENCY": "not-a-number"}):
+            self.assertEqual(_configured_worker_concurrency(), 1)
+
+    def test_render_worker_batch_claims_jobs_concurrently_with_unique_worker_ids(self):
+        barrier = threading.Barrier(2)
+        worker_ids = []
+        calls = {}
+        lock = threading.Lock()
+
+        def claim(_admin, worker_id):
+            with lock:
+                calls[worker_id] = calls.get(worker_id, 0) + 1
+                call_number = calls[worker_id]
+                worker_ids.append(worker_id)
+            if call_number == 1:
+                barrier.wait(timeout=3)
+                return True
+            return False
+
+        with patch("hosted_worker.process_one_job", side_effect=claim):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                claimed = _claim_render_batch(pool, object(), "nexus-test", 2)
+
+        self.assertEqual(claimed, 2)
+        self.assertEqual(set(worker_ids), {"nexus-test-1", "nexus-test-2"})
+        self.assertEqual(calls, {"nexus-test-1": 2, "nexus-test-2": 2})
+
+    def test_render_worker_slot_failure_does_not_stop_other_slots(self):
+        calls = {}
+        lock = threading.Lock()
+
+        def claim(_admin, worker_id):
+            with lock:
+                calls[worker_id] = calls.get(worker_id, 0) + 1
+                call_number = calls[worker_id]
+            if worker_id.endswith("-1"):
+                raise RuntimeError("temporary claim failure")
+            return call_number == 1
+
+        with patch("hosted_worker.process_one_job", side_effect=claim):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                claimed = _claim_render_batch(pool, object(), "nexus-test", 2)
+
+        self.assertEqual(claimed, 1)
+        self.assertEqual(calls["nexus-test-1"], 1)
+        self.assertEqual(calls["nexus-test-2"], 2)
+
     def test_platform_variant_voice_settings_follow_target_locale(self):
         base = {"voice_profile": "ko-KR-InJoonNeural", "caption_language": "ko-KR", "voice_rate": 8}
         english = voice_settings_for_locale(base, "en-GB")
@@ -221,8 +279,13 @@ class HostedWorkerTests(unittest.TestCase):
         finally:
             if os.path.exists(path):
                 os.remove(path)
-        self.assertEqual([call.args[2] for call in admin.create_job_event.call_args_list], ["render.started", "render.phase", "render.phase", "render.qa_passed", "render.phase"])
+        event_types = [call.args[2] for call in admin.create_job_event.call_args_list]
+        self.assertEqual(event_types, ["render.started", "render.phase", "render.phase", "render.qa_passed", "render.phase", "render.completed"])
         self.assertEqual(admin.create_job_event.call_args_list[3].args[3], {"qa_status": "passed", "qa_passed_count": 3, "qa_failed_count": 0, "qa_error_codes": []})
+        self.assertGreaterEqual(admin.create_job_event.call_args_list[2].args[3]["previous_phase_elapsed_ms"], 0)
+        self.assertGreaterEqual(admin.create_job_event.call_args_list[4].args[3]["previous_phase_elapsed_ms"], 0)
+        self.assertGreaterEqual(admin.create_job_event.call_args_list[5].args[3]["total_elapsed_ms"], 0)
+        self.assertEqual(admin.create_job_event.call_args_list[5].args[3]["status"], "review_pending")
         admin.finish_shorts_job.assert_called_once()
 
     def test_failed_qa_records_safe_error_codes_and_never_uploads(self):
@@ -238,8 +301,10 @@ class HostedWorkerTests(unittest.TestCase):
         finally:
             if os.path.exists(path):
                 os.remove(path)
-        self.assertEqual([call.args[2] for call in admin.create_job_event.call_args_list], ["render.started", "render.phase", "render.phase", "render.qa_failed"])
-        self.assertEqual(admin.create_job_event.call_args_list[-1].args[3], {"qa_status": "failed", "qa_passed_count": 0, "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_stream_missing"]})
+        self.assertEqual([call.args[2] for call in admin.create_job_event.call_args_list], ["render.started", "render.phase", "render.phase", "render.qa_failed", "render.failed"])
+        self.assertEqual(admin.create_job_event.call_args_list[3].args[3], {"qa_status": "failed", "qa_passed_count": 0, "qa_failed_count": 2, "qa_error_codes": ["h264_video", "audio_stream_missing"]})
+        self.assertEqual(admin.create_job_event.call_args_list[4].args[3]["failure_code"], "h264_video,audio_stream_missing")
+        self.assertGreaterEqual(admin.create_job_event.call_args_list[4].args[3]["total_elapsed_ms"], 0)
         admin.upload_storage_object.assert_not_called()
 
     def test_qa_event_persistence_failure_does_not_fail_a_valid_render(self):

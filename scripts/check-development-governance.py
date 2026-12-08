@@ -96,6 +96,8 @@ def main() -> None:
         "feat/nexus-studio-audio-waveform-20261204",
         # Explicit follow-up base for the verified main-based product integration candidate.
         "integration/nexus-main-product-stack-20261205",
+        # Explicit isolated benchmark base for bounded hosted render-worker concurrency.
+        "fix/engine-benchmark-isolated-runs-20261206",
         # Explicitly permitted stacked bases for the December 5-6 trend approval hardening chain.
         "fix/nexus-product-autopilot-state-reconciliation-20261205",
         "fix/nexus-approved-trend-source-url-validation-20261206",

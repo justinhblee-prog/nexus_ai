@@ -75,3 +75,48 @@ class HostedWorkspaceMetricsContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HostedRenderCapacityEventExportContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+        cls.analyzer = (ROOT / "scripts" / "analyze-render-capacity.py").read_text(encoding="utf-8")
+
+    def test_capacity_export_exposes_persisted_event_id_for_safe_deduplication(self):
+        start = self.api.index('def hosted_workspace_render_capacity_events(')
+        end = self.api.index('@app.get("/api/hosted/workspaces/{workspace_id}/topic-queue")', start)
+        route = self.api[start:end]
+        self.assertIn('"select": "job_id,event_id,event_type,details,created_at"', route)
+        self.assertIn('"event_id": row.get("event_id")', route)
+        self.assertIn('event_id = event.get("event_id")', self.analyzer)
+        self.assertIn('if event_id in seen_event_ids:', self.analyzer)
+
+
+class HostedRenderCapacityOperationsUiContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+
+    def test_operations_panel_displays_observed_capacity_metrics(self):
+        self.assertIn('id="render-capacity-panel"', self.html)
+        self.assertIn('id="render-capacity-kpis"', self.html)
+        self.assertIn('id="render-capacity-phases"', self.html)
+        self.assertIn("Render Capacity · 실제 처리 성능", self.html)
+
+    def test_capacity_ui_uses_active_workspace_and_bounded_pagination(self):
+        self.assertIn("/render-capacity-events?limit=500&offset=", self.html)
+        self.assertIn("encodeURIComponent(workspaceId)", self.html)
+        self.assertIn("while(hasMore&&pages<10)", self.html)
+        self.assertIn("workspaceId!==active.workspace_id", self.html)
+
+    def test_capacity_ui_reports_observed_percentiles_without_promising_throughput(self):
+        self.assertIn("percentile(values,.5)", self.html)
+        self.assertIn("percentile(values,.95)", self.html)
+        self.assertIn("일일 처리량·GPU 성능·병렬 처리 효율을 보장하지 않습니다.", self.html)
+        self.assertIn("render.completed", self.html)
+        self.assertIn("render.failed", self.html)
+
+    def test_operations_navigation_and_refresh_load_capacity_events(self):
+        self.assertIn("if(name==='operations'){void loadApprovalGovernance();void loadRenderCapacity()}", self.html)
+        self.assertIn("$('refresh-ops').onclick=()=>{void load();void loadRenderCapacity()};", self.html)

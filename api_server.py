@@ -899,7 +899,8 @@ def hosted_workspace_job_events(workspace_id: str, job_id: UUID, request: Reques
         rows = client.select("shorts_job_events", {"select": "event_id,event_type,details,created_at", "workspace_id": f"eq.{workspace_id}", "job_id": f"eq.{job_id}", "order": "created_at.desc,event_id.desc", "limit": str(limit + 1), "offset": str(offset)}) or []
         has_more = len(rows) > limit
         items = []
-        safe_detail_keys = {"stage", "attempt", "error_type", "progress", "percent", "phase", "retry_after_seconds", "qa_status", "qa_passed_count", "qa_failed_count", "qa_error_codes"}
+        safe_detail_keys = {"stage", "attempt", "error_type", "failure_code", "progress", "percent", "phase", "retry_after_seconds", "qa_status", "qa_passed_count", "qa_failed_count", "qa_error_codes", "previous_phase_elapsed_ms", "persisting_media_elapsed_ms", "total_elapsed_ms"}
+        duration_detail_keys = {"previous_phase_elapsed_ms", "persisting_media_elapsed_ms", "total_elapsed_ms"}
         for row in rows[:limit]:
             raw_details = row.get("details")
             details = {}
@@ -913,12 +914,81 @@ def hosted_workspace_job_events(workspace_id: str, job_id: UUID, request: Reques
                             codes = [item[:40] for item in value[:20] if isinstance(item, str) and item and len(item) <= 40 and all(char.isascii() and (char.isalnum() or char in "._-") for char in item)]
                             details[key] = codes
                         continue
+                    if key == "failure_code":
+                        if isinstance(value, str) and value and len(value) <= 80 and all(char.isascii() and (char.isalnum() or char in "._- ,") for char in value):
+                            details[key] = value
+                        continue
+                    if key in duration_detail_keys:
+                        if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 2592000000:
+                            details[key] = value
+                        continue
                     if isinstance(value, (str, int, float, bool)) or value is None:
                         if isinstance(value, str):
                             value = value[:120]
                         details[key] = value
             items.append({"event_id": row.get("event_id"), "event_type": str(row.get("event_type") or "unknown")[:100], "details": details, "created_at": row.get("created_at")})
         return {"items": items, "has_more": has_more, "next_offset": offset + len(items) if has_more else None}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/render-capacity-events")
+def hosted_workspace_render_capacity_events(workspace_id: str, request: Request, limit: int = 100, offset: int = 0):
+    """Export safe render telemetry for one workspace across its jobs."""
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 500 or offset < 0:
+        raise HTTPException(status_code=422, detail="Invalid render capacity event pagination")
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        rows = client.select(
+            "shorts_job_events",
+            {
+                "select": "job_id,event_id,event_type,details,created_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "event_type": "in.(render.phase,render.completed,render.failed)",
+                "order": "created_at.asc,event_id.asc",
+                "limit": str(limit + 1),
+                "offset": str(offset),
+            },
+        ) or []
+        has_more = len(rows) > limit
+        safe_detail_keys = {
+            "phase", "failure_code", "previous_phase_elapsed_ms",
+            "persisting_media_elapsed_ms", "total_elapsed_ms",
+        }
+        duration_keys = {
+            "previous_phase_elapsed_ms", "persisting_media_elapsed_ms", "total_elapsed_ms",
+        }
+        items = []
+        for row in rows[:limit]:
+            raw = row.get("details")
+            details = {}
+            if isinstance(raw, dict):
+                for key in safe_detail_keys:
+                    value = raw.get(key)
+                    if key in duration_keys:
+                        if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 2592000000:
+                            details[key] = value
+                    elif key == "phase":
+                        if isinstance(value, str) and value in {"generating", "quality_check", "persisting_media"}:
+                            details[key] = value
+                    elif key == "failure_code":
+                        if isinstance(value, str) and value and len(value) <= 80 and all(char.isascii() and (char.isalnum() or char in "._- ,") for char in value):
+                            details[key] = value
+            items.append({
+                "job_id": row.get("job_id"),
+                "event_id": row.get("event_id"),
+                "event_type": str(row.get("event_type") or "unknown")[:100],
+                "details": details,
+                "created_at": row.get("created_at"),
+            })
+        return {
+            "items": items,
+            "has_more": has_more,
+            "next_offset": offset + len(items) if has_more else None,
+        }
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
