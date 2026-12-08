@@ -26,7 +26,10 @@ def _duration_ms(value):
     """Accept only finite, non-boolean durations in the API's safe range."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    numeric = float(value)
+    try:
+        numeric = float(value)
+    except (OverflowError, ValueError):
+        return None
     if not math.isfinite(numeric) or numeric < 0 or numeric > MAX_DURATION_MS:
         return None
     return numeric
