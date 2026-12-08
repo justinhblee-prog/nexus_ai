@@ -108,7 +108,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "source_url": item["source_url"],
             "source_score": item["source_score"],
             "source_score_label": item["source_score_label"],
-            "source_rank": item["source_rank"] if item["source_rank"] is not None else item["rank_no"],
+            "source_rank": item["source_rank"],
             "observed_at": observed_at or item.get("created_at"),
         }
         for item in payload
