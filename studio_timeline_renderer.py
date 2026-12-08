@@ -116,7 +116,9 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                 if kind == "audio":
                     source = AudioFileClip(source_path)
                     opened.append(source)
-                    clip = source.subclipped(source_in, min(source_out, source.duration))
+                    if source_in >= source.duration or source_out > source.duration + 0.001:
+                        raise ValueError("studio_timeline_source_interval_exceeds_asset")
+                    clip = source.subclipped(source_in, source_out)
                     if abs(rate - 1.0) > 0.0001:
                         clip = clip.with_speed_scaled(rate)
                     audio_layers.append(clip.with_start(start))
@@ -127,7 +129,9 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                 else:
                     source = VideoFileClip(source_path)
                     opened.append(source)
-                    clip = source.subclipped(source_in, min(source_out, source.duration))
+                    if source_in >= source.duration or source_out > source.duration + 0.001:
+                        raise ValueError("studio_timeline_source_interval_exceeds_asset")
+                    clip = source.subclipped(source_in, source_out)
                     if abs(rate - 1.0) > 0.0001:
                         clip = clip.with_speed_scaled(rate)
                     if clip.audio is not None:
