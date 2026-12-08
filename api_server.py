@@ -297,6 +297,18 @@ class HostedProductionApprovalReviewReq(BaseModel):
     class Config:
         extra = "forbid"
 
+class RadarIdentityCandidateReviewReq(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+    reviewer_id: str = Field(min_length=3, max_length=120)
+    review_note: str = Field(min_length=10, max_length=1000)
+    canonical_topic_id: str = Field(default="", max_length=128)
+    canonical_topic_label: str = Field(default="", max_length=240)
+
+    class Config:
+        extra = "forbid"
+
+
+
 
 class HostedApprovalPolicyReq(BaseModel):
     trend_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
@@ -4935,6 +4947,33 @@ def run_radar_scan(period: str = "daily"):
         "scan": scan,
         "msg": f"Discovery scan finished: {len(items)} source-attributed items",
     }
+
+@app.get("/api/radar/identity-candidates")
+def get_radar_identity_candidates(status: str = "pending_human_review", limit: int = 100):
+    if status not in ("pending_human_review", "approved", "rejected", "all"):
+        raise HTTPException(status_code=400, detail="Invalid candidate review status")
+    try:
+        candidates = trend_radar.get_identity_candidates(status=status, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"items": candidates, "count": len(candidates), "review_required": True}
+
+
+@app.post("/api/radar/identity-candidates/{candidate_id}/review")
+def review_radar_identity_candidate(candidate_id: str, req: RadarIdentityCandidateReviewReq):
+    try:
+        result = trend_radar.review_identity_candidate(
+            candidate_id=candidate_id,
+            decision=req.decision,
+            reviewer_id=req.reviewer_id,
+            review_note=req.review_note,
+            canonical_topic_id=req.canonical_topic_id,
+            canonical_topic_label=req.canonical_topic_label,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "result": result}
+
 
 @app.post("/api/radar/auto-produce-now")
 def trigger_auto_produce(bg: BackgroundTasks):
