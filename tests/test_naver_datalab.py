@@ -79,7 +79,7 @@ class NaverDataLabAdapterTests(unittest.TestCase):
 
         admin.reserve_naver_search_trend_request.assert_called_once()
         month, budget = admin.reserve_naver_search_trend_request.call_args.args
-        self.assertRegex(month, r"^\\d{4}-(0[1-9]|1[0-2])$")
+        self.assertRegex(month, r"^\d{4}-(0[1-9]|1[0-2])$")
         self.assertEqual(budget, 100)
         session.post.assert_called_once()
         self.assertEqual(result["storage_policy"], "ephemeral_only_no_persistence_or_cache")
