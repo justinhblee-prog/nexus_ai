@@ -158,6 +158,26 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn('class="dashboard-presentation-setting"', self.workspace)
         self.assertIn("data-presentation", self.css)
 
+    def test_selected_global_trend_requires_approval_before_studio_context_is_attached(self):
+        handler_start = self.workspace.index("onSelect:async trend=>")
+        handler_end = self.workspace.index("\n   }", handler_start)
+        handler = self.workspace[handler_start:handler_end]
+        self.assertIn("if(samplePreview)", handler)
+        self.assertIn("!['owner','admin','editor'].includes(active.member_role)", handler)
+        self.assertIn("'/trend-approvals'", handler)
+        self.assertIn("method:'POST'", handler)
+        self.assertIn("topic:trend.topic", handler)
+        self.assertIn("region:trend.country_code||'GLOBAL'", handler)
+        self.assertIn("if(approval.status==='approved')", handler)
+        self.assertIn("selectedTrendContext={", handler)
+        self.assertIn("trend_approval_id:approval.approval_id", handler)
+        self.assertIn("go('studio')", handler)
+        self.assertIn("Operations에서 별도 승인", handler)
+        self.assertNotIn("'/create'", handler)
+        self.assertIn("trend_approval_id", self.workspace)
+        self.assertIn("trend_approval_id", self.api)
+        self.assertIn("member_role not in (\"owner\", \"admin\", \"editor\")", self.api)
+
     def test_map_geometry_and_source_links_remain_safe(self):
         self.assertIn("const NEXUS_WORLD_COUNTRIES = [", self.js)
         self.assertIn("url.username || url.password", self.js)
