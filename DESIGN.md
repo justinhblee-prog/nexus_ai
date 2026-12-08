@@ -17,7 +17,7 @@ The header theme selector exposes four NEXUS visual profiles inspired by the req
 | C — Global | Compact icon rail |
 | D — Operations | Right sidebar |
 
-Do not change the theme, palette, card geometry, typography, content density or screen hierarchy when switching options. Keep all workspace destinations reachable in every option.
+Do not change the selected visual theme when switching navigation options. Theme selection and navigation placement are independent preferences. Keep all workspace destinations reachable in every option.
 
 ## 3. Semantic color roles
 

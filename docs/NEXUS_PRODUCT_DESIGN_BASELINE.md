@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Historical Product Design Decisions
 
- > **Historical archive.** This document records earlier proposals from 2026-11-27. The user later explicitly selected Spotify, Pinterest, RunwayML, and Apple as four independent visual themes on 2026-12-04. The current authoritative contracts are `DESIGN.md`, `docs/NEXUS_SCREEN_BLUEPRINT.md`, and `docs/NEXUS_VISUAL_THEMES.md`.
+> **Historical archive.** This document records earlier proposals from 2026-11-27. The user later explicitly selected Spotify, Pinterest, RunwayML, and Apple as four independent visual themes on 2026-12-04. The current authoritative contracts are `DESIGN.md`, `docs/NEXUS_SCREEN_BLUEPRINT.md`, and `docs/NEXUS_VISUAL_THEMES.md`.
 
 ## Decisions retained as history
 
