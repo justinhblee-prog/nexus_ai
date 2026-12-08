@@ -194,6 +194,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#global-intelligence-root .ngi-map-intelligence", self.css)
         self.assertIn("#global-intelligence-root .ngi-map-frame{min-height:clamp(330px", self.css)
 
+    def test_cross_market_cards_expose_market_level_source_provenance(self):
+        self.assertIn("item.market_evidence", self.js)
+        self.assertIn("entry.source_url", self.js)
+        self.assertIn("ngi-overlap-evidence", self.js)
+        self.assertIn("시장별 관측 출처", self.js)
+        self.assertIn("noopener noreferrer", self.js)
+
     def test_selected_market_detail_preserves_unknown_metrics_and_coverage(self):
         self.assertIn('number(market.signal_count) + "개 신호', self.js)
         self.assertIn('number(market.successful_source_count) + "/" + number(market.configured_source_count)', self.js)
