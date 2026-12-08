@@ -137,12 +137,15 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
-  if (await page.locator("html").getAttribute("data-theme") !== "editorial_dark") throw new Error("Fixed Editorial Dark theme was not restored from workspace preferences");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify");
+  if (await page.locator("html").getAttribute("data-theme") !== "spotify") throw new Error("Spotify theme was not restored from the existing workspace preference enum");
   await page.locator('.nav [data-view="settings"]').click();
-  if (await page.locator("#header-theme").count() || await page.locator("[data-visual-theme]").count() !== 0 ||
+  const themePicker = page.locator("#header-theme");
+  if (await themePicker.count() !== 1 ||
+      JSON.stringify(await themePicker.locator("option").evaluateAll(nodes => nodes.map(node => node.value))) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
+      await page.locator("[data-visual-theme]").count() !== 0 ||
       await page.locator("#accent-preset").count() !== 1 || await page.locator("#accent-color").count() !== 1) {
-    throw new Error("Fixed Editorial Dark theme and customizable accent controls are not available");
+    throw new Error("Four visual themes and customizable accent controls are not available");
   }
   const accentPresets = { blue: "#4d8dff", violet: "#9b87f5", teal: "#39d6a0", coral: "#ff7f73", amber: "#f4c16b" };
   for (const [preset, accent] of Object.entries(accentPresets)) {
@@ -279,7 +282,7 @@ try {
       navDestinations: [...document.querySelectorAll(".nav [data-view]")].map(node => node.dataset.view)
     }));
     const expectedViews = ["dashboard", "discovery", "planning", "studio", "review", "publishing", "analytics", "operations", "settings"];
-    if (state.layout !== layout || state.theme !== "editorial_dark" || state.accent !== "#9b87f5" ||
+    if (state.layout !== layout || state.theme !== "spotify" || state.accent !== "#9b87f5" ||
         expectedViews.some(view => !state.navDestinations.includes(view))) {
       throw new Error("Navigation layout changed theme/accent or hid a workspace: " + layout + " " + JSON.stringify(state));
     }
