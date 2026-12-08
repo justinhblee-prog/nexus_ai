@@ -263,7 +263,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
             self.assertNotIn('id="' + control + '"', self.html)
         self.assertNotIn("visual-theme-setting", self.html)
         self.assertNotIn('data-visual-theme=', self.html)
-        self.assertIn("theme:'editorial_dark'", self.html)
+        self.assertIn("theme:'spotify'", self.html)
 
     def test_live_workspace_states_and_editor_controls_are_localized_in_english_and_japanese(self):
         for source in (
