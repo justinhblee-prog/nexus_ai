@@ -317,10 +317,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         if not identity:
             continue
         bucket = canonical_buckets.setdefault(identity["canonical_topic_id"], {
-            "labels": set(), "methods": set(), "languages": set(), "regions": set(),
+            "labels": {}, "methods": set(), "languages": set(), "regions": set(),
             "sources": set(), "evidence": [],
         })
-        bucket["labels"].add(identity["canonical_topic_label"].casefold())
+        bucket["labels"].setdefault(identity["canonical_topic_label"].casefold(), identity["canonical_topic_label"])
         bucket["methods"].add(identity["canonical_topic_match_method"])
         bucket["languages"].add(identity["canonical_topic_language"])
         bucket["regions"].add(item["region"])
@@ -351,7 +351,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         ))
         cross_language_topics.append({
             "canonical_topic_id": canonical_id,
-            "canonical_topic_label": next(iter(bucket["labels"])),
+            "canonical_topic_label": next(iter(bucket["labels"].values())),
             "match_method": next(iter(bucket["methods"])),
             "languages": sorted(bucket["languages"]),
             "regions": sorted(bucket["regions"]),
