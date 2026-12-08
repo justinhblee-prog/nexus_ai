@@ -11,6 +11,12 @@
     ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
     : "—";
   const signalCount = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+  const recordedTimeLabel = (value) => {
+    if (!value) return "기록 시각 미제공";
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? String(value).slice(0, 40)
+      : new Intl.DateTimeFormat("ko-KR", { dateStyle: "short", timeStyle: "short" }).format(parsed);
+  };
   const pct = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value)) ? `${Number(value) > 0 ? "+" : ""}${Number(value).toFixed(1)}%` : "—";
   // External source anchors must not expose credentials or ambiguous URL parsing.
   const safeUrl = (value) => {
@@ -177,7 +183,7 @@
       return `<article class="ngi-overlap"><button type="button" class="ngi-overlap-select" data-cross-topic="${esc(item.topic)}" aria-label="공통 관측 트렌드 선택: ${esc(item.topic)}"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small></button><div class="ngi-overlap-evidence" aria-label="시장별 관측 출처">${evidenceLinks || '<span>시장별 출처 근거 미제공</span>'}</div></article>`;
     }).join("");
     const crossMarketMarkup = `<section class="ngi-section ngi-cross-market" aria-label="Cross market topics">
-      <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL RISING SIGNALS</span><h3>국가 간 확산 트렌드</h3><p class="ngi-disclaimer">동일 제목의 다중 국가 관측입니다. 동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다.</p></div></div>
+      <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL RISING SIGNALS</span><h3>국가 간 공통 관측 트렌드</h3><p class="ngi-disclaimer">동일 제목의 다중 국가 관측입니다. 동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다.</p></div></div>
       <div class="ngi-overlap-grid">${overlapCards || '<div class="ngi-empty">여러 국가에서 공통으로 관측된 트렌드가 아직 없습니다.</div>'}</div>
     </section>`;
     const maxCategorySignals = Math.max(1, ...categories.map((item) => Number(item.signal_count) || 0));
@@ -287,6 +293,14 @@
           status: market?.coverage_status || null, signals };
       });
       const hasMultiMarketObservation = marketNames.length > 1;
+      const evidenceTimeline = (Array.isArray(shared?.market_evidence) ? shared.market_evidence : []).map((entry) => {
+        const code = String(entry.region || "").trim().toUpperCase();
+        const marketName = coverageByRegion.get(code)?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code || "시장 미확인";
+        const sourceName = entry.source_name || "출처 미확인";
+        const recordedAt = entry.recorded_at || "";
+        const sourceUrl = safeUrl(entry.source_url);
+        return `<article class="ngi-evidence-event"><time datetime="${esc(recordedAt)}">${esc(recordedTimeLabel(recordedAt))}</time><div><strong>${esc(marketName)} · ${esc(code)}</strong><small>${esc(sourceName)}</small></div>${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">근거 ↗</a>` : '<span class="ngi-evidence-no-link">링크 미제공</span>'}</article>`;
+      }).join("");
       const nodes = marketNames.map((market) => {
         const coverageText = market.status ? coverageLabel(market.status) : "커버리지 미확인";
         const signalText = market.signals === null ? "수치 미제공" : number(market.signals) + " signals";
@@ -296,7 +310,7 @@
       propagationPanel.innerHTML = `<div class="ngi-section-head"><div><span class="ngi-kicker">SELECTED SIGNAL / ${esc(marketCode || "GLOBAL")}</span><h3>${esc(topic || "제목 미확인")}</h3></div><span class="ngi-propagation-state">${hasMultiMarketObservation ? "다중 시장 공통 관측" : "단일 시장 관측"}</span></div>
         <div class="ngi-propagation-origin"><span class="ngi-origin-pulse"></span><div><small>SELECTED OBSERVATION · 최초 발원 확정 아님</small><strong>${esc(originName)}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${esc(trend.observed_at || "관측 시각 미제공")} · ${esc(({success:"수집 성공",failed:"수집 실패",unknown:"상태 미확인"})[trend.source_status] || "상태 미확인")}</span></div></div>
         <p class="ngi-propagation-match">시장 간 매칭 기준: ${esc(matchMethod)} · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다.</p>
-        ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 제목(공백·대소문자 정규화)이 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.</p>` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
+        ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 제목(공백·대소문자 정규화)이 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.</p>${evidenceTimeline ? `<div class="ngi-evidence-timeline" aria-label="Chronological source observations"><div class="ngi-evidence-heading"><strong>관측 기록 타임라인</strong><span>시간순 정렬 · 전파 경로 아님</span></div>${evidenceTimeline}</div>` : ""}` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
         <div class="ngi-propagation-actions"><button type="button" data-propagation-focus="${esc(marketCode)}" ${marketCode ? "" : "disabled"}>관측 시장 지도에서 보기</button><span>관측 사실과 전파 가설을 분리해 표시합니다.</span></div>`;
       propagationPanel.querySelector("[data-propagation-focus]")?.addEventListener("click", () => {
         if (marketCode) onRegionSelect?.(marketCode);
