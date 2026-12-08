@@ -202,6 +202,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다", self.js)
         self.assertIn("noopener noreferrer", self.js)
 
+    def test_world_map_and_market_cards_preserve_unknown_signal_counts(self):
+        self.assertIn("const signalCount = (value) => value === null", self.js)
+        self.assertIn("signals: signalCount(country?.signal_count)", self.js)
+        self.assertIn("const signals = signalCount(market?.signal_count);", self.js)
+        self.assertIn("number(signalCount(country.signal_count))", self.js)
+        self.assertNotIn("Number(country?.signal_count || 0)", self.js)
+        self.assertNotIn("Number(market?.signal_count || 0)", self.js)
+        self.assertNotIn("number(country.signal_count || 0)", self.js)
+
     def test_selected_market_detail_preserves_unknown_metrics_and_coverage(self):
         self.assertIn('number(market.signal_count) + "개 신호', self.js)
         self.assertIn('number(market.successful_source_count) + "/" + number(market.configured_source_count)', self.js)
