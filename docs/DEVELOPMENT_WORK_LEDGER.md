@@ -1,3 +1,14 @@
+## NEXUS-IDENTITY-CANDIDATE-PROVENANCE-DEDUP-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: cross-language candidate mining deduplicated observations by market, language, topic, and source name while omitting source URL. Distinct articles from the same feed could collapse into one arbitrary evidence record, weakening provenance and reviewability.
+- Fix: include normalized source URL in the observation identity and deterministic ordering. Exact duplicate rows still collapse; distinct article URLs remain separate review candidates.
+- Track/write sets: data-intelligence backend `trend_identity_candidates.py`; regression tests `tests/test_trend_identity_candidates.py`.
+- Acceptance: two distinct same-market source URLs produce distinct candidates; an exact repeated URL remains deduplicated; candidate IDs remain deterministic regardless of input ordering.
+- Safety: candidate mining/review only; no live DB write, migration, worker activation, external provider request, merge, Production deployment, or paid service.
+
+---
+
 ## NEXUS-IDENTITY-REVIEW-SOURCE-URL-FRESHNESS-20261209
 
 - **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
