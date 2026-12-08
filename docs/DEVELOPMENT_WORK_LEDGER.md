@@ -1,3 +1,14 @@
+## NEXUS-IDENTITY-REVIEW-SOURCE-URL-FRESHNESS-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: candidate approval previously matched current local trend rows by period, market, source name, and topic but did not compare the source URL captured in candidate evidence. A source URL could change after candidate creation and still be stamped as human-verified.
+- Fix: approval now requires the current source row URL to exactly match the validated HTTPS URL in the candidate evidence. A changed or replaced source link leaves the candidate pending and rolls back every identity stamp.
+- Track/write sets: data-intelligence backend `trend_identity_candidates.py`; regression tests `tests/test_trend_identity_candidates.py`.
+- Acceptance: unchanged evidence URLs approve; changed evidence URLs reject atomically; missing or stale rows remain pending. Exact-head Python/CI validation required.
+- Safety: local review queue only; no live DB write/migration, worker activation, provider request, merge, Production deployment, or paid service.
+
+---
+
 ## NEXUS-MARKET-SCOPE-OVERLAP-GUARD-20261209
 
 - **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
