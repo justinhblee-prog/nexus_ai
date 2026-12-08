@@ -95,6 +95,6 @@ The response includes `cross_language_topics`, `canonical_identity_metadata_avai
 - `canonical_topic_match_method`: `curated_alias_registry`, `human_verified`, or `provider_entity_id`
 - `canonical_topic_evidence` or a safe HTTPS `canonical_topic_evidence_url`
 
-A group requires at least two distinct markets and two language tags with the same canonical ID. Conflicting labels or match methods are withheld. Each evidence item retains the localized title, market, source, timestamp, and identity evidence. This is entity identity, not a causal propagation edge.
+A group requires at least two configured country markets and two language tags with the same canonical ID. `GLOBAL` source scope and unknown regions do not count as country markets. Conflicting labels or match methods are withheld. Each evidence item retains the localized title, market, source, timestamp, and identity evidence. This is entity identity, not a causal propagation edge.
 
 The additive migration `20261209010000_nexus_multilingual_topic_identity.sql` is not automatically applied. Before it is installed, the reader falls back to the legacy select list and reports `canonical_identity_metadata_available=false`. No existing rows are backfilled or assigned guessed IDs.
