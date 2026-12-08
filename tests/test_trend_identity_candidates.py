@@ -12,6 +12,7 @@ from trend_identity_candidates import (
 
 def test_extracts_explicit_names_and_models_but_not_generic_acronyms():
     assert extract_entity_anchors("AI CEO GDP API US EU") == ()
+    assert extract_entity_anchors("Breaking News: OpenAI update") == ("openai",)
     anchors = extract_entity_anchors("OpenAI ChatGPT GPT-5 iPhone17")
     assert {"openai", "chatgpt", "gpt-5", "iphone17"}.issubset(set(anchors))
 
