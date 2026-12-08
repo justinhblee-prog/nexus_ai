@@ -105,12 +105,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
         try:
             page = client.select("public_trend_signals", signal_params) or []
         except Exception as exc:
-            message = str(exc).lower()
             missing_source_rank = (
                 source_rank_column_available
                 and getattr(exc, "status_code", None) == 400
-                and "source_rank" in message
-                and ("does not exist" in message or "schema cache" in message or "could not find" in message)
+                and getattr(exc, "error_code", None) in {"42703", "PGRST204"}
             )
             if not missing_source_rank:
                 raise
