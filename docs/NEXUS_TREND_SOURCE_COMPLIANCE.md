@@ -18,16 +18,16 @@ This register distinguishes an available public feed from a licensed commercial 
 
 ## Naver DataLab adapter requirements
 
-When an optional adapter is implemented, it must:
+The optional adapter is implemented but remains dormant until explicitly configured. Its runtime contract is:
 
 1. Remain disabled unless `NEXUS_NAVER_DATALAB_ENABLED=true` and both API HUB credentials are present.
 2. Keep credentials server-side; never return them to the browser, logs, telemetry, or trend records.
 3. Use the API HUB endpoint and headers from the official documentation, not the retired legacy endpoint.
 4. Batch at most five groups per request and at most twenty keywords per group.
-5. Enforce a configurable monthly request budget below the provider's published ceiling, with a conservative default and a circuit breaker on HTTP 429.
+5. Enforce a configurable monthly request budget below the provider's published ceiling, with a conservative default. `fetch_naver_datalab_trends_with_supabase_budget` uses the service-only `reserve_naver_search_trend_request` RPC before making a provider request; a failed reservation prevents the request. HTTP 429 is surfaced as a safe provider error.
 6. Preserve the returned ratio as a relative index with its own normalization scope and observation interval. Never merge it with Google traffic counts, Hacker News points, or another keyword group's ratio into a common popularity score.
-7. Record source URL, observed interval, request status, and the exact source metric label.
-8. Never cause a production write or scheduled collection merely because credentials are present; the collector's explicit write gates still apply.
+7. Record source URL, observed interval, request status, and the exact source metric label in the ephemeral response.
+8. Never cause a production write or scheduled collection merely because credentials are present; the collector's explicit write gates still apply. The adapter returns an ephemeral-only payload and does not persist or cache the ratios.
 
 No Naver API HUB credentials are assumed to exist. This change does not create credentials, call the API, or enable the adapter.
 
