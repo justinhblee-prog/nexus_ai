@@ -58,6 +58,20 @@ class StudioProjectContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ProjectValidationError, "clip_exceeds_project_duration"):
             validate_project_document(project)
 
+    def test_rejects_clip_beyond_global_duration_limit_when_project_duration_is_zero(self):
+        project = sample_project()
+        project["duration_ms"] = 0
+        project["tracks"][0]["clips"][0]["timeline_start_ms"] = 600000
+        with self.assertRaisesRegex(ProjectValidationError, "clip_exceeds_project_duration"):
+            validate_project_document(project)
+
+    def test_rejects_caption_beyond_global_duration_limit_when_project_duration_is_zero(self):
+        project = sample_project()
+        project["duration_ms"] = 0
+        project["tracks"][1]["cues"][0]["end_ms"] = 600001
+        with self.assertRaisesRegex(ProjectValidationError, "cue_exceeds_project_duration"):
+            validate_project_document(project)
+
     def test_move_command_does_not_mutate_input(self):
         original = sample_project()
         updated = apply_timeline_command(original, {
