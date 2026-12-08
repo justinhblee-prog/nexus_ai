@@ -486,5 +486,40 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(result["market_summary"]["KR"]["signal_count"], 2)
         self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
 
+    def test_scan_persists_cross_language_candidates_for_manual_review_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous_path = trend_radar.DB_PATH
+            trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
+            feeds = (
+                ("KR", "Google News KR", "https://example.test/kr"),
+                ("JP", "Google News JP", "https://example.test/jp"),
+            )
+            def fake_parse(region, label, url):
+                localized = {
+                    "KR": "OpenAI 신형 모델 발표",
+                    "JP": "OpenAI が新モデルを発表",
+                }
+                return ([(region, localized[region], label, f"https://source.example/{region.lower()}", None)], None)
+            try:
+                with patch.object(trend_radar, "RSS_FEEDS", feeds), \
+                     patch.object(trend_radar, "_parse_rss_safe", side_effect=fake_parse), \
+                     patch.object(trend_radar, "_fetch_hn", return_value=([], None)):
+                    trend_radar.scan_global_trends("daily")
+                connection = trend_radar.init_radar_db()
+                try:
+                    rows = connection.execute(
+                        "SELECT candidate_status,regions_json,languages_json,evidence_json "
+                        "FROM trend_identity_candidates"
+                    ).fetchall()
+                finally:
+                    connection.close()
+            finally:
+                trend_radar.DB_PATH = previous_path
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][0], "pending_human_review")
+        self.assertEqual(json.loads(rows[0][1]), ["JP", "KR"])
+        self.assertEqual(json.loads(rows[0][2]), ["ja", "ko"])
+        self.assertEqual(len(json.loads(rows[0][3])), 2)
+
 if __name__ == "__main__":
     unittest.main()
