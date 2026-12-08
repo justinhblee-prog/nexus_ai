@@ -112,6 +112,8 @@ def main() -> None:
         "feat/nexus-autopilot-logon-resume-20261206",
         # Explicit offline render-capacity diagnostics follow-up stacked on the hosted worker branch.
         "feat/hosted-render-worker-concurrency-20261206",
+        # Parent telemetry PR base for the data-quality correction.
+        "feat/render-capacity-data-quality-20261207",
         # Explicitly permitted stacked bases for the local-agent runtime hardening chain.
         "feat/nexus-local-agent-track-tasks-20261205",
         "feat/nexus-agent-write-scope-guard-v2-20261205",
