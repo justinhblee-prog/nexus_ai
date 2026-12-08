@@ -93,6 +93,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("coverage_status", self.intelligence)
         self.assertIn("not_observed", self.intelligence)
         self.assertIn('const status = item.coverage_status || "unknown"', self.intelligence)
+        self.assertIn('number(item.signal_count == null ? null : item.signal_count)', self.intelligence)
         self.assertIn('"Status unknown"', self.intelligence)
         self.assertIn("cross_market_topics", self.intelligence)
         self.assertIn("category_summary:rawTrendData.category_summary||[]", self.html)
