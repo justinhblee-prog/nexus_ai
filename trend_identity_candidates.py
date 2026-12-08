@@ -90,9 +90,9 @@ def build_cross_language_candidates(
     for anchor, entries in grouped.items():
         unique = {}
         for entry in entries:
-            key = (entry["region"], entry["language"], entry["topic"].casefold(), entry["source_name"])
+            key = (entry["region"], entry["language"], entry["topic"].casefold(), entry["source_name"], entry["source_url"])
             unique[key] = entry
-        ordered = sorted(unique.values(), key=lambda x: (x["region"], x["source_name"], x["topic"].casefold()))[:24]
+        ordered = sorted(unique.values(), key=lambda x: (x["region"], x["source_name"], x["topic"].casefold(), x["source_url"]))[:24]
         for left, right in combinations(ordered, 2):
             if left["region"] == right["region"] or left["language"] == right["language"]:
                 continue
@@ -100,7 +100,7 @@ def build_cross_language_candidates(
                 continue
             evidence = sorted(
                 [left, right],
-                key=lambda x: (x["region"], x["language"], x["source_name"], x["topic"].casefold()),
+                key=lambda x: (x["region"], x["language"], x["source_name"], x["topic"].casefold(), x["source_url"]),
             )
             fingerprint = json.dumps(
                 evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
