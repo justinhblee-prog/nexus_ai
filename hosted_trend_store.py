@@ -231,17 +231,31 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         bucket["regions"].add(item["region"])
         if item.get("source_name"):
             bucket["sources"].add(str(item["source_name"]))
-    cross_market_topics = [
-        {
+    cross_market_topics = []
+    for normalized, bucket in topic_markets.items():
+        if len(bucket["regions"]) < 2:
+            continue
+        market_evidence = []
+        for item in all_items:
+            if " ".join(str(item.get("topic") or "").casefold().split()) != normalized:
+                continue
+            market_evidence.append({
+                "region": item["region"],
+                "source_name": str(item.get("source_name") or "").strip() or None,
+                "source_url": item.get("source_url"),
+                "recorded_at": item.get("created_at"),
+            })
+        market_evidence.sort(key=lambda evidence: (
+            evidence["region"], evidence["source_name"] or "", evidence["recorded_at"] or ""
+        ))
+        cross_market_topics.append({
             "topic": bucket["topic"],
             "match_method": "normalized_exact_title",
             "regions": sorted(bucket["regions"]),
             "market_count": len(bucket["regions"]),
             "source_count": len(bucket["sources"]),
-        }
-        for bucket in topic_markets.values()
-        if len(bucket["regions"]) >= 2
-    ]
+            "market_evidence": market_evidence,
+        })
     cross_market_topics.sort(key=lambda entry: (-entry["market_count"], -entry["source_count"], entry["topic"].casefold()))
     category_buckets = {}
     for item in all_items:
