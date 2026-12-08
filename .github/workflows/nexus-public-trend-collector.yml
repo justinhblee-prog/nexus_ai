@@ -66,7 +66,7 @@ jobs:
         run: python -c "import hosted_trend_worker; print('collector_import=ok')"
 
       - name: Dry-run public feed scan without Supabase writes
-        if: github.event_name == 'push'
+        if: github.event_name != 'workflow_dispatch'
         working-directory: collector-source
         env:
           NEXUS_TREND_RADAR_DB_PATH: data/studio_data.db
@@ -99,9 +99,9 @@ jobs:
           if [[ "${NEXUS_TREND_COLLECTOR_ENABLED,,}" != "true" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Trend collection skipped. Explicitly set the repository Actions variable NEXUS_TREND_COLLECTOR_ENABLED=true to opt in."
-          elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" && "$GITHUB_EVENT_NAME" != "schedule" ]]; then
+          elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Collection skipped. Push events are validation-only; live Supabase writes are allowed only for scheduled runs or explicitly confirmed manual runs."
+            echo "::notice::Scheduled and push events are dry-run-only. Live Supabase writes require a manually dispatched run with confirm_live_write=true."
           elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${CONFIRM_LIVE_WRITE,,}" != "true" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Manual collection skipped. Set confirm_live_write=true to authorize this one-off Supabase write."
