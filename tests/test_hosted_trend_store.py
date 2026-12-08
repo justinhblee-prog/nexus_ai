@@ -96,7 +96,7 @@ def test_uses_provider_source_rank_for_percentiles_movement_and_market_summary()
 def test_reader_falls_back_when_provider_rank_migration_is_not_yet_applied():
     client = Mock()
     client.select.side_effect = [
-        SupabaseRestError(400, "Could not find the 'source_rank' column in the schema cache"),
+        SupabaseRestError(400, "Supabase rejected the workspace data request", error_code="PGRST204"),
         [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1}],
         [{"status": "success", "completed_at": "2026-12-08T10:00:00+00:00", "source_summary": {}}],
         [],
