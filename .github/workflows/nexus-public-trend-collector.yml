@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 20
     env:
       NEXUS_TREND_COLLECTOR_ENABLED: ${{ vars.NEXUS_TREND_COLLECTOR_ENABLED }}
+      NEXUS_TREND_COLLECTOR_SCHEDULED_WRITE_APPROVED: ${{ vars.NEXUS_TREND_COLLECTOR_SCHEDULED_WRITE_APPROVED }}
       CONFIRM_LIVE_WRITE: ${{ inputs.confirm_live_write }}
       NEXUS_SUPABASE_URL: ${{ secrets.NEXUS_SUPABASE_URL }}
       NEXUS_SUPABASE_SECRET_KEY: ${{ secrets.NEXUS_SUPABASE_SECRET_KEY }}
@@ -99,6 +100,9 @@ jobs:
           if [[ "${NEXUS_TREND_COLLECTOR_ENABLED,,}" != "true" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Trend collection skipped. Explicitly set the repository Actions variable NEXUS_TREND_COLLECTOR_ENABLED=true to opt in."
+          elif [[ "$GITHUB_EVENT_NAME" == "schedule" && "${NEXUS_TREND_COLLECTOR_SCHEDULED_WRITE_APPROVED,,}" != "true" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Scheduled Supabase writes are disabled until NEXUS_TREND_COLLECTOR_SCHEDULED_WRITE_APPROVED=true is explicitly configured."
           elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" && "$GITHUB_EVENT_NAME" != "schedule" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Collection skipped. Push events are validation-only; live Supabase writes are allowed only for scheduled runs or explicitly confirmed manual runs."
