@@ -11,7 +11,7 @@
     ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
     : "—";
   const signalCount = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
-  const normalizeTopic = (value) => String(value ?? "").trim().replace(/\\s+/g, " ").toLowerCase();
+  const normalizeTopic = (value) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
   const recordedTimeLabel = (value) => {
     if (!value) return "기록 시각 미제공";
     const parsed = new Date(value);
