@@ -1841,6 +1841,8 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             return result
 
         snapshot = trend_radar.fetch_public_trend_snapshot(period_type=period)
+        result["identity_candidates"] = snapshot.get("identity_candidates") or []
+        result["identity_candidate_count"] = len(result["identity_candidates"])
         snapshot_market_summary = snapshot.get("market_summary") or {}
         for region in fallback_regions:
             if region in snapshot_market_summary:
@@ -5522,6 +5524,8 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["market_summary"] = trend_data.get("market_summary") or {}
         snapshot["cross_market_topics"] = trend_data.get("cross_market_topics") or []
         snapshot["cross_language_topics"] = trend_data.get("cross_language_topics") or []
+        snapshot["identity_candidates"] = trend_data.get("identity_candidates") or []
+        snapshot["identity_candidate_count"] = int(trend_data.get("identity_candidate_count") or 0)
         snapshot["canonical_identity_metadata_available"] = bool(trend_data.get("canonical_identity_metadata_available", False))
         snapshot["category_summary"] = trend_data.get("category_summary") or []
         snapshot["market_timeseries"] = trend_data.get("market_timeseries") or []
