@@ -4,6 +4,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from hosted_intelligence import normalize_source_url
+from supabase_rest import SupabaseRestError
+from trend_identity import normalize_topic_identity
 
 REGIONS = ("KR", "US", "JP", "GB", "CA", "AU", "DE", "FR", "ES", "IT", "BR", "MX", "IN", "ID", "SG", "MY", "TH", "PH", "VN", "TR", "NL", "SE", "NO", "DK", "FI", "PL", "CH", "AT", "BE", "AR", "CL", "CO", "ZA", "NG", "EG", "AE", "SA", "NZ", "IE", "PT", "IL", "HK", "TW", "PK", "BD", "KE")
 REGION_NAMES = {"KR": "대한민국", "US": "미국", "JP": "일본", "GB": "영국", "CA": "캐나다", "AU": "호주", "DE": "독일", "FR": "프랑스", "ES": "스페인", "IT": "이탈리아", "BR": "브라질", "MX": "멕시코", "IN": "인도", "ID": "인도네시아", "SG": "싱가포르", "MY": "말레이시아", "TH": "태국", "PH": "필리핀", "VN": "베트남", "TR": "튀르키예", "NL": "네덜란드", "SE": "스웨덴", "NO": "노르웨이", "DK": "덴마크", "FI": "핀란드", "PL": "폴란드", "CH": "스위스", "AT": "오스트리아", "BE": "벨기에", "AR": "아르헨티나", "CL": "칠레", "CO": "콜롬비아", "ZA": "남아프리카공화국", "NG": "나이지리아", "EG": "이집트", "AE": "아랍에미리트", "SA": "사우디아라비아", "NZ": "뉴질랜드", "IE": "아일랜드", "PT": "포르투갈", "IL": "이스라엘", "HK": "홍콩", "TW": "대만", "PK": "파키스탄", "BD": "방글라데시", "KE": "케냐"}
@@ -19,17 +21,48 @@ def _parse_timestamp(value):
         return None
 
 
+
+_IDENTITY_COLUMNS = (
+    "canonical_topic_id,canonical_topic_label,canonical_topic_language,"
+    "canonical_topic_match_method,canonical_topic_evidence,canonical_topic_evidence_url"
+)
+
+
+def _select_with_identity_fallback(client, table: str, params: dict, legacy_columns: str):
+    """Read optional identity metadata while remaining compatible with pre-migration DBs."""
+    try:
+        return client.select(table, params), True
+    except SupabaseRestError as exc:
+        message = str(exc).casefold()
+        if exc.status_code != 400 or "canonical_topic_" not in message:
+            raise
+        fallback = dict(params)
+        selected = str(fallback.get("select") or "")
+        fallback["select"] = ",".join(
+            column for column in selected.split(",")
+            if not column.startswith("canonical_topic_")
+        ) or legacy_columns
+        return client.select(table, fallback), False
+
 def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
     """Return source-local ranks, measured history and honest per-market aggregates."""
     if period_type not in ("daily", "weekly"):
         raise ValueError("period_type must be daily or weekly")
     safe_limit = max(1, min(100, int(limit)))
-    rows = client.select("public_trend_signals", {
-        "select": "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
-        "period_type": f"eq.{period_type}",
-        "order": "rank_no.asc,created_at.desc",
-        "limit": str(max(1, min(500, safe_limit * 20))),
-    }) or []
+    signal_select = (
+        "region,rank_no,topic,source_name,source_url,source_score,source_score_label,"
+        "growth_pct,viral_score,ai_reason,created_at," + _IDENTITY_COLUMNS
+    )
+    rows, signal_identity_available = _select_with_identity_fallback(
+        client, "public_trend_signals", {
+            "select": signal_select,
+            "period_type": f"eq.{period_type}",
+            "order": "rank_no.asc,created_at.desc",
+            "limit": str(max(1, min(500, safe_limit * 20))),
+        },
+        "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
+    )
+    rows = rows or []
     all_items = []
     seen = set()
     for row in rows:
@@ -45,6 +78,12 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         item["region"] = region or "UN"
         source_url = str(item.get("source_url") or "")
         item["source_url"] = normalize_source_url(source_url) or None
+        identity = normalize_topic_identity(item)
+        if identity:
+            item.update(identity)
+        else:
+            for field in ("canonical_topic_id", "canonical_topic_label", "canonical_topic_language", "canonical_topic_match_method", "canonical_topic_evidence", "canonical_topic_evidence_url"):
+                item.pop(field, None)
         all_items.append(item)
 
     scans = client.select("public_trend_scans", {
@@ -84,12 +123,20 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     # scan may legitimately return zero current signals while prior observations
     # remain useful for timelines and must not disappear from the dashboard.
     try:
-        observations = client.select("public_trend_signal_observations", {
-            "select": "region,topic,source_name,source_score,source_score_label,source_rank,observed_at",
-            "period_type": f"eq.{period_type}",
-            "order": "observed_at.desc",
-            "limit": "2000",
-        }) or []
+        observation_select = (
+            "region,topic,source_name,source_score,source_score_label,source_rank,observed_at,source_url,"
+            + _IDENTITY_COLUMNS
+        )
+        observations, observation_identity_available = _select_with_identity_fallback(
+            client, "public_trend_signal_observations", {
+                "select": observation_select,
+                "period_type": f"eq.{period_type}",
+                "order": "observed_at.desc",
+                "limit": "2000",
+            },
+            "region,topic,source_name,source_score,source_score_label,source_rank,observed_at,source_url",
+        )
+        observations = observations or []
         observation_store_available = True
     except Exception as exc:
         # Keep the dashboard readable during a staged rollout where the
@@ -98,6 +145,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             raise
         observations = []
         observation_store_available = False
+        observation_identity_available = False
 
     # Aggregate only persisted observations into a real cross-market time series.
     # This is an observation-volume series, not a synthetic popularity score.
@@ -261,6 +309,61 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "market_evidence": market_evidence,
         })
     cross_market_topics.sort(key=lambda entry: (-entry["market_count"], -entry["source_count"], entry["topic"].casefold()))
+    # Cross-language groups require explicit canonical IDs and provenance.
+    # Similar-looking strings, translations, and coincident activity are never enough.
+    canonical_buckets = {}
+    for item in all_items:
+        identity = normalize_topic_identity(item)
+        if not identity:
+            continue
+        bucket = canonical_buckets.setdefault(identity["canonical_topic_id"], {
+            "labels": set(), "methods": set(), "languages": set(), "regions": set(),
+            "sources": set(), "evidence": [],
+        })
+        bucket["labels"].add(identity["canonical_topic_label"].casefold())
+        bucket["methods"].add(identity["canonical_topic_match_method"])
+        bucket["languages"].add(identity["canonical_topic_language"])
+        bucket["regions"].add(item["region"])
+        if item.get("source_name"):
+            bucket["sources"].add(str(item.get("source_name")))
+        bucket["evidence"].append({
+            "region": item["region"],
+            "topic": str(item.get("topic") or ""),
+            "language": identity["canonical_topic_language"],
+            "source_name": str(item.get("source_name") or "").strip() or None,
+            "source_url": item.get("source_url"),
+            "recorded_at": item.get("created_at"),
+            "match_method": identity["canonical_topic_match_method"],
+            "match_evidence": identity["canonical_topic_evidence"] or None,
+            "match_evidence_url": identity["canonical_topic_evidence_url"] or None,
+        })
+    cross_language_topics = []
+    for canonical_id, bucket in canonical_buckets.items():
+        # Conflicting labels/methods are withheld rather than silently merged.
+        if len(bucket["labels"]) != 1 or len(bucket["methods"]) != 1:
+            continue
+        if len(bucket["languages"]) < 2 or len(bucket["regions"]) < 2:
+            continue
+        evidence = sorted(bucket["evidence"], key=lambda entry: (
+            _parse_timestamp(entry["recorded_at"]) is None,
+            _parse_timestamp(entry["recorded_at"]) or datetime.max.replace(tzinfo=timezone.utc),
+            entry["region"], entry["source_name"] or "",
+        ))
+        cross_language_topics.append({
+            "canonical_topic_id": canonical_id,
+            "canonical_topic_label": next(iter(bucket["labels"])),
+            "match_method": next(iter(bucket["methods"])),
+            "languages": sorted(bucket["languages"]),
+            "regions": sorted(bucket["regions"]),
+            "market_count": len(bucket["regions"]),
+            "source_count": len(bucket["sources"]),
+            "market_evidence": evidence,
+            "relationship_claim": "verified_entity_identity_only",
+        })
+    cross_language_topics.sort(key=lambda entry: (
+        -entry["market_count"], -len(entry["languages"]), -entry["source_count"],
+        entry["canonical_topic_label"],
+    ))
     category_buckets = {}
     for item in all_items:
         category = str(item.get("matched_channel") or "Unclassified")
@@ -299,6 +402,8 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "market_summary": market_summary,
         "global_summary": global_summary,
         "cross_market_topics": cross_market_topics[:20],
+        "cross_language_topics": cross_language_topics[:20],
+        "canonical_identity_metadata_available": bool(signal_identity_available and observation_identity_available),
         "category_summary": category_summary,
         "market_timeseries": market_timeseries,
         "global_timeseries": global_timeseries,
