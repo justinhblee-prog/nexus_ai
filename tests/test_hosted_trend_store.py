@@ -245,11 +245,12 @@ def test_falls_back_to_legacy_select_when_identity_migration_is_not_applied():
         SupabaseRestError(400, "column canonical_topic_id does not exist"),
         [{"region": "KR", "topic": "Topic", "source_name": "KR"}],
         [{"status": "success", "source_summary": {}}],
+        SupabaseRestError(400, "column canonical_topic_id does not exist"),
         [],
     ]
     result = read_shared_trends(client)
     assert result["items"][0]["topic"] == "Topic"
     assert result["cross_language_topics"] == []
     assert result["canonical_identity_metadata_available"] is False
-    assert client.select.call_count == 4
+    assert client.select.call_count == 5
 
