@@ -26,6 +26,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('.ngi-region-row', self.css)
         self.assertIn('.ngi-source-row', self.css)
         self.assertIn('.ngi-signal-row', self.css)
+        self.assertIn('.ngi-gdelt-evidence', self.css)
+        self.assertIn('.ngi-gdelt-item', self.css)
         self.assertIn('@media(max-width:680px)', self.css)
 
     def test_dashboard_renders_real_global_observation_timeline(self):
@@ -55,7 +57,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_country_filter_includes_unobserved_markets_and_retry_keeps_pipeline(self):
         self.assertIn('...coverage.map(country => country.region)', self.js)
-        self.assertIn('render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion))', self.js)
+        self.assertIn('render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion), async (trend) => {', self.js)
         self.assertIn('() => load(region)', self.js)
         self.assertIn('const market = (data.country_coverage || []).find', self.js)
 
