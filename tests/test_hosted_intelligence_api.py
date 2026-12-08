@@ -54,6 +54,32 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             },
         })
 
+    def test_intelligence_snapshot_exposes_gdelt_feature_flag_as_disabled_by_default(self):
+        client = Mock()
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "false"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=client
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "hosted_workspace_trends", return_value=trend_data
+        ):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertFalse(result["gdelt_evidence_enabled"])
+
+    def test_intelligence_snapshot_exposes_gdelt_feature_flag_when_enabled(self):
+        client = Mock()
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=client
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "hosted_workspace_trends", return_value=trend_data
+        ):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertTrue(result["gdelt_evidence_enabled"])
+
     def test_gdelt_news_evidence_is_disabled_by_default(self):
         with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "false"}), patch.object(
             self.api, "_hosted_rest_client", return_value=Mock()
