@@ -1,3 +1,13 @@
+## NEXUS-MARKET-FRESHNESS-KPI-CLARITY-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: the map and country cards distinguished fresh signals from historical-only signals, but the top-level observed-market KPI still presented the historical signal footprint without showing the fresh subset. This could make a stale-only market count look current at a glance.
+- Fix: retain the historical observed-market total for continuity, and show fresh-observed and stale-only market counts directly beneath it. Missing summary fields remain unknown (`—`) rather than being fabricated as zero.
+- Track/write sets: frontend `frontend/global-intelligence.js` and `frontend/global-intelligence.css`; UI contract `tests/test_global_intelligence_ui.py`.
+- Safety: presentation and test only; no database writes/migrations, worker activation, provider calls, merge, Production deployment, or paid services.
+
+---
+
 ## NEXUS-MAP-STALE-ONLY-SHAPE-STATUS-20261209
 
 - **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
