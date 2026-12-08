@@ -5465,6 +5465,8 @@ def hosted_workspace_gdelt_news_evidence(
             items = _get_gdelt_doc_client().search_articles(
                 query, timespan=timespan, max_records=limit
             )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         except GDELTDocError as exc:
             raise HTTPException(status_code=502, detail="GDELT returned an unusable response") from exc
         except Exception as exc:
