@@ -202,7 +202,7 @@ The collector now creates a separate review queue from fresh, source-attributed 
 - These are **candidate pairs**, not verified topic matches. The shared token may be a company, product, person, or model mentioned in unrelated stories.
 - The candidate payload preserves each localized title, language, market, source name, source URL, and scan period. It carries no canonical ID and no propagation edge.
 - The candidate queue is append-only/idempotent. Repeated scans do not overwrite review status or notes.
-- Local review endpoints are `GET /api/radar/identity-candidates` and `POST /api/radar/identity-candidates/{candidate_id}/review`.
+- Local review endpoints are `GET /api/radar/identity-candidates` and `POST /api/radar/identity-candidates/{candidate_id}/review`; both reject non-loopback clients.
 - Approval requires a reviewer ID, a substantive review note, a canonical ID and label, and an exact match to every current source observation. Approval stamps `human_verified` metadata onto those precise SQLite signal rows; rejection never assigns identity.
 - The hosted collector forwards only normalized, human-verified metadata to current signal and observation tables. Pending candidates are never promoted automatically.
 - This first pass deliberately favors high-precision explicit entity strings over translation guesses. It does not perform transliteration, machine translation, embedding similarity, or causal propagation inference.
