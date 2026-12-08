@@ -49,6 +49,7 @@
     const trends = Array.isArray(data.trends) ? data.trends : [];
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
+    const crossLanguage = Array.isArray(data.cross_language_topics) ? data.cross_language_topics : [];
     const categories = Array.isArray(data.category_summary) ? data.category_summary : [];
     const scanCandidate = data.fallback_scan || data.scan;
     const scan = scanCandidate && typeof scanCandidate === "object" ? scanCandidate : {};
@@ -187,6 +188,20 @@
       <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL RISING SIGNALS</span><h3>국가 간 공통 관측 트렌드</h3><p class="ngi-disclaimer">동일 제목의 다중 국가 관측입니다. 동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다.</p></div></div>
       <div class="ngi-overlap-grid">${overlapCards || '<div class="ngi-empty">여러 국가에서 공통으로 관측된 트렌드가 아직 없습니다.</div>'}</div>
     </section>`;
+    const crossLanguageCards = crossLanguage.slice(0, 8).map((item) => {
+      const evidence = Array.isArray(item.market_evidence) ? item.market_evidence : [];
+      const links = evidence.map((entry) => {
+        const url = safeUrl(entry.source_url);
+        const title = [entry.region, entry.topic].filter(Boolean).join(" · ");
+        return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`
+          : `<span>${esc(title)} · 링크 미제공</span>`;
+      }).join("");
+      return `<article class="ngi-overlap ngi-multilingual"><button type="button" class="ngi-overlap-select" data-canonical-topic="${esc(item.canonical_topic_id)}" aria-label="검증된 다국어 주제 선택: ${esc(item.canonical_topic_label)}"><strong>${esc(item.canonical_topic_label)}</strong><span>${(Array.isArray(item.languages) ? item.languages : []).map(esc).join(" · ")}</span><small>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</small></button><div class="ngi-overlap-evidence" aria-label="언어별 원문 관측">${links || '<span>원문 근거 미제공</span>'}</div><small class="ngi-identity-method">검증 방식: ${esc(item.match_method)} · 동일 엔티티 식별이며 전파 인과관계가 아닙니다</small></article>`;
+    }).join("");
+    const crossLanguageMarkup = `<section class="ngi-section ngi-cross-language" aria-label="Verified cross-language topics">
+      <div class="ngi-section-head"><div><span class="ngi-kicker">CANONICAL ENTITY INTELLIGENCE</span><h3>다국어 동일 주제 분석</h3><p class="ngi-disclaimer">명시적 canonical ID와 근거가 있는 항목만 묶습니다. 번역 유사도나 동시 유행만으로는 자동 통합하지 않습니다.</p></div></div>
+      <div class="ngi-overlap-grid">${crossLanguageCards || '<div class="ngi-empty">검증된 다국어 주제 연결 근거가 아직 없습니다.</div>'}</div>
+    </section>`;
     const maxCategorySignals = Math.max(1, ...categories.map((item) => Number(item.signal_count) || 0));
     const regionalLeaders = coverage
       .filter((item) => item && Number.isFinite(Number(item.signal_count)) && Number(item.signal_count) > 0)
@@ -227,7 +242,7 @@
       <section class="ngi-shell" aria-label="Global intelligence dashboard">
         <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Command Center</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
         <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(coveragePct)}</strong></div></div>
-        <div class="ngi-map-intelligence">${mapMarkup}${crossMarketMarkup}</div>
+        <div class="ngi-map-intelligence">${mapMarkup}${crossMarketMarkup}${crossLanguageMarkup}</div>
         ${intelligencePanels}
         ${pipelineMarkup}
         <section class="ngi-section ngi-timeline" aria-label="Global observation timeline">
@@ -347,6 +362,13 @@
       showPropagation(trend);
       onSelect?.(trend);
     }));
+    root.querySelectorAll("[data-canonical-topic]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const id = el.getAttribute("data-canonical-topic");
+        const relatedTrend = trends.find((item) => item.canonical_topic_id === id);
+        if (relatedTrend) onSelect?.(relatedTrend);
+      });
+    });
     root.querySelectorAll("[data-cross-topic]").forEach((el) => {
       const relatedTrend = trends.find((trend) => normalizeTopic(trend.topic) === normalizeTopic(el.dataset.crossTopic));
       el.disabled = !relatedTrend;
