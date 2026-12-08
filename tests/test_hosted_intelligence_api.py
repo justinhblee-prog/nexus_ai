@@ -149,6 +149,21 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
                 self.assertEqual(raised.exception.status_code, 422)
             provider.assert_not_called()
 
+    def test_gdelt_news_evidence_rejects_unsupported_timespan_as_client_error(self):
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "_get_gdelt_doc_client"
+        ) as provider:
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_gdelt_news_evidence(
+                    WORKSPACE_ID, self.request(), query="AI agents", timespan="invalid"
+                )
+        self.assertEqual(raised.exception.status_code, 422)
+        provider.return_value.search_articles.assert_called_once_with(
+            "AI agents", timespan="invalid", max_records=20
+        )
+
     def test_gdelt_provider_errors_are_mapped_without_leaking_provider_details(self):
         from gdelt_doc import GDELTDocError
         with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "true"}), patch.object(
