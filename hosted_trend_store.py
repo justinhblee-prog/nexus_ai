@@ -243,8 +243,14 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         if len(bucket["regions"]) < 2:
             continue
         market_evidence = bucket["evidence"]
+        # Order by actual recorded timestamp for a chronological evidence rail.
+        # Missing or malformed timestamps remain last; this is observation order,
+        # not proof that one market caused another market's signal.
         market_evidence.sort(key=lambda evidence: (
-            evidence["region"], evidence["source_name"] or "", evidence["recorded_at"] or ""
+            _parse_timestamp(evidence["recorded_at"]) is None,
+            _parse_timestamp(evidence["recorded_at"]) or datetime.max.replace(tzinfo=timezone.utc),
+            evidence["region"],
+            evidence["source_name"] or "",
         ))
         cross_market_topics.append({
             "topic": bucket["topic"],
