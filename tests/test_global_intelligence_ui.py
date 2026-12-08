@@ -237,6 +237,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(".ngi-evidence-timeline", self.css)
         self.assertIn(".ngi-evidence-event time", self.css)
 
+    def test_selected_trend_exposes_manual_gdelt_lookup_only_when_server_flag_is_enabled(self):
+        self.assertIn('data.gdelt_evidence_enabled ? \'<button type="button" data-gdelt-evidence>', self.js)
+        self.assertIn('onFetchNewsEvidence(trend)', self.js)
+        self.assertIn('timespan", "7d"', self.js)
+        self.assertIn('persisted', self.api)
+        self.assertIn('snapshot["gdelt_evidence_enabled"]', self.api)
+        self.assertIn('GDELT 뉴스 출처를 조회하고 있습니다', self.js)
+        self.assertIn('결과는 저장되지 않았습니다', self.js)
+
     def test_selected_trend_propagation_panel_uses_observed_market_evidence_only(self):
         self.assertIn('data-propagation-panel', self.js)
         self.assertIn('TREND PROPAGATION INTELLIGENCE', self.js)
