@@ -159,6 +159,7 @@ def test_rejects_identity_without_method_language_or_evidence():
     assert normalize_topic_identity({**base, "canonical_topic_language": "not a language"}) is None
     assert normalize_topic_identity({**base, "canonical_topic_id": "bad id"}) is None
     assert normalize_topic_identity({**base, "canonical_topic_id": "x" * 129}) is None
+    assert normalize_topic_identity({**base, "canonical_topic_match_method": "provider_entity_id", "canonical_topic_id": "bare-id"}) is None
 
 
 def test_rejects_unsafe_identity_evidence_urls_without_other_evidence():
