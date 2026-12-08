@@ -19,6 +19,13 @@ API_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 _TIMESPAN_RE = re.compile(r"^[1-9][0-9]*(?:min|h|d|w|m)$", re.IGNORECASE)
 
 
+def _is_finite_number(value: int | float) -> bool:
+    try:
+        return isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 class GDELTDocError(RuntimeError):
     """Raised when GDELT returns an unusable or unsuccessful response."""
 
@@ -44,14 +51,14 @@ class GDELTDocClient:
         if (
             isinstance(min_interval_seconds, bool)
             or not isinstance(min_interval_seconds, (int, float))
-            or not isfinite(min_interval_seconds)
+            or not _is_finite_number(min_interval_seconds)
             or min_interval_seconds < 5.0
         ):
             raise ValueError("GDELT DOC requests must be paced at least five finite seconds apart")
         if (
             isinstance(timeout_seconds, bool)
             or not isinstance(timeout_seconds, (int, float))
-            or not isfinite(timeout_seconds)
+            or not _is_finite_number(timeout_seconds)
             or timeout_seconds <= 0
         ):
             raise ValueError("timeout_seconds must be a positive finite number")
