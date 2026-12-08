@@ -30,7 +30,7 @@
     } catch { return ""; }
   };
   const coverageLabel = (status) => ({
-    observed: "실제 신호 관측", scanned_no_signals: "수집 완료 · 신호 없음",
+    observed: "최신 신호 관측", stale_only: "과거 신호만 있음 · 최신 수집 확인 필요", scanned_no_signals: "수집 완료 · 신호 없음",
     source_failed: "소스 수집 실패", not_observed: "수집 대상 · 아직 미관측", not_configured: "수집 대상 미설정"
   })[status] || "상태 미확인";
 
