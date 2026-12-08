@@ -404,7 +404,12 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "top_signal": market_items[0]["topic"] if market_items else None,
             "best_source_rank": min((item["rank_no"] for item in market_items), default=None),
         }
-    observed_regions = sorted(region for region, market in market_summary.items() if market.get("signal_count", 0) > 0)
+    # Match the dashboard coverage denominator: a successful empty scan is covered,
+    # while failed, unobserved, and unknown markets are not.
+    observed_regions = sorted(
+        region for region, market in market_summary.items()
+        if market.get("coverage_status") in {"observed", "scanned_no_signals"}
+    )
     topic_regions = {}
     for item in items:
         if item["region"] == "GLOBAL":
@@ -434,7 +439,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         "observed_source_count": len({item["source_name"] for item in items}),
         "cross_market_topic_count": len(cross_market_topics),
         "coverage_status": "partial" if len(observed_regions) < len(MARKET_REGIONS) else "configured_markets_observed",
-        "coverage_note": f"설정된 {len(MARKET_REGIONS)}개 시장 중 실제 데이터가 관측된 {len(observed_regions)}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
+        "coverage_note": f"설정된 {len(MARKET_REGIONS)}개 시장 중 성공적으로 수집 상태를 확인한 {len(observed_regions)}개 시장을 집계합니다. 신호가 없는 정상 수집도 커버리지에 포함하며, 미관측 시장은 트렌드가 없다는 뜻이 아닙니다. 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
     }
     country_coverage = [{"region": region, "name": name, "coverage_status": market_summary[region]["coverage_status"], **market_summary[region]} for region, name, *_ in MARKET_REGIONS]
     result = {
