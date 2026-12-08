@@ -61,6 +61,27 @@ class NaverDataLabAdapterTests(unittest.TestCase):
         self.assertEqual(result["results"][0]["normalization_scope"], "each keyword group independently; peak=100")
         self.assertEqual(result["storage_policy"], "ephemeral_only_no_persistence_or_cache")
 
+    def test_ignores_provider_ratios_that_overflow_float_conversion(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "results": [{
+                "title": "AI",
+                "keywords": ["AI"],
+                "data": [
+                    {"period": "2026-12-01", "ratio": 10 ** 1000},
+                    {"period": "2026-12-02", "ratio": 50},
+                ],
+            }]
+        }
+        session.post.return_value = response
+        result = naver_datalab.fetch_naver_datalab_trends(
+            self.groups, start_date="2026-12-01", end_date="2026-12-08",
+            budget_guard=Mock(return_value=True), session=session,
+        )
+        self.assertEqual(result["results"][0]["data"], [{"period": "2026-12-02", "ratio": 50.0}])
+
+
     def test_supabase_service_client_is_wired_as_durable_budget_guard(self):
         session = Mock()
         response = Mock(status_code=200)
