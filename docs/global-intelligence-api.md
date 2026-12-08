@@ -98,3 +98,13 @@ The response includes `cross_language_topics`, `canonical_identity_metadata_avai
 A group requires at least two configured country markets and two language tags with the same canonical ID. `GLOBAL` source scope and unknown regions do not count as country markets. Conflicting labels or match methods are withheld. Each evidence item retains the localized title, market, source, timestamp, and identity evidence. This is entity identity, not a causal propagation edge.
 
 The additive migration `20261209010000_nexus_multilingual_topic_identity.sql` is not automatically applied. Before it is installed, the reader falls back to the legacy select list and reports `canonical_identity_metadata_available=false`. No existing rows are backfilled or assigned guessed IDs.
+
+
+## Local cross-language candidate review API
+
+The local collector exposes a review queue separate from the hosted workspace trends API:
+
+- `GET /api/radar/identity-candidates?status=pending_human_review&limit=100` returns candidate pairs and their two source records.
+- `POST /api/radar/identity-candidates/{candidate_id}/review` accepts `decision` (`approve` or `reject`), `reviewer_id`, and `review_note`. Approval additionally requires `canonical_topic_id` and `canonical_topic_label`.
+- A candidate remains unverified until a human explicitly approves it. Approval is refused if either source observation no longer matches the current local trend inventory.
+- Approved identity fields use `human_verified` and are synchronized by the opt-in hosted trend worker to `public_trend_signals` and `public_trend_signal_observations`. The worker remains disabled unless explicitly enabled; this change does not run it or write to hosted Supabase.
