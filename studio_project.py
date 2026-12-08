@@ -109,7 +109,7 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                 end = _integer(cue.get("end_ms"), "cue_end_ms", minimum=1)
                 if end <= start:
                     raise ProjectValidationError("cue_end_must_follow_start")
-                if duration and end > duration:
+                if end > MAX_PROJECT_DURATION_MS or (duration and end > duration):
                     raise ProjectValidationError("cue_exceeds_project_duration")
                 if not isinstance(cue.get("text"), str) or len(cue.get("text", "")) > 2000:
                     raise ProjectValidationError("cue_text_must_be_string_within_limit")
@@ -135,7 +135,7 @@ def validate_project_document(document: Any) -> dict[str, Any]:
             if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0.05 <= rate <= 16:
                 raise ProjectValidationError("clip_rate_out_of_range")
             timeline_end = timeline_start + round((source_out - source_in) / rate)
-            if duration and timeline_end > duration:
+            if timeline_end > MAX_PROJECT_DURATION_MS or (duration and timeline_end > duration):
                 raise ProjectValidationError("clip_exceeds_project_duration")
 
     variants = document.get("language_variants", ["ko"])
