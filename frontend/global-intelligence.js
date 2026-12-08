@@ -50,6 +50,7 @@
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
     const crossLanguage = Array.isArray(data.cross_language_topics) ? data.cross_language_topics : [];
+    const canonicalIdentityAvailable = data.canonical_identity_metadata_available !== false;
     const categories = Array.isArray(data.category_summary) ? data.category_summary : [];
     const scanCandidate = data.fallback_scan || data.scan;
     const scan = scanCandidate && typeof scanCandidate === "object" ? scanCandidate : {};
@@ -200,7 +201,7 @@
     }).join("");
     const crossLanguageMarkup = `<section class="ngi-section ngi-cross-language" aria-label="Verified cross-language topics">
       <div class="ngi-section-head"><div><span class="ngi-kicker">CANONICAL ENTITY INTELLIGENCE</span><h3>다국어 동일 주제 분석</h3><p class="ngi-disclaimer">명시적 canonical ID와 근거가 있는 항목만 묶습니다. 번역 유사도나 동시 유행만으로는 자동 통합하지 않습니다.</p></div></div>
-      <div class="ngi-overlap-grid">${crossLanguageCards || '<div class="ngi-empty">검증된 다국어 주제 연결 근거가 아직 없습니다.</div>'}</div>
+      <div class="ngi-overlap-grid">${crossLanguageCards || (canonicalIdentityAvailable ? '<div class="ngi-empty">검증된 다국어 주제 연결 근거가 아직 없습니다.</div>' : '<div class="ngi-empty">다국어 식별 메타데이터 스키마가 아직 활성화되지 않았습니다. 기존 국가별 관측은 계속 표시됩니다.</div>')}</div>
     </section>`;
     const maxCategorySignals = Math.max(1, ...categories.map((item) => Number(item.signal_count) || 0));
     const regionalLeaders = coverage
@@ -381,7 +382,7 @@
       el.addEventListener("click", () => {
         const id = el.getAttribute("data-canonical-topic");
         const relatedTrend = trends.find((item) => item.canonical_topic_id === id);
-        if (relatedTrend) onSelect?.(relatedTrend);
+        if (relatedTrend) { showPropagation(relatedTrend); onSelect?.(relatedTrend); }
       });
     });
     root.querySelectorAll("[data-cross-topic]").forEach((el) => {
