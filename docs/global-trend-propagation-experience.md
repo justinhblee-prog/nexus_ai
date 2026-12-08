@@ -1,0 +1,159 @@
+# NEXUS Global Trend Propagation Experience
+
+Status: implementation contract for the Global Intelligence command center  
+Scope: one selected trend, observed cross-market propagation, explainable analysis, and a safe handoff to content creation.
+
+## Product intent
+
+A selected trend should feel like an intelligence event unfolding across a digital Earth—not a static choropleth with decorative arrows. The experience combines a cinematic propagation view with an evidence-first analytical briefing. Visual spectacle must never imply evidence that the collectors did not observe.
+
+## Experience architecture
+
+### 1. Propagation theatre
+
+The primary surface is a large, dark, subtly dimensional world map. A selected trend becomes the focus object.
+
+- **Origin pulse:** mark the earliest *observed* market/time in the available evidence window. Label it "earliest observed", not "origin", unless source timestamps establish a defensible origin.
+- **Propagation arcs:** animate only supported market-to-market relationships. A relationship requires temporal ordering plus an explicit relationship signal (shared canonical topic/entity, source-linked repost/reference, or a documented cross-market association). Mere simultaneous popularity is not proof of transmission.
+- **Market nodes:** encode observed intensity, acceleration, and evidence confidence separately. Node size must not silently combine unlike measures.
+- **Arrival pulse:** show the first observed time for each market and the delay from the earliest observation.
+- **Unknown markets:** remain neutral/unobserved. Never draw a completed path through them.
+- **Replay controls:** play/pause, scrubber, 1x/2x/4x speed, and a selected time window. Replay is a reconstruction of stored observations, not a live-stream claim.
+
+Use a restrained luminous palette: deep navy space, cyan/blue observed signals, warm amber for attention/uncertainty, muted gray for unobserved, and rose only for source failure or negative risk. Motion should be layered and deliberate: a soft origin pulse, a moving particle on each evidenced arc, and a brief arrival bloom. Respect reduced-motion settings; provide a static equivalent.
+
+### 2. Trend event timeline
+
+A horizontal timeline synchronizes with the globe:
+- first observation per market;
+- subsequent signal increases/decreases;
+- platform-specific first observations;
+- source outages or missing intervals;
+- major topic/entity changes.
+
+Selecting a timeline event focuses the corresponding market and updates the briefing. Never interpolate missing observations as if they were measured.
+
+### 3. Intelligence briefing
+
+A conversational analyst panel answers, in priority order:
+
+1. What changed? (observed facts and comparison window)
+2. Where was it first observed, and what is the earliest defensible timestamp?
+3. Which markets followed, and what evidence supports each relationship?
+4. Which platforms/categories are contributing signals?
+5. How does local context differ by market (language, related terms, sentiment/aspects only where available)?
+6. What is uncertain or missing?
+7. What should the operator investigate or create next?
+
+Every claim must carry provenance: source, market, observed time/window, metric, and evidence status. AI-generated explanations must link back to the underlying records and clearly label hypotheses.
+
+### 4. Platform DNA and market response
+
+For each market, compare available Search, Video, Social, News, Commerce, Reviews, and Technology signals. Only render categories with actual source observations. Missing categories are "not observed", not zero.
+
+Show:
+- contribution by source/category;
+- signal velocity only when comparable historical samples exist;
+- sentiment/aspects only when the source supports them;
+- localized terms and topic variants;
+- source health and freshness.
+
+Avoid comparing raw views, searches, mentions, and sales as though they share a unit. Use normalized indices only when the normalization method, baseline, and coverage are disclosed.
+
+### 5. Predictive frontier
+
+Future spread is a separate, explicitly predictive layer—not an extension of observed arcs. Candidate markets should include:
+- predicted likelihood/range and forecast horizon;
+- model/version and last training/evaluation window;
+- evidence features used;
+- confidence/calibration status and uncertainty interval;
+- reason the market is a candidate;
+- abstention when coverage or sample size is inadequate.
+
+Predicted nodes/arcs use a dashed amber treatment and a persistent "Forecast" label. They must never be counted as observed reach.
+
+### 6. Opportunity engine handoff
+
+The selected trend can be sent to AI Content Studio with a structured brief:
+- canonical trend/topic and localized variants;
+- target market(s) and rationale;
+- platform fit supported by observed data;
+- audience/context notes and source citations;
+- suggested angle and freshness window;
+- confidence and known data gaps.
+
+The handoff creates a draft/production candidate only. It must not bypass policy checks, human review, or private-by-default publishing controls.
+
+## Visual hierarchy
+
+1. **Hero:** selected trend title, category, observation window, evidence freshness, and map replay controls.
+2. **Digital Earth:** dominant canvas (roughly 55–65% of the first desktop viewport width), with observed arcs and selectable market nodes.
+3. **Analyst rail:** concise AI briefing, key evidence, uncertainty, and next investigative question.
+4. **Evidence strip:** market arrival timeline and platform/category response.
+5. **Deep analysis:** market comparison, topic evolution, sentiment/aspects, source health, and forecast candidates.
+6. **Action:** "Create content brief" handoff to AI Content Studio.
+
+The same semantic content must remain usable in the four approved themes (Spotify, Pinterest, RunwayML, Apple). Themes may alter composition and visual treatment, not data semantics or evidence labels.
+
+## Data contract (conceptual)
+
+A propagation event should be representable without fabricating values:
+
+```json
+{
+  "trend_id": "stable-canonical-id",
+  "window": {"from": "ISO-8601", "to": "ISO-8601"},
+  "markets": [{
+    "market_code": "KR",
+    "status": "observed | scanned_no_signals | source_failed | not_observed",
+    "first_observed_at": "ISO-8601 or null",
+    "metrics": {"signal_count": null, "velocity": null, "normalized_index": null},
+    "sources": [{"source_id": "provider-id", "category": "search", "observed_at": "ISO-8601"}]
+  }],
+  "relationships": [{
+    "from_market": "KR",
+    "to_market": "JP",
+    "kind": "source_link | temporal_topic_match | analyst_hypothesis",
+    "evidence_ids": ["immutable-evidence-id"],
+    "confidence": null,
+    "status": "observed_relationship | inferred_relationship"
+  }],
+  "forecasts": [{
+    "market_code": "US",
+    "horizon": "PT24H",
+    "probability": null,
+    "interval": null,
+    "model_version": null,
+    "status": "forecast"
+  }]
+}
+```
+
+The schema is illustrative. Do not persist or expose a field as observed unless its source and semantics are established. Null means unavailable; it must not be coerced to zero. Relationship confidence must not be invented when the underlying model does not produce it.
+
+## Analytical guardrails
+
+- Distinguish **observed**, **derived**, **hypothesis**, and **forecast** in labels, color, tooltips, exports, and AI prose.
+- "First observed" is not necessarily "origin". Collector coverage determines what can be claimed.
+- Cross-market temporal sequence alone does not prove causality or transmission.
+- Preserve source timestamps and timezone; normalize for display without losing originals.
+- Deduplicate canonical topics while retaining source-level evidence and localized variants.
+- Treat failed, stale, unconfigured, and unobserved sources as distinct states.
+- Do not show global reach, market count, velocity, or sentiment if the required denominator/coverage is absent.
+- No synthetic/demo values in production mode. Demo previews must be unmistakably labelled.
+- No paid provider activation, credential collection, scheduled collection, live database writes, or production deployment as part of this UI contract.
+
+## Acceptance criteria
+
+1. Selecting a trend focuses the map and loads its evidence-backed market timeline.
+2. Replay scrubbing updates map state, timeline cursor, and analyst context together.
+3. Every rendered arc can be opened to inspect its relationship type and supporting evidence.
+4. Unobserved markets never appear as observed nodes; missing metrics remain unavailable.
+5. Observed and forecast layers are visually and semantically distinct.
+6. The briefing cites evidence and separates fact from hypothesis.
+7. Platform comparisons do not mix incomparable raw units.
+8. Reduced-motion mode preserves all information without animated movement.
+9. Keyboard navigation and accessible labels cover map controls, nodes, timeline, and briefing actions.
+10. Creating a content brief transfers provenance and data-gap notes into the Studio draft; it does not publish.
+11. The four approved themes preserve all labels, controls, and evidence semantics.
+12. Tests cover empty coverage, partial coverage, source failure, conflicting timestamps, duplicate topics, unsupported relationship claims, and insufficient forecast samples.
