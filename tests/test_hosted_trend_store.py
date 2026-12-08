@@ -73,7 +73,9 @@ def test_uses_provider_source_rank_for_percentiles_movement_and_market_summary()
         }],
         [
             {"region": "KR", "topic": "Topic A", "source_name": "Google Trends KR", "source_rank": 3, "source_score": 60, "source_score_label": "traffic", "observed_at": "2026-12-01T10:00:00+00:00"},
+            {"region": "KR", "topic": "Topic A", "source_name": "Google Trends KR", "source_rank": 2, "source_score": 70, "source_score_label": "traffic", "observed_at": "2026-12-02T10:00:00+00:00"},
             {"region": "KR", "topic": "Topic B", "source_name": "Google Trends KR", "source_rank": 1, "source_score": 85, "source_score_label": "traffic", "observed_at": "2026-12-01T10:00:00+00:00"},
+            {"region": "KR", "topic": "Topic B", "source_name": "Google Trends KR", "source_rank": 1, "source_score": 90, "source_score_label": "traffic", "observed_at": "2026-12-02T10:00:00+00:00"},
         ],
     ]
 
