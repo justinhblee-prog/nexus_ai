@@ -603,6 +603,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(result["market_summary"]["KR"]["source_count"], 2)
 
 
+    # Cross-market overlap is lexical evidence, not semantic topic clustering.
     def test_cross_market_overlap_discloses_normalized_exact_title_matching(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
         feeds = (
