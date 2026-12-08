@@ -111,6 +111,8 @@ def test_human_approval_stamps_verified_identity_only_on_exact_source_rows():
             ("nexus:openai-announcement", "ko", "human_verified", "https://example.kr/story"),
         ]
         assert list_identity_candidates(connection, status="approved")[0]["canonical_topic_id"] == "nexus:openai-announcement"
+        assert persist_identity_candidates(connection, candidates, "2026-12-09T02:00:00Z") == 0
+        assert list_identity_candidates(connection, status="approved")[0]["candidate_status"] == "approved"
     finally:
         connection.close()
 
