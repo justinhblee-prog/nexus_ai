@@ -312,6 +312,56 @@ class SharedTrendPersistenceTests(unittest.TestCase):
         self.assertEqual(allowed_regions, set(OBSERVATION_REGIONS))
         self.assertEqual(len(allowed_regions), 46)
 
+
+    def test_persist_period_preserves_provider_rank_in_signals_and_observations(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, source_rank INTEGER,
+                    topic TEXT, matched_channel TEXT, source_name TEXT, source_url TEXT,
+                    source_score INTEGER, source_score_label TEXT, growth_pct INTEGER,
+                    viral_score INTEGER, ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            conn.executemany(
+                "INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                [
+                    ("daily", "KR", 10, 2, "Topic A", "Tech", "Feed KR", None, 80, "points", None, None, None, "2026-12-08T00:00:00"),
+                    ("daily", "KR", 20, 1, "Topic B", "Tech", "Feed KR", None, 90, "points", None, None, None, "2026-12-08T00:00:00"),
+                ],
+            )
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-12-08T00:00:00", "2026-12-08T00:01:00",
+                 2, 1, 0, json.dumps({"Feed KR": {"status": "success"}})),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin, "daily", str(path)), 2)
+            signals = admin.upsert_public_trend_signals.call_args.args[0]
+            observations = admin.insert_public_trend_observations.call_args.args[0]
+            by_topic = {row["topic"]: row for row in signals}
+            observation_by_topic = {row["topic"]: row for row in observations}
+            self.assertEqual(by_topic["Topic A"]["rank_no"], 10)
+            self.assertEqual(by_topic["Topic A"]["source_rank"], 2)
+            self.assertEqual(by_topic["Topic B"]["source_rank"], 1)
+            self.assertEqual(observation_by_topic["Topic A"]["source_rank"], 2)
+            self.assertEqual(observation_by_topic["Topic B"]["source_rank"], 1)
+
+
     def test_persist_period_skips_observations_outside_supported_markets(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "radar.db"
