@@ -108,3 +108,6 @@ The local collector exposes a review queue separate from the hosted workspace tr
 - `POST /api/radar/identity-candidates/{candidate_id}/review` accepts `decision` (`approve` or `reject`), `reviewer_id`, and `review_note`. Approval additionally requires `canonical_topic_id` and `canonical_topic_label`.
 - A candidate remains unverified until a human explicitly approves it. Approval is refused if either source observation no longer matches the current local trend inventory.
 - Approved identity fields use `human_verified` and are synchronized by the opt-in hosted trend worker to `public_trend_signals` and `public_trend_signal_observations`. The worker remains disabled unless explicitly enabled; this change does not run it or write to hosted Supabase.
+
+
+Candidate review is intentionally local-only: only `127.0.0.1` and `::1` callers may read or review this SQLite queue. Hosted workspace endpoints do not expose or approve local candidate rows.
