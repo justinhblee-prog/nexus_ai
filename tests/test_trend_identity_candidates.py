@@ -158,6 +158,20 @@ def test_candidate_identity_is_stable_and_deduplicates_multiple_shared_entities(
     assert first[0]["shared_entity_anchors"] == ["chatgpt", "gpt-5", "openai"]
 
 
+
+def test_candidate_mining_bounds_common_entity_fanout():
+    regions = [f"X{i:02d}" for i in range(40)]
+    items = [
+        {"region": region, "topic": "OpenAI announces a product update", "source_name": f"Feed {region}",
+         "source_url": f"https://example.test/{region}", "matched_channel": "Future Leak"}
+        for region in regions
+    ]
+    languages = {region: f"lang-{index}" for index, region in enumerate(regions)}
+    candidates = build_cross_language_candidates(items, languages, limit=500)
+    assert len(candidates) <= 500
+    assert all(len(candidate["evidence"]) == 2 for candidate in candidates)
+
+
 def test_candidate_queue_is_idempotent_and_does_not_assign_canonical_identity():
     items = [
         {"region": "KR", "topic": "OpenAI 발표", "source_name": "KR Feed",
