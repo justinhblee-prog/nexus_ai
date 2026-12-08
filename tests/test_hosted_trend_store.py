@@ -174,7 +174,7 @@ def test_rejects_unsafe_identity_evidence_urls_without_other_evidence():
     assert normalize_topic_identity({
         **base, "canonical_topic_evidence": "note",
         "canonical_topic_evidence_url": "http://example.org/evidence",
-    })["canonical_topic_evidence_url"] == ""
+    })["canonical_topic_evidence_url"] is None
 
 
 def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
