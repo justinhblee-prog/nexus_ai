@@ -1,3 +1,13 @@
+## NEXUS-MAP-STALE-ONLY-SHAPE-STATUS-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: the map marker used each market's raw coverage status, but the SVG country-shape allowlist omitted `stale_only`; countries with historical-only signals were therefore painted as `not_observed` on the main map while their marker/card showed stale-only.
+- Fix: preserve `stale_only` as a first-class country-shape status and add a UI contract assertion so map polygons, markers, and market cards agree.
+- Track/write sets: frontend `frontend/global-intelligence.js`; UI contract `tests/test_global_intelligence_ui.py`.
+- Safety: presentation and test only; no database writes/migrations, worker activation, provider calls, merge, Production deployment, or paid services.
+
+---
+
 ## NEXUS-MARKET-COVERAGE-STALE-ONLY-STATUS-20261209
 
 - **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
