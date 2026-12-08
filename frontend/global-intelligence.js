@@ -50,6 +50,7 @@
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
     const crossLanguage = Array.isArray(data.cross_language_topics) ? data.cross_language_topics : [];
+    const identityCandidates = Array.isArray(data.identity_candidates) ? data.identity_candidates : [];
     const canonicalIdentityAvailable = data.canonical_identity_metadata_available !== false;
     const categories = Array.isArray(data.category_summary) ? data.category_summary : [];
     const scanCandidate = data.fallback_scan || data.scan;
@@ -203,6 +204,17 @@
       <div class="ngi-section-head"><div><span class="ngi-kicker">CANONICAL ENTITY INTELLIGENCE</span><h3>다국어 동일 주제 분석</h3><p class="ngi-disclaimer">명시적 canonical ID와 근거가 있는 항목만 묶습니다. 번역 유사도나 동시 유행만으로는 자동 통합하지 않습니다.</p></div></div>
       <div class="ngi-overlap-grid">${crossLanguageCards || (canonicalIdentityAvailable ? '<div class="ngi-empty">검증된 다국어 주제 연결 근거가 아직 없습니다.</div>' : '<div class="ngi-empty">다국어 식별 메타데이터 스키마가 아직 활성화되지 않았습니다. 기존 국가별 관측은 계속 표시됩니다.</div>')}</div>
     </section>`;
+    const identityCandidateCards = identityCandidates.slice(0, 8).map((candidate) => {
+      const evidence = Array.isArray(candidate.evidence) ? candidate.evidence : [];
+      const sources = evidence.map((entry) => {
+        const url = safeUrl(entry.source_url);
+        const label = [entry.region, entry.language, entry.topic].filter(Boolean).join(" · ");
+        return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`
+          : `<span>${esc(label)} · 링크 미제공</span>`;
+      }).join("");
+      return `<article class="ngi-identity-candidate"><div class="ngi-identity-candidate-head"><span>HUMAN REVIEW REQUIRED</span><small>${esc(candidate.candidate_status || "pending_human_review")}</small></div><strong>${(Array.isArray(candidate.shared_entity_anchors) ? candidate.shared_entity_anchors : []).map(esc).join(" · ")}</strong><p>${esc(candidate.interpretation || "공통 엔티티 문자열이 발견된 검토 후보입니다. 동일 주제 또는 전파를 증명하지 않습니다.")}</p><div class="ngi-identity-candidate-evidence">${sources}</div></article>`;
+    }).join("");
+    const identityCandidateMarkup = identityCandidates.length ? `<section class="ngi-section ngi-identity-candidate-section" aria-label="Unverified cross-language identity candidates"><div class="ngi-section-head"><div><span class="ngi-kicker">ENTITY CANDIDATE RADAR</span><h3>다국어 엔티티 검토 후보</h3><p class="ngi-disclaimer">공통 고유명사 기반의 조사 후보입니다. 검토 전까지 canonical ID를 부여하지 않으며 전파 증거로 취급하지 않습니다.</p></div><span>${number(data.identity_candidate_count ?? identityCandidates.length)} pending candidates</span></div><div class="ngi-identity-candidate-grid">${identityCandidateCards}</div></section>` : "";
     const maxCategorySignals = Math.max(1, ...categories.map((item) => Number(item.signal_count) || 0));
     const regionalLeaders = coverage
       .filter((item) => item && Number.isFinite(Number(item.signal_count)) && Number(item.signal_count) > 0)
@@ -244,6 +256,7 @@
         <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / SIGNAL INTELLIGENCE</span><h2>Global Command Center</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
         <div class="ngi-kpis"><div><small>DISCOVERED SIGNALS</small><strong>${number(total)}</strong></div><div><small>OBSERVED MARKETS</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong></div><div><small>OBSERVED SOURCES</small><strong>${number(sources)}</strong></div><div><small>MARKET COVERAGE</small><strong>${pct(coveragePct)}</strong></div></div>
         <div class="ngi-map-intelligence">${mapMarkup}${crossMarketMarkup}${crossLanguageMarkup}</div>
+        ${identityCandidateMarkup}
         ${intelligencePanels}
         ${pipelineMarkup}
         <section class="ngi-section ngi-timeline" aria-label="Global observation timeline">
