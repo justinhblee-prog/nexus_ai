@@ -48,6 +48,10 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert result["cross_market_topics"][0]["topic"] == "AI agents"
     assert result["cross_market_topics"][0]["market_count"] == 2
     assert result["cross_market_topics"][0]["match_method"] == "normalized_exact_title"
+    evidence = result["cross_market_topics"][0]["market_evidence"]
+    assert {entry["region"] for entry in evidence} == {"KR", "US"}
+    assert {entry["source_name"] for entry in evidence} == {"Google Trends KR", "Google Trends US"}
+    assert all("recorded_at" in entry for entry in evidence)
     assert result["category_summary"][0]["category"] == "Future Leak"
     assert result["category_summary"][0]["signal_count"] == 2
     assert result["category_summary"][0]["market_count"] == 2
