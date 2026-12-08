@@ -193,7 +193,10 @@ try {
   await page.locator("#trend-period-filter").selectOption("weekly");
   await weeklyTrendResponse;
   if (!trendLimits.some(item => item.period === "weekly" && item.limit === "500")) throw new Error("Weekly Discovery reload must preserve the bounded 500-row inventory");
+  const dailyTrendResponse = page.waitForResponse(response => response.url().includes("/trends?") && new URL(response.url()).searchParams.get("period") === "daily");
   await page.locator("#trend-period-filter").selectOption("daily");
+  await dailyTrendResponse;
+  await page.waitForFunction(() => document.querySelectorAll("#trends .trend").length === 4);
   await page.locator("#trend-category-filter").selectOption("entertainment");
   if (await trendRows.count() !== 1 || !(await trendRows.first().innerText()).includes("Japan Anime Trend")) throw new Error("Category filter did not isolate the matching country trend");
   await page.locator("#trend-category-filter").selectOption("ALL");

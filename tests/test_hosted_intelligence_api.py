@@ -147,6 +147,27 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(result["market_summary"], expected["market_summary"])
         self.assertEqual(result["items"], expected["items"])
 
+    def test_workspace_trend_items_expose_category_and_source_freshness_from_scan_provenance(self):
+        client = Mock()
+        client.select.return_value = [{"role": "editor"}]
+        expected = {
+            "items": [
+                {"topic": "Fresh topic", "region": "KR", "matched_channel": "Technology", "source_name": "Google Trends KR"},
+                {"topic": "Stale topic", "region": "US", "matched_channel": "News", "source_name": "Google News US"},
+                {"topic": "Unknown topic", "region": "JP", "matched_channel": None, "source_name": "Unregistered feed"},
+            ],
+            "scan": {"source_summary": {
+                "Google Trends KR": {"status": "success"},
+                "Google News US": {"status": "failed"},
+            }},
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "read_shared_trends", return_value=expected), patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "false"}):
+            result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request())
+        fresh, stale, unknown = result["items"]
+        self.assertEqual((fresh["category"], fresh["source_status"], fresh["stale"]), ("Technology", "success", False))
+        self.assertEqual((stale["category"], stale["source_status"], stale["stale"]), ("News", "failed", True))
+        self.assertEqual((unknown["category"], unknown["source_status"], unknown["stale"]), ("other", "unknown", False))
+
     def test_region_filter_rejects_unknown_market_after_workspace_authorization(self):
         client = Mock()
         request = self.request()
