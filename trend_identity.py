@@ -15,7 +15,7 @@ _LANGUAGE_RE = re.compile(r"^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*$")
 _ALLOWED_METHODS = frozenset({"curated_alias_registry", "human_verified", "provider_entity_id"})
 
 
-def normalize_topic_identity(row: dict[str, Any]) -> dict[str, str] | None:
+def normalize_topic_identity(row: dict[str, Any]) -> dict[str, str | None] | None:
     """Return a canonical identity only when its ID, method, language and evidence validate."""
     if not isinstance(row, dict):
         return None
@@ -42,5 +42,5 @@ def normalize_topic_identity(row: dict[str, Any]) -> dict[str, str] | None:
         "canonical_topic_language": language.lower(),
         "canonical_topic_match_method": method,
         "canonical_topic_evidence": evidence,
-        "canonical_topic_evidence_url": evidence_url,
+        "canonical_topic_evidence_url": evidence_url or None,
     }
