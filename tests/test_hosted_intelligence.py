@@ -50,6 +50,11 @@ class HostedIntelligenceTests(unittest.TestCase):
         item = normalize_trend({"topic": "A", "reach_estimate": float("inf"), "views": -10})
         self.assertIsNone(item["reach_estimate"])
 
+    def test_extremely_large_integer_metrics_and_velocity_are_omitted(self):
+        item = normalize_trend({"topic": "A", "reach_estimate": 10**1000, "velocity_pct": 10**1000})
+        self.assertIsNone(item["reach_estimate"])
+        self.assertIsNone(item["velocity_pct"])
+
     def test_negative_velocity_is_a_valid_directional_change(self):
         item = normalize_trend({"topic": "A", "velocity_pct": -12.5})
         self.assertEqual(item["velocity_pct"], -12.5)
