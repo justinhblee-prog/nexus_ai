@@ -4,6 +4,7 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
 const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
 const requests = [];
+const trendLimits = [];
 let trendApprovalItems = [];
 let trendApprovalRequestBody = null;
 let voicePreviewBody = null;
@@ -104,7 +105,7 @@ try {
       global_timeseries: [], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" },
       fallback_scan: null, fallback_scanned_regions: [], fallback_regions: []
     });
-    if (path.endsWith("/trends")) return json({ items: trends, market_summary: {
+    if (path.endsWith("/trends")) { trendLimits.push({ period: url.searchParams.get("period") || "daily", limit: url.searchParams.get("limit") }); return json({ items: trends, market_summary: {
       KR: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
       US: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
       JP: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
@@ -123,7 +124,7 @@ try {
       { topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }
     ], category_summary: [
       { category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }
-    ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" }, observation_store_available: false });
+    ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" }, observation_store_available: false }); }
     if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { layout: "intelligence", theme: "navy", accent: "#0066cc", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
     if (path.endsWith("/preferences") && request.method() === "PUT") { preferencesSaveBody = request.postDataJSON(); return json({ ok: true }); }
     if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
@@ -181,12 +182,18 @@ try {
   if (!(await radar.locator(".ngi-category-intelligence").innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render from the category summary");
   if (!(await radar.locator(".ngi-growth-chart").innerText()).includes("저장된 날짜별 관측 이력이 없습니다.")) throw new Error("Empty observation history was not presented honestly");
   if (!(await radar.locator(".ngi-coverage-details").textContent()).includes("독일")) throw new Error("Unobserved market coverage did not render");
+  if (!trendLimits.some(item => item.period === "daily" && item.limit === "500")) throw new Error("Initial Discovery load must request the bounded 500-row inventory");
 
   // Discovery filters must preserve source-backed category, measured momentum and freshness semantics.
   await page.locator('.nav [data-view="discovery"]').click();
   await page.waitForFunction(() => document.querySelector("#view-discovery")?.classList.contains("active"));
   const trendRows = page.locator("#trends .trend");
   if (await trendRows.count() !== 4) throw new Error("Discovery should begin with all four fixture trends");
+  const weeklyTrendResponse = page.waitForResponse(response => response.url().includes("/trends?") && new URL(response.url()).searchParams.get("period") === "weekly");
+  await page.locator("#trend-period-filter").selectOption("weekly");
+  await weeklyTrendResponse;
+  if (!trendLimits.some(item => item.period === "weekly" && item.limit === "500")) throw new Error("Weekly Discovery reload must preserve the bounded 500-row inventory");
+  await page.locator("#trend-period-filter").selectOption("daily");
   await page.locator("#trend-category-filter").selectOption("entertainment");
   if (await trendRows.count() !== 1 || !(await trendRows.first().innerText()).includes("Japan Anime Trend")) throw new Error("Category filter did not isolate the matching country trend");
   await page.locator("#trend-category-filter").selectOption("ALL");
