@@ -1478,13 +1478,31 @@ def _hosted_refresh_display_summary(result: dict) -> None:
         except (TypeError, ValueError):
             count = 0
         signal_count += count
-        if count:
+        coverage_status = str(market.get("coverage_status") or "").strip().lower()
+        # Count markets with a successful scan even when that scan found no signals.
+        # Retained stale rows from failed/unknown scans must not imply fresh coverage.
+        if coverage_status in {"observed", "scanned_no_signals"} or (not coverage_status and count > 0):
             observed_markets += 1
         sources = market.get("sources") if isinstance(market.get("sources"), list) else []
         observed_sources.update(str(source).strip() for source in sources if str(source).strip())
     configured = max(0, int(summary.get("configured_market_count") or len(markets)))
     summary.update({"display_signal_count": signal_count, "display_market_count": observed_markets, "display_source_count": len(observed_sources), "display_coverage_pct": round(observed_markets / configured * 100, 1) if configured else 0.0})
     result["global_summary"] = summary
+
+
+def _decorate_hosted_trend_items(result: dict) -> dict:
+    """Expose stored category and source health using the latest scan provenance."""
+    scan = result.get("scan") if isinstance(result.get("scan"), dict) else {}
+    source_summary = scan.get("source_summary") if isinstance(scan.get("source_summary"), dict) else {}
+    for item in result.get("items") or []:
+        item["category"] = str(item.get("category") or item.get("matched_channel") or "other")
+        source_name = str(item.get("source_name") or "")
+        source_state = source_summary.get(source_name) if source_name else None
+        source_state = source_state if isinstance(source_state, dict) else {}
+        status = str(item.get("source_status") or source_state.get("status") or "unknown").lower()
+        item["source_status"] = status if status in {"success", "failed"} else "unknown"
+        item["stale"] = bool(item.get("stale")) or item["source_status"] == "failed"
+    return result
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
@@ -1504,7 +1522,7 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         configured_regions = {str(item[0]).strip().upper() for item in getattr(trend_radar, "MARKET_REGIONS", ()) if item and str(item[0]).strip()}
         if selected_region and selected_region not in (configured_regions | {"GLOBAL"}):
             raise HTTPException(status_code=422, detail="region is not a configured market or GLOBAL scope")
-        result = read_shared_trends(client, limit=limit, period_type=period, region=selected_region)
+        result = _decorate_hosted_trend_items(read_shared_trends(client, limit=limit, period_type=period, region=selected_region))
         stored_items = result.get("items") or []
         fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         if not fallback_enabled:
@@ -1554,6 +1572,7 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             item.setdefault("scope", "shared_public_signals")
         stored_budget = max(0, limit - len(fallback_items))
         result["items"] = stored_items[:stored_budget] + fallback_items
+        result = _decorate_hosted_trend_items(result)
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
         _hosted_refresh_display_summary(result)

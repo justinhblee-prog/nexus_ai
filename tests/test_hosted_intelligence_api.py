@@ -83,16 +83,21 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
     def test_display_summary_includes_fallback_markets_without_overwriting_persisted_totals(self):
         result = {
             "global_summary": {"configured_market_count": 46, "observed_signal_count": 3, "observed_market_count": 1, "observed_source_count": 1, "coverage_pct": 2.2},
-            "market_summary": {"KR": {"signal_count": 3, "sources": ["Google News KR"]}, "US": {"signal_count": 2, "sources": ["Google Trends US", "Reddit US"]}, "JP": {"signal_count": 0, "sources": []}},
+            "market_summary": {
+                "KR": {"signal_count": 3, "sources": ["Google News KR"], "coverage_status": "observed"},
+                "US": {"signal_count": 2, "sources": ["Google Trends US", "Reddit US"], "coverage_status": "observed"},
+                "JP": {"signal_count": 0, "sources": [], "coverage_status": "scanned_no_signals"},
+                "CA": {"signal_count": 7, "sources": ["Cached feed"], "coverage_status": "source_failed"},
+            },
         }
         self.api._hosted_refresh_display_summary(result)
         summary = result["global_summary"]
         self.assertEqual(summary["observed_signal_count"], 3)
         self.assertEqual(summary["observed_market_count"], 1)
-        self.assertEqual(summary["display_signal_count"], 5)
-        self.assertEqual(summary["display_market_count"], 2)
-        self.assertEqual(summary["display_source_count"], 3)
-        self.assertEqual(summary["display_coverage_pct"], 4.3)
+        self.assertEqual(summary["display_signal_count"], 12)
+        self.assertEqual(summary["display_market_count"], 3)
+        self.assertEqual(summary["display_source_count"], 4)
+        self.assertEqual(summary["display_coverage_pct"], 6.5)
 
     def test_endpoint_does_not_use_scan_completion_as_missing_observation_time(self):
         client = Mock()
@@ -146,6 +151,27 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         read_trends.assert_called_once_with(client, limit=100, period_type="daily", region="KR")
         self.assertEqual(result["market_summary"], expected["market_summary"])
         self.assertEqual(result["items"], expected["items"])
+
+    def test_workspace_trend_items_expose_category_and_source_freshness_from_scan_provenance(self):
+        client = Mock()
+        client.select.return_value = [{"role": "editor"}]
+        expected = {
+            "items": [
+                {"topic": "Fresh topic", "region": "KR", "matched_channel": "Technology", "source_name": "Google Trends KR"},
+                {"topic": "Stale topic", "region": "US", "matched_channel": "News", "source_name": "Google News US"},
+                {"topic": "Unknown topic", "region": "JP", "matched_channel": None, "source_name": "Unregistered feed"},
+            ],
+            "scan": {"source_summary": {
+                "Google Trends KR": {"status": "success"},
+                "Google News US": {"status": "failed"},
+            }},
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(self.api, "read_shared_trends", return_value=expected), patch.dict(os.environ, {"NEXUS_TREND_ON_DEMAND_ENABLED": "false"}):
+            result = self.api.hosted_workspace_trends(WORKSPACE_ID, self.request())
+        fresh, stale, unknown = result["items"]
+        self.assertEqual((fresh["category"], fresh["source_status"], fresh["stale"]), ("Technology", "success", False))
+        self.assertEqual((stale["category"], stale["source_status"], stale["stale"]), ("News", "failed", True))
+        self.assertEqual((unknown["category"], unknown["source_status"], unknown["stale"]), ("other", "unknown", False))
 
     def test_region_filter_rejects_unknown_market_after_workspace_authorization(self):
         client = Mock()
