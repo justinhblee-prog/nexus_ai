@@ -312,9 +312,34 @@
         <div class="ngi-propagation-origin"><span class="ngi-origin-pulse"></span><div><small>SELECTED OBSERVATION · 최초 발원 확정 아님</small><strong>${esc(originName)}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${esc(trend.observed_at || "관측 시각 미제공")} · ${esc(({success:"수집 성공",failed:"수집 실패",unknown:"상태 미확인"})[trend.source_status] || "상태 미확인")}</span></div></div>
         <p class="ngi-propagation-match">시장 간 매칭 기준: ${esc(matchMethod)} · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다.</p>
         ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 제목(공백·대소문자 정규화)이 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.</p>${evidenceTimeline ? `<div class="ngi-evidence-timeline" aria-label="Chronological source observations"><div class="ngi-evidence-heading"><strong>관측 기록 타임라인</strong><span>시간순 정렬 · 전파 경로 아님</span></div>${evidenceTimeline}</div>` : ""}` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
-        <div class="ngi-propagation-actions"><button type="button" data-propagation-focus="${esc(marketCode)}" ${marketCode ? "" : "disabled"}>관측 시장 지도에서 보기</button><span>관측 사실과 전파 가설을 분리해 표시합니다.</span></div>`;
+        <div class="ngi-propagation-actions"><button type="button" data-propagation-focus="${esc(marketCode)}" ${marketCode ? "" : "disabled"}>관측 시장 지도에서 보기</button>${data.gdelt_evidence_enabled ? '<button type="button" data-gdelt-evidence>선택 트렌드 뉴스 근거 조회 · 최근 7일</button>' : ""}<span>관측 사실과 전파 가설을 분리해 표시합니다.</span></div>${data.gdelt_evidence_enabled ? '<div class="ngi-gdelt-evidence" data-gdelt-results aria-live="polite"></div>' : ""}`;
       propagationPanel.querySelector("[data-propagation-focus]")?.addEventListener("click", () => {
         if (marketCode) onRegionSelect?.(marketCode);
+      });
+      propagationPanel.querySelector("[data-gdelt-evidence]")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        const results = propagationPanel.querySelector("[data-gdelt-results]");
+        if (!results || typeof onFetchNewsEvidence !== "function") return;
+        button.disabled = true;
+        button.textContent = "뉴스 근거 조회 중…";
+        results.textContent = "GDELT 뉴스 출처를 조회하고 있습니다. 요청 간격 제한이 적용됩니다.";
+        try {
+          const payload = await onFetchNewsEvidence(trend);
+          const entries = Array.isArray(payload.items) ? payload.items : [];
+          if (!entries.length) {
+            results.textContent = "선택한 기간에 확인 가능한 뉴스 기사 근거가 없습니다.";
+            return;
+          }
+          results.innerHTML = entries.map((entry) => {
+            const url = safeUrl(entry.source_url);
+            return `<article class="ngi-gdelt-item"><div><strong>${esc(entry.title || "제목 미확인")}</strong><small>${esc(entry.source_country || "출처 국가 미제공")} · ${esc(entry.language || "언어 미제공")} · ${esc(entry.seen_at || "관측 시각 미제공")}</small></div>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">원문 ↗</a>` : '<span>원문 링크 미제공</span>'}</article>`;
+          }).join("") + '<p class="ngi-disclaimer">기사 언급 근거이며, 트렌드 발원·인기도·국가 간 전파 인과관계를 증명하지 않습니다. 결과는 저장되지 않았습니다.</p>';
+        } catch (error) {
+          results.textContent = error?.message || "뉴스 근거를 조회하지 못했습니다.";
+        } finally {
+          button.disabled = false;
+          button.textContent = "다시 조회 · 최근 7일";
+        }
       });
     };
     root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => {
@@ -356,7 +381,21 @@
           data = await response.json();
         }
         if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
-        render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion));
+        render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion), async (trend) => {
+          const evidenceUrl = new URL(baseUrl + "/news-evidence", window.location.origin);
+          evidenceUrl.searchParams.set("query", String(trend?.topic || ""));
+          evidenceUrl.searchParams.set("timespan", "7d");
+          evidenceUrl.searchParams.set("limit", "30");
+          const evidenceResponse = await fetch(evidenceUrl.toString(), {
+            credentials: "include",
+            headers: { Accept: "application/json", Authorization: "Bearer " + accessToken }
+          });
+          if (!evidenceResponse.ok) throw new Error(evidenceResponse.status === 404
+            ? "뉴스 근거 조회가 비활성화되어 있습니다."
+            : evidenceResponse.status === 403 ? "이 작업공간의 뉴스 근거 조회 권한을 확인할 수 없습니다."
+              : "뉴스 근거 조회에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+          return evidenceResponse.json();
+        });
         root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
         const detail = root.querySelector("[data-map-detail]");
         const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
