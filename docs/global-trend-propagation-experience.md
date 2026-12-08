@@ -137,6 +137,20 @@ The selected-trend panel currently renders a **chronological source-observation 
 
 This ledger is intentionally labelled **observation order — not a propagation path**. It does not draw directional arcs, infer a causal origin, or claim that an earlier recorded observation transmitted the topic to a later market. Those capabilities remain gated on explicit source-linked relationships or defensible canonical topic/entity evidence. The current cross-market match remains normalized exact-title overlap only: trim leading/trailing whitespace, collapse internal whitespace, and compare case-insensitively. This is a conservative lexical match, not semantic/entity resolution; different-language or paraphrased titles do not match.
 
+## Optional multilingual news evidence adapter: GDELT DOC 2.0
+
+The free, no-key GDELT DOC 2.0 API is an optional evidence lookup for a user-selected trend. It can return recent article mentions, source country, language, domain, source URL, and GDELT seen time. Official API documentation: https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/ and project attribution: https://www.gdeltproject.org/.
+
+The isolated `gdelt_doc.py` client:
+- accepts an explicit topic query; it does not invent or continuously enumerate trend keywords
+- limits results to 1–250 articles and a bounded recent timespan
+- enforces at least five seconds between requests made through the same client instance and retries HTTP 429 at most once
+- rejects non-JSON provider error bodies, malformed payloads, and unsafe source URLs
+- preserves the provider's original source-country label and seen timestamp; it does not infer ISO country codes, publication time, popularity, or sentiment
+- emits article-mention evidence only; it does not establish origin, causal propagation, reach, or cross-market influence
+
+This adapter is not connected to the scheduled collector, does not write to SQLite/Supabase, and is not called automatically. It is free/public and no credentials are required, but it remains an isolated opt-in capability pending explicit product wiring and operational review.
+
 ## Analytical guardrails
 
 - Distinguish **observed**, **derived**, **hypothesis**, and **forecast** in labels, color, tooltips, exports, and AI prose.
