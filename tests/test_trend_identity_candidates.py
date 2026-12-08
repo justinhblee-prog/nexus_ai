@@ -54,6 +54,25 @@ def test_builds_cross_language_candidates_without_claiming_verified_identity():
 
 
 
+
+def test_candidate_queue_migrates_older_local_schema_before_reading():
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.execute("""CREATE TABLE trend_identity_candidates (
+            candidate_id TEXT PRIMARY KEY, candidate_type TEXT NOT NULL,
+            candidate_status TEXT NOT NULL, regions_json TEXT NOT NULL,
+            languages_json TEXT NOT NULL, evidence_json TEXT NOT NULL,
+            interpretation TEXT NOT NULL, created_at TEXT NOT NULL,
+            reviewed_at TEXT, reviewer_id TEXT, review_note TEXT
+        )""")
+        rows = list_identity_candidates(connection, status="all")
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(trend_identity_candidates)")}
+        assert rows == []
+        assert {"period_type", "canonical_topic_id", "canonical_topic_label"}.issubset(columns)
+    finally:
+        connection.close()
+
+
 def test_human_approval_stamps_verified_identity_only_on_exact_source_rows():
     items = [
         {"region": "KR", "topic": "OpenAI 발표", "source_name": "KR Feed",
