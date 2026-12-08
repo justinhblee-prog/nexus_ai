@@ -5382,6 +5382,64 @@ def delete_job(job_id: int):
     finally:
         db.close()
 
+_GDELT_DOC_CLIENT = None
+_GDELT_DOC_CLIENT_LOCK = threading.Lock()
+
+
+def _get_gdelt_doc_client():
+    """Return one process-local paced client so concurrent workspace requests share its limit."""
+    global _GDELT_DOC_CLIENT
+    with _GDELT_DOC_CLIENT_LOCK:
+        if _GDELT_DOC_CLIENT is None:
+            from gdelt_doc import GDELTDocClient
+            _GDELT_DOC_CLIENT = GDELTDocClient()
+        return _GDELT_DOC_CLIENT
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/intelligence/news-evidence")
+def hosted_workspace_gdelt_news_evidence(
+    workspace_id: str, request: Request, query: str, timespan: str = "24h", limit: int = 20
+):
+    """Fetch optional, user-requested GDELT article evidence without persisting it."""
+    _validate_workspace_id(workspace_id)
+    if os.getenv("NEXUS_GDELT_EVIDENCE_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise HTTPException(status_code=404, detail="GDELT evidence lookup is disabled")
+    if not query.strip() or len(query) > 500:
+        raise HTTPException(status_code=422, detail="query must contain 1 to 500 characters")
+    if limit < 1 or limit > 50:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 50")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        from gdelt_doc import GDELTDocError
+        try:
+            items = _get_gdelt_doc_client().search_articles(
+                query, timespan=timespan, max_records=limit
+            )
+        except GDELTDocError as exc:
+            raise HTTPException(status_code=502, detail="GDELT returned an unusable response") from exc
+        except Exception as exc:
+            # Provider/network exceptions are deliberately not exposed to clients.
+            import requests
+            if isinstance(exc, requests.RequestException):
+                raise HTTPException(status_code=502, detail="GDELT evidence provider is temporarily unavailable") from exc
+            raise
+        return {
+            "provider": "GDELT DOC 2.0",
+            "scope": "selected_topic_external_news_evidence",
+            "query": query.strip(),
+            "timespan": timespan,
+            "count": len(items),
+            "items": items,
+            "persisted": False,
+            "causal_propagation_claimed": False,
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
 def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
