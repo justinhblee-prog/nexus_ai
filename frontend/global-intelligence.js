@@ -11,6 +11,7 @@
     ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
     : "—";
   const signalCount = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+  const normalizeTopic = (value) => String(value ?? "").trim().replace(/\\s+/g, " ").toLowerCase();
   const recordedTimeLabel = (value) => {
     if (!value) return "기록 시각 미제공";
     const parsed = new Date(value);
@@ -280,7 +281,7 @@
       const marketCandidate = String(trend.country_code || "").trim().toUpperCase();
       // Only ISO-3166 alpha-2 codes may drive map selection; free-form region labels are not coordinates.
       const marketCode = /^[A-Z]{2}$/.test(marketCandidate) ? marketCandidate : "";
-      const shared = crossMarket.find((item) => String(item.topic || "").trim() === topic);
+      const shared = crossMarket.find((item) => normalizeTopic(item.topic) === normalizeTopic(topic));
       const matchMethod = shared?.match_method === "normalized_exact_title" ? "정규화 제목 일치" : "매칭 방식 미확인";
       const regions = [...new Set((Array.isArray(shared?.regions) ? shared.regions : [])
         .map((code) => String(code || "").trim().toUpperCase()).filter((code) => /^[A-Z]{2}$/.test(code)))];
@@ -322,7 +323,7 @@
       onSelect?.(trend);
     }));
     root.querySelectorAll("[data-cross-topic]").forEach((el) => {
-      const relatedTrend = trends.find((trend) => String(trend.topic || "").trim() === el.dataset.crossTopic);
+      const relatedTrend = trends.find((trend) => normalizeTopic(trend.topic) === normalizeTopic(el.dataset.crossTopic));
       el.disabled = !relatedTrend;
       if (relatedTrend) el.addEventListener("click", () => {
         showPropagation(relatedTrend);
