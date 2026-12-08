@@ -5482,6 +5482,8 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["global_summary"] = trend_data.get("global_summary") or {}
         snapshot["market_summary"] = trend_data.get("market_summary") or {}
         snapshot["cross_market_topics"] = trend_data.get("cross_market_topics") or []
+        snapshot["cross_language_topics"] = trend_data.get("cross_language_topics") or []
+        snapshot["canonical_identity_metadata_available"] = bool(trend_data.get("canonical_identity_metadata_available", False))
         snapshot["category_summary"] = trend_data.get("category_summary") or []
         snapshot["market_timeseries"] = trend_data.get("market_timeseries") or []
         snapshot["global_timeseries"] = trend_data.get("global_timeseries") or []
