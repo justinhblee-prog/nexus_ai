@@ -121,7 +121,7 @@
     const countryShapes = NEXUS_WORLD_COUNTRIES.map((country) => {
       const market = coverageByRegion.get(country.code);
       const rawStatus = market ? (market.coverage_status || "not_observed") : "not_configured";
-      const status = ["observed", "scanned_no_signals", "source_failed", "not_observed", "not_configured"].includes(rawStatus)
+      const status = ["observed", "stale_only", "scanned_no_signals", "source_failed", "not_observed", "not_configured"].includes(rawStatus)
         ? rawStatus : "not_observed";
       const signals = signalCount(market?.signal_count);
       const name = market?.name || country.name || country.code;
