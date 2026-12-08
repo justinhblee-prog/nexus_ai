@@ -215,6 +215,7 @@ async def enforce_local_origin_and_session(request, call_next):
             return JSONResponse(status_code=401, content={"detail": "Authentication required"})
     return await call_next(request)
 
+@app.get("/login")
 @app.get("/signup")
 def signup_page():
     """Serve the hosted account registration and login experience."""
