@@ -15,7 +15,7 @@ def _number(value: Any) -> float | None:
         return None
     try:
         result = float(value)
-    except (TypeError, ValueError):
+    except (OverflowError, TypeError, ValueError):
         return None
     return result if isfinite(result) and result >= 0 else None
 
@@ -58,7 +58,7 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         velocity = float(velocity) if velocity is not None else None
         if velocity is not None and not isfinite(velocity):
             velocity = None
-    except (TypeError, ValueError):
+    except (OverflowError, TypeError, ValueError):
         velocity = None
     return {
         "topic": topic,
