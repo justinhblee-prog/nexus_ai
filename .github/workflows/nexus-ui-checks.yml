@@ -18,6 +18,7 @@ on:
       - test/nexus-approved-trend-context-integrity-20261206
       - "main"
       - "integration/nexus-main-product-stack-20261205"
+      - "feat/render-capacity-data-quality-20261207"
       - "feat/backend-followup-orchestration"
       - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"
