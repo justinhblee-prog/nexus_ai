@@ -1478,7 +1478,10 @@ def _hosted_refresh_display_summary(result: dict) -> None:
         except (TypeError, ValueError):
             count = 0
         signal_count += count
-        if count:
+        coverage_status = str(market.get("coverage_status") or "").strip().lower()
+        # Count markets with a successful scan even when that scan found no signals.
+        # Retained stale rows from failed/unknown scans must not imply fresh coverage.
+        if coverage_status in {"observed", "scanned_no_signals"} or (not coverage_status and count > 0):
             observed_markets += 1
         sources = market.get("sources") if isinstance(market.get("sources"), list) else []
         observed_sources.update(str(source).strip() for source in sources if str(source).strip())
