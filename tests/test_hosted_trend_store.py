@@ -47,6 +47,7 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert "미관측 시장은 트렌드가 없다는 뜻이 아니며" in result["global_summary"]["coverage_note"]
     assert result["cross_market_topics"][0]["topic"] == "AI agents"
     assert result["cross_market_topics"][0]["market_count"] == 2
+    assert result["cross_market_topics"][0]["match_method"] == "normalized_exact_title"
     assert result["category_summary"][0]["category"] == "Future Leak"
     assert result["category_summary"][0]["signal_count"] == 2
     assert result["category_summary"][0]["market_count"] == 2
