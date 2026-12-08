@@ -1,0 +1,359 @@
+from pathlib import Path
+import json
+import re
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class GlobalIntelligenceUiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.js = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        cls.css = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+        cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+
+    def test_command_center_renders_source_backed_regional_source_and_signal_panels(self):
+        self.assertIn('aria-label="Global intelligence breakdown"', self.js)
+        self.assertIn('REGIONAL SIGNALS', self.js)
+        self.assertIn('SOURCE NETWORK', self.js)
+        self.assertIn('DISCOVERED TOPICS', self.js)
+        self.assertIn('regionalLeaders = coverage', self.js)
+        self.assertIn('sourceEntries.slice(0, 7)', self.js)
+        self.assertIn('trends.slice(0, 6)', self.js)
+        self.assertIn('.ngi-intelligence-panels', self.css)
+        self.assertIn('.ngi-region-row', self.css)
+        self.assertIn('.ngi-source-row', self.css)
+        self.assertIn('.ngi-signal-row', self.css)
+        self.assertIn('.ngi-gdelt-evidence', self.css)
+        self.assertIn('.ngi-gdelt-item', self.css)
+        self.assertIn('@media(max-width:680px)', self.css)
+
+    def test_dashboard_renders_real_global_observation_timeline(self):
+        self.assertIn('Array.isArray(data.global_timeseries)', self.js)
+        self.assertIn('GLOBAL SIGNAL MOMENTUM', self.js)
+        self.assertIn('ngi-timeline-svg', self.js)
+        self.assertIn('날짜별 전체 시장 관측 건수', self.js)
+        self.assertIn('실제 저장된 시장별 관측 건수의 합계', self.js)
+        self.assertIn('아직 그래프를 만들 관측 데이터가 없습니다', self.js)
+        self.assertIn('.ngi-timeline-line', self.css)
+        self.assertIn('.ngi-chart-grid', self.css)
+
+    def test_dashboard_renders_category_distribution_from_source_aggregates(self):
+        self.assertIn('Array.isArray(data.category_summary)', self.js)
+        self.assertIn('CONTENT LANDSCAPE', self.js)
+        self.assertIn('ngi-category-track', self.js)
+        self.assertIn('.ngi-category-track i', self.css)
+
+    def test_dashboard_shows_actual_coverage_note_and_cross_market_regions(self):
+        self.assertIn('global.coverage_note', self.js)
+        self.assertIn('item.regions', self.js)
+        self.assertIn('cross_market_topics', self.api)
+
+    def test_category_distribution_is_empty_when_source_aggregate_is_absent(self):
+        self.assertIn('${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence">', self.js)
+
+
+    def test_country_filter_includes_unobserved_markets_and_retry_keeps_pipeline(self):
+        self.assertIn('...coverage.map(country => country.region)', self.js)
+        self.assertIn('render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion))', self.js)
+        self.assertIn('() => load(region)', self.js)
+        self.assertIn('const market = (data.country_coverage || []).find', self.js)
+
+    def test_filter_feedback_reports_zero_matches_and_can_reset(self):
+        self.assertIn('class="ngi-filter-summary" aria-live="polite"', self.js)
+        self.assertIn('class="ngi-filter-empty" role="status" hidden', self.js)
+        self.assertIn('resetFilters.addEventListener("click"', self.js)
+        self.assertIn('filterEmpty.hidden = trends.length === 0 || visible > 0', self.js)
+
+    def test_source_kpi_does_not_claim_observed_sources_are_active(self):
+        self.assertIn("OBSERVED SOURCES", self.js)
+        self.assertNotIn("ACTIVE SOURCES", self.js)
+
+    def test_dashboard_displays_on_demand_scanned_market_scope(self):
+        self.assertIn("fallback_scanned_regions", self.js)
+        self.assertIn("fallback_regions", self.js)
+        self.assertIn("이번 요청에서 검사한 시장", self.js)
+
+    def test_dashboard_renders_source_health_and_failed_feed_details(self):
+        self.assertIn('aria-label="Public feed health"', self.js)
+        self.assertIn('scan.source_summary', self.js)
+        self.assertIn('failedSourceEntries', self.js)
+        self.assertIn('COLLECTOR HEALTH', self.js)
+        self.assertIn('.ngi-health-failures', self.css)
+        self.assertIn('.ngi-health-metrics', self.css)
+
+    def test_dashboard_prefers_on_demand_fallback_scan_health_when_present(self):
+        self.assertIn("const scanCandidate = data.fallback_scan || data.scan;", self.js)
+        self.assertIn("const scan = scanCandidate && typeof scanCandidate === \"object\" ? scanCandidate : {};", self.js)
+
+    def test_dashboard_labels_signals_as_collected_not_streaming(self):
+        self.assertIn("수집된 트렌드 신호", self.js)
+        self.assertNotIn("실시간 트렌드 신호", self.js)
+
+    def test_source_links_reject_credentials_whitespace_and_backslashes(self):
+        self.assertIn('value.trim() !== value', self.js)
+        self.assertIn('url.username || url.password', self.js)
+        self.assertIn(r'/[\s\\]/.test(value)', self.js)
+        self.assertIn('url.protocol !== "https:"', self.js)
+
+    def test_each_reference_theme_has_a_distinct_dashboard_composition(self):
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn(f':root[data-theme="{theme}"] .ngi-shell', self.css)
+            self.assertIn(f':root[data-theme="{theme}"] .ngi-grid', self.css)
+        self.assertIn(':root[data-theme="spotify"] .ngi-pipeline', self.css)
+        self.assertIn(':root[data-theme="pinterest"] .ngi-market-grid', self.css)
+        self.assertIn(':root[data-theme="runwayml"] .ngi-kpis', self.css)
+        self.assertIn(':root[data-theme="apple"] .ngi-header', self.css)
+
+    def test_studio_exposes_script_storyboard_voice_and_caption_editing_workspace(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        for control in ('id="studio-title"', 'id="studio-script"',
+                        'id="studio-scenes"', 'id="studio-voice"',
+                        'id="studio-caption"', 'id="studio-scene-timeline"'):
+            self.assertIn(control, workspace)
+        self.assertIn(".studio-editor>aside", self.css)
+        self.assertIn(".studio-stage-phone", self.css)
+        self.assertIn("콘텐츠 편집 작업 공간", workspace)
+        self.assertIn("EDITING WORKSPACE", workspace)
+
+    def test_operations_layout_places_navigation_on_the_right(self):
+        self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.css)
+        self.assertIn(':root[data-layout="operations"] .sidebar{grid-column:2;grid-row:1', self.css)
+
+
+    def test_dashboard_uses_one_intelligence_surface_without_legacy_duplicates(self):
+        for selector in (
+            "#view-dashboard > .nexus-global-banner",
+            "#view-dashboard > .market-hero",
+            "#view-dashboard > .global-analysis-grid",
+            "#view-dashboard > #metrics",
+            "#view-dashboard > #dashboard-main",
+        ):
+            self.assertIn(selector, self.css)
+        self.assertIn("display: none !important", self.css)
+        self.assertIn("#global-intelligence-root .ngi-shell", self.css)
+
+    def test_dashboard_mobile_and_fold_widths_prevent_intrinsic_overflow(self):
+        self.assertIn("@media (max-width: 980px)", self.css)
+        self.assertIn("@media (max-width: 760px)", self.css)
+        self.assertIn("@media (max-width: 420px)", self.css)
+        self.assertIn("grid-template-columns: minmax(0, 1fr) !important", self.css)
+        self.assertIn(".ngi-world-map", self.css)
+        self.assertIn("max-width: 100%", self.css)
+        self.assertIn("overflow-wrap: anywhere", self.css)
+
+    def test_header_exposes_four_reference_themes_and_persists_selection(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn('id="header-theme"', workspace)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn('value="' + theme + '"', workspace)
+        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", workspace)
+        self.assertIn("$('header-theme').onchange=async()=>", workspace)
+        self.assertIn("await persistWorkspaceSettings()", workspace)
+        self.assertIn(":root[data-theme=\"spotify\"]", workspace)
+        self.assertIn(":root[data-theme=\"pinterest\"]", workspace)
+        self.assertIn(":root[data-theme=\"runwayml\"]", workspace)
+        self.assertIn(":root[data-theme=\"apple\"]", workspace)
+
+    def test_world_map_has_visible_landmass_and_status_specific_markers(self):
+        self.assertIn(".ngi-landmass path", self.css)
+        self.assertIn("fill:#183653", self.css)
+        self.assertIn(".ngi-map-point.is-observed .ngi-map-dot", self.css)
+        self.assertIn(".ngi-map-point.is-source_failed .ngi-map-dot", self.css)
+        self.assertIn(".ngi-map-gridline", self.css)
+        self.assertIn(".ngi-map-point:hover text", self.css)
+        self.assertIn(".ngi-map-point.is-not_observed .ngi-map-dot", self.css)
+
+    def test_world_map_covers_all_nonstandard_configured_markets(self):
+        for code in ("MY", "NO", "DK", "FI", "CH", "AT", "BE", "PT", "IL", "KE"):
+            self.assertIn(f"{code}:[", self.js)
+    def test_every_configured_market_has_a_world_map_marker(self):
+        radar = (ROOT / "trend_radar.py").read_text(encoding="utf-8")
+        market_match = re.search(r"MARKET_REGIONS = \(([\s\S]*?)\n\)", radar)
+        coordinate_match = re.search(
+            r"const NEXUS_MARKET_COORDINATES = \{([\s\S]*?)\n    \};",
+            self.js,
+        )
+        self.assertIsNotNone(market_match)
+        self.assertIsNotNone(coordinate_match)
+        configured = set(re.findall(r'\("([A-Z]{2})",', market_match.group(1)))
+        mapped = set(re.findall(r"\b([A-Z]{2}):\[", coordinate_match.group(1)))
+        self.assertEqual(len(configured), 46)
+        self.assertEqual(mapped, configured)
+
+    def test_world_map_is_primary_and_country_selection_calls_region_api(self):
+        self.assertIn("ngi-map-intelligence", self.js)
+        self.assertIn("GLOBAL RISING SIGNALS", self.js)
+        self.assertIn("data-cross-topic", self.js)
+        self.assertIn("relatedTrend = trends.find", self.js)
+        self.assertIn("if (relatedTrend) el.addEventListener", self.js)
+        self.assertIn("Global Command Center", self.js)
+        self.assertIn('url.searchParams.set("region", region)', self.js)
+        self.assertIn("onRegionSelect?.(countryFilter.value)", self.js)
+        self.assertIn("selectedRegion", self.js)
+        self.assertIn("#global-intelligence-root .ngi-map-intelligence", self.css)
+        self.assertIn("#global-intelligence-root .ngi-map-frame{min-height:clamp(330px", self.css)
+
+    def test_cross_market_cards_expose_market_level_source_provenance(self):
+        self.assertIn("item.market_evidence", self.js)
+        self.assertIn("entry.source_url", self.js)
+        self.assertIn("ngi-overlap-evidence", self.js)
+        self.assertIn("시장별 관측 출처", self.js)
+        self.assertIn("동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다", self.js)
+        self.assertIn("noopener noreferrer", self.js)
+
+    def test_country_cards_preserve_unknown_source_health_counts(self):
+        self.assertIn("number(signalCount(country.successful_source_count))", self.js)
+        self.assertIn("number(signalCount(country.configured_source_count))", self.js)
+        self.assertIn("number(signalCount(country.stale_signal_count))", self.js)
+
+    def test_world_map_and_market_cards_preserve_unknown_signal_counts(self):
+        self.assertIn("const signalCount = (value) => value === null", self.js)
+        self.assertIn("signals: signalCount(country?.signal_count)", self.js)
+        self.assertIn("const signals = signalCount(market?.signal_count);", self.js)
+        self.assertIn("number(signalCount(country.signal_count))", self.js)
+        self.assertNotIn("Number(country?.signal_count || 0)", self.js)
+        self.assertNotIn("Number(market?.signal_count || 0)", self.js)
+        self.assertNotIn("number(country.signal_count || 0)", self.js)
+
+    def test_selected_market_detail_preserves_unknown_metrics_and_coverage(self):
+        self.assertIn('number(market.signal_count) + "개 신호', self.js)
+        self.assertIn('number(market.successful_source_count) + "/" + number(market.configured_source_count)', self.js)
+        self.assertIn('coverageLabel(market.coverage_status);', self.js)
+        self.assertNotIn('number(market.signal_count || 0)', self.js)
+        self.assertNotIn('coverageLabel(market.coverage_status || "not_observed")', self.js)
+
+    def test_cross_market_selection_normalizes_case_and_whitespace_consistently(self):
+        self.assertIn("const normalizeTopic = (value)", self.js)
+        self.assertIn("normalizeTopic(item.topic) === normalizeTopic(topic)", self.js)
+        self.assertIn("normalizeTopic(trend.topic) === normalizeTopic(el.dataset.crossTopic)", self.js)
+
+    def test_selected_trend_shows_chronological_evidence_without_claiming_propagation(self):
+        self.assertIn("recordedTimeLabel", self.js)
+        self.assertIn("Chronological source observations", self.js)
+        self.assertIn("관측 기록 타임라인", self.js)
+        self.assertIn("시간순 정렬 · 전파 경로 아님", self.js)
+        self.assertIn("safeUrl(entry.source_url)", self.js)
+        self.assertIn(".ngi-evidence-timeline", self.css)
+        self.assertIn(".ngi-evidence-event time", self.css)
+
+    def test_selected_trend_exposes_manual_gdelt_lookup_only_when_server_flag_is_enabled(self):
+        self.assertIn('data.gdelt_evidence_enabled ? \'<button type="button" data-gdelt-evidence>', self.js)
+        self.assertIn('onFetchNewsEvidence(trend)', self.js)
+        self.assertIn('timespan", "7d"', self.js)
+        self.assertIn('persisted', self.api)
+        self.assertIn('snapshot["gdelt_evidence_enabled"]', self.api)
+        self.assertIn('GDELT 뉴스 출처를 조회하고 있습니다', self.js)
+        self.assertIn('결과는 저장되지 않았습니다', self.js)
+
+    def test_selected_trend_propagation_panel_uses_observed_market_evidence_only(self):
+        self.assertIn('data-propagation-panel', self.js)
+        self.assertIn('TREND PROPAGATION INTELLIGENCE', self.js)
+        self.assertIn('crossMarket.find', self.js)
+        self.assertIn('다중 시장 공통 관측', self.js)
+        self.assertIn('최초 발원 확정 아님', self.js)
+        self.assertIn('국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.', self.js)
+        self.assertIn('shared?.match_method === "normalized_exact_title"', self.js)
+        self.assertIn('if (relatedTrend) el.addEventListener("click", () => {', self.js)
+        self.assertIn('showPropagation(relatedTrend);', self.js)
+        self.assertIn('정규화 제목 일치', self.js)
+        self.assertIn('어휘 기반 공통 관측 현황', self.js)
+        self.assertIn('const marketCode = /^[A-Z]{2}$/.test(marketCandidate) ? marketCandidate : "";', self.js)
+        self.assertIn('Only ISO-3166 alpha-2 codes may drive map selection', self.js)
+        self.assertIn('rawSignals === null || rawSignals === undefined', self.js)
+        self.assertIn('signals === null ? "수치 미제공"', self.js)
+        self.assertIn('trend.observed_at || "관측 시각 미제공"', self.js)
+        self.assertIn('수집 성공', self.js)
+        self.assertIn('.filter((code) => /^[A-Z]{2}$/.test(code))', self.js)
+        self.assertIn('.ngi-propagation-network', self.css)
+        self.assertIn('.ngi-propagation-origin', self.css)
+
+    def test_pipeline_stages_render_as_readable_status_cards(self):
+        self.assertIn(".ngi-pipeline-flow{display:grid", self.css)
+        self.assertIn(".ngi-pipeline-stage{", self.css)
+        self.assertIn(".ngi-pipeline-recent{", self.css)
+        self.assertIn(".ngi-job-state.state-review_pending", self.css)
+
+    def test_dashboard_uses_single_title_and_exposes_sample_preview_control(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn('class="view-head dashboard-toolbar"', workspace)
+        self.assertIn("#view-dashboard>.dashboard-toolbar>div:first-child{display:none}", self.css)
+        self.assertIn("#view-dashboard #sample-toggle{display:inline-flex!important}", self.css)
+        self.assertIn('id="sample-toggle"', workspace)
+
+    def test_dashboard_exposes_direct_navigation_to_approval_and_delegation_controls(self):
+        self.assertIn('data-open-operations', self.js)
+        self.assertIn('onNavigate?.("operations")', self.js)
+        self.assertIn("onNavigate:view=>go(view)", (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn(".ngi-approval-link", self.css)
+
+    def test_dashboard_pipeline_receives_live_workspace_jobs_and_approvals(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn("pipeline:{overview:data.overview,jobs:data.jobs,trendApprovals:data.trendApprovals}", workspace)
+        self.assertIn("const jobs = Array.isArray(pipeline.jobs) ? pipeline.jobs : [];", self.js)
+        self.assertIn("const approvals = Array.isArray(pipeline.trendApprovals) ? pipeline.trendApprovals : [];", self.js)
+
+
+    def test_world_map_renders_full_natural_earth_country_shapes(self):
+        match = re.search(r"const NEXUS_WORLD_COUNTRIES = (\[.*?\]);", self.js, re.S)
+        self.assertIsNotNone(match, "Natural Earth country boundary data must be embedded in the map module")
+        countries = json.loads(match.group(1))
+        self.assertGreaterEqual(len(countries), 170)
+        codes = {country["code"] for country in countries}
+        self.assertTrue({"US", "KR", "JP", "GB", "BR", "ZA"}.issubset(codes))
+        self.assertIn("ngi-country-shape", self.js)
+        self.assertIn("data-map-country", self.js)
+        self.assertIn("현재 구성된 수집 대상 시장에 포함되지 않았습니다.", self.js)
+        self.assertIn(".ngi-country-shape.is-observed", self.css)
+        self.assertIn(".ngi-country-shape.is-selected", self.css)
+
+
+    def test_pc_dashboard_gives_world_map_full_width_and_keeps_country_selection_detail(self):
+        self.assertIn("#global-intelligence-root .ngi-map-intelligence {", self.css)
+        self.assertIn("grid-template-columns: minmax(0, 1fr) !important;", self.css)
+        self.assertIn("aspect-ratio: 2 / 1;", self.css)
+        self.assertIn('data-map-detail aria-live="polite"', self.js)
+        self.assertIn('url.searchParams.set("region", region)', self.js)
+        self.assertIn("const market = (data.country_coverage || []).find", self.js)
+
+    def test_global_map_can_render_explicit_demo_data_without_api_fetch(self):
+        self.assertIn('sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn('sampleData = null', self.js)
+        self.assertIn('if (sampleData && typeof sampleData === "object")', self.js)
+        self.assertIn('DEMO PREVIEW', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+        self.assertIn('DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.', (ROOT / "workspace.html").read_text(encoding="utf-8"))
+
+    def test_world_map_distinguishes_unconfigured_countries_from_unobserved_markets(self):
+        script = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+        self.assertIn('not_configured: "수집 대상 미설정"', script)
+        self.assertIn('country ? (country.coverage_status || "not_observed") : "not_configured"', script)
+        self.assertIn('market ? (market.coverage_status || "not_observed") : "not_configured"', script)
+        self.assertIn(".ngi-country-shape.is-not_configured", styles)
+        self.assertIn("수집 대상 미설정", script)
+        self.assertIn("수집 대상 · 아직 미관측", script)
+
+    def test_demo_preview_topic_queue_and_save_form_are_read_only(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn("if(samplePreview){", workspace)
+        self.assertIn("DEMO · 읽기 전용", workspace)
+        self.assertIn("form.querySelectorAll('input,button').forEach(control=>control.disabled=true)", workspace)
+        self.assertIn("DEMO 샘플 미리보기에서는 주제 저장이 비활성화됩니다.", workspace)
+
+
+    def test_workspace_navigation_resets_scroll_and_exposes_only_four_approved_themes(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn("function go(name)", workspace)
+        self.assertIn("main.scrollTo({top:0,behavior:'auto'})", workspace)
+        self.assertIn("document.documentElement.scrollTo({top:0,behavior:'auto'})", workspace)
+        self.assertIn("window.scrollTo({top:0,behavior:'auto'})", workspace)
+        match = re.search(r'<select id="header-theme".*?</select>', workspace, re.S)
+        self.assertIsNotNone(match)
+        values = re.findall(r'<option value="([^"]+)"', match.group(0))
+        self.assertEqual(values, ["spotify", "pinterest", "runwayml", "apple"])
+        self.assertNotIn("aurora", workspace.lower())
+
+if __name__ == "__main__":
+    unittest.main()
