@@ -191,6 +191,11 @@
     const signalHighlights = trends.slice(0, 6).map((item, index) =>
       `<article class="ngi-signal-row"><span>${String(index + 1).padStart(2, "0")}</span><div><strong>${esc(item.topic || "제목 미확인")}</strong><small>${esc(item.country_code || item.region || "GLOBAL")} · ${esc(item.source_name || "출처 미확인")}</small></div><b>${esc(item.category || "미분류")}</b></article>`
     ).join("");
+    const trendPropagationPanel = `<section class="ngi-section ngi-propagation" aria-label="Selected trend propagation" data-propagation-panel aria-live="polite">
+      <div class="ngi-section-head"><div><span class="ngi-kicker">TREND PROPAGATION INTELLIGENCE</span><h3>선택 트렌드 글로벌 전파 분석</h3></div><span class="ngi-propagation-state">트렌드 선택 대기</span></div>
+      <p class="ngi-disclaimer">트렌드를 선택하면 실제 관측 시장과 출처를 연결합니다. 시간 순서와 전파 근거가 확인되지 않은 시장 간 방향성은 임의로 그리지 않습니다.</p>
+      <div class="ngi-propagation-empty">트렌드 카드를 선택해 글로벌 전파 분석을 시작하세요.</div>
+    </section>`;
     const intelligencePanels = `<section class="ngi-intelligence-panels" aria-label="Global intelligence breakdown">
       <article class="ngi-intel-panel ngi-intel-regions"><div class="ngi-panel-heading"><div><span class="ngi-kicker">REGIONAL SIGNALS</span><h3>지역별 주요 관측</h3></div><span>${number(regionalLeaders.length)} markets</span></div>
         ${regionalRows || '<p class="ngi-panel-empty">실제 관측된 지역 데이터가 아직 없습니다.</p>'}</article>
@@ -255,7 +260,34 @@
       onRegionSelect?.("");
     });
     applyFilters();
-    root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => onSelect?.(trends[Number(el.dataset.select)])));
+    const propagationPanel = root.querySelector("[data-propagation-panel]");
+    const showPropagation = (trend) => {
+      if (!propagationPanel || !trend) return;
+      const topic = String(trend.topic || "").trim();
+      const marketCode = String(trend.country_code || trend.region || "").toUpperCase();
+      const shared = crossMarket.find((item) => String(item.topic || "").trim() === topic);
+      const regions = [...new Set((Array.isArray(shared?.regions) ? shared.regions : []).map((code) => String(code || "").toUpperCase()).filter(Boolean))];
+      const marketNames = regions.map((code) => {
+        const market = coverageByRegion.get(code);
+        return { code, name: market?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code,
+          status: market?.coverage_status || "not_observed", signals: Number(market?.signal_count || 0) };
+      });
+      const hasMultiMarketObservation = marketNames.length > 1;
+      const nodes = marketNames.map((market) => `<article class="ngi-propagation-node"><span>${esc(market.code)}</span><strong>${esc(market.name)}</strong><small>${coverageLabel(market.status)} · ${number(market.signals)} signals</small></article>`).join("");
+      const originName = coverageByRegion.get(marketCode)?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === marketCode)?.name || marketCode || "시장 미확인";
+      propagationPanel.innerHTML = `<div class="ngi-section-head"><div><span class="ngi-kicker">SELECTED SIGNAL / ${esc(marketCode || "GLOBAL")}</span><h3>${esc(topic || "제목 미확인")}</h3></div><span class="ngi-propagation-state">${hasMultiMarketObservation ? "다중 시장 공통 관측" : "단일 시장 관측"}</span></div>
+        <div class="ngi-propagation-origin"><span class="ngi-origin-pulse"></span><div><small>SELECTED OBSERVATION · 최초 발원 확정 아님</small><strong>${esc(originName)}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${esc(trend.source_status || "관측 시각 미제공")}</span></div></div>
+        ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 주제가 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 공통 관측 현황이며, 국가 간 전파 순서·인과관계가 확인된 경로를 의미하지 않습니다.</p>` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
+        <div class="ngi-propagation-actions"><button type="button" data-propagation-focus="${esc(marketCode)}">관측 시장 지도에서 보기</button><span>관측 사실과 전파 가설을 분리해 표시합니다.</span></div>`;
+      propagationPanel.querySelector("[data-propagation-focus]")?.addEventListener("click", () => {
+        if (marketCode) onRegionSelect?.(marketCode);
+      });
+    };
+    root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => {
+      const trend = trends[Number(el.dataset.select)];
+      showPropagation(trend);
+      onSelect?.(trend);
+    }));
     root.querySelectorAll("[data-cross-topic]").forEach((el) => {
       const relatedTrend = trends.find((trend) => String(trend.topic || "").trim() === el.dataset.crossTopic);
       el.disabled = !relatedTrend;
