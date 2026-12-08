@@ -203,6 +203,13 @@ def signup_page():
     page_path = Path(__file__).resolve().parent / "signup.html"
     return FileResponse(str(page_path), media_type="text/html; charset=utf-8")
 
+ 
+@app.get("/login")
+def login_page():
+    """Serve the shared account page with the login tab selected."""
+    page_path = Path(__file__).resolve().parent / "signup.html"
+    return FileResponse(str(page_path), media_type="text/html; charset=utf-8")
+
 
 @app.get("/api/hosted/auth-config")
 def hosted_auth_configuration():
