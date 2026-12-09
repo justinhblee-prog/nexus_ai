@@ -249,6 +249,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_selected_trend_shows_chronological_evidence_without_claiming_propagation(self):
         self.assertIn("recordedTimeLabel", self.js)
+        self.assertIn("timestampBasisLabel", self.js)
+        self.assertIn("출처 관측 시각", self.js)
+        self.assertIn("신호 저장 시각 · 출처 관측 시각 미제공", self.js)
         self.assertIn("Chronological source observations", self.js)
         self.assertIn("관측 기록 타임라인", self.js)
         self.assertIn("시간순 정렬 · 전파 경로 아님", self.js)
