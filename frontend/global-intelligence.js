@@ -590,18 +590,14 @@
       el.addEventListener("click", () => {
         const id = el.getAttribute("data-canonical-topic");
         const relatedTrend = trends.find((item) => item.canonical_topic_id === id);
-        if (!relatedTrend) {
-          el.disabled = true;
-          el.title = "현재 표시된 신호 목록에서 이 canonical ID의 개별 관측을 찾을 수 없습니다.";
-          return;
-        }
-        // Re-render the map overlay from the newly selected canonical topic,
-        // then reopen its selected-signal briefing using the new DOM bindings.
+        // Canonical identity/evidence records are independently explorable even
+        // when no matching trend card exists in the current market inventory.
+        // Re-render the map overlay from the selected canonical topic.
         root.dataset.selectedCanonicalTopic = id;
         render(root, data, onSelect, pipeline, selectedRegion, onRegionSelect, onFetchNewsEvidence);
-        // Canonical-topic exploration updates the spread briefing only; it must not
-        // trigger the separate trend-to-Studio approval workflow.
-        showPropagation(relatedTrend);
+        // Only a matching trend card can reopen its signal briefing; topic
+        // exploration must not trigger the separate Studio approval workflow.
+        if (relatedTrend) showPropagation(relatedTrend);
       });
     });
     root.querySelectorAll("[data-cross-topic]").forEach((el) => {
