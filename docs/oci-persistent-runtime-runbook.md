@@ -4,6 +4,10 @@
 **Architecture:** Cloudflare serves the frontend; a non-Vercel Python API is required; the local Windows/NVIDIA engine remains responsible for inference and rendering. OCI A1 is only a candidate pending the user's account/home-region/capacity approval.
 **Safety:** do not enable collectors, upload workers, or publishing workers until the acceptance gates below pass. YouTube remains private-first and human approval remains mandatory.
 
+## Environment contract
+
+Use [`oci-hosted-runtime-environment-contract.md`](oci-hosted-runtime-environment-contract.md) for the exact API, worker, Supabase, Google OAuth, token-vault, and Cloudflare Worker variable contract. It contains names and safe defaults only; never commit real secret values. Keep the trend worker and on-demand fallback disabled until their separate acceptance gates pass.
+
 ## Runtime split
 
 - `nexus-api`: `uvicorn main:app --host 0.0.0.0 --port 8503`; authenticated hosted API, no local SQLite startup or media rendering.
