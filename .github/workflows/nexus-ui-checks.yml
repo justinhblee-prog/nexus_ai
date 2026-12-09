@@ -18,6 +18,7 @@ on:
       - "feat/nexus-global-intelligence-command-center-20261208"
       - "integration/nexus-studio-cloudflare-20261209"
       - "docs/cloudflare-migration-plan-20261209"
+      - "integration/nexus-scheduled-write-guard-cloudflare-20261209"
 
   push:
     branches:
