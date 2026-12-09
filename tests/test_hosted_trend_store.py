@@ -103,13 +103,14 @@ def test_reads_more_than_two_thousand_observations_for_complete_bounded_history(
     history_request = client.select.call_args_list[2].args[1]
     assert history_request["limit"] == "5000"
 
-def test_paginates_complete_history_when_postgrest_caps_each_page_below_requested_limit():
+def test_keyset_pagination_survives_insert_between_pages_without_skips_or_duplicates():
     observations = [
         {
+            "observation_id": f"{index:04d}",
             "region": "KR",
             "topic": f"topic-{index}",
             "source_name": "KR Feed",
-            "observed_at": f"2026-12-{(index % 5) + 1:02d}T10:00:00+00:00",
+            "observed_at": "2026-12-09T10:00:00+00:00",
         }
         for index in range(2101)
     ]
@@ -117,6 +118,8 @@ def test_paginates_complete_history_when_postgrest_caps_each_page_below_requeste
     class CappedPostgrestClient:
         def __init__(self):
             self.page_requests = []
+            self.inserted = False
+            self.returned_ids = []
 
         def select(self, table, params):
             if table == "public_trend_signals":
@@ -125,24 +128,33 @@ def test_paginates_complete_history_when_postgrest_caps_each_page_below_requeste
                 return [{"status": "success", "completed_at": "2026-12-09T12:00:00Z", "source_summary": {}}]
             if table != "public_trend_signal_observations":
                 raise AssertionError(f"Unexpected table: {table}")
-            offset = int(params.get("offset", "0"))
-            requested = int(params["limit"])
-            self.page_requests.append((offset, requested))
-            # Simulate a hosted Data API max-rows setting below the requested page size.
-            return observations[offset:offset + min(requested, 333)]
-
-        def count(self, table, params):
-            assert table == "public_trend_signal_observations"
-            assert params["period_type"] == "eq.daily"
-            return len(observations)
+            cursor_filter = params.get("or")
+            cursor = cursor_filter.rsplit("observation_id.gt.", 1)[1].rstrip(")") if cursor_filter else None
+            self.page_requests.append(cursor)
+            if self.page_requests and len(self.page_requests) == 2 and not self.inserted:
+                observations.append({
+                    "observation_id": "0332x",
+                    "region": "KR",
+                    "topic": "concurrent-insert",
+                    "source_name": "KR Feed",
+                    "observed_at": "2026-12-09T10:00:00+00:00",
+                })
+                observations.sort(key=lambda row: row["observation_id"])
+                self.inserted = True
+            candidates = [row for row in observations if cursor is None or row["observation_id"] > cursor]
+            page = candidates[:333]
+            self.returned_ids.extend(row["observation_id"] for row in page)
+            return page
 
     client = CappedPostgrestClient()
     result = read_shared_trends(client)
 
-    assert sum(point["observation_count"] for point in result["global_timeseries"]) == 2101
-    assert sum(point["observation_count"] for point in result["market_timeseries"]) == 2101
-    assert [offset for offset, _ in client.page_requests] == list(range(0, 2101, 333))
-    assert all(requested <= 1000 for _, requested in client.page_requests)
+    assert sum(point["observation_count"] for point in result["global_timeseries"]) == 2102
+    assert sum(point["observation_count"] for point in result["market_timeseries"]) == 2102
+    assert len(client.returned_ids) == len(set(client.returned_ids)) == 2102
+    assert set(client.returned_ids) == {f"{index:04d}" for index in range(2101)} | {"0332x"}
+    assert client.page_requests[0] is None
+    assert all(cursor is not None for cursor in client.page_requests[1:])
 
 
 def test_preserves_historical_observations_when_current_scan_has_no_signals():
