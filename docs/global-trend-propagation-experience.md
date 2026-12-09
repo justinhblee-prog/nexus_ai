@@ -233,7 +233,7 @@ The global observation timeline now has a date-step replay control driven by the
 
 ## Verified-identity spread theatre (UI increment)
 
-The map now supports an evidence-gated spread view when a user selects a cross-language canonical topic. It draws market-to-market connectors only when the read model supplies an explicit `verified_entity_identity_only` relationship claim, an allowlisted identity method, evidence text or a safe evidence URL for each market, and at least two distinct persisted first-observation timestamps. The earliest market is labelled **earliest observed**, never origin. Numbered market nodes and the adjacent sequence strip show the chronological order and timestamp basis.
+The map now supports an evidence-gated spread view when a user selects a cross-language canonical topic. It draws market-to-market connectors only when the read model supplies an explicit `verified_entity_identity_only` relationship claim, an allowlisted identity method, evidence text or a safe evidence URL for each market, and at least two distinct persisted `source_observed_at` timestamps. Signal-record creation timestamps are displayed only as an explicitly labelled fallback and never create directional connectors. The earliest market is labelled **earliest observed**, never origin. Numbered market nodes and the adjacent sequence strip show the chronological order and timestamp basis.
 
 - Connectors represent a shared verified entity identity plus observed temporal ordering; they do not claim causal transmission or a source-to-source repost path.
 - Exact-title overlap, simultaneous observations, missing timestamps, tied first timestamps, unsupported identity methods, and markets without explicit identity evidence never produce directional connectors.

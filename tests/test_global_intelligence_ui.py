@@ -430,6 +430,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('allowedIdentityMethods = ["curated_alias_registry", "human_verified", "provider_entity_id"]', self.js)
         self.assertIn("earliest_observation_for_item", store)
         self.assertIn("recorded_at", self.js)
+        self.assertIn('timestampBasis === "source_observed_at"', self.js)
+        self.assertIn("sourceObservedMarkets.length >= 2", self.js)
         self.assertIn("ngi-propagation-arc", self.js)
         self.assertIn("최초 관측 시장", self.js)
         self.assertIn("인과 전파 아님", self.js)

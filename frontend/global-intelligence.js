@@ -87,17 +87,21 @@
       }
     });
     const propagationSequence = [...firstByRegion.values()].sort((a, b) => {
+      const aObserved = a.timestampBasis === "source_observed_at";
+      const bObserved = b.timestampBasis === "source_observed_at";
+      if (aObserved !== bObserved) return aObserved ? -1 : 1;
       const av = Number.isFinite(a.timestamp), bv = Number.isFinite(b.timestamp);
       if (av !== bv) return av ? -1 : 1;
       if (av && a.timestamp !== b.timestamp) return a.timestamp - b.timestamp;
       return a.region.localeCompare(b.region);
     });
-    const timedPropagationMarkets = propagationSequence.filter((item) => Number.isFinite(item.timestamp));
+    const sourceObservedMarkets = propagationSequence.filter((item) => item.timestampBasis === "source_observed_at" && Number.isFinite(item.timestamp));
     const allowedIdentityMethods = ["curated_alias_registry", "human_verified", "provider_entity_id"];
     const hasVerifiedIdentity = selectedPropagation?.relationship_claim === "verified_entity_identity_only"
       && allowedIdentityMethods.includes(selectedPropagation?.match_method);
-    const canDrawPropagation = Boolean(hasVerifiedIdentity && timedPropagationMarkets.length >= 2
-      && timedPropagationMarkets[0].timestamp < timedPropagationMarkets[1].timestamp);
+    const canDrawPropagation = Boolean(hasVerifiedIdentity && sourceObservedMarkets.length >= 2
+      && sourceObservedMarkets[0].timestamp < sourceObservedMarkets[1].timestamp);
+    const earliestObservedMarket = sourceObservedMarkets[0] || null;
     const formatPropagationTime = (timestamp) => Number.isFinite(timestamp)
       ? new Intl.DateTimeFormat(currentLocale(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(new Date(timestamp))
       : "시간 정보 없음";
@@ -105,25 +109,25 @@
       x: 20 + (market.coordinates[0] + 180) / 360 * 960,
       y: 18 + (90 - market.coordinates[1]) / 180 * 464,
     });
-    const propagationArcMarkup = canDrawPropagation ? timedPropagationMarkets.slice(1).map((market, index) => {
-      const from = mapXY(timedPropagationMarkets[0]), to = mapXY(market);
+    const propagationArcMarkup = canDrawPropagation ? sourceObservedMarkets.slice(1).map((market, index) => {
+      const from = mapXY(sourceObservedMarkets[0]), to = mapXY(market);
       const dx = to.x - from.x, dy = to.y - from.y;
       const lift = Math.min(105, Math.max(28, Math.hypot(dx, dy) * 0.16));
       const controlX = (from.x + to.x) / 2, controlY = (from.y + to.y) / 2 - lift;
       const path = "M " + from.x.toFixed(1) + " " + from.y.toFixed(1) + " Q " + controlX.toFixed(1) + " " + controlY.toFixed(1) + " " + to.x.toFixed(1) + " " + to.y.toFixed(1);
-      return '<path id="ngi-propagation-arc-' + index + '" class="ngi-propagation-arc" d="' + path + '"><title>' + esc(timedPropagationMarkets[0].name) + ' — ' + esc(market.name) + ' · 검증된 동일 엔티티 근거 연결 · 인과 전파 아님</title></path>';
+      return '<path id="ngi-propagation-arc-' + index + '" class="ngi-propagation-arc" d="' + path + '"><title>' + esc(sourceObservedMarkets[0].name) + ' — ' + esc(market.name) + ' · 검증된 동일 엔티티 근거 연결 · 인과 전파 아님</title></path>';
     }).join("") : "";
     const propagationNodeMarkup = propagationSequence.map((market, index) => {
       const point = mapXY(market);
       const basis = market.timestampBasis === "source_observed_at" ? "소스 관측 시각" : "레코드 생성 시각(대체)";
-      return '<g class="ngi-propagation-node' + (index === 0 ? " is-earliest" : "") + '" transform="translate(' + point.x.toFixed(1) + " " + point.y.toFixed(1) + ')"><circle r="12"/><text text-anchor="middle" dominant-baseline="central">' + (index + 1) + '</text><title>' + esc(market.name) + ' · ' + esc(formatPropagationTime(market.timestamp)) + ' · ' + basis + ' · 최초 관측</title></g>';
+      return '<g class="ngi-propagation-node' + (earliestObservedMarket && market.region === earliestObservedMarket.region ? " is-earliest" : "") + '" transform="translate(' + point.x.toFixed(1) + " " + point.y.toFixed(1) + ')"><circle r="12"/><text text-anchor="middle" dominant-baseline="central">' + (index + 1) + '</text><title>' + esc(market.name) + ' · ' + esc(formatPropagationTime(market.timestamp)) + ' · ' + basis + ' · 최초 관측</title></g>';
     }).join("");
     const propagationLayer = canDrawPropagation
       ? '<g class="ngi-propagation-layer" aria-label="검증된 동일 엔티티 관측 순서 연결">' + propagationArcMarkup + propagationNodeMarkup + '</g>'
       : '<g class="ngi-propagation-layer" aria-label="검증된 전파 연결 없음">' + propagationNodeMarkup + '</g>';
     const propagationReason = canDrawPropagation
-      ? "연결선은 검증된 동일 엔티티 근거와 시장별 최초 관측 시각의 선후관계를 표시합니다. 실제 전달·인과관계를 뜻하지 않습니다."
-      : "서로 다른 시장의 검증된 동일 엔티티 근거와 서로 다른 관측 시각이 모두 확인되지 않아 방향성 연결선을 표시하지 않습니다.";
+      ? "연결선은 검증된 동일 엔티티 근거와 시장별 최초 소스 관측 시각의 선후관계를 표시합니다. 실제 전달·인과관계를 뜻하지 않습니다."
+      : "검증된 동일 엔티티 근거와 서로 다른 두 시장의 최초 소스 관측 시각이 모두 확인되지 않아 방향성 연결선을 표시하지 않습니다.";
     const propagationSequenceMarkup = propagationSequence.map((market, index) => {
       const basis = market.timestampBasis === "source_observed_at" ? "소스 관측 시각" : "레코드 생성 시각(대체)";
       const sourceLink = market.sourceUrl ? '<a href="' + esc(market.sourceUrl) + '" target="_blank" rel="noopener noreferrer">원문 ↗</a>' : "";
@@ -131,7 +135,7 @@
       return '<li><span class="ngi-propagation-rank">' + (index + 1) + '</span><span><strong>' + esc(market.name) + '</strong><small>' + esc(formatPropagationTime(market.timestamp)) + ' · ' + basis + '</small><small>' + esc(market.sourceName) + '</small></span>' + sourceLink + evidenceLink + '</li>';
     }).join("");
     const propagationMarkup = selectedPropagation
-      ? '<section class="ngi-propagation-brief" aria-label="Evidence-gated trend spread"><div class="ngi-propagation-heading"><div><span class="ngi-kicker">OBSERVED ORDER · VERIFIED IDENTITY</span><strong>' + esc(selectedPropagation.canonical_topic_label) + '</strong><small>' + number(propagationSequence.length) + '개 시장 · ' + esc(selectedPropagation.match_method) + ' · 최초 관측 기준</small></div>' + (propagationSequence.length ? '<span class="ngi-propagation-earliest">최초 관측 시장 <b>' + esc(propagationSequence[0].name) + '</b><small>' + esc(formatPropagationTime(propagationSequence[0].timestamp)) + '</small></span>' : '') + '</div><ol class="ngi-propagation-sequence">' + propagationSequenceMarkup + '</ol><p class="ngi-propagation-guardrail">' + propagationReason + ' ‘최초 관측’은 실제 트렌드의 기원이라는 뜻이 아닙니다.</p></section>'
+      ? '<section class="ngi-propagation-brief" aria-label="Evidence-gated trend spread"><div class="ngi-propagation-heading"><div><span class="ngi-kicker">OBSERVED ORDER · VERIFIED IDENTITY</span><strong>' + esc(selectedPropagation.canonical_topic_label) + '</strong><small>' + number(propagationSequence.length) + '개 시장 · ' + esc(selectedPropagation.match_method) + ' · 최초 관측 기준</small></div>' + (propagationSequence.length ? '<span class="ngi-propagation-earliest">' + (earliestObservedMarket ? '최초 소스 관측 시장' : '최초 기록 시각(대체)') + ' <b>' + esc((earliestObservedMarket || propagationSequence[0]).name) + '</b><small>' + esc(formatPropagationTime((earliestObservedMarket || propagationSequence[0]).timestamp)) + '</small></span>' : '') + '</div><ol class="ngi-propagation-sequence">' + propagationSequenceMarkup + '</ol><p class="ngi-propagation-guardrail">' + propagationReason + ' ‘최초 관측’은 실제 트렌드의 기원이라는 뜻이 아닙니다.</p></section>'
       : '<section class="ngi-propagation-brief" aria-label="Evidence-gated trend spread"><div><span class="ngi-kicker">OBSERVED ORDER · VERIFIED IDENTITY</span><strong>검증된 다국어 주제 데이터 대기 중</strong><p>명시적 canonical ID, 시장별 근거, 관측 시각이 확인된 경우에만 연결선을 표시합니다. 제목 유사도만으로는 경로를 만들지 않습니다.</p></div></section>';
     const categories = Array.isArray(data.category_summary) ? data.category_summary : [];
     const scanCandidate = data.fallback_scan || data.scan;
