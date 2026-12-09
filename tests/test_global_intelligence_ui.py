@@ -266,6 +266,18 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('GDELT 뉴스 출처를 조회하고 있습니다', self.js)
         self.assertIn('결과는 저장되지 않았습니다', self.js)
 
+    def test_selected_trend_timeline_marks_earliest_and_first_observation_per_market(self):
+        self.assertIn("rawEvidenceTimeline", self.js)
+        self.assertIn("earliestEvidenceTime", self.js)
+        self.assertIn("firstObservedByMarket", self.js)
+        self.assertIn("시간상 가장 이른 기록", self.js)
+        self.assertIn("이 시장의 첫 관측", self.js)
+        self.assertIn("기준 기록 이후", self.js)
+        self.assertIn('is-market-first', self.js)
+        self.assertIn('is-earliest-record', self.js)
+        self.assertIn("EARLIEST OBSERVED", self.css)
+        self.assertIn("prefers-reduced-motion: no-preference", self.css)
+
     def test_selected_trend_propagation_panel_uses_observed_market_evidence_only(self):
         self.assertIn('data-propagation-panel', self.js)
         self.assertIn('TREND PROPAGATION INTELLIGENCE', self.js)
