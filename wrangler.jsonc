@@ -6,9 +6,6 @@
   "workers_dev": false,
   "preview_urls": true,
   "previews": {},
-  "build": {
-    "command": "python scripts/build_cloudflare_assets.py"
-  },
   "assets": {
     "directory": "./dist/cloudflare",
     "binding": "ASSETS"
