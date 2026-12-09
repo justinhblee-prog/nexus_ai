@@ -3,7 +3,7 @@
 **Status (2026-12-09):** Cloudflare account connection and GitHub App authorization for `justinhblee-prog/nexus_ai` are complete. A Worker named `nexus-ai` exists, but no verified branch-isolated Preview deployment, DNS change, production cutover, or paid service activation has occurred.
 **Repository:** `justinhblee-prog/nexus_ai`
 **Preparation baseline:** Global Intelligence PR #143 head `b2ab351f40bb10c4529975e417ef50fa655ec8cd`
-**Decision:** Cloudflare is the target hosting platform and Vercel is excluded from the final NEXUS architecture. Vercel is excluded from the target and runtime architecture. The Cloudflare Worker has no hardcoded API origin; API routes fail closed until a verified Python/API runtime is configured. No production cutover is approved.
+**Decision:** Cloudflare is the target hosting platform; Vercel is excluded from the target and runtime architecture. The Cloudflare Worker has no hardcoded API origin; API routes fail closed until a verified Python/API runtime is configured. No production cutover is approved.
 
 ## 1. Target architecture
 
@@ -175,7 +175,7 @@ Official sources:
 
 ## Preview OAuth origin consistency gate
 
-Before exercising hosted sign-in or provider connection flows on a Cloudflare Preview, configure the API Preview environment's `NEXUS_HOSTED_APP_URL` to the exact HTTPS Cloudflare Preview origin (no path, query, or fragment). The hosted API uses this value as the canonical browser origin and as the return destination after YouTube/TikTok OAuth callbacks. The Worker forwards the callback response's `Location` header to the browser, so a stale Vercel or Production value can send the user away from the Preview even when API proxying succeeds.
+Before exercising hosted sign-in or provider connection flows on a Cloudflare Preview, configure the API Preview environment's `NEXUS_HOSTED_APP_URL` to the exact HTTPS Cloudflare Preview origin (no path, query, or fragment). The hosted API uses this value as the canonical browser origin and as the return destination after YouTube/TikTok OAuth callbacks. The Worker forwards the callback response's `Location` header to the browser, so a stale application-origin value can send the user away from the Preview even when API proxying succeeds.
 
 Acceptance checks:
 
