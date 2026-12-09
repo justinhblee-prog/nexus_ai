@@ -206,3 +206,14 @@ The collector now creates a separate review queue from fresh, source-attributed 
 - Approval requires a reviewer ID, a substantive review note, a canonical ID and label, and an exact match to every current source observation. Approval stamps `human_verified` metadata onto those precise SQLite signal rows; rejection never assigns identity.
 - The hosted collector forwards only normalized, human-verified metadata to current signal and observation tables. Pending candidates are never promoted automatically.
 - This first pass deliberately favors high-precision explicit entity strings over translation guesses. It currently scans only explicit Latin-script brand/model-style tokens, suppresses common headline boilerplate and country codes, and caps each token at 24 evidence rows to bound fan-out. Non-Latin-only names may be missed. It does not perform transliteration, machine translation, embedding similarity, or causal propagation inference.
+
+
+## Evidence-led chronology emphasis (current UI increment)
+
+The selected-trend observation ledger now distinguishes three descriptive states without drawing a directional route:
+
+- **Earliest observed record:** the first valid timestamp in the available evidence set. This is not labelled as the trend's origin.
+- **First observation in this market:** the earliest timestamp for each market represented in the evidence set.
+- **Additional observation:** subsequent records for a market already represented in the ledger.
+
+Where timestamps are parseable, the UI shows elapsed time from the earliest recorded observation. Missing or malformed timestamps remain explicitly un-timed and are sorted after valid records. This elapsed duration is a display calculation over recorded timestamps, not a transmission delay or causal propagation metric. The earliest record and market-first entries receive restrained visual emphasis; reduced-motion preferences are respected. The test suite covers these labels and presentation hooks.
