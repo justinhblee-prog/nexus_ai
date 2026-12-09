@@ -2,7 +2,7 @@
 
 **Decision status:** evaluation only. No new cloud account, resource, tunnel, billing account, or deployment has been created.
 **Constraint:** no paid upgrade, usage-based charge, or billing exposure without explicit approval.
-**Current split:** Cloudflare Workers hosts the frontend/edge proxy; the Python API, OAuth callback runtime, and media engine still need a separate runtime before Vercel can be retired.
+**Current split:** Cloudflare Workers hosts the frontend/edge proxy; the Python API, OAuth callback runtime, and media engine still need a separate non-Vercel runtime before the temporary migration bridge can be removed.
 
 ## Hosting decision boundary
 
@@ -82,7 +82,7 @@ The local engine should poll or receive authenticated outbound work; do not expo
 - [ ] Verify persistent volume, restart recovery, SQLite backup/restore, log rotation, and scheduled collector behavior.
 - [ ] Verify outbound connectivity to Supabase, Google/TikTok OAuth, and the local engine tunnel.
 - [ ] Define a no-charge stop condition and monitor OCI resource eligibility/idle reclamation.
-- [ ] Only then prepare a Preview deployment and compare it against Vercel on the same commit.
+- [ ] Only then prepare an isolated Preview deployment and compare it against the recorded API contract and acceptance suite.
 
 ## Official references
 
