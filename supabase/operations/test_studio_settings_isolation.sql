@@ -16,6 +16,8 @@ SELECT set_config('nexus.test.workspace_a', :'workspace_a', false);
 SELECT set_config('nexus.test.workspace_b', :'workspace_b', false);
 SELECT set_config('nexus.test.job_a', :'job_a', false);
 SELECT set_config('nexus.test.job_b', :'job_b', false);
+SELECT set_config('nexus.test.job_c', :'job_c', false);
+SELECT set_config('nexus.test.asset_c', :'asset_c', false);
 SELECT set_config('nexus.test.observation', :'observation', false);
 DO $$ BEGIN
   IF current_setting('nexus.test.workspace_a') = current_setting('nexus.test.workspace_b') THEN
@@ -33,7 +35,13 @@ SELECT channel_id AS channel_b FROM public.shorts_channels
 INSERT INTO public.shorts_jobs(job_id,workspace_id,channel_id,created_by,topic,title,script,stage)
 VALUES
   (:'job_a',:'workspace_a',:'channel_a',:'user_a','Studio A topic','Studio A','Draft A','queued'),
-  (:'job_b',:'workspace_b',:'channel_b',:'user_b','Studio B topic','Studio B','Draft B','queued');
+  (:'job_b',:'workspace_b',:'channel_b',:'user_b','Studio B topic','Studio B','Draft B','queued'),
+  (:'job_c',:'workspace_a',:'channel_a',:'user_a','Studio A second job','Studio A second','Draft A2','queued');
+
+INSERT INTO public.shorts_assets(asset_id,workspace_id,created_by,asset_kind,storage_key,media_type,size_bytes,checksum_sha256)
+VALUES (:'asset_c',:'workspace_a',:'user_a','image',
+        :'workspace_a' || '/' || :'job_c' || '/' || 'be6f7a8b9c0d4e1f2a3b5c6d7e8f9012-source.png',
+        'image/png',1,repeat('a',64));
 
 BEGIN;
 SET LOCAL ROLE authenticated;
@@ -44,10 +52,48 @@ SELECT public.save_hosted_shorts_job_studio_settings(
 );
 COMMIT;
 
+-- A workspace member must not attach media uploaded for a different job in
+-- the same workspace. The database guard must reject this even when the
+-- workspace-level asset ownership check would otherwise pass.
 BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
-DO $$
+DO $
+BEGIN
+  BEGIN
+    PERFORM public.save_hosted_studio_project(
+      current_setting('nexus.test.workspace_a'),
+      current_setting('nexus.test.job_a')::uuid,
+      0,
+      jsonb_build_object(
+        'schema_version', 1,
+        'project_id', 'cross-job-asset-test',
+        'revision', 1,
+        'profile', jsonb_build_object('width',360,'height',640,'fps_num',30,'fps_den',1),
+        'duration_ms', 1000,
+        'language_variants', jsonb_build_array('ko'),
+        'tracks', jsonb_build_array(jsonb_build_object(
+          'id','image-track','kind','image','order',0,
+          'clips',jsonb_build_array(jsonb_build_object(
+            'id','cross-job-clip',
+            'asset_id',current_setting('nexus.test.asset_c'),
+            'source_in_ms',0,'source_out_ms',1000,'timeline_start_ms',0,'rate',1.0
+          ))
+        ))
+      )
+    );
+    RAISE EXCEPTION 'cross-job Studio asset reference unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
+DO $
 BEGIN
   BEGIN
     PERFORM public.save_hosted_shorts_job_studio_settings(current_setting('nexus.test.workspace_b'), current_setting('nexus.test.job_b')::uuid, '{}'::jsonb);
@@ -123,4 +169,4 @@ END;
 $$;
 COMMIT;
 
-\echo Studio settings tenant isolation and public trend history read-only ACL passed.
+\echo Studio settings isolation, same-workspace cross-job asset rejection, and public trend history read-only ACL passed.
