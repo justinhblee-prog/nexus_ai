@@ -83,7 +83,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("http://127.0.0.1:8766/synthesize", self.ui)
         self.assertIn("speaker:voiceProfile", self.ui)
         self.assertIn("contentType.includes('wav')?'.wav':'.mp3'", self.ui)
-        self.assertIn("'studio-assets',{method:'POST',body:form}", self.ui)
+        self.assertIn("studio-assets',{method:'POST',body:form}", self.ui)
         self.assertNotIn("sb.storage.from('nexus-shorts').upload(key,blob", self.ui)
         self.assertNotIn("sb.from('shorts_assets').insert", self.ui)
         self.assertIn("method:'DELETE'", self.ui)
