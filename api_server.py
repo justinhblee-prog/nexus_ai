@@ -1217,6 +1217,69 @@ def hosted_studio_asset_signed_url(workspace_id: str, asset_id: UUID, request: R
         raise HTTPException(status_code=502, detail="Studio media preview is temporarily unavailable") from exc
 
 
+@app.delete("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}")
+def hosted_studio_asset_delete(workspace_id: str, job_id: UUID, asset_id: UUID, request: Request):
+    """Delete only an unreferenced private asset belonging to this queued workspace job."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        role = _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor access is required")
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,stage",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        if str(jobs[0].get("stage") or "") != "queued":
+            raise HTTPException(status_code=409, detail="Studio assets are locked after approval or render handoff")
+        project_rows = client.rpc("load_hosted_studio_project", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+        }) or []
+        project_row = project_rows[0] if isinstance(project_rows, list) and project_rows else project_rows
+        document = project_row.get("document") if isinstance(project_row, dict) else None
+        if isinstance(document, str):
+            try:
+                document = json.loads(document)
+            except ValueError:
+                document = None
+        referenced = {
+            str(clip.get("asset_id"))
+            for track in (document.get("tracks", []) if isinstance(document, dict) else [])
+            if isinstance(track, dict)
+            for clip in (track.get("clips", []) if isinstance(track.get("clips"), list) else [])
+            if isinstance(clip, dict) and clip.get("asset_id")
+        }
+        if str(asset_id) in referenced:
+            raise HTTPException(status_code=409, detail="Studio media is still referenced by the project")
+        rows = client.select("shorts_assets", {
+            "select": "storage_key",
+            "workspace_id": f"eq.{workspace_id}",
+            "asset_id": f"eq.{asset_id}",
+            "deleted_at": "is.null",
+            "limit": "1",
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=404, detail="Studio media asset not found")
+        storage_key = str(rows[0].get("storage_key") or "")
+        if not storage_key.startswith(f"{workspace_id}/{job_id}/"):
+            raise HTTPException(status_code=404, detail="Studio media asset not found")
+        admin = SupabaseAdminRestClient()
+        admin.delete_asset(storage_key)
+        admin.delete_storage_object(storage_key)
+        return {"deleted": True}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=502, detail="Studio media cleanup is temporarily unavailable") from exc
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/jobs")
 def hosted_workspace_jobs(
     workspace_id: str,

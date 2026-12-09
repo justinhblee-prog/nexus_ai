@@ -179,6 +179,42 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         client.select.assert_not_called()
         admin_class.assert_not_called()
 
+    def test_delete_asset_removes_only_unreferenced_job_asset(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [{"storage_key": f"{WORKSPACE_ID}/{JOB_ID}/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4"}],
+        ]
+        client.rpc.return_value = []
+        admin = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    result = self.api.hosted_studio_asset_delete(
+                        WORKSPACE_ID, JOB_ID, UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), self.request()
+                    )
+        self.assertTrue(result["deleted"])
+        admin.delete_asset.assert_called_once()
+        admin.delete_storage_object.assert_called_once()
+
+    def test_delete_asset_rejects_referenced_asset(self):
+        asset_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [{"storage_key": f"{WORKSPACE_ID}/{JOB_ID}/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4"}],
+        ]
+        client.rpc.return_value = [{"document": {"tracks": [{"clips": [{"asset_id": asset_id}]}]}}]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient") as admin_class:
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_studio_asset_delete(
+                            WORKSPACE_ID, JOB_ID, UUID(asset_id), self.request()
+                        )
+        self.assertEqual(raised.exception.status_code, 409)
+        admin_class.assert_not_called()
+
     def test_signed_asset_url_requires_workspace_membership_and_returns_short_lived_url(self):
         client = Mock()
         client.select.return_value = [{"storage_key": "wsp_22222222-2222-4222-8222-222222222222/33333333-3333-4333-8333-333333333333/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4", "media_type": "video/mp4"}]
