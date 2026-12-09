@@ -219,3 +219,13 @@ The selected-trend observation ledger now distinguishes three descriptive states
 - **Additional observation:** subsequent records for a market already represented in the ledger.
 
 Where timestamps are parseable, the UI shows elapsed time from the earliest recorded observation. Missing or malformed timestamps remain explicitly un-timed and are sorted after valid records. This elapsed duration is a display calculation over recorded timestamps, not a transmission delay or causal propagation metric. The earliest record and market-first entries receive restrained visual emphasis; reduced-motion preferences are respected. The test suite covers these labels and presentation hooks.
+
+## Persisted market-history replay (UI increment)
+
+The global observation timeline now has a date-step replay control driven by the API's persisted `market_timeseries` rows. Each selected date lists only markets with stored observations for that date; selecting a market focuses the existing map selection, and markets represented in that day's history receive a temporary map pulse.
+
+- The replay uses daily observation counts, not views, popularity, or a normalized trend score.
+- It does not interpolate missing dates or markets as zero and does not infer an unobserved path between markets.
+- The replay window is bounded to the latest 14 dates represented in the returned history and at most 5,000 rows.
+- This is a descriptive history browser, not a forecast or causal propagation animation.
+- Reduced-motion preferences disable the repeating market pulse.
