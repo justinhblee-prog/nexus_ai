@@ -210,6 +210,8 @@ The collector now creates a separate review queue from fresh, source-attributed 
 
 ## Evidence-led chronology emphasis (current UI increment)
 
+For each market/source/article evidence row, the timeline uses the **earliest available persisted `observed_at` timestamp** within the bounded observation window, not the most recent repeat observation. This is the first recorded appearance in the available history window; it is not necessarily the article publication time or the trend's true origin. When no matching observation exists, the signal row's `created_at` is used and explicitly labelled as a fallback.
+
 The selected-trend observation ledger now distinguishes three descriptive states without drawing a directional route:
 
 - **Earliest observed record:** the first valid timestamp in the available evidence set. This is not labelled as the trend's origin.
