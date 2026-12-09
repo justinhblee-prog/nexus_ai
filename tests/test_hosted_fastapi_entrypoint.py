@@ -42,6 +42,14 @@ class HostedFastApiEntrypointTests(unittest.TestCase):
         self.assertIn("http://127.0.0.1:8503/healthz", dockerfile)
         self.assertNotIn("http://127.0.0.1:8503/api/session/status", dockerfile)
 
+    def test_youtube_oauth_callback_rejects_state_created_for_another_provider(self):
+        api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+        callback_start = api.index("@app.get(\"/api/hosted/youtube/callback\")")
+        callback_end = api.index("\n\n@app.post(\"/api/hosted/workspaces/{workspace_id}/youtube/{connection_id}/disconnect\")", callback_start)
+        callback = api[callback_start:callback_end]
+        self.assertIn('state_data.get("provider") != "youtube"', callback)
+        self.assertLess(callback.index('state_data.get("provider") != "youtube"'), callback.index("GoogleOAuthConfig.from_env()"))
+
     def test_hosted_and_legacy_ui_routes_resolve_files_independent_of_process_cwd(self):
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
             import api_server
