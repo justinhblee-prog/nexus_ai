@@ -598,11 +598,10 @@
         // Re-render the map overlay from the newly selected canonical topic,
         // then reopen its selected-signal briefing using the new DOM bindings.
         root.dataset.selectedCanonicalTopic = id;
-        const relatedIndex = trends.indexOf(relatedTrend);
         render(root, data, onSelect, pipeline, selectedRegion, onRegionSelect, onFetchNewsEvidence);
-        const relatedCard = root.querySelector('[data-select="' + relatedIndex + '"]');
-        if (relatedCard) relatedCard.click();
-        else onSelect?.(relatedTrend);
+        // Canonical-topic exploration updates the spread briefing only; it must not
+        // trigger the separate trend-to-Studio approval workflow.
+        showPropagation(relatedTrend);
       });
     });
     root.querySelectorAll("[data-cross-topic]").forEach((el) => {
@@ -657,10 +656,6 @@
           return evidenceResponse.json();
         });
         root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
-        root.querySelectorAll("[data-canonical-topic]").forEach((button) => button.addEventListener("click", () => {
-          root.dataset.selectedCanonicalTopic = String(button.dataset.canonicalTopic || "");
-          render(root, data, onSelect, pipeline, selectedRegion, onRegionSelect, onFetchNewsEvidence);
-        }));
         const detail = root.querySelector("[data-map-detail]");
         const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
         const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === region);
