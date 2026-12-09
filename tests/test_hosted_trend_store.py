@@ -528,6 +528,20 @@ class HostedTrendStoreMarketFilterTests(unittest.TestCase):
         self.assertFalse(result["inventory_truncated"])
         self.assertEqual(client.select.call_args_list[0].args[1]["limit"], "500")
 
+    def test_global_scope_returns_all_market_signals_without_country_filtering(self):
+        client = Mock()
+        client.select.side_effect = [
+            [
+                {"region": "KR", "rank_no": 1, "topic": "Korea trend", "source_name": "KR Feed", "created_at": "2026-12-09T10:00:00Z"},
+                {"region": "GLOBAL", "rank_no": 1, "topic": "Global trend", "source_name": "Global Feed", "created_at": "2026-12-09T10:00:00Z"},
+            ],
+            [{"status": "success", "completed_at": "2026-12-09T11:00:00Z", "source_summary": {}}],
+            [],
+        ]
+        result = read_shared_trends(client, limit=500, region="GLOBAL")
+        self.assertEqual({item["region"] for item in result["items"]}, {"KR", "GLOBAL"})
+        self.assertEqual(result["selected_region"], "GLOBAL")
+
     def test_market_filter_rejects_unknown_region_before_database_access(self):
         client = Mock()
         with self.assertRaises(ValueError):
