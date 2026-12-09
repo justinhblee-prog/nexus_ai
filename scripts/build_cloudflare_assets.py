@@ -57,8 +57,8 @@ def build() -> None:
     headers_text = (OUTPUT / "_headers").read_text(encoding="utf-8")
     if (
         "\\n" in headers_text
-        or not headers_text.startswith("/\\n  Cache-Control: no-store\\n")
-        or "/*.html\\n  Cache-Control: no-store\\n" not in headers_text
+        or not headers_text.startswith("/\n  Cache-Control: no-store\n")
+        or "/*.html\n  Cache-Control: no-store\n" not in headers_text
     ):
         raise SystemExit("Cloudflare _headers file must contain newline-delimited no-store HTML rules.")
     print(f"Cloudflare static assets ready: {OUTPUT.relative_to(ROOT)}")
