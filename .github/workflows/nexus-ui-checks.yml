@@ -16,7 +16,9 @@ on:
       - "feat/nexus-global-world-map-wide-20261203"
       - "feat/nexus-demo-preview-safe-20261204"
       - "feat/nexus-global-intelligence-command-center-20261208"
+      - "integration/nexus-studio-cloudflare-20261209"
       - "docs/cloudflare-migration-plan-20261209"
+      - "integration/nexus-studio-cloudflare-20261209"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
