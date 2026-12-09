@@ -341,3 +341,42 @@ def test_same_title_from_same_source_keeps_distinct_article_urls_and_dedupes_exa
     }
     assert result["country_coverage"][0]["signal_count"] == 2
 
+def test_same_title_articles_keep_separate_source_url_history():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+             "source_url": "https://news.example.kr/story-a", "rank_no": 1, "source_score": 130,
+             "source_score_label": "mentions", "created_at": "2026-12-09T09:00:00Z"},
+            {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+             "source_url": "https://news.example.kr/story-b", "rank_no": 2, "source_score": 80,
+             "source_score_label": "mentions", "created_at": "2026-12-09T09:00:00Z"},
+        ],
+        [{"status": "success", "completed_at": "2026-12-09T09:02:00Z",
+          "source_summary": {"KR News": {"region": "KR", "status": "success", "item_count": 2}}}],
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+             "source_url": "https://news.example.kr/story-a", "source_score": 100,
+             "source_score_label": "mentions", "observed_at": "2026-12-09T08:00:00Z"},
+            {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+             "source_url": "https://news.example.kr/story-b", "source_score": 60,
+             "source_score_label": "mentions", "observed_at": "2026-12-09T08:01:00Z"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+
+    by_url = {item["source_url"]: item for item in result["items"]}
+    assert by_url["https://news.example.kr/story-a"]["history"] == [{
+        "observed_at": "2026-12-09T08:00:00Z",
+        "source_score": 100,
+        "source_score_label": "mentions",
+        "source_rank": None,
+    }]
+    assert by_url["https://news.example.kr/story-b"]["history"] == [{
+        "observed_at": "2026-12-09T08:01:00Z",
+        "source_score": 60,
+        "source_score_label": "mentions",
+        "source_rank": None,
+    }]
+
