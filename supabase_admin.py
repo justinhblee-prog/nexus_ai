@@ -411,7 +411,7 @@ class SupabaseAdminRestClient:
         }) is True
 
     def download_storage_object(self, storage_key):
-        if not re.fullmatch(_STUDIO_STORAGE_KEY, storage_key):
+        if not _STUDIO_STORAGE_KEY.fullmatch(storage_key or ""):
             raise ValueError("Storage key is invalid")
         url_path = quote(storage_key, safe="/")
         headers = {
@@ -462,7 +462,7 @@ class SupabaseAdminRestClient:
         })
 
     def upload_storage_object(self, storage_key, content, content_type="video/mp4"):
-        if not re.fullmatch(_STUDIO_STORAGE_KEY, storage_key):
+        if not _STUDIO_STORAGE_KEY.fullmatch(storage_key or ""):
             raise ValueError("Storage key is invalid")
         url_path = quote(storage_key, safe="/")
         headers = {
@@ -558,7 +558,7 @@ class SupabaseAdminRestClient:
         )
 
     def create_signed_url(self, storage_key, expires_in=300):
-        if not re.fullmatch(_STUDIO_STORAGE_KEY, storage_key):
+        if not _STUDIO_STORAGE_KEY.fullmatch(storage_key or ""):
             raise ValueError("Storage key is invalid")
         path = quote(storage_key, safe="/")
         headers = {
@@ -589,7 +589,7 @@ class SupabaseAdminRestClient:
         return f"{self.base_url}/storage/v1" + (signed if signed.startswith("/") else "/" + signed)
 
     def delete_storage_object(self, storage_key):
-        if not re.fullmatch(_STUDIO_STORAGE_KEY, storage_key):
+        if not _STUDIO_STORAGE_KEY.fullmatch(storage_key or ""):
             raise ValueError("Storage key is invalid")
         headers = {
             "apikey": self.service_key,
