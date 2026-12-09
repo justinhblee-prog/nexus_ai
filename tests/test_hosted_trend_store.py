@@ -514,19 +514,6 @@ class HostedTrendStoreMarketFilterTests(unittest.TestCase):
                 {"region": "KR", "rank_no": 1, "topic": "Korea trend", "source_name": "KR Feed", "created_at": "2026-12-09T10:00:00Z"},
                 {"region": "US", "rank_no": 1, "topic": "US trend", "source_name": "US Feed", "created_at": "2026-12-09T10:00:00Z"},
             ],
-            {"unused": True},
-            [{"status": "success", "completed_at": "2026-12-09T11:00:00Z", "source_summary": {
-                "KR Feed": {"region": "KR", "status": "success"},
-                "US Feed": {"region": "US", "status": "success"},
-            }}],
-            [],
-        ]
-        # The second response is consumed by the scan read after the first page.
-        client.select.side_effect = [
-            [
-                {"region": "KR", "rank_no": 1, "topic": "Korea trend", "source_name": "KR Feed", "created_at": "2026-12-09T10:00:00Z"},
-                {"region": "US", "rank_no": 1, "topic": "US trend", "source_name": "US Feed", "created_at": "2026-12-09T10:00:00Z"},
-            ],
             [{"status": "success", "completed_at": "2026-12-09T11:00:00Z", "source_summary": {
                 "KR Feed": {"region": "KR", "status": "success"},
                 "US Feed": {"region": "US", "status": "success"},
