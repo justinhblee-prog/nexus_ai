@@ -1108,7 +1108,7 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
         if len(existing_assets) >= 32:
             raise HTTPException(status_code=409, detail="A Studio job can contain at most 32 source assets")
         existing_bytes = sum(max(0, int(row.get("size_bytes") or 0)) for row in existing_assets)
-        if existing_bytes >= 500 * 1024 * 1024:
+        if existing_bytes >= 250 * 1024 * 1024:
             raise HTTPException(status_code=413, detail="Studio source assets exceed the 500 MB job limit")
     except HTTPException:
         raise
@@ -1134,13 +1134,13 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
         media = allowed_types.get(content_type)
         if not media:
             raise HTTPException(status_code=415, detail="Only MP4, PNG, JPEG, MP3, and WAV assets are supported")
-        content = await upload.read(100 * 1024 * 1024 + 1)
+        content = await upload.read(50 * 1024 * 1024 + 1)
         if not content:
             raise HTTPException(status_code=422, detail="Studio media file is empty")
-        if len(content) > 100 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail="Studio media files must be 100 MB or smaller")
-        if existing_bytes + len(content) > 500 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail="Studio source assets exceed the 500 MB job limit")
+        if len(content) > 50 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Studio media files must be 50 MB or smaller")
+        if existing_bytes + len(content) > 250 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Studio source assets exceed the 250 MB job limit")
         valid_signature = (
             content_type == "video/mp4" and len(content) >= 12 and content[4:8] == b"ftyp"
             or content_type == "image/png" and content.startswith(b"\x89PNG\r\n\x1a\n")

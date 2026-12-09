@@ -6,11 +6,11 @@ Open a queued job in the workspace job list and choose **타임라인 편집**. 
 
 ## Media tracks
 
-- Upload MP4 video, PNG/JPEG images, MP3/WAV audio. Each file is limited to 100 MB.
+- Upload MP4 video, PNG/JPEG images, MP3/WAV audio. Each file is limited to 50 MB to stay within the current Supabase Free upload ceiling.
 - Files are stored in the existing private workspace bucket. The browser receives only short-lived signed preview URLs.
 - The timeline shows video, image, and audio clips. Drag a clip to move it; set timeline start and source in/out values to move or trim precisely; split at a source timestamp or delete a clip.
 - Individual source clips can be previewed without making the bucket public.
-- The render worker accepts up to 32 unique referenced assets / 500 MB combined per job.
+- The render worker accepts up to 32 unique referenced assets / 250 MB combined per job. Hosted rendered output is capped at 50 MB.
 
 ## Subtitle tracks
 

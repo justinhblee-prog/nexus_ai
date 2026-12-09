@@ -22,7 +22,7 @@ from voice_profiles import voice_settings_for_locale
 
 
 logger = logging.getLogger("nexus.hosted_worker")
-MAX_RENDER_BYTES = 100 * 1024 * 1024
+MAX_RENDER_BYTES = 50 * 1024 * 1024
 DEFAULT_LEASE_SECONDS = 600
 DEFAULT_MAX_ATTEMPTS = 3
 
@@ -363,7 +363,7 @@ def process_one_job(
                     raise SupabaseAdminError("Studio timeline media type is unsupported")
                 content = asset.get("content") or b""
                 total_asset_bytes += len(content)
-                if len(content) > 100 * 1024 * 1024 or total_asset_bytes > 500 * 1024 * 1024:
+                if len(content) > 50 * 1024 * 1024 or total_asset_bytes > 250 * 1024 * 1024:
                     raise SupabaseAdminError("Studio timeline source media exceeds the render worker budget", 413)
                 with tempfile.NamedTemporaryFile(prefix="nexus-studio-asset-", suffix=extension, delete=False) as handle:
                     handle.write(content)
