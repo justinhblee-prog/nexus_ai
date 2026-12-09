@@ -1130,7 +1130,7 @@ async function loadGlobalIntelligence(){
        topic:trend.topic,
        region:trend.country_code||'GLOBAL',
        category:trend.category||'',
-       source_name:trend.source||'',
+       source_name:trend.source_name||trend.source||'',
        source_url:trend.source_url||''
       })
      });
