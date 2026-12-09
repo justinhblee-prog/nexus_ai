@@ -339,13 +339,34 @@
           status: market?.coverage_status || null, signals };
       });
       const hasMultiMarketObservation = marketNames.length > 1;
-      const evidenceTimeline = (Array.isArray(shared?.market_evidence) ? shared.market_evidence : []).map((entry) => {
+      const rawEvidenceTimeline = (Array.isArray(shared?.market_evidence) ? shared.market_evidence : [])
+        .map((entry) => ({ ...entry, _time: Date.parse(entry.recorded_at || "") }))
+        .sort((a, b) => {
+          const aValid = Number.isFinite(a._time), bValid = Number.isFinite(b._time);
+          if (aValid !== bValid) return aValid ? -1 : 1;
+          if (aValid && a._time !== b._time) return a._time - b._time;
+          return String(a.region || "").localeCompare(String(b.region || ""));
+        });
+      const earliestEvidenceTime = rawEvidenceTimeline.find((entry) => Number.isFinite(entry._time))?._time ?? null;
+      const firstObservedByMarket = new Set();
+      const evidenceTimeline = rawEvidenceTimeline.map((entry) => {
         const code = String(entry.region || "").trim().toUpperCase();
         const marketName = coverageByRegion.get(code)?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code || "시장 미확인";
         const sourceName = entry.source_name || "출처 미확인";
         const recordedAt = entry.recorded_at || "";
         const sourceUrl = safeUrl(entry.source_url);
-        return `<article class="ngi-evidence-event"><time datetime="${esc(recordedAt)}">${esc(recordedTimeLabel(recordedAt))}</time><div><strong>${esc(marketName)} · ${esc(code)}</strong><small>${esc(sourceName)}</small></div>${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">근거 ↗</a>` : '<span class="ngi-evidence-no-link">링크 미제공</span>'}</article>`;
+        const firstInMarket = !firstObservedByMarket.has(code);
+        firstObservedByMarket.add(code);
+        const isEarliestRecord = Number.isFinite(entry._time) && entry._time === earliestEvidenceTime;
+        const elapsedMinutes = Number.isFinite(entry._time) && earliestEvidenceTime !== null
+          ? Math.max(0, Math.round((entry._time - earliestEvidenceTime) / 60000)) : null;
+        const sequenceLabel = !Number.isFinite(entry._time) ? "기록 시각 미확인"
+          : isEarliestRecord ? "시간상 가장 이른 기록"
+            : firstInMarket ? "이 시장의 첫 관측" : "추가 관측";
+        const elapsedLabel = elapsedMinutes === null ? "" : elapsedMinutes < 60
+          ? ` · 기준 기록 이후 ${elapsedMinutes}분`
+          : ` · 기준 기록 이후 ${(elapsedMinutes / 60).toFixed(1)}시간`;
+        return `<article class="ngi-evidence-event${firstInMarket ? " is-market-first" : ""}${isEarliestRecord ? " is-earliest-record" : ""}"><time datetime="${esc(recordedAt)}">${esc(recordedTimeLabel(recordedAt))}</time><div><strong>${esc(marketName)} · ${esc(code)}</strong><small>${esc(sourceName)} · ${esc(sequenceLabel)}${esc(elapsedLabel)}</small></div>${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">근거 ↗</a>` : '<span class="ngi-evidence-no-link">링크 미제공</span>'}</article>`;
       }).join("");
       const nodes = marketNames.map((market) => {
         const coverageText = market.status ? coverageLabel(market.status) : "커버리지 미확인";
