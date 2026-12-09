@@ -54,28 +54,28 @@ class SignedSessionTests(unittest.TestCase):
 
         with patch.dict(os.environ, {
             "NEXUS_HOSTED_AUTH_ENABLED": "true",
-            "NEXUS_HOSTED_APP_URL": "https://nexus-stable.vercel.app",
+            "NEXUS_HOSTED_APP_URL": "https://nexus-stable.example.test",
         }):
             response = asyncio.run(self.api.enforce_local_origin_and_session(
                 self._request(
-                    "/signup", host="nexus-unique.vercel.app", scheme="https",
+                    "/signup", host="nexus-unique.example.test", scheme="https",
                     query_string=b"youtube=connected",
                 ),
                 next_response,
             ))
             canonical_response = asyncio.run(self.api.enforce_local_origin_and_session(
-                self._request("/signup", host="nexus-stable.vercel.app", scheme="https"),
+                self._request("/signup", host="nexus-stable.example.test", scheme="https"),
                 next_response,
             ))
             callback_response = asyncio.run(self.api.enforce_local_origin_and_session(
-                self._request("/api/hosted/youtube/callback", host="nexus-unique.vercel.app", scheme="https"),
+                self._request("/api/hosted/youtube/callback", host="nexus-unique.example.test", scheme="https"),
                 next_response,
             ))
 
         self.assertEqual(response.status_code, 307)
         self.assertEqual(
             response.headers["location"],
-            "https://nexus-stable.vercel.app/signup?youtube=connected",
+            "https://nexus-stable.example.test/signup?youtube=connected",
         )
         self.assertEqual(canonical_response.status_code, 204)
         self.assertEqual(callback_response.status_code, 204)
@@ -84,13 +84,13 @@ class SignedSessionTests(unittest.TestCase):
         async def next_response(_request):
             return Response(status_code=204)
 
-        for canonical in ("http://nexus-stable.vercel.app", "https://nexus-stable.vercel.app/path"):
+        for canonical in ("http://nexus-stable.example.test", "https://nexus-stable.example.test/path"):
             with patch.dict(os.environ, {
                 "NEXUS_HOSTED_AUTH_ENABLED": "true",
                 "NEXUS_HOSTED_APP_URL": canonical,
             }):
                 response = asyncio.run(self.api.enforce_local_origin_and_session(
-                    self._request("/signup", host="nexus-unique.vercel.app", scheme="https"),
+                    self._request("/signup", host="nexus-unique.example.test", scheme="https"),
                     next_response,
                 ))
                 self.assertEqual(response.status_code, 204)
