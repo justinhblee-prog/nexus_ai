@@ -4795,6 +4795,12 @@ def serve_home():
         return FileResponse(str(legacy_page))
     return {"status": "OK"}
 
+@app.get("/healthz")
+def healthz():
+    """Return process liveness without exposing configuration or account state."""
+    return {"status": "ok"}
+
+
 @app.get("/api/session/status")
 def session_status(request: Request):
     required = auth_is_required()
