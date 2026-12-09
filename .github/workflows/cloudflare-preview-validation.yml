@@ -14,6 +14,7 @@ on:
       - "workspace.html"
       - "signup.html"
       - "frontend/**"
+      - "dist/cloudflare/**"
       - ".github/workflows/cloudflare-preview-validation.yml"
   pull_request:
     paths:
@@ -25,6 +26,7 @@ on:
       - "workspace.html"
       - "signup.html"
       - "frontend/**"
+      - "dist/cloudflare/**"
       - ".github/workflows/cloudflare-preview-validation.yml"
 
 permissions:
@@ -48,6 +50,8 @@ jobs:
           node-version: "24"
       - name: Build the allowlisted hosted asset bundle
         run: python scripts/build_cloudflare_assets.py
+      - name: Verify committed Preview assets match the source build
+        run: git diff --exit-code -- dist/cloudflare
       - name: Test Worker routing, proxy, and origin guards
         run: node --test tests/cloudflare-worker.test.js
       - name: Install pinned Wrangler
