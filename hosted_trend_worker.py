@@ -181,10 +181,26 @@ def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
     return result
 
 
+def _require_persistent_storage() -> str:
+    configured_path = os.getenv("NEXUS_TREND_RADAR_DB_PATH", "").strip()
+    if not configured_path or not os.path.isabs(configured_path):
+        raise RuntimeError("Hosted trend worker requires an absolute NEXUS_TREND_RADAR_DB_PATH on a mounted persistent volume.")
+    database_path = os.path.abspath(configured_path)
+    parent = os.path.dirname(database_path)
+    if not os.path.isdir(parent) or not os.path.ismount(parent):
+        raise RuntimeError("Hosted trend worker storage path is not a mounted volume; refusing ephemeral container storage.")
+    if not os.access(parent, os.W_OK | os.X_OK):
+        raise RuntimeError("Hosted trend worker persistent volume is not writable by the worker user.")
+    if os.path.exists(database_path) and not os.access(database_path, os.R_OK | os.W_OK):
+        raise RuntimeError("Hosted trend worker database is not readable and writable by the worker user.")
+    return database_path
+
+
 def run_worker():
     if os.getenv("NEXUS_TREND_WORKER_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         logger.info("Hosted trend worker is disabled; no collection or writes will occur.")
         return
+    _require_persistent_storage()
     try:
         poll_seconds = max(3600, min(86400, int(os.getenv("NEXUS_TREND_WORKER_POLL_SECONDS", "21600"))))
     except ValueError:
