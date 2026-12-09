@@ -21,6 +21,14 @@ Cloudflare Containers are not included in the Workers Free plan. The published C
 | Render Free | 750 instance-hours/workspace/month; spins down after 15 minutes idle; cold start about one minute; ephemeral filesystem; no persistent disk or one-off jobs; Render says not to use Free for production | Poor fit for an always-available API, SQLite/local files, and background jobs | Reject for production |
 | Existing Windows/NVIDIA PC + Cloudflare Tunnel | No separate compute-host bill if the PC is already running; availability depends on PC, power, home network, and tunnel | Good for private development, local render workers, and a queue-polling engine. Not a reliable public SaaS API unless the user accepts home-hosted uptime and operations | Keep for local engine/dev; not the default public API |
 
+## NEXUS ARM64 API packaging
+
+A CPU-only API container has been added as `Dockerfile.api`. It runs only the FastAPI process on port 8503; it does not start Streamlit, require a GPU device, or run the local render worker. The existing `Dockerfile` and GPU-enabled Compose services remain the local workstation path.
+
+A pull-request CI workflow, `.github/workflows/nexus-arm64-api-image.yml`, uses QEMU + Buildx to build the API image for `linux/arm64` and exports an OCI image artifact without pushing it to a registry. This is a compatibility test for the OCI A1 candidate, not a deployment. It still uses the repository's full `requirements.txt` to avoid accidentally omitting runtime dependencies. The build must pass before OCI is considered technically viable.
+
+The API container is only one half of the hosted runtime. Keep the local Windows/NVIDIA machine as the render worker, with authenticated outbound job polling; do not expose its management port. Before production, verify the API's persistent data path, restart recovery, encrypted token storage, and Supabase RLS under the candidate host.
+
 ## OCI Always Free — why it is only a candidate
 
 Advantages:
