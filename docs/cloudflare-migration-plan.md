@@ -1,6 +1,6 @@
 # NEXUS STUDIO PRO — Cloudflare Migration Plan
 
-**Status:** preparation only; no Cloudflare account connection, deployment, DNS change, production cutover, or paid service activation has occurred.
+**Status (2026-12-09):** Cloudflare account connection and GitHub App authorization for `justinhblee-prog/nexus_ai` are complete. A Worker named `nexus-ai` exists, but no verified branch-isolated Preview deployment, DNS change, production cutover, or paid service activation has occurred.
 **Repository:** `justinhblee-prog/nexus_ai`
 **Preparation baseline:** Global Intelligence PR #143 head `b2ab351f40bb10c4529975e417ef50fa655ec8cd`
 **Decision:** Cloudflare is the target hosting platform; Vercel remains the existing fallback until Cloudflare Preview is verified and a separate cutover is approved.
@@ -24,6 +24,17 @@ Cloudflare's current guidance favors Workers for new Git-connected static and fu
 Pages remains a valid fallback for a purely static build or where repository framework compatibility makes it materially simpler. A Pages Git-integrated project cannot later be converted to Direct Upload, so the deployment mode must be chosen deliberately.
 
 Do not select a framework preset, build command, output directory, compatibility date, or runtime binding until the repository's actual manifests, scripts, routing, and server entry points have been inspected.
+
+## 2A. Verified Cloudflare account state (2026-12-09)
+
+- GitHub App authorization is restricted to the single repository `justinhblee-prog/nexus_ai`.
+- Cloudflare Worker `nexus-ai` is connected to that repository; the configured Production branch is `main`.
+- The dashboard's Production build command was observed empty and its deploy command was `npx wrangler deploy`. The repository's deterministic asset build command is `npm run build:cloudflare`; this mismatch explains why an earlier dashboard build failed before a static asset bundle was available.
+- The repository CI validates the bundle and Wrangler configuration with `wrangler deploy --dry-run`; this does not create a Cloudflare deployment.
+- An earlier dashboard deployment attempt failed. Later dashboard inspection showed no Preview build for branch `docs/cloudflare-migration-plan-20261209` at commit `1925e2f1e29f4f326370689052cf6207a3453ae9`. Therefore a live Cloudflare Preview URL and end-to-end application validation are still outstanding.
+- Dashboard Preview settings and the one-time legacy-to-Worker-Previews transition have not been verified as completed. Do not initiate that irreversible transition without separate explicit approval.
+- The dashboard showed version URLs, but a version URL is not proof of a branch-isolated Preview. Treat them as version URLs unless a Preview deployment tied to the intended branch and commit is confirmed.
+- Keep the existing Vercel Preview/API as fallback. No DNS, Production route, OAuth provider callback, or billing setting has been changed.
 
 ## 3. Phased migration
 
@@ -103,7 +114,7 @@ Verify current plan limits in the Cloudflare dashboard and official documentatio
 Cloudflare migration is **not complete** until all are true:
 
 - [ ] Repository runtime/build audit is committed.
-- [ ] Cloudflare GitHub authorization is restricted to `justinhblee-prog/nexus_ai`.
+- [x] Cloudflare GitHub authorization is restricted to `justinhblee-prog/nexus_ai`.
 - [ ] Workers Preview deploys from the intended branch and exact commit.
 - [ ] All Phase C acceptance checks pass with recorded evidence.
 - [ ] Free-tier usage and limits are checked against the actual account.
