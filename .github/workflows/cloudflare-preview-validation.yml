@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - docs/cloudflare-migration-plan-20261209
+      - integration/nexus-discovery-source-compliance-cloudflare-20261209
     paths:
       - "cloudflare/**"
       - "scripts/build_cloudflare_assets.py"
