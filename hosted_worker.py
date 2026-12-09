@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 from video_qa import validate_video
+from voice_profiles import voice_settings_for_locale
 
 
 logger = logging.getLogger("nexus.hosted_worker")
@@ -157,7 +158,7 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                     openai_key="",
                     script_override=variant_script,
                     title_override=variant_title,
-                    voice_settings=job.get("_studio_settings") or None,
+                    voice_settings=voice_settings_for_locale(job.get("_studio_settings") or {}, variant.get("locale")),
                     scene_plan=(job.get("_studio_settings") or {}).get("scene_plan"),
                     caption_style=(job.get("_studio_settings") or {}).get("caption_style", "nexus"),
                 )
@@ -314,6 +315,7 @@ def process_one_job(
     heartbeat.start()
 
     video_path = None
+    project_asset_paths = []
     storage_key = None
     uploaded = False
     asset_created = False
@@ -330,6 +332,43 @@ def process_one_job(
             settings = settings_reader(job_id, workspace_id)
             if isinstance(settings, dict):
                 job["_studio_settings"] = settings
+        project_document = None
+        project_assets = {}
+        project_reader = getattr(admin, "get_job_studio_project", None)
+        if callable(project_reader):
+            try:
+                project_document = project_reader(job_id, workspace_id)
+            except SupabaseAdminError as exc:
+                logger.warning("Studio project is unavailable for job %s (%s)", job_id, type(exc).__name__)
+        if isinstance(project_document, dict):
+            media_clips = [
+                clip
+                for track in project_document.get("tracks", [])
+                if track.get("kind") in {"video", "image", "audio"}
+                for clip in track.get("clips", [])
+            ]
+            asset_ids = sorted({str(clip.get("asset_id") or "") for clip in media_clips})
+            if len(asset_ids) > 32:
+                raise SupabaseAdminError("Studio timeline references too many unique media assets", 413)
+            total_asset_bytes = 0
+            for asset_id in asset_ids:
+                if not asset_id:
+                    raise SupabaseAdminError("Studio timeline asset reference is invalid")
+                asset = admin.get_studio_asset(asset_id, workspace_id)
+                extension = {
+                    "video/mp4": ".mp4", "image/png": ".png", "image/jpeg": ".jpg",
+                    "audio/mpeg": ".mp3", "audio/wav": ".wav",
+                }.get(asset.get("media_type"))
+                if not extension:
+                    raise SupabaseAdminError("Studio timeline media type is unsupported")
+                content = asset.get("content") or b""
+                total_asset_bytes += len(content)
+                if len(content) > 100 * 1024 * 1024 or total_asset_bytes > 500 * 1024 * 1024:
+                    raise SupabaseAdminError("Studio timeline source media exceeds the render worker budget", 413)
+                with tempfile.NamedTemporaryFile(prefix="nexus-studio-asset-", suffix=extension, delete=False) as handle:
+                    handle.write(content)
+                    project_asset_paths.append(handle.name)
+                    project_assets[asset_id] = handle.name
         # Empty key is deliberate: hosted free tier must not trigger paid OpenAI/DALL-E calls.
         render_kwargs = {}
         if isinstance(job.get("_studio_settings"), dict):
@@ -338,6 +377,9 @@ def process_one_job(
                 "scene_plan": job["_studio_settings"].get("scene_plan"),
                 "caption_style": job["_studio_settings"].get("caption_style", "nexus"),
             }
+        if project_assets:
+            render_kwargs["project_document"] = project_document
+            render_kwargs["project_assets"] = project_assets
         video_path, title, script = renderer(
             job.get("channel_name") or "NEXUS",
             job.get("persona") or "전문가 톤",
@@ -449,6 +491,12 @@ def process_one_job(
                 os.remove(video_path)
             except OSError:
                 logger.warning("Could not remove local render artifact for job %s", job_id)
+        for asset_path in project_asset_paths:
+            if os.path.isfile(asset_path):
+                try:
+                    os.remove(asset_path)
+                except OSError:
+                    logger.warning("Could not remove local Studio source asset for job %s", job_id)
 
 
 def run_worker():
