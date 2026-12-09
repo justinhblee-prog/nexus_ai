@@ -229,9 +229,19 @@ test("Wrangler deploy config owns the deterministic static asset build hook", as
   const fs = await import("node:fs/promises");
   const config = JSON.parse(await fs.readFile("wrangler.jsonc", "utf8"));
   assert.equal(config.main, "cloudflare/worker.js");
-  assert.equal(config.build.command, "python scripts/build_cloudflare_assets.py");
+  assert.equal(config.build, undefined);
   assert.equal(config.assets.directory, "./dist/cloudflare");
   assert.equal(config.workers_dev, false);
   assert.equal(config.vars?.NEXUS_API_ORIGIN, undefined);
   assert.equal(config.vars?.NEXUS_OAUTH_API_ORIGIN, undefined);
+});
+
+
+test("local Cloudflare Preview script builds assets before invoking Wrangler", async () => {
+  const fs = await import("node:fs/promises");
+  const packageJson = JSON.parse(await fs.readFile("package.json", "utf8"));
+  assert.equal(
+    packageJson.scripts["preview:cloudflare"],
+    "npm run build:cloudflare && wrangler preview"
+  );
 });
