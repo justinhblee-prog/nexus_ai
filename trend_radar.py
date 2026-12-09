@@ -404,11 +404,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         bucket = topic_regions.setdefault(key, {"topic": item.get("topic", ""), "regions": set(), "sources": set()})
         bucket["regions"].add(item["region"])
         bucket["sources"].add(item["source_name"])
-    cross_market_topics = [
-        {"topic": bucket["topic"], "regions": sorted(bucket["regions"]),
-         "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"])}
-        for bucket in topic_regions.values() if len(bucket["regions"]) >= 2
-    ]
+    cross_market_topics = [{"topic": bucket["topic"], "regions": sorted(bucket["regions"]), "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]), "match_method": "normalized_exact_title"} for bucket in topic_regions.values() if len(bucket["regions"]) >= 2]
     cross_market_topics.sort(key=lambda row: (-row["market_count"], -row["source_count"], row["topic"].casefold()))
     category_buckets = {}
     for item in items:
