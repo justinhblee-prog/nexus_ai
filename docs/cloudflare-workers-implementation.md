@@ -16,7 +16,7 @@ Consequently, the first Cloudflare increment does not attempt to run FastAPI, St
 
 ## Implemented slice
 
-- `scripts/build_cloudflare_assets.py` packages only `workspace.html`, `signup.html`, and `frontend/` into `dist/cloudflare`.
+- `scripts/build_cloudflare_assets.py` packages `workspace.html`, `signup.html`, a root `index.html` copy of the workspace shell, and `frontend/` into `dist/cloudflare`.
 - The legacy `index.html` operator dashboard, Python source, local databases, media outputs, secrets, and environment files are excluded.
 - `cloudflare/worker.js` serves the workspace shell at `/`, the account shell at `/signup` and `/login`, and first-party static assets from the Workers Static Assets binding.
 - The Worker forwards `/api`, `/output`, and FastAPI documentation paths to a configured HTTPS API origin. API responses are always marked private/no-store.
@@ -24,7 +24,7 @@ Consequently, the first Cloudflare increment does not attempt to run FastAPI, St
 - The upstream origin must be a root HTTPS origin, cannot contain credentials/path/query/fragment, and cannot equal the public Worker host. Missing or invalid configuration fails closed with HTTP 503.
 - `/_nexus/edge-health` reports only whether an API origin is configured; it never returns the origin value.
 - Node tests cover static route mapping, bearer token forwarding, body/method/query preservation, no-store behavior, same-origin mutation forwarding, cross-origin rejection, invalid upstream rejection, and health output.
-- `wrangler.jsonc` uses Workers Static Assets with Worker-first routing. `wrangler` is pinned in `package.json`.
+- `wrangler.jsonc` uses Workers Static Assets with the default asset-first routing; no global `run_worker_first` override is set. `wrangler` is pinned in `package.json`.
 - A GitHub Actions validation workflow builds the static bundle, runs the Worker tests, and runs Wrangler's dry-run bundle validation. It has no Cloudflare token and cannot deploy.
 
 ## Workers Builds settings
