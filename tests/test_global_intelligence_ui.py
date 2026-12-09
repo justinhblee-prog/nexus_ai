@@ -236,7 +236,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn("number(country.signal_count || 0)", self.js)
 
     def test_selected_market_detail_preserves_unknown_metrics_and_coverage(self):
-        self.assertIn('number(market.signal_count) + "개 신호', self.js)
+        self.assertIn('number(market.signal_count) + "개 · 이력 관측 " + number(market.observation_count)', self.js)
+        self.assertIn('number(market.observation_source_count) + "개 · 수집 소스 "', self.js)
         self.assertIn('number(market.successful_source_count) + "/" + number(market.configured_source_count)', self.js)
         self.assertIn('coverageLabel(market.coverage_status);', self.js)
         self.assertNotIn('number(market.signal_count || 0)', self.js)
@@ -279,6 +280,18 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('미수집 날짜·시장은 0으로 보간하지 않습니다', self.js)
         self.assertIn('.ngi-replay-summary', self.css)
         self.assertIn('.ngi-map-point.is-replay-active', self.css)
+
+    def test_selected_trend_evidence_timeline_can_be_scrubbed_without_claiming_causality(self):
+        self.assertIn('data-evidence-replay', self.js)
+        self.assertIn('data-evidence-scrubber', self.js)
+        self.assertIn('data-evidence-prev', self.js)
+        self.assertIn('data-evidence-next', self.js)
+        self.assertIn('renderEvidenceStep', self.js)
+        self.assertIn('if (focusButton) focusButton.disabled = !focusMarketCode;', self.js)
+        self.assertIn('is-evidence-active', self.js)
+        self.assertIn('시간순 재생은 전파 경로를 뜻하지 않습니다.', self.js)
+        self.assertIn('.ngi-evidence-event.is-replay-active', self.css)
+        self.assertIn('.ngi-map-point.is-evidence-active', self.css)
 
     def test_selected_trend_timeline_marks_earliest_and_first_observation_per_market(self):
         self.assertIn("rawEvidenceTimeline", self.js)
