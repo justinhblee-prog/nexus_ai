@@ -1,0 +1,127 @@
+const API_PATHS = ["/api", "/output", "/docs", "/openapi.json", "/redoc"];
+
+function isApiRequest(pathname) {
+  return API_PATHS.some((prefix) => pathname === prefix || pathname.startsWith(prefix + "/"));
+}
+
+function apiOriginFromEnv(value, requestUrl) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  let parsed;
+  try {
+    parsed = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    !parsed.hostname ||
+    (parsed.pathname !== "/" && parsed.pathname !== "") ||
+    parsed.search ||
+    parsed.hash ||
+    parsed.host === requestUrl.host
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+function jsonError(status, detail) {
+  return new Response(JSON.stringify({ detail }), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff"
+    }
+  });
+}
+
+async function proxyApiRequest(request, env) {
+  const incoming = new URL(request.url);
+  const apiOrigin = apiOriginFromEnv(env.NEXUS_API_ORIGIN, incoming);
+  if (!apiOrigin) {
+    return jsonError(503, "NEXUS API origin is not configured as a valid HTTPS origin.");
+  }
+
+  // Enforce same-origin browser mutations at the edge before rewriting Origin
+  // to the upstream origin. The FastAPI origin guard then sees a same-origin
+  // request, while cross-site mutations are rejected here.
+  const browserOrigin = request.headers.get("origin");
+  if (browserOrigin && browserOrigin !== incoming.origin) {
+    return jsonError(403, "Cross-origin mutation rejected.");
+  }
+
+  const upstreamUrl = new URL(incoming.pathname + incoming.search, apiOrigin);
+  const upstreamRequest = new Request(upstreamUrl.toString(), request);
+  const headers = new Headers(upstreamRequest.headers);
+  if (browserOrigin) headers.set("origin", apiOrigin.origin);
+  const forwardedRequest = new Request(upstreamRequest, { headers });
+
+  let upstreamResponse;
+  try {
+    upstreamResponse = await fetch(forwardedRequest, { redirect: "manual" });
+  } catch {
+    return jsonError(502, "NEXUS API upstream is unavailable.");
+  }
+
+  const responseHeaders = new Headers(upstreamResponse.headers);
+  responseHeaders.set("cache-control", "private, no-store, max-age=0");
+  responseHeaders.set("pragma", "no-cache");
+  responseHeaders.set("x-content-type-options", "nosniff");
+  return new Response(upstreamResponse.body, {
+    status: upstreamResponse.status,
+    statusText: upstreamResponse.statusText,
+    headers: responseHeaders
+  });
+}
+
+async function serveAsset(request, env, pathname) {
+  if (!env.ASSETS || typeof env.ASSETS.fetch !== "function") {
+    return jsonError(503, "Cloudflare static asset binding is unavailable.");
+  }
+
+  const assetUrl = new URL(request.url);
+  if (pathname === "/") assetUrl.pathname = "/workspace.html";
+  else if (pathname === "/signup" || pathname === "/login") assetUrl.pathname = "/signup.html";
+
+  const assetRequest = new Request(assetUrl.toString(), request);
+  const response = await env.ASSETS.fetch(assetRequest);
+  if (response.status === 404) return response;
+
+  const headers = new Headers(response.headers);
+  if (assetUrl.pathname.endsWith(".html")) {
+    headers.set("cache-control", "no-store");
+  } else if (/\.(?:js|css)$/.test(assetUrl.pathname)) {
+    headers.set("cache-control", "public, max-age=300, must-revalidate");
+  }
+  headers.set("x-content-type-options", "nosniff");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/_nexus/edge-health") {
+      return new Response(JSON.stringify({
+        status: "ok",
+        platform: "cloudflare-workers",
+        api_origin_configured: Boolean(env.NEXUS_API_ORIGIN)
+      }), {
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        }
+      });
+    }
+
+    if (isApiRequest(url.pathname)) return proxyApiRequest(request, env);
+    return serveAsset(request, env, url.pathname);
+  }
+};
