@@ -242,6 +242,6 @@ test("local Cloudflare Preview script builds assets before invoking Wrangler", a
   const packageJson = JSON.parse(await fs.readFile("package.json", "utf8"));
   assert.equal(
     packageJson.scripts["preview:cloudflare"],
-    "npm run build:cloudflare && wrangler preview"
+    "npm run build:cloudflare && npx wrangler preview"
   );
 });
