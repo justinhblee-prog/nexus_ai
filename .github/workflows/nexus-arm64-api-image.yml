@@ -15,19 +15,21 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: nexus-arm64-api-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-arm64:
     name: Build CPU-only FastAPI image for linux/arm64
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Configure QEMU
-        uses: docker/setup-qemu-action@v3
-      - name: Configure Buildx
+      - name: Configure native ARM64 Buildx
         uses: docker/setup-buildx-action@v3
-      - name: Build ARM64 image without publishing
+      - name: Build native ARM64 image without publishing
         run: |
           docker buildx build \
             --platform linux/arm64 \
