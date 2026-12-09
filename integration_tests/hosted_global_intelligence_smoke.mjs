@@ -188,13 +188,15 @@ try {
     throw new Error("Demo preview mutated approval or production job state");
   }
   await page.locator('.nav [data-view="settings"]').click();
-  if (await page.locator("#header-theme").count() ||
+  const themePicker = page.locator("#header-theme");
+  if (await themePicker.count() !== 1 ||
       await page.locator("[data-visual-theme]").count() !== 0 ||
+      JSON.stringify(await themePicker.locator("option").evaluateAll(nodes => nodes.map(node => node.value))) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
       await page.locator("#accent-preset").count() !== 1 ||
       await page.locator("#accent-color").count() !== 1) {
-    throw new Error("The workspace must expose one fixed Editorial Dark theme and customizable accent controls");
+    throw new Error("The workspace must expose four selectable visual themes and customizable accent controls");
   }
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify");
   const accentPresets = { blue: "#4d8dff", violet: "#9b87f5", teal: "#39d6a0", coral: "#ff7f73", amber: "#f4c16b" };
   for (const [preset, accent] of Object.entries(accentPresets)) {
     await page.locator("#accent-preset").selectOption(preset);
@@ -204,7 +206,7 @@ try {
     );
   }
   await page.locator("#accent-preset").selectOption("blue");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "editorial_dark");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify");
   const accentSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#save-settings").click();
   const accentSaveResponse = await accentSave;
