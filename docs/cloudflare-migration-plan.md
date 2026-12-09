@@ -34,7 +34,7 @@ Do not select a framework preset, build command, output directory, compatibility
 - An earlier dashboard deployment attempt failed. Later dashboard inspection showed no Preview build for branch `docs/cloudflare-migration-plan-20261209` at commit `1925e2f1e29f4f326370689052cf6207a3453ae9`. Therefore a live Cloudflare Preview URL and end-to-end application validation are still outstanding.
 - Dashboard Preview settings and the one-time legacy-to-Worker-Previews transition have not been verified as completed. Do not initiate that irreversible transition without separate explicit approval.
 - The dashboard showed version URLs, but a version URL is not proof of a branch-isolated Preview. Treat them as version URLs unless a Preview deployment tied to the intended branch and commit is confirmed.
-- Keep the existing Vercel Preview/API as fallback. No DNS, Production route, OAuth provider callback, or billing setting has been changed.
+- The current Vercel Preview/API is only a temporary migration bridge while the non-Vercel Python/API runtime is built. It is not an approved target or rollback architecture. No DNS, Production route, OAuth provider callback, or billing setting has been changed.
 
 ## 3. Phased migration
 
@@ -43,7 +43,7 @@ Do not select a framework preset, build command, output directory, compatibility
 - Inspect application entry points, package/build manifests, Python service startup, route ownership, OAuth callback URLs, static asset paths, and environment-variable inventory.
 - Classify routes as static frontend, edge-safe request handling, Python API, OAuth callback, webhook, streaming/media, or long-running job.
 - Identify edge-incompatible assumptions: filesystem writes, SQLite access, subprocess/FFmpeg, GPU/model execution, long-lived tasks, Python-only dependencies, and local network access.
-- Record current Vercel Preview behavior as a fallback baseline; a stale Preview is not validation of a newer commit.
+- If needed, record the temporary bridge behavior only as a migration diagnostic; a stale Preview is not validation of a newer commit.
 - Produce an explicit route/runtime compatibility matrix before adding deployment configuration.
 
 ### Phase B — isolated Cloudflare Preview
@@ -53,7 +53,7 @@ Do not select a framework preset, build command, output directory, compatibility
 - Use branch/PR Preview deployments only. Keep Production deployment disabled or unpromoted.
 - Add only minimum Preview environment variables. Enter secrets through Cloudflare's secret interface; never commit them or copy them into logs.
 - Keep Supabase URLs, auth settings, OAuth redirect configuration, and API origins environment-specific. Do not silently redirect the existing production OAuth callback.
-- Add health/build checks and document rollback to the existing Vercel Preview.
+- Add health/build checks and document rollback to the last approved Cloudflare Preview release; do not make Vercel a rollback dependency.
 
 ### Phase C — end-to-end acceptance
 
@@ -72,11 +72,11 @@ Acceptance requires real data and actual API responses. A static page render or 
 
 ### Phase D — controlled cutover (separate explicit approval required)
 
-- Compare Cloudflare Preview against the current Vercel fallback on the same application commit.
+- Compare Cloudflare Preview against recorded application behavior and API contract tests on the same application commit; Vercel is not a required comparison target.
 - Confirm OAuth redirect URI registration, callback behavior, cookie domain/samesite settings, API origins, webhook URLs, and cache bypass rules.
 - Prepare a reversible DNS/route switch with a documented rollback.
 - Switch production traffic only after explicit user approval.
-- Retain Vercel fallback until post-cutover monitoring and rollback window are complete.
+- Retain the temporary Vercel bridge only until the non-Vercel replacement passes acceptance; remove the bridge after the replacement's rollback window is complete.
 
 ### Phase E — remove the Vercel runtime dependency (mandatory; Vercel is not a target)
 
