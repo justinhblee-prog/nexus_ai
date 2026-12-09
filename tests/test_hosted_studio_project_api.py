@@ -1,9 +1,10 @@
 import importlib
+import asyncio
 import os
 import sys
 import types
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -173,6 +174,91 @@ class HostedStudioProjectApiTests(unittest.TestCase):
                 self.api.hosted_studio_project_command(WORKSPACE_ID, JOB_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 409)
 
+
+    def test_asset_upload_uses_server_side_private_storage_after_editor_and_stage_checks(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [],
+        ]
+        admin = Mock()
+        admin.create_asset.return_value = [{"asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}]
+        upload = Mock()
+        upload.filename = "sample.mp4"
+        upload.content_type = "video/mp4"
+        upload.read = AsyncMock(return_value=b"\x00\x00\x00\x18ftypisom" + b"x" * 32)
+        upload.close = AsyncMock()
+        request = self.request()
+        request.form = AsyncMock(return_value={"file": upload})
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    result = asyncio.run(self.api.hosted_studio_asset_upload(WORKSPACE_ID, JOB_ID, request))
+        self.assertEqual(result["asset"]["asset_id"], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        self.assertEqual(result["asset"]["asset_kind"], "source_video")
+        admin.upload_storage_object.assert_called_once()
+        admin.create_asset.assert_called_once()
+        upload.close.assert_awaited_once()
+
+    def test_asset_upload_rejects_viewer_before_reading_or_storage(self):
+        client = Mock()
+        request = self.request()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer"):
+                with patch.object(self.api, "SupabaseAdminRestClient") as admin_class:
+                    with self.assertRaises(HTTPException) as raised:
+                        asyncio.run(self.api.hosted_studio_asset_upload(WORKSPACE_ID, JOB_ID, request))
+        self.assertEqual(raised.exception.status_code, 403)
+        client.select.assert_not_called()
+        admin_class.assert_not_called()
+
+    def test_delete_asset_removes_only_unreferenced_job_asset(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [{"storage_key": f"{WORKSPACE_ID}/{JOB_ID}/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4"}],
+        ]
+        client.rpc.return_value = []
+        admin = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    result = self.api.hosted_studio_asset_delete(
+                        WORKSPACE_ID, JOB_ID, UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), self.request()
+                    )
+        self.assertTrue(result["deleted"])
+        admin.delete_asset.assert_called_once()
+        admin.delete_storage_object.assert_called_once()
+
+    def test_delete_asset_rejects_referenced_asset(self):
+        asset_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [{"storage_key": f"{WORKSPACE_ID}/{JOB_ID}/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4"}],
+        ]
+        client.rpc.return_value = [{"document": {"tracks": [{"clips": [{"asset_id": asset_id}]}]}}]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient") as admin_class:
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_studio_asset_delete(
+                            WORKSPACE_ID, JOB_ID, UUID(asset_id), self.request()
+                        )
+        self.assertEqual(raised.exception.status_code, 409)
+        admin_class.assert_not_called()
+
+    def test_signed_asset_url_requires_workspace_membership_and_returns_short_lived_url(self):
+        client = Mock()
+        client.select.return_value = [{"storage_key": "wsp_22222222-2222-4222-8222-222222222222/33333333-3333-4333-8333-333333333333/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4", "media_type": "video/mp4"}]
+        admin = Mock()
+        admin.create_signed_url.return_value = "https://storage.example/signed/private"
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    result = self.api.hosted_studio_asset_signed_url(WORKSPACE_ID, UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), self.request())
+        self.assertEqual(result["url"], "https://storage.example/signed/private")
+        admin.create_signed_url.assert_called_once_with(client.select.return_value[0]["storage_key"], 300)
 
 if __name__ == "__main__":
     unittest.main()
