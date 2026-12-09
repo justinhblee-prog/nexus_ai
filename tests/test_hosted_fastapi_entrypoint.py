@@ -37,6 +37,7 @@ class HostedFastApiEntrypointTests(unittest.TestCase):
         api = (ROOT / "api_server.py").read_text(encoding="utf-8")
         dockerfile = (ROOT / "Dockerfile.api").read_text(encoding="utf-8")
         self.assertIn('@app.get("/healthz")', api)
+        self.assertIn('path != "/healthz" and not path.startswith("/api/")', api)
         self.assertIn('return {"status": "ok"}', api)
         self.assertIn("http://127.0.0.1:8503/healthz", dockerfile)
         self.assertNotIn("http://127.0.0.1:8503/api/session/status", dockerfile)
