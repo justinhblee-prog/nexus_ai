@@ -10,7 +10,8 @@
     "build:cloudflare": "python scripts/build_cloudflare_assets.py",
     "test:cloudflare": "node --test tests/cloudflare-worker.test.js",
     "check:cloudflare": "npm run build:cloudflare && npm run test:cloudflare",
-    "dev:cloudflare": "npm run build:cloudflare && wrangler dev"
+    "dev:cloudflare": "npm run build:cloudflare && wrangler dev",
+    "preview:cloudflare": "npm run build:cloudflare && npx wrangler preview"
   },
   "devDependencies": {
     "wrangler": "4.172.0"

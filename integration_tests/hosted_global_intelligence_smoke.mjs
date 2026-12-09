@@ -8,16 +8,81 @@ const jobRequests = [];
 let intelligenceFetches = 0;
 const intelligence = {
   as_of: "2026-12-03T00:00:00Z",
-  total: 2,
-  regions: [{ country_code: "KR", trend_count: 2 }],
-  country_coverage: [{ country_code: "KR", trend_count: 2 }],
+  total: 5,
+  regions: [{ country_code: "KR", trend_count: 3 }],
+  country_coverage: [{ country_code: "KR", trend_count: 3 }],
   cross_market_topics: [{
     topic: "NEXUS Global Radar Signal",
     market_count: 2,
     source_count: 3,
     regions: ["KR", "US"]
   }],
+  canonical_identity_metadata_available: true,
+  cross_language_topics: [
+    {
+      canonical_topic_id: "wikidata:q123",
+      canonical_topic_label: "AI agents",
+      match_method: "human_verified",
+      relationship_claim: "verified_entity_identity_only",
+      market_count: 2,
+      source_count: 2,
+      languages: ["ko", "en"],
+      market_evidence: [
+        { region: "KR", source_name: "KR News", source_url: "https://example.kr/ai-agents", recorded_at: "2026-12-01T07:00:00Z", timestamp_basis: "signal_record_created_at", match_evidence: "Human-verified same named entity", match_evidence_url: "https://www.wikidata.org/wiki/Q123" },
+        { region: "KR", source_name: "KR News", source_url: "https://example.kr/ai-agents", recorded_at: "2026-12-01T08:00:00Z", timestamp_basis: "source_observed_at", match_evidence: "Human-verified same named entity", match_evidence_url: "https://www.wikidata.org/wiki/Q123" },
+        { region: "US", source_name: "US News", source_url: "https://example.com/ai-agents", recorded_at: "2026-12-01T09:00:00Z", timestamp_basis: "source_observed_at", match_evidence: "Human-verified same named entity", match_evidence_url: "https://www.wikidata.org/wiki/Q123" }
+      ]
+    },
+    {
+      canonical_topic_id: "wikidata:q456",
+      canonical_topic_label: "Simultaneous topic",
+      match_method: "provider_entity_id",
+      relationship_claim: "verified_entity_identity_only",
+      market_count: 2,
+      source_count: 2,
+      languages: ["ko", "en"],
+      market_evidence: [
+        { region: "KR", source_name: "KR News", source_url: "https://example.kr/simultaneous", recorded_at: "2026-12-02T08:00:00Z", timestamp_basis: "source_observed_at", match_evidence: "Provider entity ID match", match_evidence_url: "https://www.wikidata.org/wiki/Q456" },
+        { region: "US", source_name: "US News", source_url: "https://example.com/simultaneous", recorded_at: "2026-12-02T08:00:00Z", timestamp_basis: "source_observed_at", match_evidence: "Provider entity ID match", match_evidence_url: "https://www.wikidata.org/wiki/Q456" }
+      ]
+    },
+    {
+      canonical_topic_id: "wikidata:q789",
+      canonical_topic_label: "Exact-title overlap is not verified identity",
+      match_method: "normalized_exact_title",
+      relationship_claim: "verified_entity_identity_only",
+      market_count: 2,
+      source_count: 2,
+      languages: ["ko", "en"],
+      market_evidence: [
+        { region: "KR", source_name: "KR News", source_url: "https://example.kr/exact-title", recorded_at: "2026-12-03T08:00:00Z", timestamp_basis: "source_observed_at", match_evidence: "Exact title only", match_evidence_url: "https://example.com/evidence" },
+        { region: "US", source_name: "US News", source_url: "https://example.com/exact-title", recorded_at: "2026-12-03T09:00:00Z", timestamp_basis: "source_observed_at", match_evidence: "Exact title only", match_evidence_url: "https://example.com/evidence" }
+      ]
+    }
+  ],
   trends: [
+    {
+      topic: "AI agents",
+      canonical_topic_id: "wikidata:q123",
+      country_code: "KR",
+      category: "technology",
+      source: "KR News",
+      source_url: "https://example.kr/ai-agents",
+      source_score: 75,
+      source_rank: 1,
+      observed_at: "2026-12-01T08:00:00Z"
+    },
+    {
+      topic: "Simultaneous topic",
+      canonical_topic_id: "wikidata:q456",
+      country_code: "KR",
+      category: "technology",
+      source: "KR News",
+      source_url: "https://example.kr/simultaneous",
+      source_score: 72,
+      source_rank: 2,
+      observed_at: "2026-12-02T08:00:00Z"
+    },
     {
       topic: "NEXUS Global Radar Signal",
       country_code: "KR",
@@ -110,6 +175,19 @@ try {
   }
   if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
   if (await radar.locator('a[href^="javascript:"], a[href*="@example.com"]').count()) throw new Error("Unsafe or credentialed source URL was rendered as a clickable link");
+  if (await radar.locator(".ngi-propagation-arc").count() !== 1) throw new Error("Verified source observations did not draw a single chronology connector");
+  if (await radar.locator(".ngi-propagation-node").count() !== 2) throw new Error("Spread view did not collapse evidence to one earliest observation per market");
+  if (!(await radar.locator(".ngi-propagation-brief").innerText()).includes("AI agents")) throw new Error("Selected canonical topic was not shown in the spread theatre");
+  await radar.locator('[data-canonical-topic="wikidata:q456"]').click();
+  if (await radar.locator(".ngi-propagation-arc").count() !== 0) throw new Error("Simultaneous observations incorrectly produced a directional connector");
+  if (!(await radar.locator(".ngi-propagation-brief").innerText()).includes("방향성 연결선을 표시하지 않습니다")) throw new Error("The spread view did not explain why simultaneous observations have no direction");
+  await radar.locator('[data-canonical-topic="wikidata:q123"]').click();
+  if (await radar.locator(".ngi-propagation-arc").count() !== 1) throw new Error("Selecting a verified cross-language topic did not restore its evidence-gated connector");
+  await radar.locator('[data-canonical-topic="wikidata:q789"]').click();
+  if (await radar.locator(".ngi-propagation-arc").count() !== 0) throw new Error("Exact-title overlap incorrectly passed the verified-identity method allowlist");
+  if (!(await radar.locator(".ngi-propagation-brief").innerText()).includes("방향성 연결선을 표시하지 않습니다")) throw new Error("Unsupported identity method did not explain the missing directional connector");
+  await radar.locator('[data-canonical-topic="wikidata:q123"]').click();
+  if (await radar.locator(".ngi-propagation-arc").count() !== 1) throw new Error("Verified chronology connector did not recover after the unsupported-method case");
 
   // Exercise the actual filter controls, including a valid zero-result combination.
   await radar.locator('[data-filter="country"]').selectOption("KR");
@@ -120,11 +198,11 @@ try {
   }
   await radar.locator("[data-reset]").click();
   // Resetting the country filter also refreshes the global region API; wait for that response to rerender the cards.
-  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-trend:not([hidden])").length === 3, null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-trend:not([hidden])").length === 5, null, { timeout: 10000 });
   if (await radar.locator(".ngi-filter-empty").isVisible()) throw new Error("Filter reset did not clear the no-match state");
-  if (await radar.locator(".ngi-trend:visible").count() !== 3) throw new Error("Filter reset did not restore all trend cards");
+  if (await radar.locator(".ngi-trend:visible").count() !== 5) throw new Error("Filter reset did not restore all trend cards");
 
-  await radar.locator('[data-select="0"]').click();
+  await radar.locator('[data-select="2"]').click(); // The two canonical-topic fixtures precede the Google Trends approval fixture.
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (approvalRequests.length !== 1) throw new Error("Selecting a trend did not create exactly one first-stage approval request");
   if (approvalRequests[0].topic !== "NEXUS Global Radar Signal" || approvalRequests[0].region !== "KR" ||
@@ -192,6 +270,8 @@ try {
     approvedTrendStudioHandoff: "passed",
     productionNotStarted: "passed",
     demoPreviewReadOnly: "passed",
+    verifiedTrendSpread: "passed",
+    simultaneousObservationGuard: "passed",
     mobileViewport: "passed"
   }, null, 2));
 } finally {

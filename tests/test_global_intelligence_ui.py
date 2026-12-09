@@ -214,7 +214,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("canonical_identity_metadata_available", self.js)
         self.assertIn("다국어 식별 메타데이터 스키마가 아직 활성화되지 않았습니다", self.js)
         self.assertIn("showPropagation(relatedTrend)", self.js)
-        self.assertIn("현재 표시된 신호 목록에서 이 canonical ID", self.js)
+        self.assertIn("명시적 canonical ID와 근거가 있는 항목만 묶습니다", self.js)
         self.assertIn("crossLanguageMarkup", self.js)
         self.assertIn("VERIFIED CANONICAL ENTITY", self.js)
         self.assertIn("canonicalEvidence.map", self.js)
@@ -421,6 +421,28 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         values = re.findall(r'<option value="([^"]+)"', match.group(0))
         self.assertEqual(values, ["spotify", "pinterest", "runwayml", "apple"])
         self.assertNotIn("aurora", workspace.lower())
+
+
+    def test_verified_identity_spread_view_requires_provenance_and_temporal_order(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        store = (ROOT / "hosted_trend_store.py").read_text(encoding="utf-8")
+        self.assertIn('relationship_claim === "verified_entity_identity_only"', self.js)
+        self.assertIn('allowedIdentityMethods = ["curated_alias_registry", "human_verified", "provider_entity_id"]', self.js)
+        self.assertIn("earliest_observation_for_item", store)
+        self.assertIn("recorded_at", self.js)
+        self.assertIn('timestampBasis === "source_observed_at"', self.js)
+        self.assertIn("sourceObservedMarkets.length >= 2", self.js)
+        self.assertIn("ngi-propagation-arc", self.js)
+        self.assertIn("최초 소스 관측 시장", self.js)
+        self.assertIn("최초 기록 시각(대체)", self.js)
+        self.assertIn("인과 전파 아님", self.js)
+        self.assertIn("방향성 연결선을 표시하지 않습니다", self.js)
+        self.assertIn("prefers-reduced-motion:reduce", workspace)
+        self.assertIn("root.dataset.selectedCanonicalTopic", self.js)
+        self.assertIn("candidateHasSourceObservation", self.js)
+        self.assertIn("previousHasSourceObservation", self.js)
+        self.assertIn("root.dataset.selectedCanonicalTopic = id", self.js)
+        self.assertIn("render(root, data, onSelect, pipeline, selectedRegion, onRegionSelect, onFetchNewsEvidence)", self.js)
 
 if __name__ == "__main__":
     unittest.main()
