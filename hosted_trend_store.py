@@ -202,10 +202,14 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
 
     history_by_key = {}
     for observation in observations:
+        # Source URL is part of article identity. Same-title articles from one
+        # feed must not inherit each other's historical measurements.
+        observation_url = normalize_source_url(observation.get("source_url")) or None
         key = (
             str(observation.get("region") or "").upper(),
             str(observation.get("source_name") or ""),
             " ".join(str(observation.get("topic") or "").casefold().split()),
+            observation_url,
         )
         stamp = _parse_timestamp(observation.get("observed_at"))
         if not stamp or (current_scan_at and stamp > current_scan_at):
@@ -218,7 +222,11 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         status = source_status.get("status") if isinstance(source_status, dict) else None
         item["source_status"] = status or "unknown"
         item["stale"] = status != "success"
-        key = (item["region"], source_name, " ".join(str(item.get("topic") or "").casefold().split()))
+        key = (
+            item["region"], source_name,
+            " ".join(str(item.get("topic") or "").casefold().split()),
+            normalize_source_url(item.get("source_url")) or None,
+        )
         history = sorted(history_by_key.get(key, []), key=lambda pair: pair[0])[-7:]
         item["history"] = [{
             "observed_at": observation.get("observed_at"),
