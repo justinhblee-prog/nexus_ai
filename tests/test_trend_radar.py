@@ -86,10 +86,13 @@ class TrendRadarSmokeTests(unittest.TestCase):
     def test_database_initializes_required_tables(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH
-            trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
+            nested_database_dir = os.path.join(directory, "mounted-volume", "nexus")
+            trend_radar.DB_PATH = os.path.join(nested_database_dir, "studio_data.db")
             try:
+                self.assertFalse(os.path.exists(nested_database_dir))
                 connection = trend_radar.init_radar_db()
                 try:
+                    self.assertTrue(os.path.isdir(nested_database_dir))
                     tables = {
                         row[0]
                         for row in connection.execute(
