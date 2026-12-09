@@ -32,6 +32,7 @@ on:
       - "integration/nexus-studio-cloudflare-20261209"
       - "feat/nexus-trend-source-compliance-cloudflare-20261209"
       - "feat/nexus-discovery-filters-cloudflare-20261209"
+      - "integration/nexus-discovery-source-compliance-cloudflare-20261209"
 
 jobs:
   validate:
