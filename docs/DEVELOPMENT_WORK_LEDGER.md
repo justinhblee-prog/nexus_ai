@@ -1457,3 +1457,23 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Exact PR #109 UI/runtime failure was inspected from run #47543648480, job `validate`. The failing step was `Enforce NEXUS development governance`, with the exact message: `unexpected PR base branch`. The event environment identifies base ref `test/nexus-approved-trend-context-integrity-20261206` and base SHA `a386cadd...`. Docker/runtime render, Windows backup/restore, and other downstream steps shown in that run succeeded or were skipped after the governance gate. This is a governance allowlist failure, not a demonstrated application/runtime regression. PR #110's own UI/runtime and isolated Supabase checks succeeded; do not rewrite PR #109's historical failed check as success.
 - PR #117 latest exact head `872f21ffd2a7e16cd960f6c9893c135b2a22893d`: NEXUS validation run #47620841886, UI/runtime run #47620841840, and isolated Supabase migration run #47620841827 all completed SUCCESS; Vercel status is SUCCESS. No pull_request run was returned for a later push event, and the user PC's Task Scheduler/local runner remains unverified and uninstalled.
 - Safety boundary unchanged: no merge, deployment, live Supabase mutation, task approval, provider upload/publication, paid service, or local PC action was performed.
+
+
+## Hosted render mid-flight lease-loss regression — 2026-12-07
+
+- Work item: `NEXUS-HOSTED-RENDER-MIDFLIGHT-LEASE-LOSS-20261207`.
+- Parent: hosted worker concurrency Draft PR #122, exact base head `78c2d2baedc04220a6ab0fef50a0968f9ab7ce21`.
+- Dedicated branch: `test/hosted-render-worker-midflight-lease-loss-20261207`.
+- Adds a deterministic regression in which the heartbeat thread reports lease loss while the renderer is still running. The renderer is allowed to return, but the worker must stop before QA, storage upload, asset creation, or successful completion.
+- This is offline worker-control-flow coverage only; it does not simulate persistent filesystem crash/restart, target lease service behavior, target ClamAV, or customer media.
+- Status: **IMPLEMENTED_AWAITING_EXACT_HEAD_CI**.
+- Safety: test-only; no live provider calls, DB writes, deployment, upload, publication, merge, main write, force-push, or shared-branch rewrite.
+
+
+## Hosted worker lease-loss governance follow-up — 2026-12-07
+
+- PR [#126](https://github.com/justinhblee-prog/nexus_ai/pull/126), branch `test/hosted-render-worker-midflight-lease-loss-20261207`, exact test head `c31dd81d4d65e463067b014c6dd96c56ff3439ef`: bounded autopilot succeeded; its isolated Supabase validation failed closed because the PR base ref was not in the governance allowlist. This is a governance gate failure, not a database migration or worker test failure.
+- PR [#128](https://github.com/justinhblee-prog/nexus_ai/pull/128), branch `fix/governance-allow-hosted-worker-lease-test-20261207`, exact governance head `3bd7aeee2d65d5133d3a51a73e4c30c6dabdaf11`: bounded autopilot run [47738096688](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47738096688) **SUCCESS**; isolated Supabase migration validation run [47738096689](https://github.com/justinhblee-prog/nexus_ai/actions/runs/47738096689) **SUCCESS**. The latter replayed local migrations and passed tenant/ACL checks and schema lint; no live Supabase project was changed.
+- The governance follow-up adds only the explicit `test/hosted-render-worker-midflight-lease-loss-20261207` stack base. PR #126's historical failed check remains failed; do not describe it as retroactively repaired. Re-running PR #126 after the governance change requires a subsequent event on that PR branch.
+- The mid-flight lease-loss regression is deterministic offline control-flow coverage only. Persistent filesystem crash/restart, customer media, target ClamAV, production-like storage, and live lease service behavior remain unverified.
+- Both PRs remain OPEN / DRAFT / UNMERGED. No merge, main write, deployment, provider call, live DB write, upload, publication, force-push, or paid service.

@@ -714,3 +714,10 @@ This section supersedes older candidate/base/test/Preview snapshots above for th
 - Read-only verification against live Supabase project `ai_studio` / `lmdhgqfqvfyymfrovaty` confirmed daily and weekly scans both `success`, each with 94 successful sources and 0 failed sources; each period persisted 500 current signal rows across 46 regions. The scan summary reports 1,036 collected items per period before the 500-row persisted inventory cap. The observation history contains 3,000 rows. Latest signal timestamps were 2026-12-05 00:59:35 UTC (daily) and 01:00:23 UTC (weekly).
 - This supersedes the earlier statement that the first scheduled post-change run had not yet been observed. Scheduled ingestion and persistence are now **VERIFIED for this run**; continued six-hour reliability still requires observing subsequent scheduled runs.
 - The database check was SELECT-only. No migration, manual write, worker activation, credential change, upload, or publication was performed. Human review and provider approval gates remain enforced.
+
+
+## Hosted render lease-loss validation — 2026-12-07
+
+- PR #126 mid-flight lease-loss regression: bounded autopilot SUCCESS on exact test head `c31dd81d4d65e463067b014c6dd96c56ff3439ef`; isolated Supabase workflow FAILED at the fail-closed PR-base governance check. No migration execution or application failure is implied by that result.
+- PR #128 governance follow-up exact head `3bd7aeee2d65d5133d3a51a73e4c30c6dabdaf11`: bounded autopilot run #47738096688 SUCCESS and isolated Supabase migration validation run #47738096689 SUCCESS. The docs-only evidence commit now supersedes that code head and needs its own exact-head CI.
+- Offline test scope only. Persistent filesystem crash/restart and customer-media/production-storage acceptance remain NOT VERIFIED. PRs #126 and #128 remain Draft/Open/Unmerged.

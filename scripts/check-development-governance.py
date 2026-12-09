@@ -118,6 +118,8 @@ def main() -> None:
         "fix/nexus-autopilot-repair-scope-20261205",
         "fix/nexus-agent-continuation-after-read-20261205",
         "integration/nexus-agent-runtime-on-product-stack-20261205",
+        # Explicit offline lease-loss regression stack base; no runtime or deployment authorization.
+        "test/hosted-render-worker-midflight-lease-loss-20261207",
     }
     # A dedicated main-based integration PR is permitted only while Draft.
     # This does not authorize direct pushes or merging; all existing approval gates remain.
