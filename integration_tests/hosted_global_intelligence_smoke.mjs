@@ -49,6 +49,28 @@ const intelligence = {
   ],
   trends: [
     {
+      topic: "AI agents",
+      canonical_topic_id: "wikidata:q123",
+      country_code: "KR",
+      category: "technology",
+      source: "KR News",
+      source_url: "https://example.kr/ai-agents",
+      source_score: 75,
+      source_rank: 1,
+      observed_at: "2026-12-01T08:00:00Z"
+    },
+    {
+      topic: "Simultaneous topic",
+      canonical_topic_id: "wikidata:q456",
+      country_code: "KR",
+      category: "technology",
+      source: "KR News",
+      source_url: "https://example.kr/simultaneous",
+      source_score: 72,
+      source_rank: 2,
+      observed_at: "2026-12-02T08:00:00Z"
+    },
+    {
       topic: "NEXUS Global Radar Signal",
       country_code: "KR",
       category: "technology",
