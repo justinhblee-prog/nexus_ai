@@ -71,13 +71,15 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         normalized = " ".join(topic.casefold().split())
         region = str(item.get("region") or "").strip().upper()
         source_name = str(item.get("source_name") or "").strip()
-        dedupe_key = (region, source_name, normalized)
-        if not topic or dedupe_key in seen:
-            continue
-        seen.add(dedupe_key)
         item["region"] = region or "UN"
         source_url = str(item.get("source_url") or "")
         item["source_url"] = normalize_source_url(source_url) or None
+        # Keep distinct source articles even when a feed repeats the same title.
+        # Exact duplicates are collapsed only within the same market, source and URL.
+        dedupe_key = (region, source_name, normalized, item["source_url"])
+        if not topic or dedupe_key in seen:
+            continue
+        seen.add(dedupe_key)
         identity = normalize_topic_identity(item)
         if identity:
             item.update(identity)
