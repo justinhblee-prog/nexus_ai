@@ -590,9 +590,19 @@
       el.addEventListener("click", () => {
         const id = el.getAttribute("data-canonical-topic");
         const relatedTrend = trends.find((item) => item.canonical_topic_id === id);
-        el.disabled = !relatedTrend;
-        if (relatedTrend) { showPropagation(relatedTrend); onSelect?.(relatedTrend); }
-        else el.title = "현재 표시된 신호 목록에서 이 canonical ID의 개별 관측을 찾을 수 없습니다.";
+        if (!relatedTrend) {
+          el.disabled = true;
+          el.title = "현재 표시된 신호 목록에서 이 canonical ID의 개별 관측을 찾을 수 없습니다.";
+          return;
+        }
+        // Re-render the map overlay from the newly selected canonical topic,
+        // then reopen its selected-signal briefing using the new DOM bindings.
+        root.dataset.selectedCanonicalTopic = id;
+        const relatedIndex = trends.indexOf(relatedTrend);
+        render(root, data, onSelect, pipeline, selectedRegion, onRegionSelect, onFetchNewsEvidence);
+        const relatedCard = root.querySelector('[data-select="' + relatedIndex + '"]');
+        if (relatedCard) relatedCard.click();
+        else onSelect?.(relatedTrend);
       });
     });
     root.querySelectorAll("[data-cross-topic]").forEach((el) => {
