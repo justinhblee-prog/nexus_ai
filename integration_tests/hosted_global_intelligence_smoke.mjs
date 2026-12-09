@@ -8,9 +8,9 @@ const jobRequests = [];
 let intelligenceFetches = 0;
 const intelligence = {
   as_of: "2026-12-03T00:00:00Z",
-  total: 2,
-  regions: [{ country_code: "KR", trend_count: 2 }],
-  country_coverage: [{ country_code: "KR", trend_count: 2 }],
+  total: 5,
+  regions: [{ country_code: "KR", trend_count: 3 }],
+  country_coverage: [{ country_code: "KR", trend_count: 3 }],
   cross_market_topics: [{
     topic: "NEXUS Global Radar Signal",
     market_count: 2,
@@ -180,9 +180,9 @@ try {
   }
   await radar.locator("[data-reset]").click();
   // Resetting the country filter also refreshes the global region API; wait for that response to rerender the cards.
-  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-trend:not([hidden])").length === 3, null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-trend:not([hidden])").length === 5, null, { timeout: 10000 });
   if (await radar.locator(".ngi-filter-empty").isVisible()) throw new Error("Filter reset did not clear the no-match state");
-  if (await radar.locator(".ngi-trend:visible").count() !== 3) throw new Error("Filter reset did not restore all trend cards");
+  if (await radar.locator(".ngi-trend:visible").count() !== 5) throw new Error("Filter reset did not restore all trend cards");
 
   await radar.locator('[data-select="0"]').click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
