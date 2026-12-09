@@ -8,11 +8,5 @@
   "assets": {
     "directory": "./dist/cloudflare",
     "binding": "ASSETS"
-  },
-  "previews": {
-    "vars": {
-      "NEXUS_API_ORIGIN": "https://neural-network-git-integration-nexus-gl-47cbf1-justinhblee-9540.vercel.app",
-      "NEXUS_OAUTH_API_ORIGIN": "https://neural-network-git-integration-nexus-gl-47cbf1-justinhblee-9540.vercel.app"
-    }
   }
 }
