@@ -398,5 +398,24 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(result["total"], 250)
 
 
+    def test_display_summary_counts_successful_empty_scans_but_not_failed_stale_markets(self):
+        result = {
+            "global_summary": {"configured_market_count": 4, "observed_market_count": 1},
+            "market_summary": {
+                "KR": {"signal_count": 2, "sources": ["Google News"], "coverage_status": "observed"},
+                "JP": {"signal_count": 0, "sources": [], "coverage_status": "scanned_no_signals"},
+                "US": {"signal_count": 3, "sources": ["Cached feed"], "coverage_status": "source_failed"},
+                "GB": {"signal_count": 0, "sources": [], "coverage_status": "not_observed"},
+            },
+        }
+        self.api._hosted_refresh_display_summary(result)
+        summary = result["global_summary"]
+        self.assertEqual(summary["observed_market_count"], 1)
+        self.assertEqual(summary["display_signal_count"], 5)
+        self.assertEqual(summary["display_market_count"], 2)
+        self.assertEqual(summary["display_source_count"], 2)
+        self.assertEqual(summary["display_coverage_pct"], 50.0)
+
+
 if __name__ == "__main__":
     unittest.main()
