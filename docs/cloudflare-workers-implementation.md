@@ -9,7 +9,7 @@ The current application is a FastAPI/Python service, not a Node/Vite/Next applic
 - `main.py` imports `vercel_entrypoint.py`, which enables hosted-auth mode and exposes `api_server:app`.
 - `api_server.py` serves `workspace.html` at `/`, `signup.html` at `/signup` and `/login`, and first-party modules from `/frontend`.
 - The workspace and account pages call same-origin `/api/hosted/*` endpoints and use the Supabase browser session.
-- `Dockerfile` installs FFmpeg and runs both FastAPI and Streamlit. Compose also defines separate render, upload, trend, and account-deletion workers.
+- `Dockerfile` installs FFmpeg and runs both FastAPI and Streamlit. Compose also defines separate render, upload, trend, and account-deletion workers. A separate CPU-only `Dockerfile.api` now packages only the FastAPI service for ARM64-host compatibility evaluation; it does not replace the local NVIDIA render worker.
 - The Python API includes tenant-scoped authorization, Supabase access, OAuth callbacks, job management, and review/approval workflows. Those are not edge-static responsibilities.
 
 Consequently, the first Cloudflare increment does not attempt to run FastAPI, Streamlit, SQLite, FFmpeg, GPU inference, or the Python workers in a JavaScript Worker.
@@ -78,6 +78,6 @@ The Vercel deployment API currently rejects new deployment requests with HTTP 40
 - No DNS/custom-domain change.
 - No Production deploy or Vercel shutdown.
 - No Supabase migration, schema change, or service-role key in the Worker.
-- No moving FastAPI, OAuth secrets, Python collectors, SQLite, FFmpeg, GPU inference, render/upload workers, or long-running jobs to Workers.
+- No moving FastAPI, OAuth secrets, Python collectors, SQLite, FFmpeg, GPU inference, render/upload workers, or long-running jobs to Workers. The separate ARM64 API image is a candidate for a Python-capable VM only; its build is validated independently and does not deploy.
 - No automatic public publishing; human approval and private-by-default upload policy remain unchanged.
 - No paid Cloudflare feature or plan upgrade.
