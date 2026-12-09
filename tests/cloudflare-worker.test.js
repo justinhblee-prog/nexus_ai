@@ -215,3 +215,24 @@ test("edge health reports configuration state without exposing either API origin
   });
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
+
+
+test("generated static headers disable browser caching for root and HTML shells", async () => {
+  const fs = await import("node:fs/promises");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { spawnSync } = await import("node:child_process");
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "nexus-cloudflare-assets-"));
+  try {
+    const result = spawnSync("python", ["scripts/build_cloudflare_assets.py"], {
+      cwd: process.cwd(),
+      encoding: "utf8"
+    });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const headers = await fs.readFile("dist/cloudflare/_headers", "utf8");
+    assert.match(headers, /^\/\n  Cache-Control: no-store\n/m);
+    assert.match(headers, /^\/\*\.html\n  Cache-Control: no-store\n/m);
+  } finally {
+    await fs.rm(temp, { recursive: true, force: true });
+  }
+});
