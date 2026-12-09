@@ -45,6 +45,19 @@ const intelligence = {
         { region: "KR", source_name: "KR News", source_url: "https://example.kr/simultaneous", recorded_at: "2026-12-02T08:00:00Z", timestamp_basis: "source_observed_at", match_evidence: "Provider entity ID match", match_evidence_url: "https://www.wikidata.org/wiki/Q456" },
         { region: "US", source_name: "US News", source_url: "https://example.com/simultaneous", recorded_at: "2026-12-02T08:00:00Z", timestamp_basis: "source_observed_at", match_evidence: "Provider entity ID match", match_evidence_url: "https://www.wikidata.org/wiki/Q456" }
       ]
+    },
+    {
+      canonical_topic_id: "wikidata:q789",
+      canonical_topic_label: "Exact-title overlap is not verified identity",
+      match_method: "normalized_exact_title",
+      relationship_claim: "verified_entity_identity_only",
+      market_count: 2,
+      source_count: 2,
+      languages: ["ko", "en"],
+      market_evidence: [
+        { region: "KR", source_name: "KR News", source_url: "https://example.kr/exact-title", recorded_at: "2026-12-03T08:00:00Z", timestamp_basis: "source_observed_at", match_evidence: "Exact title only", match_evidence_url: "https://example.com/evidence" },
+        { region: "US", source_name: "US News", source_url: "https://example.com/exact-title", recorded_at: "2026-12-03T09:00:00Z", timestamp_basis: "source_observed_at", match_evidence: "Exact title only", match_evidence_url: "https://example.com/evidence" }
+      ]
     }
   ],
   trends: [
@@ -170,6 +183,11 @@ try {
   if (!(await radar.locator(".ngi-propagation-brief").innerText()).includes("방향성 연결선을 표시하지 않습니다")) throw new Error("The spread view did not explain why simultaneous observations have no direction");
   await radar.locator('[data-canonical-topic="wikidata:q123"]').click();
   if (await radar.locator(".ngi-propagation-arc").count() !== 1) throw new Error("Selecting a verified cross-language topic did not restore its evidence-gated connector");
+  await radar.locator('[data-canonical-topic="wikidata:q789"]').click();
+  if (await radar.locator(".ngi-propagation-arc").count() !== 0) throw new Error("Exact-title overlap incorrectly passed the verified-identity method allowlist");
+  if (!(await radar.locator(".ngi-propagation-brief").innerText()).includes("방향성 연결선을 표시하지 않습니다")) throw new Error("Unsupported identity method did not explain the missing directional connector");
+  await radar.locator('[data-canonical-topic="wikidata:q123"]').click();
+  if (await radar.locator(".ngi-propagation-arc").count() !== 1) throw new Error("Verified chronology connector did not recover after the unsupported-method case");
 
   // Exercise the actual filter controls, including a valid zero-result combination.
   await radar.locator('[data-filter="country"]').selectOption("KR");
