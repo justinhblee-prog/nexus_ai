@@ -2,11 +2,11 @@
 
 **Decision status:** evaluation only. No new cloud account, resource, tunnel, billing account, or deployment has been created.
 **Constraint:** no paid upgrade, usage-based charge, or billing exposure without explicit approval.
-**Current split:** Cloudflare Workers hosts the frontend/edge proxy; the Python API, OAuth callback runtime, and media engine still need a separate non-Vercel runtime before the temporary migration bridge can be removed.
+**Current split:** Cloudflare Workers hosts the frontend/edge layer. The Python API and OAuth callback runtime have not yet been assigned to a host. Vercel is excluded; Worker API routes remain fail-closed until a verified non-Vercel runtime is configured.
 
 ## Hosting decision boundary
 
-Vercel is explicitly excluded from the final NEXUS architecture. Any Vercel Preview/API origin currently present in `wrangler.jsonc` is temporary migration scaffolding only; it does not satisfy the Cloudflare migration acceptance gate. Do not build new product capabilities around that bridge. A non-Vercel Python/API runtime must pass OAuth callback/state, Supabase JWT/RLS, persistent storage, worker scheduling, restart recovery, and local render-worker connectivity before the bridge can be removed. Until then, Cloudflare Preview is an edge/frontend integration test, not an independently deployable NEXUS application.
+Vercel is excluded from both the target architecture and runtime configuration. `wrangler.jsonc` contains no API origin defaults; missing origins cause Worker API requests to fail closed. A Python/API runtime must pass OAuth callback/state, Supabase JWT/RLS, persistent storage, worker scheduling, restart recovery, and local render-worker connectivity before the Cloudflare Preview can be considered an independently operable NEXUS application.
 
 ## Why a second runtime is required
 
