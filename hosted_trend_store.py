@@ -216,7 +216,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             continue
         history_by_key.setdefault(key, []).append((stamp, observation))
 
-    def latest_observation_for_item(item):
+    def earliest_observation_for_item(item):
         key = (
             str(item.get("region") or "").upper(),
             str(item.get("source_name") or ""),
@@ -224,7 +224,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             normalize_source_url(item.get("source_url")) or None,
         )
         matches = history_by_key.get(key, [])
-        return max(matches, key=lambda pair: pair[0])[1] if matches else None
+        return min(matches, key=lambda pair: pair[0])[1] if matches else None
 
     for item in all_items:
         source_name = str(item.get("source_name") or "")
@@ -308,13 +308,13 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "evidence": [],
         })
         bucket["regions"].add(item["region"])
-        latest_observation = latest_observation_for_item(item)
+        first_observation = earliest_observation_for_item(item)
         bucket["evidence"].append({
             "region": item["region"],
             "source_name": str(item.get("source_name") or "").strip() or None,
             "source_url": item.get("source_url"),
-            "recorded_at": (latest_observation or {}).get("observed_at") or item.get("created_at"),
-            "timestamp_basis": "source_observed_at" if latest_observation and latest_observation.get("observed_at") else "signal_record_created_at",
+            "recorded_at": (first_observation or {}).get("observed_at") or item.get("created_at"),
+            "timestamp_basis": "source_observed_at" if first_observation and first_observation.get("observed_at") else "signal_record_created_at",
         })
         if item.get("source_name"):
             bucket["sources"].add(str(item["source_name"]))
