@@ -164,5 +164,32 @@ class StudioTimelineRendererTests(unittest.TestCase):
                 rendered.close()
 
 
+    def test_rejects_audio_source_interval_beyond_asset_duration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            audio_path = Path(directory) / "short.wav"
+            output_path = Path(directory) / "invalid.mp4"
+            sample_rate = 22050
+            with wave.open(str(audio_path), "wb") as audio:
+                audio.setnchannels(1)
+                audio.setsampwidth(2)
+                audio.setframerate(sample_rate)
+                audio.writeframes(b"\\x00\\x00" * sample_rate)
+            project = {
+                "schema_version": 1, "project_id": "invalid-source-test", "revision": 1,
+                "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+                "duration_ms": 1500, "language_variants": ["ko"],
+                "tracks": [{
+                    "id": "audio-track", "kind": "audio", "order": 0,
+                    "clips": [{
+                        "id": "audio-clip", "asset_id": "audio-asset",
+                        "source_in_ms": 0, "source_out_ms": 1500,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }],
+                }],
+            }
+            with self.assertRaisesRegex(ValueError, "studio_timeline_source_interval_exceeds_asset"):
+                render_studio_timeline(project, {"audio-asset": str(audio_path)}, str(output_path))
+
+
 if __name__ == "__main__":
     unittest.main()
