@@ -1009,7 +1009,7 @@ class SignedSessionTests(unittest.TestCase):
     def test_youtube_oauth_callback_success_logs_only_safe_stage_metadata(self):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         connection_id = "22222222-2222-4222-8222-222222222222"
-        request = types.SimpleNamespace(headers={"x-vercel-id": "vercel-request-safe-id"})
+        request = types.SimpleNamespace(headers={"x-request-id": "nexus-request-safe-id"})
         state_data = {
             "user_id": "11111111-1111-4111-8111-111111111111",
             "workspace_id": workspace_id,
@@ -1056,7 +1056,7 @@ class SignedSessionTests(unittest.TestCase):
         log_text = "\\n".join(captured.output)
         self.assertIn("stage=complete", log_text)
         self.assertIn("channel_count=1", log_text)
-        self.assertIn("request_id=vercel-request-safe-id", log_text)
+        self.assertIn("request_id=nexus-request-safe-id", log_text)
         for secret in (
             "AUTH_CODE_SENTINEL", "OAUTH_STATE_SENTINEL", "PKCE_VERIFIER_SENTINEL",
             "ACCESS_TOKEN_SENTINEL", "REFRESH_TOKEN_SENTINEL",
@@ -1066,7 +1066,7 @@ class SignedSessionTests(unittest.TestCase):
 
     def test_youtube_oauth_callback_logs_failure_stage_without_exception_details(self):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-        request = types.SimpleNamespace(headers={"x-vercel-id": "vercel-request-failed-id"})
+        request = types.SimpleNamespace(headers={"x-request-id": "nexus-request-failed-id"})
         state_data = {
             "user_id": "11111111-1111-4111-8111-111111111111",
             "workspace_id": workspace_id,
@@ -1099,7 +1099,7 @@ class SignedSessionTests(unittest.TestCase):
         log_text = "\\n".join(captured.output)
         self.assertIn("stage=exchange_google_code", log_text)
         self.assertIn("exception_type=GoogleOAuthError", log_text)
-        self.assertIn("request_id=vercel-request-failed-id", log_text)
+        self.assertIn("request_id=nexus-request-failed-id", log_text)
         for secret in ("AUTH_CODE_SENTINEL", "OAUTH_STATE_SENTINEL", "PKCE_VERIFIER_SENTINEL", "REFRESH_TOKEN_SENTINEL"):
             self.assertNotIn(secret, log_text)
 
