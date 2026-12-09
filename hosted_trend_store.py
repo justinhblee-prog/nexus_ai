@@ -130,6 +130,8 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
             if not page:
                 break
             offset += len(page)
+            if len(page) < requested:
+                break
         return inventory, truncated
 
     try:
