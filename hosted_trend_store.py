@@ -101,11 +101,11 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
         raise ValueError("region must be a configured market or GLOBAL")
     safe_limit = max(1, min(500, int(limit)))
     signal_select = (
-        "region,rank_no,topic,source_name,source_url,source_score,source_score_label,"
+        "region,rank_no,topic,matched_channel,source_name,source_url,source_score,source_score_label,"
         "growth_pct,viral_score,ai_reason,created_at," + _IDENTITY_COLUMNS
     )
     legacy_signal_select = (
-        "region,rank_no,topic,source_name,source_url,source_score,source_score_label,"
+        "region,rank_no,topic,matched_channel,source_name,source_url,source_score,source_score_label,"
         "growth_pct,viral_score,ai_reason,created_at"
     )
     signal_params = {
