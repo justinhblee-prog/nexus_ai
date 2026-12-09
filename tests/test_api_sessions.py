@@ -1013,6 +1013,7 @@ class SignedSessionTests(unittest.TestCase):
         state_data = {
             "user_id": "11111111-1111-4111-8111-111111111111",
             "workspace_id": workspace_id,
+            "provider": "youtube",
             "redirect_uri": "https://api.example.test/api/hosted/youtube/callback",
             "return_uri": "https://app.example.test/signup",
             "code_verifier": "PKCE_VERIFIER_SENTINEL",
@@ -1070,6 +1071,7 @@ class SignedSessionTests(unittest.TestCase):
         state_data = {
             "user_id": "11111111-1111-4111-8111-111111111111",
             "workspace_id": workspace_id,
+            "provider": "youtube",
             "redirect_uri": "https://api.example.test/api/hosted/youtube/callback",
             "return_uri": "https://app.example.test/signup",
             "code_verifier": "PKCE_VERIFIER_SENTINEL",
