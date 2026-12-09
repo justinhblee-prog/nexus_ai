@@ -1109,7 +1109,7 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
             raise HTTPException(status_code=409, detail="A Studio job can contain at most 32 source assets")
         existing_bytes = sum(max(0, int(row.get("size_bytes") or 0)) for row in existing_assets)
         if existing_bytes >= 250 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail="Studio source assets exceed the 500 MB job limit")
+            raise HTTPException(status_code=413, detail="Studio source assets exceed the 250 MB job limit")
     except HTTPException:
         raise
     except SupabaseRestError as exc:
