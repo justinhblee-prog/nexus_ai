@@ -92,6 +92,48 @@ def test_reads_more_than_two_thousand_observations_for_complete_bounded_history(
     history_request = client.select.call_args_list[2].args[1]
     assert history_request["limit"] == "5000"
 
+def test_paginates_complete_history_when_postgrest_caps_each_page_below_requested_limit():
+    observations = [
+        {
+            "region": "KR",
+            "topic": f"topic-{index}",
+            "source_name": "KR Feed",
+            "observed_at": f"2026-12-{(index % 5) + 1:02d}T10:00:00+00:00",
+        }
+        for index in range(2101)
+    ]
+
+    class CappedPostgrestClient:
+        def __init__(self):
+            self.page_requests = []
+
+        def select(self, table, params):
+            if table == "public_trend_signals":
+                return []
+            if table == "public_trend_scans":
+                return [{"status": "success", "completed_at": "2026-12-09T12:00:00Z", "source_summary": {}}]
+            if table != "public_trend_signal_observations":
+                raise AssertionError(f"Unexpected table: {table}")
+            offset = int(params.get("offset", "0"))
+            requested = int(params["limit"])
+            self.page_requests.append((offset, requested))
+            # Simulate a hosted Data API max-rows setting below the requested page size.
+            return observations[offset:offset + min(requested, 333)]
+
+        def count(self, table, params):
+            assert table == "public_trend_signal_observations"
+            assert params["period_type"] == "eq.daily"
+            return len(observations)
+
+    client = CappedPostgrestClient()
+    result = read_shared_trends(client)
+
+    assert sum(point["observation_count"] for point in result["global_timeseries"]) == 2101
+    assert sum(point["observation_count"] for point in result["market_timeseries"]) == 2101
+    assert [offset for offset, _ in client.page_requests] == list(range(0, 2101, 333))
+    assert all(requested <= 1000 for _, requested in client.page_requests)
+
+
 def test_preserves_historical_observations_when_current_scan_has_no_signals():
     client = Mock()
     client.select.side_effect = [
