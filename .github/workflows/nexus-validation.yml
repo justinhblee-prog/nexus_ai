@@ -16,6 +16,9 @@ on:
       - integration/nexus-global-intelligence-capacity-cloudflare-20261209
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
+      - "integration/nexus-studio-cloudflare-20261209"
+      - "integration/nexus-scheduled-write-guard-cloudflare-20261209"
+      - "integration/nexus-studio-cloudflare-release-20261209"
   push:
     branches:
       - feat/nexus-global-command-center-20261203
@@ -26,6 +29,8 @@ on:
       - feat/nexus-global-intelligence-command-center-20261208
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
+      - "integration/nexus-studio-cloudflare-20261209"
+      - "feat/nexus-trend-source-compliance-cloudflare-20261209"
 
 permissions:
   contents: read
@@ -78,5 +83,6 @@ jobs:
           node --check /tmp/index.html.js
           node --check /tmp/workspace.html.js
           node --check frontend/global-intelligence.js
+          node --check frontend/i18n.js
           if [ -f frontend/global-intelligence.js ]; then node --check frontend/global-intelligence.js; fi
           if [ -f tests/test_global_intelligence_frontend.js ]; then node tests/test_global_intelligence_frontend.js; fi

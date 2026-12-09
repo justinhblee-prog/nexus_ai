@@ -9,44 +9,42 @@ from PIL import Image, ImageDraw, ImageFont
 from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
 from procedural_visuals import create_procedural_background
 from video_encoding import write_video_with_fallback
+from voice_profiles import resolve_voice_settings
 from subtitle_layout import contrast_ratio, subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
-
-VOICE_PROFILES = {
-    "Future Leak": ("ko-KR-InJoonNeural", "+12%", "+2Hz"),
-    "Money Glitch": ("ko-KR-InJoonNeural", "+12%", "+0Hz"),
-    "Secret Vault 24": ("ko-KR-InJoonNeural", "+10%", "-2Hz"),
-    "Dark Files Global": ("ko-KR-HyunsuMultilingualNeural", "+8%", "-4Hz"),
-    "Unseen Truth": ("ko-KR-HyunsuMultilingualNeural", "+10%", "-2Hz"),
-    "Brain Glitch": ("ko-KR-SunHiNeural", "+14%", "+3Hz"),
-    "Silent Signals": ("ko-KR-SunHiNeural", "+13%", "+2Hz"),
-    "30Sec Shift": ("ko-KR-SunHiNeural", "+14%", "+2Hz"),
-    "99% Missed": ("ko-KR-SunHiNeural", "+15%", "+3Hz"),
-    "Why Nobody Tells": ("ko-KR-SunHiNeural", "+14%", "+2Hz")
-}
 
 async def _synth_edge(text, voice, rate, pitch, out_path):
     communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
     await communicate.save(out_path)
 
 def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
-    voice, rate, pitch = VOICE_PROFILES.get(channel_name, ("ko-KR-SunHiNeural", "+13%", "+2Hz"))
-    if isinstance(voice_settings, dict):
-        selected_voice = voice_settings.get("voice_profile")
-        if selected_voice in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
-            voice = selected_voice
-        selected_rate = voice_settings.get("voice_rate", 12)
-        selected_pitch = voice_settings.get("voice_pitch", 2)
-        if isinstance(selected_rate, int) and not isinstance(selected_rate, bool) and -20 <= selected_rate <= 30:
-            rate = f"{selected_rate:+d}%"
-        if isinstance(selected_pitch, int) and not isinstance(selected_pitch, bool) and -10 <= selected_pitch <= 10:
-            pitch = f"{selected_pitch:+d}Hz"
+    voice, rate, pitch, fallback_language = resolve_voice_settings(channel_name, voice_settings)
     try:
         asyncio.run(_synth_edge(text, voice, rate, pitch, out_path))
         if os.path.exists(out_path) and os.path.getsize(out_path) > 500:
             return
     except Exception:
         pass
-    gTTS(text=text, lang="ko").save(out_path)
+    gTTS(text=text, lang=fallback_language).save(out_path)
+
+def get_caption_font(language, size):
+    language = str(language or "ko").split("-")[0].lower()
+    if language == "ja":
+        candidates = glob.glob("/usr/share/fonts/**/NotoSansCJK*.ttc", recursive=True)
+        candidates += glob.glob("/usr/share/fonts/**/NotoSansJP*.otf", recursive=True)
+        for path in candidates:
+            try:
+                return ImageFont.truetype(path, size, index=0)
+            except Exception:
+                continue
+    if language == "en":
+        candidates = glob.glob("/usr/share/fonts/**/DejaVuSans.ttf", recursive=True)
+        if candidates:
+            try:
+                return ImageFont.truetype(candidates[0], size)
+            except Exception:
+                pass
+    return get_korean_font(size)
+
 
 def get_korean_font(size):
     fonts = glob.glob("/usr/share/fonts/**/NanumGothicExtraBold.ttf", recursive=True)
@@ -91,7 +89,8 @@ def create_cinematic_bg(openai_key, image_prompt):
     return create_procedural_background(image_prompt)
 
 def render_pro_short(channel_name, persona, topic, openai_key="", script_override=None,
-                     title_override=None, voice_settings=None, scene_plan=None, caption_style="nexus"):
+                     title_override=None, voice_settings=None, scene_plan=None, caption_style="nexus",
+                     project_document=None, project_assets=None):
     os.makedirs("output", exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:18]
     mp4_path = f"output/studio_{ts}.mp4"
@@ -103,13 +102,91 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     else:
         title, sentences, img_prompt = generate_script(channel_name, persona, topic, openai_key)
         full_script = " ".join(sentences)
+    has_timeline_media = isinstance(project_document, dict) and isinstance(project_assets, dict) and any(
+        track.get("kind") in {"video", "image", "audio"} and track.get("clips")
+        for track in project_document.get("tracks", [])
+    )
+    if has_timeline_media:
+        from studio_timeline_renderer import render_studio_timeline
+        # Keep generated narration alongside untagged music/SFX, but do not
+        # mix a default-language narration over an explicitly selected dub.
+        selected_audio_locale = str(project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR")).split("-")[0].lower()
+        has_locale_dub = any(
+            track.get("kind") == "audio"
+            and str(track.get("language") or "").split("-")[0].lower() == selected_audio_locale
+            and track.get("clips")
+            for track in project_document.get("tracks", [])
+        )
+        voice_path = f"output/voice_timeline_{ts}.mp3" if full_script and not has_locale_dub else None
+        try:
+            narration_ms = 0
+            if voice_path:
+                generate_announcer_audio(full_script, channel_name, voice_path, voice_settings=voice_settings)
+                narration = AudioFileClip(voice_path)
+                narration_ms = round(narration.duration * 1000)
+                narration.close()
+            locale = str(project_document.get("render_language") or (voice_settings or {}).get("caption_language", "ko-KR"))
+            caption_code = "en" if locale.startswith("en") else "ja" if locale.startswith("ja") else "ko"
+            caption_track = next(
+                (
+                    track for track in project_document.get("tracks", [])
+                    if track.get("kind") == "caption" and track.get("language") == caption_code
+                ),
+                None,
+            )
+            if caption_track is None and full_script:
+                caption_track = {
+                    "id": f"auto-caption-track-{caption_code}",
+                    "kind": "caption",
+                    "order": len(project_document.get("tracks", [])),
+                    "language": caption_code,
+                    "cues": [],
+                }
+                project_document.setdefault("tracks", []).append(caption_track)
+                project_document["language_variants"] = sorted(
+                    set(project_document.get("language_variants", []) + [caption_code])
+                )
+            if caption_track is not None and not caption_track.get("cues") and full_script and not has_locale_dub:
+                caption_track["language"] = caption_code
+                sentences_for_captions = split_manual_script(full_script)
+                media_end = max(
+                    [
+                        int(clip.get("timeline_start_ms", 0))
+                        + int((int(clip.get("source_out_ms", 0)) - int(clip.get("source_in_ms", 0))) / max(float(clip.get("rate") or 1), 0.01))
+                        for track in project_document.get("tracks", [])
+                        if track.get("kind") != "audio" or not track.get("language")
+                        or str(track.get("language")).split("-")[0].lower() == caption_code
+                        for clip in track.get("clips", [])
+                    ] or [0]
+                )
+                total_ms = max(narration_ms, media_end, 1000)
+                weights = [max(1, len(sentence)) for sentence in sentences_for_captions]
+                total_weight = sum(weights) or 1
+                cursor = 0
+                cues = []
+                for index, (sentence, weight) in enumerate(zip(sentences_for_captions, weights)):
+                    end = total_ms if index == len(weights) - 1 else cursor + max(300, round(total_ms * weight / total_weight))
+                    end = min(total_ms, end)
+                    if end > cursor:
+                        cues.append({"id": f"auto-caption-{index + 1}", "start_ms": cursor, "end_ms": end, "text": sentence})
+                    cursor = end
+                caption_track["cues"] = cues
+            render_studio_timeline(project_document, project_assets, mp4_path, voice_audio_path=voice_path, caption_language=project_document.get("render_language") or (voice_settings or {}).get('caption_language', 'ko-KR'))
+            return mp4_path, title, full_script
+        finally:
+            if voice_path and os.path.isfile(voice_path):
+                try:
+                    os.remove(voice_path)
+                except OSError:
+                    pass
     paid_images_allowed = bool(openai_key and os.getenv("NEXUS_ALLOW_PAID_AI", "").strip().lower() == "true")
     base_visual_prompt = img_prompt or f"{topic} {title}"
     master_bg = create_cinematic_bg(openai_key, base_visual_prompt) if paid_images_allowed else None
     caption_style = caption_style if caption_style in {"nexus", "minimal", "high_contrast"} else "nexus"
-    font_sub = get_korean_font(54 if caption_style == "minimal" else 62)
-    font_badge = get_korean_font(34)
-    font_head = get_korean_font(42)
+    caption_language = (voice_settings or {}).get("caption_language", "ko-KR") if isinstance(voice_settings, dict) else "ko-KR"
+    font_sub = get_caption_font(caption_language, 54 if caption_style == "minimal" else 62)
+    font_badge = get_caption_font(caption_language, 34)
+    font_head = get_caption_font(caption_language, 42)
     clips = []
     audio_clips = []
     temp_files = []

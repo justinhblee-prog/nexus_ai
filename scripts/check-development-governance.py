@@ -136,6 +136,7 @@ def main() -> None:
         "feat/nexus-global-command-center-20261203",
         # Explicit stack base for the PC-first full-width world-map presentation pass.
         "integration/nexus-global-intelligence-safe-rebase-20261203",
+        "integration/nexus-scheduled-write-guard-cloudflare-20261209",
         # Explicit stack base for the read-only demo-preview pass on the world-map branch.
         "feat/nexus-global-world-map-wide-20261203",
         # Explicit stacked base for the command-center dashboard detail panels.

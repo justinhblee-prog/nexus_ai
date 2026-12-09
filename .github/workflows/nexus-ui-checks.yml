@@ -16,7 +16,10 @@ on:
       - "feat/nexus-global-world-map-wide-20261203"
       - "feat/nexus-demo-preview-safe-20261204"
       - "feat/nexus-global-intelligence-command-center-20261208"
+      - "integration/nexus-studio-cloudflare-20261209"
       - "docs/cloudflare-migration-plan-20261209"
+      - "integration/nexus-scheduled-write-guard-cloudflare-20261209"
+      - "integration/nexus-studio-cloudflare-release-20261209"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
@@ -26,6 +29,9 @@ on:
       - "feat/nexus-global-world-map-wide-20261203"
       - "feat/nexus-demo-preview-safe-20261204"
       - "feat/nexus-global-intelligence-command-center-20261208"
+      - "integration/nexus-studio-cloudflare-20261209"
+      - "feat/nexus-trend-source-compliance-cloudflare-20261209"
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -108,7 +114,7 @@ jobs:
             --volume "${{ github.workspace }}:/app" \
             --workdir /app \
             nexus-studio-ci \
-            python -m unittest discover -s integration_tests -p "test_*_integration.py" -v
+            sh -c 'python -m unittest discover -s integration_tests -p "test_*_integration.py" -v && python -m unittest discover -s tests -p "test_studio_timeline_renderer.py" -v'
 
   windows-backup-restore:
     name: Windows encrypted backup and isolated restore
