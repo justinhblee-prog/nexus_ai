@@ -50,7 +50,10 @@ test("ordinary API proxy preserves path, query, method, and bearer token and dis
     captured = request;
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
-      headers: { "content-type": "application/json" }
+      headers: {
+        "content-type": "application/json",
+        "set-cookie": "nexus_session=upstream-origin-only; HttpOnly"
+      }
     });
   };
   try {
@@ -61,6 +64,8 @@ test("ordinary API proxy preserves path, query, method, and bearer token and dis
     assert.equal(response.status, 200);
     assert.equal(captured.url, API_ORIGIN + "/api/hosted/workspaces?limit=5");
     assert.equal(captured.headers.get("authorization"), "Bearer example-token");
+    assert.equal(captured.headers.get("cookie"), null);
+    assert.equal(response.headers.get("set-cookie"), null);
     assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
   } finally {
     globalThis.fetch = originalFetch;
