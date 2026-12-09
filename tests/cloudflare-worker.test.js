@@ -4,10 +4,12 @@ import worker from "../cloudflare/worker.js";
 
 const APP_ORIGIN = "https://nexus-preview.example.workers.dev";
 const API_ORIGIN = "https://nexus-api-preview.vercel.app";
+const OAUTH_ORIGIN = "https://nexus-oauth-preview.vercel.app";
 
 function assetEnv() {
   return {
     NEXUS_API_ORIGIN: API_ORIGIN,
+    NEXUS_OAUTH_API_ORIGIN: OAUTH_ORIGIN,
     ASSETS: {
       async fetch(request) {
         return new Response(new URL(request.url).pathname, {
@@ -41,7 +43,7 @@ test("frontend modules are served from the static asset binding", async () => {
   assert.match(response.headers.get("cache-control"), /max-age=300/);
 });
 
-test("API proxy preserves path, query, method, and bearer token and disables caching", async () => {
+test("ordinary API proxy preserves path, query, method, and bearer token and disables caching", async () => {
   const originalFetch = globalThis.fetch;
   let captured;
   globalThis.fetch = async (request) => {
@@ -60,6 +62,59 @@ test("API proxy preserves path, query, method, and bearer token and disables cac
     assert.equal(captured.url, API_ORIGIN + "/api/hosted/workspaces?limit=5");
     assert.equal(captured.headers.get("authorization"), "Bearer example-token");
     assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("YouTube and TikTok OAuth initiation use the separately configured OAuth API origin", async () => {
+  const originalFetch = globalThis.fetch;
+  const captured = [];
+  globalThis.fetch = async (request) => {
+    captured.push(request);
+    return new Response(JSON.stringify({ authorization_url: "https://provider.example/auth" }), {
+      status: 200,
+      headers: { "content-type": "application/json" }
+    });
+  };
+  try {
+    for (const provider of ["youtube", "tiktok"]) {
+      const response = await worker.fetch(new Request(
+        APP_ORIGIN + "/api/hosted/workspaces/workspace-123/" + provider + "/connect",
+        {
+          method: "POST",
+          headers: {
+            origin: APP_ORIGIN,
+            authorization: "Bearer example-token",
+            "content-type": "application/json"
+          },
+          body: "{}"
+        }
+      ), assetEnv());
+      assert.equal(response.status, 200);
+    }
+    assert.equal(captured.length, 2);
+    assert.ok(captured.every((request) => request.url.startsWith(OAUTH_ORIGIN + "/api/")));
+    assert.ok(captured.every((request) => request.headers.get("origin") === OAUTH_ORIGIN));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("OAuth callback paths also use the OAuth API origin when proxied through the Worker", async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (request) => {
+    captured = request;
+    return new Response(null, { status: 303, headers: { location: APP_ORIGIN + "/signup?youtube=connected" } });
+  };
+  try {
+    const response = await worker.fetch(new Request(
+      APP_ORIGIN + "/api/hosted/youtube/callback?code=sample&state=sample"
+    ), assetEnv());
+    assert.equal(response.status, 303);
+    assert.equal(captured.url, OAUTH_ORIGIN + "/api/hosted/youtube/callback?code=sample&state=sample");
+    assert.equal(response.headers.get("location"), APP_ORIGIN + "/signup?youtube=connected");
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -90,7 +145,7 @@ test("same-origin mutation is forwarded with upstream Origin for FastAPI's origi
   }
 });
 
-test("cross-origin mutation is rejected before reaching the API", async () => {
+test("cross-origin request is rejected before reaching the API", async () => {
   const originalFetch = globalThis.fetch;
   let called = false;
   globalThis.fetch = async () => {
@@ -110,12 +165,18 @@ test("cross-origin mutation is rejected before reaching the API", async () => {
   }
 });
 
-test("missing API origin fails closed without making an outbound request", async () => {
-  const response = await worker.fetch(
+test("missing primary or OAuth API origin fails closed", async () => {
+  const noPrimary = await worker.fetch(
     new Request(APP_ORIGIN + "/api/hosted/session"),
-    { ASSETS: { fetch: async () => new Response("asset") } }
+    { ...assetEnv(), NEXUS_API_ORIGIN: undefined }
   );
-  assert.equal(response.status, 503);
+  assert.equal(noPrimary.status, 503);
+
+  const noOAuth = await worker.fetch(
+    new Request(APP_ORIGIN + "/api/hosted/workspaces/workspace-123/youtube/connect", { method: "POST" }),
+    { ...assetEnv(), NEXUS_OAUTH_API_ORIGIN: undefined }
+  );
+  assert.equal(noOAuth.status, 503);
 });
 
 test("non-HTTPS, path-bearing, and same-host API origins are rejected", async () => {
@@ -132,7 +193,7 @@ test("non-HTTPS, path-bearing, and same-host API origins are rejected", async ()
   }
 });
 
-test("edge health reports configuration state without exposing the API origin", async () => {
+test("edge health reports configuration state without exposing either API origin", async () => {
   const response = await worker.fetch(
     new Request(APP_ORIGIN + "/_nexus/edge-health"),
     assetEnv()
@@ -141,7 +202,8 @@ test("edge health reports configuration state without exposing the API origin", 
   assert.deepEqual(body, {
     status: "ok",
     platform: "cloudflare-workers",
-    api_origin_configured: true
+    api_origin_configured: true,
+    oauth_origin_configured: true
   });
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
