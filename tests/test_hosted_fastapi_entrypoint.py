@@ -33,6 +33,14 @@ class HostedFastApiEntrypointTests(unittest.TestCase):
         self.assertIn('@app.get("/signup")', api)
         self.assertIn('return RedirectResponse(url="/signup", status_code=307)', api)
 
+    def test_healthcheck_uses_a_dedicated_non_sensitive_liveness_route(self):
+        api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+        dockerfile = (ROOT / "Dockerfile.api").read_text(encoding="utf-8")
+        self.assertIn('@app.get("/healthz")', api)
+        self.assertIn('return {"status": "ok"}', api)
+        self.assertIn("http://127.0.0.1:8503/healthz", dockerfile)
+        self.assertNotIn("http://127.0.0.1:8503/api/session/status", dockerfile)
+
     def test_hosted_and_legacy_ui_routes_resolve_files_independent_of_process_cwd(self):
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
             import api_server
