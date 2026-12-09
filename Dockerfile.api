@@ -1,9 +1,11 @@
 # CPU-only hosted FastAPI service.
 # Keep GPU rendering/inference on the existing local NVIDIA worker.
+# This image always runs the authenticated hosted API mode.
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    NEXUS_HOSTED_AUTH_ENABLED=true
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg fonts-nanum libsm6 libxext6 \
@@ -22,4 +24,4 @@ COPY workspace.html signup.html ./
 RUN mkdir -p /app/data
 
 EXPOSE 8503
-CMD ["uvicorn", "api_server:app", "--host", "0.0.0.0", "--port", "8503"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8503"]
