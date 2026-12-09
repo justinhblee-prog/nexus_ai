@@ -4,6 +4,9 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from hosted_intelligence import normalize_source_url
+
+SIGNAL_PAGE_SIZE = 500
+MAX_SIGNAL_INVENTORY_ROWS = 5000
 from supabase_rest import SupabaseRestError
 from trend_identity import normalize_topic_identity
 
@@ -89,24 +92,56 @@ def _select_bounded_pages(client, table: str, params: dict, max_rows: int = 5000
             continue
     return rows[:safe_max]
 
-def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
+def read_shared_trends(client, limit: int = 30, period_type: str = "daily", region: str = "") -> dict:
     """Return source-local ranks, measured history and honest per-market aggregates."""
     if period_type not in ("daily", "weekly"):
         raise ValueError("period_type must be daily or weekly")
-    safe_limit = max(1, min(100, int(limit)))
+    selected_region = str(region or "").strip().upper()
+    if selected_region and selected_region not in (set(REGIONS) | {"GLOBAL"}):
+        raise ValueError("region must be a configured market or GLOBAL")
+    safe_limit = max(1, min(500, int(limit)))
     signal_select = (
         "region,rank_no,topic,source_name,source_url,source_score,source_score_label,"
         "growth_pct,viral_score,ai_reason,created_at," + _IDENTITY_COLUMNS
     )
-    rows, signal_identity_available = _select_with_identity_fallback(
-        client, "public_trend_signals", {
-            "select": signal_select,
-            "period_type": f"eq.{period_type}",
-            "order": "rank_no.asc,created_at.desc",
-            "limit": str(max(1, min(500, safe_limit * 20))),
-        },
-        "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
+    legacy_signal_select = (
+        "region,rank_no,topic,source_name,source_url,source_score,source_score_label,"
+        "growth_pct,viral_score,ai_reason,created_at"
     )
+    signal_params = {
+        "select": signal_select,
+        "period_type": f"eq.{period_type}",
+        "order": "rank_no.asc,created_at.desc,region.asc,source_name.asc,topic.asc",
+    }
+
+    def read_signal_inventory(params):
+        inventory = []
+        offset = 0
+        truncated = False
+        while offset <= MAX_SIGNAL_INVENTORY_ROWS:
+            requested = min(SIGNAL_PAGE_SIZE, MAX_SIGNAL_INVENTORY_ROWS + 1 - offset)
+            page_params = {**params, "limit": str(requested), "offset": str(offset)}
+            page = client.select("public_trend_signals", page_params) or []
+            remaining = MAX_SIGNAL_INVENTORY_ROWS - len(inventory)
+            inventory.extend(page[:remaining])
+            if len(page) > remaining:
+                truncated = True
+                break
+            if not page:
+                break
+            offset += len(page)
+        return inventory, truncated
+
+    try:
+        rows, inventory_truncated = read_signal_inventory(signal_params)
+        signal_identity_available = True
+    except Exception as exc:
+        message = str(exc).casefold()
+        if getattr(exc, "status_code", None) != 400 or "canonical_topic_" not in message:
+            raise
+        legacy_params = {**signal_params, "select": legacy_signal_select}
+        rows, inventory_truncated = read_signal_inventory(legacy_params)
+        signal_identity_available = False
     rows = rows or []
     all_items = []
     seen = set()
@@ -527,7 +562,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "coverage_note": f"설정된 {len(REGIONS)}개 시장 중 실제 데이터가 관측된 {observed_market_count}개 시장만 집계합니다. 미관측 시장은 트렌드가 없다는 뜻이 아니며, 전 세계 모든 국가의 완전한 커버리지나 국가 간 통합 인기 순위를 의미하지 않습니다.",
     }
     return {
-        "items": all_items[:safe_limit],
+        "items": [item for item in all_items if not selected_region or str(item.get("region") or "").upper() == selected_region][:safe_limit],
+        "selected_region": selected_region or None,
+        "inventory_truncated": inventory_truncated,
         "scan": scan,
         "market_summary": market_summary,
         "global_summary": global_summary,
