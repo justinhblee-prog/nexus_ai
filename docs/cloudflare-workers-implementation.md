@@ -46,7 +46,7 @@ Workers Builds settings live in Cloudflare, not in Wrangler configuration. A Pre
 
 ## Runtime configuration and OAuth dependency
 
-The Worker requires the runtime variable `NEXUS_API_ORIGIN` in its Preview environment. Set it to the exact current Vercel Preview origin for the FastAPI service. It is an origin, not a path and not a secret. Do not commit a deployment URL or any secret into `wrangler.jsonc`.
+Workers Preview URLs are enabled explicitly. Workers Builds creates a stable branch Preview URL that updates on each push, plus immutable deployment URLs; use the stable branch URL for Preview OAuth registration rather than a per-commit URL. The Worker requires the runtime variable `NEXUS_API_ORIGIN` in its Preview environment. Set it to the exact current Vercel Preview origin for the FastAPI service. It is an origin, not a path and not a secret. Do not commit a deployment URL or any secret into `wrangler.jsonc`.
 
 A working Cloudflare-hosted login flow also requires coordinated Preview configuration on the existing FastAPI/Vercel service:
 
