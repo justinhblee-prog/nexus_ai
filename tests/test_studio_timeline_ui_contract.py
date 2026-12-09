@@ -23,12 +23,13 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.ui)
 
-    def test_private_media_upload_uses_workspace_path_and_owned_asset_metadata(self):
-        self.assertIn("sb.storage.from('nexus-shorts').upload(key,file", self.ui)
-        self.assertIn("active.workspace_id+'/'+activeStudioProjectJobId+'/'+uploadId", self.ui)
-        self.assertIn("sb.from('shorts_assets').insert({workspace_id:", self.ui)
-        self.assertIn("checksum_sha256:checksum", self.ui)
-        self.assertNotIn("insert({asset_id:assetId,workspace_id:", self.ui)
+    def test_private_media_upload_and_preview_use_server_side_workspace_api(self):
+        self.assertIn("'/studio-assets',{method:'POST',body:form}", self.ui)
+        self.assertIn("'/studio-assets/'+encodeURIComponent(clip.asset_id)+'/signed-url'", self.ui)
+        self.assertIn("file.size>50*1024*1024", self.ui)
+        self.assertNotIn("sb.storage.from('nexus-shorts').upload(key,file", self.ui)
+        self.assertNotIn("sb.storage.from('nexus-shorts').createSignedUrl", self.ui)
+        self.assertNotIn("sb.from('shorts_assets').insert({workspace_id:", self.ui)
 
     def test_project_reads_and_revision_saves_use_hosted_api(self):
         self.assertIn("'/studio-project'", self.ui)
@@ -80,8 +81,10 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("http://127.0.0.1:8766/synthesize", self.ui)
         self.assertIn("speaker:voiceProfile", self.ui)
         self.assertIn("contentType.includes('wav')?'.wav':'.mp3'", self.ui)
-        self.assertIn("sb.storage.from('nexus-shorts').upload(key,blob,{contentType,upsert:false})", self.ui)
-        self.assertIn("sb.from('shorts_assets').insert", self.ui)
+        self.assertIn("'studio-assets',{method:'POST',body:form}", self.ui)
+        self.assertNotIn("sb.storage.from('nexus-shorts').upload(key,blob", self.ui)
+        self.assertNotIn("sb.from('shorts_assets').insert", self.ui)
+        self.assertIn("method:'DELETE'", self.ui)
         self.assertIn("voice-preview',{method:'POST'", self.ui)
         self.assertIn("syncStudioDubEngine()", self.ui)
         self.assertIn("studio-dub-qwen-voice-wrap[hidden]{display:none!important}", self.ui)
