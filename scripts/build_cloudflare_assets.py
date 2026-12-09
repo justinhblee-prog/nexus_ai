@@ -55,8 +55,12 @@ def build() -> None:
     if not (OUTPUT / "frontend" / "global-intelligence.js").is_file():
         raise SystemExit("Cloudflare asset build omitted Global Intelligence JavaScript.")
     headers_text = (OUTPUT / "_headers").read_text(encoding="utf-8")
-    if "\\n" in headers_text or not headers_text.startswith("/*\n"):
-        raise SystemExit("Cloudflare _headers file must contain newline-delimited rules.")
+    if (
+        "\\n" in headers_text
+        or not headers_text.startswith("/\\n  Cache-Control: no-store\\n")
+        or "/*.html\\n  Cache-Control: no-store\\n" not in headers_text
+    ):
+        raise SystemExit("Cloudflare _headers file must contain newline-delimited no-store HTML rules.")
     print(f"Cloudflare static assets ready: {OUTPUT.relative_to(ROOT)}")
 
 
