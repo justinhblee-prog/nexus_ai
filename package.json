@@ -1,0 +1,18 @@
+{
+  "name": "nexus-studio-pro-cloudflare",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@10.9.2",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build:cloudflare": "python scripts/build_cloudflare_assets.py",
+    "test:cloudflare": "node --test tests/cloudflare-worker.test.js",
+    "check:cloudflare": "npm run build:cloudflare && npm run test:cloudflare",
+    "dev:cloudflare": "npm run build:cloudflare && wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "4.172.0"
+  }
+}
