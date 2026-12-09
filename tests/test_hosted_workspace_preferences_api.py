@@ -70,7 +70,7 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         self.assertFalse(result["configured"])
         self.assertEqual(result["settings"]["layout"], "intelligence")
         client.select.assert_called_with("workspace_preferences", {
-            "select": "layout,theme,accent,card,density,font,chart,updated_at",
+            "select": "locale,layout,theme,accent,card,density,font,chart,updated_at",
             "workspace_id": f"eq.{WORKSPACE_ID}",
             "user_id": f"eq.{USER_ID}",
             "limit": "1",

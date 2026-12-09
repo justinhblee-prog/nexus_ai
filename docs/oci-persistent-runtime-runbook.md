@@ -89,7 +89,9 @@ Expected result: `ok`.
 - [ ] Failed/partial source scans do not erase valid prior signals or fabricate observation history.
 - [ ] Only one worker instance is active for the SQLite file; restart/retry behavior is verified.
 - [ ] Supabase service key is server-side only, secret rotation is documented, and logs contain no credentials or OAuth tokens.
-- [ ] Cloudflare Preview uses a verified API origin and matching canonical app origin; OAuth callback/state is accepted without changing provider settings.
+- [ ] Cloudflare Preview uses a verified non-Vercel API origin and matching canonical app origin.
+- [ ] Before enabling YouTube OAuth, compare the exact `NEXUS_GOOGLE_OAUTH_REDIRECT_URI` with the Authorized redirect URIs registered for the existing Google OAuth Web client. If the Cloudflare callback is not already registered, obtain the user's explicit approval before adding it in Google Cloud Console and setting the matching server environment value. Do not route callbacks through Vercel or assume an old-host URI works on Cloudflare.
+- [ ] Complete a non-production OAuth round trip: state/PKCE validation, callback, token exchange, encrypted token persistence, and return to the same Cloudflare app origin. Keep YouTube connect disabled until this passes.
 - [ ] Cloudflare API routes remain fail-closed until the above checks pass.
 
 ## Rollback
@@ -98,4 +100,4 @@ Expected result: `ok`.
 2. Keep the last known-good volume and encrypted backup untouched.
 3. Revert the API origin configuration to fail-closed; do not route traffic to Vercel.
 4. Do not delete or overwrite the database during rollback. Restore only into a separate path and validate before switching mounts.
-5. No Production cutover, DNS change, Supabase live mutation, or public publishing is authorized by this runbook.
+5. No Production cutover, DNS change, Supabase live mutation, provider-console change, or public publishing is authorized by this runbook.

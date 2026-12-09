@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - "fix/nexus-platform-neutral-hosted-api-20261209"
+      - "integration/nexus-trend-features-cloudflare-20261209"
       - "feat/backend-followup-orchestration"
       - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"

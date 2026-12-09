@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - fix/nexus-platform-neutral-hosted-api-20261209
+      - integration/nexus-trend-features-cloudflare-20261209
       - feat/nexus-frontend-theme-layout-20261203
       - feat/nexus-global-command-center-20261203
       - feat/nexus-global-intelligence-e2e-20261203
