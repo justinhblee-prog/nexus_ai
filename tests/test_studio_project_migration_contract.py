@@ -8,6 +8,9 @@ class StudioProjectMigrationContractTests(unittest.TestCase):
         cls.sql = pathlib.Path(
             "supabase/migrations/20261203195000_nexus_versioned_studio_projects.sql"
         ).read_text(encoding="utf-8")
+        cls.job_scope_sql = pathlib.Path(
+            "supabase/migrations/20261210100000_nexus_studio_asset_job_isolation.sql"
+        ).read_text(encoding="utf-8")
 
     def test_project_tables_are_workspace_scoped_and_not_browser_granted(self):
         self.assertIn("ENABLE ROW LEVEL SECURITY", self.sql)
@@ -40,6 +43,14 @@ class StudioProjectMigrationContractTests(unittest.TestCase):
         self.assertIn("asset_id = v_asset::uuid", self.sql)
         self.assertIn("workspace_id = p_workspace_id", self.sql)
         self.assertIn("deleted_at IS NULL", self.sql)
+
+    def test_media_assets_must_also_belong_to_the_same_job(self):
+        self.assertIn("enforce_studio_project_asset_job_scope", self.job_scope_sql)
+        self.assertIn("shorts_job_studio_projects", self.job_scope_sql)
+        self.assertIn("NEW.workspace_id", self.job_scope_sql)
+        self.assertIn("NEW.job_id", self.job_scope_sql)
+        self.assertIn("left(COALESCE(a.storage_key, ''), length(v_prefix)) = v_prefix", self.job_scope_sql)
+        self.assertIn("BEFORE INSERT OR UPDATE OF document, workspace_id, job_id", self.job_scope_sql)
 
 
 if __name__ == "__main__":
