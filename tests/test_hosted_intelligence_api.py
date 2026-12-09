@@ -54,6 +54,151 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             },
         })
 
+    def test_intelligence_snapshot_exposes_cross_language_identity_metadata(self):
+        client = Mock()
+        trend_data = {
+            "items": [], "scope": "shared_public_signals",
+            "cross_language_topics": [{"canonical_topic_id": "nexus:topic", "languages": ["en", "ko"]}],
+            "canonical_identity_metadata_available": True,
+            "identity_candidates": [{"candidate_id": "candidate:abc", "candidate_status": "pending_human_review"}],
+            "identity_candidate_count": 1,
+        }
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "false"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=client
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "hosted_workspace_trends", return_value=trend_data
+        ):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertEqual(result["cross_language_topics"], trend_data["cross_language_topics"])
+        self.assertTrue(result["canonical_identity_metadata_available"])
+        self.assertEqual(result["identity_candidates"], trend_data["identity_candidates"])
+        self.assertEqual(result["identity_candidate_count"], 1)
+
+    def test_intelligence_snapshot_exposes_gdelt_feature_flag_as_disabled_by_default(self):
+        client = Mock()
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "false"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=client
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "hosted_workspace_trends", return_value=trend_data
+        ):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertFalse(result["gdelt_evidence_enabled"])
+
+    def test_intelligence_snapshot_exposes_gdelt_feature_flag_when_enabled(self):
+        client = Mock()
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=client
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "hosted_workspace_trends", return_value=trend_data
+        ):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertTrue(result["gdelt_evidence_enabled"])
+
+    def test_gdelt_news_evidence_is_disabled_by_default(self):
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "false"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_gdelt_news_evidence(
+                    WORKSPACE_ID, self.request(), query="AI agents"
+                )
+        self.assertEqual(raised.exception.status_code, 404)
+
+    def test_gdelt_news_evidence_requires_membership_and_returns_non_persisted_items(self):
+        client = Mock()
+        evidence = [{
+            "evidence_type": "news_article_mention", "source_id": "gdelt_doc",
+            "source_name": "GDELT DOC 2.0", "title": "AI agents expand",
+            "source_url": "https://example.test/story", "source_country": "United States",
+            "seen_at": "20261209T120000Z",
+        }]
+        fake_client = Mock()
+        fake_client.search_articles.return_value = evidence
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=client
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer") as member_check, patch.object(
+            self.api, "_get_gdelt_doc_client", return_value=fake_client
+        ):
+            result = self.api.hosted_workspace_gdelt_news_evidence(
+                WORKSPACE_ID, self.request(), query="AI agents", timespan="7d", limit=10
+            )
+        member_check.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
+        fake_client.search_articles.assert_called_once_with("AI agents", timespan="7d", max_records=10)
+        self.assertEqual(result["items"], evidence)
+        self.assertFalse(result["persisted"])
+        self.assertFalse(result["causal_propagation_claimed"])
+        self.assertEqual(result["scope"], "selected_topic_external_news_evidence")
+
+    def test_gdelt_news_evidence_rejects_invalid_query_and_limit_before_provider_call(self):
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ), patch.object(self.api, "_get_gdelt_doc_client") as provider:
+            for query, limit in (("", 20), ("x" * 501, 20), ("AI", 0), ("AI", 51)):
+                with self.subTest(query_length=len(query), limit=limit), self.assertRaises(HTTPException) as raised:
+                    self.api.hosted_workspace_gdelt_news_evidence(
+                        WORKSPACE_ID, self.request(), query=query, limit=limit
+                    )
+                self.assertEqual(raised.exception.status_code, 422)
+            provider.assert_not_called()
+
+    def test_gdelt_news_evidence_rejects_unsupported_timespan_as_client_error(self):
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "_get_gdelt_doc_client"
+        ) as provider:
+            provider.return_value.search_articles.side_effect = ValueError(
+                "timespan must use a supported value such as 24h, 7d, or 2w"
+            )
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_gdelt_news_evidence(
+                    WORKSPACE_ID, self.request(), query="AI agents", timespan="invalid"
+                )
+        self.assertEqual(raised.exception.status_code, 422)
+        provider.return_value.search_articles.assert_called_once_with(
+            "AI agents", timespan="invalid", max_records=20
+        )
+
+    def test_gdelt_provider_errors_are_mapped_without_leaking_provider_details(self):
+        from gdelt_doc import GDELTDocError
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "_get_gdelt_doc_client"
+        ) as provider:
+            provider.return_value.search_articles.side_effect = GDELTDocError("provider payload detail")
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_gdelt_news_evidence(
+                    WORKSPACE_ID, self.request(), query="AI agents"
+                )
+        self.assertEqual(raised.exception.status_code, 502)
+        self.assertEqual(raised.exception.detail, "GDELT returned an unusable response")
+        self.assertNotIn("provider payload detail", raised.exception.detail)
+
+    def test_gdelt_network_errors_are_mapped_to_temporary_provider_unavailable(self):
+        import requests
+        with patch.dict(os.environ, {"NEXUS_GDELT_EVIDENCE_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+            self.api, "_get_gdelt_doc_client"
+        ) as provider:
+            provider.return_value.search_articles.side_effect = requests.Timeout("private network detail")
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_gdelt_news_evidence(
+                    WORKSPACE_ID, self.request(), query="AI agents"
+                )
+        self.assertEqual(raised.exception.status_code, 502)
+        self.assertEqual(raised.exception.detail, "GDELT evidence provider is temporarily unavailable")
+        self.assertNotIn("private network detail", raised.exception.detail)
+
     def test_endpoint_requires_workspace_membership_and_returns_source_metrics(self):
         client = Mock()
         trend_data = {

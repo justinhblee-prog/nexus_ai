@@ -2,6 +2,7 @@
 from unittest.mock import Mock
 
 from hosted_trend_store import REGIONS, read_shared_trends
+from trend_identity import normalize_topic_identity
 from supabase_rest import SupabaseRestError
 
 
@@ -9,8 +10,8 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     client = Mock()
     client.select.side_effect = [
         [
-            {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1, "matched_channel": "Future Leak"},
-            {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1, "matched_channel": "Future Leak"},
+            {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=KR", "created_at": "2026-12-02T10:05:00+00:00", "rank_no": 1, "matched_channel": "Future Leak"},
+            {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=US", "created_at": "2026-12-02T10:00:00+00:00", "rank_no": 1, "matched_channel": "Future Leak"},
         ],
         [{
             "status": "success",
@@ -47,6 +48,14 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert "미관측 시장은 트렌드가 없다는 뜻이 아니며" in result["global_summary"]["coverage_note"]
     assert result["cross_market_topics"][0]["topic"] == "AI agents"
     assert result["cross_market_topics"][0]["market_count"] == 2
+    assert result["cross_market_topics"][0]["match_method"] == "normalized_exact_title"
+    evidence = result["cross_market_topics"][0]["market_evidence"]
+    assert {entry["region"] for entry in evidence} == {"KR", "US"}
+    assert [entry["region"] for entry in evidence] == ["US", "KR"]
+    assert {entry["source_name"] for entry in evidence} == {"Google Trends KR", "Google Trends US"}
+    assert all(entry["source_url"].startswith("https://trends.google.com/") for entry in evidence)
+    assert {entry["recorded_at"] for entry in evidence} == {"2026-12-02T10:00:00+00:00", "2026-12-02T10:05:00+00:00"}
+    assert all("recorded_at" in entry for entry in evidence)
     assert result["category_summary"][0]["category"] == "Future Leak"
     assert result["category_summary"][0]["signal_count"] == 2
     assert result["category_summary"][0]["market_count"] == 2
@@ -113,3 +122,292 @@ def test_missing_observation_table_keeps_trend_read_model_available_during_rollo
     assert result["observations_available"] is False
     assert result["observation_store_available"] is False
     assert result["global_timeseries"] == []
+
+
+from trend_identity import normalize_topic_identity
+
+
+def test_normalizes_only_explicit_evidence_backed_canonical_identity():
+    identity = normalize_topic_identity({
+        "canonical_topic_id": " Wikidata:Q42 ",
+        "canonical_topic_label": "Douglas Adams",
+        "canonical_topic_language": "EN",
+        "canonical_topic_match_method": "curated_alias_registry",
+        "canonical_topic_evidence": "Reviewed against the canonical entity record",
+        "canonical_topic_evidence_url": "https://www.wikidata.org/wiki/Q42",
+    })
+    assert identity == {
+        "canonical_topic_id": "wikidata:q42",
+        "canonical_topic_label": "Douglas Adams",
+        "canonical_topic_language": "en",
+        "canonical_topic_match_method": "curated_alias_registry",
+        "canonical_topic_evidence": "Reviewed against the canonical entity record",
+        "canonical_topic_evidence_url": "https://www.wikidata.org/wiki/Q42",
+    }
+
+
+def test_rejects_identity_without_method_language_or_evidence():
+    base = {
+        "canonical_topic_id": "wikidata:q42",
+        "canonical_topic_label": "Douglas Adams",
+        "canonical_topic_language": "en",
+        "canonical_topic_match_method": "curated_alias_registry",
+        "canonical_topic_evidence": "reviewed",
+    }
+    assert normalize_topic_identity({**base, "canonical_topic_evidence": ""}) is None
+    assert normalize_topic_identity({**base, "canonical_topic_match_method": "semantic_guess"}) is None
+    assert normalize_topic_identity({**base, "canonical_topic_language": "not a language"}) is None
+    assert normalize_topic_identity({**base, "canonical_topic_id": "bad id"}) is None
+    assert normalize_topic_identity({**base, "canonical_topic_id": "x" * 129}) is None
+    assert normalize_topic_identity({**base, "canonical_topic_match_method": "provider_entity_id", "canonical_topic_id": "bare-id"}) is None
+
+
+def test_rejects_unsafe_identity_evidence_urls_without_other_evidence():
+    base = {
+        "canonical_topic_id": "entity:42",
+        "canonical_topic_label": "Example entity",
+        "canonical_topic_language": "ja",
+        "canonical_topic_match_method": "human_verified",
+        "canonical_topic_evidence_url": "javascript:alert(1)",
+    }
+    assert normalize_topic_identity(base) is None
+    assert normalize_topic_identity({
+        **base, "canonical_topic_evidence": "note",
+        "canonical_topic_evidence_url": "http://example.org/evidence",
+    })["canonical_topic_evidence_url"] is None
+
+
+def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "인공지능 에이전트", "source_name": "KR Feed",
+             "source_url": "https://example.kr/a", "created_at": "2026-12-09T00:00:00Z", "rank_no": 1,
+             "canonical_topic_id": "nexus:ai-agent", "canonical_topic_label": "AI agent",
+             "canonical_topic_language": "ko", "canonical_topic_match_method": "curated_alias_registry",
+             "canonical_topic_evidence": "Curated multilingual alias record"},
+            {"region": "US", "topic": "AI agent", "source_name": "US Feed",
+             "source_url": "https://example.com/a", "created_at": "2026-12-09T00:01:00Z", "rank_no": 1,
+             "canonical_topic_id": "nexus:ai-agent", "canonical_topic_label": "AI agent",
+             "canonical_topic_language": "en", "canonical_topic_match_method": "curated_alias_registry",
+             "canonical_topic_evidence": "Curated multilingual alias record"},
+            {"region": "JP", "topic": "AIエージェント", "source_name": "JP Feed",
+             "source_url": "https://example.jp/a", "created_at": "2026-12-09T00:02:00Z", "rank_no": 1,
+             "canonical_topic_id": "nexus:ai-agent", "canonical_topic_label": "AI agent",
+             "canonical_topic_language": "ja", "canonical_topic_match_method": "curated_alias_registry",
+             "canonical_topic_evidence": "Curated multilingual alias record"},
+            {"region": "GLOBAL", "topic": "AI agent", "source_name": "Global Feed",
+             "source_url": "https://example.org/global", "created_at": "2026-12-09T00:03:30Z", "rank_no": 1,
+             "canonical_topic_id": "nexus:ai-agent", "canonical_topic_label": "AI agent",
+             "canonical_topic_language": "es", "canonical_topic_match_method": "curated_alias_registry",
+             "canonical_topic_evidence": "Curated multilingual alias record"},
+            {"region": "FR", "topic": "agent IA", "source_name": "FR Feed",
+             "source_url": "https://example.fr/a", "created_at": "2026-12-09T00:03:00Z", "rank_no": 1},
+        ],
+        [{"status": "success", "completed_at": "2026-12-09T00:05:00Z", "source_summary": {}}],
+        [],
+    ]
+    result = read_shared_trends(client)
+    groups = result["cross_language_topics"]
+    assert len(groups) == 1
+    group = groups[0]
+    assert group["canonical_topic_id"] == "nexus:ai-agent"
+    assert group["languages"] == ["en", "ja", "ko"]
+    assert group["regions"] == ["JP", "KR", "US"]
+    assert group["market_count"] == 3
+    assert group["relationship_claim"] == "verified_entity_identity_only"
+    assert [entry["region"] for entry in group["market_evidence"]] == ["KR", "US", "JP"]
+    assert result["items"][-1].get("canonical_topic_id") is None
+
+
+def test_conflicting_canonical_labels_are_withheld_from_cross_language_groups():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "토픽", "source_name": "KR",
+             "canonical_topic_id": "entity:shared", "canonical_topic_label": "Label A",
+             "canonical_topic_language": "ko", "canonical_topic_match_method": "human_verified",
+             "canonical_topic_evidence": "review A"},
+            {"region": "US", "topic": "Topic", "source_name": "US",
+             "canonical_topic_id": "entity:shared", "canonical_topic_label": "Label B",
+             "canonical_topic_language": "en", "canonical_topic_match_method": "human_verified",
+             "canonical_topic_evidence": "review B"},
+        ],
+        [{"status": "success", "completed_at": "2026-12-09T00:05:00Z", "source_summary": {}}],
+        [],
+    ]
+    assert read_shared_trends(client)["cross_language_topics"] == []
+
+
+def test_falls_back_to_legacy_select_when_identity_migration_is_not_applied():
+    client = Mock()
+    client.select.side_effect = [
+        SupabaseRestError(400, "column canonical_topic_id does not exist"),
+        [{"region": "KR", "topic": "Topic", "source_name": "KR"}],
+        [{"status": "success", "source_summary": {}}],
+        SupabaseRestError(400, "column canonical_topic_id does not exist"),
+        [],
+    ]
+    result = read_shared_trends(client)
+    assert result["items"][0]["topic"] == "Topic"
+    assert result["cross_language_topics"] == []
+    assert result["canonical_identity_metadata_available"] is False
+    assert client.select.call_count == 5
+
+
+
+def test_cross_market_overlap_excludes_global_unknown_and_unrecognized_scopes():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
+             "source_url": "https://example.kr/a", "created_at": "2026-12-09T00:00:00Z"},
+            {"region": "US", "topic": "AI agents", "source_name": "US Feed",
+             "source_url": "https://example.com/a", "created_at": "2026-12-09T00:01:00Z"},
+            {"region": "GLOBAL", "topic": "AI agents", "source_name": "Global Feed",
+             "source_url": "https://example.org/global", "created_at": "2026-12-09T00:02:00Z"},
+            {"region": "UN", "topic": "AI agents", "source_name": "Unknown Feed",
+             "source_url": "https://example.net/unknown", "created_at": "2026-12-09T00:03:00Z"},
+            {"region": "ZZ", "topic": "AI agents", "source_name": "Unmapped Feed",
+             "source_url": "https://example.zz/a", "created_at": "2026-12-09T00:04:00Z"},
+            {"region": "GLOBAL", "topic": "single scope", "source_name": "Global Feed"},
+        ],
+        [{"status": "success", "completed_at": "2026-12-09T00:05:00Z", "source_summary": {}}],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+
+    assert len(result["cross_market_topics"]) == 1
+    group = result["cross_market_topics"][0]
+    assert group["topic"] == "AI agents"
+    assert group["regions"] == ["KR", "US"]
+    assert group["market_count"] == 2
+    assert [entry["region"] for entry in group["market_evidence"]] == ["KR", "US"]
+
+
+
+def test_stale_only_market_is_not_mislabeled_as_freshly_observed():
+    client = Mock()
+    client.select.side_effect = [
+        [{
+            "region": "KR", "topic": "AI agents", "source_name": "Google Trends KR",
+            "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=KR",
+            "created_at": "2026-12-09T01:00:00Z", "rank_no": 1,
+        }],
+        [{
+            "status": "partial", "completed_at": "2026-12-09T02:00:00Z",
+            "source_summary": {
+                "Google Trends KR": {"region": "KR", "status": "failed", "item_count": 0},
+            },
+        }],
+        [],
+    ]
+
+    result = read_shared_trends(client, limit=30)
+
+    kr = next(item for item in result["country_coverage"] if item["region"] == "KR")
+    assert kr["coverage_status"] == "stale_only"
+    assert kr["signal_count"] == 1
+    assert kr["fresh_signal_count"] == 0
+    assert kr["stale_signal_count"] == 1
+    assert result["global_summary"]["observed_market_count"] == 1
+    assert result["global_summary"]["fresh_observed_market_count"] == 0
+    assert result["global_summary"]["stale_only_market_count"] == 1
+
+def test_same_title_from_same_source_keeps_distinct_article_urls_and_dedupes_exact_repeats():
+    client = Mock()
+    rows = [
+        {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+         "source_url": "https://news.example.kr/story-a", "created_at": "2026-12-09T09:00:00Z", "rank_no": 1},
+        {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+         "source_url": "https://news.example.kr/story-b", "created_at": "2026-12-09T09:01:00Z", "rank_no": 2},
+        {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+         "source_url": "https://news.example.kr/story-a", "created_at": "2026-12-09T09:00:00Z", "rank_no": 1},
+    ]
+    client.select.side_effect = [
+        rows,
+        [{"status": "success", "completed_at": "2026-12-09T09:02:00Z",
+          "source_summary": {"KR News": {"region": "KR", "status": "success", "item_count": 2}}}],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+
+    assert len(result["items"]) == 2
+    assert {item["source_url"] for item in result["items"]} == {
+        "https://news.example.kr/story-a",
+        "https://news.example.kr/story-b",
+    }
+    assert result["country_coverage"][0]["signal_count"] == 2
+
+def test_same_title_articles_keep_separate_source_url_history():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+             "source_url": "https://news.example.kr/story-a", "rank_no": 1, "source_score": 130,
+             "source_score_label": "mentions", "created_at": "2026-12-09T09:00:00Z"},
+            {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+             "source_url": "https://news.example.kr/story-b", "rank_no": 2, "source_score": 80,
+             "source_score_label": "mentions", "created_at": "2026-12-09T09:00:00Z"},
+        ],
+        [{"status": "success", "completed_at": "2026-12-09T09:02:00Z",
+          "source_summary": {"KR News": {"region": "KR", "status": "success", "item_count": 2}}}],
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+             "source_url": "https://news.example.kr/story-a", "source_score": 100,
+             "source_score_label": "mentions", "observed_at": "2026-12-09T08:00:00Z"},
+            {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+             "source_url": "https://news.example.kr/story-b", "source_score": 60,
+             "source_score_label": "mentions", "observed_at": "2026-12-09T08:01:00Z"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+
+    by_url = {item["source_url"]: item for item in result["items"]}
+    assert by_url["https://news.example.kr/story-a"]["history"] == [{
+        "observed_at": "2026-12-09T08:00:00Z",
+        "source_score": 100,
+        "source_score_label": "mentions",
+        "source_rank": None,
+    }]
+    assert by_url["https://news.example.kr/story-b"]["history"] == [{
+        "observed_at": "2026-12-09T08:01:00Z",
+        "source_score": 60,
+        "source_score_label": "mentions",
+        "source_rank": None,
+    }]
+
+
+
+def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creation_time():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
+             "source_url": "https://example.kr/a", "created_at": "2026-12-09T12:00:00Z"},
+            {"region": "US", "topic": "AI agents", "source_name": "US Feed",
+             "source_url": "https://example.com/a", "created_at": "2026-12-09T12:01:00Z"},
+        ],
+        [{"status": "success", "completed_at": "2026-12-09T12:02:00Z", "source_summary": {}}],
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T08:00:00Z"},
+            {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T11:00:00Z"},
+            {"region": "US", "topic": "AI agents", "source_name": "US Feed",
+             "source_url": "https://example.com/a", "observed_at": "2026-12-09T09:00:00Z"},
+            {"region": "US", "topic": "AI agents", "source_name": "US Feed",
+             "source_url": "https://example.com/a", "observed_at": "2026-12-09T12:00:00Z"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+    evidence = result["cross_market_topics"][0]["market_evidence"]
+
+    assert [entry["recorded_at"] for entry in evidence] == [
+        "2026-12-09T08:00:00Z", "2026-12-09T09:00:00Z",
+    ]
+    assert all(entry["timestamp_basis"] == "source_observed_at" for entry in evidence)

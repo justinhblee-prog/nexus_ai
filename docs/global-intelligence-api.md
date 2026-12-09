@@ -6,6 +6,23 @@
 
 The endpoint requires an authenticated hosted session and verifies workspace membership before reading the shared public trend store. The default response size is 100 signals; callers may request 1–500 signals.
 
+## Optional selected-trend news evidence
+
+The intelligence response includes `gdelt_evidence_enabled`, which is false unless the server environment variable `NEXUS_GDELT_EVIDENCE_ENABLED=true` is explicitly set. When enabled, the selected-trend panel exposes a manual news-evidence action. No GDELT request is made merely by loading the dashboard or selecting a trend.
+
+`GET /api/hosted/workspaces/{workspace_id}/intelligence/news-evidence?query=...&timespan=7d&limit=30`
+
+- Requires an authenticated hosted session and workspace membership.
+- The query must contain 1–500 characters; response limit is 1–50 articles.
+- Uses the public GDELT DOC 2.0 API with no API key; requests through one server process are paced at least five seconds apart.
+- Returns article title, source URL, source country, language, domain, and GDELT seen time where provided.
+- Response is ephemeral (`persisted=false`); it does not update trend counts, country coverage, timelines, or propagation edges.
+- Article mentions are not proof of trend origin, popularity, sentiment, or causal cross-market propagation.
+- The feature is disabled by default. It is not a scheduled collector and has no automatic background execution.
+
+The GDELT provider can be temporarily unavailable or rate limited. The API maps provider errors to generic 502 responses rather than returning provider payloads to the browser.
+
+
 Example response:
 
 ```json
@@ -66,3 +83,31 @@ The module emits `nexus:trend-selected` with `detail.trend` and optionally invok
 ## Production migration gate
 
 The current live Supabase project must have the approval-policy migration applied before the first-stage approval API can operate. That migration is explicitly marked for production only after explicit approval. Do not apply it automatically from CI or from a preview deployment.
+
+
+## Verified cross-language topic groups
+
+The response includes `cross_language_topics`, `canonical_identity_metadata_available`, and `global_summary.cross_language_topic_count`. Groups are built only from explicit canonical metadata on current market signals. A qualifying record must have:
+
+- `canonical_topic_id`: stable, namespaced identifier (maximum 128 characters)
+- `canonical_topic_label`: canonical display label
+- `canonical_topic_language`: language tag
+- `canonical_topic_match_method`: `curated_alias_registry`, `human_verified`, or `provider_entity_id`
+- `canonical_topic_evidence` or a safe HTTPS `canonical_topic_evidence_url`
+
+A group requires at least two configured country markets and two language tags with the same canonical ID. `GLOBAL` source scope and unknown regions do not count as country markets. Conflicting labels or match methods are withheld. Each evidence item retains the localized title, market, source, timestamp, and identity evidence. This is entity identity, not a causal propagation edge.
+
+The additive migration `20261209010000_nexus_multilingual_topic_identity.sql` is not automatically applied. Before it is installed, the reader falls back to the legacy select list and reports `canonical_identity_metadata_available=false`. No existing rows are backfilled or assigned guessed IDs.
+
+
+## Local cross-language candidate review API
+
+The local collector exposes a review queue separate from the hosted workspace trends API:
+
+- `GET /api/radar/identity-candidates?status=pending_human_review&limit=100` returns candidate pairs and their two source records.
+- `POST /api/radar/identity-candidates/{candidate_id}/review` accepts `decision` (`approve` or `reject`), `reviewer_id`, and `review_note`. Approval additionally requires `canonical_topic_id` and `canonical_topic_label`.
+- A candidate remains unverified until a human explicitly approves it. Approval is refused if either source observation no longer matches the current local trend inventory.
+- Approved identity fields use `human_verified` and are synchronized by the opt-in hosted trend worker to `public_trend_signals` and `public_trend_signal_observations`. The worker remains disabled unless explicitly enabled; this change does not run it or write to hosted Supabase.
+
+
+Candidate review is intentionally local-only: only `127.0.0.1` and `::1` callers may read or review this SQLite queue. Hosted workspace endpoints do not expose or approve local candidate rows.

@@ -489,6 +489,54 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             history_by_topic = {item["topic"]: item["source_url"] for item in observations}
             self.assertEqual(history_by_topic, by_topic)
 
+    def test_persist_period_syncs_only_human_verified_identity_to_signal_and_history(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT, canonical_topic_id TEXT,
+                    canonical_topic_label TEXT, canonical_topic_language TEXT,
+                    canonical_topic_match_method TEXT, canonical_topic_evidence TEXT,
+                    canonical_topic_evidence_url TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, period_type TEXT, status TEXT,
+                    started_at TEXT, completed_at TEXT, item_count INTEGER,
+                    successful_sources INTEGER, failed_sources INTEGER, source_summary_json TEXT
+                );
+            """)
+            conn.execute(
+                """INSERT INTO trend_recommendations
+                   (period_type,region,rank_no,topic,source_name,source_url,created_at,
+                    canonical_topic_id,canonical_topic_label,canonical_topic_language,
+                    canonical_topic_match_method,canonical_topic_evidence,canonical_topic_evidence_url)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                ("daily","KR",1,"인공지능 에이전트","Feed KR","https://example.kr/story",
+                 "2026-12-09T00:00:00","nexus:ai-agent","AI agent","ko","human_verified",
+                 "Human checked both localized source contexts","https://example.kr/story"),
+            )
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,successful_sources,
+                    failed_sources,source_summary_json) VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily","success","2026-12-09T00:00:00","2026-12-09T00:01:00",
+                 1,1,0,json.dumps({"Feed KR":{"status":"success"}})),
+            )
+            conn.commit()
+            conn.close()
+            admin = Mock()
+            self.assertEqual(persist_period(admin,"daily",str(path)),1)
+            signal = admin.upsert_public_trend_signals.call_args.args[0][0]
+            observation = admin.insert_public_trend_observations.call_args.args[0][0]
+            self.assertEqual(signal["canonical_topic_id"],"nexus:ai-agent")
+            self.assertEqual(signal["canonical_topic_match_method"],"human_verified")
+            self.assertEqual(observation["canonical_topic_language"],"ko")
+            self.assertEqual(observation["canonical_topic_evidence_url"],"https://example.kr/story")
+
     def test_persist_period_rejects_unknown_period(self):
         with self.assertRaises(ValueError):
             persist_period(Mock(), "monthly", "unused.db")

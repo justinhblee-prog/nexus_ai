@@ -153,7 +153,7 @@ try {
   const approvalsBeforeDemo = approvalRequests.length;
   const jobsBeforeDemo = jobRequests.length;
   await page.locator("#sample-toggle").click();
-  await radar.getByText("AI 에이전트 업무 자동화").waitFor({ state: "visible", timeout: 10000 });
+  await radar.locator(".ngi-signal-row").getByText("AI 에이전트 업무 자동화").waitFor({ state: "visible", timeout: 10000 });
   if (!(await radar.innerText()).includes("DEMO")) throw new Error("Demo provenance label was not displayed");
   if (intelligenceFetches !== liveIntelligenceFetches) throw new Error("Demo preview unexpectedly fetched live intelligence");
   const visibleApprovalActions = await radar.locator(".ngi-card-actions button, .ngi-overlap[data-cross-topic]").evaluateAll(nodes =>

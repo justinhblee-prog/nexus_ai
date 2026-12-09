@@ -1,3 +1,91 @@
+## NEXUS-ARTICLE-HISTORY-SOURCE-URL-ISOLATION-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: current trend rows preserve distinct same-title article URLs, but historical observations were grouped only by market, source name, and normalized title. Distinct articles from one feed therefore inherited each other's history and could produce misleading per-article comparisons.
+- Fix: include the normalized source URL in both historical observation indexing and current-item lookup. Rows without a source URL match only other URL-less rows; no ambiguous fallback to a different article is attempted.
+- Track/write sets: backend read model `hosted_trend_store.py`; regression test `tests/test_hosted_trend_store.py`.
+- Acceptance: two same-title articles from the same market/feed receive only the historical observations carrying their own URL; exact duplicate current rows remain deduplicated.
+- Safety: read-only aggregation and local unit fixtures only; no hosted database writes/migrations, provider calls, worker activation, publishing, merge, Production deployment, or paid services.
+
+---
+
+## NEXUS-MARKET-FRESHNESS-KPI-CLARITY-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: the map and country cards distinguished fresh signals from historical-only signals, but the top-level observed-market KPI still presented the historical signal footprint without showing the fresh subset. This could make a stale-only market count look current at a glance.
+- Fix: retain the historical observed-market total for continuity, and show fresh-observed and stale-only market counts directly beneath it. Missing summary fields remain unknown (`—`) rather than being fabricated as zero.
+- Track/write sets: frontend `frontend/global-intelligence.js` and `frontend/global-intelligence.css`; UI contract `tests/test_global_intelligence_ui.py`.
+- Safety: presentation and test only; no database writes/migrations, worker activation, provider calls, merge, Production deployment, or paid services.
+
+---
+
+## NEXUS-MAP-STALE-ONLY-SHAPE-STATUS-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: the map marker used each market's raw coverage status, but the SVG country-shape allowlist omitted `stale_only`; countries with historical-only signals were therefore painted as `not_observed` on the main map while their marker/card showed stale-only.
+- Fix: preserve `stale_only` as a first-class country-shape status and add a UI contract assertion so map polygons, markers, and market cards agree.
+- Track/write sets: frontend `frontend/global-intelligence.js`; UI contract `tests/test_global_intelligence_ui.py`.
+- Safety: presentation and test only; no database writes/migrations, worker activation, provider calls, merge, Production deployment, or paid services.
+
+---
+
+## NEXUS-MARKET-COVERAGE-STALE-ONLY-STATUS-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: a market with retained signal rows but a failed latest source scan was labeled `observed`, visually implying fresh coverage despite zero fresh signals.
+- Fix: market coverage now distinguishes fresh `observed` from `stale_only`; global summary separately reports fresh-observed and stale-only market counts while retaining historical observed counts. The map/detail label explicitly warns that only historical signals remain.
+- Track/write sets: backend aggregation `hosted_trend_store.py`; UI label `frontend/global-intelligence.js`; regression test `tests/test_hosted_trend_store.py`.
+- Acceptance: failed latest source with retained signal rows yields stale-only, zero fresh count, one stale count, and correct global totals; successful source behavior remains unchanged.
+- Safety: read-model and UI only; no database writes/migrations, workers, external requests, merge, Production deployment, or paid services.
+
+---
+
+## NEXUS-IDENTITY-CANDIDATE-PROVENANCE-DEDUP-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: cross-language candidate mining deduplicated observations by market, language, topic, and source name while omitting source URL. Distinct articles from the same feed could collapse into one arbitrary evidence record, weakening provenance and reviewability.
+- Fix: include normalized source URL in the observation identity and deterministic ordering. Exact duplicate rows still collapse; distinct article URLs remain separate review candidates.
+- Track/write sets: data-intelligence backend `trend_identity_candidates.py`; regression tests `tests/test_trend_identity_candidates.py`.
+- Acceptance: two distinct same-market source URLs produce distinct candidates; an exact repeated URL remains deduplicated; candidate IDs remain deterministic regardless of input ordering.
+- Safety: candidate mining/review only; no live DB write, migration, worker activation, external provider request, merge, Production deployment, or paid service.
+
+---
+
+## NEXUS-IDENTITY-REVIEW-SOURCE-URL-FRESHNESS-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: candidate approval previously matched current local trend rows by period, market, source name, and topic but did not compare the source URL captured in candidate evidence. A source URL could change after candidate creation and still be stamped as human-verified.
+- Fix: approval now requires the current source row URL to exactly match the validated HTTPS URL in the candidate evidence. A changed or replaced source link leaves the candidate pending and rolls back every identity stamp.
+- Track/write sets: data-intelligence backend `trend_identity_candidates.py`; regression tests `tests/test_trend_identity_candidates.py`.
+- Acceptance: unchanged evidence URLs approve; changed evidence URLs reject atomically; missing or stale rows remain pending. Exact-head Python/CI validation required.
+- Safety: local review queue only; no live DB write/migration, worker activation, provider request, merge, Production deployment, or paid service.
+
+---
+
+## NEXUS-MARKET-SCOPE-OVERLAP-GUARD-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Scope: cross-market exact-title overlap and evidence rails must count only the configured country/market allowlist. `GLOBAL`, `UN`, and unrecognized region codes remain source observations but cannot manufacture multi-market spread, market counts, or propagation evidence.
+- Track: backend/data intelligence; write sets `hosted_trend_store.py` and `tests/test_hosted_trend_store.py`.
+- Implementation commit: `30560da6670a16afae9c1b62f35632e4302d3d7d`; regression test commit: `0f90345c87bce5dbf3eebff12d530d3973e8d9cc`.
+- Acceptance: a topic observed in KR and US plus GLOBAL/UN/ZZ is reported as two country markets with only KR/US evidence; non-market scopes alone do not produce cross-market topics.
+- Verification: reconcile CI against the final PR head SHA before marking VERIFIED.
+- Safety: read-model aggregation and unit-test fixtures only; no hosted DB writes, worker activation, provider requests, paid services, merge, or Production deployment.
+
+---
+
+## NEXUS-MULTILINGUAL-IDENTITY-ATOMIC-REVIEW-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI running; no live/provider action.**
+- Scope: make human approval of a multilingual identity candidate atomic across every matched local trend row and the candidate review record. If any source row is stale/missing, roll back all identity stamps and retain `pending_human_review`.
+- Track: backend/data integrity; isolated write set `trend_identity_candidates.py` and `tests/test_trend_identity_candidates.py`.
+- Implementation commit: `c50a65876cc952ca800f725b2361b7b6737ff2ca`; regression-test commit / code+test head: `adcac78b559fcdcbd3ce057071f0105290d44a4d`.
+- Acceptance: successful approvals stamp all exact evidence rows and approve the candidate; stale evidence stamps none and leaves the candidate pending. Existing identity review and persistence tests remain unchanged.
+- Verification: exact-head runs were triggered for `adcac78b559fcdcbd3ce057071f0105290d44a4d`: NEXUS validation `48175104842` (Python suite in progress; frontend syntax passed), UI/runtime `48175104798` (render + validation in progress; Windows backup/restore passed), isolated Supabase migration validation `48175104821` (pending). Reconcile against the final branch HEAD before marking VERIFIED.
+- Safety: local SQLite test fixtures only; no hosted Supabase schema/data writes, worker activation, provider requests, uploads, paid services, merge, or Production deployment.
+
+---
+
 ## NEXUS-GLOBAL-INTELLIGENCE-INTEGRATION-20261204 — superseding exact-HEAD reconciliation
 
 - **Status: APPLICATION + TESTS + UI/RUNTIME VERIFIED IN ISOLATED CI; live operations and device/provider acceptance remain gated.**

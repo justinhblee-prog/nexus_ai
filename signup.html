@@ -1509,6 +1509,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
 
     document.getElementById("tab-signup").addEventListener("click", () => selectTab("signup"));
     document.getElementById("tab-login").addEventListener("click", () => selectTab("login"));
+    selectTab(window.location.pathname === "/login" ? "login" : "signup");
 
     try {
       const configResponse = await fetch("/api/hosted/auth-config", { cache: "no-store" });

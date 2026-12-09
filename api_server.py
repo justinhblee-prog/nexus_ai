@@ -215,6 +215,7 @@ async def enforce_local_origin_and_session(request, call_next):
             return JSONResponse(status_code=401, content={"detail": "Authentication required"})
     return await call_next(request)
 
+@app.get("/login")
 @app.get("/signup")
 def signup_page():
     """Serve the hosted account registration and login experience."""
@@ -296,6 +297,18 @@ class HostedProductionApprovalReviewReq(BaseModel):
 
     class Config:
         extra = "forbid"
+
+class RadarIdentityCandidateReviewReq(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+    reviewer_id: str = Field(min_length=3, max_length=120)
+    review_note: str = Field(min_length=10, max_length=1000)
+    canonical_topic_id: str = Field(default="", max_length=128)
+    canonical_topic_label: str = Field(default="", max_length=240)
+
+    class Config:
+        extra = "forbid"
+
+
 
 
 class HostedApprovalPolicyReq(BaseModel):
@@ -1829,6 +1842,8 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
             return result
 
         snapshot = trend_radar.fetch_public_trend_snapshot(period_type=period)
+        result["identity_candidates"] = snapshot.get("identity_candidates") or []
+        result["identity_candidate_count"] = len(result["identity_candidates"])
         snapshot_market_summary = snapshot.get("market_summary") or {}
         for region in fallback_regions:
             if region in snapshot_market_summary:
@@ -4936,6 +4951,41 @@ def run_radar_scan(period: str = "daily"):
         "msg": f"Discovery scan finished: {len(items)} source-attributed items",
     }
 
+def _require_loopback_identity_review(request: Request):
+    host = getattr(getattr(request, "client", None), "host", "")
+    if host not in {"127.0.0.1", "::1"}:
+        raise HTTPException(status_code=403, detail="Identity candidate review is available only from the local machine")
+
+
+@app.get("/api/radar/identity-candidates")
+def get_radar_identity_candidates(request: Request, status: str = "pending_human_review", limit: int = 100):
+    _require_loopback_identity_review(request)
+    if status not in ("pending_human_review", "approved", "rejected", "all"):
+        raise HTTPException(status_code=400, detail="Invalid candidate review status")
+    try:
+        candidates = trend_radar.get_identity_candidates(status=status, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"items": candidates, "count": len(candidates), "review_required": True}
+
+
+@app.post("/api/radar/identity-candidates/{candidate_id}/review")
+def review_radar_identity_candidate(candidate_id: str, req: RadarIdentityCandidateReviewReq, request: Request):
+    _require_loopback_identity_review(request)
+    try:
+        result = trend_radar.review_identity_candidate(
+            candidate_id=candidate_id,
+            decision=req.decision,
+            reviewer_id=req.reviewer_id,
+            review_note=req.review_note,
+            canonical_topic_id=req.canonical_topic_id,
+            canonical_topic_label=req.canonical_topic_label,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "result": result}
+
+
 @app.post("/api/radar/auto-produce-now")
 def trigger_auto_produce(bg: BackgroundTasks):
     bg.add_task(auto_produce_top_trends, 3)
@@ -5382,6 +5432,66 @@ def delete_job(job_id: int):
     finally:
         db.close()
 
+_GDELT_DOC_CLIENT = None
+_GDELT_DOC_CLIENT_LOCK = threading.Lock()
+
+
+def _get_gdelt_doc_client():
+    """Return one process-local paced client so concurrent workspace requests share its limit."""
+    global _GDELT_DOC_CLIENT
+    with _GDELT_DOC_CLIENT_LOCK:
+        if _GDELT_DOC_CLIENT is None:
+            from gdelt_doc import GDELTDocClient
+            _GDELT_DOC_CLIENT = GDELTDocClient()
+        return _GDELT_DOC_CLIENT
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/intelligence/news-evidence")
+def hosted_workspace_gdelt_news_evidence(
+    workspace_id: str, request: Request, query: str, timespan: str = "24h", limit: int = 20
+):
+    """Fetch optional, user-requested GDELT article evidence without persisting it."""
+    _validate_workspace_id(workspace_id)
+    if os.getenv("NEXUS_GDELT_EVIDENCE_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise HTTPException(status_code=404, detail="GDELT evidence lookup is disabled")
+    if not query.strip() or len(query) > 500:
+        raise HTTPException(status_code=422, detail="query must contain 1 to 500 characters")
+    if limit < 1 or limit > 50:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 50")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        from gdelt_doc import GDELTDocError
+        try:
+            items = _get_gdelt_doc_client().search_articles(
+                query, timespan=timespan, max_records=limit
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except GDELTDocError as exc:
+            raise HTTPException(status_code=502, detail="GDELT returned an unusable response") from exc
+        except Exception as exc:
+            # Provider/network exceptions are deliberately not exposed to clients.
+            import requests
+            if isinstance(exc, requests.RequestException):
+                raise HTTPException(status_code=502, detail="GDELT evidence provider is temporarily unavailable") from exc
+            raise
+        return {
+            "provider": "GDELT DOC 2.0",
+            "scope": "selected_topic_external_news_evidence",
+            "query": query.strip(),
+            "timespan": timespan,
+            "count": len(items),
+            "items": items,
+            "persisted": False,
+            "causal_propagation_claimed": False,
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
 def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
@@ -5424,11 +5534,16 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["global_summary"] = trend_data.get("global_summary") or {}
         snapshot["market_summary"] = trend_data.get("market_summary") or {}
         snapshot["cross_market_topics"] = trend_data.get("cross_market_topics") or []
+        snapshot["cross_language_topics"] = trend_data.get("cross_language_topics") or []
+        snapshot["identity_candidates"] = trend_data.get("identity_candidates") or []
+        snapshot["identity_candidate_count"] = int(trend_data.get("identity_candidate_count") or 0)
+        snapshot["canonical_identity_metadata_available"] = bool(trend_data.get("canonical_identity_metadata_available", False))
         snapshot["category_summary"] = trend_data.get("category_summary") or []
         snapshot["market_timeseries"] = trend_data.get("market_timeseries") or []
         snapshot["global_timeseries"] = trend_data.get("global_timeseries") or []
         snapshot["country_coverage"] = trend_data.get("country_coverage") or []
         snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
+        snapshot["gdelt_evidence_enabled"] = os.getenv("NEXUS_GDELT_EVIDENCE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         return snapshot
     except HTTPException:
         raise

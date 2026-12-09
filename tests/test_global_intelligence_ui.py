@@ -14,6 +14,22 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         cls.css = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
         cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
 
+    def test_command_center_renders_source_backed_regional_source_and_signal_panels(self):
+        self.assertIn('aria-label="Global intelligence breakdown"', self.js)
+        self.assertIn('REGIONAL SIGNALS', self.js)
+        self.assertIn('SOURCE NETWORK', self.js)
+        self.assertIn('DISCOVERED TOPICS', self.js)
+        self.assertIn('regionalLeaders = coverage', self.js)
+        self.assertIn('sourceEntries.slice(0, 7)', self.js)
+        self.assertIn('trends.slice(0, 6)', self.js)
+        self.assertIn('.ngi-intelligence-panels', self.css)
+        self.assertIn('.ngi-region-row', self.css)
+        self.assertIn('.ngi-source-row', self.css)
+        self.assertIn('.ngi-signal-row', self.css)
+        self.assertIn('.ngi-gdelt-evidence', self.css)
+        self.assertIn('.ngi-gdelt-item', self.css)
+        self.assertIn('@media(max-width:680px)', self.css)
+
     def test_dashboard_renders_real_global_observation_timeline(self):
         self.assertIn('Array.isArray(data.global_timeseries)', self.js)
         self.assertIn('GLOBAL SIGNAL MOMENTUM', self.js)
@@ -41,7 +57,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_country_filter_includes_unobserved_markets_and_retry_keeps_pipeline(self):
         self.assertIn('...coverage.map(country => country.region)', self.js)
-        self.assertIn('render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion))', self.js)
+        self.assertIn('render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion), async (trend) => {', self.js)
         self.assertIn('() => load(region)', self.js)
         self.assertIn('const market = (data.country_coverage || []).find', self.js)
 
@@ -50,6 +66,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('class="ngi-filter-empty" role="status" hidden', self.js)
         self.assertIn('resetFilters.addEventListener("click"', self.js)
         self.assertIn('filterEmpty.hidden = trends.length === 0 || visible > 0', self.js)
+
+    def test_market_kpi_separates_fresh_observations_from_stale_history(self):
+        self.assertIn("global.fresh_observed_market_count", self.js)
+        self.assertIn("global.stale_only_market_count", self.js)
+        self.assertIn("최신 신호 ${number(freshMarkets)} · 과거 신호만 ${number(staleOnlyMarkets)}", self.js)
+        self.assertIn("ngi-kpi-detail", self.css)
 
     def test_source_kpi_does_not_claim_observed_sources_are_active(self):
         self.assertIn("OBSERVED SOURCES", self.js)
@@ -180,6 +202,118 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#global-intelligence-root .ngi-map-intelligence", self.css)
         self.assertIn("#global-intelligence-root .ngi-map-frame{min-height:clamp(330px", self.css)
 
+    def test_cross_market_cards_expose_market_level_source_provenance(self):
+        self.assertIn("item.market_evidence", self.js)
+        self.assertIn("entry.source_url", self.js)
+        self.assertIn("ngi-overlap-evidence", self.js)
+        self.assertIn("시장별 관측 출처", self.js)
+        self.assertIn("동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다", self.js)
+        self.assertIn("cross_language_topics", self.js)
+        self.assertIn("VERIFIED CANONICAL ENTITY", self.js)
+        self.assertIn("data-canonical-topic", self.js)
+        self.assertIn("canonical_identity_metadata_available", self.js)
+        self.assertIn("다국어 식별 메타데이터 스키마가 아직 활성화되지 않았습니다", self.js)
+        self.assertIn("showPropagation(relatedTrend)", self.js)
+        self.assertIn("현재 표시된 신호 목록에서 이 canonical ID", self.js)
+        self.assertIn("crossLanguageMarkup", self.js)
+        self.assertIn("VERIFIED CANONICAL ENTITY", self.js)
+        self.assertIn("canonicalEvidence.map", self.js)
+        self.assertIn("동일 canonical ID와 검증 근거로 연결된 현지어 관측입니다", self.js)
+        self.assertIn("noopener noreferrer", self.js)
+
+    def test_country_cards_preserve_unknown_source_health_counts(self):
+        self.assertIn("number(signalCount(country.successful_source_count))", self.js)
+        self.assertIn("number(signalCount(country.configured_source_count))", self.js)
+        self.assertIn("number(signalCount(country.stale_signal_count))", self.js)
+
+    def test_world_map_and_market_cards_preserve_unknown_signal_counts(self):
+        self.assertIn("const signalCount = (value) => value === null", self.js)
+        self.assertIn("signals: signalCount(country?.signal_count)", self.js)
+        self.assertIn("const signals = signalCount(market?.signal_count);", self.js)
+        self.assertIn("number(signalCount(country.signal_count))", self.js)
+        self.assertNotIn("Number(country?.signal_count || 0)", self.js)
+        self.assertNotIn("Number(market?.signal_count || 0)", self.js)
+        self.assertNotIn("number(country.signal_count || 0)", self.js)
+
+    def test_selected_market_detail_preserves_unknown_metrics_and_coverage(self):
+        self.assertIn('number(market.signal_count) + "개 신호', self.js)
+        self.assertIn('number(market.successful_source_count) + "/" + number(market.configured_source_count)', self.js)
+        self.assertIn('coverageLabel(market.coverage_status);', self.js)
+        self.assertNotIn('number(market.signal_count || 0)', self.js)
+        self.assertNotIn('coverageLabel(market.coverage_status || "not_observed")', self.js)
+
+    def test_cross_market_selection_normalizes_case_and_whitespace_consistently(self):
+        self.assertIn("const normalizeTopic = (value)", self.js)
+        self.assertIn("normalizeTopic(item.topic) === normalizeTopic(topic)", self.js)
+        self.assertIn("normalizeTopic(trend.topic) === normalizeTopic(el.dataset.crossTopic)", self.js)
+
+    def test_selected_trend_shows_chronological_evidence_without_claiming_propagation(self):
+        self.assertIn("recordedTimeLabel", self.js)
+        self.assertIn("timestampBasisLabel", self.js)
+        self.assertIn("출처 관측 시각", self.js)
+        self.assertIn("신호 저장 시각 · 출처 관측 시각 미제공", self.js)
+        self.assertIn("Chronological source observations", self.js)
+        self.assertIn("관측 기록 타임라인", self.js)
+        self.assertIn("시간순 정렬 · 전파 경로 아님", self.js)
+        self.assertIn("safeUrl(entry.source_url)", self.js)
+        self.assertIn(".ngi-evidence-timeline", self.css)
+        self.assertIn(".ngi-evidence-event time", self.css)
+
+    def test_selected_trend_exposes_manual_gdelt_lookup_only_when_server_flag_is_enabled(self):
+        self.assertIn('data.gdelt_evidence_enabled ? \'<button type="button" data-gdelt-evidence>', self.js)
+        self.assertIn('onFetchNewsEvidence(trend)', self.js)
+        self.assertIn('function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect, onFetchNewsEvidence)', self.js)
+        self.assertIn('timespan", "7d"', self.js)
+        self.assertIn('persisted', self.api)
+        self.assertIn('snapshot["gdelt_evidence_enabled"]', self.api)
+        self.assertIn('GDELT 뉴스 출처를 조회하고 있습니다', self.js)
+        self.assertIn('결과는 저장되지 않았습니다', self.js)
+
+    def test_dashboard_replays_persisted_market_history_by_date(self):
+        self.assertIn('data.market_timeseries', self.js)
+        self.assertIn('data-market-replay', self.js)
+        self.assertIn('data-replay-day', self.js)
+        self.assertIn('data-replay-region', self.js)
+        self.assertIn('renderReplayDay', self.js)
+        self.assertIn('is-replay-active', self.js)
+        self.assertIn('미수집 날짜·시장은 0으로 보간하지 않습니다', self.js)
+        self.assertIn('.ngi-replay-summary', self.css)
+        self.assertIn('.ngi-map-point.is-replay-active', self.css)
+
+    def test_selected_trend_timeline_marks_earliest_and_first_observation_per_market(self):
+        self.assertIn("rawEvidenceTimeline", self.js)
+        self.assertIn("earliestEvidenceTime", self.js)
+        self.assertIn("firstObservedByMarket", self.js)
+        self.assertIn("시간상 가장 이른 기록", self.js)
+        self.assertIn("이 시장의 첫 관측", self.js)
+        self.assertIn("기준 기록 이후", self.js)
+        self.assertIn('is-market-first', self.js)
+        self.assertIn('is-earliest-record', self.js)
+        self.assertIn("EARLIEST OBSERVED", self.css)
+        self.assertIn("prefers-reduced-motion: no-preference", self.css)
+
+    def test_selected_trend_propagation_panel_uses_observed_market_evidence_only(self):
+        self.assertIn('data-propagation-panel', self.js)
+        self.assertIn('TREND PROPAGATION INTELLIGENCE', self.js)
+        self.assertIn('crossMarket.find', self.js)
+        self.assertIn('다중 시장 공통 관측', self.js)
+        self.assertIn('최초 발원 확정 아님', self.js)
+        self.assertIn('국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.', self.js)
+        self.assertIn('shared?.match_method === "normalized_exact_title"', self.js)
+        self.assertIn('if (relatedTrend) el.addEventListener("click", () => {', self.js)
+        self.assertIn('showPropagation(relatedTrend);', self.js)
+        self.assertIn('정규화 제목 일치', self.js)
+        self.assertIn('어휘 기반 공통 관측 현황', self.js)
+        self.assertIn('const marketCode = /^[A-Z]{2}$/.test(marketCandidate) ? marketCandidate : "";', self.js)
+        self.assertIn('Only ISO-3166 alpha-2 codes may drive map selection', self.js)
+        self.assertIn('rawSignals === null || rawSignals === undefined', self.js)
+        self.assertIn('signals === null ? "수치 미제공"', self.js)
+        self.assertIn('trend.observed_at || "관측 시각 미제공"', self.js)
+        self.assertIn('수집 성공', self.js)
+        self.assertIn('.filter((code) => /^[A-Z]{2}$/.test(code))', self.js)
+        self.assertIn('.ngi-propagation-network', self.css)
+        self.assertIn('.ngi-propagation-origin', self.css)
+
     def test_pipeline_stages_render_as_readable_status_cards(self):
         self.assertIn(".ngi-pipeline-flow{display:grid", self.css)
         self.assertIn(".ngi-pipeline-stage{", self.css)
@@ -241,9 +375,19 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('not_configured: "수집 대상 미설정"', script)
         self.assertIn('country ? (country.coverage_status || "not_observed") : "not_configured"', script)
         self.assertIn('market ? (market.coverage_status || "not_observed") : "not_configured"', script)
+        self.assertIn('["observed", "stale_only", "scanned_no_signals", "source_failed", "not_observed", "not_configured"]', script)
         self.assertIn(".ngi-country-shape.is-not_configured", styles)
         self.assertIn("수집 대상 미설정", script)
         self.assertIn("수집 대상 · 아직 미관측", script)
+
+    def test_global_intelligence_shows_unverified_multilingual_entity_candidates_separately(self):
+        self.assertIn("identity_candidates", self.js)
+        self.assertIn("ENTITY CANDIDATE RADAR", self.js)
+        self.assertIn("pending_human_review", self.js)
+        self.assertIn("공통 고유명사 기반의 조사 후보", self.js)
+        self.assertIn("canonical ID를 부여하지 않으며 전파 증거로 취급하지 않습니다", self.js)
+        self.assertIn(".ngi-identity-candidate-grid", self.css)
+        self.assertIn("HUMAN REVIEW REQUIRED", self.js)
 
     def test_demo_preview_topic_queue_and_save_form_are_read_only(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")

@@ -9,6 +9,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 from audit_log import _redact_string_value
 from hosted_intelligence import normalize_source_url
+from trend_identity_candidates import (
+    build_cross_language_candidates, list_identity_candidates,
+    persist_identity_candidates, review_identity_candidate as _review_identity_candidate,
+)
 
 DB_PATH = "data/studio_data.db"
 HTTP_HEADERS = {"User-Agent": "NEXUS-STUDIO-PRO/1.0 (trend research)"}
@@ -105,6 +109,12 @@ def init_radar_db():
         ("source_rank", "INTEGER"),
         ("source_score", "INTEGER"),
         ("source_score_label", "TEXT"),
+        ("canonical_topic_id", "TEXT"),
+        ("canonical_topic_label", "TEXT"),
+        ("canonical_topic_language", "TEXT"),
+        ("canonical_topic_match_method", "TEXT"),
+        ("canonical_topic_evidence", "TEXT"),
+        ("canonical_topic_evidence_url", "TEXT"),
     ):
         if column not in recommendation_columns:
             conn.execute(f"ALTER TABLE trend_recommendations ADD COLUMN {column} {definition}")
@@ -349,6 +359,8 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "created_at": now.isoformat(),
         })
 
+    market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
+    identity_candidates = build_cross_language_candidates(items, market_languages, period_type=period_type)
     successful = sum(source.get("status") == "success" for source in source_summary.values())
     failed = len(source_summary) - successful
     status = "success" if successful and not failed else ("partial" if successful else "failed")
@@ -440,6 +452,8 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         "global_summary": global_summary,
         "country_coverage": country_coverage,
         "cross_market_topics": cross_market_topics[:20],
+        "identity_candidates": identity_candidates,
+        "identity_candidate_count": len(identity_candidates),
         "category_summary": category_summary,
         "scope": "on_demand_public_feeds",
         "period_type": period_type,
@@ -452,6 +466,27 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
     if successful:
         _PUBLIC_SNAPSHOT_CACHE[period_type] = {"cached_at": now, "result": deepcopy(result)}
     return result
+
+
+def get_identity_candidates(status="pending_human_review", limit=100):
+    connection = init_radar_db()
+    try:
+        return list_identity_candidates(connection, status=status, limit=limit)
+    finally:
+        connection.close()
+
+
+def review_identity_candidate(candidate_id, decision, reviewer_id, review_note,
+                              canonical_topic_id="", canonical_topic_label=""):
+    connection = init_radar_db()
+    try:
+        return _review_identity_candidate(
+            connection, candidate_id, decision, reviewer_id, review_note,
+            canonical_topic_id=canonical_topic_id,
+            canonical_topic_label=canonical_topic_label,
+        )
+    finally:
+        connection.close()
 
 
 def scan_global_trends(period_type="daily"):
@@ -515,12 +550,15 @@ def scan_global_trends(period_type="daily"):
                     "viral_score": None,
                 })
 
+        market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
+        identity_candidates = build_cross_language_candidates(all_items, market_languages, period_type=period_type)
         conn = init_radar_db()
         try:
             successful_sources = 0
             failed_sources = 0
             source_summary = {}
             now = datetime.now().isoformat(timespec="seconds")
+            persist_identity_candidates(conn, identity_candidates, now)
             for region, source_name, source_url, items, error in source_results:
                 # A valid empty RSS response is a successful observation, not a source failure.
                 # Keep "no signals" distinct from transport, HTTP, or parse errors.
