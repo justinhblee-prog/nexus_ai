@@ -16,6 +16,8 @@ class HostedFastApiEntrypointTests(unittest.TestCase):
         streamlit_app = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('os.environ["NEXUS_HOSTED_AUTH_ENABLED"] = "true"', entrypoint)
         self.assertIn('NEXUS_HOSTED_AUTH_ENABLED=true', (ROOT / "Dockerfile.api").read_text(encoding="utf-8"))
+        self.assertIn("USER 10001:10001", (ROOT / "Dockerfile.api").read_text(encoding="utf-8"))
+        self.assertIn("HEALTHCHECK", (ROOT / "Dockerfile.api").read_text(encoding="utf-8"))
         self.assertNotIn("vercel", entrypoint.lower())
         self.assertNotIn("[tool.vercel]", config.lower())
         self.assertIn("from api_server import app", entrypoint)
