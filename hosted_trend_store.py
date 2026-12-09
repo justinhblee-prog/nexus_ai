@@ -64,19 +64,20 @@ def _select_bounded_pages(client, table: str, params: dict, max_rows: int = 5000
                 f"(observed_at.lt.{stamp},"
                 f"and(observed_at.eq.{stamp},observation_id.gt.{observation_id}))"
             )
-        page = client.select(table, request) or []
-        if not page:
+        raw_page = client.select(table, request) or []
+        if not raw_page:
             break
-        page = page[:safe_page]
+        if cursor is None and len(raw_page) > safe_page and not raw_page[0].get("observation_id"):
+            # Preserve compatibility with simple adapters that ignore limit and
+            # return the complete result without primary-key fields.
+            return raw_page[:safe_max]
+        page = raw_page[:safe_page]
         rows.extend(page)
         last = page[-1]
         stamp = last.get("observed_at")
         observation_id = last.get("observation_id")
         if not stamp or not observation_id:
-            # Lightweight adapters that return the entire result in one call may
-            # omit primary keys; preserve that compatibility without offset paging.
-            if cursor is None and len(page) > safe_page:
-                return page[:safe_max]
+            # A real paged response must expose the cursor fields selected above.
             break
         next_cursor = (str(stamp), str(observation_id))
         if next_cursor == cursor:
