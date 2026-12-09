@@ -1,3 +1,14 @@
+## NEXUS-ARTICLE-HISTORY-SOURCE-URL-ISOLATION-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- Finding: current trend rows preserve distinct same-title article URLs, but historical observations were grouped only by market, source name, and normalized title. Distinct articles from one feed therefore inherited each other's history and could produce misleading per-article comparisons.
+- Fix: include the normalized source URL in both historical observation indexing and current-item lookup. Rows without a source URL match only other URL-less rows; no ambiguous fallback to a different article is attempted.
+- Track/write sets: backend read model `hosted_trend_store.py`; regression test `tests/test_hosted_trend_store.py`.
+- Acceptance: two same-title articles from the same market/feed receive only the historical observations carrying their own URL; exact duplicate current rows remain deduplicated.
+- Safety: read-only aggregation and local unit fixtures only; no hosted database writes/migrations, provider calls, worker activation, publishing, merge, Production deployment, or paid services.
+
+---
+
 ## NEXUS-MARKET-FRESHNESS-KPI-CLARITY-20261209
 
 - **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
