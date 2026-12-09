@@ -388,7 +388,7 @@
         });
       const earliestEvidenceTime = rawEvidenceTimeline.find((entry) => Number.isFinite(entry._time))?._time ?? null;
       const firstObservedByMarket = new Set();
-      const evidenceTimeline = rawEvidenceTimeline.map((entry) => {
+      const evidenceTimeline = rawEvidenceTimeline.map((entry, index) => {
         const code = String(entry.region || "").trim().toUpperCase();
         const marketName = coverageByRegion.get(code)?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code || "시장 미확인";
         const sourceName = entry.source_name || "출처 미확인";
@@ -407,7 +407,7 @@
         const elapsedLabel = elapsedMinutes === null ? "" : elapsedMinutes < 60
           ? ` · 기준 기록 이후 ${elapsedMinutes}분`
           : ` · 기준 기록 이후 ${(elapsedMinutes / 60).toFixed(1)}시간`;
-        return `<article class="ngi-evidence-event${firstInMarket ? " is-market-first" : ""}${isEarliestRecord ? " is-earliest-record" : ""}"><time datetime="${esc(recordedAt)}">${esc(recordedTimeLabel(recordedAt))}</time><div><strong>${esc(marketName)} · ${esc(code)}</strong><small>${esc(sourceName)} · ${esc(timestampBasisLabel)} · ${esc(sequenceLabel)}${esc(elapsedLabel)}</small></div>${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">근거 ↗</a>` : '<span class="ngi-evidence-no-link">링크 미제공</span>'}</article>`;
+        return `<article class="ngi-evidence-event${firstInMarket ? " is-market-first" : ""}${isEarliestRecord ? " is-earliest-record" : ""}" data-evidence-index="${index}" data-evidence-region="${esc(code)}"><time datetime="${esc(recordedAt)}">${esc(recordedTimeLabel(recordedAt))}</time><div><strong>${esc(marketName)} · ${esc(code)}</strong><small>${esc(sourceName)} · ${esc(timestampBasisLabel)} · ${esc(sequenceLabel)}${esc(elapsedLabel)}</small></div>${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">근거 ↗</a>` : '<span class="ngi-evidence-no-link">링크 미제공</span>'}</article>`;
       }).join("");
       const nodes = marketNames.map((market) => {
         const coverageText = market.status ? coverageLabel(market.status) : "커버리지 미확인";
@@ -419,10 +419,47 @@
         <div class="ngi-propagation-origin"><span class="ngi-origin-pulse"></span><div><small>SELECTED OBSERVATION · 최초 발원 확정 아님</small><strong>${esc(originName)}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${esc(trend.observed_at || "관측 시각 미제공")} · ${esc(({success:"수집 성공",failed:"수집 실패",unknown:"상태 미확인"})[trend.source_status] || "상태 미확인")}</span></div></div>
         <p class="ngi-propagation-match">시장 간 매칭 기준: ${esc(matchMethod)} · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다.</p>
         ${multilingualPanel}
-        ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 제목(공백·대소문자 정규화)이 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.</p>${evidenceTimeline ? `<div class="ngi-evidence-timeline" aria-label="Chronological source observations"><div class="ngi-evidence-heading"><strong>관측 기록 타임라인</strong><span>시간순 정렬 · 전파 경로 아님</span></div>${evidenceTimeline}</div>` : ""}` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
+        ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 제목(공백·대소문자 정규화)이 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.</p>${evidenceTimeline ? `<div class="ngi-evidence-timeline" aria-label="Chronological source observations"><div class="ngi-evidence-heading"><strong>관측 기록 타임라인</strong><span>시간순 정렬 · 전파 경로 아님</span></div><div class="ngi-evidence-replay" data-evidence-replay><div class="ngi-evidence-replay-head"><strong>관측 순서 탐색</strong><span>저장된 기록 ${number(rawEvidenceTimeline.length)}건 · 전파 경로 아님</span></div><div class="ngi-evidence-replay-controls"><button type="button" data-evidence-prev disabled>이전</button><input type="range" min="0" max="${Math.max(0, rawEvidenceTimeline.length - 1)}" step="1" value="0" data-evidence-scrubber aria-label="관측 기록 순서 선택"><button type="button" data-evidence-next ${rawEvidenceTimeline.length < 2 ? "disabled" : ""}>다음</button><output data-evidence-position>1 / ${number(rawEvidenceTimeline.length)}</output></div><p data-evidence-context aria-live="polite">첫 번째 기록을 선택했습니다. 순서는 관측 시각의 정렬이며 전파 경로를 의미하지 않습니다.</p></div>${evidenceTimeline}</div>` : ""}` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
         <div class="ngi-propagation-actions"><button type="button" data-propagation-focus="${esc(marketCode)}" ${marketCode ? "" : "disabled"}>관측 시장 지도에서 보기</button>${data.gdelt_evidence_enabled ? '<button type="button" data-gdelt-evidence>선택 트렌드 뉴스 근거 조회 · 최근 7일</button>' : ""}<span>관측 사실과 전파 가설을 분리해 표시합니다.</span></div>${data.gdelt_evidence_enabled ? '<div class="ngi-gdelt-evidence" data-gdelt-results aria-live="polite"></div>' : ""}`;
+      let focusMarketCode = marketCode;
+      const evidenceReplay = propagationPanel.querySelector("[data-evidence-replay]");
+      if (evidenceReplay) {
+        const events = [...propagationPanel.querySelectorAll("[data-evidence-index]")];
+        const scrubber = evidenceReplay.querySelector("[data-evidence-scrubber]");
+        const position = evidenceReplay.querySelector("[data-evidence-position]");
+        const context = evidenceReplay.querySelector("[data-evidence-context]");
+        const previous = evidenceReplay.querySelector("[data-evidence-prev]");
+        const next = evidenceReplay.querySelector("[data-evidence-next]");
+        const renderEvidenceStep = (requestedIndex) => {
+          const index = Math.max(0, Math.min(events.length - 1, Number(requestedIndex) || 0));
+          const active = events[index];
+          if (!active) return;
+          scrubber.value = String(index);
+          events.forEach((entry, entryIndex) => {
+            const selected = entryIndex === index;
+            entry.classList.toggle("is-replay-active", selected);
+            entry.setAttribute("aria-current", selected ? "step" : "false");
+          });
+          const code = String(active.dataset.evidenceRegion || "").toUpperCase();
+          focusMarketCode = /^[A-Z]{2}$/.test(code) ? code : marketCode;
+          root.querySelectorAll(".ngi-map-point.is-evidence-active").forEach((point) => point.classList.remove("is-evidence-active"));
+          if (/^[A-Z]{2}$/.test(code)) {
+            root.querySelector(`.ngi-map-point[data-map-country="${code}"]`)?.classList.add("is-evidence-active");
+          }
+          position.textContent = `${index + 1} / ${events.length}`;
+          const time = active.querySelector("time")?.textContent || "기록 시각 미제공";
+          const market = active.querySelector("strong")?.textContent || "시장 미확인";
+          context.textContent = `${market} · ${time} · 관측 기록 ${index + 1}/${events.length}. 시간순 재생은 전파 경로를 뜻하지 않습니다.`;
+          previous.disabled = index === 0;
+          next.disabled = index === events.length - 1;
+        };
+        scrubber?.addEventListener("input", () => renderEvidenceStep(scrubber.value));
+        previous?.addEventListener("click", () => renderEvidenceStep(Number(scrubber.value) - 1));
+        next?.addEventListener("click", () => renderEvidenceStep(Number(scrubber.value) + 1));
+        renderEvidenceStep(0);
+      }
       propagationPanel.querySelector("[data-propagation-focus]")?.addEventListener("click", () => {
-        if (marketCode) onRegionSelect?.(marketCode);
+        if (focusMarketCode) onRegionSelect?.(focusMarketCode);
       });
       propagationPanel.querySelector("[data-gdelt-evidence]")?.addEventListener("click", async (event) => {
         const button = event.currentTarget;
