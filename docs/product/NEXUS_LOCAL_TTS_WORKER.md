@@ -23,9 +23,9 @@ Keep Qwen, PyTorch, Transformers and model weights out of the NEXUS hosted/serve
    ```powershell
    python -m pip install -r requirements-tts.txt
    ```
-4. Allow the exact active NEXUS Preview origin (or the local workspace origin) and start the loopback service:
+4. Allow the exact active Cloudflare Preview/Production app origin (or the local workspace origin) and start the loopback service. Use only the scheme and host, with no path or trailing slash; do not use a Vercel origin or wildcard:
    ```powershell
-   $env:NEXUS_TTS_ALLOWED_ORIGINS="https://YOUR-ACTIVE-PREVIEW.vercel.app"
+   $env:NEXUS_TTS_ALLOWED_ORIGINS="https://YOUR-CLOUDFLARE-APP-ORIGIN"
    python studio_tts_server.py
    ```
 5. Check `http://127.0.0.1:8766/health`. The first synthesis downloads the model and tokenizer into the local Hugging Face cache. Subsequent requests reuse the in-memory model.
@@ -54,7 +54,7 @@ Acceptance is not inferred from a successful HTTP health response: all three WAV
 
 - Edge TTS remains the default/hosted fallback; Qwen is explicitly selected and runs only on the user's PC.
 - No hosted TTS endpoint, new database table, new asset bucket, new job API, or paid service is added.
-- The browser uploads generated audio only through the existing authenticated workspace storage path. Source text is sent to localhost, not to a new hosted speech provider.
+- The browser sends generated audio to the authenticated workspace asset API, which stores it in the existing private Supabase Storage bucket; no browser service-role key or direct storage policy is required. Source text is sent to localhost, not to a new hosted speech provider.
 - Voice cloning is not included. If introduced later, require explicit speaker authorization, provenance and revocation controls.
 - Model weights are not committed to Git and are not downloaded by CI.
 
