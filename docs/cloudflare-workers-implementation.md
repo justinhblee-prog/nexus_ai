@@ -50,12 +50,12 @@ Workers Preview URLs are enabled explicitly. Workers Builds creates a stable bra
 
 A working Cloudflare-hosted login flow also requires coordinated Preview configuration on the existing FastAPI/Vercel service:
 
-1. Set Preview `NEXUS_HOSTED_APP_URL` to the exact Cloudflare Worker Preview origin so post-OAuth redirects return to the browser origin that owns the Supabase localStorage session.
-2. Set Preview `NEXUS_GOOGLE_OAUTH_REDIRECT_URI` to the Cloudflare Worker Preview callback URL `/api/hosted/youtube/callback`, and register that exact HTTPS callback URI in the Google OAuth client.
-3. If TikTok OAuth is used in this Preview, configure its redirect URI and register the exact callback URL as well.
-4. Keep these changes Preview-only. Do not alter Production OAuth callback settings or the existing Vercel production origin as part of this step.
+1. Set Preview `NEXUS_HOSTED_APP_URL` to the exact Cloudflare Worker Preview origin so the OAuth state record stores a return URI on the browser origin that owns the Supabase localStorage session.
+2. Keep Preview `NEXUS_GOOGLE_OAUTH_REDIRECT_URI` and `NEXUS_TIKTOK_OAUTH_REDIRECT_URI` pointed at their existing Vercel API callback URLs. The current API stores the provider callback URI and the initiating app return URI separately in the one-time Supabase OAuth state record. The provider returns to Vercel; after state validation and token persistence, the callback redirects the browser to the stored Cloudflare `NEXUS_HOSTED_APP_URL`.
+3. No Google or TikTok console callback URI change is required for this proxy arrangement, provided the existing Vercel callback URIs remain registered and unchanged.
+4. Keep `NEXUS_HOSTED_APP_URL` change Preview-only. Do not alter Production app URLs or provider callback settings.
 
-The Google/TikTok callback must pass through the Worker so the callback response can return to the Cloudflare origin. Leaving the provider callback pointed directly at Vercel will return the browser to Vercel, where the Cloudflare-origin Supabase browser session is not available.
+The OAuth callback does not need to pass through the Worker: the existing FastAPI callback consumes the one-time state from Supabase and redirects to the app return URI stored at flow initiation. Leaving Preview `NEXUS_HOSTED_APP_URL` pointed at Vercel would send the browser back to Vercel, where the Cloudflare-origin Supabase browser session is not available.
 
 The Worker validates the browser Origin against the incoming Worker origin and rewrites it to the API origin only after that check. This preserves the API's existing same-origin mutation guard without requiring wildcard CORS. Do not remove this check or strip Origin without validation.
 
