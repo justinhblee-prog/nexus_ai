@@ -24,6 +24,8 @@ on:
       - "integration/nexus-discovery-source-compliance-cloudflare-20261209"
       - "fix/nexus-studio-private-asset-api-20261210"
       - "fix/nexus-studio-private-asset-ui-20261210"
+      - "fix/nexus-studio-private-asset-ui-sync-20261210"
+      - "fix/nexus-studio-asset-job-isolation-20261210"
 
   push:
     branches:

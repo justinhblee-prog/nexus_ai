@@ -354,7 +354,7 @@ def process_one_job(
             for asset_id in asset_ids:
                 if not asset_id:
                     raise SupabaseAdminError("Studio timeline asset reference is invalid")
-                asset = admin.get_studio_asset(asset_id, workspace_id)
+                asset = admin.get_studio_asset(asset_id, workspace_id, job_id)
                 extension = {
                     "video/mp4": ".mp4", "image/png": ".png", "image/jpeg": ".jpg",
                     "audio/mpeg": ".mp3", "audio/wav": ".wav",

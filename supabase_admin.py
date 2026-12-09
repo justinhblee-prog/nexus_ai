@@ -500,7 +500,7 @@ class SupabaseAdminRestClient:
         document = rows[0].get("document")
         return document if isinstance(document, dict) else None
 
-    def get_studio_asset(self, asset_id, workspace_id):
+    def get_studio_asset(self, asset_id, workspace_id, job_id=None):
         rows = self._call(
             "GET", "shorts_assets",
             params={
@@ -514,7 +514,10 @@ class SupabaseAdminRestClient:
         if not rows:
             raise SupabaseAdminError("Studio media asset is unavailable", 404)
         row = rows[0]
-        row["content"] = self.download_storage_object(row["storage_key"])
+        storage_key = str(row.get("storage_key") or "")
+        if job_id is not None and not storage_key.startswith(f"{workspace_id}/{job_id}/"):
+            raise SupabaseAdminError("Studio media asset is outside the requested job", 403)
+        row["content"] = self.download_storage_object(storage_key)
         return row
 
     def get_job_studio_settings(self, job_id, workspace_id):

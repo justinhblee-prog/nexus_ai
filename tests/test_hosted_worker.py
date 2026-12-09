@@ -64,6 +64,41 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertTrue(finish_kwargs["output_storage_key"].startswith(JOB["workspace_id"] + "/"))
         self.assertEqual(finish_kwargs["title"], "Generated title")
 
+    def test_studio_project_assets_are_loaded_only_from_the_current_job(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.get_job_studio_project.return_value = {
+            "schema_version": 1, "project_id": "project-1", "revision": 1,
+            "tracks": [{
+                "id": "image-track", "kind": "image", "order": 0,
+                "clips": [{
+                    "id": "clip-1", "asset_id": "asset-1", "source_in_ms": 0,
+                    "source_out_ms": 1000, "timeline_start_ms": 0, "rate": 1.0,
+                }],
+            }],
+        }
+        admin.get_studio_asset.return_value = {"media_type": "image/png", "content": b"private-image"}
+        admin.list_job_platform_variants.return_value = []
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.create_asset.return_value = [{"asset_id": "rendered-asset"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            path = handle.name
+        renderer = Mock(return_value=(path, "Generated title", "Generated script"))
+        try:
+            processed = process_one_job(
+                admin, "worker-test", renderer=renderer,
+                validator=Mock(return_value={"ok": True, "errors": []}),
+            )
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+        self.assertTrue(processed)
+        admin.get_studio_asset.assert_called_once_with("asset-1", JOB["workspace_id"], JOB["job_id"])
+        self.assertEqual(renderer.call_args.kwargs["project_document"]["project_id"], "project-1")
+        self.assertEqual(set(renderer.call_args.kwargs["project_assets"]), {"asset-1"})
+
     def test_studio_settings_are_loaded_and_passed_to_renderer(self):
         admin = Mock()
         admin.claim_next_shorts_job.return_value = {**JOB, "script": "첫 문장. 둘째 문장. 셋째 문장. 넷째 문장."}

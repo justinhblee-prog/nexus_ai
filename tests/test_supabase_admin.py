@@ -135,10 +135,28 @@ class SupabaseAdminClientTests(unittest.TestCase):
         client = SupabaseAdminRestClient(ENV, http_request=http)
         project = client.get_job_studio_project("22222222-2222-4222-8222-222222222222", "wsp_11111111-1111-4111-8111-111111111111")
         self.assertEqual(project["project_id"], "project-1")
-        asset = client.get_studio_asset("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "wsp_11111111-1111-4111-8111-111111111111")
+        asset = client.get_studio_asset("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "wsp_11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222")
         self.assertEqual(asset["media_type"], "image/png")
         self.assertEqual(asset["content"], b"private-image-bytes")
         self.assertIn("/storage/v1/object/authenticated/nexus-shorts/", http.call_args.args[1])
+
+    def test_studio_asset_rejects_storage_key_from_another_job_before_download(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = [{
+            "asset_id": "asset-1",
+            "storage_key": "wsp_11111111-1111-4111-8111-111111111111/33333333-3333-4333-8333-333333333333/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-source.png",
+            "media_type": "image/png", "size_bytes": 1200,
+        }]
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        with self.assertRaisesRegex(SupabaseAdminError, "outside the requested job"):
+            client.get_studio_asset(
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "wsp_11111111-1111-4111-8111-111111111111",
+                "22222222-2222-4222-8222-222222222222",
+            )
+        self.assertEqual(http.call_count, 1)
 
     def test_job_event_insert_is_workspace_job_scoped_and_validated(self):
         http = Mock()
