@@ -13,7 +13,9 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
     def test_country_market_panels_and_filters_are_present(self):
         for region in ("KR", "US", "JP", "GB"):
             self.assertIn("'" + region + "'", self.html)
-            self.assertIn('value="' + region + '"', self.html)
+        self.assertIn("coverageRegions=Array.isArray(result.country_coverage)", self.html)
+        self.assertIn("regionCodes=[...new Set([...coverageRegions,...observedRegions]", self.html)
+        self.assertNotIn('<option value="KR">대한민국</option>', self.html)
         self.assertIn("function renderMarketIntelligence()", self.html)
         self.assertIn("market.signal_count", self.html)
         self.assertIn("market.source_count", self.html)
