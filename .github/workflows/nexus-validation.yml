@@ -30,10 +30,10 @@ on:
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
       - "integration/nexus-studio-cloudflare-20261209"
+      - "feat/nexus-trend-source-compliance-cloudflare-20261209"
 
 permissions:
   contents: read
-      - "feat/nexus-trend-source-compliance-cloudflare-20261209"
 
 jobs:
   python-tests:
