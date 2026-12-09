@@ -38,7 +38,13 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     by_region = {item["region"]: item for item in result["country_coverage"]}
     assert by_region["KR"]["coverage_status"] == "observed"
     assert by_region["KR"]["fresh_signal_count"] == 1
+    assert by_region["KR"]["observation_count"] == 1
+    assert by_region["KR"]["observation_topic_count"] == 1
+    assert by_region["KR"]["observation_source_count"] == 1
     assert by_region["US"]["fresh_signal_count"] == 1
+    assert by_region["US"]["observation_count"] == 1
+    assert result["global_summary"]["history_observation_count"] == 2
+    assert result["global_summary"]["history_market_count"] == 2
     assert by_region["US"]["coverage_status"] == "observed"
     assert by_region["JP"]["coverage_status"] == "not_observed"
     assert by_region["JP"]["signal_count"] == 0
@@ -89,6 +95,11 @@ def test_reads_more_than_two_thousand_observations_for_complete_bounded_history(
 
     assert sum(point["observation_count"] for point in result["global_timeseries"]) == 2101
     assert sum(point["observation_count"] for point in result["market_timeseries"]) == 2101
+    kr = next(item for item in result["country_coverage"] if item["region"] == "KR")
+    assert kr["observation_count"] == 2101
+    assert kr["observation_topic_count"] == 2101
+    assert result["global_summary"]["history_observation_count"] == 2101
+    assert result["global_summary"]["history_market_count"] == 1
     history_request = client.select.call_args_list[2].args[1]
     assert history_request["limit"] == "5000"
 
