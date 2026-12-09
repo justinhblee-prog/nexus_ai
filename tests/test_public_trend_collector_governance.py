@@ -32,3 +32,16 @@ def test_supabase_secrets_are_scoped_to_guard_and_write_steps():
     workflow = WORKFLOW.read_text(encoding="utf-8")
     assert workflow.count("NEXUS_SUPABASE_SECRET_KEY: ${{ secrets.NEXUS_SUPABASE_SECRET_KEY }}") == 2
     assert workflow.count("NEXUS_SUPABASE_URL: ${{ secrets.NEXUS_SUPABASE_URL }}") == 2
+
+def test_provider_policy_preserves_free_only_and_licensing_boundaries():
+    policy = (ROOT / "docs" / "NEXUS_TREND_SOURCE_COMPLIANCE.md").read_text(encoding="utf-8")
+    for phrase in (
+        "free access only",
+        "limited set of accepted testers",
+        "NEXUS_NAVER_DATALAB_ENABLED=true",
+        "non-commercial personal purposes",
+        "KRW 1,000 per barcode plus VAT",
+        "never compare a normalized ratio",
+        "No Naver API HUB credentials are assumed to exist",
+    ):
+        assert phrase in policy
