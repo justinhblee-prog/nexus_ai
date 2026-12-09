@@ -93,7 +93,7 @@ COMMIT;
 BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
-DO $
+DO $nexus_foreign_workspace_test$
 BEGIN
   BEGIN
     PERFORM public.save_hosted_shorts_job_studio_settings(current_setting('nexus.test.workspace_b'), current_setting('nexus.test.job_b')::uuid, '{}'::jsonb);
@@ -102,7 +102,7 @@ BEGIN
     NULL;
   END;
 END;
-$$;
+$nexus_foreign_workspace_test$;
 COMMIT;
 
 UPDATE public.shorts_jobs SET stage='rendering'
