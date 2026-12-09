@@ -8,14 +8,14 @@
 
 - `nexus-api`: `uvicorn main:app --host 0.0.0.0 --port 8503`; authenticated hosted API, no local SQLite startup or media rendering.
 - `nexus-trend-worker`: `python hosted_trend_worker.py`; opt-in collector that scans configured public feeds and writes source-attributed signals to Supabase.
-- Both containers must mount the **same persistent host directory** at `/var/lib/nexus/data`. The worker's `NEXUS_TREND_RADAR_DB_PATH` must point to `/var/lib/nexus/data/studio_data.db`.
+- Only the trend worker needs the persistent SQLite volume. The hosted API intentionally skips local SQLite startup and must not be coupled to this database mount. The worker's `NEXUS_TREND_RADAR_DB_PATH` must point to `/var/lib/nexus/data/studio_data.db`.
 - Do not run two trend workers against the same SQLite file. Keep the worker disabled until explicitly enabled after validation.
 
 ## Persistent storage contract
 
 1. Provision a dedicated OCI block volume only after the account, home region, Always Free eligibility, and available capacity are confirmed. Do not select a paid shape or expand beyond the Always Free allowance.
 2. Attach and mount it on the VM at `/var/lib/nexus/data`; configure OS-level mount persistence before starting containers.
-3. The container runs as UID/GID `10001:10001`. The mount directory must be writable by that identity (for example, host-side ownership `10001:10001`, mode `0750`). Never solve a permission error by running the API as root or making the directory world-writable.
+3. The trend-worker container runs as UID/GID `10001:10001`. The mount directory must be writable by that identity (for example, host-side ownership `10001:10001`, mode `0750`). Never solve a permission error by running the worker as root or making the directory world-writable.
 4. Keep SQLite on a local block filesystem, not an object-store mount or network filesystem. Keep the database, WAL, and SHM files together on that same mounted filesystem.
 5. Confirm free disk headroom and inode availability. Alert before the volume is full; do not silently delete observations to make space.
 
@@ -30,7 +30,7 @@ The mount itself must already be backed by the approved block volume; an ordinar
 
 ## Container launch shape (illustrative; not executed)
 
-Build or obtain the same reviewed ARM64 image artifact for both services. Supply secrets through a root-readable environment file or secret manager; never put secret values in shell history, source control, image layers, or logs.
+Build or obtain the reviewed ARM64 image artifact for both services. Supply secrets through a root-readable environment file or secret manager; never put secret values in shell history, source control, image layers, or logs.
 
 ```sh
 docker run -d --name nexus-api --restart unless-stopped \
@@ -79,7 +79,7 @@ Expected result: `ok`.
 
 - [ ] ARM64 image build passes on the exact reviewed commit; image digest is recorded.
 - [ ] API and worker run as UID/GID 10001; health endpoint returns locally without canonical-host redirect.
-- [ ] Persistent volume survives VM/container restart and is mounted at the same path in both containers.
+- [ ] Persistent volume survives VM/container restart and is mounted at the configured path in the trend-worker container.
 - [ ] SQLite integrity check passes before and after a restart; WAL behavior is verified.
 - [ ] A backup is restored into a separate directory and passes integrity/schema checks.
 - [ ] A test collector run uses the test/staging Supabase project and writes only expected public trend signal/history rows.
