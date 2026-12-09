@@ -1,0 +1,25 @@
+# CPU-only hosted FastAPI service.
+# Keep GPU rendering/inference on the existing local NVIDIA worker.
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg fonts-nanum libsm6 libxext6 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# The hosted API imports the Python application modules and serves the
+# first-party browser modules/pages from these paths. No Streamlit process,
+# GPU device, model weights, media library, or render worker is started here.
+COPY *.py ./
+COPY frontend/ ./frontend/
+COPY workspace.html signup.html ./
+RUN mkdir -p /app/data
+
+EXPOSE 8503
+CMD ["uvicorn", "api_server:app", "--host", "0.0.0.0", "--port", "8503"]
