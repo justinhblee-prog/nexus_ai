@@ -5,6 +5,9 @@
   "compatibility_date": "2026-12-09",
   "workers_dev": false,
   "preview_urls": true,
+  "build": {
+    "command": "python scripts/build_cloudflare_assets.py"
+  },
   "assets": {
     "directory": "./dist/cloudflare",
     "binding": "ASSETS"
