@@ -74,6 +74,22 @@
       .filter((point) => point && /^\d{4}-\d{2}-\d{2}$/.test(String(point.date || ""))
         && Number.isFinite(Number(point.observation_count)) && Number(point.observation_count) >= 0)
       .slice(-14);
+    const replayRows = (Array.isArray(data.market_timeseries) ? data.market_timeseries : [])
+      .filter((point) => point && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(point.date || ""))
+        && /^[A-Z]{2}$/.test(String(point.region || "").toUpperCase())
+        && Number.isFinite(Number(point.observation_count)) && Number(point.observation_count) > 0)
+      .slice(-5000);
+    const replayDays = [...new Set(replayRows.map((point) => point.date))].sort().slice(-14);
+    const replayByDate = new Map(replayDays.map((date) => [date, replayRows
+      .filter((point) => point.date === date)
+      .sort((a, b) => Number(b.observation_count) - Number(a.observation_count) || String(a.region).localeCompare(String(b.region)))]));
+    const replayMarkup = replayDays.length ? `<div class="ngi-replay" data-market-replay>
+      <div class="ngi-replay-head"><div><span class="ngi-kicker">MARKET HISTORY REPLAY</span><strong>날짜별 시장 관측 재생</strong><small>저장된 일별 관측만 표시합니다. 미수집 날짜·시장은 0으로 보간하지 않습니다.</small></div>
+        <output data-replay-date>${esc(replayDays[replayDays.length - 1])}</output></div>
+      <input type="range" min="0" max="${replayDays.length - 1}" value="${replayDays.length - 1}" step="1" data-replay-day aria-label="시장 관측 날짜 선택"/>
+      <div class="ngi-replay-scale"><span>${esc(replayDays[0])}</span><span>${esc(replayDays[replayDays.length - 1])}</span></div>
+      <div class="ngi-replay-summary" data-replay-summary aria-live="polite"></div>
+    </div>` : '<div class="ngi-replay-empty">시장별 날짜 관측 이력이 없어 재생할 데이터가 없습니다.</div>';
     const timelineChart = timeline.length ? (() => {
       const width = 720, top = 18, bottom = 142, height = bottom - top;
       const maxValue = Math.max(1, ...timeline.map((point) => Number(point.observation_count)));
@@ -265,6 +281,7 @@
           <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL SIGNAL MOMENTUM</span><h3>글로벌 관측 추이</h3><p class="ngi-disclaimer">실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다.</p></div>
             <span>${timeline.length ? `${number(timeline.length)}일 관측 이력` : "이력 대기 중"}</span></div>
           ${timelineChart}
+          ${replayMarkup}
         </section>
         <section class="ngi-section" aria-label="Country coverage"><div class="ngi-section-head"><div><span class="ngi-kicker">MARKET INTELLIGENCE</span><h3>국가별 수집 현황</h3></div><span>${number(countries)} / ${number(configured)} markets observed</span></div>
           <div class="ngi-market-grid">${countryCards || '<div class="ngi-empty">국가별 커버리지 데이터가 없습니다.</div>'}</div>
@@ -305,6 +322,27 @@
       onRegionSelect?.("");
     });
     applyFilters();
+    const replayControl = root.querySelector("[data-replay-day]");
+    const replayDate = root.querySelector("[data-replay-date]");
+    const replaySummary = root.querySelector("[data-replay-summary]");
+    const renderReplayDay = (index) => {
+      if (!replayControl || !replayDate || !replaySummary) return;
+      const date = replayDays[Math.max(0, Math.min(replayDays.length - 1, Number(index) || 0))];
+      const rows = replayByDate.get(date) || [];
+      replayDate.textContent = date;
+      replaySummary.innerHTML = rows.length
+        ? `<span class="ngi-replay-total">${number(rows.reduce((sum, row) => sum + Number(row.observation_count), 0))} observations · ${number(rows.length)} markets</span><div>${rows.map((row) => {
+            const code = String(row.region).toUpperCase();
+            const marketName = coverageByRegion.get(code)?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code;
+            return `<button type="button" data-replay-region="${esc(code)}"><strong>${esc(marketName)}</strong><span>${esc(code)} · ${number(row.observation_count)} observations</span></button>`;
+          }).join("")}</div>`
+        : '<span class="ngi-replay-total">이 날짜에 저장된 시장별 관측이 없습니다.</span>';
+      root.querySelectorAll(".ngi-map-point.is-replay-active").forEach((point) => point.classList.remove("is-replay-active"));
+      rows.forEach((row) => root.querySelector(`.ngi-map-point[data-map-country="${String(row.region).toUpperCase()}"]`)?.classList.add("is-replay-active"));
+      replaySummary.querySelectorAll("[data-replay-region]").forEach((button) => button.addEventListener("click", () => onRegionSelect?.(button.dataset.replayRegion)));
+    };
+    replayControl?.addEventListener("input", () => renderReplayDay(replayControl.value));
+    if (replayControl) renderReplayDay(replayControl.value);
     const propagationPanel = root.querySelector("[data-propagation-panel]");
     const showPropagation = (trend) => {
       if (!propagationPanel || !trend) return;
