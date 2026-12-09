@@ -179,8 +179,24 @@ class SupabaseRestClient:
         if response.status_code == 204:
             return None
         if not 200 <= response.status_code < 300:
-            if response.status_code in (401, 403):
+            detail = {}
+            if name in {"load_hosted_studio_project", "save_hosted_studio_project"}:
+                try:
+                    candidate = response.json()
+                    detail = candidate if isinstance(candidate, dict) else {}
+                except ValueError:
+                    detail = {}
+            code = detail.get("code")
+            if code == "40001":
+                message = "Studio project revision conflict"
+            elif code == "P0002":
+                message = "Workspace job not found"
+            elif code == "42501" or response.status_code in (401, 403):
                 message = "Workspace access denied by Supabase RLS"
+            elif code == "55000":
+                message = "Studio project is locked after rendering starts"
+            elif code == "22023":
+                message = "Studio project payload is invalid"
             elif response.status_code == 404:
                 message = "Requested workspace operation was not found"
             elif response.status_code == 409:
