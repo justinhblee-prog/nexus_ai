@@ -73,7 +73,10 @@ def _select_bounded_pages(client, table: str, params: dict, max_rows: int = 5000
         stamp = last.get("observed_at")
         observation_id = last.get("observation_id")
         if not stamp or not observation_id:
-            # Lightweight adapters without cursor fields retain one bounded read.
+            # Lightweight adapters that return the entire result in one call may
+            # omit primary keys; preserve that compatibility without offset paging.
+            if cursor is None and len(page) > safe_page:
+                return page[:safe_max]
             break
         next_cursor = (str(stamp), str(observation_id))
         if next_cursor == cursor:
