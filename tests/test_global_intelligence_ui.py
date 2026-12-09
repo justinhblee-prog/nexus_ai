@@ -441,6 +441,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("root.dataset.selectedCanonicalTopic", self.js)
         self.assertIn("candidateHasSourceObservation", self.js)
         self.assertIn("previousHasSourceObservation", self.js)
+        self.assertIn("root.dataset.selectedCanonicalTopic = id", self.js)
+        self.assertIn("render(root, data, onSelect, pipeline, selectedRegion, onRegionSelect, onFetchNewsEvidence)", self.js)
 
 if __name__ == "__main__":
     unittest.main()
