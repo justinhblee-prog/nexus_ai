@@ -1,7 +1,15 @@
 const API_PATHS = ["/api", "/output", "/docs", "/openapi.json", "/redoc"];
+const OAUTH_PROXY_PATTERNS = [
+  /^\/api\/hosted\/workspaces\/[^/]+\/(?:youtube|tiktok)\/connect$/,
+  /^\/api\/hosted\/(?:youtube|tiktok)\/callback$/
+];
 
 function isApiRequest(pathname) {
   return API_PATHS.some((prefix) => pathname === prefix || pathname.startsWith(prefix + "/"));
+}
+
+function isOAuthProxyRequest(pathname) {
+  return OAUTH_PROXY_PATTERNS.some((pattern) => pattern.test(pathname));
 }
 
 function apiOriginFromEnv(value, requestUrl) {
@@ -40,17 +48,20 @@ function jsonError(status, detail) {
 
 async function proxyApiRequest(request, env) {
   const incoming = new URL(request.url);
-  const apiOrigin = apiOriginFromEnv(env.NEXUS_API_ORIGIN, incoming);
+  const oauthRequest = isOAuthProxyRequest(incoming.pathname);
+  const configuredOrigin = oauthRequest ? env.NEXUS_OAUTH_API_ORIGIN : env.NEXUS_API_ORIGIN;
+  const apiOrigin = apiOriginFromEnv(configuredOrigin, incoming);
   if (!apiOrigin) {
-    return jsonError(503, "NEXUS API origin is not configured as a valid HTTPS origin.");
+    const label = oauthRequest ? "NEXUS OAuth API origin" : "NEXUS API origin";
+    return jsonError(503, label + " is not configured as a valid HTTPS origin.");
   }
 
-  // Enforce same-origin browser mutations at the edge before rewriting Origin
-  // to the upstream origin. The FastAPI origin guard then sees a same-origin
-  // request, while cross-site mutations are rejected here.
+  // Enforce same-origin browser requests at the edge before rewriting Origin
+  // to the selected upstream. The FastAPI origin guard then sees a same-origin
+  // request, while cross-site requests are rejected here.
   const browserOrigin = request.headers.get("origin");
   if (browserOrigin && browserOrigin !== incoming.origin) {
-    return jsonError(403, "Cross-origin mutation rejected.");
+    return jsonError(403, "Cross-origin request rejected.");
   }
 
   const upstreamUrl = new URL(incoming.pathname + incoming.search, apiOrigin);
@@ -111,7 +122,8 @@ export default {
       return new Response(JSON.stringify({
         status: "ok",
         platform: "cloudflare-workers",
-        api_origin_configured: Boolean(env.NEXUS_API_ORIGIN)
+        api_origin_configured: Boolean(env.NEXUS_API_ORIGIN),
+        oauth_origin_configured: Boolean(env.NEXUS_OAUTH_API_ORIGIN)
       }), {
         headers: {
           "content-type": "application/json; charset=utf-8",
