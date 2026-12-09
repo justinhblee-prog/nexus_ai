@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import worker from "../cloudflare/worker.js";
 
 const APP_ORIGIN = "https://nexus-preview.example.workers.dev";
-const API_ORIGIN = "https://nexus-api-preview.vercel.app";
-const OAUTH_ORIGIN = "https://nexus-oauth-preview.vercel.app";
+const API_ORIGIN = "https://nexus-api-preview.example.net";
+const OAUTH_ORIGIN = "https://nexus-oauth-preview.example.net";
 
 function assetEnv() {
   return {
@@ -189,8 +189,8 @@ test("missing primary or OAuth API origin fails closed", async () => {
 
 test("non-HTTPS, path-bearing, and same-host API origins are rejected", async () => {
   for (const invalid of [
-    "http://nexus-api-preview.vercel.app",
-    "https://nexus-api-preview.vercel.app/private/path",
+    "http://nexus-api-preview.example.net",
+    "https://nexus-api-preview.example.net/private/path",
     APP_ORIGIN
   ]) {
     const response = await worker.fetch(
