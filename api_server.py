@@ -1987,7 +1987,7 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         for region in sorted(fallback_by_region):
             ranked = sorted(fallback_by_region[region], key=lambda item: (int(item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()))
             fallback_items.extend({**item, "scope": "on_demand_public_feeds"} for item in ranked[: fallback_limits.get(region, 0)])
-        if selected_region and selected_region != "GLOBAL":
+        if selected_region:
             fallback_items = [item for item in fallback_items if str(item.get("region") or "").strip().upper() == selected_region]
         if not fallback_items:
             return result
@@ -5637,7 +5637,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
             "country_code": item.get("region"),
             "velocity_pct": item.get("growth_pct"),
             "observed_at": item.get("created_at"),
-        } for item in items if not selected_region or selected_region == "GLOBAL" or str(item.get("region") or "").strip().upper() == selected_region]
+        } for item in items if not selected_region or str(item.get("region") or "").strip().upper() == selected_region]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
         snapshot["selected_region"] = selected_region or None
         snapshot["scan"] = trend_data.get("scan") or {}
