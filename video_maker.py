@@ -1,3 +1,21 @@
+import os, glob, json, asyncio, requests, textwrap, logging
+from io import BytesIO
+from datetime import datetime
+from openai import OpenAI
+import edge_tts
+from script_templates import fallback_script, normalize_script_payload, split_manual_script
+from gtts import gTTS
+from PIL import Image, ImageDraw, ImageFont
+from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
+from procedural_visuals import create_procedural_background
+from video_encoding import write_video_with_fallback
+from voice_profiles import resolve_voice_settings
+from subtitle_layout import contrast_ratio, subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
+
+async def _synth_edge(text, voice, rate, pitch, out_path):
+    communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
+    await communicate.save(out_path)
+
 def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
     voice, rate, pitch, fallback_language = resolve_voice_settings(channel_name, voice_settings)
     try:
