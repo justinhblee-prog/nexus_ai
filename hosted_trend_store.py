@@ -76,7 +76,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         item["source_url"] = normalize_source_url(source_url) or None
         # Keep distinct source articles even when a feed repeats the same title.
         # Exact duplicates are collapsed only within the same market, source and URL.
-        dedupe_key = (region, source_name, normalized, item["source_url"])
+        dedupe_key = (
+            (region, source_name, normalized, item["source_url"])
+            if source_name else (region, normalized)
+        )
         if not topic or dedupe_key in seen:
             continue
         seen.add(dedupe_key)
