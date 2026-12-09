@@ -3234,8 +3234,8 @@ def hosted_youtube_callback(
         stage = "consume_state"
         admin = SupabaseAdminRestClient()
         state_data = admin.consume_oauth_state(state_hash)
-        if not state_data:
-            raise HTTPException(status_code=400, detail="OAuth state is invalid, expired, or already consumed")
+        if not state_data or state_data.get("provider") != "youtube":
+            raise HTTPException(status_code=400, detail="YouTube OAuth state is invalid, expired, or already consumed")
         stage = "validate_oauth_configuration"
         config = GoogleOAuthConfig.from_env()
         expected_return_uri = f"{config.app_url}/signup"
