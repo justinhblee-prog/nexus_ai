@@ -45,39 +45,45 @@ def _select_with_identity_fallback(client, table: str, params: dict, legacy_colu
         return client.select(table, fallback), False
 
 def _select_bounded_pages(client, table: str, params: dict, max_rows: int = 5000, page_size: int = 1000):
-    """Read a bounded result completely despite a lower PostgREST max-rows cap.
+    """Read bounded PostgREST pages with a composite keyset cursor.
 
-    Supabase's Data API can cap each response below the requested limit. Use an
-    exact RLS-filtered HEAD count, then advance by the number of rows actually
-    returned rather than by the requested page size.
+    Offset pagination can skip or repeat rows when new observations arrive before
+    an already-read page. The immutable primary key breaks timestamp ties, so
+    each request starts strictly after the last returned (observed_at, id) tuple.
     """
     safe_max = max(1, int(max_rows))
     safe_page = max(1, min(int(page_size), safe_max))
-    try:
-        total = client.count(table, params)
-    except (AttributeError, NotImplementedError):
-        total = None
-    if not isinstance(total, int) or isinstance(total, bool) or total < 0:
-        # Lightweight compatibility path for simple adapters and unit mocks.
-        request = dict(params)
-        request["limit"] = str(safe_max)
-        return client.select(table, request) or []
-
     rows = []
-    offset = 0
-    target = min(total, safe_max)
-    while offset < target:
-        requested = min(safe_page, target - offset)
+    cursor = None
+    while len(rows) < safe_max:
         request = dict(params)
-        request["limit"] = str(requested)
-        request["offset"] = str(offset)
+        request["limit"] = str(min(safe_page, safe_max - len(rows)))
+        if cursor is not None:
+            stamp, observation_id = cursor
+            request["or"] = (
+                f"(observed_at.lt.{stamp},"
+                f"and(observed_at.eq.{stamp},observation_id.gt.{observation_id}))"
+            )
         page = client.select(table, request) or []
         if not page:
             break
-        rows.extend(page[:requested])
-        offset += min(len(page), requested)
-    return rows
-
+        page = page[:safe_page]
+        rows.extend(page)
+        last = page[-1]
+        stamp = last.get("observed_at")
+        observation_id = last.get("observation_id")
+        if not stamp or not observation_id:
+            # Lightweight adapters without cursor fields retain one bounded read.
+            break
+        next_cursor = (str(stamp), str(observation_id))
+        if next_cursor == cursor:
+            break
+        cursor = next_cursor
+        if len(page) < safe_page:
+            # A configured PostgREST cap may be lower than requested. Keep paging
+            # until an empty response rather than treating a short page as EOF.
+            continue
+    return rows[:safe_max]
 
 def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
     """Return source-local ranks, measured history and honest per-market aggregates."""
@@ -164,7 +170,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     # remain useful for timelines and must not disappear from the dashboard.
     try:
         observation_select = (
-            "region,topic,source_name,source_score,source_score_label,source_rank,observed_at,source_url,"
+            "observation_id,region,topic,source_name,source_score,source_score_label,source_rank,observed_at,source_url,"
             + _IDENTITY_COLUMNS
         )
         observation_params = {
