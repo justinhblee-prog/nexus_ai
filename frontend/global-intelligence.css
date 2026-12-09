@@ -838,3 +838,32 @@
 .ngi-map-legend .is-stale:before{background:#d9a441}
 .ngi-country-shape.is-stale_only{fill:#65502b;stroke:#e8b96a;stroke-opacity:.85}
 #global-intelligence-root .ngi-market.is-stale{border-color:#b88a3c;background:linear-gradient(145deg,#382a16,#091b24)}
+
+
+/* Evidence-led timeline emphasis: chronology is descriptive, never a causal route. */
+.ngi-evidence-event.is-market-first {
+  border-left: 2px solid color-mix(in srgb, var(--accent, #5b91ff) 68%, transparent);
+  padding-left: 10px;
+}
+.ngi-evidence-event.is-earliest-record {
+  background: color-mix(in srgb, var(--accent, #5b91ff) 8%, var(--inset, #060a14));
+  border-radius: 8px;
+}
+.ngi-evidence-event.is-market-first > div > small {
+  color: var(--accent, #8ab4ff);
+}
+.ngi-evidence-event.is-earliest-record > div > strong::after {
+  content: " · EARLIEST OBSERVED";
+  color: var(--accent, #8ab4ff);
+  font-size: 9px;
+  letter-spacing: .06em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ngi-evidence-event.is-earliest-record {
+    animation: ngi-earliest-observation 900ms ease-out 1;
+  }
+  @keyframes ngi-earliest-observation {
+    from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, #5b91ff) 24%, transparent); }
+    to { box-shadow: 0 0 0 9px transparent; }
+  }
+}
