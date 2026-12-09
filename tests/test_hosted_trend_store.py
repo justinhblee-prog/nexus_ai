@@ -67,6 +67,31 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert len(result["market_comparison"]) == len(REGIONS)
 
 
+
+def test_reads_more_than_two_thousand_observations_for_complete_bounded_history():
+    client = Mock()
+    observations = [
+        {
+            "region": "KR",
+            "topic": f"topic-{index}",
+            "source_name": "KR Feed",
+            "observed_at": f"2026-12-{(index % 5) + 1:02d}T10:00:00+00:00",
+        }
+        for index in range(2101)
+    ]
+    client.select.side_effect = [
+        [],
+        [{"status": "success", "completed_at": "2026-12-09T12:00:00Z", "source_summary": {}}],
+        observations,
+    ]
+
+    result = read_shared_trends(client)
+
+    assert sum(point["observation_count"] for point in result["global_timeseries"]) == 2101
+    assert sum(point["observation_count"] for point in result["market_timeseries"]) == 2101
+    history_request = client.select.call_args_list[2].args[1]
+    assert history_request["limit"] == "5000"
+
 def test_preserves_historical_observations_when_current_scan_has_no_signals():
     client = Mock()
     client.select.side_effect = [
