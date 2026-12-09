@@ -62,6 +62,77 @@
     const crossLanguage = Array.isArray(data.cross_language_topics) ? data.cross_language_topics : [];
     const identityCandidates = Array.isArray(data.identity_candidates) ? data.identity_candidates : [];
     const canonicalIdentityAvailable = data.canonical_identity_metadata_available !== false;
+    const selectedCanonicalTopicId = crossLanguage.some((item) => item.canonical_topic_id === root.dataset.selectedCanonicalTopic)
+      ? root.dataset.selectedCanonicalTopic : (crossLanguage[0]?.canonical_topic_id || "");
+    root.dataset.selectedCanonicalTopic = selectedCanonicalTopicId;
+    const selectedPropagation = crossLanguage.find((item) => item.canonical_topic_id === selectedCanonicalTopicId) || null;
+    const firstByRegion = new Map();
+    (Array.isArray(selectedPropagation?.market_evidence) ? selectedPropagation.market_evidence : []).forEach((entry) => {
+      const region = String(entry.region || "").toUpperCase();
+      const coordinates = NEXUS_MARKET_COORDINATES[region];
+      const evidenceText = String(entry.match_evidence || "").trim();
+      const evidenceUrl = safeUrl(entry.match_evidence_url);
+      if (!coordinates || (!evidenceText && !evidenceUrl)) return;
+      const timestamp = Date.parse(String(entry.recorded_at || ""));
+      const candidate = {
+        region, coordinates, timestamp, recordedAt: entry.recorded_at || "",
+        timestampBasis: entry.timestamp_basis || "unknown",
+        sourceName: String(entry.source_name || "출처 미확인"),
+        sourceUrl: safeUrl(entry.source_url), evidenceText, evidenceUrl,
+        name: countryName(region, NEXUS_WORLD_COUNTRIES.find((item) => item.code === region)?.name || region),
+      };
+      const previous = firstByRegion.get(region);
+      if (!previous || (Number.isFinite(timestamp) && (!Number.isFinite(previous.timestamp) || timestamp < previous.timestamp))) {
+        firstByRegion.set(region, candidate);
+      }
+    });
+    const propagationSequence = [...firstByRegion.values()].sort((a, b) => {
+      const av = Number.isFinite(a.timestamp), bv = Number.isFinite(b.timestamp);
+      if (av !== bv) return av ? -1 : 1;
+      if (av && a.timestamp !== b.timestamp) return a.timestamp - b.timestamp;
+      return a.region.localeCompare(b.region);
+    });
+    const timedPropagationMarkets = propagationSequence.filter((item) => Number.isFinite(item.timestamp));
+    const allowedIdentityMethods = ["curated_alias_registry", "human_verified", "provider_entity_id"];
+    const hasVerifiedIdentity = selectedPropagation?.relationship_claim === "verified_entity_identity_only"
+      && allowedIdentityMethods.includes(selectedPropagation?.match_method);
+    const canDrawPropagation = Boolean(hasVerifiedIdentity && timedPropagationMarkets.length >= 2
+      && timedPropagationMarkets[0].timestamp < timedPropagationMarkets[1].timestamp);
+    const formatPropagationTime = (timestamp) => Number.isFinite(timestamp)
+      ? new Intl.DateTimeFormat(currentLocale(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(new Date(timestamp))
+      : "시간 정보 없음";
+    const mapXY = (market) => ({
+      x: 20 + (market.coordinates[0] + 180) / 360 * 960,
+      y: 18 + (90 - market.coordinates[1]) / 180 * 464,
+    });
+    const propagationArcMarkup = canDrawPropagation ? timedPropagationMarkets.slice(1).map((market, index) => {
+      const from = mapXY(timedPropagationMarkets[0]), to = mapXY(market);
+      const dx = to.x - from.x, dy = to.y - from.y;
+      const lift = Math.min(105, Math.max(28, Math.hypot(dx, dy) * 0.16));
+      const controlX = (from.x + to.x) / 2, controlY = (from.y + to.y) / 2 - lift;
+      const path = "M " + from.x.toFixed(1) + " " + from.y.toFixed(1) + " Q " + controlX.toFixed(1) + " " + controlY.toFixed(1) + " " + to.x.toFixed(1) + " " + to.y.toFixed(1);
+      return '<path id="ngi-propagation-arc-' + index + '" class="ngi-propagation-arc" d="' + path + '"><title>' + esc(timedPropagationMarkets[0].name) + ' — ' + esc(market.name) + ' · 검증된 동일 엔티티 근거 연결 · 인과 전파 아님</title></path>';
+    }).join("") : "";
+    const propagationNodeMarkup = propagationSequence.map((market, index) => {
+      const point = mapXY(market);
+      const basis = market.timestampBasis === "source_observed_at" ? "소스 관측 시각" : "레코드 생성 시각(대체)";
+      return '<g class="ngi-propagation-node' + (index === 0 ? " is-earliest" : "") + '" transform="translate(' + point.x.toFixed(1) + " " + point.y.toFixed(1) + ')"><circle r="12"/><text text-anchor="middle" dominant-baseline="central">' + (index + 1) + '</text><title>' + esc(market.name) + ' · ' + esc(formatPropagationTime(market.timestamp)) + ' · ' + basis + ' · 최초 관측</title></g>';
+    }).join("");
+    const propagationLayer = canDrawPropagation
+      ? '<g class="ngi-propagation-layer" aria-label="검증된 동일 엔티티 관측 순서 연결">' + propagationArcMarkup + propagationNodeMarkup + '</g>'
+      : '<g class="ngi-propagation-layer" aria-label="검증된 전파 연결 없음">' + propagationNodeMarkup + '</g>';
+    const propagationReason = canDrawPropagation
+      ? "연결선은 검증된 동일 엔티티 근거와 시장별 최초 관측 시각의 선후관계를 표시합니다. 실제 전달·인과관계를 뜻하지 않습니다."
+      : "서로 다른 시장의 검증된 동일 엔티티 근거와 서로 다른 관측 시각이 모두 확인되지 않아 방향성 연결선을 표시하지 않습니다.";
+    const propagationSequenceMarkup = propagationSequence.map((market, index) => {
+      const basis = market.timestampBasis === "source_observed_at" ? "소스 관측 시각" : "레코드 생성 시각(대체)";
+      const sourceLink = market.sourceUrl ? '<a href="' + esc(market.sourceUrl) + '" target="_blank" rel="noopener noreferrer">원문 ↗</a>' : "";
+      const evidenceLink = market.evidenceUrl ? '<a href="' + esc(market.evidenceUrl) + '" target="_blank" rel="noopener noreferrer">식별 근거 ↗</a>' : '<small>' + esc(market.evidenceText) + '</small>';
+      return '<li><span class="ngi-propagation-rank">' + (index + 1) + '</span><span><strong>' + esc(market.name) + '</strong><small>' + esc(formatPropagationTime(market.timestamp)) + ' · ' + basis + '</small><small>' + esc(market.sourceName) + '</small></span>' + sourceLink + evidenceLink + '</li>';
+    }).join("");
+    const propagationMarkup = selectedPropagation
+      ? '<section class="ngi-propagation-brief" aria-label="Evidence-gated trend spread"><div class="ngi-propagation-heading"><div><span class="ngi-kicker">OBSERVED ORDER · VERIFIED IDENTITY</span><strong>' + esc(selectedPropagation.canonical_topic_label) + '</strong><small>' + number(propagationSequence.length) + '개 시장 · ' + esc(selectedPropagation.match_method) + ' · 최초 관측 기준</small></div>' + (propagationSequence.length ? '<span class="ngi-propagation-earliest">최초 관측 시장 <b>' + esc(propagationSequence[0].name) + '</b><small>' + esc(formatPropagationTime(propagationSequence[0].timestamp)) + '</small></span>' : '') + '</div><ol class="ngi-propagation-sequence">' + propagationSequenceMarkup + '</ol><p class="ngi-propagation-guardrail">' + propagationReason + ' ‘최초 관측’은 실제 트렌드의 기원이라는 뜻이 아닙니다.</p></section>'
+      : '<section class="ngi-propagation-brief" aria-label="Evidence-gated trend spread"><div><span class="ngi-kicker">OBSERVED ORDER · VERIFIED IDENTITY</span><strong>검증된 다국어 주제 데이터 대기 중</strong><p>명시적 canonical ID, 시장별 근거, 관측 시각이 확인된 경우에만 연결선을 표시합니다. 제목 유사도만으로는 경로를 만들지 않습니다.</p></div></section>';
     const categories = Array.isArray(data.category_summary) ? data.category_summary : [];
     const scanCandidate = data.fallback_scan || data.scan;
     const scan = scanCandidate && typeof scanCandidate === "object" ? scanCandidate : {};
@@ -169,6 +240,7 @@
         ${propagationLayer}
         <text class="ngi-map-label" x="115" y="275">AMERICAS</text><text class="ngi-map-label" x="475" y="55">EUROPE / AFRICA</text><text class="ngi-map-label" x="770" y="300">ASIA PACIFIC</text>
       </svg></div>
+      ${propagationMarkup}
       <div class="ngi-map-legend"><span class="is-observed">최신 신호 관측</span><span class="is-stale">과거 신호만 있음</span><span class="is-scanned">수집 완료 · 신호 없음</span><span class="is-failed">수집 실패</span><span class="is-idle">수집 대상 미설정</span><span class="is-not-observed">수집 대상 · 아직 미관측</span></div>
       <div class="ngi-map-detail" data-map-detail aria-live="polite">지도에서 국가를 선택하면 해당 시장의 수집 결과와 트렌드 목록을 확인할 수 있습니다.</div>
     </section>`;
@@ -229,7 +301,7 @@
         return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`
           : `<span>${esc(title)} · 링크 미제공</span>`;
       }).join("");
-      return `<article class="ngi-overlap ngi-multilingual"><button type="button" class="ngi-overlap-select" data-canonical-topic="${esc(item.canonical_topic_id)}" aria-label="검증된 다국어 주제 선택: ${esc(item.canonical_topic_label)}"><strong>${esc(item.canonical_topic_label)}</strong><span>${(Array.isArray(item.languages) ? item.languages : []).map(esc).join(" · ")}</span><small>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</small></button><div class="ngi-overlap-evidence" aria-label="언어별 원문 관측">${links || '<span>원문 근거 미제공</span>'}</div><small class="ngi-identity-method">검증 방식: ${esc(item.match_method)} · 동일 엔티티 식별이며 전파 인과관계가 아닙니다</small></article>`;
+      return `<article class="ngi-overlap ngi-multilingual"><button type="button" class="ngi-overlap-select${item.canonical_topic_id === selectedCanonicalTopicId ? " is-selected" : ""}" data-canonical-topic="${esc(item.canonical_topic_id)}" aria-pressed="${item.canonical_topic_id === selectedCanonicalTopicId}" aria-label="검증된 다국어 주제 선택: ${esc(item.canonical_topic_label)}"><strong>${esc(item.canonical_topic_label)}</strong><span>${(Array.isArray(item.languages) ? item.languages : []).map(esc).join(" · ")}</span><small>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</small></button><div class="ngi-overlap-evidence" aria-label="언어별 원문 관측">${links || '<span>원문 근거 미제공</span>'}</div><small class="ngi-identity-method">검증 방식: ${esc(item.match_method)} · 동일 엔티티 식별이며 전파 인과관계가 아닙니다</small></article>`;
     }).join("");
     const crossLanguageMarkup = `<section class="ngi-section ngi-cross-language" aria-label="Verified cross-language topics">
       <div class="ngi-section-head"><div><span class="ngi-kicker">CANONICAL ENTITY INTELLIGENCE</span><h3>다국어 동일 주제 분석</h3><p class="ngi-disclaimer">명시적 canonical ID와 근거가 있는 항목만 묶습니다. 번역 유사도나 동시 유행만으로는 자동 통합하지 않습니다.</p></div></div>
@@ -567,6 +639,10 @@
           return evidenceResponse.json();
         });
         root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
+        root.querySelectorAll("[data-canonical-topic]").forEach((button) => button.addEventListener("click", () => {
+          root.dataset.selectedCanonicalTopic = String(button.dataset.canonicalTopic || "");
+          render(root, data, onSelect, pipeline, selectedRegion, onRegionSelect, onFetchNewsEvidence);
+        }));
         const detail = root.querySelector("[data-map-detail]");
         const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
         const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === region);
