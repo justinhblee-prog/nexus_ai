@@ -269,6 +269,17 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('GDELT 뉴스 출처를 조회하고 있습니다', self.js)
         self.assertIn('결과는 저장되지 않았습니다', self.js)
 
+    def test_dashboard_replays_persisted_market_history_by_date(self):
+        self.assertIn('data.market_timeseries', self.js)
+        self.assertIn('data-market-replay', self.js)
+        self.assertIn('data-replay-day', self.js)
+        self.assertIn('data-replay-region', self.js)
+        self.assertIn('renderReplayDay', self.js)
+        self.assertIn('is-replay-active', self.js)
+        self.assertIn('미수집 날짜·시장은 0으로 보간하지 않습니다', self.js)
+        self.assertIn('.ngi-replay-summary', self.css)
+        self.assertIn('.ngi-map-point.is-replay-active', self.css)
+
     def test_selected_trend_timeline_marks_earliest_and_first_observation_per_market(self):
         self.assertIn("rawEvidenceTimeline", self.js)
         self.assertIn("earliestEvidenceTime", self.js)
