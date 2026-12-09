@@ -314,3 +314,30 @@ def test_stale_only_market_is_not_mislabeled_as_freshly_observed():
     assert result["global_summary"]["observed_market_count"] == 1
     assert result["global_summary"]["fresh_observed_market_count"] == 0
     assert result["global_summary"]["stale_only_market_count"] == 1
+
+def test_same_title_from_same_source_keeps_distinct_article_urls_and_dedupes_exact_repeats():
+    client = Mock()
+    rows = [
+        {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+         "source_url": "https://news.example.kr/story-a", "created_at": "2026-12-09T09:00:00Z", "rank_no": 1},
+        {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+         "source_url": "https://news.example.kr/story-b", "created_at": "2026-12-09T09:01:00Z", "rank_no": 2},
+        {"region": "KR", "topic": "AI agents", "source_name": "KR News",
+         "source_url": "https://news.example.kr/story-a", "created_at": "2026-12-09T09:00:00Z", "rank_no": 1},
+    ]
+    client.select.side_effect = [
+        rows,
+        [{"status": "success", "completed_at": "2026-12-09T09:02:00Z",
+          "source_summary": {"KR News": {"region": "KR", "status": "success", "item_count": 2}}}],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+
+    assert len(result["items"]) == 2
+    assert {item["source_url"] for item in result["items"]} == {
+        "https://news.example.kr/story-a",
+        "https://news.example.kr/story-b",
+    }
+    assert result["country_coverage"][0]["signal_count"] == 2
+
