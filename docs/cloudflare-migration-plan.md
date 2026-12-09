@@ -3,7 +3,7 @@
 **Status (2026-12-09):** Cloudflare account connection and GitHub App authorization for `justinhblee-prog/nexus_ai` are complete. A Worker named `nexus-ai` exists, but no verified branch-isolated Preview deployment, DNS change, production cutover, or paid service activation has occurred.
 **Repository:** `justinhblee-prog/nexus_ai`
 **Preparation baseline:** Global Intelligence PR #143 head `b2ab351f40bb10c4529975e417ef50fa655ec8cd`
-**Decision:** Cloudflare is the target hosting platform and Vercel is excluded from the final NEXUS architecture. The current Vercel API endpoint is a temporary migration bridge only; it must be replaced by a verified non-Vercel Python/API runtime before Cloudflare Preview can be considered independently operable. No production cutover is approved.
+**Decision:** Cloudflare is the target hosting platform and Vercel is excluded from the final NEXUS architecture. Vercel is excluded from the target and runtime architecture. The Cloudflare Worker has no hardcoded API origin; API routes fail closed until a verified Python/API runtime is configured. No production cutover is approved.
 
 ## 1. Target architecture
 
@@ -34,7 +34,7 @@ Do not select a framework preset, build command, output directory, compatibility
 - An earlier dashboard deployment attempt failed. Later dashboard inspection showed no Preview build for branch `docs/cloudflare-migration-plan-20261209` at commit `1925e2f1e29f4f326370689052cf6207a3453ae9`. Therefore a live Cloudflare Preview URL and end-to-end application validation are still outstanding.
 - Dashboard Preview settings and the one-time legacy-to-Worker-Previews transition have not been verified as completed. Do not initiate that irreversible transition without separate explicit approval.
 - The dashboard showed version URLs, but a version URL is not proof of a branch-isolated Preview. Treat them as version URLs unless a Preview deployment tied to the intended branch and commit is confirmed.
-- The current Vercel Preview/API is only a temporary migration bridge while the non-Vercel Python/API runtime is built. It is not an approved target or rollback architecture. No DNS, Production route, OAuth provider callback, or billing setting has been changed.
+- The repository no longer hardcodes an API Preview origin. Worker API routes remain unavailable until a verified non-Vercel Python/API runtime is configured. No DNS, Production route, OAuth provider callback, or billing setting has been changed.
 
 ## 3. Phased migration
 
@@ -76,17 +76,17 @@ Acceptance requires real data and actual API responses. A static page render or 
 - Confirm OAuth redirect URI registration, callback behavior, cookie domain/samesite settings, API origins, webhook URLs, and cache bypass rules.
 - Prepare a reversible DNS/route switch with a documented rollback.
 - Switch production traffic only after explicit user approval.
-- Retain the temporary Vercel bridge only until the non-Vercel replacement passes acceptance; remove the bridge after the replacement's rollback window is complete.
+- Configure Cloudflare API origins only after the non-Vercel replacement passes acceptance; retain no Vercel runtime bridge.
 
 ### Phase E — remove the Vercel runtime dependency (mandatory; Vercel is not a target)
 
-The current Workers implementation is a **frontend/static-asset host plus a lightweight API proxy**. It is not yet independently operable: FastAPI endpoints and the existing OAuth callback runtime still execute on a temporary Vercel Preview bridge. This bridge is migration scaffolding only, not an approved hosting choice or fallback for the final architecture. Do not add new product features that depend on Vercel-specific behavior.
+The current Workers implementation is a **frontend/static-asset host plus a lightweight API proxy**. It is not yet independently operable: no non-Vercel Python/API runtime is configured. The repository no longer supplies a Vercel API origin and Worker API routes fail closed until an approved runtime is configured. Do not add Vercel-specific behavior.
 
 - Before commercial Production, move all required FastAPI routes, OAuth callback handling, webhooks, and scheduled backend tasks to a Python-capable runtime whose free allowance, commercial-use terms, persistent storage, availability, and concurrency have been verified.
 - Do not assume the Workers Free plan can run the existing FastAPI service, SQLite workflows, Python native dependencies, background threads, FFmpeg, GPU inference, or long-running media jobs.
 - Do not select a paid Cloudflare Containers plan or another paid host without explicit approval. A free-tier host that sleeps, has no durable storage, or cannot support required background work is not an acceptable production replacement.
-- Keep the existing Vercel Preview bridge only as a short-lived migration aid while implementing and validating a replacement; it is not part of the target architecture and must not be used as the basis for new integrations. Free Python-host candidates and their operational limits are compared in `docs/python-backend-hosting-options.md`; no provider has been selected.
-- Full Vercel retirement is complete only when the Cloudflare/approved replacement serves all required app routes and callbacks, and Vercel is no longer a runtime dependency. The current PR does not claim that milestone.
+- Do not restore a Vercel Preview bridge. Free Python-host candidates and their operational limits are compared in `docs/python-backend-hosting-options.md`; no provider has been selected.
+- The Vercel runtime dependency has been removed from the repository configuration, but full hosting migration is not complete until a non-Vercel Python/API runtime serves all required app routes and callbacks and passes end-to-end acceptance.
 
 
 ## 4. Free-tier guardrails
