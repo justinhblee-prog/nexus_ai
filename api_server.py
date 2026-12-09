@@ -154,7 +154,7 @@ async def enforce_local_origin_and_session(request, call_next):
     # hosted UI traffic to the configured canonical origin before loading the
     # page, so a Google OAuth callback returns to the same origin that owns the
     # initiating login session.
-    if is_hosted_auth_enabled() and request.method in ("GET", "HEAD") and not path.startswith("/api/"):
+    if is_hosted_auth_enabled() and request.method in ("GET", "HEAD") and path != "/healthz" and not path.startswith("/api/"):
         canonical_app_url = os.getenv("NEXUS_HOSTED_APP_URL", "").strip().rstrip("/")
         canonical = urlparse(canonical_app_url)
         canonical_host = (canonical.hostname or "").lower()
