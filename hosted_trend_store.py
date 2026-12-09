@@ -137,7 +137,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
                 "select": observation_select,
                 "period_type": f"eq.{period_type}",
                 "order": "observed_at.desc",
-                "limit": "2000",
+                "limit": "5000",
             },
             "region,topic,source_name,source_score,source_score_label,source_rank,observed_at,source_url",
         )
