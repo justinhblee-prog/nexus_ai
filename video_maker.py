@@ -1,22 +1,12 @@
 def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
-    voice, rate, pitch = VOICE_PROFILES.get(channel_name, ("ko-KR-SunHiNeural", "+13%", "+2Hz"))
-    if isinstance(voice_settings, dict):
-        selected_voice = voice_settings.get("voice_profile")
-        if selected_voice in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
-            voice = selected_voice
-        selected_rate = voice_settings.get("voice_rate", 12)
-        selected_pitch = voice_settings.get("voice_pitch", 2)
-        if isinstance(selected_rate, int) and not isinstance(selected_rate, bool) and -20 <= selected_rate <= 30:
-            rate = f"{selected_rate:+d}%"
-        if isinstance(selected_pitch, int) and not isinstance(selected_pitch, bool) and -10 <= selected_pitch <= 10:
-            pitch = f"{selected_pitch:+d}Hz"
+    voice, rate, pitch, fallback_language = resolve_voice_settings(channel_name, voice_settings)
     try:
         asyncio.run(_synth_edge(text, voice, rate, pitch, out_path))
         if os.path.exists(out_path) and os.path.getsize(out_path) > 500:
             return
     except Exception:
         pass
-    gTTS(text=text, lang="ko").save(out_path)
+    gTTS(text=text, lang=fallback_language).save(out_path)
 
 def get_caption_font(language, size):
     language = str(language or "ko").split("-")[0].lower()
