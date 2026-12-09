@@ -7,7 +7,8 @@ Open a queued job in the workspace job list and choose **타임라인 편집**. 
 ## Media tracks
 
 - Upload MP4 video, PNG/JPEG images, MP3/WAV audio. Each file is limited to 50 MB to stay within the current Supabase Free upload ceiling.
-- Files are stored in the existing private workspace bucket. The browser receives only short-lived signed preview URLs.
+- Files are uploaded through the authenticated workspace API, which validates membership, queued-job state, media signatures, size limits, and metadata before using the server-only Supabase key. The browser never receives a service key or writes directly to Storage.
+- Files remain in the existing private workspace bucket. Preview uses a five-minute signed URL issued after workspace membership checks.
 - The timeline shows video, image, and audio clips. Drag a clip to move it; set timeline start and source in/out values to move or trim precisely; split at a source timestamp or delete a clip.
 - Individual source clips can be previewed without making the bucket public.
 - The render worker accepts up to 32 unique referenced assets / 250 MB combined per job. Hosted rendered output is capped at 50 MB.
@@ -17,6 +18,7 @@ Open a queued job in the workspace job list and choose **타임라인 편집**. 
 - KO, EN, and JA subtitle tracks are independent. Select a language track, add or edit cue text and millisecond start/end times, or import an SRT/WebVTT file.
 - Export the selected track as SRT or WebVTT.
 - A local WhisperX service can generate timed cues from a local audio/video file. See [NEXUS local ASR worker](NEXUS_LOCAL_ASR_WORKER.md). The source file is sent to the loopback service, not to the hosted API.
+- When using a Cloudflare-hosted workspace, configure its exact HTTPS origin in the local `NEXUS_ASR_ALLOWED_ORIGINS` and `NEXUS_TTS_ALLOWED_ORIGINS` variables (no path, wildcard, or Vercel origin), then restart the local services. Browser Local Network Access permission may also be required.
 
 ## Save and render
 
@@ -31,4 +33,5 @@ Open a queued job in the workspace job list and choose **타임라인 편집**. 
 
 - 12 tracks, 128 media clips, 3,000 subtitle cues, 10-minute timeline duration.
 - Maximum frame size 7680×4320 and frame rate 120 FPS.
-- Advanced waveform editing, transitions/keyframes, and full workspace-wide KO/EN/JA UI translation are not yet included.
+- The primary workspace UI and Global Intelligence country/map labels support KO/EN/JA; a few less-used or provider-specific dynamic strings may remain Korean.
+- Advanced waveform editing, transitions/keyframes, and workspace-wide collaborative timeline editing are not yet included.
