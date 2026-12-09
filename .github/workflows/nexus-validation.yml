@@ -20,7 +20,8 @@ on:
       - "integration/nexus-scheduled-write-guard-cloudflare-20261209"
       - "integration/nexus-studio-cloudflare-release-20261209"
       - "feat/nexus-discovery-filters-cloudflare-20261209"
-      - "integration/nexus-discovery-source-compliance-cloudflare-20261209"      - "fix/nexus-studio-private-asset-api-20261210"
+      - "integration/nexus-discovery-source-compliance-cloudflare-20261209"
+      - "fix/nexus-studio-private-asset-api-20261210"
 
   push:
     branches:
