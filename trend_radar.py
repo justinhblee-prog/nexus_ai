@@ -80,7 +80,10 @@ RSS_FEEDS = tuple(
 
 
 def init_radar_db():
-    os.makedirs("data", exist_ok=True)
+    # Create the parent of the configured database path, not a hard-coded
+    # working-directory ./data folder. Hosted workers point DB_PATH at their
+    # mounted persistent volume; local development still resolves to ./data.
+    os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
     conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30)
     conn.execute("""CREATE TABLE IF NOT EXISTS trend_recommendations (
         id INTEGER PRIMARY KEY AUTOINCREMENT, period_type TEXT, region TEXT,
