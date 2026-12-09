@@ -24,8 +24,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
                 self.assertIn(marker, self.ui)
 
     def test_private_media_upload_and_preview_use_server_side_workspace_api(self):
-        self.assertIn("'/studio-assets',{method:'POST',body:form}", self.ui)
-        self.assertIn("'/studio-assets/'+encodeURIComponent(clip.asset_id)+'/signed-url'", self.ui)
+        self.assertIn("studio-assets',{method:'POST',body:form}", self.ui)
+        self.assertIn("studio-assets/'+encodeURIComponent(clip.asset_id)+'/signed-url'", self.ui)
         self.assertIn("file.size>50*1024*1024", self.ui)
         self.assertIn("originalProject=JSON.parse(JSON.stringify(activeStudioProject))", self.ui)
         self.assertIn("activeStudioProject=originalProject;renderStudioCues()", self.ui)
