@@ -14,9 +14,8 @@ from hosted_auth import (
     HostedAuthConfigurationError, HostedAuthError, extract_bearer_token,
     is_hosted_auth_enabled, public_auth_config, verify_access_token,
 )
-# Vercel's hosted ASGI runtime does not render local media or run the local
-# analytics/radar workers. Avoid importing MoviePy, Google client libraries,
-# and local schedulers on every serverless cold start.
+# Hosted ASGI runtimes do not render local media or run local analytics/radar
+# workers. Avoid importing the local video stack and schedulers in hosted mode.
 if is_hosted_auth_enabled():
     # Trend ingestion is read-only and lightweight; hosted requests may use it for a
     # cached public-feed fallback without loading the local video/analytics stack.
@@ -3223,7 +3222,7 @@ def hosted_youtube_callback(
 ):
     # Correlate OAuth failures without logging authorization codes, state,
     # PKCE verifiers, provider identities, or access/refresh tokens.
-    request_id = request.headers.get("x-vercel-id", "")
+    request_id = request.headers.get("x-request-id", "") or request.headers.get("cf-ray", "")
     if not re.fullmatch(r"[A-Za-z0-9:._-]{1,128}", request_id):
         request_id = "unavailable"
     stage = "validate_callback"
@@ -4055,7 +4054,7 @@ def hosted_cancel_job_schedule(workspace_id: str, schedule_id: UUID, request: Re
 
 
 # Local filesystem output is used only by the desktop/loopback studio.
-# Hosted Vercel requests use Supabase Storage and must not write to the read-only bundle.
+# Hosted requests use Supabase Storage and must not write to the application bundle.
 if not is_hosted_auth_enabled():
     os.makedirs("export", exist_ok=True)
     os.makedirs("output", exist_ok=True)
@@ -4781,8 +4780,8 @@ class DeliverySessionCreateReq(BaseModel):
 @app.get("/")
 def serve_home():
     # Resolve UI files relative to this module, not the process working directory.
-    # Vercel's serverless runtime and local test runners may start from different
-    # directories; a relative FileResponse path can otherwise fail after routing.
+    # Hosted runtimes and local test runners may start from different directories;
+    # resolve page assets relative to this module.
     app_dir = Path(__file__).resolve().parent
     # Hosted SaaS users enter through the Supabase-authenticated workspace UI.
     # The legacy single-operator dashboard remains available only in local mode.
