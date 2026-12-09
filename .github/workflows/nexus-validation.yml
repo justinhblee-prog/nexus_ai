@@ -11,6 +11,7 @@ on:
       - feat/nexus-demo-preview-safe-20261204
       - feat/nexus-global-intelligence-command-center-20261208
       - docs/cloudflare-migration-plan-20261209
+      - integration/nexus-global-intelligence-capacity-cloudflare-20261209
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
   push:
