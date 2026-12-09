@@ -38,10 +38,10 @@ def build() -> None:
     shutil.copy2(ROOT / "workspace.html", OUTPUT / "index.html")
     shutil.copytree(FRONTEND_DIR, OUTPUT / "frontend", dirs_exist_ok=True)
     (OUTPUT / "_headers").write_text(
-        "/*\\n"
-        "  X-Content-Type-Options: nosniff\\n"
-        "  X-Frame-Options: DENY\\n"
-        "  Referrer-Policy: strict-origin-when-cross-origin\\n",
+        "/*\n"
+        "  X-Content-Type-Options: nosniff\n"
+        "  X-Frame-Options: DENY\n"
+        "  Referrer-Policy: strict-origin-when-cross-origin\n",
         encoding="utf-8",
     )
 
@@ -50,6 +50,9 @@ def build() -> None:
         raise SystemExit("Cloudflare asset build did not produce the required HTML entrypoints.")
     if not (OUTPUT / "frontend" / "global-intelligence.js").is_file():
         raise SystemExit("Cloudflare asset build omitted Global Intelligence JavaScript.")
+    headers_text = (OUTPUT / "_headers").read_text(encoding="utf-8")
+    if "\\n" in headers_text or not headers_text.startswith("/*\n"):
+        raise SystemExit("Cloudflare _headers file must contain newline-delimited rules.")
     print(f"Cloudflare static assets ready: {OUTPUT.relative_to(ROOT)}")
 
 
