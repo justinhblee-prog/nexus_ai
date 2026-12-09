@@ -4,6 +4,10 @@
 **Constraint:** no paid upgrade, usage-based charge, or billing exposure without explicit approval.
 **Current split:** Cloudflare Workers hosts the frontend/edge proxy; the Python API, OAuth callback runtime, and media engine still need a separate runtime before Vercel can be retired.
 
+## Hosting decision boundary
+
+Vercel is explicitly excluded from the final NEXUS architecture. Any Vercel Preview/API origin currently present in `wrangler.jsonc` is temporary migration scaffolding only; it does not satisfy the Cloudflare migration acceptance gate. Do not build new product capabilities around that bridge. A non-Vercel Python/API runtime must pass OAuth callback/state, Supabase JWT/RLS, persistent storage, worker scheduling, restart recovery, and local render-worker connectivity before the bridge can be removed. Until then, Cloudflare Preview is an edge/frontend integration test, not an independently deployable NEXUS application.
+
 ## Why a second runtime is required
 
 The current NEXUS backend is a FastAPI/Python application with Supabase access, OAuth state handling, workspace authorization, collectors, local SQLite workflows, and long-running render/upload jobs. Cloudflare Workers Free is a lightweight edge runtime (100,000 requests/day, 10 ms CPU/request, 128 MB memory, 50 subrequests). It is appropriate for static delivery and a thin HTTP proxy, not a drop-in host for the entire current Python/media runtime.
