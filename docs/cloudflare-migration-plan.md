@@ -114,11 +114,11 @@ These are published plan limits, not a guarantee of the connected account's curr
 
 | Area | Cloudflare Workers Free + Workers Builds | Cloudflare Pages Free (alternative) | Vercel Hobby |
 |---|---:|---:|---:|
-| Dynamic requests | 100,000 Worker invocations/day | Pages Functions share Workers quota | 1,000,000 Function invocations/month |
-| Worker/function CPU | 10 ms CPU per Worker request | Same Workers limits for Functions | Vercel Function duration/CPU governed by Hobby limits |
-| Memory | 128 MB per Worker | Same Workers limits for Functions | Hobby included 360 GB-hours provisioned memory/month |
+| Dynamic requests | 100,000 Worker invocations/day | Pages Functions share Workers quota | 1,000,000 Function invocations/month with Fluid Compute; 100,000 on legacy Functions |
+| Worker/function CPU | 10 ms CPU per Worker request | Same Workers limits for Functions | Hobby Function duration: 10–60 seconds on legacy Functions; up to 300 seconds with Fluid Compute |
+| Memory | 128 MB per Worker | Same Workers limits for Functions | Up to 2 GB per Function; 360 GB-hours provisioned memory/month included with Fluid Compute |
 | Subrequests | 50 per Worker request | Same Workers limits for Functions | Different platform accounting |
-| Static asset requests | Free and unlimited | Free and unlimited | 1M CDN requests/month included |
+| Static asset requests | Free and unlimited | Free and unlimited | Up to 1,000,000 Edge Requests/month; 100 GB Fast Data Transfer included |
 | Static asset files | 20,000 per Worker version | 20,000 per site | 100 MB static upload limit per CLI deployment |
 | Individual static file | 25 MiB | 25 MiB | 100 MB static upload limit applies to deployment payload |
 | Build minutes | 3,000/month | 500 builds/month, 1 concurrent, 20-minute timeout | 6,000 build minutes/month, 1 concurrent, 45-minute build timeout |
@@ -130,11 +130,11 @@ These are published plan limits, not a guarantee of the connected account's curr
 ### Practical interpretation for NEXUS
 
 - **Cloudflare Workers is the better static frontend fit under free limits:** the HTML/CSS/JS asset path is served by the static asset router and those requests are free/unlimited. The Worker runs only for unmatched API/proxy/alias/health routes because `run_worker_first` is intentionally omitted.
-- **The 100,000/day Worker invocation ceiling still applies to proxied API calls.** The proxy is deliberately lightweight (one upstream subrequest, no rendering, no CPU-heavy parsing). It is not a place to run trend ingestion, video/voice rendering, or GPU inference.
+- **The 100,000/day Worker invocation ceiling still applies to proxied API calls.** The proxy is deliberately lightweight (one upstream subrequest, no rendering, no CPU-heavy parsing); network wait time does not count toward Worker CPU time. It is not a place to run trend ingestion, video/voice rendering, or GPU inference. Cloudflare Free also has a 100 MB incoming request-body limit on Free zones, so large media uploads should use the existing media pipeline or a separately approved direct-to-storage flow rather than being sent through this proxy.
 - **Workers Builds have a smaller monthly build-minute allowance than Vercel Hobby**, but the NEXUS asset packaging step is a small file-copy operation. Keep one concurrent build and avoid unnecessary branch pushes; verify actual usage in the account.
 - **Pages Free is not the chosen implementation.** Its 500-build/month and 20-minute timeout are useful comparison points, but Workers are the current Cloudflare recommendation for new Git-connected full-stack apps.
 - **Vercel Hobby is restricted to personal, non-commercial use** in Vercel's plan documentation. If NEXUS is operated as a commercial SaaS, Hobby is not the correct long-term plan even if its technical quotas appear sufficient.
-- Vercel's account-specific build-rate-limit gate has already blocked the current Preview check. This is an observed project/account restriction and is separate from the published generic Hobby quotas.
+- Vercel's Hobby Function invocation allowance depends on Fluid Compute: 1M/month with Fluid Compute, but 100K/month on legacy Functions. Its published Hobby build limits are 6,000 build minutes/month, one concurrent build, 45-minute timeout, and 100 deployments/day. Vercel's Hobby plan is restricted to personal/non-commercial use; NEXUS's intended commercial SaaS operation would require a plan that permits commercial use. The account-specific build-rate-limit gate has already blocked the current Preview check and is separate from the published generic plan quotas.
 - No paid upgrade is authorized. If any Cloudflare Free quota is exceeded, the feature should fail safely or pause; do not auto-upgrade or enable paid usage.
 
 Official sources:
