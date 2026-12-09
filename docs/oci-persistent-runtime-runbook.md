@@ -35,7 +35,6 @@ Build or obtain the reviewed ARM64 image artifact for both services. Supply secr
 ```sh
 docker run -d --name nexus-api --restart unless-stopped \
   --user 10001:10001 \
-  --mount type=bind,src=/var/lib/nexus/data,dst=/var/lib/nexus/data \
   --env-file /etc/nexus/api.env \
   -p 127.0.0.1:8503:8503 \
   nexus-api:reviewed-arm64
