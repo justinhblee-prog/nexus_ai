@@ -449,15 +449,15 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         bucket["regions"].add(item["region"])
         if item.get("source_name"):
             bucket["sources"].add(str(item.get("source_name")))
-        latest_observation = latest_observation_for_item(item)
+        first_observation = earliest_observation_for_item(item)
         bucket["evidence"].append({
             "region": item["region"],
             "topic": str(item.get("topic") or ""),
             "language": identity["canonical_topic_language"],
             "source_name": str(item.get("source_name") or "").strip() or None,
             "source_url": item.get("source_url"),
-            "recorded_at": (latest_observation or {}).get("observed_at") or item.get("created_at"),
-            "timestamp_basis": "source_observed_at" if latest_observation and latest_observation.get("observed_at") else "signal_record_created_at",
+            "recorded_at": (first_observation or {}).get("observed_at") or item.get("created_at"),
+            "timestamp_basis": "source_observed_at" if first_observation and first_observation.get("observed_at") else "signal_record_created_at",
             "match_method": identity["canonical_topic_match_method"],
             "match_evidence": identity["canonical_topic_evidence"] or None,
             "match_evidence_url": identity["canonical_topic_evidence_url"] or None,

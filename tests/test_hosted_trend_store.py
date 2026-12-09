@@ -503,3 +503,69 @@ def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creat
         "2026-12-09T08:00:00Z", "2026-12-09T09:00:00Z",
     ]
     assert all(entry["timestamp_basis"] == "source_observed_at" for entry in evidence)
+
+
+def test_cross_language_identity_uses_earliest_persisted_observation_per_market():
+    client = Mock()
+    common = {
+        "canonical_topic_id": "wikidata:q123",
+        "canonical_topic_label": "AI agents",
+        "canonical_topic_match_method": "human_verified",
+        "canonical_topic_evidence": "Human reviewed the same named entity across localized source records",
+        "canonical_topic_evidence_url": "https://www.wikidata.org/wiki/Q123",
+    }
+    client.select.side_effect = [
+        [
+            {
+                **common, "canonical_topic_language": "ko",
+                "region": "KR", "topic": "AI 에이전트", "source_name": "KR News",
+                "source_url": "https://example.kr/article/1", "created_at": "2026-12-02T10:00:00+00:00",
+                "rank_no": 1,
+            },
+            {
+                **common, "canonical_topic_language": "en",
+                "region": "US", "topic": "AI agents", "source_name": "US News",
+                "source_url": "https://example.com/article/1", "created_at": "2026-12-02T10:05:00+00:00",
+                "rank_no": 1,
+            },
+        ],
+        [{
+            "status": "success", "completed_at": "2026-12-02T10:10:00+00:00",
+            "source_summary": {
+                "KR News": {"region": "KR", "status": "success", "item_count": 1},
+                "US News": {"region": "US", "status": "success", "item_count": 1},
+            },
+        }],
+        [
+            {
+                "region": "KR", "topic": "AI 에이전트", "source_name": "KR News",
+                "source_url": "https://example.kr/article/1", "observed_at": "2026-12-01T08:00:00+00:00",
+            },
+            {
+                "region": "KR", "topic": "AI 에이전트", "source_name": "KR News",
+                "source_url": "https://example.kr/article/1", "observed_at": "2026-12-02T08:00:00+00:00",
+            },
+            {
+                "region": "US", "topic": "AI agents", "source_name": "US News",
+                "source_url": "https://example.com/article/1", "observed_at": "2026-12-01T09:00:00+00:00",
+            },
+            {
+                "region": "US", "topic": "AI agents", "source_name": "US News",
+                "source_url": "https://example.com/article/1", "observed_at": "2026-12-02T09:00:00+00:00",
+            },
+        ],
+    ]
+
+    result = read_shared_trends(client, limit=30)
+
+    assert result["canonical_identity_metadata_available"] is True
+    assert len(result["cross_language_topics"]) == 1
+    topic = result["cross_language_topics"][0]
+    assert topic["canonical_topic_id"] == "wikidata:q123"
+    assert topic["relationship_claim"] == "verified_entity_identity_only"
+    assert [(row["region"], row["recorded_at"]) for row in topic["market_evidence"]] == [
+        ("KR", "2026-12-01T08:00:00+00:00"),
+        ("US", "2026-12-01T09:00:00+00:00"),
+    ]
+    assert all(row["timestamp_basis"] == "source_observed_at" for row in topic["market_evidence"])
+
