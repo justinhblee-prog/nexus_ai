@@ -395,8 +395,12 @@ def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creat
         [
             {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
              "source_url": "https://example.kr/a", "observed_at": "2026-12-09T08:00:00Z"},
+            {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T11:00:00Z"},
             {"region": "US", "topic": "AI agents", "source_name": "US Feed",
              "source_url": "https://example.com/a", "observed_at": "2026-12-09T09:00:00Z"},
+            {"region": "US", "topic": "AI agents", "source_name": "US Feed",
+             "source_url": "https://example.com/a", "observed_at": "2026-12-09T12:00:00Z"},
         ],
     ]
 
