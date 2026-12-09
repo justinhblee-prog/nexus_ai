@@ -53,7 +53,7 @@ Acceptance is not inferred from a successful HTTP health response: all three WAV
 ## Integration boundaries
 
 - Edge TTS remains the default/hosted fallback; Qwen is explicitly selected and runs only on the user's PC.
-- No hosted TTS endpoint, new database table, new asset bucket, new job API, or paid service is added.
+- Qwen3-TTS remains a local-only engine: no hosted Qwen inference endpoint or paid speech service is added. The separate Studio timeline feature persists versioned projects through its own workspace-scoped API and migration, and stores media in the existing private workspace bucket.
 - The browser sends generated audio to the authenticated workspace asset API, which stores it in the existing private Supabase Storage bucket; no browser service-role key or direct storage policy is required. Source text is sent to localhost, not to a new hosted speech provider.
 - Voice cloning is not included. If introduced later, require explicit speaker authorization, provenance and revocation controls.
 - Model weights are not committed to Git and are not downloaded by CI.
