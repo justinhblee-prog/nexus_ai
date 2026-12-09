@@ -170,3 +170,18 @@ Official sources:
 
 ---
 **Current state:** planning artifact on a separate documentation branch; no application runtime change or deployment.
+
+
+## Preview OAuth origin consistency gate
+
+Before exercising hosted sign-in or provider connection flows on a Cloudflare Preview, configure the API Preview environment's `NEXUS_HOSTED_APP_URL` to the exact HTTPS Cloudflare Preview origin (no path, query, or fragment). The hosted API uses this value as the canonical browser origin and as the return destination after YouTube/TikTok OAuth callbacks. The Worker forwards the callback response's `Location` header to the browser, so a stale Vercel or Production value can send the user away from the Preview even when API proxying succeeds.
+
+Acceptance checks:
+
+- Confirm the API Preview's `NEXUS_HOSTED_APP_URL` equals the intended Cloudflare Preview origin; do not copy a Production value into Preview.
+- Confirm the provider callback URI stored in the API Preview's OAuth configuration exactly matches an already registered provider redirect URI. Do not change Google/TikTok provider-console settings as part of this check.
+- Start OAuth from the Cloudflare Preview and verify the provider returns to the configured callback, the callback response redirects to that same Preview's `/signup`, and the session is visible on the Preview origin that initiated the flow.
+- Verify a denied or failed OAuth attempt also returns to the same Preview origin without exposing authorization codes, state, tokens, or secrets in logs.
+- If the provider redirect URI cannot be safely exercised in an isolated Preview, mark OAuth end-to-end acceptance as blocked; do not treat the generic Worker proxy test as proof of a real provider round trip.
+
+This is a Preview-only configuration and acceptance gate. It does not authorize changes to Production OAuth callbacks, provider settings, DNS, or public publishing.
