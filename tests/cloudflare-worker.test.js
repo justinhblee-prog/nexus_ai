@@ -59,7 +59,10 @@ test("ordinary API proxy preserves path, query, method, and bearer token and dis
   try {
     const response = await worker.fetch(new Request(
       APP_ORIGIN + "/api/hosted/workspaces?limit=5",
-      { headers: { authorization: "Bearer example-token" } }
+      { headers: {
+        authorization: "Bearer example-token",
+        cookie: "nexus_session=browser-origin-only"
+      } }
     ), assetEnv());
     assert.equal(response.status, 200);
     assert.equal(captured.url, API_ORIGIN + "/api/hosted/workspaces?limit=5");
