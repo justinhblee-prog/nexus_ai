@@ -38,6 +38,10 @@ def build() -> None:
     shutil.copy2(ROOT / "workspace.html", OUTPUT / "index.html")
     shutil.copytree(FRONTEND_DIR, OUTPUT / "frontend", dirs_exist_ok=True)
     (OUTPUT / "_headers").write_text(
+        "/\n"
+        "  Cache-Control: no-store\n"
+        "/*.html\n"
+        "  Cache-Control: no-store\n"
         "/*\n"
         "  X-Content-Type-Options: nosniff\n"
         "  X-Frame-Options: DENY\n"
