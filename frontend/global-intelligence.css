@@ -867,3 +867,25 @@
     to { box-shadow: 0 0 0 9px transparent; }
   }
 }
+
+
+/* Date-stepped replay of persisted per-market observations only. */
+.ngi-replay{display:grid;gap:12px;margin-top:18px;padding:16px;border:1px solid var(--line,#263c5d);border-radius:12px;background:var(--inset,#060a14)}
+.ngi-replay-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ngi-replay-head>div{display:grid;gap:4px}
+.ngi-replay-head strong{font-size:13px;color:var(--text,#f4f7fb)}
+.ngi-replay-head small{font-size:11px;color:var(--muted,#91a0b8)}
+.ngi-replay-head output{font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent,#8ab4ff)}
+.ngi-replay input[type=range]{width:100%;accent-color:var(--accent,#5b91ff);cursor:pointer}
+.ngi-replay-scale{display:flex;justify-content:space-between;color:var(--muted,#91a0b8);font-size:10px;font-variant-numeric:tabular-nums}
+.ngi-replay-summary{display:grid;gap:9px}
+.ngi-replay-total{font-size:11px;color:var(--text,#f4f7fb)}
+.ngi-replay-summary>div{display:flex;flex-wrap:wrap;gap:7px}
+.ngi-replay-summary button{display:grid;gap:3px;text-align:left;padding:8px 10px;border:1px solid var(--line,#263c5d);border-radius:8px;background:var(--panel,#0b101d);color:var(--text,#f4f7fb);cursor:pointer}
+.ngi-replay-summary button:hover{border-color:var(--accent,#5b91ff)}
+.ngi-replay-summary button strong{font-size:11px}
+.ngi-replay-summary button span{font-size:10px;color:var(--muted,#91a0b8)}
+.ngi-map-point.is-replay-active .ngi-map-dot{stroke:#fff;stroke-width:2.5;r:9}
+.ngi-map-point.is-replay-active .ngi-map-pulse{opacity:.9;stroke:var(--accent,#8ab4ff);stroke-width:2}
+.ngi-replay-empty{margin-top:14px;padding:12px;border:1px dashed var(--line,#263c5d);border-radius:10px;color:var(--muted,#91a0b8);font-size:11px}
+@media(prefers-reduced-motion:no-preference){.ngi-map-point.is-replay-active .ngi-map-pulse{animation:ngi-replay-pulse 1.6s ease-out infinite}@keyframes ngi-replay-pulse{0%{r:8;opacity:.85}100%{r:19;opacity:0}}}
