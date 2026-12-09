@@ -14,13 +14,22 @@ from pathlib import Path
 
 
 MAX_DURATION_MS = 2_592_000_000  # Keep offline analysis aligned with API sanitization.
+DURATION_FIELDS = (
+    "previous_phase_elapsed_ms",
+    "persisting_media_elapsed_ms",
+    "total_elapsed_ms",
+)
+RENDER_EVENT_TYPES = {"render.phase", "render.completed", "render.failed"}
 
 
 def _duration_ms(value):
     """Accept only finite, non-boolean durations in the API's safe range."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    numeric = float(value)
+    try:
+        numeric = float(value)
+    except (OverflowError, ValueError):
+        return None
     if not math.isfinite(numeric) or numeric < 0 or numeric > MAX_DURATION_MS:
         return None
     return numeric
@@ -48,10 +57,25 @@ def analyze_events(payload, concurrency=1, min_samples=20):
     if not 1 <= min_samples <= 10000:
         raise ValueError("min_samples must be between 1 and 10000")
 
+    raw_events = _events_from_payload(payload)
+    quality = {
+        "input_event_count": len(raw_events),
+        "accepted_event_count": 0,
+        "ignored_non_object_event_count": 0,
+        "ignored_missing_job_id_count": 0,
+        "duplicate_event_id_count": 0,
+        "non_object_details_count": 0,
+        "unrecognized_event_type_count": 0,
+        "invalid_duration_field_counts": {field: 0 for field in DURATION_FIELDS},
+    }
     by_job = defaultdict(list)
     seen_event_ids = set()
-    for event in _events_from_payload(payload):
-        if not isinstance(event, dict) or not event.get("job_id"):
+    for event in raw_events:
+        if not isinstance(event, dict):
+            quality["ignored_non_object_event_count"] += 1
+            continue
+        if not event.get("job_id"):
+            quality["ignored_missing_job_id_count"] += 1
             continue
         # Page exports may overlap when operators retry pagination. Ignore the
         # same persisted event twice so duplicated pages cannot inflate samples.
@@ -59,8 +83,21 @@ def analyze_events(payload, concurrency=1, min_samples=20):
         if event_id is not None:
             event_id = str(event_id)
             if event_id in seen_event_ids:
+                quality["duplicate_event_id_count"] += 1
                 continue
             seen_event_ids.add(event_id)
+
+        quality["accepted_event_count"] += 1
+        kind = event.get("event_type")
+        if kind not in RENDER_EVENT_TYPES:
+            quality["unrecognized_event_type_count"] += 1
+        details = event.get("details")
+        if details is not None and not isinstance(details, dict):
+            quality["non_object_details_count"] += 1
+        elif isinstance(details, dict):
+            for field in DURATION_FIELDS:
+                if field in details and _duration_ms(details[field]) is None:
+                    quality["invalid_duration_field_counts"][field] += 1
         by_job[str(event["job_id"])].append(event)
 
     stage_samples = defaultdict(list)
@@ -129,6 +166,7 @@ def analyze_events(payload, concurrency=1, min_samples=20):
             "guarantee; excludes queue gaps, resource contention, retries, "
             "platform variants, and provider limits."
         ),
+        "data_quality": quality,
         "stages": stages,
     }
 
