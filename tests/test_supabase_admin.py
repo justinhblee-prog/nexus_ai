@@ -37,6 +37,24 @@ class SupabaseAdminClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.rpc("drop_everything", {})
 
+    def test_naver_trend_budget_reservation_uses_atomic_service_rpc(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = True
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        self.assertTrue(client.reserve_naver_search_trend_request("2026-12", 1000))
+        self.assertTrue(http.call_args.args[1].endswith("/rpc/reserve_naver_search_trend_request"))
+        self.assertEqual(http.call_args.kwargs["json"], {"p_month": "2026-12", "p_budget": 1000})
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
+
+    def test_naver_trend_budget_reservation_rejects_invalid_inputs(self):
+        client = SupabaseAdminRestClient(ENV, http_request=Mock())
+        for month, budget in (("2026-13", 10), ("2026-12", 0), ("2026-12", 50001), ("2026-12", True)):
+            with self.subTest(month=month, budget=budget):
+                with self.assertRaises(ValueError):
+                    client.reserve_naver_search_trend_request(month, budget)
+
     def test_upsert_credential_encodes_ciphertext_as_bytea_hex(self):
         http = Mock()
         response = Mock(status_code=204)

@@ -8,6 +8,7 @@ on:
       - "main"
       - "integration/nexus-main-product-stack-20261205"
       - "integration/nexus-safe-stack-20261206"
+      - "feat/nexus-trend-source-governance-20261208"
       - "feat/backend-followup-orchestration"
       - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"
@@ -35,6 +36,7 @@ on:
       - "integration/nexus-l0-l3-finalization-20261204"
       - "feat/nexus-discovery-country-filters-20261208"
       - "feat/nexus-trend-source-governance-20261208"
+      - "feat/nexus-naver-datalab-adapter-20261208"
 jobs:
   validate:
     runs-on: ubuntu-latest

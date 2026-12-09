@@ -98,6 +98,8 @@ def main() -> None:
         "integration/nexus-main-product-stack-20261205",
         # Explicit stacked integration base for follow-up Studio feature PRs.
         "integration/nexus-safe-stack-20261206",
+        # Explicit stacked base for opt-in NAVER API HUB adapter work; remains Draft and isolated.
+        "feat/nexus-trend-source-governance-20261208",
     }
     # A dedicated main-based integration PR is permitted only while Draft.
     # This does not authorize direct pushes or merging; all existing approval gates remain.
