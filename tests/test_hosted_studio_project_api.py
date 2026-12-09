@@ -260,5 +260,46 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(result["url"], "https://storage.example/signed/private")
         admin.create_signed_url.assert_called_once_with(client.select.return_value[0]["storage_key"], 300)
 
+    def test_asset_upload_rejects_mismatched_mp4_signature_before_storage(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [],
+        ]
+        admin = Mock()
+        upload = Mock()
+        upload.filename = "spoofed.mp4"
+        upload.content_type = "video/mp4"
+        upload.read = AsyncMock(return_value=b"not-an-mp4-container")
+        upload.close = AsyncMock()
+        request = self.request()
+        request.form = AsyncMock(return_value={"file": upload})
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    with self.assertRaises(HTTPException) as raised:
+                        asyncio.run(self.api.hosted_studio_asset_upload(WORKSPACE_ID, JOB_ID, request))
+        self.assertEqual(raised.exception.status_code, 415)
+        admin.upload_storage_object.assert_not_called()
+        admin.create_asset.assert_not_called()
+        upload.close.assert_awaited_once()
+
+    def test_asset_upload_enforces_per_job_asset_count_before_reading_file(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [{"asset_id": str(index), "size_bytes": 1} for index in range(32)],
+        ]
+        request = self.request()
+        request.form = AsyncMock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient") as admin_class:
+                    with self.assertRaises(HTTPException) as raised:
+                        asyncio.run(self.api.hosted_studio_asset_upload(WORKSPACE_ID, JOB_ID, request))
+        self.assertEqual(raised.exception.status_code, 409)
+        request.form.assert_not_awaited()
+        admin_class.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
