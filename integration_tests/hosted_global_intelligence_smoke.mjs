@@ -184,7 +184,7 @@ try {
   if (await radar.locator(".ngi-filter-empty").isVisible()) throw new Error("Filter reset did not clear the no-match state");
   if (await radar.locator(".ngi-trend:visible").count() !== 5) throw new Error("Filter reset did not restore all trend cards");
 
-  await radar.locator('[data-select="0"]').click();
+  await radar.locator('[data-select="2"]').click(); // The two canonical-topic fixtures precede the Google Trends approval fixture.
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (approvalRequests.length !== 1) throw new Error("Selecting a trend did not create exactly one first-stage approval request");
   if (approvalRequests[0].topic !== "NEXUS Global Radar Signal" || approvalRequests[0].region !== "KR" ||
