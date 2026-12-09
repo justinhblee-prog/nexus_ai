@@ -11,7 +11,7 @@
   },
   "previews": {
     "vars": {
-      "NEXUS_API_ORIGIN": "https://neural-network-git-feat-nexus-global-in-0606f9-justinhblee-9540.vercel.app",
+      "NEXUS_API_ORIGIN": "https://neural-network-git-integration-nexus-gl-47cbf1-justinhblee-9540.vercel.app",
       "NEXUS_OAUTH_API_ORIGIN": "https://neural-network-git-integration-nexus-gl-47cbf1-justinhblee-9540.vercel.app"
     }
   }
