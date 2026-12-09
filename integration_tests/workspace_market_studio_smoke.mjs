@@ -4,16 +4,17 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
 const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
 const requests = [];
+const trendLimits = [];
 let trendApprovalItems = [];
 let trendApprovalRequestBody = null;
 let voicePreviewBody = null;
 let createJobBody = null;
 let preferencesSaveBody = null;
 const trends = [
-  { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", observed_at: "2026-12-02T00:00:00Z", history: [] },
-  { region: "US", topic: "US Robotics Trend", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", rank_no: 1, source_rank: 1, source_score: 79, history: [] },
-  { region: "JP", topic: "Japan Anime Trend", source_name: "Google Trends JP", source_url: "https://trends.google.com/trending?geo=JP", rank_no: 1, source_rank: 1, source_score: 74, history: [] },
-  { region: "GB", topic: "UK Climate Trend", source_name: "Google Trends GB", source_url: "https://trends.google.com/trending?geo=GB", rank_no: 1, source_rank: 1, source_score: 70, history: [] }
+  { region: "KR", topic: "Korea AI Creator Trend", category: "technology", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", growth_pct: 12.5, source_status: "success", observed_at: "2026-12-02T00:00:00Z", history: [] },
+  { region: "US", topic: "US Robotics Trend", category: "technology", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", rank_no: 1, source_rank: 1, source_score: 79, growth_pct: -4.2, source_status: "success", history: [] },
+  { region: "JP", topic: "Japan Anime Trend", category: "entertainment", source_name: "Google Trends JP", source_url: "https://trends.google.com/trending?geo=JP", rank_no: 1, source_rank: 1, source_score: 74, source_status: "failed", stale: true, history: [] },
+  { region: "GB", topic: "UK Climate Trend", category: "news", source_name: "Google Trends GB", source_url: "https://trends.google.com/trending?geo=GB", rank_no: 1, source_rank: 1, source_score: 70, source_status: "success", history: [] }
 ];
 
 try {
@@ -85,7 +86,7 @@ try {
       global_timeseries: [], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" },
       fallback_scan: null, fallback_scanned_regions: [], fallback_regions: []
     });
-    if (path.endsWith("/trends")) return json({ items: trends, market_summary: {
+    if (path.endsWith("/trends")) { trendLimits.push({ period: url.searchParams.get("period") || "daily", limit: url.searchParams.get("limit") }); return json({ items: trends, market_summary: {
       KR: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
       US: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
       JP: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
@@ -104,7 +105,7 @@ try {
       { topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }
     ], category_summary: [
       { category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }
-    ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" }, observation_store_available: false });
+    ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" }, inventory_truncated: false, observation_store_available: false }); }
     if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { layout: "intelligence", theme: "light", accent: "#e60023", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
     if (path.endsWith("/preferences") && request.method() === "PUT") { preferencesSaveBody = request.postDataJSON(); return json({ ok: true }); }
     if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
@@ -139,6 +140,39 @@ try {
   if (!(await radar.locator('[aria-label="Category intelligence"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
   if (!(await radar.locator('[aria-label="Global observation timeline"]').innerText()).includes("실제 관측 이력이 쌓이면")) throw new Error("Empty observation history was not presented honestly");
   if (!(await radar.locator('[aria-label="Country coverage"]').innerText()).includes("독일")) throw new Error("Unobserved market coverage did not render");
+
+  await page.locator('[data-view="discovery"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-discovery")?.classList.contains("active"));
+  const trendRows = page.locator("#trends .trend");
+  await page.waitForFunction(() => document.querySelectorAll("#trends .trend").length === 4);
+  if (!trendLimits.some(item => item.period === "daily" && item.limit === "500")) throw new Error("Initial Discovery load must request the bounded 500-row inventory");
+  if (await page.locator('#trend-region-filter option[value="DE"]').count() !== 1) throw new Error("Market filter must include configured unobserved markets from coverage metadata");
+  const weeklyTrendResponse = page.waitForResponse(response => response.url().includes("/trends?") && new URL(response.url()).searchParams.get("period") === "weekly");
+  await page.locator("#trend-period-filter").selectOption("weekly");
+  await weeklyTrendResponse;
+  if (!trendLimits.some(item => item.period === "weekly" && item.limit === "500")) throw new Error("Weekly Discovery reload must preserve the bounded 500-row inventory");
+  const dailyTrendResponse = page.waitForResponse(response => response.url().includes("/trends?") && new URL(response.url()).searchParams.get("period") === "daily");
+  await page.locator("#trend-period-filter").selectOption("daily");
+  await dailyTrendResponse;
+  await page.locator("#trend-category-filter").selectOption("entertainment");
+  if (await trendRows.count() !== 1 || !(await trendRows.first().innerText()).includes("Japan Anime Trend")) throw new Error("Category filter did not isolate the matching trend");
+  await page.locator("#trend-category-filter").selectOption("ALL");
+  await page.locator("#trend-momentum-filter").selectOption("rising");
+  if (await trendRows.count() !== 1 || !(await trendRows.first().innerText()).includes("Korea AI Creator Trend")) throw new Error("Rising filter must use measured same-source growth only");
+  await page.locator("#trend-momentum-filter").selectOption("falling");
+  if (await trendRows.count() !== 1 || !(await trendRows.first().innerText()).includes("US Robotics Trend")) throw new Error("Falling filter did not isolate negative measured growth");
+  await page.locator("#trend-momentum-filter").selectOption("unavailable");
+  if (await trendRows.count() !== 2) throw new Error("Missing comparable history must remain unavailable, not zero growth");
+  await page.locator("#trend-momentum-filter").selectOption("ALL");
+  await page.locator("#trend-freshness-filter").selectOption("stale");
+  if (await trendRows.count() !== 1 || !(await trendRows.first().innerText()).includes("Japan Anime Trend")) throw new Error("Stale filter did not isolate retained stale data");
+  await page.locator("#trend-freshness-filter").selectOption("failed");
+  if (await trendRows.count() !== 1 || !(await trendRows.first().innerText()).includes("Japan Anime Trend")) throw new Error("Failed-source filter did not expose the failed market");
+  await page.locator("#trend-freshness-filter").selectOption("fresh");
+  if (await trendRows.count() !== 3) throw new Error("Fresh filter must exclude failed and stale provider data");
+  await page.locator("#trend-freshness-filter").selectOption("ALL");
+  await page.locator('[data-view="dashboard"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
 
   await radar.locator("[data-open-operations]").click();
   await page.waitForFunction(() => document.querySelector("#view-operations")?.classList.contains("active"));

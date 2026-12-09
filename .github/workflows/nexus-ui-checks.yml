@@ -31,6 +31,7 @@ on:
       - "feat/nexus-global-intelligence-command-center-20261208"
       - "integration/nexus-studio-cloudflare-20261209"
       - "feat/nexus-trend-source-compliance-cloudflare-20261209"
+      - "feat/nexus-discovery-filters-cloudflare-20261209"
 
 jobs:
   validate:

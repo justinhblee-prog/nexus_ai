@@ -25,6 +25,7 @@ on:
       - "workspace.html"
       - "signup.html"
       - "frontend/**"
+      - "dist/cloudflare/**"
       - ".github/workflows/cloudflare-preview-validation.yml"
 
 permissions:

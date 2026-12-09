@@ -13,7 +13,9 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
     def test_country_market_panels_and_filters_are_present(self):
         for region in ("KR", "US", "JP", "GB"):
             self.assertIn("'" + region + "'", self.html)
-            self.assertIn('value="' + region + '"', self.html)
+        self.assertIn("coverageRegions=Array.isArray(result.country_coverage)", self.html)
+        self.assertIn("regionCodes=[...new Set([...coverageRegions,...observedRegions]", self.html)
+        self.assertNotIn('<option value="KR">대한민국</option>', self.html)
         self.assertIn("function renderMarketIntelligence()", self.html)
         self.assertIn("market.signal_count", self.html)
         self.assertIn("market.source_count", self.html)
@@ -92,6 +94,29 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#trends .trend{grid-template-columns:minmax(0,1fr);width:100%;min-width:0}", self.html)
         self.assertIn("#trends .trend .item-main{width:100%;min-width:0}", self.html)
         self.assertIn("#trends .trend .toolbar{display:flex;width:100%;min-width:0;flex-wrap:wrap", self.html)
+
+    def test_discovery_filters_cover_category_momentum_freshness_and_dynamic_markets(self):
+        self.assertIn('id="trend-category-filter"', self.html)
+        self.assertIn('id="trend-momentum-filter"', self.html)
+        self.assertIn('id="trend-freshness-filter"', self.html)
+        self.assertIn("trends?limit=500", self.html)
+        self.assertIn("trends?period='+period+'&limit=500", self.html)
+        self.assertIn("result.inventory_truncated", self.html)
+        self.assertIn("category==='ALL'||String(t.category||t.topic_category||'other').trim()===category", self.html)
+        self.assertIn("momentum==='rising'&&hasGrowth&&growth>0", self.html)
+        self.assertIn("momentum==='falling'&&hasGrowth&&growth<0", self.html)
+        self.assertIn("isStale=Boolean(t.stale)", self.html)
+        self.assertIn("freshness==='stale'&&isStale", self.html)
+        self.assertIn("freshness==='failed'&&isFailed", self.html)
+        self.assertIn("coverageRegions=Array.isArray(result.country_coverage)", self.html)
+        self.assertIn("regionCodes=[...new Set([...coverageRegions,...observedRegions]", self.html)
+        self.assertIn("new Intl.DisplayNames([settings.locale||'ko'],{type:'region'})", self.html)
+        self.assertNotIn('<option value="KR">대한민국</option>', self.html)
+        self.assertNotIn('<option value="US">미국</option>', self.html)
+        self.assertIn("function trendSparkline(item)", self.html)
+        self.assertIn("source_rank", self.html)
+        self.assertIn("growth_pct", self.html)
+
 
 if __name__ == "__main__":
     unittest.main()
