@@ -1,4 +1,5 @@
 """Tests for honest multi-market coverage aggregation."""
+import unittest
 from unittest.mock import Mock
 
 from hosted_trend_store import REGIONS, read_shared_trends
@@ -503,3 +504,70 @@ def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creat
         "2026-12-09T08:00:00Z", "2026-12-09T09:00:00Z",
     ]
     assert all(entry["timestamp_basis"] == "source_observed_at" for entry in evidence)
+
+
+class HostedTrendStoreMarketFilterTests(unittest.TestCase):
+    def test_market_filter_limits_items_but_preserves_global_aggregates(self):
+        client = Mock()
+        client.select.side_effect = [
+            [
+                {"region": "KR", "rank_no": 1, "topic": "Korea trend", "source_name": "KR Feed", "created_at": "2026-12-09T10:00:00Z"},
+                {"region": "US", "rank_no": 1, "topic": "US trend", "source_name": "US Feed", "created_at": "2026-12-09T10:00:00Z"},
+            ],
+            {"unused": True},
+            [{"status": "success", "completed_at": "2026-12-09T11:00:00Z", "source_summary": {
+                "KR Feed": {"region": "KR", "status": "success"},
+                "US Feed": {"region": "US", "status": "success"},
+            }}],
+            [],
+        ]
+        # The second response is consumed by the scan read after the first page.
+        client.select.side_effect = [
+            [
+                {"region": "KR", "rank_no": 1, "topic": "Korea trend", "source_name": "KR Feed", "created_at": "2026-12-09T10:00:00Z"},
+                {"region": "US", "rank_no": 1, "topic": "US trend", "source_name": "US Feed", "created_at": "2026-12-09T10:00:00Z"},
+            ],
+            [{"status": "success", "completed_at": "2026-12-09T11:00:00Z", "source_summary": {
+                "KR Feed": {"region": "KR", "status": "success"},
+                "US Feed": {"region": "US", "status": "success"},
+            }}],
+            [],
+        ]
+        result = read_shared_trends(client, limit=500, region="KR")
+        self.assertEqual([item["region"] for item in result["items"]], ["KR"])
+        self.assertEqual(result["selected_region"], "KR")
+        self.assertEqual(result["market_summary"]["US"]["signal_count"], 1)
+        self.assertEqual(result["global_summary"]["observed_market_count"], 2)
+        self.assertFalse(result["inventory_truncated"])
+        self.assertEqual(client.select.call_args_list[0].args[1]["limit"], "500")
+
+    def test_market_filter_rejects_unknown_region_before_database_access(self):
+        client = Mock()
+        with self.assertRaises(ValueError):
+            read_shared_trends(client, region="ZZ")
+        client.select.assert_not_called()
+
+    def test_signal_inventory_is_bounded_and_reports_truncation(self):
+        rows = [
+            {"region": "KR", "rank_no": index + 1, "topic": f"Trend {index}", "source_name": "KR Feed", "created_at": "2026-12-09T10:00:00Z"}
+            for index in range(5000)
+        ]
+
+        class InventoryClient:
+            def select(self, table, params):
+                if table == "public_trend_signals":
+                    offset = int(params["offset"])
+                    if offset == 5000:
+                        return [{"region": "KR", "rank_no": 5001, "topic": "Sentinel", "source_name": "KR Feed", "created_at": "2026-12-09T10:00:00Z"}]
+                    return rows[offset:offset + int(params["limit"])]
+                if table == "public_trend_scans":
+                    return [{"status": "success", "completed_at": "2026-12-09T11:00:00Z", "source_summary": {"KR Feed": {"region": "KR", "status": "success"}}}]
+                if table == "public_trend_signal_observations":
+                    return []
+                raise AssertionError(f"Unexpected table: {table}")
+
+        result = read_shared_trends(InventoryClient(), limit=500)
+        self.assertEqual(len(result["items"]), 500)
+        self.assertTrue(result["inventory_truncated"])
+
+
