@@ -1018,7 +1018,7 @@ class SignedSessionTests(unittest.TestCase):
             "code_verifier": "SHOULD_NOT_BE_USED",
         }
 
-        with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \\
+        with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \
              patch.object(self.api, "GoogleOAuthConfig") as config_type:
             with self.assertRaises(self.api.HTTPException) as raised:
                 self.api.hosted_youtube_callback(
