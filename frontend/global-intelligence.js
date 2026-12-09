@@ -442,6 +442,8 @@
           });
           const code = String(active.dataset.evidenceRegion || "").toUpperCase();
           focusMarketCode = /^[A-Z]{2}$/.test(code) ? code : marketCode;
+          const focusButton = propagationPanel.querySelector("[data-propagation-focus]");
+          if (focusButton) focusButton.disabled = !focusMarketCode;
           root.querySelectorAll(".ngi-map-point.is-evidence-active").forEach((point) => point.classList.remove("is-evidence-active"));
           if (/^[A-Z]{2}$/.test(code)) {
             root.querySelector(`.ngi-map-point[data-map-country="${code}"]`)?.classList.add("is-evidence-active");
