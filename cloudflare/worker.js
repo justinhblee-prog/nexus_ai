@@ -67,7 +67,7 @@ async function proxyApiRequest(request, env) {
   const upstreamUrl = new URL(incoming.pathname + incoming.search, apiOrigin);
   const upstreamRequest = new Request(upstreamUrl.toString(), request);
   const headers = new Headers(upstreamRequest.headers);
-  // Hosted auth uses Supabase bearer tokens, not Vercel-origin cookies. Do not
+  // Hosted auth uses Supabase bearer tokens, not upstream-origin cookies. Do not
   // forward browser cookies across origins or let the upstream set cookies on
   // the Cloudflare browser origin.
   headers.delete("cookie");
