@@ -13,6 +13,9 @@ from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 
 logger = logging.getLogger("nexus.hosted_trend_worker")
 BATCH_SIZE = 50
+# The radar currently scans 46 markets and multiple feeds per market. Keep the
+# hosted sync bounded, but do not silently truncate a normal full scan at 500.
+MAX_SCAN_ROWS = 5000
 OBSERVATION_REGIONS = frozenset(region for region, *_ in trend_radar.MARKET_REGIONS)
 
 
@@ -44,8 +47,8 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
                        source_score, source_score_label, growth_pct, viral_score,
                        ai_reason, created_at, {identity_projection}
                 FROM trend_recommendations WHERE period_type=?
-                ORDER BY rank_no, region, source_name, created_at DESC LIMIT 500""",
-            (period_type,),
+                ORDER BY rank_no, region, source_name, created_at DESC LIMIT ?""",
+            (period_type, MAX_SCAN_ROWS),
         ).fetchall()]
         scan_row = conn.execute(
             """SELECT status, started_at, completed_at, item_count,
