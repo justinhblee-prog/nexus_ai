@@ -17,7 +17,7 @@ on:
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
       - "integration/nexus-studio-cloudflare-20261209"
-      - "integration/nexus-studio-cloudflare-20261209"
+
   push:
     branches:
       - feat/nexus-global-command-center-20261203
@@ -28,6 +28,7 @@ on:
       - feat/nexus-global-intelligence-command-center-20261208
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
+      - "integration/nexus-studio-cloudflare-20261209"
 
 permissions:
   contents: read
