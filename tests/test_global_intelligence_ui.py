@@ -287,6 +287,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('data-evidence-prev', self.js)
         self.assertIn('data-evidence-next', self.js)
         self.assertIn('renderEvidenceStep', self.js)
+        self.assertIn('if (focusButton) focusButton.disabled = !focusMarketCode;', self.js)
         self.assertIn('is-evidence-active', self.js)
         self.assertIn('시간순 재생은 전파 경로를 뜻하지 않습니다.', self.js)
         self.assertIn('.ngi-evidence-event.is-replay-active', self.css)
