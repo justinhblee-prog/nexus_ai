@@ -139,6 +139,8 @@ def main() -> None:
         "feat/nexus-demo-preview-safe-20261204",
         # Explicit stack base for Cloudflare frontend-edge hosting, stacked on the current Global Intelligence head.
         "feat/nexus-global-intelligence-command-center-20261208",
+        # Explicit base for combined Cloudflare and trend-capacity validation.
+        "docs/cloudflare-migration-plan-20261209",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
