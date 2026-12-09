@@ -439,6 +439,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("방향성 연결선을 표시하지 않습니다", self.js)
         self.assertIn("prefers-reduced-motion:reduce", workspace)
         self.assertIn("root.dataset.selectedCanonicalTopic", self.js)
+        self.assertIn("candidateHasSourceObservation", self.js)
+        self.assertIn("previousHasSourceObservation", self.js)
 
 if __name__ == "__main__":
     unittest.main()
