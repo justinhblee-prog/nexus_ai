@@ -33,9 +33,12 @@ def build() -> None:
 
     for name in REQUIRED_FILES:
         shutil.copy2(ROOT / name, OUTPUT / name)
+    # Workers Static Assets serves index.html directly at the root path. This
+    # keeps the normal static-asset path out of the Worker invocation quota.
+    shutil.copy2(ROOT / "workspace.html", OUTPUT / "index.html")
     shutil.copytree(FRONTEND_DIR, OUTPUT / "frontend", dirs_exist_ok=True)
 
-    expected = [OUTPUT / name for name in REQUIRED_FILES]
+    expected = [OUTPUT / name for name in (*REQUIRED_FILES, "index.html")]
     if not all(path.is_file() for path in expected):
         raise SystemExit("Cloudflare asset build did not produce the required HTML entrypoints.")
     if not (OUTPUT / "frontend" / "global-intelligence.js").is_file():
