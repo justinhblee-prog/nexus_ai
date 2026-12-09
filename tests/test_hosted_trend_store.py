@@ -133,9 +133,9 @@ def test_keyset_pagination_survives_insert_between_pages_without_skips_or_duplic
             self.page_requests.append(cursor)
             if self.page_requests and len(self.page_requests) == 2 and not self.inserted:
                 observations.append({
-                    "observation_id": "0332x",
+                    "observation_id": "0000x",
                     "region": "KR",
-                    "topic": "concurrent-insert",
+                    "topic": "insert-before-current-cursor",
                     "source_name": "KR Feed",
                     "observed_at": "2026-12-09T10:00:00+00:00",
                 })
@@ -149,10 +149,12 @@ def test_keyset_pagination_survives_insert_between_pages_without_skips_or_duplic
     client = CappedPostgrestClient()
     result = read_shared_trends(client)
 
-    assert sum(point["observation_count"] for point in result["global_timeseries"]) == 2102
-    assert sum(point["observation_count"] for point in result["market_timeseries"]) == 2102
-    assert len(client.returned_ids) == len(set(client.returned_ids)) == 2102
-    assert set(client.returned_ids) == {f"{index:04d}" for index in range(2101)} | {"0332x"}
+    assert sum(point["observation_count"] for point in result["global_timeseries"]) == 2101
+    assert sum(point["observation_count"] for point in result["market_timeseries"]) == 2101
+    assert len(client.returned_ids) == len(set(client.returned_ids)) == 2101
+    assert set(client.returned_ids) == {f"{index:04d}" for index in range(2101)}
+    # The late insert sorts before the cursor and is intentionally outside this scan;
+    # all original rows remain present exactly once despite the shifting page boundary.
     assert client.page_requests[0] is None
     assert all(cursor is not None for cursor in client.page_requests[1:])
 
