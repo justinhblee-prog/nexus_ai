@@ -281,6 +281,17 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('.ngi-replay-summary', self.css)
         self.assertIn('.ngi-map-point.is-replay-active', self.css)
 
+    def test_selected_trend_evidence_timeline_can_be_scrubbed_without_claiming_causality(self):
+        self.assertIn('data-evidence-replay', self.js)
+        self.assertIn('data-evidence-scrubber', self.js)
+        self.assertIn('data-evidence-prev', self.js)
+        self.assertIn('data-evidence-next', self.js)
+        self.assertIn('renderEvidenceStep', self.js)
+        self.assertIn('is-evidence-active', self.js)
+        self.assertIn('시간순 재생은 전파 경로를 뜻하지 않습니다.', self.js)
+        self.assertIn('.ngi-evidence-event.is-replay-active', self.css)
+        self.assertIn('.ngi-map-point.is-evidence-active', self.css)
+
     def test_selected_trend_timeline_marks_earliest_and_first_observation_per_market(self):
         self.assertIn("rawEvidenceTimeline", self.js)
         self.assertIn("earliestEvidenceTime", self.js)
