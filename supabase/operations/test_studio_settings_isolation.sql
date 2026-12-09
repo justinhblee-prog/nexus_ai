@@ -58,7 +58,7 @@ COMMIT;
 BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
-DO $
+DO $nexus_asset_scope$
 BEGIN
   BEGIN
     PERFORM public.save_hosted_studio_project(
@@ -87,7 +87,7 @@ BEGIN
     NULL;
   END;
 END;
-$;
+$nexus_asset_scope$;
 COMMIT;
 
 BEGIN;
