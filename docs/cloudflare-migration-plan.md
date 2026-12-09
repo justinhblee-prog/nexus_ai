@@ -67,6 +67,17 @@ Acceptance requires real data and actual API responses. A static page render or 
 - Switch production traffic only after explicit user approval.
 - Retain Vercel fallback until post-cutover monitoring and rollback window are complete.
 
+### Phase E — remove the Vercel runtime dependency (required for full retirement)
+
+The current Workers implementation is a **frontend/static-asset host plus a lightweight API proxy**. It is not a complete Vercel replacement: FastAPI endpoints and the existing OAuth callback runtime still execute on Vercel during this transition.
+
+- Before commercial Production, move all required FastAPI routes, OAuth callback handling, webhooks, and scheduled backend tasks to a Python-capable runtime whose free allowance, commercial-use terms, persistent storage, availability, and concurrency have been verified.
+- Do not assume the Workers Free plan can run the existing FastAPI service, SQLite workflows, Python native dependencies, background threads, FFmpeg, GPU inference, or long-running media jobs.
+- Do not select a paid Cloudflare Containers plan or another paid host without explicit approval. A free-tier host that sleeps, has no durable storage, or cannot support required background work is not an acceptable production replacement.
+- Keep the existing Vercel service as a Preview/API fallback until the replacement passes auth/RLS, OAuth, API, job, render, and recovery tests.
+- Full Vercel retirement is complete only when the Cloudflare/approved replacement serves all required app routes and callbacks, and Vercel is no longer a runtime dependency. The current PR does not claim that milestone.
+
+
 ## 4. Free-tier guardrails
 
 Verify current plan limits in the Cloudflare dashboard and official documentation before each deployment or service addition. Do not assume a feature is free merely because a basic Workers or Pages tier exists.
