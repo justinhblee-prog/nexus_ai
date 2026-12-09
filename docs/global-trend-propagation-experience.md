@@ -229,3 +229,14 @@ The global observation timeline now has a date-step replay control driven by the
 - The replay window is bounded to the latest 14 dates represented in the returned history and at most 5,000 rows.
 - This is a descriptive history browser, not a forecast or causal propagation animation.
 - Reduced-motion preferences disable the repeating market pulse.
+
+
+## Verified-identity spread theatre (UI increment)
+
+The map now supports an evidence-gated spread view when a user selects a cross-language canonical topic. It draws market-to-market connectors only when the read model supplies an explicit `verified_entity_identity_only` relationship claim, an allowlisted identity method, evidence text or a safe evidence URL for each market, and at least two distinct persisted first-observation timestamps. The earliest market is labelled **earliest observed**, never origin. Numbered market nodes and the adjacent sequence strip show the chronological order and timestamp basis.
+
+- Connectors represent a shared verified entity identity plus observed temporal ordering; they do not claim causal transmission or a source-to-source repost path.
+- Exact-title overlap, simultaneous observations, missing timestamps, tied first timestamps, unsupported identity methods, and markets without explicit identity evidence never produce directional connectors.
+- When the evidence gate is not met, the map retains the market coverage view and explains why no directional line is drawn.
+- The first-observed market receives a restrained pulse; reduced-motion preference disables it. The sequence and evidence links remain available without motion.
+- The chronology uses the earliest persisted observation for each source/article/market within the bounded history window. If no matching observation exists, the signal record creation time is shown as an explicitly labelled fallback.

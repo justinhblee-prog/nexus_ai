@@ -166,6 +166,7 @@
         <g class="ngi-graticule"><path d="M0 125H1000M0 250H1000M0 375H1000M250 0V500M500 0V500M750 0V500"/></g>
         <g class="ngi-country-shapes" fill-rule="evenodd">${countryShapes}</g>
         <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)} 시장 선택 · 최신 신호 ${number(point.signals)}개 · 이력 관측 ${number(point.observations)}개" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)} · 최신 신호 ${number(point.signals)}개 · 이력 관측 ${number(point.observations)}개 · ${esc(coverageLabel(point.status))}</title></g>`).join("")}</g>
+        ${propagationLayer}
         <text class="ngi-map-label" x="115" y="275">AMERICAS</text><text class="ngi-map-label" x="475" y="55">EUROPE / AFRICA</text><text class="ngi-map-label" x="770" y="300">ASIA PACIFIC</text>
       </svg></div>
       <div class="ngi-map-legend"><span class="is-observed">최신 신호 관측</span><span class="is-stale">과거 신호만 있음</span><span class="is-scanned">수집 완료 · 신호 없음</span><span class="is-failed">수집 실패</span><span class="is-idle">수집 대상 미설정</span><span class="is-not-observed">수집 대상 · 아직 미관측</span></div>
