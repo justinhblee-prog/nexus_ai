@@ -62,6 +62,13 @@ The OAuth callback normally remains on the existing Vercel onboarding callback U
 
 The Worker validates the browser Origin against the incoming Worker origin and rewrites it to the API origin only after that check. This preserves the API's existing same-origin mutation guard without requiring wildcard CORS. Do not remove this check or strip Origin without validation.
 
+## Current Preview freshness gate
+
+The configured stable Global Intelligence Vercel alias is `neural-network-git-feat-nexus-global-in-0606f9-justinhblee-9540.vercel.app`. Its latest confirmed READY deployment is commit `962f38a50f3c60dbb90b1cb7ee3fc8b69e00ba66`, while Global Intelligence PR #143 is currently at `b2ab351f40bb10c4529975e417ef50fa655ec8cd`. The alias will follow a newer successful Vercel deployment, but until then the Cloudflare Preview would call a backend older than the frontend and must not be treated as final end-to-end acceptance.
+
+The OAuth onboarding alias currently has a READY deployment at commit `4642c34c721e478d47def5f8d03dfeb56183a219` and contains the existing OAuth Preview credentials/callback configuration. The current Vercel build-rate-limit gate is blocking new Preview builds, so the primary API freshness and the later `NEXUS_HOSTED_APP_URL` redeployment are pending. No paid upgrade is authorized.
+
+
 ## Explicit non-goals
 
 - No DNS/custom-domain change.
