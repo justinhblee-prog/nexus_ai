@@ -72,6 +72,10 @@ jobs:
 
       - name: Check server credentials
         id: config
+        env:
+          NEXUS_SUPABASE_URL: ${{ secrets.NEXUS_SUPABASE_URL }}
+          NEXUS_SUPABASE_SECRET_KEY: ${{ secrets.NEXUS_SUPABASE_SECRET_KEY }}
+          NEXUS_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.NEXUS_SUPABASE_SERVICE_ROLE_KEY }}
         shell: bash
         run: |
           if [[ "${NEXUS_TREND_COLLECTOR_ENABLED,,}" != "true" ]]; then
