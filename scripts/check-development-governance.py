@@ -139,6 +139,8 @@ def main() -> None:
         "integration/nexus-scheduled-write-guard-cloudflare-20261209",
         # Explicit follow-up base for Studio-stack Discovery filters and source compliance.
         "integration/nexus-studio-cloudflare-release-20261209",
+        # Explicit stacked base for private Studio asset API restoration and regression coverage.
+        "integration/nexus-discovery-source-compliance-cloudflare-20261209",
         # Explicit stacked base for the Discovery filter and source-compliance integration.
         "feat/nexus-discovery-filters-cloudflare-20261209",
         # Explicit stack base for the read-only demo-preview pass on the world-map branch.
