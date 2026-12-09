@@ -494,7 +494,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily", regi
             "source_name": str(item.get("source_name") or "").strip() or None,
             "source_url": item.get("source_url"),
             "recorded_at": (first_observation or {}).get("observed_at") or item.get("created_at"),
-            "timestamp_basis": "source_observed_at" if latest_observation and latest_observation.get("observed_at") else "signal_record_created_at",
+            "timestamp_basis": "source_observed_at" if first_observation and first_observation.get("observed_at") else "signal_record_created_at",
             "match_method": identity["canonical_topic_match_method"],
             "match_evidence": identity["canonical_topic_evidence"] or None,
             "match_evidence_url": identity["canonical_topic_evidence_url"] or None,
