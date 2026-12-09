@@ -1,3 +1,18 @@
+## NEXUS-CLOUDFLARE-WORKERS-FRONTEND-EDGE-20261209
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact latest-head checks and Cloudflare account Preview remain pending.**
+- Scope: isolate the hosted workspace/account HTML and first-party frontend assets on Cloudflare Workers Static Assets, while proxying API/OAuth callback routes to the existing FastAPI/Vercel service. Do not move Python, Supabase, collectors, SQLite, FFmpeg, GPU, or media workers to the edge.
+- Exact branch: `docs/cloudflare-migration-plan-20261209`; code baseline at this ledger update: `2cbf40c8df862f4fde8f9966f95af505776a1569`. Draft PR #145: https://github.com/justinhblee-prog/nexus_ai/pull/145, base `feat/nexus-global-intelligence-command-center-20261208`.
+- Files: `cloudflare/worker.js`, `wrangler.jsonc`, `package.json`, `scripts/build_cloudflare_assets.py`, `tests/cloudflare-worker.test.js`, `.github/workflows/cloudflare-preview-validation.yml`, and `docs/cloudflare-workers-implementation.md`.
+- Acceptance: allowlisted static bundle excludes local operator UI, secrets, Python source, databases and media; root/account routes map correctly; API proxy preserves bearer token, method, body and query; explicit cross-origin mutation is rejected; accepted same-origin Origin is rewritten only after validation; API responses are no-store; invalid/missing HTTPS API origin fails closed.
+- Exact GitHub Actions run IDs: Cloudflare Preview Compatibility push `48227906564` **SUCCESS** and PR `48227912683` **SUCCESS** at code commit `345a58bced7e42b3782db8a8b445156b0ab9802f`. Latest documentation-only head `2cbf40c8df862f4fde8f9966f95af505776a1569` triggered Cloudflare run `48227971251` (in progress at reconciliation). NEXUS UI/runtime `48227912685` failed its governance step because this new stacked base was not yet allowlisted; Windows backup/restore passed. NEXUS validation `48227912732` was still running at reconciliation.
+- Dependencies: explicitly allow the current Global Intelligence branch as a stacked base; then rerun exact-head CI. Cloudflare account GitHub authorization and Workers Preview configuration remain unavailable until Cloudflare account access is connected.
+- OAuth gate: Cloudflare Preview must be the Supabase browser-session origin. Preview Vercel `NEXUS_HOSTED_APP_URL` and Google/TikTok callback URI settings must target the exact Worker Preview origin; Google/TikTok provider callback registrations must match. Leaving callbacks on Vercel would return the browser to an origin without the Cloudflare localStorage session.
+- Blocker and next safe action: no Cloudflare account connector/auth session is available to create a live Preview. Do not guess API origin, modify Google Console, alter Vercel Production variables, change DNS, or deploy. After exact-head CI is green, configure Preview-only runtime `NEXUS_API_ORIGIN` and coordinated Preview OAuth settings, then run login, trend, approval-to-Studio, and API end-to-end checks.
+- Safety: documentation/configuration/tests only so far; no Cloudflare deployment, Vercel env change, Supabase mutation, OAuth console change, DNS change, paid service, Production deploy, merge, or publishing.
+
+---
+
 ## NEXUS-ARTICLE-HISTORY-SOURCE-URL-ISOLATION-20261209
 
 - **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
