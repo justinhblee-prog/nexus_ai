@@ -1006,6 +1006,30 @@ class SignedSessionTests(unittest.TestCase):
 
 
 
+    def test_youtube_oauth_callback_rejects_cross_provider_state_before_google_exchange(self):
+        request = types.SimpleNamespace(headers={"x-request-id": "nexus-cross-provider-state"})
+        admin = Mock()
+        admin.consume_oauth_state.return_value = {
+            "user_id": "11111111-1111-4111-8111-111111111111",
+            "workspace_id": "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "provider": "tiktok",
+            "redirect_uri": "https://api.example.test/api/hosted/youtube/callback",
+            "return_uri": "https://app.example.test/signup",
+            "code_verifier": "SHOULD_NOT_BE_USED",
+        }
+
+        with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \\
+             patch.object(self.api, "GoogleOAuthConfig") as config_type:
+            with self.assertRaises(self.api.HTTPException) as raised:
+                self.api.hosted_youtube_callback(
+                    request, code="CROSS_PROVIDER_AUTH_CODE", state="CROSS_PROVIDER_STATE"
+                )
+
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(admin.consume_oauth_state.call_count, 1)
+        admin.list_account_user_memberships.assert_not_called()
+        config_type.from_env.assert_not_called()
+
     def test_youtube_oauth_callback_success_logs_only_safe_stage_metadata(self):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         connection_id = "22222222-2222-4222-8222-222222222222"
