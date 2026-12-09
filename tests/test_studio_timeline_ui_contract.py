@@ -85,6 +85,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertNotIn("sb.storage.from('nexus-shorts').upload(key,blob", self.ui)
         self.assertNotIn("sb.from('shorts_assets').insert", self.ui)
         self.assertIn("method:'DELETE'", self.ui)
+        self.assertIn("assetId&&!activeStudioProject.tracks.some", self.ui)
         self.assertIn("voice-preview',{method:'POST'", self.ui)
         self.assertIn("syncStudioDubEngine()", self.ui)
         self.assertIn("studio-dub-qwen-voice-wrap[hidden]{display:none!important}", self.ui)
