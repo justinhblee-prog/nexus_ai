@@ -1899,7 +1899,9 @@ def _hosted_refresh_display_summary(result: dict) -> None:
         except (TypeError, ValueError):
             count = 0
         signal_count += count
-        if count:
+        coverage_status = str(market.get("coverage_status") or "").strip().lower()
+        # A successful scan with no results is still observed; failed stale rows are not fresh coverage.
+        if coverage_status in {"observed", "scanned_no_signals"} or (not coverage_status and count > 0):
             observed_markets += 1
         sources = market.get("sources") if isinstance(market.get("sources"), list) else []
         observed_sources.update(str(source).strip() for source in sources if str(source).strip())
@@ -1912,23 +1914,39 @@ def _hosted_refresh_display_summary(result: dict) -> None:
     })
     result["global_summary"] = summary
 
+def _decorate_hosted_trend_items(result: dict) -> dict:
+    """Expose stored category and source health using the latest scan provenance."""
+    scan = result.get("scan") if isinstance(result.get("scan"), dict) else {}
+    source_summary = scan.get("source_summary") if isinstance(scan.get("source_summary"), dict) else {}
+    for item in result.get("items") or []:
+        item["category"] = str(item.get("category") or item.get("matched_channel") or "other")
+        source_name = str(item.get("source_name") or "")
+        source_state = source_summary.get(source_name) if source_name else None
+        source_state = source_state if isinstance(source_state, dict) else {}
+        status = str(item.get("source_status") or source_state.get("status") or "unknown").lower()
+        item["source_status"] = status if status in {"success", "failed"} else "unknown"
+        item["stale"] = bool(item.get("stale")) or item["source_status"] == "failed"
+    return result
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
-def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
+def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily", region: str = "", limit: int = 100):
     """Read shared public trend signals and market aggregates after membership verification."""
     if period not in ("daily", "weekly"):
         raise HTTPException(status_code=422, detail="period must be daily or weekly")
+    if limit < 1 or limit > 500:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{request.state.hosted_user['user_id']}",
-            "limit": "1",
-        }) or []
+        memberships = client.select("workspace_members", {"select": "role", "workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{request.state.hosted_user['user_id']}", "limit": "1"}) or []
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        result = read_shared_trends(client, limit=100, period_type=period)
+        selected_region = str(region or "").strip().upper()
+        configured_regions = {str(item[0]).strip().upper() for item in getattr(trend_radar, "MARKET_REGIONS", ()) if item and str(item[0]).strip()}
+        if selected_region and selected_region not in (configured_regions | {"GLOBAL"}):
+            raise HTTPException(status_code=422, detail="region is not a configured market or GLOBAL scope")
+        result = _decorate_hosted_trend_items(read_shared_trends(client, limit=limit, period_type=period, region=selected_region))
         stored_items = result.get("items") or []
         fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         if not fallback_enabled:
@@ -1937,47 +1955,27 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         # Fill only markets with no fresh shared signals. A healthy market's
         # persisted inventory is never replaced by an on-demand public snapshot.
         market_summary = result.get("market_summary") or {}
-        configured_regions = [
-            str(item.get("region") or "").upper()
-            for item in (result.get("country_coverage") or [])
-            if item.get("region")
-        ] or list(market_summary)
-        fallback_regions = {
-            region for region in configured_regions
-            if int((market_summary.get(region) or {}).get(
-                "fresh_signal_count",
-                int((market_summary.get(region) or {}).get("signal_count") or 0)
-                - int((market_summary.get(region) or {}).get("stale_signal_count") or 0),
-            ) or 0) <= 0
-        }
+        configured_regions = [str(item.get("region") or "").upper() for item in (result.get("country_coverage") or []) if item.get("region")] or list(market_summary)
+        fallback_regions = {region for region in configured_regions if int((market_summary.get(region) or {}).get("fresh_signal_count", int((market_summary.get(region) or {}).get("signal_count") or 0) - int((market_summary.get(region) or {}).get("stale_signal_count") or 0)) or 0) <= 0}
         if not fallback_regions:
             return result
 
         snapshot = trend_radar.fetch_public_trend_snapshot(period_type=period)
-        result["identity_candidates"] = snapshot.get("identity_candidates") or []
-        result["identity_candidate_count"] = len(result["identity_candidates"])
         snapshot_market_summary = snapshot.get("market_summary") or {}
         for region in fallback_regions:
             if region in snapshot_market_summary:
                 market_summary[region] = snapshot_market_summary[region]
         result["market_summary"] = market_summary
-        snapshot_coverage = {
-            str(item.get("region") or "").upper(): item
-            for item in (snapshot.get("country_coverage") or [])
-            if item.get("region")
-        }
-        for coverage in (result.get("country_coverage") or []):
+        snapshot_coverage = {str(item.get("region") or "").upper(): item for item in (snapshot.get("country_coverage") or []) if item.get("region")}
+        for coverage in result.get("country_coverage") or []:
             region = str(coverage.get("region") or "").upper()
             if region in fallback_regions and region in snapshot_market_summary:
                 coverage.update(snapshot_coverage.get(region) or snapshot_market_summary[region])
         result["fallback_scan"] = snapshot.get("scan")
-        result["fallback_scanned_regions"] = sorted(
-            region for region in fallback_regions
-            if (snapshot_market_summary.get(region) or {}).get("coverage_status") != "not_observed"
-        )
+        result["fallback_scanned_regions"] = sorted(region for region in fallback_regions if (snapshot_market_summary.get(region) or {}).get("coverage_status") != "not_observed")
 
         fallback_by_region = {}
-        for item in (snapshot.get("items") or []):
+        for item in snapshot.get("items") or []:
             region = str(item.get("region") or "").upper()
             if region not in fallback_regions:
                 continue
@@ -1985,23 +1983,20 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         # Reserve a bounded share for each missing market. The complete
         # fallback payload must stay within the 100-row API response budget.
         fallback_items = []
-        fallback_limits = _trend_fallback_region_limits(fallback_by_region)
+        fallback_limits = _trend_fallback_region_limits(fallback_by_region, total_limit=limit)
         for region in sorted(fallback_by_region):
-            ranked = sorted(
-                fallback_by_region[region],
-                key=lambda item: (int(item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()),
-            )
-            fallback_items.extend(
-                {**item, "scope": "on_demand_public_feeds"}
-                for item in ranked[:fallback_limits.get(region, 0)]
-            )
+            ranked = sorted(fallback_by_region[region], key=lambda item: (int(item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()))
+            fallback_items.extend({**item, "scope": "on_demand_public_feeds"} for item in ranked[: fallback_limits.get(region, 0)])
+        if selected_region:
+            fallback_items = [item for item in fallback_items if str(item.get("region") or "").strip().upper() == selected_region]
         if not fallback_items:
             return result
 
         for item in stored_items:
             item.setdefault("scope", "shared_public_signals")
-        stored_budget = max(0, 100 - len(fallback_items))
+        stored_budget = max(0, limit - len(fallback_items))
         result["items"] = stored_items[:stored_budget] + fallback_items
+        result = _decorate_hosted_trend_items(result)
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
         _hosted_refresh_display_summary(result)
@@ -5634,7 +5629,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # Use the same membership-checked trend reader as the workspace Trends
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
-        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
+        trend_data = hosted_workspace_trends(workspace_id, request, period="daily", region=selected_region, limit=limit)
         items = trend_data.get("items") or []
         rows = [{
             **item,
