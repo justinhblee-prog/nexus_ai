@@ -82,7 +82,11 @@
         name: countryName(region, NEXUS_WORLD_COUNTRIES.find((item) => item.code === region)?.name || region),
       };
       const previous = firstByRegion.get(region);
-      if (!previous || (Number.isFinite(timestamp) && (!Number.isFinite(previous.timestamp) || timestamp < previous.timestamp))) {
+      const candidateHasSourceObservation = candidate.timestampBasis === "source_observed_at" && Number.isFinite(candidate.timestamp);
+      const previousHasSourceObservation = previous?.timestampBasis === "source_observed_at" && Number.isFinite(previous.timestamp);
+      if (!previous || (candidateHasSourceObservation && !previousHasSourceObservation)
+        || (candidateHasSourceObservation === previousHasSourceObservation
+          && Number.isFinite(timestamp) && (!Number.isFinite(previous.timestamp) || timestamp < previous.timestamp))) {
         firstByRegion.set(region, candidate);
       }
     });
