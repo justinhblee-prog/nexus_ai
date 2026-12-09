@@ -1,0 +1,51 @@
+# NEXUS trend-source compliance and integration policy
+
+**Reviewed:** 2026-12-08  
+**Operating constraint:** free access only; no paid plans, credits, quotas, or vendor upgrades without explicit approval.
+
+This register distinguishes an available public feed from a licensed commercial data integration. A source appearing in a browser or offering a personal free tier does not automatically grant NEXUS permission to collect, store, redistribute, or use its data in a commercial product.
+
+## Provider decisions
+
+| Provider | Current access and documented limits | NEXUS decision |
+|---|---|---|
+| Google Trends | The official Trends API is an alpha program for a limited set of accepted testers. Google documents country/sub-region and daily-to-yearly data, but it is not a generally available API. | Continue using the public RSS feed already implemented where it responds. Do not scrape undocumented Trends UI endpoints or assume alpha API access. |
+| NAVER DataLab Search Trend | The API moved to NAVER API HUB. Current documentation specifies `POST /search-trend/v1/search`, API Gateway key headers, up to 5 keyword groups per request, and daily/weekly/monthly relative ratios. The API HUB overview currently documents up to 50,000 Data Lab calls per month per API and says the initial free-only model is temporary, with paid plans planned. | Eligible for an optional, disabled-by-default adapter after a NCP API HUB key is explicitly configured. Enforce the published quota locally. Keep ratios source-local and label them as relative indices; never compare a normalized ratio across unrelated keyword groups or treat it as absolute search volume. |
+| NAVER legacy developer API | New applications through the legacy developer portal stopped on 2026-07-31. Existing applicants may continue through 2027-06-30; thereafter use API HUB. | Do not build new integrations against the legacy endpoint. |
+| 썸트렌드 (Sometrend) | The free plan currently offers recent one-month blog/news analysis, but its terms restrict ordinary free-plan use to non-commercial personal purposes; commercial usage is directed to paid business products. | Excluded from automated NEXUS commercial collection unless a separate commercial licence is explicitly approved. No browser scraping, session reuse, or personal-plan exports. |
+| retaildb | The official data request page states product information is supplied as a paid service at KRW 1,000 per barcode plus VAT; data is delivered by request. | Excluded from automated NEXUS collection under the free-only constraint. Do not buy data or scrape restricted data pages. |
+| Public RSS / Hacker News | Public feeds and the documented Hacker News public API are already used by the collector. Availability and per-source errors are recorded separately. | Continue with source attribution, request timeouts, bounded retries, deduplication, and honest source-health states. |
+
+## Naver DataLab adapter requirements
+
+When an optional adapter is implemented, it must:
+
+1. Remain disabled unless `NEXUS_NAVER_DATALAB_ENABLED=true` and both API HUB credentials are present.
+2. Keep credentials server-side; never return them to the browser, logs, telemetry, or trend records.
+3. Use the API HUB endpoint and headers from the official documentation, not the retired legacy endpoint.
+4. Batch at most five groups per request and at most twenty keywords per group.
+5. Enforce a configurable monthly request budget below the provider's published ceiling, with a conservative default and a circuit breaker on HTTP 429.
+6. Preserve the returned ratio as a relative index with its own normalization scope and observation interval. Never merge it with Google traffic counts, Hacker News points, or another keyword group's ratio into a common popularity score.
+7. Record source URL, observed interval, request status, and the exact source metric label.
+8. Never cause a production write or scheduled collection merely because credentials are present; the collector's explicit write gates still apply.
+
+No Naver API HUB credentials are assumed to exist. This change does not create credentials, call the API, or enable the adapter.
+
+## Collection and publishing guardrails
+
+- Push-triggered collector runs are validation-only and must never write to Supabase.
+- Manual collection requires the one-run `confirm_live_write=true` input in addition to the collector opt-in and configured credentials.
+- Scheduled collection requires both `NEXUS_TREND_COLLECTOR_ENABLED=true` and the separate persistent `NEXUS_TREND_COLLECTOR_SCHEDULED_WRITE_APPROVED=true` variable. The latter is intentionally absent by default.
+- Failed sources retain their last successful records but those records remain marked stale/failed.
+- Missing observations are unknown, not zero. Growth is only calculated from comparable observations from the same source and metric.
+- Provider licensing, pricing, and API quotas must be re-reviewed before enabling a new provider or changing its collection frequency.
+
+## Official references
+
+- Google Trends API alpha: https://developers.google.com/search/apis/trends
+- NAVER API HUB Search Trend API: https://api.ncloud-docs.com/docs/naver-api-hub-search-trend
+- NAVER API migration notice: https://developers.naver.com/notice/article/32530
+- NAVER API HUB quota overview: https://guide.ncloud-docs.com/docs/apihub-overview
+- Sometrend pricing and free-plan limits: https://some.co.kr/pricing
+- Sometrend terms: https://m.some.co.kr/service/terms
+- retaildb product/transaction data request: https://www.retaildb.or.kr/data/subscribe

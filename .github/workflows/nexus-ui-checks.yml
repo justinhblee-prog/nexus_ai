@@ -3,6 +3,8 @@ name: NEXUS UI and runtime validation
 on:
   pull_request:
     branches:
+      - "feat/nexus-discovery-country-filters-20261208"
+      - "feat/nexus-trend-source-governance-20261208"
       - "main"
       - "integration/nexus-main-product-stack-20261205"
       - "integration/nexus-safe-stack-20261206"
@@ -33,6 +35,7 @@ on:
       - "feat/nexus-studio-audio-waveform-20261204"
       - "integration/nexus-l0-l3-finalization-20261204"
       - "feat/nexus-discovery-country-filters-20261208"
+      - "feat/nexus-trend-source-governance-20261208"
 jobs:
   validate:
     runs-on: ubuntu-latest
