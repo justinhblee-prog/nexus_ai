@@ -3,7 +3,7 @@
 **Status (2026-12-09):** Cloudflare account connection and GitHub App authorization for `justinhblee-prog/nexus_ai` are complete. A Worker named `nexus-ai` exists, but no verified branch-isolated Preview deployment, DNS change, production cutover, or paid service activation has occurred.
 **Repository:** `justinhblee-prog/nexus_ai`
 **Preparation baseline:** Global Intelligence PR #143 head `b2ab351f40bb10c4529975e417ef50fa655ec8cd`
-**Decision:** Cloudflare is the target hosting platform; Vercel remains the existing fallback until Cloudflare Preview is verified and a separate cutover is approved.
+**Decision:** Cloudflare is the target hosting platform and Vercel is excluded from the final NEXUS architecture. The current Vercel API endpoint is a temporary migration bridge only; it must be replaced by a verified non-Vercel Python/API runtime before Cloudflare Preview can be considered independently operable. No production cutover is approved.
 
 ## 1. Target architecture
 
@@ -78,14 +78,14 @@ Acceptance requires real data and actual API responses. A static page render or 
 - Switch production traffic only after explicit user approval.
 - Retain Vercel fallback until post-cutover monitoring and rollback window are complete.
 
-### Phase E — remove the Vercel runtime dependency (required for full retirement)
+### Phase E — remove the Vercel runtime dependency (mandatory; Vercel is not a target)
 
-The current Workers implementation is a **frontend/static-asset host plus a lightweight API proxy**. It is not a complete Vercel replacement: FastAPI endpoints and the existing OAuth callback runtime still execute on Vercel during this transition.
+The current Workers implementation is a **frontend/static-asset host plus a lightweight API proxy**. It is not yet independently operable: FastAPI endpoints and the existing OAuth callback runtime still execute on a temporary Vercel Preview bridge. This bridge is migration scaffolding only, not an approved hosting choice or fallback for the final architecture. Do not add new product features that depend on Vercel-specific behavior.
 
 - Before commercial Production, move all required FastAPI routes, OAuth callback handling, webhooks, and scheduled backend tasks to a Python-capable runtime whose free allowance, commercial-use terms, persistent storage, availability, and concurrency have been verified.
 - Do not assume the Workers Free plan can run the existing FastAPI service, SQLite workflows, Python native dependencies, background threads, FFmpeg, GPU inference, or long-running media jobs.
 - Do not select a paid Cloudflare Containers plan or another paid host without explicit approval. A free-tier host that sleeps, has no durable storage, or cannot support required background work is not an acceptable production replacement.
-- Keep the existing Vercel service as a Preview/API fallback until the replacement passes auth/RLS, OAuth, API, job, render, and recovery tests. Free Python-host candidates and their operational limits are compared in `docs/python-backend-hosting-options.md`; no provider has been selected.
+- Keep the existing Vercel Preview bridge only as a short-lived migration aid while implementing and validating a replacement; it is not part of the target architecture and must not be used as the basis for new integrations. Free Python-host candidates and their operational limits are compared in `docs/python-backend-hosting-options.md`; no provider has been selected.
 - Full Vercel retirement is complete only when the Cloudflare/approved replacement serves all required app routes and callbacks, and Vercel is no longer a runtime dependency. The current PR does not claim that milestone.
 
 
@@ -117,8 +117,9 @@ Cloudflare migration is **not complete** until all are true:
 - [x] Cloudflare GitHub authorization is restricted to `justinhblee-prog/nexus_ai`.
 - [ ] Workers Preview deploys from the intended branch and exact commit.
 - [ ] All Phase C acceptance checks pass with recorded evidence.
+- [ ] A non-Vercel Python/API runtime is selected and passes auth/RLS, OAuth, API, job, render, and recovery tests.
 - [ ] Free-tier usage and limits are checked against the actual account.
-- [ ] Rollback path to Vercel is tested/documented.
+- [ ] Rollback path to the previous approved non-Vercel release is tested/documented; Vercel is not the target rollback architecture.
 - [ ] User explicitly approves production cutover.
 
 ## 7. Official references
