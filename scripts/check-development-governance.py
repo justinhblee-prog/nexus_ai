@@ -141,6 +141,8 @@ def main() -> None:
         "integration/nexus-studio-cloudflare-release-20261209",
         # Explicit stacked base for private Studio asset API restoration and regression coverage.
         "integration/nexus-discovery-source-compliance-cloudflare-20261209",
+        # Explicit stacked base for Studio media UI wiring on the private asset API.
+        "fix/nexus-studio-private-asset-api-20261210",
         # Explicit stacked base for the Discovery filter and source-compliance integration.
         "feat/nexus-discovery-filters-cloudflare-20261209",
         # Explicit stack base for the read-only demo-preview pass on the world-map branch.
