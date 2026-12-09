@@ -353,6 +353,8 @@
         const code = String(entry.region || "").trim().toUpperCase();
         const marketName = coverageByRegion.get(code)?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code || "시장 미확인";
         const sourceName = entry.source_name || "출처 미확인";
+        const timestampBasisLabel = entry.timestamp_basis === "source_observed_at"
+          ? "출처 관측 시각" : "신호 저장 시각 · 출처 관측 시각 미제공";
         const recordedAt = entry.recorded_at || "";
         const sourceUrl = safeUrl(entry.source_url);
         const firstInMarket = !firstObservedByMarket.has(code);
@@ -366,7 +368,7 @@
         const elapsedLabel = elapsedMinutes === null ? "" : elapsedMinutes < 60
           ? ` · 기준 기록 이후 ${elapsedMinutes}분`
           : ` · 기준 기록 이후 ${(elapsedMinutes / 60).toFixed(1)}시간`;
-        return `<article class="ngi-evidence-event${firstInMarket ? " is-market-first" : ""}${isEarliestRecord ? " is-earliest-record" : ""}"><time datetime="${esc(recordedAt)}">${esc(recordedTimeLabel(recordedAt))}</time><div><strong>${esc(marketName)} · ${esc(code)}</strong><small>${esc(sourceName)} · ${esc(sequenceLabel)}${esc(elapsedLabel)}</small></div>${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">근거 ↗</a>` : '<span class="ngi-evidence-no-link">링크 미제공</span>'}</article>`;
+        return `<article class="ngi-evidence-event${firstInMarket ? " is-market-first" : ""}${isEarliestRecord ? " is-earliest-record" : ""}"><time datetime="${esc(recordedAt)}">${esc(recordedTimeLabel(recordedAt))}</time><div><strong>${esc(marketName)} · ${esc(code)}</strong><small>${esc(sourceName)} · ${esc(timestampBasisLabel)} · ${esc(sequenceLabel)}${esc(elapsedLabel)}</small></div>${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">근거 ↗</a>` : '<span class="ngi-evidence-no-link">링크 미제공</span>'}</article>`;
       }).join("");
       const nodes = marketNames.map((market) => {
         const coverageText = market.status ? coverageLabel(market.status) : "커버리지 미확인";
