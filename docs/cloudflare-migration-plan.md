@@ -133,41 +133,37 @@ Cloudflare migration is **not complete** until all are true:
 
 ## 8. Free-tier comparison (official limits checked 2026-12-09)
 
-These are published plan limits, not a guarantee of the connected account's current remaining quota. Check the dashboard before enabling builds or runtime services.
+These are published plan limits, not a guarantee of the connected account's remaining quota or resource availability. Check the account dashboard before enabling builds or runtime services.
 
-| Area | Cloudflare Workers Free + Workers Builds | Cloudflare Pages Free (alternative) | Vercel Hobby |
+| Area | Cloudflare Workers Free + Workers Builds | Cloudflare Pages Free (alternative) | OCI Always Free A1 (Python API candidate) |
 |---|---:|---:|---:|
-| Dynamic requests | 100,000 Worker invocations/day | Pages Functions share Workers quota | 1,000,000 Function invocations/month with Fluid Compute; 100,000 on legacy Functions |
-| Worker/function CPU | 10 ms CPU per Worker request | Same Workers limits for Functions | Hobby Function duration: 10–60 seconds on legacy Functions; up to 300 seconds with Fluid Compute |
-| Memory | 128 MB per Worker | Same Workers limits for Functions | Up to 2 GB per Function; 360 GB-hours provisioned memory/month included with Fluid Compute |
-| Subrequests | 50 per Worker request | Same Workers limits for Functions | Different platform accounting |
-| Static asset requests | Free and unlimited | Free and unlimited | Up to 1,000,000 Edge Requests/month; 100 GB Fast Data Transfer included |
-| Static asset files | 20,000 per Worker version | 20,000 per site | 100 MB static upload limit per CLI deployment |
-| Individual static file | 25 MiB | 25 MiB | 100 MB static upload limit applies to deployment payload |
-| Build minutes | 3,000/month | 500 builds/month, 1 concurrent, 20-minute timeout | 6,000 build minutes/month, 1 concurrent, 45-minute build timeout |
-| Build concurrency | 1 | 1 | 1 |
-| Build timeout | 20 minutes | 20 minutes | 45 minutes |
-| Deployment/build rate | Build-minute quota | 500 builds/month | 100 deployments/day; 32 builds/hour on Hobby |
-| Project/worker count | 100 Workers/account | 100 Pages projects/account | 200 projects/account |
+| Main role | Static assets + lightweight edge proxy | Static assets + optional Workers Functions | ARM64 Linux VM for FastAPI and lightweight background services |
+| Dynamic requests | 100,000 Worker invocations/day | Pages Functions share Workers quota | No equivalent per-request free allowance; bounded by VM capacity and Always Free eligibility |
+| CPU / memory | 10 ms CPU and 128 MB per Worker request | Same Workers limits for Functions | Up to 2 OCPU and 12 GB RAM equivalent for eligible A1 Always Free resources |
+| Storage | Static assets; no general-purpose persistent filesystem | Static assets; no general-purpose persistent filesystem | Up to 200 GB total Always Free block volume in the home region, subject to capacity and eligibility |
+| Static asset requests | Free and unlimited | Free and unlimited | Served through Cloudflare, not the VM |
+| Build minutes | 3,000/month | 500 builds/month, 1 concurrent, 20-minute timeout | No OCI build-minute allowance assumed; use the existing GitHub ARM64 artifact build |
+| Build concurrency | 1 | 1 | Not applicable to the VM runtime |
+| Deployment/runtime caveat | Free limits apply to Worker execution; not suitable for Python media/GPU jobs | Pages Functions share Workers execution limits | A1 capacity is not guaranteed in every home region; idle-instance reclamation policy applies |
+| Billing guardrail | Pause/fail safely at free quota; no auto-upgrade | Pause/fail safely at free quota; no auto-upgrade | Use only resources explicitly marked Always Free; no paid upgrade or non-free shape |
 
 ### Practical interpretation for NEXUS
 
-- **Cloudflare Workers is the better static frontend fit under free limits:** the HTML/CSS/JS asset path is served by the static asset router and those requests are free/unlimited. The Worker runs only for unmatched API/proxy/alias/health routes because `run_worker_first` is intentionally omitted.
-- **The 100,000/day Worker invocation ceiling still applies to proxied API calls.** The proxy is deliberately lightweight (one upstream subrequest, no rendering, no CPU-heavy parsing); network wait time does not count toward Worker CPU time. It is not a place to run trend ingestion, video/voice rendering, or GPU inference. Cloudflare Free also has a 100 MB incoming request-body limit on Free zones, so large media uploads should use the existing media pipeline or a separately approved direct-to-storage flow rather than being sent through this proxy.
-- **Workers Builds have a smaller monthly build-minute allowance than Vercel Hobby**, but the NEXUS asset packaging step is a small file-copy operation. Keep one concurrent build and avoid unnecessary branch pushes; verify actual usage in the account.
-- **Pages Free is not the chosen implementation.** Its 500-build/month and 20-minute timeout are useful comparison points, but Workers are the current Cloudflare recommendation for new Git-connected full-stack apps.
-- **Vercel Hobby is restricted to personal, non-commercial use** in Vercel's plan documentation. If NEXUS is operated as a commercial SaaS, Hobby is not the correct long-term plan even if its technical quotas appear sufficient.
-- Vercel's Hobby Function invocation allowance depends on Fluid Compute: 1M/month with Fluid Compute, but 100K/month on legacy Functions. Its published Hobby build limits are 6,000 build minutes/month, one concurrent build, 45-minute timeout, and 100 deployments/day. Vercel's Hobby plan is restricted to personal/non-commercial use; NEXUS's intended commercial SaaS operation would require a plan that permits commercial use. The account-specific build-rate-limit gate has already blocked the current Preview check and is separate from the published generic plan quotas.
-- No paid upgrade is authorized. If any Cloudflare Free quota is exceeded, the feature should fail safely or pause; do not auto-upgrade or enable paid usage.
+- **Cloudflare Workers is the frontend/edge fit under the free limits:** HTML/CSS/JS assets are served by the static asset router; Worker execution is reserved for lightweight API proxying and edge checks. It is not a place to run trend ingestion, Python business logic, SQLite workflows, video/voice rendering, or GPU inference.
+- **The 100,000/day Worker invocation ceiling applies to proxied API calls.** Keep the proxy to one upstream subrequest and minimal request handling. Large media uploads must not pass through this proxy; use the existing local media pipeline or a separately approved direct-to-storage design.
+- **Workers Builds have a 3,000-minute monthly allowance and one concurrent build.** The NEXUS asset packaging step is small, but avoid unnecessary branch pushes and builds; verify actual account usage before enabling more build automation.
+- **Pages Free is not the chosen implementation.** Its 500-build/month and 20-minute timeout are comparison points only; Workers remain the selected Cloudflare frontend approach.
+- **OCI Always Free A1 is the current Python API candidate, not an approved or provisioned host.** The published allowance is up to 2 OCPU, 12 GB RAM equivalent, and 200 GB total block volume in the home region. Capacity may be unavailable; OCI's idle-instance reclamation policy is a material reliability risk for a quiet service. Confirm the actual tenancy's home region, capacity, resource eligibility, and no-charge status before creating anything.
+- **Keep GPU inference and rendering on the local Windows/NVIDIA machine.** OCI A1 is CPU-only for this architecture. Use authenticated outbound job polling; never expose the home PC's management port.
+- No paid upgrade is authorized. If any Cloudflare or OCI free allowance is unavailable or exceeded, pause the affected feature rather than enabling paid usage.
 
 Official sources:
 - Cloudflare Workers limits: https://developers.cloudflare.com/workers/platform/limits/
 - Cloudflare Workers static asset billing: https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/
 - Cloudflare Workers Builds limits: https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/
 - Cloudflare Pages limits: https://developers.cloudflare.com/pages/platform/limits/
-- Vercel limits: https://vercel.com/docs/limits
-- Vercel Hobby plan and non-commercial restriction: https://vercel.com/docs/plans/hobby
-
+- OCI Always Free resources: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+- OCI Free Tier terms and billing: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm
 
 ---
 **Current state:** planning artifact on a separate documentation branch; no application runtime change or deployment.
