@@ -1,6 +1,6 @@
 ## NEXUS-CLOUDFLARE-WORKERS-FRONTEND-EDGE-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact latest-head checks and Cloudflare account Preview remain pending.**
+- **Status: IMPLEMENTED_CI_VERIFIED — Worker source/config/assets and full repository CI passed at code head `edc0e62431de5fa4cac5d64aaeedd247f75f5781`; live Cloudflare Preview and Vercel backend freshness remain pending.**
 - Scope: isolate the hosted workspace/account HTML and first-party frontend assets on Cloudflare Workers Static Assets, while proxying API/OAuth callback routes to the existing FastAPI/Vercel service. Do not move Python, Supabase, collectors, SQLite, FFmpeg, GPU, or media workers to the edge.
 - Exact branch: `docs/cloudflare-migration-plan-20261209`; code baseline at this ledger update: `edc0e62431de5fa4cac5d64aaeedd247f75f5781`. Draft PR #145: https://github.com/justinhblee-prog/nexus_ai/pull/145, base `feat/nexus-global-intelligence-command-center-20261208`.
 - Files: `cloudflare/worker.js`, `wrangler.jsonc`, `package.json`, `scripts/build_cloudflare_assets.py`, `tests/cloudflare-worker.test.js`, `.github/workflows/cloudflare-preview-validation.yml`, and `docs/cloudflare-workers-implementation.md`.
