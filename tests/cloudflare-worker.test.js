@@ -223,3 +223,15 @@ test("generated static headers disable browser caching for root and HTML shells"
   assert.match(headers, /^\/\n  Cache-Control: no-store\n/m);
   assert.match(headers, /^\/\*\.html\n  Cache-Control: no-store\n/m);
 });
+
+
+test("Wrangler deploy config owns the deterministic static asset build hook", async () => {
+  const fs = await import("node:fs/promises");
+  const config = JSON.parse(await fs.readFile("wrangler.jsonc", "utf8"));
+  assert.equal(config.main, "cloudflare/worker.js");
+  assert.equal(config.build.command, "python scripts/build_cloudflare_assets.py");
+  assert.equal(config.assets.directory, "./dist/cloudflare");
+  assert.equal(config.workers_dev, false);
+  assert.equal(config.vars?.NEXUS_API_ORIGIN, undefined);
+  assert.equal(config.vars?.NEXUS_OAUTH_API_ORIGIN, undefined);
+});
