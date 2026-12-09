@@ -4,6 +4,7 @@
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     NEXUS_HOSTED_AUTH_ENABLED=true
 
@@ -21,7 +22,14 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY *.py ./
 COPY frontend/ ./frontend/
 COPY workspace.html signup.html ./
-RUN mkdir -p /app/data
+RUN addgroup --system --gid 10001 nexus \
+    && adduser --system --uid 10001 --ingroup nexus --home /home/nexus nexus \
+    && mkdir -p /app/data \
+    && chown -R nexus:nexus /app/data
+
+USER 10001:10001
 
 EXPOSE 8503
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8503/api/session/status', timeout=3)"
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8503"]
