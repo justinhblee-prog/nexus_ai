@@ -43,6 +43,45 @@ test("frontend modules are served from the static asset binding", async () => {
   assert.match(response.headers.get("cache-control"), /max-age=300/);
 });
 
+
+test("hosted auth config is served at the edge using only the public Supabase key", async () => {
+  const response = await worker.fetch(
+    new Request(APP_ORIGIN + "/api/hosted/auth-config"),
+    {
+      NEXUS_SUPABASE_URL: "https://project-ref.supabase.co",
+      NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example_public_key"
+    }
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    supabase_url: "https://project-ref.supabase.co",
+    publishable_key: "sb_publishable_example_public_key"
+  });
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+test("hosted auth config rejects missing, non-HTTPS, and privileged Supabase keys", async () => {
+  const cases = [
+    {},
+    { NEXUS_SUPABASE_URL: "http://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_public" },
+    { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co/path", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_public" },
+    { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_secret_do_not_expose" }
+  ];
+  for (const env of cases) {
+    const response = await worker.fetch(new Request(APP_ORIGIN + "/api/hosted/auth-config"), env);
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).detail, "Supabase public authentication configuration is unavailable.");
+  }
+});
+
+test("hosted auth config is GET-only", async () => {
+  const response = await worker.fetch(
+    new Request(APP_ORIGIN + "/api/hosted/auth-config", { method: "POST" }),
+    {}
+  );
+  assert.equal(response.status, 405);
+});
+
 test("ordinary API proxy preserves path, query, method, and bearer token and disables caching", async () => {
   const originalFetch = globalThis.fetch;
   let captured;
