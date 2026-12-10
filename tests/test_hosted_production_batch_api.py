@@ -90,6 +90,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
     def approved_trend_rows(self):
         return [{
             "approval_id": APPROVAL_ID,
+            "workspace_id": WORKSPACE_ID,
             "topic": "Approved trend topic",
             "region": "KR",
             "category": "Technology",
@@ -134,6 +135,9 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(len(payload["p_jobs"]), 21)
         self.assertEqual(sum(len(item["platform_ids"]) for item in payload["p_jobs"]), 30)
         self.assertEqual(payload["p_plan"]["site_targets"], {"youtube": 15, "tiktok": 15})
+        self.assertEqual(payload["p_plan"]["trend_approval_ids"], [APPROVAL_ID])
+        self.assertEqual(payload["p_plan"]["trend_sources"][0]["topic"], "Approved trend topic")
+        self.assertEqual(payload["p_plan"]["trend_sources"][0]["source_name"], "Google Trends KR")
         client.insert.assert_not_called()
         client.update.assert_not_called()
 
