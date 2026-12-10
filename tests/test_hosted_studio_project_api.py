@@ -235,7 +235,7 @@ class HostedStudioProjectApiTests(unittest.TestCase):
 
     def test_delete_asset_rejects_concurrent_project_reference(self):
         client = Mock()
-        client.rpc.side_effect = SupabaseRestError("Studio media is still referenced by the project")
+        client.rpc.side_effect = SupabaseRestError(409, "Studio media is still referenced by the project")
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with patch.object(self.api, "_require_workspace_member", return_value="editor"):
                 with patch.object(self.api, "SupabaseAdminRestClient") as admin_class:
