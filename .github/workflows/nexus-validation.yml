@@ -10,9 +10,9 @@ on:
       - feat/nexus-global-world-map-wide-20261203
       - feat/nexus-demo-preview-safe-20261204
       - feat/nexus-global-intelligence-command-center-20261208
+      - fix/nexus-vercel-runtime-trend-recovery-20261210
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
-      - fix/nexus-vercel-runtime-trend-recovery-20261210
   push:
     branches:
       - feat/nexus-global-command-center-20261203
@@ -23,7 +23,6 @@ on:
       - feat/nexus-global-intelligence-command-center-20261208
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
-      - integration/nexus-studio-vercel-api-20261210
 
 permissions:
   contents: read
