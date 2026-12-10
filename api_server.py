@@ -3126,12 +3126,14 @@ def hosted_generate_production_batch(
         if existing:
             saved = existing[0]
             saved_job_ids = saved.get("job_ids") or []
-            approval_rows = client.select("workspace_production_approvals", {
-                "select": "status",
-                "workspace_id": f"eq.{workspace_id}",
-                "job_id": "in.(" + ",".join(str(value) for value in saved_job_ids) + ")",
-                "limit": str(len(saved_job_ids)),
-            }) or [] if saved_job_ids else []
+            approval_rows = (
+                client.select("workspace_production_approvals", {
+                    "select": "status",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "job_id": "in.(" + ",".join(str(value) for value in saved_job_ids) + ")",
+                    "limit": str(len(saved_job_ids)),
+                }) or []
+            ) if saved_job_ids else []
             approval_states = {str(item.get("status") or "") for item in approval_rows}
             production_approval_status = (
                 "pending" if "pending" in approval_states
