@@ -46,6 +46,60 @@ function jsonError(status, detail) {
   });
 }
 
+
+function isSafeSupabasePublishableKey(value) {
+  if (typeof value !== "string" || !value.trim()) return false;
+  const key = value.trim();
+  if (key.startsWith("sb_publishable_")) return key.length > "sb_publishable_".length;
+  if (key.startsWith("sb_secret_")) return false;
+  // Backward compatibility for legacy Supabase anon JWTs only.
+  const parts = key.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = atob(payload);
+    const claims = JSON.parse(decoded);
+    return claims && claims.role === "anon";
+  } catch {
+    return false;
+  }
+}
+
+function publicSupabaseAuthConfig(env) {
+  const rawUrl = typeof env.NEXUS_SUPABASE_URL === "string" ? env.NEXUS_SUPABASE_URL.trim() : "";
+  const publishableKey = typeof env.NEXUS_SUPABASE_PUBLISHABLE_KEY === "string"
+    ? env.NEXUS_SUPABASE_PUBLISHABLE_KEY.trim()
+    : "";
+  let projectUrl;
+  try {
+    projectUrl = new URL(rawUrl);
+  } catch {
+    return jsonError(503, "Supabase public authentication configuration is unavailable.");
+  }
+  if (
+    projectUrl.protocol !== "https:" ||
+    !projectUrl.hostname ||
+    projectUrl.username ||
+    projectUrl.password ||
+    (projectUrl.pathname !== "/" && projectUrl.pathname !== "") ||
+    projectUrl.search ||
+    projectUrl.hash ||
+    !isSafeSupabasePublishableKey(publishableKey)
+  ) {
+    return jsonError(503, "Supabase public authentication configuration is unavailable.");
+  }
+  return new Response(JSON.stringify({
+    supabase_url: projectUrl.origin,
+    publishable_key: publishableKey
+  }), {
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff"
+    }
+  });
+}
+
 async function proxyApiRequest(request, env) {
   const incoming = new URL(request.url);
   const oauthRequest = isOAuthProxyRequest(incoming.pathname);
@@ -138,7 +192,7 @@ export default {
       });
     }
 
-    if (isApiRequest(url.pathname)) return proxyApiRequest(request, env);
+    if (url.pathname === "/api/hosted/auth-config") {\n      if (request.method !== "GET") return jsonError(405, "Method not allowed.");\n      return publicSupabaseAuthConfig(env);\n    }\n\n    if (isApiRequest(url.pathname)) return proxyApiRequest(request, env);
     return serveAsset(request, env, url.pathname);
   }
 };
