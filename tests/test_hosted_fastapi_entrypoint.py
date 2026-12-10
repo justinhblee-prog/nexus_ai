@@ -10,17 +10,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class HostedFastApiEntrypointTests(unittest.TestCase):
-    def test_hosted_api_uses_platform_neutral_entrypoint_without_replacing_streamlit_app(self):
+    def test_hosted_api_uses_authenticated_vercel_entrypoint_without_replacing_streamlit_app(self):
         entrypoint = (ROOT / "main.py").read_text(encoding="utf-8")
+        hosted_entrypoint = (ROOT / "vercel_entrypoint.py").read_text(encoding="utf-8")
         config = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         streamlit_app = (ROOT / "app.py").read_text(encoding="utf-8")
-        self.assertIn('os.environ["NEXUS_HOSTED_AUTH_ENABLED"] = "true"', entrypoint)
+        self.assertIn("from vercel_entrypoint import app", entrypoint)
+        self.assertIn('os.environ["NEXUS_HOSTED_AUTH_ENABLED"] = "true"', hosted_entrypoint)
+        self.assertLess(hosted_entrypoint.index('os.environ["NEXUS_HOSTED_AUTH_ENABLED"] = "true"'), hosted_entrypoint.index("from api_server import app"))
         self.assertIn('NEXUS_HOSTED_AUTH_ENABLED=true', (ROOT / "Dockerfile.api").read_text(encoding="utf-8"))
         self.assertIn("USER 10001:10001", (ROOT / "Dockerfile.api").read_text(encoding="utf-8"))
         self.assertIn("HEALTHCHECK", (ROOT / "Dockerfile.api").read_text(encoding="utf-8"))
-        self.assertNotIn("vercel", entrypoint.lower())
-        self.assertNotIn("[tool.vercel]", config.lower())
-        self.assertIn("from api_server import app", entrypoint)
+        self.assertIn("[tool.vercel]", config.lower())
+        self.assertIn('entrypoint = "main:app"', config)
         self.assertIn('"fastapi>=0.115.0"', config)
         self.assertIn('"requests>=2.32.0"', config)
         self.assertIn('"PyJWT[crypto]>=2.10.1,<3.0.0"', config)
