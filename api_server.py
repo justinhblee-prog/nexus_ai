@@ -1194,9 +1194,9 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
             await upload.close()
 
 
-@app.get("/api/hosted/workspaces/{workspace_id}/studio-assets/{asset_id}/signed-url")
-def hosted_studio_asset_signed_url(workspace_id: str, asset_id: UUID, request: Request):
-    """Issue a short-lived private-media URL only after workspace membership checks."""
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}/signed-url")
+def hosted_studio_asset_signed_url(workspace_id: str, job_id: UUID, asset_id: UUID, request: Request):
+    """Issue a short-lived private-media URL scoped to the exact workspace job."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     try:
@@ -1204,6 +1204,7 @@ def hosted_studio_asset_signed_url(workspace_id: str, asset_id: UUID, request: R
         rows = client.select("shorts_assets", {
             "select": "storage_key,media_type",
             "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
             "asset_id": f"eq.{asset_id}",
             "deleted_at": "is.null",
             "limit": "1",
