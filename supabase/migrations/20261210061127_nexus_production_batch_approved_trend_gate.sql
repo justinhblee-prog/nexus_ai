@@ -172,6 +172,7 @@ DECLARE
   v_job_idempotency_key text;
   v_pending_approval_count integer := 0;
   v_approved_approval_count integer := 0;
+  v_rejected_approval_count integer := 0;
 BEGIN
   IF auth.uid() IS NULL
      OR NOT private.has_workspace_role(p_workspace_id, ARRAY['owner','admin','editor']) THEN
@@ -341,8 +342,9 @@ BEGIN
   IF cardinality(v_batch.job_ids) > 0 THEN
     SELECT
       count(*) FILTER (WHERE approval.status = 'pending')::integer,
-      count(*) FILTER (WHERE approval.status = 'approved')::integer
-    INTO v_pending_approval_count, v_approved_approval_count
+      count(*) FILTER (WHERE approval.status = 'approved')::integer,
+      count(*) FILTER (WHERE approval.status = 'rejected')::integer
+    INTO v_pending_approval_count, v_approved_approval_count, v_rejected_approval_count
     FROM public.workspace_production_approvals AS approval
     WHERE approval.workspace_id = p_workspace_id
       AND approval.job_id = ANY(v_batch.job_ids);
@@ -354,6 +356,7 @@ BEGIN
       'status', v_batch.status,
       'production_approval_status', CASE
         WHEN v_pending_approval_count > 0 THEN 'pending'
+        WHEN v_rejected_approval_count > 0 THEN 'rejected'
         WHEN v_approved_approval_count > 0 THEN 'approved'
         ELSE 'not_required'
       END,
