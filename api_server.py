@@ -1249,13 +1249,15 @@ def hosted_studio_asset_delete(workspace_id: str, job_id: UUID, asset_id: UUID, 
     except HTTPException:
         raise
     except SupabaseRestError as exc:
-        message = str(exc).lower()
-        if "still referenced by the project" in message:
-            raise HTTPException(status_code=409, detail="Studio media is still referenced by the project") from exc
-        if "workspace job not found" in message or "studio media asset not found" in message:
+        # PostgREST deliberately sanitizes database exception text. Use its
+        # HTTP status contract rather than matching hidden SQL error messages.
+        if exc.status_code == 409:
+            raise HTTPException(
+                status_code=409,
+                detail="Studio media is referenced or the job is no longer editable",
+            ) from exc
+        if exc.status_code == 404:
             raise HTTPException(status_code=404, detail="Studio media asset or job not found") from exc
-        if "locked after approval or render handoff" in message:
-            raise HTTPException(status_code=409, detail="Studio assets are locked after approval or render handoff") from exc
         _hosted_rest_error(exc)
     except SupabaseAdminError as exc:
         raise HTTPException(status_code=502, detail="Studio media cleanup is temporarily unavailable") from exc
