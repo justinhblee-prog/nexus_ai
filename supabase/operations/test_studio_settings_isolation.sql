@@ -125,7 +125,7 @@ BEGIN
       current_setting('nexus.test.asset_a')::uuid
     );
     RAISE EXCEPTION 'referenced Studio asset deletion unexpectedly succeeded';
-  EXCEPTION WHEN object_not_in_prerequisite_state THEN
+  EXCEPTION WHEN foreign_key_violation THEN
     NULL;
   END;
 END;
