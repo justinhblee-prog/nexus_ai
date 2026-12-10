@@ -724,7 +724,7 @@ try{
 </main></div>`;
 const $=id=>document.getElementById(id),api=async(path,opts={})=>{const r=await fetch(path,{...opts,headers:{...headers,...(opts.headers||{})},cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'요청 실패 ('+r.status+')');return j};
 const localAgentApi=async(path,opts={})=>{
- const bases=['http://127.0.0.1:8503','http://localhost:8503'];let lastError=null;
+ const bases=['http://127.0.0.1:28503','http://localhost:28503'];let lastError=null;
  for(const base of bases){
   let response;
   try{
