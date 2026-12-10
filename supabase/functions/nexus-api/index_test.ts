@@ -253,21 +253,28 @@ Deno.test("workspace list scopes membership lookup to the verified user and pres
 
 
 Deno.test("account deletion tombstone blocks session and workspace bootstrap", async () => {
-  const handler = createNexusApiHandler({
-    env,
-    fetchImpl: async (input) => {
-      const url = String(input);
-      if (url.endsWith("/auth/v1/user")) return Response.json({ id: userId });
-      if (url.endsWith("/rest/v1/rpc/is_account_deletion_tombstoned")) return Response.json(true);
-      throw new Error("workspace reads must not run for tombstoned accounts");
-    },
-  });
-  const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
-    headers: { authorization: "Bearer " + userJwt },
-  }));
-  const body = await response.json();
-  assert(response.status === 401, "tombstoned account must be rejected");
-  assert(body.detail === "This account is no longer active", "deletion response must match existing API");
+  for (const path of ["/api/hosted/session", "/api/hosted/workspaces"]) {
+    let workspaceReads = 0;
+    const handler = createNexusApiHandler({
+      env,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.endsWith("/auth/v1/user")) return Response.json({ id: userId });
+        if (url.endsWith("/rest/v1/rpc/is_account_deletion_tombstoned")) return Response.json(true);
+        if (url.includes("/rest/v1/workspaces") || url.includes("/rest/v1/workspace_members")) {
+          workspaceReads += 1;
+        }
+        throw new Error("workspace reads must not run for tombstoned accounts");
+      },
+    });
+    const response = await handler(new Request("https://nexus.example/nexus-api" + path, {
+      headers: { authorization: "Bearer " + userJwt },
+    }));
+    const body = await response.json();
+    assert(response.status === 401, "tombstoned account must be rejected for " + path);
+    assert(body.detail === "This account is no longer active", "deletion response must match existing API");
+    assert(workspaceReads === 0, "tombstoned account must not trigger workspace reads");
+  }
 });
 
 Deno.test("unknown routes and non-GET methods fail closed", async () => {
