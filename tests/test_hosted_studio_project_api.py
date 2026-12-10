@@ -212,41 +212,36 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         client.select.assert_not_called()
         admin_class.assert_not_called()
 
-    def test_delete_asset_removes_only_unreferenced_job_asset(self):
+    def test_delete_asset_uses_atomic_job_scoped_rpc(self):
+        asset_id = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        storage_key = f"{WORKSPACE_ID}/{JOB_ID}/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4"
         client = Mock()
-        client.select.side_effect = [
-            [{"job_id": str(JOB_ID), "stage": "queued"}],
-            [{"storage_key": f"{WORKSPACE_ID}/{JOB_ID}/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4"}],
-        ]
-        client.rpc.return_value = []
+        client.rpc.return_value = {"deleted": True, "storage_key": storage_key}
         admin = Mock()
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with patch.object(self.api, "_require_workspace_member", return_value="editor"):
                 with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
                     result = self.api.hosted_studio_asset_delete(
-                        WORKSPACE_ID, JOB_ID, UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), self.request()
+                        WORKSPACE_ID, JOB_ID, asset_id, self.request()
                     )
         self.assertTrue(result["deleted"])
-        admin.delete_asset.assert_called_once()
-        admin.delete_storage_object.assert_called_once()
+        client.rpc.assert_called_once_with("delete_hosted_studio_asset", {
+            "p_workspace_id": WORKSPACE_ID,
+            "p_job_id": str(JOB_ID),
+            "p_asset_id": str(asset_id),
+        })
+        admin.delete_storage_object.assert_called_once_with(storage_key)
+        admin.delete_asset.assert_not_called()
 
-    def test_delete_asset_rejects_referenced_asset(self):
-        asset_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    def test_delete_asset_rejects_concurrent_project_reference(self):
         client = Mock()
-        client.select.side_effect = [
-            [{"job_id": str(JOB_ID), "stage": "queued"}],
-            [{"storage_key": f"{WORKSPACE_ID}/{JOB_ID}/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4"}],
-        ]
-        # The SQL RPC returns the project JSONB document directly, not a row wrapper.
-        client.rpc.return_value = {"schema_version": 1, "project_id": "project-1", "revision": 1,
-                                  "tracks": [{"id": "video-1", "kind": "video",
-                                              "clips": [{"asset_id": asset_id}]}]}
+        client.rpc.side_effect = SupabaseRestError("Studio media is still referenced by the project")
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with patch.object(self.api, "_require_workspace_member", return_value="editor"):
                 with patch.object(self.api, "SupabaseAdminRestClient") as admin_class:
                     with self.assertRaises(HTTPException) as raised:
                         self.api.hosted_studio_asset_delete(
-                            WORKSPACE_ID, JOB_ID, UUID(asset_id), self.request()
+                            WORKSPACE_ID, JOB_ID, UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), self.request()
                         )
         self.assertEqual(raised.exception.status_code, 409)
         admin_class.assert_not_called()
