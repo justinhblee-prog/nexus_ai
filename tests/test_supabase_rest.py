@@ -208,6 +208,27 @@ class SupabaseRestClientTests(unittest.TestCase):
             client.count("private.youtube_oauth_credentials", {"select": "*"})
 
 
+    def test_workspace_approval_and_studio_tables_are_allowlisted(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = [{"workspace_id": "wsp_1"}]
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        tables = [
+            "shorts_job_studio_settings",
+            "workspace_approval_delegations",
+            "workspace_approval_events",
+            "workspace_approval_policies",
+            "workspace_production_approvals",
+            "workspace_trend_approvals",
+        ]
+        for table in tables:
+            rows = client.select(table, {"select": "workspace_id", "workspace_id": "eq.wsp_1"})
+            self.assertEqual(rows, [{"workspace_id": "wsp_1"}])
+            self.assertTrue(http.call_args.args[1].endswith(f"/rest/v1/{table}"))
+            self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+            self.assertEqual(http.call_args.kwargs["params"]["workspace_id"], "eq.wsp_1")
+
     def test_shared_trend_tables_are_readable_with_verified_user_jwt(self):
         http = Mock()
         response = Mock(status_code=200)
