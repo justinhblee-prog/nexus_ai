@@ -46,7 +46,7 @@ BEGIN
     WHERE c.clip_doc->>'asset_id' = p_asset_id::text
   ) THEN
     RAISE EXCEPTION 'Studio media is still referenced by the project'
-      USING ERRCODE = '55000';
+      USING ERRCODE = '23503';
   END IF;
 
   DELETE FROM public.shorts_assets
