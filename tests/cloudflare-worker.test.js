@@ -242,19 +242,42 @@ test("non-HTTPS, path-bearing, and same-host API origins are rejected", async ()
   }
 });
 
-test("edge health reports configuration state without exposing either API origin", async () => {
+test("edge health reports non-secret API and hosted auth configuration state", async () => {
   const response = await worker.fetch(
     new Request(APP_ORIGIN + "/_nexus/edge-health"),
-    assetEnv()
+    {
+      ...assetEnv(),
+      NEXUS_HOSTED_AUTH_ENABLED: "true",
+      NEXUS_SUPABASE_URL: "https://project-ref.supabase.co",
+      NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example_public_key"
+    }
   );
   const body = await response.json();
   assert.deepEqual(body, {
     status: "ok",
     platform: "cloudflare-workers",
     api_origin_configured: true,
-    oauth_origin_configured: true
+    oauth_origin_configured: true,
+    hosted_auth_enabled: true,
+    supabase_url_configured: true,
+    supabase_publishable_key_configured: true,
+    supabase_auth_config_ready: true
   });
+  assert.equal(JSON.stringify(body).includes("sb_publishable_example_public_key"), false);
+  assert.equal(JSON.stringify(body).includes("project-ref"), false);
   assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+test("edge health reports missing hosted auth configuration without exposing values", async () => {
+  const response = await worker.fetch(
+    new Request(APP_ORIGIN + "/_nexus/edge-health"),
+    assetEnv()
+  );
+  const body = await response.json();
+  assert.equal(body.hosted_auth_enabled, false);
+  assert.equal(body.supabase_url_configured, false);
+  assert.equal(body.supabase_publishable_key_configured, false);
+  assert.equal(body.supabase_auth_config_ready, false);
 });
 
 
