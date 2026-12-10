@@ -34,10 +34,13 @@ def _postgrest_error_code(response) -> str | None:
 
 
 class SupabaseRestError(RuntimeError):
-    def __init__(self, status_code: int, message: str):
+    def __init__(self, status_code: int, message: str, *, provider_code=None, table=None, operation=None):
         super().__init__(message)
         self.status_code = status_code
         self.public_message = message
+        self.provider_code = provider_code
+        self.table = table
+        self.operation = operation
 
 
 _ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings", "load_hosted_studio_project", "save_hosted_studio_project", "delete_hosted_studio_asset", "review_workspace_trend_approval", "review_workspace_production_approval", "revoke_workspace_approval_delegation", "create_hosted_shorts_job_revision", "retry_failed_shorts_job_platform_variant"}
