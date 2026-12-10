@@ -176,7 +176,7 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertEqual(rows, [{"topic": "AI"}])
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
     def test_workspace_approval_tables_are_allowlisted_and_use_verified_user_jwt(self):
-        for table in ("workspace_trend_approvals", "workspace_approval_policies", "workspace_approval_delegations"):
+        for table in ("shorts_job_studio_settings", "workspace_approval_delegations", "workspace_approval_events", "workspace_approval_policies", "workspace_production_approvals", "workspace_trend_approvals"):
             http = Mock()
             response = Mock(status_code=200)
             response.json.return_value = []
