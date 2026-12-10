@@ -69,13 +69,26 @@ test("hosted auth config rejects missing, non-HTTPS, and privileged Supabase key
     { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co/path", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_public" },
     { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_secret_do_not_expose" },
     { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "e30." + btoa(JSON.stringify({ role: "service_role" })) + ".signature" },
-    { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "e30." + btoa(JSON.stringify({ role: "anon" })) + ".signature" }
   ];
   for (const env of cases) {
     const response = await worker.fetch(new Request(APP_ORIGIN + "/api/hosted/auth-config"), env);
     assert.equal(response.status, 503);
     assert.equal((await response.json()).detail, "Supabase public authentication configuration is unavailable.");
   }
+});
+
+test("hosted auth config retains legacy anon JWT compatibility", async () => {
+  const anonKey = "e30." + btoa(JSON.stringify({ role: "anon" })) + ".signature";
+  const response = await worker.fetch(
+    new Request(APP_ORIGIN + "/api/hosted/auth-config"),
+    {
+      NEXUS_HOSTED_AUTH_ENABLED: "true",
+      NEXUS_SUPABASE_URL: "https://project-ref.supabase.co",
+      NEXUS_SUPABASE_PUBLISHABLE_KEY: anonKey
+    }
+  );
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).publishable_key, anonKey);
 });
 
 test("hosted auth config is GET-only", async () => {
