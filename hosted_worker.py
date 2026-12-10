@@ -377,7 +377,11 @@ def process_one_job(
                 "scene_plan": job["_studio_settings"].get("scene_plan"),
                 "caption_style": job["_studio_settings"].get("caption_style", "nexus"),
             }
-        if project_assets:
+        has_saved_captions = isinstance(project_document, dict) and any(
+            track.get("kind") == "caption" and track.get("cues")
+            for track in project_document.get("tracks", [])
+        )
+        if project_assets or has_saved_captions:
             render_kwargs["project_document"] = project_document
             render_kwargs["project_assets"] = project_assets
         video_path, title, script = renderer(
