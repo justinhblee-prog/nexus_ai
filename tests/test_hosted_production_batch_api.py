@@ -384,11 +384,16 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             [{"status": "rejected"}],
         ]
         request = self.request()
+        auto_req = self.api.HostedProductionAutoBatchReq(
+            idempotency_key="auto-batch-rejected-replay",
+            trend_approval_ids=[APPROVAL_ID],
+            platform_ids=["youtube", "tiktok"],
+        )
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
              patch("local_ollama.generate_short_content_batch") as generator:
             result = self.api.hosted_generate_production_batch(
-                WORKSPACE_ID, self.auto_request(), request
+                WORKSPACE_ID, auto_req, request
             )
         generator.assert_not_called()
         self.assertEqual(result["production_approval_status"], "rejected")
