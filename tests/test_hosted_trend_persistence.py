@@ -305,7 +305,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual(payload[0]["source_url"], "https://example.test")
             scan = admin.upsert_public_trend_scan.call_args.args[0]
             self.assertEqual(scan["status"], "partial")
-            self.assertRegex(scan["updated_at"], r"^\\d{4}-\\d{2}-\\d{2}T")
+            self.assertRegex(scan["updated_at"], r"^\d{4}-\d{2}-\d{2}T")
             self.assertEqual(scan["source_summary"]["Feed"]["status"], "success")
             observations = admin.insert_public_trend_observations.call_args.args[0]
             self.assertEqual(observations[0]["source_name"], "Feed")
