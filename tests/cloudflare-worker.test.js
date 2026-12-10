@@ -67,7 +67,9 @@ test("hosted auth config rejects missing, non-HTTPS, and privileged Supabase key
     { NEXUS_HOSTED_AUTH_ENABLED: "false", NEXUS_SUPABASE_URL: "https://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_public" },
     { NEXUS_SUPABASE_URL: "http://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_public" },
     { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co/path", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_public" },
-    { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_secret_do_not_expose" }
+    { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_secret_do_not_expose" },
+    { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "e30." + btoa(JSON.stringify({ role: "service_role" })) + ".signature" },
+    { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "e30." + btoa(JSON.stringify({ role: "anon" })) + ".signature" }
   ];
   for (const env of cases) {
     const response = await worker.fetch(new Request(APP_ORIGIN + "/api/hosted/auth-config"), env);
