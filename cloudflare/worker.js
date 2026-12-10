@@ -57,8 +57,8 @@ function isSafeSupabasePublishableKey(value) {
   if (parts.length !== 3) return false;
   try {
     const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const decoded = atob(payload);
-    const claims = JSON.parse(decoded);
+    const padded = payload.padEnd(Math.ceil(payload.length / 4) * 4, "=");
+    const claims = JSON.parse(atob(padded));
     return claims && claims.role === "anon";
   } catch {
     return false;
