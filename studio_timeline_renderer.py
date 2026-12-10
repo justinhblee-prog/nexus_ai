@@ -67,6 +67,68 @@ def _caption_overlay(text: str, language: str, width: int, height: int, duration
     return ImageClip(np.asarray(image)).with_duration(duration).with_start(start)
 
 
+
+def overlay_studio_captions(video_path: str, project: dict, caption_language: str | None = None):
+    """Overlay saved subtitle cues on an already-rendered generated video."""
+    from moviepy import CompositeVideoClip, VideoFileClip
+
+    language = str(caption_language or project.get("render_language") or "ko").split("-")[0].lower()
+    tracks = [
+        track for track in project.get("tracks") or []
+        if track.get("kind") == "caption"
+        and str(track.get("language") or "ko").split("-")[0].lower() == language
+    ]
+    cues = [cue for track in tracks for cue in (track.get("cues") or [])]
+    if not cues:
+        return None
+
+    base = VideoFileClip(video_path)
+    overlays = []
+    final = None
+    temporary_path = video_path + ".captions.mp4"
+    try:
+        duration = float(base.duration or 0)
+        for cue in cues:
+            start = max(0.0, int(cue.get("start_ms") or 0) / 1000)
+            end = min(duration, int(cue.get("end_ms") or 0) / 1000)
+            if end <= start:
+                continue
+            overlay = _caption_overlay(
+                cue.get("text", ""), language, int(base.w), int(base.h), end - start, start
+            )
+            if overlay is not None:
+                overlays.append(overlay)
+        if not overlays:
+            return None
+        base_layer = base.without_audio()
+        final = CompositeVideoClip([base_layer, *overlays], size=base.size).with_duration(duration)
+        if base.audio is not None:
+            final = final.with_audio(base.audio.with_duration(duration))
+        write_video_with_fallback(final, temporary_path, fps=float(base.fps or 24), logger=None)
+        os.replace(temporary_path, video_path)
+        return video_path
+    finally:
+        if final is not None:
+            try:
+                final.close()
+            except Exception:
+                pass
+        for overlay in overlays:
+            try:
+                overlay.close()
+            except Exception:
+                pass
+        try:
+            base.close()
+        except Exception:
+            pass
+        if os.path.exists(temporary_path):
+            try:
+                os.remove(temporary_path)
+            except OSError:
+                pass
+
+
 def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_path: str, voice_audio_path: str | None = None, caption_language: str | None = None):
     """Render media clips and timed caption cues from the canonical project document."""
     from moviepy import AudioFileClip, ColorClip, CompositeAudioClip, CompositeVideoClip, ImageClip, VideoFileClip
