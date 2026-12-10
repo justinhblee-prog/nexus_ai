@@ -57,6 +57,16 @@ Documented Free-plan function limits include 500,000 invocations, 256 MB memory,
 
 At the time of this assessment, the inspected branch had Supabase SQL migrations but no `supabase/functions/` directory. The follow-on Draft PR #167 now adds a source-level prototype for the session and workspace bootstrap endpoints. This is still not a deployed service: the live Supabase project currently reports no deployed Edge Functions, and the PR remains unmerged.
 
+### Live database migration inventory (read-only check, 2026-12-10)
+
+The live project's migration history currently ends at `20261204142256_nexus_approval_rls_initplan_fix`. The repository branch contains three later migrations that are not recorded as applied in the live project:
+
+- `20261208140000_nexus_naver_search_trend_budget`
+- `20261209010000_nexus_multilingual_topic_identity`
+- `20261210100000_nexus_studio_asset_job_isolation`
+
+These are not prerequisites for the two bootstrap GET routes in this PR. They remain unapplied; this assessment and PR do not authorize applying them. Before any future database change, review each migration's dependencies and test it against a disposable/local database, then obtain explicit approval for live application.
+
 ## Proposed migration order
 
 ### Phase 0 — no live changes (this assessment)
