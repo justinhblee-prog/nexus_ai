@@ -12,6 +12,8 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("trend_approval_ids:trendApprovalIds", html)
         self.assertIn("approved_trend_approvals:'1차 승인 완료 트렌드'", html)
         self.assertIn("production_approval_status", html)
+        self.assertIn("esc(approvalLabel)", html)
+        self.assertIn("esc(payload.execution_status||batch.status||'queued_for_render')", html)
         self.assertIn("rejected:'최종 제작 승인 거절'", html)
         self.assertIn("approved:'최종 제작 승인 완료'", html)
         self.assertIn("not_required:'관리자 생성'", html)
