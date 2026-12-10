@@ -5,6 +5,7 @@ source of truth for workspace access and role permissions.
 """
 from __future__ import annotations
 
+import logging
 import os
 import re
 from typing import Mapping
@@ -15,11 +16,31 @@ import requests
 from hosted_auth import public_auth_config
 
 
+logger = logging.getLogger(__name__)
+
+
+def _postgrest_error_code(response) -> str | None:
+    """Return only the stable PostgREST code; never retain provider error text."""
+    try:
+        payload = response.json()
+    except (ValueError, TypeError, AttributeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    code = payload.get("code")
+    if isinstance(code, str) and re.fullmatch(r"[A-Z0-9]{4,10}", code):
+        return code
+    return None
+
+
 class SupabaseRestError(RuntimeError):
-    def __init__(self, status_code: int, message: str):
+    def __init__(self, status_code: int, message: str, *, provider_code=None, table=None, operation=None):
         super().__init__(message)
         self.status_code = status_code
         self.public_message = message
+        self.provider_code = provider_code
+        self.table = table
+        self.operation = operation
 
 
 _ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings", "load_hosted_studio_project", "save_hosted_studio_project", "delete_hosted_studio_asset", "review_workspace_trend_approval", "review_workspace_production_approval", "revoke_workspace_approval_delegation", "create_hosted_shorts_job_revision", "retry_failed_shorts_job_platform_variant"}
@@ -104,7 +125,9 @@ class SupabaseRestClient:
                 message = "Supabase rejected the workspace data request"
             else:
                 message = "Supabase data service is temporarily unavailable"
-            raise SupabaseRestError(response.status_code, message)
+            provider_code = _postgrest_error_code(response)
+            logger.warning("Supabase PostgREST request rejected status=%s operation=%s table=%s provider_code=%s", response.status_code, method.upper(), table, provider_code or "unavailable")
+            raise SupabaseRestError(response.status_code, message, provider_code=provider_code, table=table, operation=method.upper())
         try:
             return response.json()
         except ValueError:
@@ -145,7 +168,9 @@ class SupabaseRestClient:
                 message = "Supabase rejected the workspace data request"
             else:
                 message = "Supabase data service is temporarily unavailable"
-            raise SupabaseRestError(response.status_code, message)
+            provider_code = _postgrest_error_code(response)
+            logger.warning("Supabase PostgREST request rejected status=%s operation=HEAD table=%s provider_code=%s", response.status_code, table, provider_code or "unavailable")
+            raise SupabaseRestError(response.status_code, message, provider_code=provider_code, table=table, operation="HEAD")
         content_range = response.headers.get("Content-Range") or response.headers.get("content-range") or ""
         match = re.fullmatch(r"(?:\d+-\d+|\*)/(\d+|\*)", content_range.strip())
         if not match or match.group(1) == "*":
@@ -195,7 +220,9 @@ class SupabaseRestClient:
                 message = "Supabase rejected the workspace operation"
             else:
                 message = "Supabase data service is temporarily unavailable"
-            raise SupabaseRestError(response.status_code, message)
+            provider_code = _postgrest_error_code(response)
+            logger.warning("Supabase PostgREST request rejected status=%s operation=RPC:%s provider_code=%s", response.status_code, name, provider_code or "unavailable")
+            raise SupabaseRestError(response.status_code, message, provider_code=provider_code, table=f"rpc:{name}", operation="POST")
         try:
             return response.json()
         except ValueError:
