@@ -1,0 +1,99 @@
+import { createNexusApiHandler } from "./index.ts";
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+const userId = "5b8f0d7e-2c44-4f7c-9d6f-2f9a3a8b6c10";
+const env = {
+  get(name: string) {
+    return ({
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test-key",
+    } as Record<string, string>)[name];
+  },
+};
+
+Deno.test("session requires a bearer token", async () => {
+  let calls = 0;
+  const handler = createNexusApiHandler({
+    env,
+    fetchImpl: async () => {
+      calls += 1;
+      return Response.json({});
+    },
+  });
+  const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session"));
+  assert(response.status === 401, "missing token must be rejected");
+  assert(calls === 0, "missing token must not call Supabase");
+});
+
+Deno.test("session returns only the verified Supabase identity", async () => {
+  const handler = createNexusApiHandler({
+    env,
+    fetchImpl: async (input, init) => {
+      const url = String(input);
+      assert(url.endsWith("/auth/v1/user"), "identity must be checked with Supabase Auth");
+      const headers = new Headers(init?.headers);
+      assert(headers.get("authorization") === "Bearer valid-user-jwt", "user JWT must be forwarded");
+      assert(headers.get("apikey") === "sb_publishable_test-key", "publishable key belongs in apikey");
+      return Response.json({ id: userId, email: "member@example.test", user_metadata: { unsafe: true } });
+    },
+  });
+  const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
+    headers: { authorization: "Bearer valid-user-jwt" },
+  }));
+  const body = await response.json();
+  assert(response.status === 200, "valid session should succeed");
+  assert(body.authenticated === true, "session should be authenticated");
+  assert(body.user.user_id === userId, "user id must come from Supabase Auth");
+  assert(body.user.role === "authenticated", "role must be fixed by the server");
+  assert(!("user_metadata" in body.user), "untrusted metadata must not be copied");
+});
+
+Deno.test("workspace list scopes membership lookup to the verified user and preserves response shape", async () => {
+  const requested: Array<{ url: URL; headers: Headers }> = [];
+  const handler = createNexusApiHandler({
+    env,
+    fetchImpl: async (input, init) => {
+      const url = new URL(String(input));
+      const headers = new Headers(init?.headers);
+      if (url.pathname.endsWith("/auth/v1/user")) {
+        return Response.json({ id: userId, email: "member@example.test" });
+      }
+      requested.push({ url, headers });
+      if (url.pathname.endsWith("/rest/v1/workspaces")) {
+        return Response.json([{
+          workspace_id: "wsp_12345678-1234-1234-1234-123456789abc",
+          workspace_name: "Studio",
+          owner_id: userId,
+          created_at: "2026-12-10T00:00:00Z",
+        }]);
+      }
+      return Response.json([{
+        workspace_id: "wsp_12345678-1234-1234-1234-123456789abc",
+        role: "owner",
+      }]);
+    },
+  });
+  const response = await handler(new Request(
+    "https://nexus.example/nexus-api/api/hosted/workspaces?user_id=00000000-0000-0000-0000-000000000000",
+    { headers: { authorization: "Bearer valid-user-jwt" } },
+  ));
+  const body = await response.json();
+  assert(response.status === 200, "workspace list should succeed");
+  assert(body.items.length === 1, "one visible workspace should be returned");
+  assert(body.items[0].member_role === "owner", "member role should be joined");
+  const membershipRequest = requested.find((item) => item.url.pathname.endsWith("/rest/v1/workspace_members"));
+  assert(membershipRequest, "membership lookup must occur");
+  assert(membershipRequest.url.searchParams.get("user_id") === "eq." + userId, "caller-supplied user id must be ignored");
+  assert(membershipRequest.headers.get("authorization") === "Bearer valid-user-jwt", "RLS-scoped user JWT must reach PostgREST");
+});
+
+Deno.test("unknown routes and non-GET methods fail closed", async () => {
+  const handler = createNexusApiHandler({ env, fetchImpl: async () => Response.json({ id: userId }) });
+  const unknown = await handler(new Request("https://nexus.example/nexus-api/api/hosted/admin"));
+  const mutation = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", { method: "POST" }));
+  assert(unknown.status === 404, "unknown routes must not be handled");
+  assert(mutation.status === 405, "unimplemented methods must not be handled");
+});
