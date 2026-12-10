@@ -185,6 +185,12 @@ BEGIN
      OR NOT has_table_privilege('service_role','public.shorts_job_studio_settings','SELECT') THEN
     RAISE EXCEPTION 'Private Studio settings table ACL is incorrect';
   END IF;
+  IF NOT has_function_privilege('authenticated',
+       'public.delete_hosted_studio_asset(text,uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.delete_hosted_studio_asset(text,uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Atomic Studio asset deletion RPC ACL is incorrect';
+  END IF;
   IF NOT has_table_privilege('authenticated','public.public_trend_signal_observations','SELECT')
      OR has_table_privilege('authenticated','public.public_trend_signal_observations','INSERT')
      OR NOT has_table_privilege('service_role','public.public_trend_signal_observations','INSERT') THEN
