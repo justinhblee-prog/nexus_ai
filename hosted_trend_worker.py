@@ -5,6 +5,7 @@ import logging
 import os
 import sqlite3
 import time
+from datetime import datetime, timezone
 
 import trend_radar
 from hosted_intelligence import normalize_source_url
@@ -150,6 +151,8 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "successful_sources": int(scan_row["successful_sources"] or 0),
             "failed_sources": int(scan_row["failed_sources"] or 0),
             "source_summary": source_summary,
+            # PostgREST merge-upsert does not apply the column default on conflict.
+            "updated_at": datetime.now(timezone.utc).isoformat(),
         })
     return len(payload)
 
