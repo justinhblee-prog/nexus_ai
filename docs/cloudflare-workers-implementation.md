@@ -17,7 +17,8 @@ This document describes the Cloudflare frontend/edge slice and its boundary with
 - **cloudflare/worker.js** serves the workspace/account shells and first-party static assets.
 - The Worker forwards **/api**, **/output**, and FastAPI documentation paths to an environment-configured HTTPS API origin. OAuth connect/callback paths may use a separately configured OAuth API origin.
 - The Worker validates browser Origin before rewriting it to the selected upstream, forwards the Supabase bearer token, strips cross-origin browser cookies and upstream Set-Cookie headers, and marks API responses private/no-store.
-- Missing, malformed, non-HTTPS, path-bearing, or same-host API origins fail closed with HTTP 503. **/_nexus/edge-health** reveals only whether the two origins are configured.
+- Missing, malformed, non-HTTPS, path-bearing, or same-host API origins fail closed with HTTP 503. **/_nexus/edge-health** returns only non-secret booleans for API/OAuth origin presence and hosted-auth readiness; it never returns configured origin strings, Supabase URLs, or keys. Hosted-auth readiness uses the same validation as **/api/hosted/auth-config**.
+- **/api/hosted/auth-config** is a public configuration endpoint, not a session or workspace API. It returns HTTP 503 unless **NEXUS_HOSTED_AUTH_ENABLED=true**, a valid HTTPS **NEXUS_SUPABASE_URL**, and a safe Supabase publishable/legacy anon key are configured on that Worker environment. A successful response only enables the browser to initialize Supabase Auth; it does not prove that the Python API routes are available.
 - Node tests cover static routing, API/OAuth proxy routing, bearer-token forwarding, cookie stripping, same-origin enforcement, fail-closed configuration, and cache headers.
 
 ## Runtime configuration
