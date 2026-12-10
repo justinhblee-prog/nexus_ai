@@ -1,23 +1,23 @@
 # NEXUS STUDIO PRO — Cloudflare Migration Plan
 
-**Status (2026-12-09):** Cloudflare account connection and GitHub App authorization for `justinhblee-prog/nexus_ai` are complete. A Worker named `nexus-ai` exists, but no verified branch-isolated Preview deployment, DNS change, production cutover, or paid service activation has occurred.
+**Status (2026-12-10): SUPERSEDED / CUTOVER PAUSED.** The attempted Cloudflare full-stack/API migration is not the active hosting direction. NEXUS has restored and verified its Vercel FastAPI runtime on an isolated Preview deployment (`a0f97bc6995f723c2edd1339f63b110877129360`, READY). No Cloudflare production cutover, DNS change, paid service activation, or live database migration occurred.
 **Repository:** `justinhblee-prog/nexus_ai`
 **Preparation baseline:** Global Intelligence PR #143 head `b2ab351f40bb10c4529975e417ef50fa655ec8cd`
-**Decision:** Cloudflare is the target hosting platform; Vercel remains the existing fallback until Cloudflare Preview is verified and a separate cutover is approved.
+**Decision:** Retain Vercel as the hosted FastAPI/API and OAuth callback runtime. Retain Supabase as authentication and data authority. Keep Windows/local Python workers responsible for GPU, FFmpeg, TTS, rendering, and collector workloads. Cloudflare may remain an optional static-asset/edge layer only; do not migrate the API runtime or initiate cutover.
 
 ## 1. Target architecture
 
 | Concern | Target | Migration boundary |
 |---|---|---|
 | Source of truth | GitHub `nexus_ai` | Never use the retired `shorts` repository |
-| Frontend hosting and Preview | Cloudflare Workers with Static Assets / Workers Builds | Prefer Workers for a new Git-connected full-stack app; choose Pages only if the actual build/runtime proves it is the lower-risk fit |
-| Existing application API | Keep the current Python service/runtime initially | Do not port Python business logic to Workers as part of frontend hosting migration |
+| Frontend hosting and Preview | Existing Vercel project and branch-isolated Preview | Preserve the verified Vercel FastAPI entrypoint; Cloudflare is optional static/edge only |
+| Existing application API | Vercel-hosted FastAPI via `main:app` / `vercel_entrypoint.py` | Keep hosted API and OAuth callbacks on Vercel; no Worker API port |
 | Data and authentication | Existing Supabase project | No auth provider, schema, RLS, or database migration in this phase |
 | Trend collection and analysis | Existing Python collector/worker | Keep provider adapters, SQLite processing, identity review, and scheduled collection outside the edge frontend |
 | Video and voice pipeline | Existing Python/media engine | Keep GPU, FFmpeg, model, and rendering workloads on their current supported runtime |
 | DNS and public domain | Existing routing until approved cutover | No DNS mutation during Preview validation |
 
-## 2. Workers first, Pages as compatibility fallback
+## 2. Archived Cloudflare implementation assessment (not the active runtime decision)
 
 Cloudflare's current guidance favors Workers for new Git-connected static and full-stack projects. Workers Builds can connect to GitHub and produce branch/PR deployments; Static Assets can serve the frontend while a Worker handles only edge-compatible routes.
 
@@ -25,7 +25,7 @@ Pages remains a valid fallback for a purely static build or where repository fra
 
 Do not select a framework preset, build command, output directory, compatibility date, or runtime binding until the repository's actual manifests, scripts, routing, and server entry points have been inspected.
 
-## 2A. Verified Cloudflare account state (2026-12-09)
+## 2A. Historical Cloudflare account observations (2026-12-09)
 
 - GitHub App authorization is restricted to the single repository `justinhblee-prog/nexus_ai`.
 - Cloudflare Worker `nexus-ai` is connected to that repository; the configured Production branch is `main`.
@@ -36,7 +36,7 @@ Do not select a framework preset, build command, output directory, compatibility
 - The dashboard showed version URLs, but a version URL is not proof of a branch-isolated Preview. Treat them as version URLs unless a Preview deployment tied to the intended branch and commit is confirmed.
 - Keep the existing Vercel Preview/API as fallback. No DNS, Production route, OAuth provider callback, or billing setting has been changed.
 
-## 3. Phased migration
+## 3. Archived migration plan (DO NOT EXECUTE)
 
 ### Phase A — repository compatibility audit (no external side effects)
 
@@ -46,7 +46,7 @@ Do not select a framework preset, build command, output directory, compatibility
 - Record current Vercel Preview behavior as a fallback baseline; a stale Preview is not validation of a newer commit.
 - Produce an explicit route/runtime compatibility matrix before adding deployment configuration.
 
-### Phase B — isolated Cloudflare Preview
+### Phase B — isolated Cloudflare Preview (historical; paused)
 
 - Connect Cloudflare to GitHub with repository access restricted to `justinhblee-prog/nexus_ai`.
 - Create a non-production Workers project from the audited build configuration.
@@ -55,7 +55,7 @@ Do not select a framework preset, build command, output directory, compatibility
 - Keep Supabase URLs, auth settings, OAuth redirect configuration, and API origins environment-specific. Do not silently redirect the existing production OAuth callback.
 - Add health/build checks and document rollback to the existing Vercel Preview.
 
-### Phase C — end-to-end acceptance
+### Phase C — end-to-end acceptance (not a cutover authorization)
 
 1. Sign-up, login, session refresh, logout, and Google OAuth start/callback/state handling.
 2. Dashboard loads real Global Intelligence data; no fabricated market values and no null-to-zero coercion.
@@ -70,7 +70,7 @@ Do not select a framework preset, build command, output directory, compatibility
 
 Acceptance requires real data and actual API responses. A static page render or successful deployment alone is insufficient.
 
-### Phase D — controlled cutover (separate explicit approval required)
+### Phase D — controlled cutover (superseded; do not execute)
 
 - Compare Cloudflare Preview against the current Vercel fallback on the same application commit.
 - Confirm OAuth redirect URI registration, callback behavior, cookie domain/samesite settings, API origins, webhook URLs, and cache bypass rules.
@@ -78,7 +78,7 @@ Acceptance requires real data and actual API responses. A static page render or 
 - Switch production traffic only after explicit user approval.
 - Retain Vercel fallback until post-cutover monitoring and rollback window are complete.
 
-### Phase E — remove the Vercel runtime dependency (required for full retirement)
+### Phase E — remove the Vercel runtime dependency (cancelled; Vercel is retained)
 
 The current Workers implementation is a **frontend/static-asset host plus a lightweight API proxy**. It is not a complete Vercel replacement: FastAPI endpoints and the existing OAuth callback runtime still execute on Vercel during this transition.
 
@@ -111,15 +111,15 @@ Verify current plan limits in the Cloudflare dashboard and official documentatio
 
 ## 6. Completion gates
 
-Cloudflare migration is **not complete** until all are true:
+Cloudflare migration is **paused and superseded**. The active recovery acceptance gates are:
 
 - [ ] Repository runtime/build audit is committed.
 - [x] Cloudflare GitHub authorization is restricted to `justinhblee-prog/nexus_ai`.
-- [ ] Workers Preview deploys from the intended branch and exact commit.
-- [ ] All Phase C acceptance checks pass with recorded evidence.
+- [x] Vercel Preview deploys from the intended recovery branch and exact commit (`a0f97bc`, READY).
+- [ ] Authenticated Supabase session, workspace, and local media/GPU integration checks pass with recorded evidence.
 - [ ] Free-tier usage and limits are checked against the actual account.
 - [ ] Rollback path to Vercel is tested/documented.
-- [ ] User explicitly approves production cutover.
+- [ ] Any future Production cutover receives separate explicit approval.
 
 ## 7. Official references
 
@@ -169,18 +169,18 @@ Official sources:
 
 
 ---
-**Current state:** planning artifact on a separate documentation branch; no application runtime change or deployment.
+**Current state:** historical migration plan retained for audit only. Vercel runtime recovery is deployed to Preview; Production, DNS, Supabase live data, and public publishing remain unchanged.
 
 
 ## Preview OAuth origin consistency gate
 
-Before exercising hosted sign-in or provider connection flows on a Cloudflare Preview, configure the API Preview environment's `NEXUS_HOSTED_APP_URL` to the exact HTTPS Cloudflare Preview origin (no path, query, or fragment). The hosted API uses this value as the canonical browser origin and as the return destination after YouTube/TikTok OAuth callbacks. The Worker forwards the callback response's `Location` header to the browser, so a stale Vercel or Production value can send the user away from the Preview even when API proxying succeeds.
+For the retained Vercel Preview, configure the API Preview environment's `NEXUS_HOSTED_APP_URL` to the exact HTTPS Vercel Preview origin (no path, query, or fragment). Cloudflare Preview OAuth is out of scope while the API runtime migration is paused. The hosted API uses this value as the canonical browser origin and as the return destination after YouTube/TikTok OAuth callbacks. The Worker forwards the callback response's `Location` header to the browser, so a stale Vercel or Production value can send the user away from the Preview even when API proxying succeeds.
 
 Acceptance checks:
 
-- Confirm the API Preview's `NEXUS_HOSTED_APP_URL` equals the intended Cloudflare Preview origin; do not copy a Production value into Preview.
+- Confirm the API Preview's `NEXUS_HOSTED_APP_URL` equals the intended Vercel Preview origin; do not copy a Production value into Preview.
 - Confirm the provider callback URI stored in the API Preview's OAuth configuration exactly matches an already registered provider redirect URI. Do not change Google/TikTok provider-console settings as part of this check.
-- Start OAuth from the Cloudflare Preview and verify the provider returns to the configured callback, the callback response redirects to that same Preview's `/signup`, and the session is visible on the Preview origin that initiated the flow.
+- Start OAuth from the Vercel Preview and verify the provider returns to the configured callback, the callback response redirects to that same Vercel Preview's `/signup`, and the session is visible on the Preview origin that initiated the flow.
 - Verify a denied or failed OAuth attempt also returns to the same Preview origin without exposing authorization codes, state, tokens, or secrets in logs.
 - If the provider redirect URI cannot be safely exercised in an isolated Preview, mark OAuth end-to-end acceptance as blocked; do not treat the generic Worker proxy test as proof of a real provider round trip.
 
