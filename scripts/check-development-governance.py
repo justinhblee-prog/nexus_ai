@@ -158,6 +158,8 @@ def main() -> None:
         "feat/nexus-global-intelligence-command-center-20261208",
         # Explicit base for combined Cloudflare and trend-capacity validation.
         "docs/cloudflare-migration-plan-20261209",
+        # Explicit docs-assessment stack base for Supabase Edge hosted bootstrap.
+        "docs/cloudflare-supabase-edge-api-assessment-20261210",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
