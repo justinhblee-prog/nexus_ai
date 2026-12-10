@@ -3125,10 +3125,24 @@ def hosted_generate_production_batch(
         }) or []
         if existing:
             saved = existing[0]
+            saved_job_ids = saved.get("job_ids") or []
+            approval_rows = client.select("workspace_production_approvals", {
+                "select": "status",
+                "workspace_id": f"eq.{workspace_id}",
+                "job_id": "in.(" + ",".join(str(value) for value in saved_job_ids) + ")",
+                "limit": str(len(saved_job_ids)),
+            }) or [] if saved_job_ids else []
+            approval_states = {str(item.get("status") or "") for item in approval_rows}
+            production_approval_status = (
+                "pending" if "pending" in approval_states
+                else "rejected" if "rejected" in approval_states
+                else "approved" if "approved" in approval_states
+                else "not_required"
+            )
             return {
                 "batch": {
                     "batch_id": saved["batch_id"],
-                    "job_ids": saved.get("job_ids") or [],
+                    "job_ids": saved_job_ids,
                     "job_count": saved.get("job_count") or 0,
                     "variant_count": saved.get("variant_count") or 0,
                     "status": saved.get("status") or "queued_for_render",
@@ -3137,12 +3151,10 @@ def hosted_generate_production_batch(
                 "plan": saved.get("plan") or {},
                 "execution_status": (
                     "awaiting_production_approval"
-                    if (saved.get("status") or "") == "review_pending"
+                    if production_approval_status == "pending"
                     else saved.get("status") or "queued_for_render"
                 ),
-                "production_approval_status": (
-                    "pending" if (saved.get("status") or "") == "review_pending" else "resolved"
-                ),
+                "production_approval_status": production_approval_status,
                 "publishing_status": "requires_human_approval",
                 "generation": {"provider": "existing_batch", "reused": True},
             }
