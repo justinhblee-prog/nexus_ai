@@ -34,7 +34,10 @@ def _select_with_identity_fallback(client, table: str, params: dict, legacy_colu
         return client.select(table, params), True
     except SupabaseRestError as exc:
         message = str(exc).casefold()
-        if exc.status_code != 400 or "canonical_topic_" not in message:
+        # SupabaseRestError intentionally sanitizes provider details, so the
+        # public message cannot identify the missing optional column. Retry the
+        # legacy projection for any 400 from this identity-extended SELECT.
+        if exc.status_code != 400:
             raise
         fallback = dict(params)
         selected = str(fallback.get("select") or "")
@@ -190,7 +193,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             observation_identity_available = True
         except SupabaseRestError as exc:
             message = str(exc).casefold()
-            if exc.status_code != 400 or "canonical_topic_" not in message:
+            # Provider error details are deliberately sanitized. This SELECT
+            # differs only by optional identity columns, so retry its legacy shape
+            # on a 400 and let any remaining error propagate unchanged.
+            if exc.status_code != 400:
                 raise
             legacy_params = dict(observation_params)
             legacy_params["select"] = ",".join(
