@@ -1210,7 +1210,7 @@ $('production-auto-submit').onclick=async()=>{
   const masterCount=Number(batch.job_count||generation.master_items||0);
   const outputCount=Number(batch.variant_count||0);
   const adaptationCount=Math.max(0,outputCount-masterCount);
-  const sourceLabel={public_trend_signals:'공개 트렌드',saved_topic_queue:'저장 주제 큐',curated_evergreen_fallback:'상시 주제 기반',existing_batch:'기존 배치 재사용'}[generation.source]||'로컬 생성';
+  const sourceLabel={approved_trend_approvals:'1차 승인 완료 트렌드',public_trend_signals:'공개 트렌드',saved_topic_queue:'저장 주제 큐',curated_evergreen_fallback:'상시 주제 기반',existing_batch:'기존 배치 재사용'}[generation.source]||'로컬 생성';
   result.innerHTML='<div class="grid">'+
    '<div class="item"><div class="item-main"><div class="meta">원본 마스터 예정</div><b>'+esc(masterCount)+'개</b></div></div>'+
    '<div class="item"><div class="item-main"><div class="meta">재편집 변형 예정</div><b>'+esc(adaptationCount)+'개</b></div></div>'+
