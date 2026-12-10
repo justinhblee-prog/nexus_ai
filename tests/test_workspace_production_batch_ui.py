@@ -10,6 +10,7 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("production-batches/auto", html)
         self.assertIn('id="production-approved-trends"', html)
         self.assertIn("trend_approval_ids:trendApprovalIds", html)
+        self.assertIn("approved_trend_approvals:'1차 승인 완료 트렌드'", html)
         self.assertIn("status==='approved'", html)
         self.assertIn("http://127.0.0.1:28503", html)
         self.assertIn("http://localhost:28503", html)
