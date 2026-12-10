@@ -5,6 +5,7 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 const userId = "5b8f0d7e-2c44-4f7c-9d6f-2f9a3a8b6c10";
+const userJwt = "e30." + btoa(JSON.stringify({ sub: userId, role: "authenticated" })) + ".signature";
 const env = {
   get(name: string) {
     return ({
@@ -36,7 +37,7 @@ Deno.test("project config rejects secret and legacy service-role keys before any
       },
     });
     const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
-      headers: { authorization: "Bearer user-jwt" },
+      headers: { authorization: "Bearer " + userJwt },
     }));
     assert(response.status === 503, "secret/service-role keys must fail configuration");
     assert(calls === 0, "unsafe key must never reach Supabase");
@@ -65,7 +66,7 @@ Deno.test("legacy anon JWT remains accepted but legacy service-role JWT does not
     },
   });
   const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
-    headers: { authorization: "Bearer user-jwt" },
+    headers: { authorization: "Bearer " + userJwt },
   }));
   assert(response.status === 200, "legacy anon key compatibility should remain");
 });
@@ -90,7 +91,7 @@ Deno.test("session returns only the verified Supabase identity", async () => {
     fetchImpl: async (input, init) => {
       const url = String(input);
       const headers = new Headers(init?.headers);
-      assert(headers.get("authorization") === "Bearer valid-user-jwt", "user JWT must be forwarded");
+      assert(headers.get("authorization") === "Bearer " + userJwt, "user JWT must be forwarded");
       assert(headers.get("apikey") === "sb_publishable_test-key", "publishable key belongs in apikey");
       if (url.endsWith("/auth/v1/user")) {
         return Response.json({ id: userId, email: "member@example.test", user_metadata: { unsafe: true } });
@@ -100,7 +101,7 @@ Deno.test("session returns only the verified Supabase identity", async () => {
     },
   });
   const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
-    headers: { authorization: "Bearer valid-user-jwt" },
+    headers: { authorization: "Bearer " + userJwt },
   }));
   const body = await response.json();
   assert(response.status === 200, "valid session should succeed");
@@ -113,6 +114,7 @@ Deno.test("session returns only the verified Supabase identity", async () => {
 Deno.test("session preserves only well-formed AMR claims after Auth validates the token", async () => {
   const payload = btoa(JSON.stringify({
     sub: userId,
+    role: "authenticated",
     amr: [
       { method: "password", timestamp: 1796860800 },
       { method: "malformed", timestamp: "not-a-number" },
@@ -137,6 +139,25 @@ Deno.test("session preserves only well-formed AMR claims after Auth validates th
   assert(body.user.amr[0].method === "password", "verified authentication method should be preserved");
 });
 
+Deno.test("verified service-role JWT is rejected even if Auth lookup returns a user", async () => {
+  const elevatedJwt = "e30." + btoa(JSON.stringify({ sub: userId, role: "service_role" })) + ".signature";
+  let tombstoneCalls = 0;
+  const handler = createNexusApiHandler({
+    env,
+    fetchImpl: async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return Response.json({ id: userId });
+      if (url.endsWith("/rest/v1/rpc/is_account_deletion_tombstoned")) tombstoneCalls += 1;
+      return Response.json(false);
+    },
+  });
+  const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
+    headers: { authorization: "Bearer " + elevatedJwt },
+  }));
+  assert(response.status === 401, "elevated JWT role must not be downgraded to authenticated");
+  assert(tombstoneCalls === 0, "elevated JWT must be rejected before account or workspace reads");
+});
+
 Deno.test("account status verification failure fails closed", async () => {
   const handler = createNexusApiHandler({
     env,
@@ -147,7 +168,7 @@ Deno.test("account status verification failure fails closed", async () => {
     },
   });
   const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
-    headers: { authorization: "Bearer valid-user-jwt" },
+    headers: { authorization: "Bearer " + userJwt },
   }));
   assert(response.status === 503, "account status uncertainty must fail closed");
 });
@@ -182,7 +203,7 @@ Deno.test("workspace list scopes membership lookup to the verified user and pres
   });
   const response = await handler(new Request(
     "https://nexus.example/nexus-api/api/hosted/workspaces?user_id=00000000-0000-0000-0000-000000000000",
-    { headers: { authorization: "Bearer valid-user-jwt" } },
+    { headers: { authorization: "Bearer " + userJwt } },
   ));
   const body = await response.json();
   assert(response.status === 200, "workspace list should succeed");
@@ -191,7 +212,7 @@ Deno.test("workspace list scopes membership lookup to the verified user and pres
   const membershipRequest = requested.find((item) => item.url.pathname.endsWith("/rest/v1/workspace_members"));
   assert(membershipRequest, "membership lookup must occur");
   assert(membershipRequest.url.searchParams.get("user_id") === "eq." + userId, "caller-supplied user id must be ignored");
-  assert(membershipRequest.headers.get("authorization") === "Bearer valid-user-jwt", "RLS-scoped user JWT must reach PostgREST");
+  assert(membershipRequest.headers.get("authorization") === "Bearer " + userJwt, "RLS-scoped user JWT must reach PostgREST");
 });
 
 
@@ -206,7 +227,7 @@ Deno.test("account deletion tombstone blocks session and workspace bootstrap", a
     },
   });
   const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
-    headers: { authorization: "Bearer valid-user-jwt" },
+    headers: { authorization: "Bearer " + userJwt },
   }));
   const body = await response.json();
   assert(response.status === 401, "tombstoned account must be rejected");
