@@ -11,6 +11,8 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn('id="production-approved-trends"', html)
         self.assertIn("trend_approval_ids:trendApprovalIds", html)
         self.assertIn("approved_trend_approvals:'1차 승인 완료 트렌드'", html)
+        self.assertIn("production_approval_status", html)
+        self.assertIn("최종 제작 승인 대기", html)
         self.assertIn("status==='approved'", html)
         self.assertIn("if(!trendApprovalIds.length)", html)
         self.assertIn("approvals.filter(item=>item.status==='approved'&&item.approval_id)", html)
