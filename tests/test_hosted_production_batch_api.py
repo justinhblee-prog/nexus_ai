@@ -114,6 +114,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             "job_count": 21,
             "variant_count": 30,
             "status": "queued_for_render",
+            "production_approval_status": "pending",
             "idempotent_replay": False,
         }
         client.rpc.return_value = expected
@@ -121,7 +122,8 @@ class HostedProductionBatchApiTests(unittest.TestCase):
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             result = self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(), self.request())
         self.assertEqual(result["batch"], expected)
-        self.assertEqual(result["execution_status"], "queued_for_render")
+        self.assertEqual(result["execution_status"], "awaiting_production_approval")
+        self.assertEqual(result["production_approval_status"], "pending")
         self.assertEqual(result["publishing_status"], "requires_human_approval")
         self.assertEqual(result["plan"]["daily_target"], 30)
         self.assertEqual(result["plan"]["original_content_count"], 21)
@@ -133,6 +135,8 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(payload["p_workspace_id"], WORKSPACE_ID)
         self.assertEqual(payload["p_idempotency_key"], "daily-batch-20261130")
         self.assertEqual(len(payload["p_jobs"]), 21)
+        self.assertEqual(payload["p_jobs"][0]["trend_approval_id"], APPROVAL_ID)
+        self.assertTrue(all(item["trend_approval_id"] == APPROVAL_ID for item in payload["p_jobs"]))
         self.assertEqual(sum(len(item["platform_ids"]) for item in payload["p_jobs"]), 30)
         self.assertEqual(payload["p_plan"]["site_targets"], {"youtube": 15, "tiktok": 15})
         self.assertEqual(payload["p_plan"]["trend_approval_ids"], [APPROVAL_ID])
@@ -329,7 +333,8 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         expected = {
             "batch": {"batch_id": "66666666-6666-4666-8666-666666666666", "job_count": 21, "variant_count": 30},
             "plan": {"daily_target": 30},
-            "execution_status": "queued_for_render",
+            "execution_status": "awaiting_production_approval",
+            "production_approval_status": "pending",
             "publishing_status": "requires_human_approval",
         }
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
@@ -376,6 +381,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
                 "status": "queued_for_render",
                 "plan": {"daily_target": 2},
             }],
+            [{"status": "pending"}],
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
@@ -388,8 +394,10 @@ class HostedProductionBatchApiTests(unittest.TestCase):
             result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
         self.assertTrue(result["batch"]["idempotent_replay"])
         self.assertEqual(result["generation"]["provider"], "existing_batch")
+        self.assertEqual(result["production_approval_status"], "pending")
+        self.assertEqual(result["execution_status"], "awaiting_production_approval")
         generator.assert_not_called()
-        self.assertEqual(client.select.call_count, 3)
+        self.assertEqual(client.select.call_count, 4)
 
     def test_auto_batch_fails_closed_when_local_ollama_is_unavailable(self):
         client = Mock()
