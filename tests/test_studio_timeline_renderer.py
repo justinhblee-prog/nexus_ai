@@ -93,6 +93,25 @@ class StudioTimelineRendererTests(unittest.TestCase):
             finally:
                 rendered.close()
 
+
+    def test_caption_overlay_uses_the_only_saved_language_when_default_locale_differs(self):
+        from moviepy import ColorClip
+        from studio_timeline_renderer import overlay_studio_captions
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "generated.mp4"
+            base = ColorClip(size=(360, 640), color=(30, 90, 150), duration=1.0)
+            base.write_videofile(str(output), fps=12, codec="libx264", audio=False, logger=None)
+            base.close()
+            project = {
+                "tracks": [{
+                    "id": "en-captions", "kind": "caption", "language": "en",
+                    "cues": [{"id": "cue-1", "start_ms": 0, "end_ms": 900, "text": "English captions"}],
+                }],
+            }
+            # Korean is the workspace default, but the project only contains English cues.
+            self.assertEqual(overlay_studio_captions(str(output), project, "ko-KR"), str(output))
+
     def test_renderer_selects_audio_track_for_requested_locale(self):
         from moviepy import VideoFileClip
 
