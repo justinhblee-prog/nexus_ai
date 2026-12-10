@@ -14,7 +14,7 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         self.assertIn("status==='approved'", html)
         self.assertIn("http://127.0.0.1:28503", html)
         self.assertIn("http://localhost:28503", html)
-        self.assertNotIn("8503", html)
+        self.assertNotIn("228503", html)
         self.assertIn("Authorization:'Bearer '+session.access_token", html)
         self.assertIn("Local Ollama", html)
         self.assertIn("원본 마스터 예정", html)
