@@ -79,6 +79,10 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
         if not topic or not source_name:
             continue
         source_url = normalize_source_url(str(row.get("source_url") or "")) or None
+        # The shared public-trend schema deliberately accepts HTTPS links only.
+        # Do not let an otherwise valid HTTP provider URL reject the whole batch.
+        if source_url and not source_url.startswith("https://"):
+            source_url = None
         identity = normalize_topic_identity(row)
         payload.append({
             **(identity or {}),
