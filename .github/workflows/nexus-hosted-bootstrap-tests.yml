@@ -12,6 +12,7 @@ on:
       - "supabase/functions/nexus-api/**"
       - "supabase/migrations/**"
       - "tests/test_production_batch_approval_migration_contract.py"
+      - "tests/sql/production_batch_approval_gate.sql"
       - "api_server.py"
       - "production_plan.py"
       - "tests/test_hosted_production_batch_api.py"
@@ -26,6 +27,7 @@ on:
       - "supabase/functions/nexus-api/**"
       - "supabase/migrations/**"
       - "tests/test_production_batch_approval_migration_contract.py"
+      - "tests/sql/production_batch_approval_gate.sql"
       - "api_server.py"
       - "production_plan.py"
       - "tests/test_hosted_production_batch_api.py"
@@ -72,6 +74,36 @@ jobs:
           python -m unittest discover -s tests -p "test_hosted_job_create_api.py" -v
           python -m unittest discover -s tests -p "test_hosted_production_batch_api.py" -v
           python -m unittest discover -s tests -p "test_production_batch_approval_migration_contract.py" -v
+
+  production-batch-migration-postgres:
+    name: PostgreSQL production-batch approval-gate integration test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: nexus_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexus_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply migration and exercise direct RPC authorization
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/nexus_test" \
+            -v ON_ERROR_STOP=1 \
+            -f tests/sql/production_batch_approval_gate.sql
 
   supabase-edge-function:
     name: Supabase Edge Function unit tests
