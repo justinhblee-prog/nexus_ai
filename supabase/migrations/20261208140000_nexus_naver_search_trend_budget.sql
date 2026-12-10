@@ -22,7 +22,6 @@ SET search_path = ''
 AS $function$
 DECLARE
   v_current_month text := to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM');
-  v_reserved_count integer;
 BEGIN
   IF auth.role() IS DISTINCT FROM 'service_role' THEN
     RAISE EXCEPTION 'Service role required' USING ERRCODE = '42501';
@@ -48,7 +47,6 @@ BEGIN
           public.naver_search_trend_monthly_usage.monthly_budget,
           EXCLUDED.monthly_budget
         )
-  RETURNING request_count INTO v_reserved_count;
 
   RETURN FOUND;
 END;
