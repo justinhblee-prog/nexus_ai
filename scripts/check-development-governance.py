@@ -122,6 +122,8 @@ def main() -> None:
     # The onboarding branch is an explicitly permitted stack base for
     # provider-capability follow-up PRs that depend on its social-account schema.
     allowed_base_refs = {
+        # Current Vercel-free hosted API integration base for trend-source reconciliation.
+        "fix/nexus-platform-neutral-hosted-api-20261209",
         "integration/nexus-full-stack-20261127",
         "feat/nexus-user-onboarding-web-oauth-20261127",
         # Explicit stack base for NEXUS delivery feature PRs; never allow main writes.
