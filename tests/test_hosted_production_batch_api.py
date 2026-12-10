@@ -297,6 +297,19 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(client.select.call_args.args[0], "workspace_trend_approvals")
         self.assertEqual(client.select.call_args.args[1]["workspace_id"], f"eq.{WORKSPACE_ID}")
 
+    def test_batch_rejects_approved_trend_from_another_workspace(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [{**self.approved_trend_rows()[0], "workspace_id": "wsp_99999999-9999-4999-8999-999999999999"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(), self.request())
+        self.assertEqual(raised.exception.status_code, 403)
+        client.rpc.assert_not_called()
+
     def test_auto_batch_generates_trend_based_scripts_and_enqueues_one_hybrid_batch(self):
         client = Mock()
         client.select.side_effect = [
