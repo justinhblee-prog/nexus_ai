@@ -131,9 +131,20 @@ async function verifiedUser(
   } catch {
     return json(401, { detail: "Valid Supabase bearer token required" });
   }
-  // Auth /user validates the token signature and expiry; bind the decoded
-  // authorization claims to that verified identity and reject elevated roles.
-  if (claims.sub !== user.id || claims.role !== "authenticated") {
+  // Auth /user validates the token signature and expiry. Also enforce the
+  // same project issuer and authenticated audience as the FastAPI verifier,
+  // then bind the subject to the Auth-verified identity.
+  const expectedIssuer = config.url + "/auth/v1";
+  const audience = claims.aud;
+  const audienceMatches = Array.isArray(audience)
+    ? audience.includes("authenticated")
+    : audience === "authenticated";
+  if (
+    claims.sub !== user.id ||
+    claims.role !== "authenticated" ||
+    claims.iss !== expectedIssuer ||
+    !audienceMatches
+  ) {
     return json(401, { detail: "Valid Supabase bearer token required" });
   }
   if (Array.isArray(claims.amr)) {
