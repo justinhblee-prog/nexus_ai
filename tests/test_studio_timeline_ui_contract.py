@@ -48,6 +48,10 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertNotIn("sb.storage.from('nexus-shorts')", self.workspace)
         self.assertNotIn('sb.storage.from("nexus-shorts")', self.workspace)
 
+    def test_explicit_oauth_return_view_is_not_overridden(self):
+        self.assertIn("const hasExplicitView=Boolean(requestedView&&validViews.has(requestedView))", self.workspace)
+        self.assertIn("if(!hasExplicitView)go('studio')", self.workspace)
+
     def test_local_tts_and_asr_remain_loopback_only(self):
         self.assertIn("127.0.0.1:8766/synthesize", self.workspace)
         self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
