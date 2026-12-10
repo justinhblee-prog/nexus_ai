@@ -10,8 +10,9 @@ def test_root_main_uses_authenticated_vercel_entrypoint():
     hosted_entrypoint = (ROOT / "vercel_entrypoint.py").read_text(encoding="utf-8")
 
     assert "from vercel_entrypoint import app" in main_source
-    assert 'os.environ["NEXUS_HOSTED_AUTH_ENABLED"] = "true"' in hosted_entrypoint
-    assert hosted_entrypoint.index('os.environ["NEXUS_HOSTED_AUTH_ENABLED"] = "true"') < hosted_entrypoint.index("from api_server import app")
+    guard = 'os.environ["NEXUS_HOSTED_AUTH_ENABLED"] = "true"'
+    assert guard in hosted_entrypoint
+    assert hosted_entrypoint.index(guard) < hosted_entrypoint.index("from api_server import app")
 
 
 def test_pyproject_declares_vercel_asgi_entrypoint():
