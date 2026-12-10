@@ -239,7 +239,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             """)
             rows = [
                 ("daily", "KR", 1, "Korea topic", "Feed KR", None, 10, "points", None, None, None, "2026-11-28T00:00:00"),
-                ("daily", "CA", 2, "Canada topic", "Feed CA", None, 15, "points", None, None, None, "2026-11-28T00:00:00"),
+                ("daily", "CA", 2, "Canada topic", "Feed CA", "http://example.test/ca", 15, "points", None, None, None, "2026-11-28T00:00:00"),
                 ("daily", "KE", 3, "Kenya topic", "Feed KE", None, 18, "points", None, None, None, "2026-11-28T00:00:00"),
                 ("daily", "GLOBAL", 4, "Global topic", "Feed Global", None, 20, "points", None, None, None, "2026-11-28T00:00:00"),
             ]
@@ -259,8 +259,10 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual(persist_period(admin, "daily", str(path)), 4)
             signal_rows = admin.upsert_public_trend_signals.call_args.args[0]
             self.assertEqual({item["region"] for item in signal_rows}, {"KR", "CA", "KE", "GLOBAL"})
+            self.assertIsNone(next(item for item in signal_rows if item["region"] == "CA")["source_url"])
             observation_rows = admin.insert_public_trend_observations.call_args.args[0]
             self.assertEqual([item["region"] for item in observation_rows], ["KR", "CA", "KE"])
+            self.assertIsNone(next(item for item in observation_rows if item["region"] == "CA")["source_url"])
 
     def test_persist_period_upserts_source_rows_and_scan_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
