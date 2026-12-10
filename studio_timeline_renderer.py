@@ -72,11 +72,21 @@ def overlay_studio_captions(video_path: str, project: dict, caption_language: st
     """Overlay saved subtitle cues on an already-rendered generated video."""
     from moviepy import CompositeVideoClip, VideoFileClip
 
-    language = str(caption_language or project.get("render_language") or "ko").split("-")[0].lower()
-    tracks = [
+    requested_language = str(caption_language or project.get("render_language") or "ko").split("-")[0].lower()
+    caption_tracks = [
         track for track in project.get("tracks") or []
-        if track.get("kind") == "caption"
-        and str(track.get("language") or "ko").split("-")[0].lower() == language
+        if track.get("kind") == "caption" and track.get("cues")
+    ]
+    available_languages = list(dict.fromkeys(
+        str(track.get("language") or "ko").split("-")[0].lower()
+        for track in caption_tracks
+    ))
+    language = requested_language if requested_language in available_languages else (
+        available_languages[0] if available_languages else requested_language
+    )
+    tracks = [
+        track for track in caption_tracks
+        if str(track.get("language") or "ko").split("-")[0].lower() == language
     ]
     cues = [cue for track in tracks for cue in (track.get("cues") or [])]
     if not cues:
