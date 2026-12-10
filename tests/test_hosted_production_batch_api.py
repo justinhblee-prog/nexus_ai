@@ -317,7 +317,6 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         }
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
-             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend", "region": "KR"}]}), \
              patch("local_ollama.generate_short_content_batch", return_value=generated) as generator, \
              patch.object(self.api, "hosted_create_production_batch", return_value=expected) as enqueue:
             req = self.api.HostedProductionAutoBatchReq(
