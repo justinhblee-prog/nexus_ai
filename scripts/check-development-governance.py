@@ -145,6 +145,8 @@ def main() -> None:
         "fix/nexus-studio-private-asset-api-20261210",
         # Explicit stacked base for job-scoped Studio asset isolation hardening.
         "fix/nexus-studio-asset-job-isolation-20261210",
+        # Explicit stack base for Supabase Edge hosted bootstrap and workspace identity binding.
+        "feat/supabase-edge-hosted-bootstrap-20261210",
         "fix/nexus-studio-private-asset-ui-sync-20261210",
         # Explicit stacked base for the Discovery filter and source-compliance integration.
         "feat/nexus-discovery-filters-cloudflare-20261209",
