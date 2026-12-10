@@ -23,6 +23,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
     def test_jobs_expose_studio_editor_entry(self):
         self.assertIn("data-studio-project=", self.workspace)
         self.assertIn("data-studio-stage=", self.workspace)
+        self.assertIn("stage==='queued'&&['owner','admin','editor'].includes(active.member_role)", self.workspace)
         self.assertIn("loadStudioProject(b.dataset.studioProject,b.dataset.studioStage)", self.workspace)
 
     def test_project_and_timeline_use_hosted_api(self):
