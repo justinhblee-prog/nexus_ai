@@ -260,7 +260,7 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(result["url"], "https://storage.example/signed/private")
         admin.create_signed_url.assert_called_once_with(client.select.return_value[0]["storage_key"], 300)
         self.assertEqual(client.select.call_args.args[0], "shorts_assets")
-        self.assertEqual(client.select.call_args.kwargs["params"]["storage_key"], f"like.{WORKSPACE_ID}/{JOB_ID}/%")
+        self.assertEqual(client.select.call_args.args[1]["storage_key"], f"like.{WORKSPACE_ID}/{JOB_ID}/%")
 
 
     def test_signed_asset_url_rejects_assets_outside_the_requested_job(self):
