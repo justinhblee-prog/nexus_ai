@@ -518,7 +518,7 @@ def _require_approved_trend_approvals(client, workspace_id: str, approval_ids: l
         "limit": str(len(normalized_ids)),
     }) or []
     by_id = {str(row.get("approval_id")): row for row in rows if row.get("approval_id")}
-    if set(by_id) != set(normalized_ids):
+    if set(by_id) != set(normalized_ids) or any(row.get("status") != "approved" for row in by_id.values()):
         raise HTTPException(
             status_code=403,
             detail="Every production batch source must have a verified first approval in this workspace",
