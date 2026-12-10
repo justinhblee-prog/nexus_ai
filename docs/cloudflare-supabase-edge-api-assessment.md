@@ -55,7 +55,7 @@ The existing project already uses Supabase Auth, Postgres/RLS, Storage, and SQL 
 
 Documented Free-plan function limits include 500,000 invocations, 256 MB memory, 2 seconds of CPU time per isolate, and a 150-second wall-clock duration. Those limits are suitable for short control-plane requests and bounded orchestration, not for video rendering, TTS, or long-running jobs. The existing local GPU worker remains the correct place for those tasks.
 
-The project currently has Supabase SQL migrations but no `supabase/functions/` directory on the inspected branch. Therefore this is a new implementation track, not an already-deployed service.
+At the time of this assessment, the inspected branch had Supabase SQL migrations but no `supabase/functions/` directory. The follow-on Draft PR #167 now adds a source-level prototype for the session and workspace bootstrap endpoints. This is still not a deployed service: the live Supabase project currently reports no deployed Edge Functions, and the PR remains unmerged.
 
 ## Proposed migration order
 
