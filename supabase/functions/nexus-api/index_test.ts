@@ -166,7 +166,7 @@ Deno.test("verified service-role JWT is rejected even if Auth lookup returns a u
   assert(tombstoneCalls === 0, "elevated JWT must be rejected before account or workspace reads");
 });
 
-Deno.test("identity claims must match the Auth-verified user and authenticated role", async () => {
+Deno.test("JWT subject, role, issuer, and audience must match the Auth-verified project", async () => {
   const invalidTokens = [
     makeUserJwt({ sub: "00000000-0000-0000-0000-000000000000" }),
     makeUserJwt({ role: "anon" }),
