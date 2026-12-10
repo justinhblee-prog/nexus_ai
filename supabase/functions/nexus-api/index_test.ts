@@ -52,11 +52,7 @@ Deno.test("project config rejects secret and legacy service-role keys before any
 });
 
 Deno.test("URL-safe unpadded legacy anon JWT remains accepted but service-role JWT does not", async () => {
-  let encoded = "";
-  for (let index = 0; index < 128; index += 1) {
-    encoded = btoa(JSON.stringify({ role: "anon", padding: "x".repeat(index) }));
-    if (/[+/]/.test(encoded)) break;
-  }
+  const encoded = btoa(JSON.stringify({ role: "anon", padding: ">" }));
   assert(/[+/]/.test(encoded), "fixture must exercise base64url character normalization");
   const payload = encoded.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   const anonKey = "e30." + payload + ".signature";
