@@ -680,7 +680,7 @@ try{
   <button class="btn primary" type="submit" id="production-plan-submit">물량 계산</button>
   <button class="btn" type="button" id="production-auto-submit">로컬 AI 자동 배치 생성</button>
  </form>
- <div class="muted">자동 생성은 1차 승인 완료된 트렌드만 사용합니다. PC의 로컬 NEXUS API(28503)와 Ollama를 이용하며, 선택한 각 플랫폼에 정확히 하나의 활성 채널과 준비된 어댑터가 필요합니다. 생성된 작업은 최종 제작 검수 대기 상태로 등록되며 게시되지 않습니다.</div>
+ <div class="muted">자동 생성은 1차 승인 완료된 트렌드만 사용합니다. PC의 로컬 NEXUS API(28503)와 Ollama를 이용하며, 선택한 각 플랫폼에 정확히 하나의 활성 채널과 준비된 어댑터가 필요합니다. 편집자 배치는 최종 제작 승인 대기 상태로, 소유자·관리자 배치는 렌더 대기 상태로 등록됩니다. 어떤 경우에도 자동 게시하지 않습니다.</div>
  <div id="production-plan-result" class="section"><div class="empty">플랫폼을 입력하고 계산하면 일일 생산 목표와 배분을 표시합니다.</div></div>
 </div><article class="card studio-workspace-card"><div class="studio-workspace-heading"><div><span class="studio-workspace-kicker">EDITING WORKSPACE</span><h3>콘텐츠 편집 작업 공간</h3><p>대본과 장면을 편집하고, 스토리보드 미리보기와 음성·자막 설정을 확인한 뒤 제작 요청을 보냅니다.</p></div><span class="pill">SCRIPT · STORYBOARD · VOICE</span></div><form id="create-form"><div class="form"><select id="channel" required></select><input id="topic" placeholder="트렌드 또는 콘텐츠 주제" maxlength="300" required><input id="target-locale" placeholder="대상 언어 (예: en-US, ja-JP)" maxlength="32" aria-label="플랫폼별 번역 대상 언어"></div><div class="studio-source-context" id="studio-source-context" hidden></div><div class="studio-editor"><div><div class="studio-field"><label for="studio-title">콘텐츠 제목</label><input id="studio-title" maxlength="200" placeholder="시청자의 관심을 끄는 제목"></div><div class="studio-field"><label for="studio-script">대본 편집기 · 저장 후 생성 작업에 전달</label><textarea id="studio-script" maxlength="12000" placeholder="Hook&#10;첫 2초에 시선을 끄는 문장&#10;&#10;Body&#10;핵심 정보와 근거&#10;&#10;Payoff&#10;마지막 메시지와 행동 유도"></textarea></div><div class="studio-field"><label for="studio-scenes">장면 구성 메모</label><textarea id="studio-scenes" class="studio-scenes" placeholder="장면 1 · 오프닝 / 화면 아이디어&#10;장면 2 · 핵심 설명 / 시각 자료&#10;장면 3 · 결론 / CTA"></textarea><div class="scene-timeline" id="studio-scene-timeline" aria-label="장면 순서 타임라인"></div>
 <div class="studio-stage-card">
@@ -1211,12 +1211,13 @@ $('production-auto-submit').onclick=async()=>{
   const outputCount=Number(batch.variant_count||0);
   const adaptationCount=Math.max(0,outputCount-masterCount);
   const sourceLabel={approved_trend_approvals:'1차 승인 완료 트렌드',public_trend_signals:'공개 트렌드',saved_topic_queue:'저장 주제 큐',curated_evergreen_fallback:'상시 주제 기반',existing_batch:'기존 배치 재사용'}[generation.source]||'로컬 생성';
+  const approvalLabel={pending:'최종 제작 승인 대기',approved:'최종 제작 승인 완료',not_required:'관리자 생성'}[payload.production_approval_status]||'승인 상태 확인 필요';
   result.innerHTML='<div class="grid">'+
    '<div class="item"><div class="item-main"><div class="meta">원본 마스터 예정</div><b>'+esc(masterCount)+'개</b></div></div>'+
    '<div class="item"><div class="item-main"><div class="meta">재편집 변형 예정</div><b>'+esc(adaptationCount)+'개</b></div></div>'+
    '<div class="item"><div class="item-main"><div class="meta">총 플랫폼 산출물 예정</div><b>'+esc(outputCount)+'개</b></div></div>'+
    '<div class="item"><div class="item-main"><div class="meta">생성 엔진</div><b>Local Ollama</b></div></div></div>'+
-   '<div class="notice">상태: '+esc(payload.execution_status||batch.status||'queued_for_render')+' · 주제 출처: '+esc(sourceLabel)+' · 게시: 최종 사용자 승인 필요 · 배치 ID: '+esc(batch.batch_id||'—')+'</div>';
+   '<div class="notice">상태: '+esc(payload.execution_status||batch.status||'queued_for_render')+' · 제작 승인: '+esc(approvalLabel)+' · 주제 출처: '+esc(sourceLabel)+' · 게시: 최종 사용자 승인 필요 · 배치 ID: '+esc(batch.batch_id||'—')+'</div>';
   say('로컬 Ollama가 원본 대본을 생성하고 하이브리드 제작 배치를 큐에 등록했습니다. 게시하지 않았습니다.');
   await load();
  }catch(error){say('자동 배치 생성 실패: '+error.message,true)}
