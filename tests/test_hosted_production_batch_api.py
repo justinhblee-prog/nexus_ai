@@ -386,11 +386,11 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         request = self.request()
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
-             patch.object(self.api, "local_ollama") as ollama:
+             patch("local_ollama.generate_short_content_batch") as generator:
             result = self.api.hosted_generate_production_batch(
                 WORKSPACE_ID, self.auto_request(), request
             )
-        ollama.generate_short_content_batch.assert_not_called()
+        generator.assert_not_called()
         self.assertEqual(result["production_approval_status"], "rejected")
         self.assertEqual(result["execution_status"], "production_approval_rejected")
         self.assertEqual(client.select.call_count, 4)
