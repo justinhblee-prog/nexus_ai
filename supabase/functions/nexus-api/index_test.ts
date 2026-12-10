@@ -33,11 +33,14 @@ Deno.test("session returns only the verified Supabase identity", async () => {
     env,
     fetchImpl: async (input, init) => {
       const url = String(input);
-      assert(url.endsWith("/auth/v1/user"), "identity must be checked with Supabase Auth");
       const headers = new Headers(init?.headers);
       assert(headers.get("authorization") === "Bearer valid-user-jwt", "user JWT must be forwarded");
       assert(headers.get("apikey") === "sb_publishable_test-key", "publishable key belongs in apikey");
-      return Response.json({ id: userId, email: "member@example.test", user_metadata: { unsafe: true } });
+      if (url.endsWith("/auth/v1/user")) {
+        return Response.json({ id: userId, email: "member@example.test", user_metadata: { unsafe: true } });
+      }
+      assert(url.endsWith("/rest/v1/rpc/is_account_deletion_tombstoned"), "account deletion state must be checked");
+      return Response.json(false);
     },
   });
   const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
@@ -60,6 +63,9 @@ Deno.test("workspace list scopes membership lookup to the verified user and pres
       const headers = new Headers(init?.headers);
       if (url.pathname.endsWith("/auth/v1/user")) {
         return Response.json({ id: userId, email: "member@example.test" });
+      }
+      if (url.pathname.endsWith("/rest/v1/rpc/is_account_deletion_tombstoned")) {
+        return Response.json(false);
       }
       requested.push({ url, headers });
       if (url.pathname.endsWith("/rest/v1/workspaces")) {
@@ -88,6 +94,25 @@ Deno.test("workspace list scopes membership lookup to the verified user and pres
   assert(membershipRequest, "membership lookup must occur");
   assert(membershipRequest.url.searchParams.get("user_id") === "eq." + userId, "caller-supplied user id must be ignored");
   assert(membershipRequest.headers.get("authorization") === "Bearer valid-user-jwt", "RLS-scoped user JWT must reach PostgREST");
+});
+
+
+Deno.test("account deletion tombstone blocks session and workspace bootstrap", async () => {
+  const handler = createNexusApiHandler({
+    env,
+    fetchImpl: async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return Response.json({ id: userId });
+      if (url.endsWith("/rest/v1/rpc/is_account_deletion_tombstoned")) return Response.json(true);
+      throw new Error("workspace reads must not run for tombstoned accounts");
+    },
+  });
+  const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
+    headers: { authorization: "Bearer valid-user-jwt" },
+  }));
+  const body = await response.json();
+  assert(response.status === 401, "tombstoned account must be rejected");
+  assert(body.detail === "This account is no longer active", "deletion response must match existing API");
 });
 
 Deno.test("unknown routes and non-GET methods fail closed", async () => {
