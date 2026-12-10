@@ -324,7 +324,7 @@ BEGIN
   -- The low-level SECURITY DEFINER job creator is no longer executable by authenticated users.
   IF has_function_privilege(
     'authenticated',
-    'public.create_hosted_shorts_job(text,text,uuid,text,text,text[],jsonb)'::regprocedure,
+    'public.create_hosted_shorts_job(text,text,uuid,text,text,text,text[],jsonb)'::regprocedure,
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'authenticated role can still execute the low-level job RPC';
