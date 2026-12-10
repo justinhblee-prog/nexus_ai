@@ -78,11 +78,7 @@ test("hosted auth config rejects missing, non-HTTPS, and privileged Supabase key
 });
 
 test("hosted auth config retains URL-safe unpadded legacy anon JWT compatibility", async () => {
-  let encoded = "";
-  for (let index = 0; index < 128; index += 1) {
-    encoded = btoa(JSON.stringify({ role: "anon", padding: "x".repeat(index) }));
-    if (/[+/]/.test(encoded)) break;
-  }
+  const encoded = btoa(JSON.stringify({ role: "anon", padding: ">" }));
   assert.match(encoded, /[+/]/, "fixture must exercise base64url character normalization");
   const payload = encoded.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   const anonKey = "e30." + payload + ".signature";
