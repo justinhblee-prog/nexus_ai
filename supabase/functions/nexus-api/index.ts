@@ -103,7 +103,7 @@ async function verifiedUser(
   // Auth /user validates this exact token's signature and expiry. Preserve only
   // the narrowly validated AMR fields used by the existing account-recovery flow.
   try {
-    const token = authorization.replace(/^Bearer\\s+/i, "");
+    const token = authorization.replace(/^Bearer\s+/i, "");
     const payload = token.split(".")[1];
     const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
     const claims = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
