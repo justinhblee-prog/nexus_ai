@@ -1,6 +1,15 @@
 name: NEXUS hosted bootstrap tests
 
 on:
+  push:
+    branches:
+      - feat/supabase-edge-hosted-bootstrap-20261210
+    paths:
+      - "cloudflare/worker.js"
+      - "tests/cloudflare-worker.test.js"
+      - "scripts/build_cloudflare_assets.py"
+      - "supabase/functions/nexus-api/**"
+      - ".github/workflows/nexus-hosted-bootstrap-tests.yml"
   pull_request:
     paths:
       - "cloudflare/worker.js"
