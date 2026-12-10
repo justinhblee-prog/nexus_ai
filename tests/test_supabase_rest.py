@@ -323,5 +323,27 @@ class SupabaseRestClientTests(unittest.TestCase):
 
 
 
+    def test_postgrest_error_exposes_only_safe_diagnostic_metadata(self):
+        http = Mock()
+        response = Mock(status_code=400)
+        response.json.return_value = {
+            "code": "42703",
+            "message": "private database detail must not escape",
+            "details": "sensitive schema information",
+        }
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        with self.assertRaises(SupabaseRestError) as raised:
+            client.select("public_trend_signals", {"select": "missing_column"})
+        error = raised.exception
+        self.assertEqual(error.status_code, 400)
+        self.assertEqual(error.provider_code, "42703")
+        self.assertEqual(error.table, "public_trend_signals")
+        self.assertEqual(error.operation, "GET")
+        self.assertEqual(error.public_message, "Supabase rejected the workspace data request")
+        self.assertNotIn("private database detail", str(error))
+        self.assertNotIn("sensitive schema", str(error))
+
+
 if __name__ == "__main__":
     unittest.main()
