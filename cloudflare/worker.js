@@ -183,11 +183,25 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/_nexus/edge-health") {
+      const hostedAuthEnabled = typeof env.NEXUS_HOSTED_AUTH_ENABLED === "string"
+        && ["1", "true", "yes", "on"].includes(env.NEXUS_HOSTED_AUTH_ENABLED.trim().toLowerCase());
+      const supabaseUrlConfigured = typeof env.NEXUS_SUPABASE_URL === "string"
+        && env.NEXUS_SUPABASE_URL.trim().length > 0;
+      const publishableKeyConfigured = typeof env.NEXUS_SUPABASE_PUBLISHABLE_KEY === "string"
+        && env.NEXUS_SUPABASE_PUBLISHABLE_KEY.trim().length > 0;
+      const authConfigReady = hostedAuthEnabled
+        && supabaseUrlConfigured
+        && publishableKeyConfigured
+        && publicSupabaseAuthConfig(env).status === 200;
       return new Response(JSON.stringify({
         status: "ok",
         platform: "cloudflare-workers",
         api_origin_configured: Boolean(env.NEXUS_API_ORIGIN),
-        oauth_origin_configured: Boolean(env.NEXUS_OAUTH_API_ORIGIN)
+        oauth_origin_configured: Boolean(env.NEXUS_OAUTH_API_ORIGIN),
+        hosted_auth_enabled: hostedAuthEnabled,
+        supabase_url_configured: supabaseUrlConfigured,
+        supabase_publishable_key_configured: publishableKeyConfigured,
+        supabase_auth_config_ready: authConfigReady
       }), {
         headers: {
           "content-type": "application/json; charset=utf-8",
