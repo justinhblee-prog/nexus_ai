@@ -66,6 +66,11 @@ function isSafeSupabasePublishableKey(value) {
 }
 
 function publicSupabaseAuthConfig(env) {
+  const authEnabled = typeof env.NEXUS_HOSTED_AUTH_ENABLED === "string"
+    && ["1", "true", "yes", "on"].includes(env.NEXUS_HOSTED_AUTH_ENABLED.trim().toLowerCase());
+  if (!authEnabled) {
+    return jsonError(503, "Supabase public authentication configuration is unavailable.");
+  }
   const rawUrl = typeof env.NEXUS_SUPABASE_URL === "string" ? env.NEXUS_SUPABASE_URL.trim() : "";
   const publishableKey = typeof env.NEXUS_SUPABASE_PUBLISHABLE_KEY === "string"
     ? env.NEXUS_SUPABASE_PUBLISHABLE_KEY.trim()
