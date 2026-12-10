@@ -66,6 +66,33 @@ class StudioTimelineRendererTests(unittest.TestCase):
             self.assertGreater(japanese_path.stat().st_size, 1024)
 
 
+
+    def test_saved_captions_overlay_existing_generated_video_without_replacing_its_audio(self):
+        from moviepy import ColorClip, VideoFileClip
+        from studio_timeline_renderer import overlay_studio_captions
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "generated.mp4"
+            base = ColorClip(size=(360, 640), color=(30, 90, 150), duration=1.2)
+            base.write_videofile(
+                str(output), fps=12, codec="libx264", audio=False, logger=None
+            )
+            base.close()
+            project = {
+                "render_language": "ko",
+                "tracks": [{
+                    "id": "ko-captions", "kind": "caption", "language": "ko",
+                    "cues": [{"id": "cue-1", "start_ms": 100, "end_ms": 1000, "text": "자막 오버레이"}],
+                }],
+            }
+            self.assertEqual(overlay_studio_captions(str(output), project, "ko-KR"), str(output))
+            rendered = VideoFileClip(str(output))
+            try:
+                self.assertAlmostEqual(rendered.duration, 1.2, delta=0.15)
+                self.assertEqual((int(rendered.w), int(rendered.h)), (360, 640))
+            finally:
+                rendered.close()
+
     def test_renderer_selects_audio_track_for_requested_locale(self):
         from moviepy import VideoFileClip
 
