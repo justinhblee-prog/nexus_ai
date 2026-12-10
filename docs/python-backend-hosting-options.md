@@ -2,11 +2,11 @@
 
 **Decision status:** evaluation only. No new cloud account, resource, tunnel, billing account, or deployment has been created.
 **Constraint:** no paid upgrade, usage-based charge, or billing exposure without explicit approval.
-**Current split:** Cloudflare Workers hosts the frontend/edge layer. The Python API and OAuth callback runtime have not yet been assigned to a host. Vercel is excluded; Worker API routes remain fail-closed until a verified non-Vercel runtime is configured.
+**Current split:** Vercel remains the hosted FastAPI/API and OAuth callback runtime. Supabase remains the authentication/data authority. The Windows workstation remains the local GPU/media engine and collector/worker host. Cloudflare Workers may serve static assets or an optional edge proxy, but they are not replacing the Python API runtime.
 
 ## Hosting decision boundary
 
-Vercel is excluded from both the target architecture and runtime configuration. `wrangler.jsonc` contains no API origin defaults; missing origins cause Worker API requests to fail closed. A Python/API runtime must pass OAuth callback/state, Supabase JWT/RLS, persistent storage, worker scheduling, restart recovery, and local render-worker connectivity before the Cloudflare Preview can be considered an independently operable NEXUS application.
+Keep Vercel as the active public Python/API and OAuth runtime. The root `main.py` delegates to `vercel_entrypoint.py`, which forces hosted-auth mode before importing FastAPI; local operator routes and GPU/media work remain on the Windows workstation. Cloudflare Worker API routes remain fail-closed unless explicitly configured to proxy to the verified Vercel API origin. No Cloudflare production cutover, DNS change, paid runtime, or Supabase migration is part of this recovery.
 
 ## Why a second runtime is required
 
