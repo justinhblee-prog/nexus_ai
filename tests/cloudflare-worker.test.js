@@ -84,6 +84,89 @@ test("hosted auth config is GET-only", async () => {
   assert.equal(response.status, 405);
 });
 
+test("hosted session and workspace bootstrap route to the Supabase Edge Function with user JWT and publishable key", async () => {
+  const originalFetch = globalThis.fetch;
+  const captured = [];
+  globalThis.fetch = async (url, init) => {
+    captured.push({ url: String(url), init });
+    return new Response(JSON.stringify({ authenticated: true, user: { user_id: "verified-user" } }), {
+      status: 200,
+      headers: { "content-type": "application/json", "set-cookie": "upstream=must-not-leak" }
+    });
+  };
+  const env = {
+    NEXUS_HOSTED_AUTH_ENABLED: "true",
+    NEXUS_SUPABASE_URL: "https://project-ref.supabase.co",
+    NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_worker_key"
+  };
+  try {
+    for (const path of ["/api/hosted/session", "/api/hosted/workspaces?limit=5"]) {
+      const response = await worker.fetch(new Request(APP_ORIGIN + path, {
+        headers: {
+          authorization: "Bearer verified-user-jwt",
+          apikey: "caller-controlled-key",
+          cookie: "browser=session-cookie"
+        }
+      }), env);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("set-cookie"), null);
+      assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
+    }
+    assert.equal(captured.length, 2);
+    assert.equal(captured[0].url, "https://project-ref.supabase.co/functions/v1/nexus-api/api/hosted/session");
+    assert.equal(captured[1].url, "https://project-ref.supabase.co/functions/v1/nexus-api/api/hosted/workspaces?limit=5");
+    for (const item of captured) {
+      const headers = new Headers(item.init.headers);
+      assert.equal(item.init.method, "GET");
+      assert.equal(headers.get("authorization"), "Bearer verified-user-jwt");
+      assert.equal(headers.get("apikey"), "sb_publishable_worker_key");
+      assert.equal(headers.get("cookie"), null);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("hosted bootstrap rejects missing bearer tokens, cross-origin requests, and non-GET methods", async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => {
+    called = true;
+    return new Response("{}");
+  };
+  const env = {
+    NEXUS_HOSTED_AUTH_ENABLED: "true",
+    NEXUS_SUPABASE_URL: "https://project-ref.supabase.co",
+    NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_worker_key"
+  };
+  try {
+    const missing = await worker.fetch(new Request(APP_ORIGIN + "/api/hosted/session"), env);
+    const crossOrigin = await worker.fetch(new Request(APP_ORIGIN + "/api/hosted/session", {
+      headers: { authorization: "Bearer user-jwt", origin: "https://attacker.example" }
+    }), env);
+    const mutation = await worker.fetch(new Request(APP_ORIGIN + "/api/hosted/session", {
+      method: "POST",
+      headers: { authorization: "Bearer user-jwt" }
+    }), env);
+    assert.equal(missing.status, 401);
+    assert.equal(crossOrigin.status, 403);
+    assert.equal(mutation.status, 405);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("hosted bootstrap fails closed when public Supabase configuration is unavailable", async () => {
+  const response = await worker.fetch(
+    new Request(APP_ORIGIN + "/api/hosted/workspaces", {
+      headers: { authorization: "Bearer user-jwt" }
+    }),
+    {}
+  );
+  assert.equal(response.status, 503);
+});
+
 test("ordinary API proxy preserves path, query, method, and bearer token and disables caching", async () => {
   const originalFetch = globalThis.fetch;
   let captured;
