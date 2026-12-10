@@ -19,6 +19,20 @@ from hosted_auth import public_auth_config
 logger = logging.getLogger(__name__)
 
 
+def _postgrest_error_code(response) -> str | None:
+    """Return only the stable PostgREST code; never retain provider error text."""
+    try:
+        payload = response.json()
+    except (ValueError, TypeError, AttributeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    code = payload.get("code")
+    if isinstance(code, str) and re.fullmatch(r"[A-Z0-9]{4,10}", code):
+        return code
+    return None
+
+
 class SupabaseRestError(RuntimeError):
     def __init__(self, status_code: int, message: str):
         super().__init__(message)
