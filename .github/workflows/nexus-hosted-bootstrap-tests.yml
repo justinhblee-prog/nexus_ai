@@ -10,6 +10,8 @@ on:
       - "tests/cloudflare-worker.test.js"
       - "scripts/build_cloudflare_assets.py"
       - "supabase/functions/nexus-api/**"
+      - "supabase/migrations/**"
+      - "tests/test_production_batch_approval_migration_contract.py"
       - "api_server.py"
       - "production_plan.py"
       - "tests/test_hosted_production_batch_api.py"
@@ -22,6 +24,8 @@ on:
       - "tests/cloudflare-worker.test.js"
       - "scripts/build_cloudflare_assets.py"
       - "supabase/functions/nexus-api/**"
+      - "supabase/migrations/**"
+      - "tests/test_production_batch_approval_migration_contract.py"
       - "api_server.py"
       - "production_plan.py"
       - "tests/test_hosted_production_batch_api.py"
@@ -47,30 +51,6 @@ jobs:
       - name: Build static assets and run Worker tests
         run: npm run check:cloudflare
 
-  migration-cli-bootstrap:
-    name: One-time Supabase CLI migration filename generation
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v3
-        with:
-          version: 3.5.0
-      - name: Generate migration filename with Supabase CLI
-        run: |
-          mkdir -p /tmp/nexus-migration-bootstrap
-          cd /tmp/nexus-migration-bootstrap
-          supabase init
-          supabase migration new nexus_production_batch_approved_trend_gate
-          mkdir -p "$GITHUB_WORKSPACE/supabase/migrations"
-          cp supabase/migrations/*_nexus_production_batch_approved_trend_gate.sql "$GITHUB_WORKSPACE/supabase/migrations/"
-          find "$GITHUB_WORKSPACE/supabase/migrations" -maxdepth 1 -name '*_nexus_production_batch_approved_trend_gate.sql' -print
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nexus-approved-trend-gate-migration-skeleton
-          path: supabase/migrations/*_nexus_production_batch_approved_trend_gate.sql
-          if-no-files-found: error
-
   hosted-api-regression:
     name: Hosted API approval and production-batch regression tests
     runs-on: ubuntu-latest
@@ -91,6 +71,7 @@ jobs:
           python -m unittest discover -s tests -p "test_hosted_approval_api.py" -v
           python -m unittest discover -s tests -p "test_hosted_job_create_api.py" -v
           python -m unittest discover -s tests -p "test_hosted_production_batch_api.py" -v
+          python -m unittest discover -s tests -p "test_production_batch_approval_migration_contract.py" -v
 
   supabase-edge-function:
     name: Supabase Edge Function unit tests
