@@ -29,7 +29,7 @@ BEGIN
   END IF;
   IF v_stage <> 'queued' THEN
     RAISE EXCEPTION 'Studio assets are locked after approval or render handoff'
-      USING ERRCODE = '55000';
+      USING ERRCODE = '23503';
   END IF;
 
   SELECT document INTO v_document
