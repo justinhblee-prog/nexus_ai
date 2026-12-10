@@ -139,12 +139,8 @@ def main() -> None:
         "feat/nexus-global-world-map-wide-20261203",
         # Explicit stacked base for the command-center dashboard detail panels.
         "feat/nexus-demo-preview-safe-20261204",
-        # Explicit stack base for Cloudflare frontend-edge hosting, stacked on the current Global Intelligence head.
+        # Explicit stack base for the restored Vercel runtime and global trend pipeline.
         "feat/nexus-global-intelligence-command-center-20261208",
-        # Explicit base for combined Cloudflare and trend-capacity validation.
-        "docs/cloudflare-migration-plan-20261209",
-        # Explicit integration base for the combined Cloudflare/global-intelligence capacity stack.
-        "integration/nexus-global-intelligence-capacity-cloudflare-20261209",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
