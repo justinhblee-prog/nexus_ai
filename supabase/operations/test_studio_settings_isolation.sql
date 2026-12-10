@@ -135,13 +135,13 @@ SELECT public.delete_hosted_studio_asset(
 );
 COMMIT;
 
-DO $
+DO $nexus_asset_deleted_assert$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.shorts_assets WHERE asset_id=current_setting('nexus.test.asset_c')::uuid) THEN
     RAISE EXCEPTION 'unreferenced same-job Studio asset was not deleted';
   END IF;
 END;
-$;
+$nexus_asset_deleted_assert$;
 
 BEGIN;
 SET LOCAL ROLE authenticated;
