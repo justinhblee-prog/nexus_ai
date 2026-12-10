@@ -158,6 +158,31 @@ Deno.test("verified service-role JWT is rejected even if Auth lookup returns a u
   assert(tombstoneCalls === 0, "elevated JWT must be rejected before account or workspace reads");
 });
 
+Deno.test("identity claims must match the Auth-verified user and authenticated role", async () => {
+  const invalidTokens = [
+    "e30." + btoa(JSON.stringify({ sub: "00000000-0000-0000-0000-000000000000", role: "authenticated" })) + ".signature",
+    "e30." + btoa(JSON.stringify({ sub: userId, role: "anon" })) + ".signature",
+    "e30." + btoa(JSON.stringify({ sub: userId })) + ".signature",
+  ];
+  for (const token of invalidTokens) {
+    let tombstoneCalls = 0;
+    const handler = createNexusApiHandler({
+      env,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.endsWith("/auth/v1/user")) return Response.json({ id: userId });
+        if (url.endsWith("/rest/v1/rpc/is_account_deletion_tombstoned")) tombstoneCalls += 1;
+        return Response.json(false);
+      },
+    });
+    const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
+      headers: { authorization: "Bearer " + token },
+    }));
+    assert(response.status === 401, "subject mismatch or non-authenticated role must be rejected");
+    assert(tombstoneCalls === 0, "invalid identity claims must be rejected before account checks");
+  }
+});
+
 Deno.test("account status verification failure fails closed", async () => {
   const handler = createNexusApiHandler({
     env,
