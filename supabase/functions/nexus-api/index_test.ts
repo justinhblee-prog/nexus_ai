@@ -54,6 +54,48 @@ Deno.test("session returns only the verified Supabase identity", async () => {
   assert(!("user_metadata" in body.user), "untrusted metadata must not be copied");
 });
 
+Deno.test("session preserves only well-formed AMR claims after Auth validates the token", async () => {
+  const payload = btoa(JSON.stringify({
+    sub: userId,
+    amr: [
+      { method: "password", timestamp: 1796860800 },
+      { method: "malformed", timestamp: "not-a-number" },
+      { method: "x".repeat(65), timestamp: 1796860800 },
+    ],
+  }));
+  const handler = createNexusApiHandler({
+    env,
+    fetchImpl: async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return Response.json({ id: userId });
+      if (url.endsWith("/rest/v1/rpc/is_account_deletion_tombstoned")) return Response.json(false);
+      throw new Error("unexpected request");
+    },
+  });
+  const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
+    headers: { authorization: "Bearer e30." + payload + ".signature" },
+  }));
+  const body = await response.json();
+  assert(response.status === 200, "verified session should succeed");
+  assert(body.user.amr.length === 1, "only well-formed AMR entries should be retained");
+  assert(body.user.amr[0].method === "password", "verified authentication method should be preserved");
+});
+
+Deno.test("account status verification failure fails closed", async () => {
+  const handler = createNexusApiHandler({
+    env,
+    fetchImpl: async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return Response.json({ id: userId });
+      return new Response("unavailable", { status: 503 });
+    },
+  });
+  const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
+    headers: { authorization: "Bearer valid-user-jwt" },
+  }));
+  assert(response.status === 503, "account status uncertainty must fail closed");
+});
+
 Deno.test("workspace list scopes membership lookup to the verified user and preserves response shape", async () => {
   const requested: Array<{ url: URL; headers: Headers }> = [];
   const handler = createNexusApiHandler({
