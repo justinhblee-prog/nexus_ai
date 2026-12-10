@@ -10,6 +10,7 @@ from moviepy import ImageClip, AudioFileClip, concatenate_videoclips
 from procedural_visuals import create_procedural_background
 from video_encoding import write_video_with_fallback
 from voice_profiles import resolve_voice_settings
+from studio_timeline_renderer import overlay_studio_captions
 from subtitle_layout import contrast_ratio, subtitle_box_geometry, validate_text_bounds, wrap_subtitle_lines
 
 VOICE_PROFILES = {
@@ -262,6 +263,17 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
         final_vid = concatenate_videoclips(clips, method="chain")
         selected_encoder = write_video_with_fallback(final_vid, mp4_path, fps=24, logger=None)
         logging.getLogger("nexus.video").info("render_encoder=%s", selected_encoder)
+        if isinstance(project_document, dict):
+            has_saved_captions = any(
+                track.get("kind") == "caption" and track.get("cues")
+                for track in project_document.get("tracks", [])
+            )
+            if has_saved_captions:
+                overlay_studio_captions(
+                    mp4_path,
+                    project_document,
+                    caption_language=project_document.get("render_language") or caption_language,
+                )
         completed = True
         return mp4_path, title, full_script
     finally:
