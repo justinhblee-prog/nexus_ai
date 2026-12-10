@@ -450,6 +450,7 @@ class HostedProductionBatchJobReq(BaseModel):
 
 class HostedProductionBatchReq(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
+    trend_approval_ids: list[UUID] = Field(min_length=1, max_length=60)
     platform_ids: list[str] = Field(min_length=1, max_length=5)
     total_target: int = Field(default=30, ge=30, le=1000)
     minimum_per_platform: int = Field(default=5, ge=5, le=100)
@@ -462,6 +463,7 @@ class HostedProductionBatchReq(BaseModel):
 
 class HostedProductionAutoBatchReq(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=128, pattern="^[A-Za-z0-9._:-]+$")
+    trend_approval_ids: list[UUID] = Field(min_length=1, max_length=60)
     platform_ids: list[str] = Field(min_length=2, max_length=5)
     total_target: int = Field(default=30, ge=30, le=200)
     minimum_per_platform: int = Field(default=5, ge=5, le=100)
@@ -499,6 +501,32 @@ def _require_workspace_member(client: SupabaseRestClient, workspace_id: str, use
     if not memberships:
         raise HTTPException(status_code=404, detail="Workspace not found")
     return str(memberships[0].get("role") or "")
+
+
+def _require_approved_trend_approvals(client, workspace_id: str, approval_ids: list[UUID]) -> list[dict]:
+    """Require every batch source to be explicitly approved in this workspace."""
+    normalized_ids = [str(UUID(str(value))) for value in approval_ids]
+    if not normalized_ids:
+        raise HTTPException(status_code=403, detail="At least one first-approved trend is required")
+    if len(set(normalized_ids)) != len(normalized_ids):
+        raise HTTPException(status_code=422, detail="trend_approval_ids must be unique")
+    rows = client.select("workspace_trend_approvals", {
+        "select": "approval_id,topic,region,category,source_name,source_url,status",
+        "workspace_id": f"eq.{workspace_id}",
+        "approval_id": "in.(" + ",".join(normalized_ids) + ")",
+        "status": "eq.approved",
+        "limit": str(len(normalized_ids)),
+    }) or []
+    by_id = {str(row.get("approval_id")): row for row in rows if row.get("approval_id")}
+    if set(by_id) != set(normalized_ids):
+        raise HTTPException(
+            status_code=403,
+            detail="Every production batch source must have a verified first approval in this workspace",
+        )
+    ordered = [by_id[approval_id] for approval_id in normalized_ids]
+    if any(not str(row.get("topic") or "").strip() for row in ordered):
+        raise HTTPException(status_code=403, detail="Approved trend source is incomplete")
+    return ordered
 
 
 def _hosted_delegation_scope_matches(scope: dict, job: dict) -> bool:
@@ -2951,6 +2979,9 @@ def hosted_create_production_batch(
         if len(req.jobs) != plan["original_content_count"]:
             raise HTTPException(status_code=422, detail="Batch must contain one master job per planned original item")
 
+        _require_approved_trend_approvals(client, workspace_id, req.trend_approval_ids)
+        plan["trend_approval_ids"] = [str(value) for value in req.trend_approval_ids]
+
         channels = client.select("shorts_channels", {
             "select": "channel_id,platform,is_active",
             "workspace_id": f"eq.{workspace_id}",
@@ -3057,6 +3088,8 @@ def hosted_generate_production_batch(
         if unready:
             raise HTTPException(status_code=422, detail="Platform adapters are not ready: " + ", ".join(unready))
 
+        approved_trends = _require_approved_trend_approvals(client, workspace_id, req.trend_approval_ids)
+
         existing = client.select("shorts_production_batches", {
             "select": "batch_id,job_ids,job_count,variant_count,status,plan",
             "workspace_id": f"eq.{workspace_id}",
@@ -3123,34 +3156,8 @@ def hosted_generate_production_batch(
                     detail=f"Exactly one active target channel is required for {platform_id}",
                 )
 
-        from hosted_trend_store import read_shared_trends
-        trend_data = read_shared_trends(client, limit=60)
-        trend_seeds = trend_data.get("items") or []
-        generation_source = "public_trend_signals"
-        if not trend_seeds:
-            saved_topics = client.select("shorts_topic_queue", {
-                "select": "topic,region,source_name",
-                "workspace_id": f"eq.{workspace_id}",
-                "order": "created_at.desc",
-                "limit": "100",
-            }) or []
-            if saved_topics:
-                trend_seeds = saved_topics
-                generation_source = "saved_topic_queue"
-            else:
-                trend_seeds = [
-                    {"topic": "생성형 AI와 일상 업무 생산성", "region": "KR", "ai_reason": "evergreen seed"},
-                    {"topic": "디지털 보안과 개인정보 보호 습관", "region": "Global", "ai_reason": "evergreen seed"},
-                    {"topic": "온라인 쇼핑에서 합리적으로 비교하는 방법", "region": "Global", "ai_reason": "evergreen seed"},
-                    {"topic": "원격 협업과 새로운 업무 방식", "region": "Global", "ai_reason": "evergreen seed"},
-                    {"topic": "학습 습관과 기억을 돕는 기술", "region": "Global", "ai_reason": "evergreen seed"},
-                    {"topic": "기후와 에너지 전환을 이해하는 기초", "region": "Global", "ai_reason": "evergreen seed"},
-                    {"topic": "디지털 창작 도구의 새로운 활용", "region": "Global", "ai_reason": "evergreen seed"},
-                    {"topic": "개인 재무를 관리하는 기본 원칙", "region": "Global", "ai_reason": "evergreen seed"},
-                    {"topic": "여행 계획을 더 효율적으로 세우는 법", "region": "Global", "ai_reason": "evergreen seed"},
-                    {"topic": "일상 속 과학 원리를 쉽게 이해하기", "region": "Global", "ai_reason": "evergreen seed"},
-                ]
-                generation_source = "curated_evergreen_fallback"
+        trend_seeds = approved_trends
+        generation_source = "approved_trend_approvals"
 
         recent_jobs = client.select("shorts_jobs", {
             "select": "topic,script",
@@ -3174,6 +3181,7 @@ def hosted_generate_production_batch(
         )
         batch_req = HostedProductionBatchReq(
             idempotency_key=req.idempotency_key,
+            trend_approval_ids=req.trend_approval_ids,
             platform_ids=req.platform_ids,
             total_target=req.total_target,
             minimum_per_platform=req.minimum_per_platform,
