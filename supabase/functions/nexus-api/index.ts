@@ -94,11 +94,39 @@ async function verifiedUser(
   if (typeof user.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id)) {
     return json(401, { detail: "Valid Supabase bearer token required" });
   }
-  return {
+  const verifiedUser = {
     user_id: user.id,
     email: typeof user.email === "string" ? user.email : null,
-    role: "authenticated",
+    role: "authenticated" as const,
   };
+
+  // Auth /user validates this exact token's signature and expiry. Preserve only
+  // the narrowly validated AMR fields used by the existing account-recovery flow.
+  try {
+    const token = authorization.replace(/^Bearer\\s+/i, "");
+    const payload = token.split(".")[1];
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
+    if (claims.sub === user.id && Array.isArray(claims.amr)) {
+      const amr = claims.amr.flatMap((entry: unknown) => {
+        if (!entry || typeof entry !== "object") return [];
+        const value = entry as Record<string, unknown>;
+        if (
+          typeof value.method !== "string" ||
+          value.method.length < 1 ||
+          value.method.length > 64 ||
+          typeof value.timestamp !== "number" ||
+          !Number.isFinite(value.timestamp)
+        ) return [];
+        return [{ method: value.method, timestamp: Math.trunc(value.timestamp) }];
+      });
+      if (amr.length) Object.assign(verifiedUser, { amr });
+    }
+  } catch {
+    // Auth already validated the identity; malformed optional AMR is omitted.
+  }
+
+  return verifiedUser;
 }
 
 async function accountTombstoneResponse(
