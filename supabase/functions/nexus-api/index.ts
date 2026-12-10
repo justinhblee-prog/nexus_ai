@@ -31,6 +31,27 @@ function publishableKey(env: Env): string | null {
   return direct?.trim() || null;
 }
 
+function isSafePublishableKey(value: string): boolean {
+  const key = value.trim();
+  if (key.startsWith("sb_publishable_")) {
+    return key.length > "sb_publishable_".length;
+  }
+  if (key.startsWith("sb_secret_")) return false;
+
+  // Legacy JWT keys are accepted only when their signed public role is anon.
+  // In particular, never accept a legacy service_role JWT through the fallback
+  // SUPABASE_ANON_KEY variable merely because it is syntactically a JWT.
+  const parts = key.split(".");
+  if (parts.length !== 3 || !parts[1]) return false;
+  try {
+    const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, "=")));
+    return claims !== null && typeof claims === "object" && claims.role === "anon";
+  } catch {
+    return false;
+  }
+}
+
 function projectConfig(env: Env): { url: string; key: string } | null {
   const rawUrl = env.get("SUPABASE_URL")?.trim() || "";
   const key = publishableKey(env);
@@ -45,7 +66,7 @@ function projectConfig(env: Env): { url: string; key: string } | null {
       parsed.search ||
       parsed.hash ||
       !key ||
-      key.startsWith("sb_secret_")
+      !isSafePublishableKey(key)
     ) return null;
     return { url: parsed.origin, key };
   } catch {
