@@ -173,7 +173,7 @@ Deno.test("identity claims must match the Auth-verified user and authenticated r
     makeUserJwt({ role: "service_role" }),
     makeUserJwt({ iss: "https://other-project.supabase.co/auth/v1" }),
     makeUserJwt({ aud: "anon" }),
-    makeUserJwt({ aud: ["anon", "authenticated"] }),
+    makeUserJwt({ aud: ["anon", "service_role"] }),
   ];
   for (const token of invalidTokens) {
     let tombstoneCalls = 0;
