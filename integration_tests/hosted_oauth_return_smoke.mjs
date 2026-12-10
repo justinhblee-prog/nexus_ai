@@ -437,6 +437,21 @@ try {
         throw new Error("Global Intelligence dashboard visual contract failed: " + JSON.stringify(dashboardCheck));
       }
     }
+    if (view === "dashboard") {
+      // Country selection must open evidence-backed market detail, not navigate
+      // away to an empty page or infer signals for an unobserved market.
+      await page.locator('#global-intelligence-root .ngi-map-point[data-map-country="KR"]').click();
+      await page.waitForFunction(() =>
+        document.querySelector("#global-intelligence-root [data-map-detail]")?.textContent.includes("대한민국")
+      );
+      const selectedMarket = await page.locator("#global-intelligence-root [data-map-detail]").innerText();
+      const selectedMarker = await page.locator('#global-intelligence-root .ngi-map-point[data-map-country="KR"]').getAttribute("class");
+      if (!selectedMarket.includes("최신 신호 1개") || !selectedMarket.includes("수집 소스") ||
+          !selectedMarker.includes("is-selected")) {
+        throw new Error("Country map selection did not open the live market detail: " +
+          JSON.stringify({ selectedMarket, selectedMarker }));
+      }
+    }
     await page.screenshot({ path: "artifacts/nexus-" + view + "-desktop.png", fullPage: true });
     if (view === "operations") {
       const workerStatus = await page.locator("#worker-status").innerText();
