@@ -123,7 +123,7 @@ async function verifiedUser(
 
   let claims: Record<string, unknown>;
   try {
-    const token = authorization.replace(/^Bearer\\s+/i, "");
+    const token = authorization.replace(/^Bearer\s+/i, "");
     const payload = token.split(".")[1];
     if (!payload) throw new Error("JWT payload is missing");
     const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
