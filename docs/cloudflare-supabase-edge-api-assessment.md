@@ -3,11 +3,13 @@
 **Date:** 2026-12-10  
 **Scope:** Read-only assessment of the current `fix/cloudflare-edge-auth-diagnostics-20261210` source branch and official platform limits. This document does not authorize or perform a production deployment, Supabase migration, secret change, or account setting change.
 
-## Executive decision
+## Current runtime decision — supersedes this assessment
 
-Do not point `NEXUS_API_ORIGIN` at an arbitrary host, and do not try to deploy the current `api_server.py` monolith unchanged as a Cloudflare Python Worker.
+The proposed Supabase Edge control-plane migration is not the active implementation path. Restore and retain the established architecture: Vercel hosts the authenticated FastAPI/API and OAuth callbacks; Supabase remains the auth/data authority; the Windows workstation remains the local GPU/media and collector worker. Cloudflare may be used for optional static/edge delivery only and must not replace the Python API. No production cutover, DNS change, live Supabase migration, or paid service activation is authorized by this assessment.
 
-The most compatible zero-new-hosting-cost direction to prototype is:
+The remainder of this document is retained as historical technical analysis only. Do not treat its proposed Edge Function migration steps as current implementation instructions.
+
+## Historical assessment
 
 1. **Cloudflare Worker:** continue serving the static NEXUS UI and act as a same-origin router.
 2. **Supabase Auth + Postgres + Storage:** remain the hosted identity, tenant data, and durable file services already used by the project.
