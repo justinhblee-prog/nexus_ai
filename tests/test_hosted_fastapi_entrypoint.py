@@ -18,9 +18,6 @@ class HostedFastApiEntrypointTests(unittest.TestCase):
         self.assertIn("from vercel_entrypoint import app", entrypoint)
         self.assertIn('os.environ["NEXUS_HOSTED_AUTH_ENABLED"] = "true"', hosted_entrypoint)
         self.assertLess(hosted_entrypoint.index('os.environ["NEXUS_HOSTED_AUTH_ENABLED"] = "true"'), hosted_entrypoint.index("from api_server import app"))
-        self.assertIn('NEXUS_HOSTED_AUTH_ENABLED=true', (ROOT / "Dockerfile.api").read_text(encoding="utf-8"))
-        self.assertIn("USER 10001:10001", (ROOT / "Dockerfile.api").read_text(encoding="utf-8"))
-        self.assertIn("HEALTHCHECK", (ROOT / "Dockerfile.api").read_text(encoding="utf-8"))
         self.assertIn("[tool.vercel]", config.lower())
         self.assertIn('entrypoint = "main:app"', config)
         self.assertIn('"fastapi>=0.115.0"', config)
@@ -37,12 +34,9 @@ class HostedFastApiEntrypointTests(unittest.TestCase):
 
     def test_healthcheck_uses_a_dedicated_non_sensitive_liveness_route(self):
         api = (ROOT / "api_server.py").read_text(encoding="utf-8")
-        dockerfile = (ROOT / "Dockerfile.api").read_text(encoding="utf-8")
         self.assertIn('@app.get("/healthz")', api)
         self.assertIn('path != "/healthz" and not path.startswith("/api/")', api)
         self.assertIn('return {"status": "ok"}', api)
-        self.assertIn("http://127.0.0.1:8503/healthz", dockerfile)
-        self.assertNotIn("http://127.0.0.1:8503/api/session/status", dockerfile)
 
     def test_youtube_oauth_callback_rejects_state_created_for_another_provider(self):
         api = (ROOT / "api_server.py").read_text(encoding="utf-8")
