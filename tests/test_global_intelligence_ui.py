@@ -272,6 +272,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_dashboard_replays_persisted_market_history_by_date(self):
         self.assertIn('data.market_timeseries', self.js)
+        self.assertIn(r'/^\d{4}-\d{2}-\d{2}$/', self.js)
+        self.assertNotIn(r'/^\\\\d{4}-\\\\d{2}-\\\\d{2}$/', self.js)
         self.assertIn('data-market-replay', self.js)
         self.assertIn('data-replay-day', self.js)
         self.assertIn('data-replay-region', self.js)
