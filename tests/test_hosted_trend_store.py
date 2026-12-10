@@ -38,7 +38,13 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     by_region = {item["region"]: item for item in result["country_coverage"]}
     assert by_region["KR"]["coverage_status"] == "observed"
     assert by_region["KR"]["fresh_signal_count"] == 1
+    assert by_region["KR"]["observation_count"] == 1
+    assert by_region["KR"]["observation_topic_count"] == 1
+    assert by_region["KR"]["observation_source_count"] == 1
     assert by_region["US"]["fresh_signal_count"] == 1
+    assert by_region["US"]["observation_count"] == 1
+    assert result["global_summary"]["history_observation_count"] == 2
+    assert result["global_summary"]["history_market_count"] == 2
     assert by_region["US"]["coverage_status"] == "observed"
     assert by_region["JP"]["coverage_status"] == "not_observed"
     assert by_region["JP"]["signal_count"] == 0
@@ -65,6 +71,92 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert len(result["market_timeseries"]) == 2
     assert {point["region"] for point in result["market_timeseries"]} == {"KR", "US"}
     assert len(result["market_comparison"]) == len(REGIONS)
+
+
+
+def test_reads_more_than_two_thousand_observations_for_complete_bounded_history():
+    client = Mock()
+    observations = [
+        {
+            "region": "KR",
+            "topic": f"topic-{index}",
+            "source_name": "KR Feed",
+            "observed_at": f"2026-12-{(index % 5) + 1:02d}T10:00:00+00:00",
+        }
+        for index in range(2101)
+    ]
+    client.select.side_effect = [
+        [],
+        [{"status": "success", "completed_at": "2026-12-09T12:00:00Z", "source_summary": {}}],
+        observations,
+    ]
+
+    result = read_shared_trends(client)
+
+    assert sum(point["observation_count"] for point in result["global_timeseries"]) == 2101
+    assert sum(point["observation_count"] for point in result["market_timeseries"]) == 2101
+    kr = next(item for item in result["country_coverage"] if item["region"] == "KR")
+    assert kr["observation_count"] == 2101
+    assert kr["observation_topic_count"] == 2101
+    assert result["global_summary"]["history_observation_count"] == 2101
+    assert result["global_summary"]["history_market_count"] == 1
+    history_request = client.select.call_args_list[2].args[1]
+    assert history_request["limit"] == "5000"
+
+def test_keyset_pagination_survives_insert_between_pages_without_skips_or_duplicates():
+    observations = [
+        {
+            "observation_id": f"{index:04d}",
+            "region": "KR",
+            "topic": f"topic-{index}",
+            "source_name": "KR Feed",
+            "observed_at": "2026-12-09T10:00:00+00:00",
+        }
+        for index in range(2101)
+    ]
+
+    class CappedPostgrestClient:
+        def __init__(self):
+            self.page_requests = []
+            self.inserted = False
+            self.returned_ids = []
+
+        def select(self, table, params):
+            if table == "public_trend_signals":
+                return []
+            if table == "public_trend_scans":
+                return [{"status": "success", "completed_at": "2026-12-09T12:00:00Z", "source_summary": {}}]
+            if table != "public_trend_signal_observations":
+                raise AssertionError(f"Unexpected table: {table}")
+            cursor_filter = params.get("or")
+            cursor = cursor_filter.rsplit("observation_id.gt.", 1)[1].rstrip(")") if cursor_filter else None
+            self.page_requests.append(cursor)
+            if self.page_requests and len(self.page_requests) == 2 and not self.inserted:
+                observations.append({
+                    "observation_id": "0000x",
+                    "region": "KR",
+                    "topic": "insert-before-current-cursor",
+                    "source_name": "KR Feed",
+                    "observed_at": "2026-12-09T10:00:00+00:00",
+                })
+                observations.sort(key=lambda row: row["observation_id"])
+                self.inserted = True
+            candidates = [row for row in observations if cursor is None or row["observation_id"] > cursor]
+            page = candidates[:333]
+            self.returned_ids.extend(row["observation_id"] for row in page)
+            return page
+
+    client = CappedPostgrestClient()
+    result = read_shared_trends(client)
+
+    assert sum(point["observation_count"] for point in result["global_timeseries"]) == 2101
+    assert sum(point["observation_count"] for point in result["market_timeseries"]) == 2101
+    assert len(client.returned_ids) == len(set(client.returned_ids)) == 2101
+    assert set(client.returned_ids) == {f"{index:04d}" for index in range(2101)}
+    # The late insert sorts before the cursor and is intentionally outside this scan;
+    # all original rows remain present exactly once despite the shifting page boundary.
+    assert client.page_requests[0] is None
+    assert all(cursor is not None for cursor in client.page_requests[1:])
 
 
 def test_preserves_historical_observations_when_current_scan_has_no_signals():
@@ -242,10 +334,10 @@ def test_conflicting_canonical_labels_are_withheld_from_cross_language_groups():
 def test_falls_back_to_legacy_select_when_identity_migration_is_not_applied():
     client = Mock()
     client.select.side_effect = [
-        SupabaseRestError(400, "column canonical_topic_id does not exist"),
+        SupabaseRestError(400, "Supabase rejected the workspace data request"),
         [{"region": "KR", "topic": "Topic", "source_name": "KR"}],
         [{"status": "success", "source_summary": {}}],
-        SupabaseRestError(400, "column canonical_topic_id does not exist"),
+        SupabaseRestError(400, "Supabase rejected the workspace data request"),
         [],
     ]
     result = read_shared_trends(client)
