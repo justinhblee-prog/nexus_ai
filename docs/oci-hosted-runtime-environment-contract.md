@@ -16,7 +16,22 @@ This document records the environment contract derived from the current hosted A
 | `NEXUS_HOSTED_APP_URL` | Yes | Exact HTTPS Cloudflare app origin only; no path, query, or fragment. This is the canonical browser origin. |
 | `NEXUS_GOOGLE_OAUTH_CLIENT_ID` | YouTube connect | Existing Google OAuth Web client ID. |
 | `NEXUS_GOOGLE_OAUTH_CLIENT_SECRET` | YouTube connect | Existing Google OAuth Web client secret; server-side only. |
-| `NEXUS_GOOGLE_OAUTH_REDIRECT_URI` | YouTube connect | Exact HTTPS callback URL on the public Cloudflare app origin: `<NEXUS_HOSTED_APP_URL>/api/hosted/youtube/callback`. Cloudflare proxies this path to the Python API. It must exactly match the already registered Google callback; do not change provider settings as part of this runbook. |
+| `NEXUS_GOOGLE_OAUTH_REDIRECT_URI` | YouTube connect | Exact HTTPS callback URL on the Cloudflare app origin: `<NEXUS_HOSTED_APP_URL>/api/hosted/youtube/callback`. Cloudflare proxies this path to the Python API. It must exactly match a redirect URI registered for this same Google OAuth client. |
+
+### Google OAuth callback migration gate
+
+The existing OAuth integration being operational on an earlier host does **not** prove that its registered callback URI is valid for the Cloudflare origin.
+
+- Before enabling YouTube connect on Cloudflare, inspect the currently registered Authorized redirect URIs for the existing Google OAuth Web client and compare the full URI, including scheme, host, path, and port, with `NEXUS_GOOGLE_OAUTH_REDIRECT_URI`.
+- If the registered URI already matches the Cloudflare app origin exactly, it may be reused without a provider-console change.
+- If it points to Vercel, localhost, or any other origin, it is not interchangeable. Do not route the callback through Vercel or claim OAuth acceptance. Keep YouTube connect disabled on the Cloudflare deployment until the user explicitly approves adding the Cloudflare callback URI in Google Cloud Console and the matching server environment value is configured.
+- A Preview origin and a Production origin are different callback URIs. Add and test each only when the corresponding environment is being validated and the user has approved the provider-console change.
+- Do not remove the existing callback URI until the new Cloudflare callback has passed end-to-end state, PKCE, token exchange, encrypted token persistence, and return-to-app tests and the user separately approves retiring the old URI.
+
+This is an explicit approval gate. This runbook and the repository changes do not authorize Google Cloud Console edits, secret rotation, callback deletion, or provider changes.
+
+| Variable | Required | Contract |
+|---|---:|---|
 | `NEXUS_TOKEN_ENCRYPTION_KEYS_JSON` | YouTube token persistence | Recommended versioned JSON keyring, e.g. `{"v1":"<base64url-encoded-32-byte-key>"}`. Store only in the server secret manager. |
 | `NEXUS_TOKEN_ENCRYPTION_KEY_VERSION` | With keyring | Defaults to `v1`; must name an existing keyring entry. |
 | `NEXUS_TOKEN_ENCRYPTION_KEY` | Alternative | Single-key fallback when no keyring is configured. Must decode to exactly 32 bytes. Prefer a versioned keyring for rotation. |
@@ -49,7 +64,8 @@ These are origin URLs, not credentials. Until a non-Vercel API origin has passed
 
 ## 4. Initial deployment posture
 
-- YouTube is the only provider in the initial acceptance scope. Keep TikTok credentials and inbox-upload flags unset; do not change provider-console configuration.
+- YouTube is the only provider in the initial acceptance scope. Keep TikTok credentials and inbox-upload flags unset. No provider-console change is authorized by this runbook.
+- Before YouTube connect is enabled, satisfy the Google OAuth callback migration gate above. If the existing registered redirect URI does not exactly match the Cloudflare origin, the user must explicitly approve the provider-console update; otherwise leave YouTube connect disabled.
 - Keep `NEXUS_TREND_WORKER_ENABLED=false` and `NEXUS_TREND_ON_DEMAND_ENABLED=false`.
 - Do not start upload, publishing, or content-production workers in OCI. Local Windows/NVIDIA remains the inference/rendering worker.
 - Keep API port `8503` bound to loopback behind a separately reviewed TLS/Cloudflare origin path; do not expose it directly to the Internet.

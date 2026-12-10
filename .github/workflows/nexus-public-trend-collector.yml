@@ -12,6 +12,7 @@ on:
         default: false
   push:
     branches:
+      - main
       - feat/nexus-global-command-center-20261203
       - feat/nexus-global-intelligence-e2e-20261203
       - integration/nexus-global-intelligence-safe-rebase-20261203
@@ -29,10 +30,8 @@ jobs:
     timeout-minutes: 20
     env:
       NEXUS_TREND_COLLECTOR_ENABLED: ${{ vars.NEXUS_TREND_COLLECTOR_ENABLED }}
+      NEXUS_TREND_COLLECTOR_SCHEDULED_WRITE_APPROVED: ${{ vars.NEXUS_TREND_COLLECTOR_SCHEDULED_WRITE_APPROVED }}
       CONFIRM_LIVE_WRITE: ${{ inputs.confirm_live_write }}
-      NEXUS_SUPABASE_URL: ${{ secrets.NEXUS_SUPABASE_URL }}
-      NEXUS_SUPABASE_SECRET_KEY: ${{ secrets.NEXUS_SUPABASE_SECRET_KEY }}
-      NEXUS_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.NEXUS_SUPABASE_SERVICE_ROLE_KEY }}
       NEXUS_TREND_RADAR_DB_PATH: data/studio_data.db
       PYTHONUNBUFFERED: "1"
     steps:
@@ -47,19 +46,50 @@ jobs:
       - name: Install lightweight collector dependency
         run: python -m pip install --disable-pip-version-check requests
 
+      - name: Dry-run public feed scan without Supabase writes
+        if: github.event_name == 'push'
+        run: |
+          python - <<'PY'
+          import json
+          import trend_radar
+
+          items = trend_radar.scan_global_trends("daily")
+          sources = trend_radar.get_source_health()
+          successful = [source for source in sources if source["last_status"] == "success"]
+          failed = [source for source in sources if source["last_status"] == "failed"]
+          summary = {
+              "mode": "dry_run_no_supabase_writes",
+              "items": len(items),
+              "sources_total": len(sources),
+              "sources_successful": len(successful),
+              "sources_failed": len(failed),
+              "markets_observed": sorted({item["region"] for item in items}),
+          }
+          print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
+          if not successful:
+              raise SystemExit("No public trend sources responded successfully")
+          PY
+
       - name: Check server credentials
         id: config
+        env:
+          NEXUS_SUPABASE_URL: ${{ secrets.NEXUS_SUPABASE_URL }}
+          NEXUS_SUPABASE_SECRET_KEY: ${{ secrets.NEXUS_SUPABASE_SECRET_KEY }}
+          NEXUS_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.NEXUS_SUPABASE_SERVICE_ROLE_KEY }}
         shell: bash
         run: |
           if [[ "${NEXUS_TREND_COLLECTOR_ENABLED,,}" != "true" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Trend collection skipped. Explicitly set the repository Actions variable NEXUS_TREND_COLLECTOR_ENABLED=true to opt in."
-          elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
+          elif [[ "$GITHUB_EVENT_NAME" == "schedule" && "${NEXUS_TREND_COLLECTOR_SCHEDULED_WRITE_APPROVED,,}" != "true" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Collection skipped. Live Supabase writes are permitted only for an explicitly confirmed manual workflow_dispatch run."
-          elif [[ "${CONFIRM_LIVE_WRITE,,}" != "true" ]]; then
+            echo "::notice::Scheduled Supabase writes are disabled until NEXUS_TREND_COLLECTOR_SCHEDULED_WRITE_APPROVED=true is explicitly configured."
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${CONFIRM_LIVE_WRITE,,}" != "true" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Manual collection skipped. Set confirm_live_write=true to authorize Supabase writes."
+          elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" && "$GITHUB_EVENT_NAME" != "schedule" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Push events are validation-only; live Supabase writes are disabled."
           elif [[ -z "$NEXUS_SUPABASE_URL" || ( -z "$NEXUS_SUPABASE_SECRET_KEY" && -z "$NEXUS_SUPABASE_SERVICE_ROLE_KEY" ) ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Trend collection skipped. Configure NEXUS_SUPABASE_URL and NEXUS_SUPABASE_SECRET_KEY (or NEXUS_SUPABASE_SERVICE_ROLE_KEY) as repository Actions secrets."
@@ -69,6 +99,10 @@ jobs:
 
       - name: Collect and publish daily and weekly public trends
         if: steps.config.outputs.configured == 'true'
+        env:
+          NEXUS_SUPABASE_URL: ${{ secrets.NEXUS_SUPABASE_URL }}
+          NEXUS_SUPABASE_SECRET_KEY: ${{ secrets.NEXUS_SUPABASE_SECRET_KEY }}
+          NEXUS_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.NEXUS_SUPABASE_SERVICE_ROLE_KEY }}
         run: python -c "from hosted_trend_worker import run_once; print(run_once())"
 
       - name: Explain skipped collection
