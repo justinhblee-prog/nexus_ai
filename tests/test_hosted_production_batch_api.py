@@ -193,7 +193,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_rejects_duplicate_topics(self):
         client = Mock()
-        client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
+        client.select.side_effect = [[{"role": "owner"}], self.approved_trend_rows(), self.channel_rows()]
         plan = build_daily_production_plan(["youtube", "tiktok"])
         allocations = allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
         jobs = [
@@ -386,7 +386,6 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
-             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}), \
              patch("local_ollama.generate_short_content_batch", side_effect=RuntimeError("local_ollama_not_configured")):
             req = self.api.HostedProductionAutoBatchReq(
                 idempotency_key="auto-batch-no-ollama",
@@ -399,7 +398,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_rejects_batch_with_incomplete_platform_allocations(self):
         client = Mock()
-        client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
+        client.select.side_effect = [[{"role": "owner"}], self.approved_trend_rows(), self.channel_rows()]
         jobs = [
             self.api.HostedProductionBatchJobReq(
                 channel_id=YOUTUBE_CHANNEL,
