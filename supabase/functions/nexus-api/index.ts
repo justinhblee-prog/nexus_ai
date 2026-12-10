@@ -121,30 +121,35 @@ async function verifiedUser(
     role: "authenticated" as const,
   };
 
-  // Auth /user validates this exact token's signature and expiry. Preserve only
-  // the narrowly validated AMR fields used by the existing account-recovery flow.
+  let claims: Record<string, unknown>;
   try {
-    const token = authorization.replace(/^Bearer\s+/i, "");
+    const token = authorization.replace(/^Bearer\\s+/i, "");
     const payload = token.split(".")[1];
+    if (!payload) throw new Error("JWT payload is missing");
     const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const claims = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
-    if (claims.sub === user.id && Array.isArray(claims.amr)) {
-      const amr = claims.amr.flatMap((entry: unknown) => {
-        if (!entry || typeof entry !== "object") return [];
-        const value = entry as Record<string, unknown>;
-        if (
-          typeof value.method !== "string" ||
-          value.method.length < 1 ||
-          value.method.length > 64 ||
-          typeof value.timestamp !== "number" ||
-          !Number.isFinite(value.timestamp)
-        ) return [];
-        return [{ method: value.method, timestamp: Math.trunc(value.timestamp) }];
-      });
-      if (amr.length) Object.assign(verifiedUser, { amr });
-    }
+    claims = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
   } catch {
-    // Auth already validated the identity; malformed optional AMR is omitted.
+    return json(401, { detail: "Valid Supabase bearer token required" });
+  }
+  // Auth /user validates the token signature and expiry; bind the decoded
+  // authorization claims to that verified identity and reject elevated roles.
+  if (claims.sub !== user.id || claims.role !== "authenticated") {
+    return json(401, { detail: "Valid Supabase bearer token required" });
+  }
+  if (Array.isArray(claims.amr)) {
+    const amr = claims.amr.flatMap((entry: unknown) => {
+      if (!entry || typeof entry !== "object") return [];
+      const value = entry as Record<string, unknown>;
+      if (
+        typeof value.method !== "string" ||
+        value.method.length < 1 ||
+        value.method.length > 64 ||
+        typeof value.timestamp !== "number" ||
+        !Number.isFinite(value.timestamp)
+      ) return [];
+      return [{ method: value.method, timestamp: Math.trunc(value.timestamp) }];
+    });
+    if (amr.length) Object.assign(verifiedUser, { amr });
   }
 
   return verifiedUser;
