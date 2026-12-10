@@ -1,9 +1,9 @@
 # NEXUS STUDIO PRO — Cloudflare Migration Plan
 
-**Status (2026-12-09):** Cloudflare account connection and GitHub App authorization for `justinhblee-prog/nexus_ai` are complete. A Worker named `nexus-ai` exists, but no verified branch-isolated Preview deployment, DNS change, production cutover, or paid service activation has occurred.
+**Current decision (2026-12-10):** The Cloudflare hosting cutover is paused. Vercel remains the hosted FastAPI/API and OAuth runtime; Supabase remains the auth/data authority; the Windows workstation remains the local GPU/media and collector worker. Cloudflare Workers may be retained as an optional static/edge layer, but must not replace the Python API or local GPU engine. No DNS, production routing, paid service, or provider callback changes are approved.
 **Repository:** `justinhblee-prog/nexus_ai`
 **Preparation baseline:** Global Intelligence PR #143 head `b2ab351f40bb10c4529975e417ef50fa655ec8cd`
-**Decision:** Cloudflare is the target hosting platform; Vercel is excluded from the target and runtime architecture. The Cloudflare Worker has no hardcoded API origin; API routes fail closed until a verified Python/API runtime is configured. No production cutover is approved.
+**Status:** Historical migration proposal only. The phases below are not active execution instructions unless a later explicit cutover decision is made. Do not remove the Vercel runtime or configure a non-Vercel API host as part of this work.
 
 ## 1. Target architecture
 
