@@ -655,7 +655,8 @@ try{
  const [vr,wr]=await Promise.all([fetch('/api/hosted/session',{headers,cache:'no-store'}),fetch('/api/hosted/workspaces',{headers,cache:'no-store'})]);
  if(!vr.ok||!wr.ok){await sb.auth.signOut();location.replace('/signup?reason=session');return}
  const verify=await vr.json(),workspaces=(await wr.json()).items||[];
- if(!verify.authenticated||!workspaces.length)throw Error('접근 가능한 워크스페이스가 없습니다.');
+ if(!verify.authenticated||verify.user?.user_id!==session.user.id)throw Error('서버가 확인한 사용자와 로그인 계정이 일치하지 않습니다.');
+ if(!workspaces.length)throw Error('접근 가능한 워크스페이스가 없습니다.');
  const themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'};
  const themeNameFromStored=value=>({spotify:'spotify',pinterest:'pinterest',runwayml:'runwayml',apple:'apple',navy:'spotify',light:'pinterest',black:'runwayml',charcoal:'apple'})[value]||'spotify';
  const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'};
