@@ -345,5 +345,47 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertNotIn("sensitive schema", str(error))
 
 
+    def test_postgrest_head_error_preserves_only_safe_diagnostic_metadata(self):
+        http = Mock()
+        response = Mock(status_code=400)
+        response.json.return_value = {
+            "code": "PGRST204",
+            "message": "private HEAD provider detail",
+            "details": "sensitive count schema",
+        }
+        response.headers = {}
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        with self.assertLogs("supabase_rest", level="WARNING") as captured:
+            with self.assertRaises(SupabaseRestError) as raised:
+                client.count("public_trend_signals", {"select": "topic"})
+        error = raised.exception
+        self.assertEqual(error.provider_code, "PGRST204")
+        self.assertEqual(error.table, "public_trend_signals")
+        self.assertEqual(error.operation, "HEAD")
+        self.assertNotIn("private HEAD provider detail", " ".join(captured.output))
+        self.assertNotIn("sensitive count schema", " ".join(captured.output))
+
+    def test_postgrest_rpc_error_preserves_only_safe_diagnostic_metadata(self):
+        http = Mock()
+        response = Mock(status_code=400)
+        response.json.return_value = {
+            "code": "42883",
+            "message": "private RPC provider detail",
+            "details": "sensitive function signature",
+        }
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        with self.assertLogs("supabase_rest", level="WARNING") as captured:
+            with self.assertRaises(SupabaseRestError) as raised:
+                client.rpc("save_hosted_shorts_job_studio_settings", {"p_job_id": "job-1"})
+        error = raised.exception
+        self.assertEqual(error.provider_code, "42883")
+        self.assertEqual(error.table, "rpc:save_hosted_shorts_job_studio_settings")
+        self.assertEqual(error.operation, "POST")
+        self.assertNotIn("private RPC provider detail", " ".join(captured.output))
+        self.assertNotIn("sensitive function signature", " ".join(captured.output))
+
+
 if __name__ == "__main__":
     unittest.main()
