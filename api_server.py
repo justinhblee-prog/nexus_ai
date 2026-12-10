@@ -510,15 +510,24 @@ def _require_approved_trend_approvals(client, workspace_id: str, approval_ids: l
         raise HTTPException(status_code=403, detail="At least one first-approved trend is required")
     if len(set(normalized_ids)) != len(normalized_ids):
         raise HTTPException(status_code=422, detail="trend_approval_ids must be unique")
-    rows = client.select("workspace_trend_approvals", {
-        "select": "approval_id,topic,region,category,source_name,source_url,status",
-        "workspace_id": f"eq.{workspace_id}",
-        "approval_id": "in.(" + ",".join(normalized_ids) + ")",
-        "status": "eq.approved",
-        "limit": str(len(normalized_ids)),
-    }) or []
+    try:
+        rows = client.select("workspace_trend_approvals", {
+            "select": "approval_id,workspace_id,topic,region,category,source_name,source_url,status",
+            "workspace_id": f"eq.{workspace_id}",
+            "approval_id": "in.(" + ",".join(normalized_ids) + ")",
+            "status": "eq.approved",
+            "limit": str(len(normalized_ids)),
+        }) or []
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="트렌드 1차 승인 기능이 준비되지 않았습니다.") from exc
+        raise
     by_id = {str(row.get("approval_id")): row for row in rows if row.get("approval_id")}
-    if set(by_id) != set(normalized_ids) or any(row.get("status") != "approved" for row in by_id.values()):
+    if (
+        set(by_id) != set(normalized_ids)
+        or any(row.get("status") != "approved" for row in by_id.values())
+        or any(str(row.get("workspace_id") or "") != workspace_id for row in by_id.values())
+    ):
         raise HTTPException(
             status_code=403,
             detail="Every production batch source must have a verified first approval in this workspace",
@@ -2979,8 +2988,16 @@ def hosted_create_production_batch(
         if len(req.jobs) != plan["original_content_count"]:
             raise HTTPException(status_code=422, detail="Batch must contain one master job per planned original item")
 
-        _require_approved_trend_approvals(client, workspace_id, req.trend_approval_ids)
+        approved_trends = _require_approved_trend_approvals(client, workspace_id, req.trend_approval_ids)
         plan["trend_approval_ids"] = [str(value) for value in req.trend_approval_ids]
+        plan["trend_sources"] = [{
+            "approval_id": row["approval_id"],
+            "topic": row["topic"],
+            "region": row.get("region") or "GLOBAL",
+            "category": row.get("category") or "",
+            "source_name": row.get("source_name") or "",
+            "source_url": row.get("source_url") or None,
+        } for row in approved_trends]
 
         channels = client.select("shorts_channels", {
             "select": "channel_id,platform,is_active",
