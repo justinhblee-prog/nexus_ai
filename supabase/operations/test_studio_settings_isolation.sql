@@ -16,6 +16,8 @@ SELECT set_config('nexus.test.workspace_a', :'workspace_a', false);
 SELECT set_config('nexus.test.workspace_b', :'workspace_b', false);
 SELECT set_config('nexus.test.job_a', :'job_a', false);
 SELECT set_config('nexus.test.job_b', :'job_b', false);
+SELECT set_config('nexus.test.job_c', :'job_c', false);
+SELECT set_config('nexus.test.asset_c', :'asset_c', false);
 SELECT set_config('nexus.test.observation', :'observation', false);
 DO $$ BEGIN
   IF current_setting('nexus.test.workspace_a') = current_setting('nexus.test.workspace_b') THEN
@@ -33,7 +35,19 @@ SELECT channel_id AS channel_b FROM public.shorts_channels
 INSERT INTO public.shorts_jobs(job_id,workspace_id,channel_id,created_by,topic,title,script,stage)
 VALUES
   (:'job_a',:'workspace_a',:'channel_a',:'user_a','Studio A topic','Studio A','Draft A','queued'),
-  (:'job_b',:'workspace_b',:'channel_b',:'user_b','Studio B topic','Studio B','Draft B','queued');
+  (:'job_b',:'workspace_b',:'channel_b',:'user_b','Studio B topic','Studio B','Draft B','queued'),
+  (:'job_c',:'workspace_a',:'channel_a',:'user_a','Studio A second job','Studio A second','Draft A2','queued');
+
+INSERT INTO public.shorts_assets(asset_id,workspace_id,created_by,asset_kind,storage_key,media_type,size_bytes,checksum_sha256)
+VALUES (:'asset_c',:'workspace_a',:'user_a','image',
+        :'workspace_a' || '/' || :'job_c' || '/' || 'be6f7a8b9c0d4e1f2a3b5c6d7e8f9012-source.png',
+        'image/png',1,repeat('a',64));
+SELECT gen_random_uuid() AS asset_a \gset
+SELECT set_config('nexus.test.asset_a', :'asset_a', false);
+INSERT INTO public.shorts_assets(asset_id,workspace_id,created_by,asset_kind,storage_key,media_type,size_bytes,checksum_sha256)
+VALUES (:'asset_a',:'workspace_a',:'user_a','image',
+        :'workspace_a' || '/' || :'job_a' || '/' || 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.png',
+        'image/png',1,repeat('b',64));
 
 BEGIN;
 SET LOCAL ROLE authenticated;
@@ -44,10 +58,95 @@ SELECT public.save_hosted_shorts_job_studio_settings(
 );
 COMMIT;
 
+-- A workspace member must not attach media uploaded for a different job in
+-- the same workspace. The database guard must reject this even when the
+-- workspace-level asset ownership check would otherwise pass.
 BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
-DO $$
+DO $nexus_asset_scope$
+BEGIN
+  BEGIN
+    PERFORM public.save_hosted_studio_project(
+      current_setting('nexus.test.workspace_a'),
+      current_setting('nexus.test.job_a')::uuid,
+      0,
+      jsonb_build_object(
+        'schema_version', 1,
+        'project_id', 'cross-job-asset-test',
+        'revision', 1,
+        'profile', jsonb_build_object('width',360,'height',640,'fps_num',30,'fps_den',1),
+        'duration_ms', 1000,
+        'language_variants', jsonb_build_array('ko'),
+        'tracks', jsonb_build_array(jsonb_build_object(
+          'id','image-track','kind','image','order',0,
+          'clips',jsonb_build_array(jsonb_build_object(
+            'id','cross-job-clip',
+            'asset_id',current_setting('nexus.test.asset_c'),
+            'source_in_ms',0,'source_out_ms',1000,'timeline_start_ms',0,'rate',1.0
+          ))
+        ))
+      )
+    );
+    RAISE EXCEPTION 'cross-job Studio asset reference unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$nexus_asset_scope$;
+COMMIT;
+
+-- A referenced asset cannot be deleted, and an unreferenced asset can be
+-- removed only from the job whose storage-key namespace owns it.
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
+SELECT public.save_hosted_studio_project(
+  :'workspace_a', :'job_a', 0,
+  jsonb_build_object(
+    'schema_version',1,'project_id','atomic-delete-reference-test','revision',1,
+    'profile',jsonb_build_object('width',360,'height',640,'fps_num',30,'fps_den',1),
+    'duration_ms',1000,'language_variants',jsonb_build_array('ko'),
+    'tracks',jsonb_build_array(jsonb_build_object(
+      'id','image-track','kind','image','order',0,
+      'clips',jsonb_build_array(jsonb_build_object(
+        'id','referenced-asset-clip','asset_id',current_setting('nexus.test.asset_a'),
+        'source_in_ms',0,'source_out_ms',1000,'timeline_start_ms',0,'rate',1.0
+      ))
+    ))
+  )
+);
+DO $nexus_atomic_asset_delete$
+BEGIN
+  BEGIN
+    PERFORM public.delete_hosted_studio_asset(
+      current_setting('nexus.test.workspace_a'),
+      current_setting('nexus.test.job_a')::uuid,
+      current_setting('nexus.test.asset_a')::uuid
+    );
+    RAISE EXCEPTION 'referenced Studio asset deletion unexpectedly succeeded';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
+END;
+$nexus_atomic_asset_delete$;
+SELECT public.delete_hosted_studio_asset(
+  :'workspace_a', :'job_c', :'asset_c'
+);
+COMMIT;
+
+DO $nexus_asset_deleted_assert$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.shorts_assets WHERE asset_id=current_setting('nexus.test.asset_c')::uuid) THEN
+    RAISE EXCEPTION 'unreferenced same-job Studio asset was not deleted';
+  END IF;
+END;
+$nexus_asset_deleted_assert$;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
+DO $nexus_foreign_workspace_test$
 BEGIN
   BEGIN
     PERFORM public.save_hosted_shorts_job_studio_settings(current_setting('nexus.test.workspace_b'), current_setting('nexus.test.job_b')::uuid, '{}'::jsonb);
@@ -56,7 +155,7 @@ BEGIN
     NULL;
   END;
 END;
-$$;
+$nexus_foreign_workspace_test$;
 COMMIT;
 
 UPDATE public.shorts_jobs SET stage='rendering'
@@ -85,6 +184,12 @@ BEGIN
   IF has_table_privilege('authenticated','public.shorts_job_studio_settings','SELECT')
      OR NOT has_table_privilege('service_role','public.shorts_job_studio_settings','SELECT') THEN
     RAISE EXCEPTION 'Private Studio settings table ACL is incorrect';
+  END IF;
+  IF NOT has_function_privilege('authenticated',
+       'public.delete_hosted_studio_asset(text,uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.delete_hosted_studio_asset(text,uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Atomic Studio asset deletion RPC ACL is incorrect';
   END IF;
   IF NOT has_table_privilege('authenticated','public.public_trend_signal_observations','SELECT')
      OR has_table_privilege('authenticated','public.public_trend_signal_observations','INSERT')
@@ -123,4 +228,4 @@ END;
 $$;
 COMMIT;
 
-\echo Studio settings tenant isolation and public trend history read-only ACL passed.
+\echo Studio settings isolation, same-workspace cross-job asset rejection, and public trend history read-only ACL passed.

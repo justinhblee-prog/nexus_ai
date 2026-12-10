@@ -116,6 +116,51 @@ class SupabaseRestClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.rpc("unapproved_review_rpc", {"p_job_id": "job-1"})
 
+    def test_hosted_studio_project_and_asset_rpcs_are_allowlisted(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"ok": True}
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        calls = [
+            ("load_hosted_studio_project", {
+                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "p_job_id": "22222222-2222-4222-8222-222222222222",
+            }),
+            ("save_hosted_studio_project", {
+                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "p_job_id": "22222222-2222-4222-8222-222222222222",
+                "p_expected_revision": 0,
+                "p_document": {"schema_version": 1},
+            }),
+            ("delete_hosted_studio_asset", {
+                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "p_job_id": "22222222-2222-4222-8222-222222222222",
+                "p_asset_id": "33333333-3333-4333-8333-333333333333",
+            }),
+        ]
+        for name, payload in calls:
+            self.assertEqual(client.rpc(name, payload), {"ok": True})
+            self.assertTrue(http.call_args.args[1].endswith(f"/rest/v1/rpc/{name}"))
+            self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+
+    def test_workspace_approval_and_job_lifecycle_rpcs_are_allowlisted(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"ok": True}
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        names = [
+            "review_workspace_trend_approval",
+            "review_workspace_production_approval",
+            "revoke_workspace_approval_delegation",
+            "create_hosted_shorts_job_revision",
+            "retry_failed_shorts_job_platform_variant",
+        ]
+        for name in names:
+            self.assertEqual(client.rpc(name, {"p_workspace_id": "wsp_test"}), {"ok": True})
+            self.assertTrue(http.call_args.args[1].endswith(f"/rest/v1/rpc/{name}"))
+
     def test_network_errors_become_safe_gateway_errors(self):
         http = Mock(side_effect=requests.Timeout("private connection details"))
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
@@ -162,6 +207,27 @@ class SupabaseRestClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.count("private.youtube_oauth_credentials", {"select": "*"})
 
+
+    def test_workspace_approval_and_studio_tables_are_allowlisted(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = [{"workspace_id": "wsp_1"}]
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        tables = [
+            "shorts_job_studio_settings",
+            "workspace_approval_delegations",
+            "workspace_approval_events",
+            "workspace_approval_policies",
+            "workspace_production_approvals",
+            "workspace_trend_approvals",
+        ]
+        for table in tables:
+            rows = client.select(table, {"select": "workspace_id", "workspace_id": "eq.wsp_1"})
+            self.assertEqual(rows, [{"workspace_id": "wsp_1"}])
+            self.assertTrue(http.call_args.args[1].endswith(f"/rest/v1/{table}"))
+            self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+            self.assertEqual(http.call_args.kwargs["params"]["workspace_id"], "eq.wsp_1")
 
     def test_shared_trend_tables_are_readable_with_verified_user_jwt(self):
         http = Mock()
@@ -267,6 +333,70 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertEqual(http.call_args_list[2].args[0], "PATCH")
         self.assertEqual(http.call_args_list[2].kwargs["params"]["workspace_id"], f"eq.{workspace_id}")
 
+
+
+    def test_postgrest_error_exposes_only_safe_diagnostic_metadata(self):
+        http = Mock()
+        response = Mock(status_code=400)
+        response.json.return_value = {
+            "code": "42703",
+            "message": "private database detail must not escape",
+            "details": "sensitive schema information",
+        }
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        with self.assertRaises(SupabaseRestError) as raised:
+            client.select("public_trend_signals", {"select": "missing_column"})
+        error = raised.exception
+        self.assertEqual(error.status_code, 400)
+        self.assertEqual(error.provider_code, "42703")
+        self.assertEqual(error.table, "public_trend_signals")
+        self.assertEqual(error.operation, "GET")
+        self.assertEqual(error.public_message, "Supabase rejected the workspace data request")
+        self.assertNotIn("private database detail", str(error))
+        self.assertNotIn("sensitive schema", str(error))
+
+
+    def test_postgrest_head_error_preserves_only_safe_diagnostic_metadata(self):
+        http = Mock()
+        response = Mock(status_code=400)
+        response.json.return_value = {
+            "code": "PGRST204",
+            "message": "private HEAD provider detail",
+            "details": "sensitive count schema",
+        }
+        response.headers = {}
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        with self.assertLogs("supabase_rest", level="WARNING") as captured:
+            with self.assertRaises(SupabaseRestError) as raised:
+                client.count("public_trend_signals", {"select": "topic"})
+        error = raised.exception
+        self.assertEqual(error.provider_code, "PGRST204")
+        self.assertEqual(error.table, "public_trend_signals")
+        self.assertEqual(error.operation, "HEAD")
+        self.assertNotIn("private HEAD provider detail", " ".join(captured.output))
+        self.assertNotIn("sensitive count schema", " ".join(captured.output))
+
+    def test_postgrest_rpc_error_preserves_only_safe_diagnostic_metadata(self):
+        http = Mock()
+        response = Mock(status_code=400)
+        response.json.return_value = {
+            "code": "42883",
+            "message": "private RPC provider detail",
+            "details": "sensitive function signature",
+        }
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        with self.assertLogs("supabase_rest", level="WARNING") as captured:
+            with self.assertRaises(SupabaseRestError) as raised:
+                client.rpc("save_hosted_shorts_job_studio_settings", {"p_job_id": "job-1"})
+        error = raised.exception
+        self.assertEqual(error.provider_code, "42883")
+        self.assertEqual(error.table, "rpc:save_hosted_shorts_job_studio_settings")
+        self.assertEqual(error.operation, "POST")
+        self.assertNotIn("private RPC provider detail", " ".join(captured.output))
+        self.assertNotIn("sensitive function signature", " ".join(captured.output))
 
 
 if __name__ == "__main__":
