@@ -101,6 +101,42 @@ async function verifiedUser(
   };
 }
 
+async function accountTombstoneResponse(
+  config: { url: string; key: string },
+  authorization: string,
+  fetchImpl: typeof fetch,
+): Promise<Response | null> {
+  let response: Response;
+  try {
+    response = await fetchImpl(config.url + "/rest/v1/rpc/is_account_deletion_tombstoned", {
+      method: "POST",
+      headers: {
+        apikey: config.key,
+        authorization,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: "{}",
+    });
+  } catch {
+    return json(503, { detail: "Account status could not be verified safely" });
+  }
+  if (!response.ok) {
+    return json(503, { detail: "Account status could not be verified safely" });
+  }
+  try {
+    const tombstoned = await response.json();
+    if (typeof tombstoned !== "boolean") {
+      return json(503, { detail: "Account status could not be verified safely" });
+    }
+    return tombstoned
+      ? json(401, { detail: "This account is no longer active" })
+      : null;
+  } catch {
+    return json(503, { detail: "Account status could not be verified safely" });
+  }
+}
+
 async function getWorkspaceList(
   config: { url: string; key: string },
   authorization: string,
@@ -178,6 +214,13 @@ export function createNexusApiHandler({ env, fetchImpl = fetch }: HandlerDeps) {
 
     const user = await verifiedUser(request, config, fetchImpl);
     if (user instanceof Response) return user;
+
+    const inactive = await accountTombstoneResponse(
+      config,
+      request.headers.get("authorization") || "",
+      fetchImpl,
+    );
+    if (inactive) return inactive;
 
     if (path === "/api/hosted/session") {
       return json(200, { authenticated: true, user });
