@@ -67,7 +67,7 @@ class StudioTimelineRendererTests(unittest.TestCase):
 
 
 
-    def test_saved_captions_overlay_existing_generated_video_without_replacing_its_audio(self):
+    def test_saved_captions_overlay_existing_generated_video_without_changing_duration(self):
         from moviepy import ColorClip, VideoFileClip
         from studio_timeline_renderer import overlay_studio_captions
 
