@@ -962,7 +962,12 @@ def hosted_workspace_channels(workspace_id: str, request: Request):
             "workspace_id": f"eq.{workspace_id}",
             "order": "created_at.desc",
         })
-        class HostedStudioTimelineCommandReq(BaseModel):
+        return {"items": items or []}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+class HostedStudioTimelineCommandReq(BaseModel):
     expected_revision: int = Field(ge=1)
     command: dict
 
@@ -1276,12 +1281,6 @@ def hosted_studio_asset_delete(workspace_id: str, job_id: UUID, asset_id: UUID, 
         _hosted_rest_error(exc)
     except SupabaseAdminError as exc:
         raise HTTPException(status_code=502, detail="Studio media cleanup is temporarily unavailable") from exc
-
-
-
-return {"items": items or []}
-    except SupabaseRestError as exc:
-        _hosted_rest_error(exc)
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/jobs")
