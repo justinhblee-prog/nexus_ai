@@ -44,6 +44,15 @@ class ProductionBatchApprovalMigrationContractTests(unittest.TestCase):
         self.assertIn("'source_name', COALESCE(approval.source_name, '')", self.sql)
         self.assertIn("v_fingerprint := pg_catalog.md5(p_jobs::text || '|' || p_plan::text)", self.sql)
 
+    def test_editor_jobs_use_atomic_final_approval_wrapper_and_no_public_low_level_rpc(self):
+        self.assertIn("CREATE OR REPLACE FUNCTION public.create_hosted_shorts_job_with_studio_settings(", self.sql)
+        self.assertIn("public.create_hosted_shorts_job_with_studio_settings(", self.sql)
+        self.assertIn("trend_context", self.sql)
+        self.assertIn("production_approval_mode", self.sql)
+        self.assertIn("REVOKE EXECUTE ON FUNCTION public.create_hosted_shorts_job(text,text,uuid,text,text,text,text[],jsonb)", self.sql)
+        self.assertIn("'production_approval_status', CASE", self.sql)
+        self.assertIn("'trend_approval_id')::uuid", self.sql)
+
 
 if __name__ == "__main__":
     unittest.main()
