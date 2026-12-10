@@ -14,6 +14,11 @@ class HostedWorkspaceBootstrapUiTests(unittest.TestCase):
         self.assertIn("const requestId=++studioProjectRequestId,workspaceId=active.workspace_id", html)
         self.assertIn("requestId!==studioProjectRequestId||workspaceId!==active.workspace_id||activeStudioProjectJobId!==id", html)
 
+    def test_cloudflare_workspace_assets_match_source_bootstrap(self):
+        html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
+        self.assertEqual(html, pathlib.Path("dist/cloudflare/workspace.html").read_text(encoding="utf-8"))
+        self.assertEqual(html, pathlib.Path("dist/cloudflare/index.html").read_text(encoding="utf-8"))
+
     def test_local_auto_batch_uses_canonical_fastapi_port(self):
         html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
         self.assertIn("http://127.0.0.1:28503", html)
