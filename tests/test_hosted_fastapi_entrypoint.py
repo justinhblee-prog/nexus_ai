@@ -35,7 +35,9 @@ class HostedFastApiEntrypointTests(unittest.TestCase):
     def test_healthcheck_uses_a_dedicated_non_sensitive_liveness_route(self):
         api = (ROOT / "api_server.py").read_text(encoding="utf-8")
         self.assertIn('@app.get("/healthz")', api)
+        self.assertIn('@app.get("/api/health")', api)
         self.assertIn('path != "/healthz" and not path.startswith("/api/")', api)
+        self.assertIn('path == "/api/health" and request.method == "GET"', api)
         self.assertIn('return {"status": "ok"}', api)
 
     def test_youtube_oauth_callback_rejects_state_created_for_another_provider(self):
