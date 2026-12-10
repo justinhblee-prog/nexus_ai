@@ -334,10 +334,10 @@ def test_conflicting_canonical_labels_are_withheld_from_cross_language_groups():
 def test_falls_back_to_legacy_select_when_identity_migration_is_not_applied():
     client = Mock()
     client.select.side_effect = [
-        SupabaseRestError(400, "column canonical_topic_id does not exist"),
+        SupabaseRestError(400, "Supabase rejected the workspace data request"),
         [{"region": "KR", "topic": "Topic", "source_name": "KR"}],
         [{"status": "success", "source_summary": {}}],
-        SupabaseRestError(400, "column canonical_topic_id does not exist"),
+        SupabaseRestError(400, "Supabase rejected the workspace data request"),
         [],
     ]
     result = read_shared_trends(client)
