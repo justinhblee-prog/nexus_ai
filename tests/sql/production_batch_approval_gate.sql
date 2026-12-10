@@ -137,6 +137,32 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.create_hosted_shorts_job(
+  p_workspace_id text,
+  p_channel_id uuid,
+  p_topic text,
+  p_title text,
+  p_script text,
+  p_platform_ids text[],
+  p_platform_locales jsonb
+)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  SELECT public.create_hosted_shorts_job(
+    p_workspace_id,
+    'legacy-' || gen_random_uuid()::text,
+    p_channel_id,
+    p_topic,
+    p_title,
+    p_script,
+    p_platform_ids,
+    p_platform_locales
+  );
+$function$;
+
 CREATE OR REPLACE FUNCTION public.save_hosted_shorts_job_studio_settings(
   p_workspace_id text,
   p_job_id uuid,
