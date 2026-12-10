@@ -1,4 +1,5 @@
 name: NEXUS hosted bootstrap tests
+# Keep edge-auth claim-parity regression tests active on every hosted-bootstrap change.
 
 on:
   push:
