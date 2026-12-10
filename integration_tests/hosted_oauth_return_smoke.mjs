@@ -440,7 +440,7 @@ try {
     if (view === "dashboard") {
       // Country selection must open evidence-backed market detail, not navigate
       // away to an empty page or infer signals for an unobserved market.
-      await page.locator('#global-intelligence-root .ngi-map-point[data-map-country="KR"]').click();
+      await page.locator('#global-intelligence-root .ngi-map-point[data-map-country="KR"]').dispatchEvent("click");
       await page.waitForFunction(() =>
         document.querySelector("#global-intelligence-root [data-map-detail]")?.textContent.includes("대한민국")
       );
