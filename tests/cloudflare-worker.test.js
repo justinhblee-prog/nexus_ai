@@ -182,14 +182,14 @@ test("ordinary API proxy preserves path, query, method, and bearer token and dis
   };
   try {
     const response = await worker.fetch(new Request(
-      APP_ORIGIN + "/api/hosted/workspaces?limit=5",
+      APP_ORIGIN + "/api/hosted/jobs?limit=5",
       { headers: {
         authorization: "Bearer example-token",
         cookie: "nexus_session=browser-origin-only"
       } }
     ), assetEnv());
     assert.equal(response.status, 200);
-    assert.equal(captured.url, API_ORIGIN + "/api/hosted/workspaces?limit=5");
+    assert.equal(captured.url, API_ORIGIN + "/api/hosted/jobs?limit=5");
     assert.equal(captured.headers.get("authorization"), "Bearer example-token");
     assert.equal(captured.headers.get("cookie"), null);
     assert.equal(response.headers.get("set-cookie"), null);
@@ -299,7 +299,7 @@ test("cross-origin request is rejected before reaching the API", async () => {
 
 test("missing primary or OAuth API origin fails closed", async () => {
   const noPrimary = await worker.fetch(
-    new Request(APP_ORIGIN + "/api/hosted/session"),
+    new Request(APP_ORIGIN + "/api/health"),
     { ...assetEnv(), NEXUS_API_ORIGIN: undefined }
   );
   assert.equal(noPrimary.status, 503);
