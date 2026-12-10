@@ -1,0 +1,39 @@
+name: NEXUS hosted bootstrap tests
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/worker.js"
+      - "tests/cloudflare-worker.test.js"
+      - "scripts/build_cloudflare_assets.py"
+      - "supabase/functions/nexus-api/**"
+      - ".github/workflows/nexus-hosted-bootstrap-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cloudflare-worker:
+    name: Cloudflare Worker unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build static assets and run Worker tests
+        run: npm run check:cloudflare
+
+  supabase-edge-function:
+    name: Supabase Edge Function unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run Edge Function tests
+        run: deno test supabase/functions/nexus-api/index_test.ts
