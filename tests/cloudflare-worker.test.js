@@ -48,6 +48,7 @@ test("hosted auth config is served at the edge using only the public Supabase ke
   const response = await worker.fetch(
     new Request(APP_ORIGIN + "/api/hosted/auth-config"),
     {
+      NEXUS_HOSTED_AUTH_ENABLED: "true",
       NEXUS_SUPABASE_URL: "https://project-ref.supabase.co",
       NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example_public_key"
     }
@@ -63,6 +64,7 @@ test("hosted auth config is served at the edge using only the public Supabase ke
 test("hosted auth config rejects missing, non-HTTPS, and privileged Supabase keys", async () => {
   const cases = [
     {},
+    { NEXUS_HOSTED_AUTH_ENABLED: "false", NEXUS_SUPABASE_URL: "https://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_public" },
     { NEXUS_SUPABASE_URL: "http://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_public" },
     { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co/path", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_public" },
     { NEXUS_SUPABASE_URL: "https://project-ref.supabase.co", NEXUS_SUPABASE_PUBLISHABLE_KEY: "sb_secret_do_not_expose" }
