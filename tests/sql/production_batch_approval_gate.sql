@@ -294,6 +294,20 @@ BEGIN
     RAISE EXCEPTION 'a batch job was not linked to its approved trend context';
   END IF;
 
+  -- Idempotent replay reports a rejected final approval instead of hiding it.
+  UPDATE public.workspace_production_approvals
+  SET status = 'rejected'
+  WHERE workspace_id = 'ws_approval_gate';
+  v_result := public.create_hosted_shorts_job_batch(
+    'ws_approval_gate', 'approval-gate-valid-001', v_plan, v_jobs
+  );
+  IF v_result ->> 'production_approval_status' <> 'rejected' THEN
+    RAISE EXCEPTION 'replay did not report rejected final approval: %', v_result;
+  END IF;
+  UPDATE public.workspace_production_approvals
+  SET status = 'pending'
+  WHERE workspace_id = 'ws_approval_gate';
+
   -- Direct editor calls to the wrapper cannot omit first approval under required policy.
   BEGIN
     PERFORM public.create_hosted_shorts_job_with_studio_settings(
