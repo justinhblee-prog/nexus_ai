@@ -75,7 +75,7 @@
         && Number.isFinite(Number(point.observation_count)) && Number(point.observation_count) >= 0)
       .slice(-14);
     const replayRows = (Array.isArray(data.market_timeseries) ? data.market_timeseries : [])
-      .filter((point) => point && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(point.date || ""))
+      .filter((point) => point && /^\d{4}-\d{2}-\d{2}$/.test(String(point.date || ""))
         && /^[A-Z]{2}$/.test(String(point.region || "").toUpperCase())
         && Number.isFinite(Number(point.observation_count)) && Number(point.observation_count) > 0)
       .slice(-5000);
