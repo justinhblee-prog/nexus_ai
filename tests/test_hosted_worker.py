@@ -76,6 +76,40 @@ class HostedWorkerTests(unittest.TestCase):
         self.assertIn("project_assets", captured)
         admin.get_studio_asset.assert_called_once_with("asset-video-1", JOB["workspace_id"], JOB["job_id"])
 
+
+    def test_caption_only_studio_project_is_passed_to_renderer_without_asset_downloads(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.list_job_platform_variants.return_value = []
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.get_job_studio_project.return_value = {
+            "schema_version": 1, "project_id": "caption-only", "revision": 1,
+            "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
+            "duration_ms": 3000,
+            "tracks": [{
+                "id": "ko-captions", "kind": "caption", "language": "ko", "order": 0,
+                "cues": [{"id": "cue-1", "start_ms": 0, "end_ms": 2000, "text": "자막 테스트"}],
+            }],
+        }
+        admin.create_asset.return_value = [{"asset_id": "rendered-asset"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            output_path = handle.name
+        renderer = Mock(return_value=(output_path, "Caption title", "Caption script"))
+        try:
+            self.assertTrue(process_one_job(
+                admin, "worker-test", renderer=renderer,
+                validator=Mock(return_value={"ok": True, "errors": []}),
+            ))
+        finally:
+            if os.path.exists(output_path):
+                os.remove(output_path)
+        self.assertIn("project_document", renderer.call_args.kwargs)
+        self.assertEqual(renderer.call_args.kwargs["project_document"]["project_id"], "caption-only")
+        self.assertEqual(renderer.call_args.kwargs["project_assets"], {})
+        admin.get_studio_asset.assert_not_called()
+
     def test_successful_render_uses_free_fallback_and_stops_for_human_review(self):
         admin = Mock()
         admin.list_job_platform_variants.return_value = []
