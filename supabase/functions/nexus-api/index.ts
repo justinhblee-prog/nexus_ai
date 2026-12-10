@@ -191,6 +191,8 @@ export function createNexusApiHandler({ env, fetchImpl = fetch }: HandlerDeps) {
   };
 }
 
-Deno.serve(createNexusApiHandler({
-  env: { get: (name) => Deno.env.get(name) },
-}));
+if (import.meta.main) {
+  Deno.serve(createNexusApiHandler({
+    env: { get: (name) => Deno.env.get(name) },
+  }));
+}
