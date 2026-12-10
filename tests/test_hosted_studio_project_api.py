@@ -256,9 +256,26 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with patch.object(self.api, "_require_workspace_member", return_value="viewer"):
                 with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
-                    result = self.api.hosted_studio_asset_signed_url(WORKSPACE_ID, UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), self.request())
+                    result = self.api.hosted_studio_asset_signed_url(WORKSPACE_ID, JOB_ID, UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), self.request())
         self.assertEqual(result["url"], "https://storage.example/signed/private")
         admin.create_signed_url.assert_called_once_with(client.select.return_value[0]["storage_key"], 300)
+        self.assertEqual(client.select.call_args.args[0], "shorts_assets")
+        self.assertEqual(client.select.call_args.kwargs["params"]["storage_key"], f"like.{WORKSPACE_ID}/{JOB_ID}/%")
+
+
+    def test_signed_asset_url_rejects_assets_outside_the_requested_job(self):
+        client = Mock()
+        client.select.return_value = []
+        admin = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_studio_asset_signed_url(
+                            WORKSPACE_ID, JOB_ID, UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), self.request()
+                        )
+        self.assertEqual(raised.exception.status_code, 404)
+        admin.create_signed_url.assert_not_called()
 
     def test_asset_upload_rejects_mismatched_mp4_signature_before_storage(self):
         client = Mock()
