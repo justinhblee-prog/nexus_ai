@@ -43,7 +43,7 @@ test -n "$workspace_a"
 test -n "$workspace_b"
 
 trend_approval_id="22222222-2222-4222-8222-222222222222"
-"\${psql_base[@]}" --command "
+"${psql_base[@]}" --command "
   INSERT INTO public.workspace_trend_approvals (
     approval_id, workspace_id, trend_key, topic, region, category,
     source_name, source_url, requested_by, status, reviewed_by, reviewed_at
