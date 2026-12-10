@@ -31,4 +31,4 @@ Run with Deno:
 deno test supabase/functions/nexus-api/index_test.ts
 ```
 
-This PR does not deploy the function, modify project secrets, change database schema/data, or switch Cloudflare routing. The Cloudflare Worker remains fail-closed until the function is deployed and independently verified.
+This PR does not deploy the function, modify project secrets, change database schema/data, or alter the deployed Worker configuration. The PR branch updates the Worker source to route only these two GET endpoints to the function and inject the public publishable key as `apikey`; all other API paths keep their existing upstream routing. The deployed Worker remains fail-closed until the function is deployed, the existing public Worker variables are configured, and Preview/browser verification passes.
