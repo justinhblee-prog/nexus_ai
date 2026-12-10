@@ -46,7 +46,7 @@ BEGIN
         < LEAST(
           public.naver_search_trend_monthly_usage.monthly_budget,
           EXCLUDED.monthly_budget
-        )
+        );
 
   RETURN FOUND;
 END;
