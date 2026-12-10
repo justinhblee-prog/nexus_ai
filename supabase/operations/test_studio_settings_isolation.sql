@@ -42,6 +42,12 @@ INSERT INTO public.shorts_assets(asset_id,workspace_id,created_by,asset_kind,sto
 VALUES (:'asset_c',:'workspace_a',:'user_a','image',
         :'workspace_a' || '/' || :'job_c' || '/' || 'be6f7a8b9c0d4e1f2a3b5c6d7e8f9012-source.png',
         'image/png',1,repeat('a',64));
+SELECT gen_random_uuid() AS asset_a \gset
+SELECT set_config('nexus.test.asset_a', :'asset_a', false);
+INSERT INTO public.shorts_assets(asset_id,workspace_id,created_by,asset_kind,storage_key,media_type,size_bytes,checksum_sha256)
+VALUES (:'asset_a',:'workspace_a',:'user_a','image',
+        :'workspace_a' || '/' || :'job_a' || '/' || 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.png',
+        'image/png',1,repeat('b',64));
 
 BEGIN;
 SET LOCAL ROLE authenticated;
@@ -89,6 +95,53 @@ BEGIN
 END;
 $nexus_asset_scope$;
 COMMIT;
+
+-- A referenced asset cannot be deleted, and an unreferenced asset can be
+-- removed only from the job whose storage-key namespace owns it.
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
+SELECT public.save_hosted_studio_project(
+  :'workspace_a', :'job_a', 0,
+  jsonb_build_object(
+    'schema_version',1,'project_id','atomic-delete-reference-test','revision',1,
+    'profile',jsonb_build_object('width',360,'height',640,'fps_num',30,'fps_den',1),
+    'duration_ms',1000,'language_variants',jsonb_build_array('ko'),
+    'tracks',jsonb_build_array(jsonb_build_object(
+      'id','image-track','kind','image','order',0,
+      'clips',jsonb_build_array(jsonb_build_object(
+        'id','referenced-asset-clip','asset_id',current_setting('nexus.test.asset_a'),
+        'source_in_ms',0,'source_out_ms',1000,'timeline_start_ms',0,'rate',1.0
+      ))
+    ))
+  )
+);
+DO $nexus_atomic_asset_delete$
+BEGIN
+  BEGIN
+    PERFORM public.delete_hosted_studio_asset(
+      current_setting('nexus.test.workspace_a'),
+      current_setting('nexus.test.job_a')::uuid,
+      current_setting('nexus.test.asset_a')::uuid
+    );
+    RAISE EXCEPTION 'referenced Studio asset deletion unexpectedly succeeded';
+  EXCEPTION WHEN object_not_in_prerequisite_state THEN
+    NULL;
+  END;
+END;
+$nexus_atomic_asset_delete$;
+SELECT public.delete_hosted_studio_asset(
+  :'workspace_a', :'job_c', :'asset_c'
+);
+COMMIT;
+
+DO $
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.shorts_assets WHERE asset_id=current_setting('nexus.test.asset_c')::uuid) THEN
+    RAISE EXCEPTION 'unreferenced same-job Studio asset was not deleted';
+  END IF;
+END;
+$;
 
 BEGIN;
 SET LOCAL ROLE authenticated;
