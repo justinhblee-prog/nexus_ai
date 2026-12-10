@@ -368,6 +368,33 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertTrue(all(str(job.channel_id) == YOUTUBE_CHANNEL for job in batch_req.jobs))
         self.assertIn("https://nexus.example.com", self.api.ALLOWED_UI_ORIGINS)
 
+    def test_auto_batch_replay_surfaces_rejected_final_approval(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            self.approved_trend_rows(),
+            [{
+                "batch_id": "batch-123",
+                "job_ids": [YOUTUBE_CHANNEL],
+                "job_count": 1,
+                "variant_count": 2,
+                "status": "queued_for_render",
+                "plan": {"daily_target": 2},
+            }],
+            [{"status": "rejected"}],
+        ]
+        request = self.request()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
+             patch.object(self.api, "local_ollama") as ollama:
+            result = self.api.hosted_generate_production_batch(
+                WORKSPACE_ID, self.auto_request(), request
+            )
+        ollama.generate_short_content_batch.assert_not_called()
+        self.assertEqual(result["production_approval_status"], "rejected")
+        self.assertEqual(result["execution_status"], "production_approval_rejected")
+        self.assertEqual(client.select.call_count, 4)
+
     def test_auto_batch_idempotent_replay_skips_local_generation(self):
         client = Mock()
         client.select.side_effect = [
