@@ -192,7 +192,12 @@ export default {
       });
     }
 
-    if (url.pathname === "/api/hosted/auth-config") {\n      if (request.method !== "GET") return jsonError(405, "Method not allowed.");\n      return publicSupabaseAuthConfig(env);\n    }\n\n    if (isApiRequest(url.pathname)) return proxyApiRequest(request, env);
+    if (url.pathname === "/api/hosted/auth-config") {
+      if (request.method !== "GET") return jsonError(405, "Method not allowed.");
+      return publicSupabaseAuthConfig(env);
+    }
+
+    if (isApiRequest(url.pathname)) return proxyApiRequest(request, env);
     return serveAsset(request, env, url.pathname);
   }
 };
