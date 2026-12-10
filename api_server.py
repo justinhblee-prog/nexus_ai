@@ -3081,6 +3081,8 @@ def hosted_create_production_batch(
             "execution_status": (
                 "awaiting_production_approval"
                 if production_approval_status == "pending"
+                else "production_approval_rejected"
+                if production_approval_status == "rejected"
                 else "queued_for_render"
             ),
             "production_approval_status": production_approval_status,
@@ -3154,6 +3156,8 @@ def hosted_generate_production_batch(
                 "execution_status": (
                     "awaiting_production_approval"
                     if production_approval_status == "pending"
+                    else "production_approval_rejected"
+                    if production_approval_status == "rejected"
                     else saved.get("status") or "queued_for_render"
                 ),
                 "production_approval_status": production_approval_status,
