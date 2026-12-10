@@ -237,7 +237,10 @@ class HostedStudioProjectApiTests(unittest.TestCase):
             [{"job_id": str(JOB_ID), "stage": "queued"}],
             [{"storage_key": f"{WORKSPACE_ID}/{JOB_ID}/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4"}],
         ]
-        client.rpc.return_value = [{"document": {"tracks": [{"clips": [{"asset_id": asset_id}]}]}}]
+        # The SQL RPC returns the project JSONB document directly, not a row wrapper.
+        client.rpc.return_value = {"schema_version": 1, "project_id": "project-1", "revision": 1,
+                                  "tracks": [{"id": "video-1", "kind": "video",
+                                              "clips": [{"asset_id": asset_id}]}]}
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with patch.object(self.api, "_require_workspace_member", return_value="editor"):
                 with patch.object(self.api, "SupabaseAdminRestClient") as admin_class:
