@@ -14,6 +14,62 @@ const env = {
   },
 };
 
+Deno.test("project config rejects secret and legacy service-role keys before any upstream call", async () => {
+  for (const key of [
+    "sb_secret_not-public",
+    "e30." + btoa(JSON.stringify({ role: "service_role" })) + ".signature",
+  ]) {
+    let calls = 0;
+    const unsafeEnv = {
+      get(name: string) {
+        return ({
+          SUPABASE_URL: "https://example.supabase.co",
+          SUPABASE_ANON_KEY: key,
+        } as Record<string, string>)[name];
+      },
+    };
+    const handler = createNexusApiHandler({
+      env: unsafeEnv,
+      fetchImpl: async () => {
+        calls += 1;
+        return Response.json({});
+      },
+    });
+    const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
+      headers: { authorization: "Bearer user-jwt" },
+    }));
+    assert(response.status === 503, "secret/service-role keys must fail configuration");
+    assert(calls === 0, "unsafe key must never reach Supabase");
+  }
+});
+
+Deno.test("legacy anon JWT remains accepted but legacy service-role JWT does not", async () => {
+  const anonKey = "e30." + btoa(JSON.stringify({ role: "anon" })) + ".signature";
+  const legacyEnv = {
+    get(name: string) {
+      return ({
+        SUPABASE_URL: "https://example.supabase.co",
+        SUPABASE_ANON_KEY: anonKey,
+      } as Record<string, string>)[name];
+    },
+  };
+  const handler = createNexusApiHandler({
+    env: legacyEnv,
+    fetchImpl: async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        assert(new Headers(init?.headers).get("apikey") === anonKey, "only the anon JWT is forwarded as apikey");
+        return Response.json({ id: userId });
+      }
+      return Response.json(false);
+    },
+  });
+  const response = await handler(new Request("https://nexus.example/nexus-api/api/hosted/session", {
+    headers: { authorization: "Bearer user-jwt" },
+  }));
+  assert(response.status === 200, "legacy anon key compatibility should remain");
+});
+
 Deno.test("session requires a bearer token", async () => {
   let calls = 0;
   const handler = createNexusApiHandler({
