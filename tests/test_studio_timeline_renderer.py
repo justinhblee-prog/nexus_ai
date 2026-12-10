@@ -68,16 +68,21 @@ class StudioTimelineRendererTests(unittest.TestCase):
 
 
     def test_saved_captions_overlay_existing_generated_video_without_changing_duration(self):
-        from moviepy import ColorClip, VideoFileClip
+        import numpy as np
+        from moviepy import AudioClip, ColorClip, VideoFileClip
         from studio_timeline_renderer import overlay_studio_captions
 
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "generated.mp4"
-            base = ColorClip(size=(360, 640), color=(30, 90, 150), duration=1.2)
+            audio = AudioClip(
+                lambda t: 0.05 * np.sin(2 * np.pi * 440 * t), duration=1.2, fps=22050
+            )
+            base = ColorClip(size=(360, 640), color=(30, 90, 150), duration=1.2).with_audio(audio)
             base.write_videofile(
-                str(output), fps=12, codec="libx264", audio=False, logger=None
+                str(output), fps=12, codec="libx264", audio_codec="aac", logger=None
             )
             base.close()
+            audio.close()
             project = {
                 "render_language": "ko",
                 "tracks": [{
@@ -90,6 +95,7 @@ class StudioTimelineRendererTests(unittest.TestCase):
             try:
                 self.assertAlmostEqual(rendered.duration, 1.2, delta=0.15)
                 self.assertEqual((int(rendered.w), int(rendered.h)), (360, 640))
+                self.assertIsNotNone(rendered.audio)
             finally:
                 rendered.close()
 
