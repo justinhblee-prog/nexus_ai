@@ -399,6 +399,9 @@ BEGIN
     IF v_job ->> 'error' = 'idempotency_conflict' THEN
       RAISE EXCEPTION 'batch job idempotency conflict' USING ERRCODE = '23505';
     END IF;
+    IF v_job ->> 'studio_settings_saved' IS DISTINCT FROM 'true' THEN
+      RAISE EXCEPTION 'batch job trend provenance could not be persisted' USING ERRCODE = '23514';
+    END IF;
     v_job_id := (v_job ->> 'job_id')::uuid;
     IF v_job ->> 'production_approval_status' = 'pending' THEN
       v_pending_approval_count := v_pending_approval_count + 1;
