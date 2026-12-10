@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 from video_qa import validate_video
+from voice_profiles import voice_settings_for_locale
 
 
 logger = logging.getLogger("nexus.hosted_worker")
