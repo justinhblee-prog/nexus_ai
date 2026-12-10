@@ -14,6 +14,7 @@ from production_plan import allocate_platform_targets, build_daily_production_pl
 USER_ID = "11111111-1111-4111-8111-111111111111"
 WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
 YOUTUBE_CHANNEL = "33333333-3333-4333-8333-333333333333"
+APPROVAL_ID = "55555555-5555-4555-8555-555555555555"
 
 
 class HostedProductionBatchApiTests(unittest.TestCase):
@@ -79,11 +80,24 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         ]
         values = {
             "idempotency_key": "daily-batch-20261130",
+            "trend_approval_ids": [APPROVAL_ID],
             "platform_ids": ["youtube", "tiktok"],
             "jobs": jobs,
         }
         values.update(overrides)
         return self.api.HostedProductionBatchReq(**values)
+
+    def approved_trend_rows(self):
+        return [{
+            "approval_id": APPROVAL_ID,
+            "workspace_id": WORKSPACE_ID,
+            "topic": "Approved trend topic",
+            "region": "KR",
+            "category": "Technology",
+            "source_name": "Google Trends KR",
+            "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=KR",
+            "status": "approved",
+        }]
 
     def channel_rows(self):
         return [
@@ -93,13 +107,14 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_creates_exact_hybrid_batch_through_one_atomic_rpc(self):
         client = Mock()
-        client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
+        client.select.side_effect = [[{"role": "owner"}], self.approved_trend_rows(), self.channel_rows()]
         expected = {
             "batch_id": "55555555-5555-4555-8555-555555555555",
             "job_ids": [f"{index:08d}-5555-4555-8555-555555555555" for index in range(21)],
             "job_count": 21,
             "variant_count": 30,
             "status": "queued_for_render",
+            "production_approval_status": "pending",
             "idempotent_replay": False,
         }
         client.rpc.return_value = expected
@@ -107,7 +122,8 @@ class HostedProductionBatchApiTests(unittest.TestCase):
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
             result = self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(), self.request())
         self.assertEqual(result["batch"], expected)
-        self.assertEqual(result["execution_status"], "queued_for_render")
+        self.assertEqual(result["execution_status"], "awaiting_production_approval")
+        self.assertEqual(result["production_approval_status"], "pending")
         self.assertEqual(result["publishing_status"], "requires_human_approval")
         self.assertEqual(result["plan"]["daily_target"], 30)
         self.assertEqual(result["plan"]["original_content_count"], 21)
@@ -119,8 +135,13 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertEqual(payload["p_workspace_id"], WORKSPACE_ID)
         self.assertEqual(payload["p_idempotency_key"], "daily-batch-20261130")
         self.assertEqual(len(payload["p_jobs"]), 21)
+        self.assertEqual(payload["p_jobs"][0]["trend_approval_id"], APPROVAL_ID)
+        self.assertTrue(all(item["trend_approval_id"] == APPROVAL_ID for item in payload["p_jobs"]))
         self.assertEqual(sum(len(item["platform_ids"]) for item in payload["p_jobs"]), 30)
         self.assertEqual(payload["p_plan"]["site_targets"], {"youtube": 15, "tiktok": 15})
+        self.assertEqual(payload["p_plan"]["trend_approval_ids"], [APPROVAL_ID])
+        self.assertEqual(payload["p_plan"]["trend_sources"][0]["topic"], "Approved trend topic")
+        self.assertEqual(payload["p_plan"]["trend_sources"][0]["source_name"], "Google Trends KR")
         client.insert.assert_not_called()
         client.update.assert_not_called()
 
@@ -180,7 +201,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_rejects_duplicate_topics(self):
         client = Mock()
-        client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
+        client.select.side_effect = [[{"role": "owner"}], self.approved_trend_rows(), self.channel_rows()]
         plan = build_daily_production_plan(["youtube", "tiktok"])
         allocations = allocate_platform_targets(plan["site_targets"], plan["original_content_count"])
         jobs = [
@@ -202,7 +223,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_allows_multiple_source_platform_channels_when_the_source_is_explicit(self):
         client = Mock()
-        client.select.side_effect = [[{"role": "owner"}], [
+        client.select.side_effect = [[{"role": "owner"}], self.approved_trend_rows(), [
             {"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True},
             {"channel_id": "88888888-8888-4888-8888-888888888888", "platform": "youtube", "is_active": True},
             {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True},
@@ -225,7 +246,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_rejects_multiple_active_channels_for_a_non_source_target(self):
         client = Mock()
-        client.select.side_effect = [[{"role": "owner"}], [
+        client.select.side_effect = [[{"role": "owner"}], self.approved_trend_rows(), [
             {"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True},
             {"channel_id": "44444444-4444-4444-8444-444444444444", "platform": "tiktok", "is_active": True},
             {"channel_id": "99999999-9999-4999-8999-999999999999", "platform": "tiktok", "is_active": True},
@@ -244,6 +265,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         client = Mock()
         client.select.side_effect = [
             [{"role": "owner"}],
+            self.approved_trend_rows(),
             [{"channel_id": YOUTUBE_CHANNEL, "platform": "youtube", "is_active": True}],
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
@@ -254,10 +276,49 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertIn("active target channel", raised.exception.detail)
         client.rpc.assert_not_called()
 
+    def test_batch_requires_an_explicit_first_approved_trend(self):
+        with self.assertRaises(ValidationError):
+            self.api.HostedProductionBatchReq(
+                idempotency_key="batch-without-approval",
+                platform_ids=["youtube", "tiktok"],
+                jobs=[self.api.HostedProductionBatchJobReq(
+                    channel_id=YOUTUBE_CHANNEL, topic="Topic", platform_ids=["youtube", "tiktok"]
+                )],
+            )
+
+    def test_batch_rejects_unapproved_or_cross_workspace_trend_sources(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [{**self.approved_trend_rows()[0], "status": "pending"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(), self.request())
+        self.assertEqual(raised.exception.status_code, 403)
+        client.rpc.assert_not_called()
+        self.assertEqual(client.select.call_args.args[0], "workspace_trend_approvals")
+        self.assertEqual(client.select.call_args.args[1]["workspace_id"], f"eq.{WORKSPACE_ID}")
+
+    def test_batch_rejects_approved_trend_from_another_workspace(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [{**self.approved_trend_rows()[0], "workspace_id": "wsp_99999999-9999-4999-8999-999999999999"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_create_production_batch(WORKSPACE_ID, self.build_request(), self.request())
+        self.assertEqual(raised.exception.status_code, 403)
+        client.rpc.assert_not_called()
+
     def test_auto_batch_generates_trend_based_scripts_and_enqueues_one_hybrid_batch(self):
         client = Mock()
         client.select.side_effect = [
             [{"role": "owner"}],
+            self.approved_trend_rows(),
             [],
             self.channel_rows(),
             [{
@@ -272,25 +333,27 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         expected = {
             "batch": {"batch_id": "66666666-6666-4666-8666-666666666666", "job_count": 21, "variant_count": 30},
             "plan": {"daily_target": 30},
-            "execution_status": "queued_for_render",
+            "execution_status": "awaiting_production_approval",
+            "production_approval_status": "pending",
             "publishing_status": "requires_human_approval",
         }
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
-             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend", "region": "KR"}]}), \
              patch("local_ollama.generate_short_content_batch", return_value=generated) as generator, \
              patch.object(self.api, "hosted_create_production_batch", return_value=expected) as enqueue:
             req = self.api.HostedProductionAutoBatchReq(
                 idempotency_key="auto-batch-20261130",
+                trend_approval_ids=[APPROVAL_ID],
                 platform_ids=["youtube", "tiktok"],
             )
             result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
 
         self.assertEqual(result["batch"]["job_count"], 21)
         self.assertEqual(result["generation"]["provider"], "local_ollama")
-        self.assertEqual(result["generation"]["source"], "public_trend_signals")
+        self.assertEqual(result["generation"]["source"], "approved_trend_approvals")
         self.assertEqual(result["generation"]["master_items"], 21)
         generator.assert_called_once()
+        self.assertEqual(generator.call_args.kwargs["trend_seeds"], self.approved_trend_rows())
         self.assertEqual(generator.call_args.kwargs["count"], 21)
         self.assertEqual(generator.call_args.kwargs["language"], "ko-KR")
         self.assertEqual(generator.call_args.kwargs["exclude_topics"], ["Previously published topic"])
@@ -305,10 +368,43 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertTrue(all(str(job.channel_id) == YOUTUBE_CHANNEL for job in batch_req.jobs))
         self.assertIn("https://nexus.example.com", self.api.ALLOWED_UI_ORIGINS)
 
+    def test_auto_batch_replay_surfaces_rejected_final_approval(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            self.approved_trend_rows(),
+            [{
+                "batch_id": "batch-123",
+                "job_ids": [YOUTUBE_CHANNEL],
+                "job_count": 1,
+                "variant_count": 2,
+                "status": "queued_for_render",
+                "plan": {"daily_target": 2},
+            }],
+            [{"status": "rejected"}],
+        ]
+        request = self.request()
+        auto_req = self.api.HostedProductionAutoBatchReq(
+            idempotency_key="auto-batch-rejected-replay",
+            trend_approval_ids=[APPROVAL_ID],
+            platform_ids=["youtube", "tiktok"],
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
+             patch("local_ollama.generate_short_content_batch") as generator:
+            result = self.api.hosted_generate_production_batch(
+                WORKSPACE_ID, auto_req, request
+            )
+        generator.assert_not_called()
+        self.assertEqual(result["production_approval_status"], "rejected")
+        self.assertEqual(result["execution_status"], "production_approval_rejected")
+        self.assertEqual(client.select.call_count, 4)
+
     def test_auto_batch_idempotent_replay_skips_local_generation(self):
         client = Mock()
         client.select.side_effect = [
             [{"role": "owner"}],
+            self.approved_trend_rows(),
             [{
                 "batch_id": "77777777-7777-4777-8777-777777777777",
                 "job_ids": [YOUTUBE_CHANNEL],
@@ -317,34 +413,39 @@ class HostedProductionBatchApiTests(unittest.TestCase):
                 "status": "queued_for_render",
                 "plan": {"daily_target": 2},
             }],
+            [{"status": "pending"}],
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
              patch("local_ollama.generate_short_content_batch") as generator:
             req = self.api.HostedProductionAutoBatchReq(
                 idempotency_key="auto-batch-replay",
+                trend_approval_ids=[APPROVAL_ID],
                 platform_ids=["youtube", "tiktok"],
             )
             result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
         self.assertTrue(result["batch"]["idempotent_replay"])
         self.assertEqual(result["generation"]["provider"], "existing_batch")
+        self.assertEqual(result["production_approval_status"], "pending")
+        self.assertEqual(result["execution_status"], "awaiting_production_approval")
         generator.assert_not_called()
-        self.assertEqual(client.select.call_count, 2)
+        self.assertEqual(client.select.call_count, 4)
 
     def test_auto_batch_fails_closed_when_local_ollama_is_unavailable(self):
         client = Mock()
         client.select.side_effect = [
             [{"role": "owner"}],
+            self.approved_trend_rows(),
             [],
             self.channel_rows(),
             [],
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
-             patch("hosted_trend_store.read_shared_trends", return_value={"items": [{"topic": "current trend"}]}), \
              patch("local_ollama.generate_short_content_batch", side_effect=RuntimeError("local_ollama_not_configured")):
             req = self.api.HostedProductionAutoBatchReq(
                 idempotency_key="auto-batch-no-ollama",
+                trend_approval_ids=[APPROVAL_ID],
                 platform_ids=["youtube", "tiktok"],
             )
             with self.assertRaises(HTTPException) as raised:
@@ -353,7 +454,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
 
     def test_rejects_batch_with_incomplete_platform_allocations(self):
         client = Mock()
-        client.select.side_effect = [[{"role": "owner"}], self.channel_rows()]
+        client.select.side_effect = [[{"role": "owner"}], self.approved_trend_rows(), self.channel_rows()]
         jobs = [
             self.api.HostedProductionBatchJobReq(
                 channel_id=YOUTUBE_CHANNEL,

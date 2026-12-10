@@ -18,6 +18,7 @@ trap 'status=$?; echo "test_job_platform_variants.sh failed at line ${LINENO}: $
 
 cleanup() {
   "${psql_base[@]}" --command "DELETE FROM auth.users WHERE id IN ('$user_a', '$user_b', '$user_c');" >/dev/null 2>&1 || true
+  psql --no-psqlrc --quiet --set ON_ERROR_STOP=1 --command "DROP FUNCTION IF EXISTS public.nexus_test_create_hosted_shorts_job(text,text,uuid,text,text,text,text[],jsonb);" >/dev/null 2>&1 || true
   rm -rf "$tmpdir"
 }
 trap cleanup EXIT
@@ -41,6 +42,44 @@ workspace_b="$("${psql_base[@]}" --command "SELECT workspace_id FROM public.work
 test -n "$workspace_a"
 test -n "$workspace_b"
 
+trend_approval_id="22222222-2222-4222-8222-222222222222"
+"${psql_base[@]}" --command "
+  INSERT INTO public.workspace_trend_approvals (
+    approval_id, workspace_id, trend_key, topic, region, category,
+    source_name, source_url, requested_by, status, reviewed_by, reviewed_at
+  ) VALUES (
+    '$trend_approval_id', '$workspace_a', repeat('a', 64),
+    'Approved integration-test trend', 'KR', 'Technology',
+    'Google Trends KR', 'https://trends.google.com/', '$user_a',
+    'approved', '$user_c', now()
+  );
+
+  CREATE OR REPLACE FUNCTION public.nexus_test_create_hosted_shorts_job(
+    p_workspace_id text,
+    p_idempotency_key text,
+    p_channel_id uuid,
+    p_topic text,
+    p_title text,
+    p_script text,
+    p_platform_ids text[],
+    p_platform_locales jsonb DEFAULT '{}'::jsonb
+  )
+  RETURNS jsonb
+  LANGUAGE sql
+  AS \$function\$
+    SELECT public.create_hosted_shorts_job_with_studio_settings(
+      p_workspace_id, p_idempotency_key, p_channel_id, p_topic,
+      p_title, p_script, p_platform_ids, p_platform_locales,
+      jsonb_build_object('trend_context', jsonb_build_object(
+        'trend_approval_id', '$trend_approval_id'
+      ))
+    );
+  \$function\$;
+  GRANT EXECUTE ON FUNCTION public.nexus_test_create_hosted_shorts_job(
+    text, text, uuid, text, text, text, text[], jsonb
+  ) TO authenticated;
+"
+
 # A separate workspace admin must review the creator's job; self-approval is forbidden.
 "${psql_base[@]}" --command "
   INSERT INTO public.workspace_members (workspace_id, user_id, role)
@@ -62,7 +101,7 @@ job_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
-  SELECT public.create_hosted_shorts_job(
+  SELECT public.nexus_test_create_hosted_shorts_job(
     '$workspace_a', 'variant-integration-job-0001', '$youtube_channel', 'Variant inventory integration test',
     'Variant title', 'Variant script', ARRAY['youtube','tiktok']::text[],
     jsonb_build_object('tiktok','ja-JP')
@@ -75,7 +114,7 @@ replayed_job_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
-  SELECT public.create_hosted_shorts_job(
+  SELECT public.nexus_test_create_hosted_shorts_job(
     '$workspace_a', 'variant-integration-job-0001', '$youtube_channel',
     'Variant inventory integration test', 'Variant title', 'Variant script',
     ARRAY['youtube','tiktok']::text[], jsonb_build_object('tiktok','ja-JP')
@@ -94,7 +133,7 @@ single_job_conflict="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
-  SELECT public.create_hosted_shorts_job(
+  SELECT public.nexus_test_create_hosted_shorts_job(
     '$workspace_a', 'variant-integration-job-0001', '$youtube_channel',
     'Different topic with same key', 'Variant title', 'Variant script',
     ARRAY['youtube','tiktok']::text[], jsonb_build_object('tiktok','ja-JP')
@@ -214,7 +253,7 @@ if "${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
-  SELECT public.create_hosted_shorts_job(
+  SELECT public.nexus_test_create_hosted_shorts_job(
     '$workspace_a', 'variant-invalid-locale-key-0001', '$youtube_channel', 'Mismatched locale attempt',
     '', '', ARRAY['youtube']::text[], jsonb_build_object('tiktok','ja-JP')
   );
@@ -228,7 +267,7 @@ if "${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
-  SELECT public.create_hosted_shorts_job(
+  SELECT public.nexus_test_create_hosted_shorts_job(
     '$workspace_a', 'variant-invalid-syntax-key-0001', '$youtube_channel', 'Invalid locale syntax attempt',
     '', '', ARRAY['youtube']::text[], jsonb_build_object('youtube','not a locale')
   );
@@ -255,7 +294,7 @@ if "${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
-  SELECT public.create_hosted_shorts_job(
+  SELECT public.nexus_test_create_hosted_shorts_job(
     '$workspace_b', 'variant-foreign-workspace-key-0001', '$youtube_channel', 'Foreign workspace attempt',
     '', '', ARRAY['youtube']::text[]
   );
@@ -272,7 +311,8 @@ batch_plan="jsonb_build_object(
   'original_content_count', 15,
   'adapted_variant_count', 15,
   'minimum_per_site', 5,
-  'site_targets', jsonb_build_object('youtube', 15, 'tiktok', 15)
+  'site_targets', jsonb_build_object('youtube', 15, 'tiktok', 15),
+  'trend_approval_ids', jsonb_build_array('$trend_approval_id')
 )"
 batch_jobs="(SELECT jsonb_agg(jsonb_build_object(
   'channel_id', '$youtube_channel',
@@ -280,14 +320,16 @@ batch_jobs="(SELECT jsonb_agg(jsonb_build_object(
   'title', 'Batch ' || job_no,
   'script', 'Batch script ' || job_no,
   'platform_ids', jsonb_build_array('youtube','tiktok'),
-  'platform_locales', CASE WHEN job_no = 1 THEN jsonb_build_object('tiktok','ja-JP') ELSE '{}'::jsonb END
+  'platform_locales', CASE WHEN job_no = 1 THEN jsonb_build_object('tiktok','ja-JP') ELSE '{}'::jsonb END,
+  'trend_approval_id', '$trend_approval_id'
 ) ORDER BY job_no) FROM generate_series(1,15) AS jobs(job_no))"
 mismatch_jobs="(SELECT jsonb_agg(jsonb_build_object(
   'channel_id', '$youtube_channel',
   'topic', 'Different payload topic ' || job_no,
   'title', '',
   'script', '',
-  'platform_ids', jsonb_build_array('youtube','tiktok')
+  'platform_ids', jsonb_build_array('youtube','tiktok'),
+  'trend_approval_id', '$trend_approval_id'
 ) ORDER BY job_no) FROM generate_series(1,15) AS jobs(job_no))"
 rollback_jobs="((SELECT jsonb_agg(jsonb_build_object(
   'channel_id', '$youtube_channel',
@@ -295,7 +337,8 @@ rollback_jobs="((SELECT jsonb_agg(jsonb_build_object(
   'title', '',
   'script', '',
   'platform_ids', jsonb_build_array('youtube','tiktok'),
-  'platform_locales', '{}'::jsonb
+  'platform_locales', '{}'::jsonb,
+  'trend_approval_id', '$trend_approval_id'
 ) ORDER BY job_no) FROM generate_series(1,14) AS jobs(job_no))
 || jsonb_build_array(jsonb_build_object(
   'channel_id', '$youtube_channel',
@@ -303,7 +346,8 @@ rollback_jobs="((SELECT jsonb_agg(jsonb_build_object(
   'title', '',
   'script', '',
   'platform_ids', jsonb_build_array('youtube','tiktok'),
-  'platform_locales', jsonb_build_object('instagram','ja-JP')
+  'platform_locales', jsonb_build_object('instagram','ja-JP'),
+  'trend_approval_id', '$trend_approval_id'
 )))"
 batch_id="$("${psql_base[@]}" --command "
   BEGIN;
@@ -425,7 +469,7 @@ retry_job_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
-  SELECT (public.create_hosted_shorts_job(
+  SELECT (public.nexus_test_create_hosted_shorts_job(
     '$workspace_a', 'variant-retry-job-key-0001', '$youtube_channel', 'Failed variant retry integration test',
     'Retry title', 'Retry script', ARRAY['youtube']::text[], '{}'::jsonb
   )->>'job_id');
@@ -491,7 +535,7 @@ normal_collision_job_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
-  SELECT public.create_hosted_shorts_job(
+  SELECT public.nexus_test_create_hosted_shorts_job(
     '$workspace_a', '$collision_key', '$youtube_channel',
     'Revision collision topic', 'Revision title', 'Revision script',
     ARRAY['youtube']::text[], '{}'::jsonb
@@ -504,7 +548,7 @@ rejected_parent_job_id="$("${psql_base[@]}" --command "
   BEGIN;
   SET LOCAL ROLE authenticated;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
-  SELECT public.create_hosted_shorts_job(
+  SELECT public.nexus_test_create_hosted_shorts_job(
     '$workspace_a', 'revision-parent-job-key-0001', '$youtube_channel',
     'Rejected revision parent', 'Parent title', 'Parent script',
     ARRAY['youtube']::text[], '{}'::jsonb

@@ -1,0 +1,117 @@
+name: NEXUS hosted bootstrap tests
+# Keep edge-auth claim-parity regression tests active on every hosted-bootstrap change.
+
+on:
+  push:
+    branches:
+      - feat/supabase-edge-hosted-bootstrap-20261210
+    paths:
+      - "cloudflare/worker.js"
+      - "tests/cloudflare-worker.test.js"
+      - "scripts/build_cloudflare_assets.py"
+      - "supabase/functions/nexus-api/**"
+      - "supabase/migrations/**"
+      - "tests/test_production_batch_approval_migration_contract.py"
+      - "tests/sql/production_batch_approval_gate.sql"
+      - "api_server.py"
+      - "production_plan.py"
+      - "tests/test_hosted_production_batch_api.py"
+      - "tests/test_hosted_job_create_api.py"
+      - "tests/test_hosted_approval_api.py"
+      - ".github/workflows/nexus-hosted-bootstrap-tests.yml"
+  pull_request:
+    paths:
+      - "cloudflare/worker.js"
+      - "tests/cloudflare-worker.test.js"
+      - "scripts/build_cloudflare_assets.py"
+      - "supabase/functions/nexus-api/**"
+      - "supabase/migrations/**"
+      - "tests/test_production_batch_approval_migration_contract.py"
+      - "tests/sql/production_batch_approval_gate.sql"
+      - "api_server.py"
+      - "production_plan.py"
+      - "tests/test_hosted_production_batch_api.py"
+      - "tests/test_hosted_job_create_api.py"
+      - "tests/test_hosted_approval_api.py"
+      - ".github/workflows/nexus-hosted-bootstrap-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cloudflare-worker:
+    name: Cloudflare Worker unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build static assets and run Worker tests
+        run: npm run check:cloudflare
+
+  hosted-api-regression:
+    name: Hosted API approval and production-batch regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install project dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Compile hosted API
+        run: python -m py_compile api_server.py production_plan.py
+      - name: Run approval and production batch regression tests
+        run: |
+          python -m unittest discover -s tests -p "test_hosted_approval_api.py" -v
+          python -m unittest discover -s tests -p "test_hosted_job_create_api.py" -v
+          python -m unittest discover -s tests -p "test_hosted_production_batch_api.py" -v
+          python -m unittest discover -s tests -p "test_production_batch_approval_migration_contract.py" -v
+
+  production-batch-migration-postgres:
+    name: PostgreSQL production-batch approval-gate integration test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: nexus_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexus_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply migration and exercise direct RPC authorization
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/nexus_test" \
+            -v ON_ERROR_STOP=1 \
+            -f tests/sql/production_batch_approval_gate.sql
+
+  supabase-edge-function:
+    name: Supabase Edge Function unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run Edge Function tests
+        run: deno test supabase/functions/nexus-api/index_test.ts

@@ -57,8 +57,8 @@ function isSafeSupabasePublishableKey(value) {
   if (parts.length !== 3) return false;
   try {
     const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const decoded = atob(payload);
-    const claims = JSON.parse(decoded);
+    const padded = payload.padEnd(Math.ceil(payload.length / 4) * 4, "=");
+    const claims = JSON.parse(atob(padded));
     return claims && claims.role === "anon";
   } catch {
     return false;
@@ -102,6 +102,57 @@ function publicSupabaseAuthConfig(env) {
       "cache-control": "no-store",
       "x-content-type-options": "nosniff"
     }
+  });
+}
+
+async function proxyHostedBootstrapRequest(request, env) {
+  const incoming = new URL(request.url);
+  if (request.method !== "GET") return jsonError(405, "Method not allowed.");
+  const browserOrigin = request.headers.get("origin");
+  if (browserOrigin && browserOrigin !== incoming.origin) {
+    return jsonError(403, "Cross-origin request rejected.");
+  }
+
+  const authorization = request.headers.get("authorization") || "";
+  if (!/^Bearer\s+\S+$/i.test(authorization)) {
+    return jsonError(401, "Valid Supabase bearer token required");
+  }
+
+  const configResponse = publicSupabaseAuthConfig(env);
+  if (!configResponse.ok) return configResponse;
+
+  const rawUrl = env.NEXUS_SUPABASE_URL.trim();
+  const projectUrl = new URL(rawUrl);
+  const upstreamUrl = new URL(
+    "/functions/v1/nexus-api" + incoming.pathname + incoming.search,
+    projectUrl.origin
+  );
+  const headers = new Headers({
+    authorization,
+    apikey: env.NEXUS_SUPABASE_PUBLISHABLE_KEY.trim(),
+    accept: "application/json"
+  });
+
+  let upstreamResponse;
+  try {
+    upstreamResponse = await fetch(upstreamUrl.toString(), {
+      method: "GET",
+      headers,
+      redirect: "manual"
+    });
+  } catch {
+    return jsonError(502, "Supabase hosted API is unavailable.");
+  }
+
+  const responseHeaders = new Headers(upstreamResponse.headers);
+  responseHeaders.delete("set-cookie");
+  responseHeaders.set("cache-control", "private, no-store, max-age=0");
+  responseHeaders.set("pragma", "no-cache");
+  responseHeaders.set("x-content-type-options", "nosniff");
+  return new Response(upstreamResponse.body, {
+    status: upstreamResponse.status,
+    statusText: upstreamResponse.statusText,
+    headers: responseHeaders
   });
 }
 
@@ -214,6 +265,13 @@ export default {
     if (url.pathname === "/api/hosted/auth-config") {
       if (request.method !== "GET") return jsonError(405, "Method not allowed.");
       return publicSupabaseAuthConfig(env);
+    }
+
+    if (
+      url.pathname === "/api/hosted/session" ||
+      url.pathname === "/api/hosted/workspaces"
+    ) {
+      return proxyHostedBootstrapRequest(request, env);
     }
 
     if (isApiRequest(url.pathname)) return proxyApiRequest(request, env);
