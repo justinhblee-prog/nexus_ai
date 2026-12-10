@@ -5,7 +5,14 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 const userId = "5b8f0d7e-2c44-4f7c-9d6f-2f9a3a8b6c10";
-const userJwt = "e30." + btoa(JSON.stringify({ sub: userId, role: "authenticated" })) + ".signature";
+const validClaims = {
+  iss: "https://example.supabase.co/auth/v1",
+  aud: "authenticated",
+};
+function makeUserJwt(claims: Record<string, unknown> = {}) {
+  return "e30." + btoa(JSON.stringify({ ...validClaims, sub: userId, role: "authenticated", ...claims })) + ".signature";
+}
+const userJwt = makeUserJwt();
 const env = {
   get(name: string) {
     return ({
@@ -113,6 +120,7 @@ Deno.test("session returns only the verified Supabase identity", async () => {
 
 Deno.test("session preserves only well-formed AMR claims after Auth validates the token", async () => {
   const payload = btoa(JSON.stringify({
+    ...validClaims,
     sub: userId,
     role: "authenticated",
     amr: [
@@ -140,7 +148,7 @@ Deno.test("session preserves only well-formed AMR claims after Auth validates th
 });
 
 Deno.test("verified service-role JWT is rejected even if Auth lookup returns a user", async () => {
-  const elevatedJwt = "e30." + btoa(JSON.stringify({ sub: userId, role: "service_role" })) + ".signature";
+  const elevatedJwt = makeUserJwt({ role: "service_role" });
   let tombstoneCalls = 0;
   const handler = createNexusApiHandler({
     env,
@@ -160,9 +168,12 @@ Deno.test("verified service-role JWT is rejected even if Auth lookup returns a u
 
 Deno.test("identity claims must match the Auth-verified user and authenticated role", async () => {
   const invalidTokens = [
-    "e30." + btoa(JSON.stringify({ sub: "00000000-0000-0000-0000-000000000000", role: "authenticated" })) + ".signature",
-    "e30." + btoa(JSON.stringify({ sub: userId, role: "anon" })) + ".signature",
-    "e30." + btoa(JSON.stringify({ sub: userId })) + ".signature",
+    makeUserJwt({ sub: "00000000-0000-0000-0000-000000000000" }),
+    makeUserJwt({ role: "anon" }),
+    makeUserJwt({ role: "service_role" }),
+    makeUserJwt({ iss: "https://other-project.supabase.co/auth/v1" }),
+    makeUserJwt({ aud: "anon" }),
+    makeUserJwt({ aud: ["anon", "authenticated"] }),
   ];
   for (const token of invalidTokens) {
     let tombstoneCalls = 0;
