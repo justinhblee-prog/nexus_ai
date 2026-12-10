@@ -1240,12 +1240,21 @@ def hosted_studio_asset_delete(workspace_id: str, job_id: UUID, asset_id: UUID, 
             raise HTTPException(status_code=404, detail="Workspace job not found")
         if str(jobs[0].get("stage") or "") != "queued":
             raise HTTPException(status_code=409, detail="Studio assets are locked after approval or render handoff")
-        project_rows = client.rpc("load_hosted_studio_project", {
+        # load_hosted_studio_project RETURNS jsonb, so PostgREST returns the
+        # project document itself (not a table row containing a "document" field).
+        # Accept the older row-wrapped shape as a defensive compatibility path.
+        project_payload = client.rpc("load_hosted_studio_project", {
             "p_workspace_id": workspace_id,
             "p_job_id": str(job_id),
-        }) or []
-        project_row = project_rows[0] if isinstance(project_rows, list) and project_rows else project_rows
-        document = project_row.get("document") if isinstance(project_row, dict) else None
+        })
+        if isinstance(project_payload, list):
+            project_payload = project_payload[0] if project_payload else None
+        if isinstance(project_payload, dict) and "tracks" in project_payload:
+            document = project_payload
+        elif isinstance(project_payload, dict):
+            document = project_payload.get("document")
+        else:
+            document = None
         if isinstance(document, str):
             try:
                 document = json.loads(document)
