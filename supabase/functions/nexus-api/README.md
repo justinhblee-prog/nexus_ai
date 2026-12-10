@@ -39,7 +39,7 @@ The Worker still uses `NEXUS_API_ORIGIN` for API routes not migrated in this sli
 
 ## Gateway JWT verification
 
-The repository branch does not contain `supabase/config.toml`; therefore there is no checked-in per-function `verify_jwt` override. Keep the Supabase Edge gateway JWT verification enabled (the platform default) when deploying this function. Do not deploy it with the CLI's `--no-verify-jwt` option. The handler also validates the bearer token with Supabase Auth `/auth/v1/user` and enforces project issuer, authenticated audience, subject, and role parity.
+The repository branch contains neither `supabase/config.toml` nor `supabase/config.jsonc`; therefore there is no checked-in per-function `verify_jwt` override in either supported config format. Keep the Supabase Edge gateway JWT verification enabled (the platform default) when deploying this function. Do not deploy it with the CLI's `--no-verify-jwt` option. The handler also validates the bearer token with Supabase Auth `/auth/v1/user` and enforces project issuer, authenticated audience, subject, and role parity.
 
 ## Local tests
 
