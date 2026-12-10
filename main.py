@@ -1,12 +1,10 @@
-"""Platform-neutral ASGI entrypoint for the hosted NEXUS workspace.
+"""Standard Vercel FastAPI entrypoint.
 
-The local Streamlit application remains in app.py. Python-capable hosted
-runtimes should start this module; hosted authentication is mandatory here.
+Vercel's Python runtime reliably discovers a root-level ``main.py``. Keep the
+hosted-mode guard in ``vercel_entrypoint`` so this alias never exposes the
+legacy local operator API on a hosted deployment.
 """
-import os
 
-os.environ["NEXUS_HOSTED_AUTH_ENABLED"] = "true"
-
-from api_server import app  # noqa: E402
+from vercel_entrypoint import app
 
 __all__ = ["app"]
