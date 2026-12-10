@@ -39,6 +39,7 @@ from platform_delivery_store import (
 from platform_delivery_state import advance_delivery_session, new_delivery_session
 from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
+from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 from hosted_trend_store import read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
@@ -965,6 +966,301 @@ def hosted_workspace_channels(workspace_id: str, request: Request):
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
+
+class HostedStudioTimelineCommandReq(BaseModel):
+    expected_revision: int = Field(ge=1)
+    command: dict
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedStudioProjectSaveReq(BaseModel):
+    expected_revision: int = Field(ge=0)
+    project: dict
+
+    class Config:
+        extra = "forbid"
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
+def hosted_studio_project_get(workspace_id: str, job_id: UUID, request: Request):
+    """Load the versioned editor document through a membership-checked SQL RPC."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        project = client.rpc("load_hosted_studio_project", {
+            "p_workspace_id": workspace_id, "p_job_id": str(job_id),
+        })
+        return {"project": project, "revision": project.get("revision", 0) if isinstance(project, dict) else 0}
+    except SupabaseRestError as exc:
+        if "Workspace job not found" in str(exc):
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        _hosted_rest_error(exc)
+
+
+@app.put("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
+def hosted_studio_project_save(
+    workspace_id: str, job_id: UUID, req: HostedStudioProjectSaveReq, request: Request
+):
+    """Validate and atomically persist a workspace-owned immutable project revision."""
+    _validate_workspace_id(workspace_id)
+    try:
+        project = validate_project_document(req.project)
+    except ProjectValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if len(str(project).encode("utf-8")) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Studio project exceeds the 2 MiB limit")
+    client = _hosted_rest_client(request)
+    try:
+        result = client.rpc("save_hosted_studio_project", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_expected_revision": req.expected_revision,
+            "p_document": project,
+        })
+        if not isinstance(result, dict) or result.get("saved") is not True:
+            raise HTTPException(status_code=503, detail="Studio project save could not be confirmed")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        message = str(exc).lower()
+        if "revision conflict" in message:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
+        if "workspace job not found" in message:
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        if "unavailable workspace asset" in message:
+            raise HTTPException(status_code=403, detail="Studio project references an asset outside this workspace") from exc
+        if "locked after approval or render handoff" in message:
+            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project/commands")
+def hosted_studio_project_command(
+    workspace_id: str, job_id: UUID, req: HostedStudioTimelineCommandReq, request: Request
+):
+    """Apply a deterministic clip edit and persist it as the next immutable revision."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        current = client.rpc("load_hosted_studio_project", {
+            "p_workspace_id": workspace_id, "p_job_id": str(job_id),
+        })
+        if not isinstance(current, dict):
+            raise HTTPException(status_code=409, detail="Initialize the Studio project before editing clips")
+        if current.get("revision") != req.expected_revision:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision")
+        try:
+            updated = apply_timeline_command(current, req.command)
+        except ProjectValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        result = client.rpc("save_hosted_studio_project", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_expected_revision": req.expected_revision,
+            "p_document": updated,
+        })
+        if not isinstance(result, dict) or result.get("saved") is not True:
+            raise HTTPException(status_code=503, detail="Studio timeline edit could not be confirmed")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        message = str(exc).lower()
+        if "revision conflict" in message:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
+        if "workspace job not found" in message:
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        if "locked after approval or render handoff" in message:
+            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets")
+async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: Request):
+    """Upload a bounded private Studio source asset after membership and job-stage checks."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        role = _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor access is required")
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,stage",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        if str(jobs[0].get("stage") or "") != "queued":
+            raise HTTPException(status_code=409, detail="Studio assets are locked after approval or render handoff")
+        existing_assets = client.select("shorts_assets", {
+            "select": "asset_id,size_bytes",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
+            "deleted_at": "is.null",
+            "limit": "33",
+        }) or []
+        if len(existing_assets) >= 32:
+            raise HTTPException(status_code=409, detail="A Studio job can contain at most 32 source assets")
+        existing_bytes = sum(max(0, int(row.get("size_bytes") or 0)) for row in existing_assets)
+        if existing_bytes >= 250 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Studio source assets exceed the 250 MB job limit")
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+    upload = None
+    storage_key = None
+    try:
+        form = await request.form()
+        upload = form.get("file")
+        if upload is None or not hasattr(upload, "read") or not hasattr(upload, "filename"):
+            raise HTTPException(status_code=422, detail="A Studio media file is required")
+        content_type = str(getattr(upload, "content_type", "") or "").lower().strip()
+        allowed_types = {
+            "video/mp4": ("source_video", "mp4"),
+            "image/png": ("image", "png"),
+            "image/jpeg": ("image", "jpg"),
+            "audio/mpeg": ("audio", "mp3"),
+            "audio/wav": ("audio", "wav"),
+            "audio/x-wav": ("audio", "wav"),
+        }
+        media = allowed_types.get(content_type)
+        if not media:
+            raise HTTPException(status_code=415, detail="Only MP4, PNG, JPEG, MP3, and WAV assets are supported")
+        content = await upload.read(50 * 1024 * 1024 + 1)
+        if not content:
+            raise HTTPException(status_code=422, detail="Studio media file is empty")
+        if len(content) > 50 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Studio media files must be 50 MB or smaller")
+        if existing_bytes + len(content) > 250 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Studio source assets exceed the 250 MB job limit")
+        valid_signature = (
+            content_type == "video/mp4" and len(content) >= 12 and content[4:8] == b"ftyp"
+            or content_type == "image/png" and content.startswith(b"\x89PNG\r\n\x1a\n")
+            or content_type == "image/jpeg" and content.startswith(b"\xff\xd8\xff")
+            or content_type == "audio/mpeg" and (content.startswith(b"ID3") or (len(content) > 1 and content[0] == 0xFF and content[1] & 0xE0 == 0xE0))
+            or content_type in {"audio/wav", "audio/x-wav"} and len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WAVE"
+        )
+        if not valid_signature:
+            raise HTTPException(status_code=415, detail="Media content does not match its declared file type")
+        asset_id = secrets.token_hex(16)
+        asset_kind, extension = media
+        storage_key = f"{workspace_id}/{job_id}/{asset_id}-source.{extension}"
+        admin = SupabaseAdminRestClient()
+        admin.upload_storage_object(storage_key, content, content_type)
+        rows = admin.create_asset({
+            "workspace_id": workspace_id,
+            "created_by": request.state.hosted_user["user_id"],
+            "asset_kind": asset_kind,
+            "storage_key": storage_key,
+            "media_type": content_type,
+            "size_bytes": len(content),
+            "checksum_sha256": hashlib.sha256(content).hexdigest(),
+        }) or []
+        if not rows or not rows[0].get("asset_id"):
+            raise HTTPException(status_code=502, detail="Studio media metadata could not be confirmed")
+        return {"asset": {
+            "asset_id": rows[0]["asset_id"],
+            "media_type": content_type,
+            "size_bytes": len(content),
+            "asset_kind": asset_kind,
+        }}
+    except HTTPException:
+        if storage_key:
+            try:
+                cleanup = SupabaseAdminRestClient()
+                cleanup.delete_asset(storage_key)
+                cleanup.delete_storage_object(storage_key)
+            except Exception:
+                logger.warning("Could not clean up Studio upload after rejected metadata for job %s", job_id)
+        raise
+    except SupabaseAdminError as exc:
+        if storage_key:
+            try:
+                cleanup = SupabaseAdminRestClient()
+                cleanup.delete_asset(storage_key)
+                cleanup.delete_storage_object(storage_key)
+            except Exception:
+                logger.warning("Could not clean up failed Studio upload for job %s", job_id)
+        raise HTTPException(status_code=502, detail="Studio media upload could not be stored") from exc
+    finally:
+        if upload is not None and hasattr(upload, "close"):
+            await upload.close()
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}/signed-url")
+def hosted_studio_asset_signed_url(workspace_id: str, job_id: UUID, asset_id: UUID, request: Request):
+    """Issue a short-lived private-media URL scoped to the exact workspace job."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        rows = client.select("shorts_assets", {
+            "select": "storage_key,media_type",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
+            "asset_id": f"eq.{asset_id}",
+            "deleted_at": "is.null",
+            "limit": "1",
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=404, detail="Studio media asset not found")
+        signed_url = SupabaseAdminRestClient().create_signed_url(rows[0]["storage_key"], 300)
+        return {"url": signed_url, "media_type": rows[0].get("media_type") or ""}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=502, detail="Studio media preview is temporarily unavailable") from exc
+
+
+@app.delete("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}")
+def hosted_studio_asset_delete(workspace_id: str, job_id: UUID, asset_id: UUID, request: Request):
+    """Atomically delete only an unreferenced asset belonging to this queued job."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        role = _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor access is required")
+
+        # The RPC locks the job row, checks the current project references, and
+        # deletes the asset row in one transaction. Separate REST reads followed
+        # by deletion allowed a concurrent project save to create a dangling ref.
+        result = client.rpc("delete_hosted_studio_asset", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_asset_id": str(asset_id),
+        })
+        if not isinstance(result, dict) or result.get("deleted") is not True:
+            raise HTTPException(status_code=502, detail="Studio media deletion could not be confirmed")
+        storage_key = str(result.get("storage_key") or "")
+        if not storage_key.startswith(f"{workspace_id}/{job_id}/"):
+            raise HTTPException(status_code=502, detail="Studio media deletion returned an invalid storage key")
+        SupabaseAdminRestClient().delete_storage_object(storage_key)
+        return {"deleted": True}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        # PostgREST deliberately sanitizes database exception text. Use its
+        # HTTP status contract rather than matching hidden SQL error messages.
+        if exc.status_code == 409:
+            raise HTTPException(
+                status_code=409,
+                detail="Studio media is referenced or the job is no longer editable",
+            ) from exc
+        if exc.status_code == 404:
+            raise HTTPException(status_code=404, detail="Studio media asset or job not found") from exc
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=502, detail="Studio media cleanup is temporarily unavailable") from exc
 
 @app.get("/api/hosted/workspaces/{workspace_id}/jobs")
 def hosted_workspace_jobs(

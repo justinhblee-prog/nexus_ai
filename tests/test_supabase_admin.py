@@ -18,6 +18,57 @@ ENV = {
 
 
 class SupabaseAdminClientTests(unittest.TestCase):
+
+    def test_studio_project_and_job_scoped_asset_are_loaded_from_private_storage(self):
+        http = Mock()
+        project_response = Mock(status_code=200)
+        project_response.json.return_value = [{
+            "project_id": "project-1", "revision": 1,
+            "document": {"schema_version": 1, "project_id": "project-1", "revision": 1, "tracks": []},
+        }]
+        asset_response = Mock(status_code=200)
+        asset_response.json.return_value = [{
+            "asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.png",
+            "media_type": "image/png", "size_bytes": 1200,
+        }]
+        storage_response = Mock(status_code=200)
+        storage_response.content = b"private-image-bytes"
+        http.side_effect = [project_response, asset_response, storage_response]
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        project = client.get_job_studio_project(
+            "22222222-2222-4222-8222-222222222222",
+            "wsp_11111111-1111-4111-8111-111111111111",
+        )
+        self.assertEqual(project["project_id"], "project-1")
+        asset = client.get_studio_asset(
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "wsp_11111111-1111-4111-8111-111111111111",
+            "22222222-2222-4222-8222-222222222222",
+        )
+        self.assertEqual(asset["media_type"], "image/png")
+        self.assertEqual(asset["content"], b"private-image-bytes")
+        self.assertIn("/storage/v1/object/authenticated/nexus-shorts/", http.call_args.args[1])
+
+    def test_studio_asset_download_rejects_another_jobs_storage_prefix(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = [{
+            "asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "storage_key": "wsp_11111111-1111-4111-8111-111111111111/33333333-3333-4333-8333-333333333333/asset.png",
+            "media_type": "image/png", "size_bytes": 1200,
+        }]
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        client.download_storage_object = Mock()
+        with self.assertRaises(SupabaseAdminError):
+            client.get_studio_asset(
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "wsp_11111111-1111-4111-8111-111111111111",
+                "22222222-2222-4222-8222-222222222222",
+            )
+        client.download_storage_object.assert_not_called()
+
     def test_requires_server_side_admin_key_and_accepts_legacy_or_opaque_secret(self):
         with self.assertRaises(SupabaseAdminError):
             SupabaseAdminRestClient({"NEXUS_SUPABASE_URL": ENV["NEXUS_SUPABASE_URL"]})

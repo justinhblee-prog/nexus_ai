@@ -116,6 +116,51 @@ class SupabaseRestClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.rpc("unapproved_review_rpc", {"p_job_id": "job-1"})
 
+    def test_hosted_studio_project_and_asset_rpcs_are_allowlisted(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"ok": True}
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        calls = [
+            ("load_hosted_studio_project", {
+                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "p_job_id": "22222222-2222-4222-8222-222222222222",
+            }),
+            ("save_hosted_studio_project", {
+                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "p_job_id": "22222222-2222-4222-8222-222222222222",
+                "p_expected_revision": 0,
+                "p_document": {"schema_version": 1},
+            }),
+            ("delete_hosted_studio_asset", {
+                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "p_job_id": "22222222-2222-4222-8222-222222222222",
+                "p_asset_id": "33333333-3333-4333-8333-333333333333",
+            }),
+        ]
+        for name, payload in calls:
+            self.assertEqual(client.rpc(name, payload), {"ok": True})
+            self.assertTrue(http.call_args.args[1].endswith(f"/rest/v1/rpc/{name}"))
+            self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+
+    def test_workspace_approval_and_job_lifecycle_rpcs_are_allowlisted(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"ok": True}
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        names = [
+            "review_workspace_trend_approval",
+            "review_workspace_production_approval",
+            "revoke_workspace_approval_delegation",
+            "create_hosted_shorts_job_revision",
+            "retry_failed_shorts_job_platform_variant",
+        ]
+        for name in names:
+            self.assertEqual(client.rpc(name, {"p_workspace_id": "wsp_test"}), {"ok": True})
+            self.assertTrue(http.call_args.args[1].endswith(f"/rest/v1/rpc/{name}"))
+
     def test_network_errors_become_safe_gateway_errors(self):
         http = Mock(side_effect=requests.Timeout("private connection details"))
         client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
