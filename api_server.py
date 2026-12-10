@@ -3052,6 +3052,7 @@ def hosted_create_production_batch(
                 "script": item.script.strip(),
                 "platform_ids": selected,
                 "platform_locales": locales,
+                "trend_approval_id": str(req.trend_approval_ids[len(rpc_jobs) % len(req.trend_approval_ids)]),
             })
 
         if variant_count != plan["daily_target"]:
@@ -3071,10 +3072,18 @@ def hosted_create_production_batch(
             if isinstance(result, dict) and result.get("error") == "idempotency_conflict":
                 raise HTTPException(status_code=409, detail="Idempotency key was already used for a different batch")
             raise HTTPException(status_code=403, detail="Workspace production batch creation was denied")
+        production_approval_status = result.get("production_approval_status") or (
+            "pending" if result.get("status") == "review_pending" else "not_required"
+        )
         return {
             "batch": result,
             "plan": plan,
-            "execution_status": "queued_for_render",
+            "execution_status": (
+                "awaiting_production_approval"
+                if production_approval_status == "pending"
+                else "queued_for_render"
+            ),
+            "production_approval_status": production_approval_status,
             "publishing_status": "requires_human_approval",
         }
     except HTTPException:
@@ -3126,7 +3135,14 @@ def hosted_generate_production_batch(
                     "idempotent_replay": True,
                 },
                 "plan": saved.get("plan") or {},
-                "execution_status": saved.get("status") or "queued_for_render",
+                "execution_status": (
+                    "awaiting_production_approval"
+                    if (saved.get("status") or "") == "review_pending"
+                    else saved.get("status") or "queued_for_render"
+                ),
+                "production_approval_status": (
+                    "pending" if (saved.get("status") or "") == "review_pending" else "resolved"
+                ),
                 "publishing_status": "requires_human_approval",
                 "generation": {"provider": "existing_batch", "reused": True},
             }
