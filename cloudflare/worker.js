@@ -114,7 +114,7 @@ async function proxyHostedBootstrapRequest(request, env) {
   }
 
   const authorization = request.headers.get("authorization") || "";
-  if (!/^Bearer\\s+\\S+$/i.test(authorization)) {
+  if (!/^Bearer\s+\S+$/i.test(authorization)) {
     return jsonError(401, "Valid Supabase bearer token required");
   }
 
