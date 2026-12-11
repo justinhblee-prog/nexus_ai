@@ -258,3 +258,70 @@ class HostedApprovalApiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_production_approval_list_does_not_read_service_role_only_studio_settings(self):
+        client = Mock()
+        approval = {
+            "approval_id": str(APPROVAL_ID),
+            "job_id": "66666666-6666-4666-8666-666666666666",
+            "requested_by": DELEGATE_ID,
+            "status": "pending",
+        }
+        job = {
+            "job_id": approval["job_id"],
+            "channel_id": "77777777-7777-4777-8777-777777777777",
+            "topic": "AI agents",
+            "title": "AI agents",
+            "stage": "queued",
+            "created_by": DELEGATE_ID,
+        }
+        client.select.side_effect = [
+            [approval],
+            [job],
+            [],
+            [{"production_approval_mode": "required"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="owner"
+        ):
+            result = self.api.hosted_production_approvals_list(
+                WORKSPACE_ID, self.request(method="GET")
+            )
+        self.assertTrue(result["items"][0]["can_review"])
+        self.assertFalse(result["delegated_review_context_available"])
+        queried_tables = [call.args[0] for call in client.select.call_args_list]
+        self.assertNotIn("shorts_job_studio_settings", queried_tables)
+
+    def test_delegated_production_review_fails_closed_without_member_scoped_settings_reader(self):
+        client = Mock()
+        approval = {
+            "approval_id": str(APPROVAL_ID),
+            "job_id": "66666666-6666-4666-8666-666666666666",
+            "requested_by": DELEGATE_ID,
+            "status": "pending",
+        }
+        job = {
+            "job_id": approval["job_id"],
+            "channel_id": "77777777-7777-4777-8777-777777777777",
+            "topic": "AI agents",
+            "title": "AI agents",
+            "stage": "queued",
+            "created_by": DELEGATE_ID,
+        }
+        client.select.side_effect = [
+            [approval],
+            [job],
+            [],
+            [{"production_approval_mode": "delegated"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "_hosted_user_has_delegated_authority") as delegated_check:
+            result = self.api.hosted_production_approvals_list(
+                WORKSPACE_ID, self.request(method="GET")
+            )
+        self.assertFalse(result["items"][0]["can_review"])
+        self.assertFalse(result["delegated_review_context_available"])
+        delegated_check.assert_not_called()
+        queried_tables = [call.args[0] for call in client.select.call_args_list]
+        self.assertNotIn("shorts_job_studio_settings", queried_tables)
