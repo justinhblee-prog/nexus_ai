@@ -61,5 +61,61 @@ class StudioKeyframeRenderIntegrationTests(unittest.TestCase):
                 rendered.close()
 
 
+    def test_scale_opacity_rotation_and_vertical_position_are_applied_to_mp4_frames(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "white-square.png"
+            output = root / "all-keyframes.mp4"
+            Image.new("RGB", (120, 120), (255, 255, 255)).save(source)
+            project = {
+                "schema_version": 1,
+                "project_id": "keyframe-all-properties-integration",
+                "revision": 1,
+                "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+                "duration_ms": 1000,
+                "language_variants": ["en"],
+                "tracks": [{
+                    "id": "video-track",
+                    "kind": "image",
+                    "order": 0,
+                    "clips": [{
+                        "id": "clip-1",
+                        "asset_id": "image-1",
+                        "source_in_ms": 0,
+                        "source_out_ms": 1000,
+                        "timeline_start_ms": 0,
+                        "rate": 1.0,
+                        "keyframes": [
+                            {"id": "sx-start", "at_ms": 0, "property": "scale_x", "value": 0.5},
+                            {"id": "sx-end", "at_ms": 1000, "property": "scale_x", "value": 1.0},
+                            {"id": "sy-start", "at_ms": 0, "property": "scale_y", "value": 0.5},
+                            {"id": "sy-end", "at_ms": 1000, "property": "scale_y", "value": 1.0},
+                            {"id": "opacity-start", "at_ms": 0, "property": "opacity", "value": 0.2},
+                            {"id": "opacity-end", "at_ms": 1000, "property": "opacity", "value": 1.0},
+                            {"id": "y-start", "at_ms": 0, "property": "position_y", "value": -100},
+                            {"id": "y-end", "at_ms": 1000, "property": "position_y", "value": 100},
+                            {"id": "rotation-start", "at_ms": 0, "property": "rotation", "value": 0},
+                            {"id": "rotation-end", "at_ms": 1000, "property": "rotation", "value": 90},
+                        ],
+                    }],
+                }],
+            }
+            render_studio_timeline(project, {"image-1": str(source)}, str(output))
+            rendered = VideoFileClip(str(output))
+            try:
+                first = rendered.get_frame(0.1)
+                last = rendered.get_frame(0.85)
+                first_bright = np.mean(first, axis=2) > 70
+                last_bright = np.mean(last, axis=2) > 70
+                self.assertGreater(int(last_bright.sum()), int(first_bright.sum()) * 2)
+                self.assertGreater(float(last.mean()), float(first.mean()) + 15)
+                # At 90-degree rotation the transformed portrait no longer fills
+                # the top-left corner; this checks rotation in the encoded frames.
+                self.assertGreater(float(first[0, 0].mean()), float(last[0, 0].mean()) + 20)
+                self.assertAlmostEqual(rendered.duration, 1.0, delta=0.15)
+            finally:
+                rendered.close()
+
+
 if __name__ == "__main__":
     unittest.main()
