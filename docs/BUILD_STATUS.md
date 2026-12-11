@@ -785,7 +785,7 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 
 ## Superseding verification — 2026-12-12, latest exact code/test HEAD
 
-- Exact PR #175 branch/application/test HEAD: `fa402beed8b4e694fb5ac4ab6d681683ef45f335`. PR remains OPEN / DRAFT / UNMERGED.
+- Latest branch tip: `59221ac1332788b91689090a2e7d392dd515036c` (documentation-only commits after exact verified application/test HEAD `fa402beed8b4e694fb5ac4ab6d681683ef45f335`). PR #175 remains OPEN / DRAFT / UNMERGED.
 - Expanded real MP4 keyframe acceptance: in the production runtime image, six integration tests passed. In addition to the existing actual-frame position test, the new encoded-MP4 tests verify scale, opacity, vertical position and rotation geometry on rendered frames. The first threshold was too strict; CI exposed it, it was calibrated to the observed encoded-frame bounds, and the corrected exact HEAD passed.
 - Exact-HEAD NEXUS-owned checks all passed: **1,186 Python tests**, frontend syntax, browser interaction and responsive viewport validation, production-image MP4 render integration (**6/6**), Windows encrypted backup/isolated restore, Graphify (**3,593 nodes / 8,118 edges / 305 source files**), fresh isolated Supabase migration replay, PKCE concurrency, two-user RLS, Studio/schedule/ACL checks, and `supabase db lint --fail-on error` (**No schema errors found**).
 - The separately installed Cloudflare Workers build check remains failed; it is not a NEXUS release target. No Cloudflare deployment was made; Vercel remains the only deployment target.
