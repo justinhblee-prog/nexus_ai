@@ -129,6 +129,9 @@ try {
       (await page.locator(".studio-media-bin h4").innerText()) !== "Media bin") {
     throw new Error("English UI locale did not translate media bin controls");
   }
+  if (!(await page.locator("[aria-label=\"Country coverage\"]").innerText()).includes("Canada")) {
+    throw new Error("English UI locale did not translate configured country labels");
+  }
   await page.locator("#studio-project-status").evaluate(el => { el.textContent = "작업 준비"; });
   await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "Preparing job");
   const englishLocaleResponse = await englishLocaleSave;
@@ -144,6 +147,9 @@ try {
   if ((await page.locator("#studio-media-bin-search").getAttribute("placeholder")) !== "メディアの種類またはIDを検索" ||
       (await page.locator(".studio-media-bin h4").innerText()) !== "メディアライブラリ") {
     throw new Error("Japanese UI locale did not translate media bin controls");
+  }
+  if (!(await page.locator("[aria-label=\"Country coverage\"]").innerText()).includes("カナダ")) {
+    throw new Error("Japanese UI locale did not translate configured country labels");
   }
   await page.locator("#studio-project-status").evaluate(el => { el.textContent = "영상 생성"; });
   await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "動画生成中");
