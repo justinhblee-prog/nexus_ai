@@ -66,7 +66,10 @@ def validate_project_document(document: Any) -> dict[str, Any]:
     fps_den = _integer(profile.get("fps_den"), "profile_fps_den", minimum=1)
     if width > MAX_FRAME_WIDTH or height > MAX_FRAME_HEIGHT:
         raise ProjectValidationError("project_frame_dimensions_exceed_limit")
-    if fps_num / fps_den > MAX_FPS:
+    # Compare as integers: converting attacker-controlled, arbitrarily large
+    # JSON integers to float can raise OverflowError before we can return a
+    # normal validation error (HTTP 422).
+    if fps_num > MAX_FPS * fps_den:
         raise ProjectValidationError("project_frame_rate_exceeds_limit")
     duration = _integer(document.get("duration_ms", 0), "duration_ms")
     tracks = document.get("tracks")
