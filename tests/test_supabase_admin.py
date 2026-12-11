@@ -214,6 +214,30 @@ class SupabaseAdminClientTests(unittest.TestCase):
                 "approved",
             )
 
+    def test_studio_cleanup_acknowledgement_uses_service_role_rpc(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = True
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        self.assertTrue(client.finish_hosted_studio_asset_cleanup(
+            "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", success=False,
+            error_code="storage_delete_failed",
+        ))
+        self.assertIn("/rpc/finish_hosted_studio_asset_cleanup", http.call_args.args[1])
+        self.assertEqual(http.call_args.kwargs["json"], {
+            "p_cleanup_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "p_success": False, "p_error_code": "storage_delete_failed",
+        })
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"],
+                         "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
+        for bad_id, success, error in (("../../cleanup", True, None),
+                                       ("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", 1, None),
+                                       ("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", False, "bad error!")):
+            with self.subTest(bad_id=bad_id, success=success, error=error):
+                with self.assertRaises(ValueError):
+                    client.finish_hosted_studio_asset_cleanup(bad_id, success, error)
+
     def test_studio_storage_delete_treats_missing_object_as_idempotent_success(self):
         http = Mock()
         http.return_value = Mock(status_code=404)
