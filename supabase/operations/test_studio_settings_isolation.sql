@@ -58,6 +58,68 @@ SELECT public.save_hosted_shorts_job_studio_settings(
 );
 COMMIT;
 
+-- The member-scoped trend-context reader must return only jobs in the
+-- requested workspace and reject a caller who is not a member of that workspace.
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_b', 'role', 'authenticated')::text, true);
+SELECT public.save_hosted_shorts_job_studio_settings(
+  :'workspace_b', :'job_b',
+  '{"trend_context":{"region":"US","category":"Technology"}}'::jsonb
+);
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
+DO $nexus_member_scoped_trend_context$
+DECLARE
+  v_count integer;
+  v_job uuid;
+  v_context jsonb;
+BEGIN
+  SELECT count(*), min(job_id) INTO v_count, v_job
+  FROM public.read_hosted_shorts_job_trend_context(
+    current_setting('nexus.test.workspace_a'),
+    ARRAY[
+      current_setting('nexus.test.job_a')::uuid,
+      current_setting('nexus.test.job_b')::uuid
+    ]
+  );
+  IF v_count <> 1 OR v_job <> current_setting('nexus.test.job_a')::uuid THEN
+    RAISE EXCEPTION 'Trend context reader leaked a foreign workspace job';
+  END IF;
+
+  SELECT trend_context INTO v_context
+  FROM public.read_hosted_shorts_job_trend_context(
+    current_setting('nexus.test.workspace_a'),
+    ARRAY[current_setting('nexus.test.job_a')::uuid]
+  );
+  IF v_context ->> 'region' <> 'KR' OR v_context ->> 'category' <> 'Technology' THEN
+    RAISE EXCEPTION 'Trend context reader returned unexpected member-scoped context';
+  END IF;
+END;
+$nexus_member_scoped_trend_context$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_b', 'role', 'authenticated')::text, true);
+DO $nexus_non_member_trend_context$
+BEGIN
+  BEGIN
+    PERFORM public.read_hosted_shorts_job_trend_context(
+      current_setting('nexus.test.workspace_a'),
+      ARRAY[current_setting('nexus.test.job_a')::uuid]
+    );
+    RAISE EXCEPTION 'Non-member trend context read unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END;
+$nexus_non_member_trend_context$;
+COMMIT;
+
 -- A workspace member must not attach media uploaded for a different job in
 -- the same workspace. The database guard must reject this even when the
 -- workspace-level asset ownership check would otherwise pass.
@@ -191,6 +253,14 @@ BEGIN
        'public.delete_hosted_studio_asset(text,uuid,uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Atomic Studio asset deletion RPC ACL is incorrect';
   END IF;
+  IF NOT has_function_privilege('authenticated',
+       'public.read_hosted_shorts_job_trend_context(text,uuid[])', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.read_hosted_shorts_job_trend_context(text,uuid[])', 'EXECUTE')
+     OR has_function_privilege('PUBLIC',
+       'public.read_hosted_shorts_job_trend_context(text,uuid[])', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Member-scoped Studio trend context RPC ACL is incorrect';
+  END IF;
   IF NOT has_table_privilege('authenticated','public.public_trend_signal_observations','SELECT')
      OR has_table_privilege('authenticated','public.public_trend_signal_observations','INSERT')
      OR NOT has_table_privilege('service_role','public.public_trend_signal_observations','INSERT') THEN
@@ -228,4 +298,4 @@ END;
 $$;
 COMMIT;
 
-\echo Studio settings isolation, same-workspace cross-job asset rejection, and public trend history read-only ACL passed.
+\echo Studio settings isolation, member-scoped trend context RPC, same-workspace cross-job asset rejection, and public trend history read-only ACL passed.
