@@ -159,6 +159,6 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.delete_hosted_studio_asset(text, uuid, uuid) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.finish_hosted_studio_asset_cleanup(uuid, boolean, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.finish_hosted_studio_asset_cleanup(uuid, boolean, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_hosted_studio_asset(text, uuid, uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.finish_hosted_studio_asset_cleanup(uuid, boolean, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.finish_hosted_studio_asset_cleanup(uuid, boolean, text) TO service_role;
