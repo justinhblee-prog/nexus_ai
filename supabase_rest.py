@@ -43,7 +43,7 @@ class SupabaseRestError(RuntimeError):
         self.operation = operation
 
 
-_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings", "load_hosted_studio_project", "save_hosted_studio_project", "register_hosted_studio_asset", "delete_hosted_studio_asset", "review_workspace_trend_approval", "review_workspace_production_approval", "revoke_workspace_approval_delegation", "create_hosted_shorts_job_revision", "retry_failed_shorts_job_platform_variant"}
+_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings", "load_hosted_studio_project", "save_hosted_studio_project", "read_hosted_shorts_job_trend_context", "register_hosted_studio_asset", "delete_hosted_studio_asset", "review_workspace_trend_approval", "review_workspace_production_approval", "revoke_workspace_approval_delegation", "create_hosted_shorts_job_revision", "retry_failed_shorts_job_platform_variant"}
 
 
 _ALLOWED_TABLES = {
