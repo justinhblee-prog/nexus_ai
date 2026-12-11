@@ -7,8 +7,9 @@
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[c]);
+  const activeLocale = () => window.NEXUS_I18N?.getLocale?.() || document.documentElement.lang || "ko";
   const number = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value))
-    ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
+    ? new Intl.NumberFormat(activeLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
     : "—";
   const signalCount = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
   const normalizeTopic = (value) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -28,7 +29,7 @@
     if (!value) return "기록 시각 미제공";
     const parsed = new Date(value);
     return Number.isNaN(parsed.getTime()) ? String(value).slice(0, 40)
-      : new Intl.DateTimeFormat("ko-KR", { dateStyle: "short", timeStyle: "short" }).format(parsed);
+      : new Intl.DateTimeFormat(activeLocale(), { dateStyle: "short", timeStyle: "short" }).format(parsed);
   };
   const pct = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value)) ? `${Number(value) > 0 ? "+" : ""}${Number(value).toFixed(1)}%` : "—";
   // External source anchors must not expose credentials or ambiguous URL parsing.
