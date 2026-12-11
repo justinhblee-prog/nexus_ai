@@ -23,5 +23,7 @@ class StudioAssetCleanupRetryMigrationTests(unittest.TestCase):
     def test_cleanup_journal_is_private_and_completion_is_role_checked(self):
         self.assertIn("ENABLE ROW LEVEL SECURITY", self.sql)
         self.assertIn("REVOKE ALL ON private.studio_asset_storage_cleanup FROM PUBLIC, anon, authenticated", self.sql)
-        self.assertIn("private.has_workspace_role(v_workspace_id, ARRAY['owner','admin','editor'])", self.sql)
+        self.assertIn("auth.role() <> 'service_role'", self.sql)
+        self.assertIn("TO service_role", self.sql)
+        self.assertNotIn("TO authenticated;", self.sql.split("finish_hosted_studio_asset_cleanup(uuid, boolean, text)")[-1])
         self.assertIn("finish_hosted_studio_asset_cleanup(uuid, boolean, text)", self.sql)
