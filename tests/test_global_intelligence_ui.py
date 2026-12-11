@@ -13,6 +13,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         cls.js = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
         cls.css = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
         cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+        cls.workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
 
     def test_command_center_renders_source_backed_regional_source_and_signal_panels(self):
         self.assertIn('aria-label="Global intelligence breakdown"', self.js)
@@ -465,6 +466,16 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('"Supabase rejected the workspace data request"', self.js)
         self.assertIn('"Workspace access denied by Supabase RLS"', self.js)
         self.assertIn('let message = "Intelligence API returned " + response.status', self.js)
+
+
+    def test_dashboard_removes_legacy_duplicate_market_hero_and_country_coverage_panels(self):
+        self.assertNotIn('id="nexus-global-banner"', self.workspace)
+        self.assertNotIn('class="market-hero"', self.workspace)
+        self.assertNotIn('id="country-coverage-list"', self.workspace)
+        self.assertNotIn('id="global-market-kpis"', self.workspace)
+        self.assertIn('id="global-intelligence-root"', self.workspace)
+        self.assertIn('id="trend-region-filter"', self.workspace)
+        self.assertIn("coverageRows.map", self.workspace)
 
 
 if __name__ == "__main__":
