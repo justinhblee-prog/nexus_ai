@@ -98,3 +98,18 @@ def test_country_detail_filters_trends_to_selected_market_only():
     assert 'String(trend.country_code || trend.region || "").trim().toUpperCase() === selectedRegion' in source
     assert "selectedMarketTrends.slice(0, 4)" in source
     assert "selectedMarketTrends.length : null" in source
+
+
+def test_agreed_dashboard_uses_map_first_command_center_hierarchy():
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    # The world map is the primary intelligence surface; cross-market panels
+    # follow it instead of competing for the map's right-hand detail rail.
+    assert "#global-intelligence-root .ngi-map-intelligence{\n  display:grid;\n  grid-template-columns:minmax(0,1fr);" in styles
+    assert "#global-intelligence-root .ngi-market-map .ngi-map-layout{\n  grid-template-columns:minmax(0,1.72fr) minmax(270px,.78fr);" in styles
+    assert "class=\"ngi-map-detail\" data-map-detail" in source
+    assert "class=\"ngi-cross-market\"" in source
+    assert "class=\"ngi-cross-language\"" in source
+    assert "@media(max-width:900px)" in styles
+    assert "@media(max-width:620px)" in styles
