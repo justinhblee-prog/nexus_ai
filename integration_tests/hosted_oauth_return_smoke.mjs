@@ -445,8 +445,13 @@ try {
         document.querySelector("#global-intelligence-root [data-map-detail]")?.textContent.includes("대한민국")
       );
       const selectedMarket = await page.locator("#global-intelligence-root [data-map-detail]").innerText();
+      const selectedMetrics = await page.locator("#global-intelligence-root .ngi-map-detail-metrics").innerText();
+      const selectedTrends = await page.locator("#global-intelligence-root .ngi-map-detail-trends").innerText();
       const selectedMarker = await page.locator('#global-intelligence-root .ngi-map-point[data-map-country="KR"]').getAttribute("class");
-      if (!selectedMarket.includes("최신 신호 1개") || !selectedMarket.includes("수집 소스") ||
+      if (!selectedMarket.includes("대한민국") || !selectedMetrics.includes("최신 신호") ||
+          !selectedMetrics.includes("1") || !selectedMetrics.includes("수집 소스") ||
+          !selectedTrends.includes("Korea AI Creator Trend") ||
+          selectedTrends.includes("US Robotics Trend") || selectedTrends.includes("Japan Anime Trend") ||
           !selectedMarker.includes("is-selected")) {
         throw new Error("Country map selection did not open the live market detail: " +
           JSON.stringify({ selectedMarket, selectedMarker }));
