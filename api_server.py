@@ -1828,17 +1828,18 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
             "limit": "100",
         }) or []
-        settings = client.select("shorts_job_studio_settings", {
-            "select": "job_id,settings", "workspace_id": f"eq.{workspace_id}",
-            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
-            "limit": "100",
-        }) or []
+        # shorts_job_studio_settings is deliberately inaccessible to authenticated
+        # table reads (the migration grants SELECT only to service_role). Do not
+        # bypass that boundary: owner/admin review does not need delegated scope,
+        # and delegated reviewers must fail closed until a member-scoped read RPC
+        # is deployed.
+        delegated_scope_context_available = False
+        settings_by_job = {}
         variants = client.select("shorts_job_platform_variants", {
             "select": "job_id,platform_id,target_channel_id", "workspace_id": f"eq.{workspace_id}",
             "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
             "limit": "500",
         }) or []
-        settings_by_job = {str(row["job_id"]): row.get("settings") or {} for row in settings}
         variants_by_job = {}
         for row in variants:
             variants_by_job.setdefault(str(row["job_id"]), []).append(row)
@@ -1864,11 +1865,16 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
                 "category": str(context.get("category") or ""),
             }
             can_review = role in ("owner", "admin")
-            if not can_review and mode == "delegated":
+            if not can_review and mode == "delegated" and delegated_scope_context_available:
                 can_review = _hosted_user_has_delegated_authority(client, workspace_id, user_id, job_scope)
             items.append({**approval, "job": job, "can_review": can_review and approval.get("status") == "pending"
                           and str(approval.get("requested_by")) != str(user_id)})
-        return {"items": items, "count": len(items), "approval_mode": mode}
+        return {
+            "items": items,
+            "count": len(items),
+            "approval_mode": mode,
+            "delegated_review_context_available": delegated_scope_context_available,
+        }
     except SupabaseRestError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="제작 시작 승인 마이그레이션이 적용되지 않았습니다.") from exc
