@@ -155,7 +155,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
     def test_stale_project_save_response_cannot_replace_selected_project(self):
         self.assertIn("const jobId=activeStudioProjectJobId,workspaceId=active.workspace_id,project=activeStudioProject", self.workspace)
-        self.assertIn("if(activeStudioProjectJobId!==jobId||active.workspace_id!==workspaceId||activeStudioProject!==project)return false", self.workspace)
+        self.assertIn("if(activeStudioProjectJobId!==jobId||active.workspace_id!==workspaceId||activeStudioProject!==project)return null", self.workspace)
 
 
 
