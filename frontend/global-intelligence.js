@@ -533,7 +533,22 @@
           const response = await fetch(url.toString(), {
             credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken }
           });
-          if (!response.ok) throw new Error("Intelligence API returned " + response.status);
+          if (!response.ok) {
+            let message = "Intelligence API returned " + response.status;
+            try {
+              const errorPayload = await response.json();
+              const detail = typeof errorPayload?.detail === "string" ? errorPayload.detail : "";
+              const safeDetails = new Set([
+                "Workspace access denied by Supabase RLS",
+                "Requested workspace data was not found",
+                "Workspace data conflicts with an existing record",
+                "Supabase rejected the workspace data request",
+                "Supabase data service is temporarily unavailable"
+              ]);
+              if (safeDetails.has(detail)) message = detail;
+            } catch (_) {}
+            throw new Error(message);
+          }
           data = await response.json();
         }
         if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
