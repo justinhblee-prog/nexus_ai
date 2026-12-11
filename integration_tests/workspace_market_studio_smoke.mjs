@@ -108,7 +108,8 @@ try {
       { region: "US", name: "미국", coverage_status: "observed", signal_count: 1, source_count: 1 },
       { region: "JP", name: "일본", coverage_status: "observed", signal_count: 1, source_count: 1 },
       { region: "GB", name: "영국", coverage_status: "observed", signal_count: 1, source_count: 1 },
-      { region: "DE", name: "독일", coverage_status: "not_observed", signal_count: 0, source_count: 0 }
+      { region: "DE", name: "독일", coverage_status: "not_observed", signal_count: 0, source_count: 0 },
+      { region: "CA", name: "캐나다", coverage_status: "not_observed", signal_count: 0, source_count: 0 }
     ], cross_market_topics: [
       { topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }
     ], category_summary: [
