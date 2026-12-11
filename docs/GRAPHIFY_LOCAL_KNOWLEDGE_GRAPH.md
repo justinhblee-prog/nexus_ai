@@ -20,7 +20,7 @@ Prerequisites: Python 3.11.5–3.14 and uv.
 
 ```powershell
 winget install astral-sh.uv
-uv tool install "graphifyy[mcp]"
+uv tool install "graphifyy[mcp,sql]"
 uv tool update-shell
 ```
 
@@ -55,7 +55,7 @@ graphify god-nodes --top 20
 ```
 
 ## Local MCP server
-Install the MCP extra once with uv tool install "graphifyy[mcp]". Run from the repository root after graph creation:
+Install the MCP extra once with uv tool install "graphifyy[mcp,sql]". Run from the repository root after graph creation:
 
 ```powershell
 graphify-mcp "$PWD/graphify-out/graph.json"
