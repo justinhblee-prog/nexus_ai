@@ -139,9 +139,10 @@ try {
       (await page.locator(".studio-media-bin h4").innerText()) !== "Media bin") {
     throw new Error("English UI locale did not translate media bin controls");
   }
-  const englishCountryCoverage = await page.locator("[aria-label=\"Country coverage\"]").innerText();
-  if (!englishCountryCoverage.includes("Canada") || !englishCountryCoverage.includes("Germany")) {
-    throw new Error("English UI locale did not translate configured country labels");
+  const canadaMapLabel = await radar.locator('[data-map-country="CA"] title').first().textContent();
+  const germanyMapLabel = await radar.locator('[data-map-country="DE"] title').first().textContent();
+  if (canadaMapLabel !== "Canada" || germanyMapLabel !== "Germany") {
+    throw new Error("English UI locale did not translate map country tooltips");
   }
   const englishIntelligenceText = await radar.innerText();
   if (!englishIntelligenceText.includes("178 country outlines · 46 configured markets")) {
