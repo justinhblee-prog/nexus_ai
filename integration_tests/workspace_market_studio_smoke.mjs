@@ -143,6 +143,13 @@ try {
   if (!englishCountryCoverage.includes("Canada") || !englishCountryCoverage.includes("Germany")) {
     throw new Error("English UI locale did not translate configured country labels");
   }
+  const englishIntelligenceText = await radar.innerText();
+  if (!englishIntelligenceText.includes("178 country outlines · 46 configured markets")) {
+    throw new Error("English UI locale did not translate interpolated map coverage counts");
+  }
+  if (!englishIntelligenceText.includes("2 markets · 2 sources") || !englishIntelligenceText.includes("0 jobs")) {
+    throw new Error("English UI locale did not translate interpolated cross-market and workflow counts");
+  }
   await page.locator("#studio-project-status").evaluate(el => { el.textContent = "작업 준비"; });
   await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "Preparing job");
   await page.locator("#studio-project-status").evaluate(el => { el.textContent = "예약 시간을 변경했습니다."; });
