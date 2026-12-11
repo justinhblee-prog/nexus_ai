@@ -1,116 +1,89 @@
-# NEXUS Production Migration Rollout Runbook
+# NEXUS Live Supabase Migration Rollout Runbook
 
-**Status:** Prepared from a read-only audit; NOT approved or executed.  
-**Project:** Supabase `ai_studio` (`lmdhgqfqvfyymfrovaty`, `ap-northeast-2`, PostgreSQL 17)  
-**Candidate:** PR #33, `feat/nexus-two-track-reconciled-20261202`  
-**Audit date:** 2026-12-02
+**Status:** Prepared from the 2026-12-11 read-only reconciliation. NOT approved or executed.  
+**Project:** Supabase `ai_studio` (`lmdhgqfqvfyymfrovaty`)  
+**Candidate:** Draft PR [#175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, exact PR HEAD `cd41eb4917775defea825df60b9e264d80177673`.
 
-## 1. Current verified state
+## 1. Latest recorded live state — read-only
 
-- Project status: `ACTIVE_HEALTHY`.
-- Remote migration ledger contains 27 applied migrations through `20261129050137_nexus_workspace_preferences`.
-- Repository candidate contains 48 migrations; 21 are pending in the current remote ledger.
-- Shared trend tables `public_trend_signals` and `public_trend_scans` exist but each currently has zero rows.
-- Trend observation history table, Studio per-job settings table, and atomic Studio settings RPC are not present in the live schema.
-- Existing live inventory: one YouTube connection, one active destination channel, one Shorts job, four analytics snapshots.
-- No remote migration, data write, RLS change, Auth setting change, worker activation, or provider upload was performed during this audit.
+The latest recorded read-only reconciliation in `docs/BUILD_STATUS.md` reports:
 
-## 2. Pending migration inventory
+- 62 repository migration files and 55 live migration-ledger entries.
+- All 55 applied ledger entries have a repository SQL file with the matching version prefix, name, and SQL content.
+- Zero live-only ledger entries and zero applied version/name mismatches.
+- Exactly seven repository migrations remain pending, listed below in timestamp order.
+- The live preflight found the required trend/approval tables and RLS enabled on approval tables. The canonical-topic columns and `read_hosted_shorts_job_trend_context` RPC are absent; `shorts_job_studio_settings` remains SELECT-denied to `authenticated` and SELECT-enabled to `service_role`.
+- The last recorded successful daily trend scan was 2026-12-10 03:04:59 UTC (1,036 items, 94 successful sources, 0 failed). No 2026-12-11 scan is claimed; the hosted trend worker remains disabled.
 
-Apply only in repository timestamp order after reviewing the complete SQL diff against the live schema:
+This is a recorded read-only snapshot, not a guarantee that the remote project has not changed since the audit. Re-run the preflight immediately before any approved change window. Do not infer permission to mutate production from this runbook or from a generic request to continue development.
 
-1. `20261129140000_nexus_oauth_pkce_verifier_cleanup.sql`
-2. `20261129160000_nexus_approved_private_job_schedules.sql`
-3. `20261129180000_nexus_due_scheduled_private_upload_worker.sql`
-4. `20261130010000_nexus_preserve_recorded_upload_recovery.sql`
-5. `20261130020000_nexus_atomic_upload_daily_cap.sql`
-6. `20261130030000_nexus_job_platform_variant_inventory.sql`
-7. `20261130040000_nexus_atomic_platform_variant_review.sql`
-8. `20261130050000_nexus_atomic_production_batch.sql`
-9. `20261130060000_nexus_configurable_upload_capacity.sql`
-10. `20261130070000_nexus_canonical_original_platform_variant.sql`
-11. `20261130080000_nexus_tiktok_inbox_delivery_budget.sql`
-12. `20261130090000_nexus_provider_bound_oauth_credentials.sql`
-13. `20261130100000_nexus_tiktok_inbox_consent.sql`
-14. `20261130110000_nexus_tiktok_inbox_status_read.sql`
-15. `20261130120000_nexus_tiktok_inbox_delivery_history.sql`
-16. `20261130130000_nexus_retry_failed_platform_variant.sql`
-17. `20261201010000_nexus_single_job_idempotency.sql`
-18. `20261201020000_nexus_review_revision_jobs.sql`
-19. `20261202010000_nexus_studio_settings.sql`
-20. `20261202020000_nexus_public_trend_observations.sql`
-21. `20261202031100_nexus_atomic_studio_job_create.sql`
+## 2. Exact pending migration inventory
 
-> Read-only reconciliation on 2026-12-02 matched all 48 repository migration files against the 27 remote ledger entries: exactly 21 pending migrations and zero remote-only versions. Recompute this comparison immediately before the approved rollout window.
+Apply only these seven files, in this order, after confirming the live ledger still reports them as pending:
 
-## 3. Safe rollout sequence
+1. `supabase/migrations/20261208140000_nexus_naver_search_trend_budget.sql`
+2. `supabase/migrations/20261209010000_nexus_multilingual_topic_identity.sql`
+3. `supabase/migrations/20261210100000_nexus_studio_asset_job_isolation.sql`
+4. `supabase/migrations/20261210110000_nexus_studio_asset_atomic_delete.sql`
+5. `supabase/migrations/20261211120000_nexus_studio_asset_storage_cleanup_retry.sql`
+6. `supabase/migrations/20261211130000_nexus_studio_asset_registration_atomic.sql`
+7. `supabase/migrations/20261211140000_nexus_member_scoped_studio_trend_context.sql`
 
-### Phase A — preflight (read-only)
-- Freeze concurrent schema changes and record the exact PR head and migration file hashes.
-- Take a provider-managed database backup and verify its restore procedure in an isolated project.
-- Capture current table/column/index/constraint/RLS/policy/function/grant inventory for every object touched by pending SQL.
-- Compare remote migration ledger with repository filenames; require a one-to-one exact pending set and stop on any drift.
-- Run the isolated Supabase migration replay/lint workflow against the exact candidate head.
-- Review every destructive statement, function replacement, grant/revoke, trigger, and data backfill.
+Before applying, verify the exact file hashes against the approved PR HEAD and stop if any migration has already been applied, renamed, edited, or reordered since the recorded reconciliation.
 
-### Phase B — core transactional and upload safety
-- Apply OAuth cleanup and approved private schedule / due-upload claim migrations.
-- Apply upload recovery and daily-cap controls.
-- Validate claim idempotency, ambiguous outcome quarantine, daily cap boundaries, and private-only approval gates.
-- Keep upload worker disabled during schema rollout.
+## 3. Required owner authorization and preflight
 
-### Phase C — platform variants and production batching
-- Apply platform-variant inventory, review, production-batch, capacity, and canonical-original migrations.
-- Validate atomicity, one-original/multiple-derived relationship, review state transitions, idempotency, and rollback behavior.
-- Keep render and upload workers disabled until database assertions pass.
+No live migration is authorized by this document. Before execution, the project owner must explicitly approve a named change window and confirm:
 
-### Phase D — TikTok inbox controls
-- Apply delivery budget, provider-bound credentials, consent, status read, and delivery history migrations.
-- Verify tenant isolation, consent revocation, credential provider binding, budget enforcement, and no accidental public posting.
-- Do not enable TikTok delivery without app/creator approval and an explicit private test plan.
+- A current provider-managed backup exists and its restore procedure has been verified in an isolated recovery target.
+- Concurrent schema changes are frozen for the window.
+- The current remote migration ledger still matches the exact seven-file pending set above; stop on any drift.
+- The exact candidate commit and SQL file hashes are recorded.
+- The four required exact-HEAD checks are green: Python/frontend validation, UI/runtime integration, Graphify, and isolated Supabase migration replay/lint.
+- Every affected table, column, index, constraint, policy, function, grant, and revoke has been reviewed against the live schema.
+- A named operator is available to monitor the rollout and perform the approved recovery procedure.
 
-### Phase E — job lifecycle and Studio/trend schema
-- Apply failed-variant retry, single-job idempotency, and review-revision migrations.
-- Apply Studio settings, public trend observations, and atomic Studio job creation migrations.
-- Validate Studio settings transactionality and RLS using two authenticated users in separate workspaces.
-- Verify trend observation writes are service-role-only and authenticated reads are workspace-independent only where the product explicitly intends public shared trends.
+Do not rotate credentials, change Auth settings, modify ACLs outside the reviewed migrations, or enable any worker as part of this approval.
 
-### Phase F — worker activation (separate approval)
-- First verify Supabase service-role secret is available only to the hosted worker runtime; never expose it to browser/client bundles.
-- Verify the hosted trend worker's persistent SQLite volume is mounted and has a valid radar DB.
-- Run one supervised trend scan in a staging project and inspect source success/failure metadata, timestamps, and persisted counts.
-- Enable `NEXUS_TREND_WORKER_ENABLED=true` only after migrations and staging verification; monitor first cycle and keep six-hour default polling unless operational evidence justifies change.
-- Enable render/upload/scheduled workers separately, one at a time, after dedicated acceptance tests. No worker should be activated merely because its schema exists.
+## 4. Controlled rollout sequence
 
-## 4. Acceptance checks after each phase
+1. Re-run the read-only ledger and schema preflight. Confirm exactly seven pending migrations and no new drift.
+2. Verify the backup and restore point before the first write.
+3. Apply the seven migrations sequentially in the listed timestamp order using the approved Supabase migration procedure. Stop immediately if any statement fails; do not skip forward or rerun blindly.
+4. After each migration, verify its ledger entry and the expected schema objects before proceeding.
+5. After all seven, verify:
+   - canonical-topic identity columns and their constraints;
+   - the Naver monthly request-budget objects and service-only access;
+   - Studio job-scoped asset constraints, atomic registration/detach, and cleanup retry journal;
+   - the member-checked `read_hosted_shorts_job_trend_context` RPC and its exact execution grants;
+   - approval-table RLS, workspace membership boundaries, and the settings table's authenticated SELECT denial;
+   - no unexpected grant to `anon` or `authenticated`, and no accidental widening of service-role-only access.
+6. Run the two-user workspace isolation matrix (owner/member in workspace A, unrelated user in workspace B, plus anon), API health checks, Studio asset lifecycle checks, and the authenticated Global Intelligence read request.
+7. Reconcile the remote migration ledger again and save before/after schema and ACL evidence.
 
-- Migration ledger records exactly the expected new versions; no duplicate or skipped version.
-- API health, Auth/JWKS validation, and workspace membership checks remain healthy.
-- RLS matrix passes for owner, member, unrelated authenticated user, and anon.
-- Job creation/retry/revision and upload claim tests prove idempotency under concurrent requests.
-- Private-upload approval gates remain enforced; no public upload occurs in acceptance.
-- Trend signals, scans, and observations show source-attributed values and honest missing/stale status; never synthesize historical observations.
-- Backup restore test succeeds before moving to the next phase.
+The isolated CI migration replay is evidence for a clean isolated database only; it is not evidence that the production migrations have been applied.
 
-## 5. Rollback and stop conditions
+## 5. Separate operational approvals
 
-- Prefer forward-fix migrations for additive schema changes; do not blindly reverse data-bearing migrations.
-- Stop immediately on migration drift, unexpected row counts, RLS regression, changed function ownership/grants, lock contention beyond the approved window, API health degradation, or failed backup verification.
-- Record exact failed migration, SQLSTATE, lock/statement duration, and before/after schema inventory.
-- Restore only into a verified recovery target using the approved provider procedure; do not improvise destructive production rollback SQL.
-- Keep workers disabled during rollback and until the database is revalidated.
+These actions are not part of the schema rollout and require separate explicit authorization:
 
-## 6. Owner-controlled gates
+- **Trend worker:** keep disabled until a supervised staging scan verifies source attribution, timestamps, failure reporting, bounded request volume, and persistence. Enable `NEXUS_TREND_WORKER_ENABLED` only under a separate approved activation plan.
+- **Render/upload/scheduled workers:** activate individually after their own acceptance tests; schema presence does not authorize execution.
+- **Supabase Auth/security:** leaked-password protection is currently recorded as disabled. Any Auth setting change or SECURITY DEFINER grant/revoke requires a separate reviewed security change, not a blanket ACL action.
+- **YouTube:** Google OAuth is already completed. Any end-to-end upload, even private, requires explicit authorization; retain human approval and private-by-default controls.
+- **TikTok:** app/creator approval and provider E2E remain separate gates.
+- **Vercel:** use Preview only for acceptance. No Production deployment or paid-plan upgrade is authorized.
 
-The following are not safe to perform autonomously from this session:
-- Approving a production migration window and backup/restore point.
-- Supplying or rotating OAuth, service-role, encryption, or provider credentials.
-- Activating hosted workers or changing production Auth/security settings.
-- Authorizing a real YouTube/TikTok upload, even if private.
-- Purchasing a higher Vercel/Supabase plan.
+## 6. Stop and recovery conditions
 
-No user-facing approval is inferred from a generic “continue” message for these irreversible or externally visible actions.
+Stop on migration drift, unexpected row counts, RLS/ACL regression, changed function ownership or grants, lock contention beyond the approved window, API health degradation, failed backup verification, or any unexpected public/provider side effect.
+
+Record the exact migration, SQLSTATE, statement duration, ledger state, and before/after schema/ACL inventory. Prefer a reviewed forward-fix for additive changes. Do not improvise destructive rollback SQL or blindly reverse data-bearing migrations. Restore only to a verified recovery target using the approved provider procedure. Keep all workers disabled until the database is revalidated.
 
 ## 7. Explicit non-claims
 
-CI success proves the isolated migration replay, code tests, and render tests for their tested environments. It does not prove that pending migrations are installed remotely, live trend ingestion is running, a provider account can upload, or a local Ollama device can render successfully.
+- No live migration was applied during the recorded reconciliation.
+- No trend worker or upload worker was activated.
+- The live trend snapshot is historical evidence, not proof of current ingestion.
+- CI success proves isolated tests, not live authenticated user acceptance.
+- No private YouTube/TikTok upload, Production deployment, paid upgrade, or Cloudflare deployment is authorized by this runbook.
