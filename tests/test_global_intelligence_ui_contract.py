@@ -62,3 +62,15 @@ def test_country_intelligence_panel_copy_is_localized():
         "수집 대상 미설정",
     ):
         assert phrase in source
+
+
+def test_english_and_japanese_locale_dictionaries_have_matching_keys():
+    import re
+
+    source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    match = re.search(r'const dictionaries=\{"en":\{(.*?)\},"ja":\{(.*?)\}\};', source, re.S)
+    assert match is not None
+    key_pattern = re.compile(r'(?:^|,)\s*("(?:[^"\\\\]|\\\\.)*")\s*:')
+    english_keys = set(key_pattern.findall(match.group(1)))
+    japanese_keys = set(key_pattern.findall(match.group(2)))
+    assert english_keys == japanese_keys
