@@ -90,3 +90,11 @@ def test_global_map_headings_and_legend_are_localized():
         "수집 대상 · 아직 미관측",
     ):
         assert phrase in source
+
+
+def test_country_detail_filters_trends_to_selected_market_only():
+    assert "const selectedMarketTrends = selectedRegion" in (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'String(trend.country_code || trend.region || "").trim().toUpperCase() === selectedRegion' in source
+    assert "selectedMarketTrends.slice(0, 4)" in source
+    assert "selectedMarketTrends.length : null" in source
