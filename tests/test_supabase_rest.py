@@ -137,6 +137,14 @@ class SupabaseRestClientTests(unittest.TestCase):
                 "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
                 "p_job_id": "22222222-2222-4222-8222-222222222222",
                 "p_asset_id": "33333333-3333-4333-8333-333333333333",
+            }),            ("register_hosted_studio_asset", {
+                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "p_job_id": "22222222-2222-4222-8222-222222222222",
+                "p_asset_kind": "source_video",
+                "p_storage_path": "workspace/job/asset.mp4",
+                "p_media_type": "video/mp4",
+                "p_size_bytes": 44,
+                "p_checksum_sha256": "a" * 64,
             }),
         ]
         for name, payload in calls:
