@@ -852,10 +852,10 @@
 .ngi-evidence-event.is-market-first > div > small {
   color: var(--accent, #8ab4ff);
 }
-.ngi-evidence-event.is-earliest-record > div > strong::after {
-  content: " · EARLIEST OBSERVED";
+.ngi-earliest-label {
   color: var(--accent, #8ab4ff);
   font-size: 9px;
+  font-style: normal;
   letter-spacing: .06em;
 }
 @media (prefers-reduced-motion: no-preference) {
