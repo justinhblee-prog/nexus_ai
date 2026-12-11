@@ -68,6 +68,11 @@ class StudioTimelineUiContractTests(unittest.TestCase):
     def test_switching_projects_clears_previous_undo_redo_history(self):
         self.assertIn("activeStudioProject=null;resetStudioHistory(null);renderStudioCues()", self.workspace)
 
+    def test_deleted_assets_are_pruned_from_undo_and_redo_snapshots(self):
+        self.assertIn("function pruneStudioHistoryForDeletedAsset(assetId)", self.workspace)
+        self.assertIn("studioUndoStack=studioUndoStack.filter(snapshot=>!containsAsset(snapshot))", self.workspace)
+        self.assertIn("pruneStudioHistoryForDeletedAsset(assetId)", self.workspace)
+
     def test_local_tts_and_asr_remain_loopback_only(self):
         self.assertIn("127.0.0.1:8766/synthesize", self.workspace)
         self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
