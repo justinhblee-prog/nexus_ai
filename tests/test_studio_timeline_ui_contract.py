@@ -173,5 +173,21 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
 
 
+    def test_timeline_commands_ignore_responses_from_previous_projects(self):
+        self.assertIn("const jobId=activeStudioProjectJobId,workspaceId=active.workspace_id,project=activeStudioProject", self.workspace)
+        self.assertIn("activeStudioProject!==project)return false;activeStudioProject=result.project", self.workspace)
+
+    def test_dubbing_generation_is_scoped_to_original_project_and_assets(self):
+        for marker in (
+            "sameProject=()=>activeStudioProjectJobId===jobId&&active.workspace_id===workspaceId&&activeStudioProject===project",
+            "encodeURIComponent(workspaceId)+'/jobs/'+encodeURIComponent(jobId)+'/studio-assets'",
+            "if(!sameProject())throw new Error('작업이 변경되어 더빙 결과를 적용하지 않았습니다.')",
+            "if(projectSaved===null){assetIds.length=0;return}",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
+
+
 if __name__ == "__main__":
     unittest.main()
