@@ -113,6 +113,13 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(client.rpc.call_args_list[1].args[1]["p_expected_revision"], 1)
         self.assertEqual(client.rpc.call_args_list[1].args[1]["p_document"]["tracks"][0]["clips"][0]["timeline_start_ms"], 500)
 
+    def test_project_frame_rate_rejects_huge_integer_without_float_overflow(self):
+        project = self.project()
+        project["profile"]["fps_num"] = 10 ** 1000
+        with self.assertRaises(self.api.ProjectValidationError) as raised:
+            self.api.validate_project_document(project)
+        self.assertEqual(str(raised.exception), "project_frame_rate_exceeds_limit")
+
     def test_save_rejects_invalid_project_before_database_access(self):
         client = Mock()
         project = self.project()
