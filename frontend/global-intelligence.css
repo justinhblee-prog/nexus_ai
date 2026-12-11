@@ -903,3 +903,15 @@
 .ngi-map-point.is-evidence-active .ngi-map-dot{stroke:#fff;stroke-width:2.5;r:10}
 .ngi-map-point.is-evidence-active .ngi-map-pulse{opacity:.95;stroke:var(--accent,#8ab4ff);stroke-width:2}
 @media(max-width:520px){.ngi-evidence-replay-head{align-items:flex-start;flex-direction:column}.ngi-evidence-replay-controls{gap:6px}.ngi-evidence-replay-controls button{padding:6px}}
+
+/* Accessible loading skeleton for Global Intelligence refreshes. */
+#global-intelligence-root .ngi-loading-state{display:grid;gap:16px;padding:22px;border:1px solid rgba(105,183,255,.2);background:linear-gradient(135deg,rgba(7,21,37,.96),rgba(9,29,48,.72));}
+#global-intelligence-root .ngi-loading-label{font-size:12px;color:#c7dcf4;letter-spacing:.02em;}
+#global-intelligence-root .ngi-loading-skeleton{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+#global-intelligence-root .ngi-loading-skeleton span{display:block;height:62px;border:1px solid rgba(111,157,199,.13);border-radius:9px;background:linear-gradient(105deg,rgba(30,55,79,.38) 25%,rgba(89,143,190,.22) 45%,rgba(30,55,79,.38) 65%);background-size:220% 100%;animation:ngi-loading-sheen 1.65s ease-in-out infinite;}
+#global-intelligence-root .ngi-loading-skeleton span:nth-child(2){animation-delay:.12s}
+#global-intelligence-root .ngi-loading-skeleton span:nth-child(3){animation-delay:.24s}
+#global-intelligence-root .ngi-loading-skeleton span:nth-child(4){animation-delay:.36s}
+@keyframes ngi-loading-sheen{0%{background-position:100% 0}100%{background-position:-120% 0}}
+@media(max-width:680px){#global-intelligence-root .ngi-loading-skeleton{grid-template-columns:repeat(2,minmax(0,1fr))}#global-intelligence-root .ngi-loading-skeleton span{height:48px}}
+@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-loading-skeleton span{animation:none;background:rgba(89,143,190,.18)}}
