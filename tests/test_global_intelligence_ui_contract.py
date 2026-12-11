@@ -147,3 +147,42 @@ def test_selected_market_analysis_copy_is_localized_in_english_and_japanese():
     source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
     for phrase in ("시장 변화 분석", "변화율 측정", "상승 신호", "하락 신호", "주요 카테고리", "관측 출처 수", "시장 내 주요 변화 신호"):
         assert phrase in source
+
+def test_remaining_global_intelligence_dynamic_copy_is_translated_in_english_and_japanese():
+    import json
+    import re
+
+    source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    match = re.search(r"const dictionaries=(\\{.*?\\});", source, re.S)
+    assert match is not None
+    dictionaries = json.loads(match.group(1))
+
+    required_copy = (
+        "공개 피드 수집 상태",
+        "성공 소스",
+        "실패 소스",
+        "날짜별 시장 관측 재생",
+        "전체 작업 진행 현황",
+        "워크스페이스 작업 API와 승인 목록 기준",
+        "수집·제작 실패",
+        "승인 요청",
+        "승인·전결 관리 ↗",
+        "국가 간 공통 관측 트렌드",
+        "다국어 동일 주제 분석",
+        "다국어 엔티티 검토 후보",
+        "지역별 주요 관측",
+        "수집 소스 상태",
+        "수집된 주요 신호",
+        "글로벌 관측 추이",
+        "국가별 수집 현황",
+        "수집된 트렌드 신호",
+        "전체 카테고리",
+        "필터 초기화",
+        "관측 출처 ↗",
+        "식별 근거 ↗",
+        "원문 링크 미제공",
+    )
+    for locale in ("en", "ja"):
+        for phrase in required_copy:
+            assert dictionaries[locale].get(phrase), f"Missing {locale} translation: {phrase}"
+            assert dictionaries[locale][phrase] != phrase
