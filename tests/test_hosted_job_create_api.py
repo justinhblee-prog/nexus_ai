@@ -570,15 +570,17 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             approvals,
             [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
               "title": "Queue test", "stage": "production_approval_pending", "created_by": USER_ID}],
-            [{"job_id": job_id, "settings": {"trend_context": {"region": "KR", "category": "Technology"}}}],
             [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
             [{"production_approval_mode": "delegated"}],
         ]
+        client.rpc.return_value = [{"job_id": job_id, "trend_context": {"region": "KR", "category": "Technology"}}]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="editor"), \
              patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True):
             result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
         self.assertFalse(result["items"][0]["can_review"])
+        self.assertEqual(client.rpc.call_args.args[0], "read_hosted_shorts_job_trend_context")
+        self.assertNotIn("shorts_job_studio_settings", [call.args[0] for call in client.select.call_args_list])
 
 
     def test_production_approval_queue_scopes_all_variant_target_channels(self):
