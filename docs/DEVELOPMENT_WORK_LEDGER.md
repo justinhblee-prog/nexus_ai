@@ -1,3 +1,16 @@
+## NEXUS-MAP-INLINE-LOADING-REGRESSION-20261212
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending for commit `3ec359242007c421f7bc2bc68058bf80bd8424e8`.**
+- Finding: existing map selection already keeps the map mounted and refreshes the right-side detail panel, but the browser smoke test waited only for the final content. It did not prove the loading indicator/busy state was visible during a delayed request.
+- Change: the KR intelligence fixture now delays its response; the browser test asserts the inline loading indicator and `aria-busy` state appear while the same world-map DOM node remains mounted, then verifies the selected market detail completes without navigation/remount.
+- Acceptance: delayed selected-market request shows loading feedback, preserves map identity, exposes busy state, and resolves into the KR-only detail panel.
+- Track/write set: UI runtime regression only; `integration_tests/workspace_market_studio_smoke.mjs`.
+- Branch: `fix/nexus-discussed-map-first-dashboard-20261211`; implementation/test commit: `3ec359242007c421f7bc2bc68058bf80bd8424e8`.
+- Verification: exact-head NEXUS UI/runtime and validation workflows must pass before VERIFIED; no test result is claimed yet.
+- Safety: test fixture only; no live DB, worker, provider, upload, publishing, merge, main write, deployment, paid service, or credential action.
+
+---
+
 ## NEXUS-ARTICLE-HISTORY-SOURCE-URL-ISOLATION-20261209
 
 - **Status: VERIFIED — exact PR #174 HEAD CI passed.**
