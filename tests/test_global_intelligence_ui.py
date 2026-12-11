@@ -236,10 +236,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn("number(country.signal_count || 0)", self.js)
 
     def test_selected_market_detail_preserves_unknown_metrics_and_coverage(self):
-        self.assertIn('number(market.signal_count) + "개 · 이력 관측 " + number(market.observation_count)', self.js)
-        self.assertIn('number(market.observation_source_count) + "개 · 수집 소스 "', self.js)
-        self.assertIn('number(market.successful_source_count) + "/" + number(market.configured_source_count)', self.js)
-        self.assertIn('coverageLabel(market.coverage_status);', self.js)
+        self.assertIn("?.signal_count ?? (selectedRegion ? trends.length : null)", self.js)
+        self.assertIn("?.observation_count", self.js)
+        self.assertIn("?.successful_source_count", self.js)
+        self.assertIn("detailSummary.textContent = coverageLabel(market.coverage_status);", self.js)
         self.assertNotIn('number(market.signal_count || 0)', self.js)
         self.assertNotIn('coverageLabel(market.coverage_status || "not_observed")', self.js)
 
