@@ -1210,6 +1210,42 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
             await upload.close()
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets")
+def hosted_studio_asset_list(workspace_id: str, job_id: UUID, request: Request):
+    """List only non-deleted private assets owned by this workspace job."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        rows = client.select("shorts_assets", {
+            "select": "asset_id,asset_kind,media_type,size_bytes,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
+            "deleted_at": "is.null",
+            "order": "created_at.desc",
+            "limit": "32",
+        }) or []
+        return {"assets": [{
+            "asset_id": str(row.get("asset_id") or ""),
+            "asset_kind": str(row.get("asset_kind") or ""),
+            "media_type": str(row.get("media_type") or ""),
+            "size_bytes": max(0, int(row.get("size_bytes") or 0)),
+            "created_at": row.get("created_at"),
+        } for row in rows if row.get("asset_id")]}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}/signed-url")
 def hosted_studio_asset_signed_url(workspace_id: str, job_id: UUID, asset_id: UUID, request: Request):
     """Issue a short-lived private-media URL scoped to the exact workspace job."""
