@@ -47,6 +47,9 @@
 
   function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect, onFetchNewsEvidence) {
     const trends = Array.isArray(data.trends) ? data.trends : [];
+    const selectedMarketTrends = selectedRegion
+      ? trends.filter((trend) => String(trend.country_code || trend.region || "").trim().toUpperCase() === selectedRegion)
+      : [];
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
     const crossLanguage = Array.isArray(data.cross_language_topics) ? data.cross_language_topics : [];
@@ -161,11 +164,11 @@
         <div class="ngi-map-detail-head"><span class="ngi-kicker">MARKET INTELLIGENCE</span><strong>${esc(selectedRegion ? (coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.name || selectedRegion) : '시장 선택 대기')}</strong></div>
         <p class="ngi-map-detail-summary" data-map-summary>${esc(selectedRegion ? '선택 시장의 수집 현황을 불러왔습니다.' : '지도에서 국가를 선택하면 수집 상태와 해당 시장의 트렌드를 이 패널에서 확인할 수 있습니다.')}</p>
         <div class="ngi-map-detail-metrics">
-          <div><small>최신 신호</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.signal_count ?? (selectedRegion ? trends.length : null))}</strong></div>
+          <div><small>최신 신호</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.signal_count ?? (selectedRegion ? selectedMarketTrends.length : null))}</strong></div>
           <div><small>이력 관측</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.observation_count)}</strong></div>
           <div><small>수집 소스</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.successful_source_count)}</strong></div>
         </div>
-        <div class="ngi-map-detail-trends">${selectedRegion ? (trends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || '제목 미확인')}</strong><span>${esc(trend.source || '출처 미확인')} · ${pct(trend.velocity_pct)}</span></article>`).join('') || '<p>선택 시장에서 반환된 트렌드 신호가 없습니다.</p>') : '<p>국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다.</p>'}</div>
+        <div class="ngi-map-detail-trends">${selectedRegion ? (selectedMarketTrends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || '제목 미확인')}</strong><span>${esc(trend.source || '출처 미확인')} · ${pct(trend.velocity_pct)}</span></article>`).join('') || '<p>선택 시장에서 반환된 트렌드 신호가 없습니다.</p>') : '<p>국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다.</p>'}</div>
       </aside></div>
       <div class="ngi-map-legend"><span class="is-observed">최신 신호 관측</span><span class="is-stale">과거 신호만 있음</span><span class="is-scanned">수집 완료 · 신호 없음</span><span class="is-failed">수집 실패</span><span class="is-idle">수집 대상 미설정</span><span class="is-not-observed">수집 대상 · 아직 미관측</span></div>
     </section>`;
