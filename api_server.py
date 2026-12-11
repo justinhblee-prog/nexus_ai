@@ -1251,29 +1251,28 @@ def hosted_studio_asset_delete(workspace_id: str, job_id: UUID, asset_id: UUID, 
             raise HTTPException(status_code=502, detail="Studio media deletion returned an invalid cleanup record")
         if cleanup_status == "completed":
             return {"deleted": True, "cleanup_status": "completed"}
+        admin = SupabaseAdminRestClient()
         try:
-            SupabaseAdminRestClient().delete_storage_object(storage_key)
+            admin.delete_storage_object(storage_key)
         except SupabaseAdminError as exc:
             # The database queue row survives this failure. Repeating the same
             # DELETE request resumes the exact object cleanup without requiring
             # the already-deleted shorts_assets row.
             try:
-                client.rpc("finish_hosted_studio_asset_cleanup", {
-                    "p_cleanup_id": cleanup_id,
-                    "p_success": False,
-                    "p_error_code": "storage_delete_failed",
-                })
-            except SupabaseRestError:
+                admin.finish_hosted_studio_asset_cleanup(
+                    cleanup_id, success=False, error_code="storage_delete_failed"
+                )
+            except SupabaseAdminError:
                 logger.warning("Studio cleanup retry state could not be updated for job %s", job_id)
             raise HTTPException(
                 status_code=502,
                 detail="Studio media was detached safely; storage cleanup is queued for retry",
             ) from exc
-        client.rpc("finish_hosted_studio_asset_cleanup", {
-            "p_cleanup_id": cleanup_id,
-            "p_success": True,
-            "p_error_code": None,
-        })
+        if not admin.finish_hosted_studio_asset_cleanup(cleanup_id, success=True):
+            raise HTTPException(
+                status_code=502,
+                detail="Studio media was removed; cleanup acknowledgement is queued for retry",
+            )
         return {"deleted": True, "cleanup_status": "completed"}
     except HTTPException:
         raise
