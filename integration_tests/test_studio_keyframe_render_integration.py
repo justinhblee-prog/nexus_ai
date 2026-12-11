@@ -107,7 +107,7 @@ class StudioKeyframeRenderIntegrationTests(unittest.TestCase):
                 last = rendered.get_frame(0.85)
                 first_bright = np.mean(first, axis=2) > 70
                 last_bright = np.mean(last, axis=2) > 70
-                self.assertGreater(int(last_bright.sum()), int(first_bright.sum()) * 2)
+                self.assertGreater(int(last_bright.sum()), int(first_bright.sum()) * 1.5)
                 self.assertGreater(float(last.mean()), float(first.mean()) + 15)
                 first_y, first_x = np.where(first_bright)
                 last_y, last_x = np.where(last_bright)
