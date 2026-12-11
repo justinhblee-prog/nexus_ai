@@ -161,7 +161,7 @@
         <div class="ngi-map-detail-head"><span class="ngi-kicker">MARKET INTELLIGENCE</span><strong>${esc(selectedRegion ? (coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.name || selectedRegion) : '시장 선택 대기')}</strong></div>
         <p class="ngi-map-detail-summary" data-map-summary>${esc(selectedRegion ? '선택 시장의 수집 현황을 불러왔습니다.' : '지도에서 국가를 선택하면 수집 상태와 해당 시장의 트렌드를 이 패널에서 확인할 수 있습니다.')}</p>
         <div class="ngi-map-detail-metrics">
-          <div><small>최신 신호</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.signal_count ?? trends.length)}</strong></div>
+          <div><small>최신 신호</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.signal_count ?? (selectedRegion ? trends.length : null))}</strong></div>
           <div><small>이력 관측</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.observation_count)}</strong></div>
           <div><small>수집 소스</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.successful_source_count)}</strong></div>
         </div>
