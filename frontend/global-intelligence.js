@@ -522,7 +522,7 @@
       if (typeof onSelect === "function") onSelect(trend);
     };
     const load = async (region = "") => {
-      root.innerHTML = '<div class="ngi-loading" role="status">글로벌 트렌드 데이터를 불러오는 중…</div>';
+      root.innerHTML = '<div class="ngi-loading ngi-loading-state" role="status" aria-live="polite" aria-busy="true"><span class="ngi-loading-label">글로벌 트렌드 데이터를 불러오는 중…</span><div class="ngi-loading-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>';
       try {
         const url = new URL(baseUrl, window.location.origin);
         if (region) url.searchParams.set("region", region);
