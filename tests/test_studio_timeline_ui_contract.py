@@ -94,6 +94,18 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("activeStudioProjectJobId!==targetJobId", self.workspace)
         self.assertIn("||studioHistoryBusy)return false", self.workspace)
 
+    def test_remaining_studio_and_governance_copy_has_ko_en_ja_entries(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        for marker in (
+            '"Studio에서 제작":"Create in Studio"',
+            '"주 메뉴":"Main menu"',
+            '"Studio에서 제작":"Studioで制作"',
+            '"주 메뉴":"メインメニュー"',
+            '"동의하고 Creator Inbox로 전달":"Agree and send to Creator Inbox"',
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, i18n)
+
     def test_local_tts_and_asr_remain_loopback_only(self):
         self.assertIn("127.0.0.1:8766/synthesize", self.workspace)
         self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
