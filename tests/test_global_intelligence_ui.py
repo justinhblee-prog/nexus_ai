@@ -478,5 +478,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("coverageRows.map", self.workspace)
 
 
+    def test_shared_network_loading_indicator_tracks_api_and_local_agent_requests(self):
+        self.assertIn('id="nexus-network-loading"', self.workspace)
+        self.assertIn("const nativeFetch=window.fetch.bind(window)", self.workspace)
+        self.assertIn("activeNetworkRequests+=1", self.workspace)
+        self.assertIn("activeNetworkRequests===0", self.workspace)
+        self.assertIn("http://127.0.0.1:8503", self.workspace)
+        self.assertIn("@keyframes nexus-network-progress", self.workspace)
+        self.assertIn("prefers-reduced-motion:reduce", self.workspace)
+
+
 if __name__ == "__main__":
     unittest.main()
