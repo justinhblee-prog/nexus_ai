@@ -223,12 +223,12 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         asset_id = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
         storage_key = f"{WORKSPACE_ID}/{JOB_ID}/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4"
         client = Mock()
-        client.rpc.side_effect = [
-            {"deleted": True, "cleanup_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-             "cleanup_status": "pending", "storage_key": storage_key},
-            True,
-        ]
+        client.rpc.return_value = {
+            "deleted": True, "cleanup_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "cleanup_status": "pending", "storage_key": storage_key,
+        }
         admin = Mock()
+        admin.finish_hosted_studio_asset_cleanup.return_value = True
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with patch.object(self.api, "_require_workspace_member", return_value="editor"):
                 with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
@@ -243,19 +243,19 @@ class HostedStudioProjectApiTests(unittest.TestCase):
             "p_asset_id": str(asset_id),
         })
         admin.delete_storage_object.assert_called_once_with(storage_key)
-        self.assertEqual(client.rpc.call_args_list[1].args[0], "finish_hosted_studio_asset_cleanup")
-        self.assertTrue(client.rpc.call_args_list[1].args[1]["p_success"])
+        admin.finish_hosted_studio_asset_cleanup.assert_called_once_with(
+            "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", success=True
+        )
         admin.delete_asset.assert_not_called()
 
     def test_delete_asset_persists_retry_when_storage_delete_fails(self):
         asset_id = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
         storage_key = f"{WORKSPACE_ID}/{JOB_ID}/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4"
         client = Mock()
-        client.rpc.side_effect = [
-            {"deleted": True, "cleanup_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-             "cleanup_status": "pending", "storage_key": storage_key},
-            True,
-        ]
+        client.rpc.return_value = {
+            "deleted": True, "cleanup_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "cleanup_status": "pending", "storage_key": storage_key,
+        }
         admin = Mock()
         admin.delete_storage_object.side_effect = self.api.SupabaseAdminError("temporary storage failure")
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
@@ -265,8 +265,10 @@ class HostedStudioProjectApiTests(unittest.TestCase):
                         self.api.hosted_studio_asset_delete(WORKSPACE_ID, JOB_ID, asset_id, self.request())
         self.assertEqual(raised.exception.status_code, 502)
         self.assertIn("queued for retry", raised.exception.detail)
-        self.assertEqual(client.rpc.call_args_list[1].args[0], "finish_hosted_studio_asset_cleanup")
-        self.assertFalse(client.rpc.call_args_list[1].args[1]["p_success"])
+        admin.finish_hosted_studio_asset_cleanup.assert_called_once_with(
+            "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            success=False, error_code="storage_delete_failed",
+        )
 
     def test_delete_asset_retry_of_completed_cleanup_skips_storage_call(self):
         asset_id = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
