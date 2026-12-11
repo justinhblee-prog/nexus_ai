@@ -1,3 +1,27 @@
+## Current authoritative handover — 2026-12-11 — PR #174 exact HEAD
+
+### Repository and exact-head validation
+- Canonical repository: `justinhblee-prog/nexus_ai`; active PR [#174](https://github.com/justinhblee-prog/nexus_ai/pull/174), branch `integration/nexus-combined-runtime-studio-20261210`, exact HEAD `c067409667346a6d4ccd1411589a67d47b17adfa`.
+- PR #174 remains **Draft / Open / Unmerged**. Do not merge or write to main without explicit authorization.
+- All four exact-head workflows passed: NEXUS UI/runtime [48751302195](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48751302195), NEXUS validation [48751302249](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48751302249), Graphify [48751302202](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48751302202), and isolated Supabase migration validation [48751302233](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48751302233). Python: 1,160 tests, 7 skipped. Desktop/mobile UI, browser integration, actual MP4 render, Windows encrypted backup/restore, Graphify, and local migration replay/lint passed.
+- Selected-country detail regression is covered: the country panel shows only trend rows for the selected ISO market; other markets are excluded from both displayed rows and fallback counts.
+
+### Implemented in the integration branch
+- Hosted FastAPI runtime and safe read-only trend diagnostics; workspace locale preferences and KO/EN/JA UI copy; country/global intelligence views and market-level source/freshness states.
+- Studio versioned project documents and revision checks; timeline clip commands; subtitle cue editing/import/export; multilingual voice preview and dubbing; MP4 timeline render integration.
+- Studio asset controls: job-scoped object keys and references, atomic metadata registration and detach, storage cleanup journal with retry acknowledgement, and upload rollback paths.
+- Human approval gates and private-first publishing remain in place. Scheduled workflow currently records schedule intent; it does not imply public or unattended publication.
+
+### Deployment and owner/device acceptance gates
+- Vercel's latest verified READY Preview is for older commit `c4f63e4e6676f31129801d31f319b697c48b9777`, not PR #174's exact HEAD `c067409`. No exact-HEAD deployment record exists yet; the current Vercel status points to the Free daily deployment rate limit. Recheck only after the quota window; deploy Preview only, never Production without approval.
+- Still requires: authenticated hosted two-user RLS E2E; real KR/US/JP trend ingestion; user-device Windows/Ollama acceptance; authenticated Studio upload/save/reopen/delete/retry; explicitly authorized private YouTube E2E; TikTok app/creator approval and provider E2E.
+- Live Supabase state was not re-audited during this verification. No live migration/data/ACL/Auth change, worker activation, credential change, or provider upload/publication was performed.
+
+### Safety
+No merge, main write, force-push/history rewrite, Production deployment, live DB mutation, worker activation, credential/ACL/Auth changes, or public upload/publication. Keep human approval mandatory and YouTube private-first.
+
+---
+
 ## Current authoritative handover — 2026-12-02 15:13 KST — PR #33 exact application/test head
 
 ### Repository and exact-head validation
