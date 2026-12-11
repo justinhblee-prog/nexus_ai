@@ -45,6 +45,12 @@ def _unique_id(value: Any, field: str, seen: set[str]) -> str:
     return identifier
 
 
+def _supported_language(value: Any) -> bool:
+    # JSON values may be arrays or objects; guard before frozenset membership
+    # so malformed client input consistently becomes a validation error.
+    return isinstance(value, str) and value in SUPPORTED_LANGUAGES
+
+
 def validate_project_document(document: Any) -> dict[str, Any]:
     """Validate and return a detached canonical project document.
 
@@ -89,14 +95,14 @@ def validate_project_document(document: Any) -> dict[str, Any]:
             raise ProjectValidationError("track_must_be_object")
         _unique_id(track.get("id"), f"{prefix}_id", seen)
         kind = track.get("kind")
-        if kind not in TRACK_KINDS:
+        if not isinstance(kind, str) or kind not in TRACK_KINDS:
             raise ProjectValidationError("unsupported_track_kind")
-        if kind == "audio" and "language" in track and track.get("language") not in SUPPORTED_LANGUAGES:
+        if kind == "audio" and "language" in track and not _supported_language(track.get("language")):
             raise ProjectValidationError("unsupported_audio_track_language")
         _integer(track.get("order", track_index), f"{prefix}_order")
         if kind == "caption":
             language = track.get("language")
-            if language not in SUPPORTED_LANGUAGES:
+            if not _supported_language(language):
                 raise ProjectValidationError("unsupported_caption_language")
             cues = track.get("cues", [])
             if not isinstance(cues, list):
@@ -142,10 +148,10 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                 raise ProjectValidationError("clip_exceeds_project_duration")
 
     variants = document.get("language_variants", ["ko"])
-    if not isinstance(variants, list) or any(not isinstance(item, str) or item not in SUPPORTED_LANGUAGES for item in variants) or len(set(variants)) != len(variants):
+    if not isinstance(variants, list) or any(not _supported_language(item) for item in variants) or len(set(variants)) != len(variants):
         raise ProjectValidationError("unsupported_project_language_variant")
     render_language = document.get("render_language")
-    if render_language is not None and render_language not in SUPPORTED_LANGUAGES:
+    if render_language is not None and not _supported_language(render_language):
         raise ProjectValidationError("unsupported_project_render_language")
 
     normalized = deepcopy(document)
