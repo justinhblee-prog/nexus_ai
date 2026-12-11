@@ -17,9 +17,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_command_center_renders_source_backed_regional_source_and_signal_panels(self):
         self.assertIn('aria-label="Global intelligence breakdown"', self.js)
-        self.assertIn('REGIONAL SIGNALS', self.js)
-        self.assertIn('SOURCE NETWORK', self.js)
-        self.assertIn('DISCOVERED TOPICS', self.js)
+        self.assertIn('지역별 신호', self.js)
+        self.assertIn('출처 네트워크', self.js)
+        self.assertIn('발견된 주제', self.js)
         self.assertIn('regionalLeaders = coverage', self.js)
         self.assertIn('sourceEntries.slice(0, 7)', self.js)
         self.assertIn('trends.slice(0, 6)', self.js)
@@ -33,7 +33,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_dashboard_renders_real_global_observation_timeline(self):
         self.assertIn('Array.isArray(data.global_timeseries)', self.js)
-        self.assertIn('GLOBAL SIGNAL MOMENTUM', self.js)
+        self.assertIn('글로벌 신호 변화', self.js)
         self.assertIn('ngi-timeline-svg', self.js)
         self.assertIn('날짜별 전체 시장 관측 건수', self.js)
         self.assertIn('실제 저장된 시장별 관측 건수의 합계', self.js)
@@ -43,7 +43,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_dashboard_renders_category_distribution_from_source_aggregates(self):
         self.assertIn('Array.isArray(data.category_summary)', self.js)
-        self.assertIn('CONTENT LANDSCAPE', self.js)
+        self.assertIn('콘텐츠 카테고리 분포', self.js)
         self.assertIn('ngi-category-track', self.js)
         self.assertIn('.ngi-category-track i', self.css)
 
@@ -88,7 +88,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('aria-label="Public feed health"', self.js)
         self.assertIn('scan.source_summary', self.js)
         self.assertIn('failedSourceEntries', self.js)
-        self.assertIn('COLLECTOR HEALTH', self.js)
+        self.assertIn('수집 소스 상태', self.js)
         self.assertIn('.ngi-health-failures', self.css)
         self.assertIn('.ngi-health-metrics', self.css)
 
@@ -311,12 +311,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("기준 기록 이후", self.js)
         self.assertIn('is-market-first', self.js)
         self.assertIn('is-earliest-record', self.js)
-        self.assertIn("최초 관측", self.css)
+        self.assertIn("최초 관측", self.js)
         self.assertIn("prefers-reduced-motion: no-preference", self.css)
 
     def test_selected_trend_propagation_panel_uses_observed_market_evidence_only(self):
         self.assertIn('data-propagation-panel', self.js)
-        self.assertIn('TREND PROPAGATION INTELLIGENCE', self.js)
+        self.assertIn('트렌드 확산 분석', self.js)
         self.assertIn('crossMarket.find', self.js)
         self.assertIn('다중 시장 공통 관측', self.js)
         self.assertIn('최초 발원 확정 아님', self.js)
@@ -501,7 +501,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_map_and_global_intelligence_kickers_have_korean_source_copy_and_locale_translations(self):
         source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
         locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
-        for english_label in ("수집 소스 상태", "시장 관측 이력 재생", "아메리카", "유럽·아프리카", "아시아·태평양", "선택 트렌드"):
+        for english_label in ("COLLECTOR HEALTH", "MARKET HISTORY REPLAY", "AMERICAS", "EUROPE / AFRICA", "ASIA PACIFIC", "SELECTED SIGNAL", "REGIONAL SIGNALS", "SOURCE NETWORK", "DISCOVERED TOPICS", "GLOBAL SIGNAL MOMENTUM", "CONTENT LANDSCAPE", "TREND PROPAGATION INTELLIGENCE"):
             self.assertNotIn(english_label, source)
         for korean_label in ("아메리카", "유럽·아프리카", "아시아·태평양", "시장 분석", "선택 트렌드"):
             self.assertIn(korean_label, source)
