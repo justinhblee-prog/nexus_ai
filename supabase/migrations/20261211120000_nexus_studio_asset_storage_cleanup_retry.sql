@@ -136,8 +136,8 @@ BEGIN
   IF NOT FOUND THEN
     RETURN false;
   END IF;
-  IF NOT private.has_workspace_role(v_workspace_id, ARRAY['owner','admin','editor']) THEN
-    RAISE EXCEPTION 'Workspace editor role required' USING ERRCODE = '42501';
+  IF auth.role() <> 'service_role' THEN
+    RAISE EXCEPTION 'Service role required' USING ERRCODE = '42501';
   END IF;
   IF p_success IS TRUE THEN
     UPDATE private.studio_asset_storage_cleanup
