@@ -12,6 +12,18 @@
     : "—";
   const signalCount = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
   const normalizeTopic = (value) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  const localizedCountryName = (country) => {
+    if (!country) return "";
+    const code = String(country.code || "").toUpperCase();
+    const locale = window.NEXUS_I18N?.getLocale?.() || document.documentElement.lang || "ko";
+    if (/^[A-Z]{2}$/.test(code) && typeof Intl.DisplayNames === "function") {
+      try {
+        const label = new Intl.DisplayNames([locale], { type: "region" }).of(code);
+        if (label && label !== code) return label;
+      } catch (_) {}
+    }
+    return country.name || code;
+  };
   const recordedTimeLabel = (value) => {
     if (!value) return "기록 시각 미제공";
     const parsed = new Date(value);
@@ -161,7 +173,7 @@
         ? rawStatus : "not_observed";
       const signals = signalCount(market?.signal_count);
       const observations = signalCount(market?.observation_count);
-      const name = market?.name || country.name || country.code;
+      const name = localizedCountryName(country) || market?.name || country.code;
       const selected = country.code === selectedRegion;
       return `<path class="ngi-country-shape is-${esc(status)}${selected ? " is-selected" : ""}" d="${country.d}" data-map-country="${esc(country.code)}" role="button" tabindex="0" aria-pressed="${selected}" aria-label="${esc(name)}"><title>${esc(name)}</title></path>`;
     }).join("");
@@ -176,7 +188,7 @@
         <text class="ngi-map-label" x="115" y="275">AMERICAS</text><text class="ngi-map-label" x="475" y="55">EUROPE / AFRICA</text><text class="ngi-map-label" x="770" y="300">ASIA PACIFIC</text>
       </svg></div>
       <aside class="ngi-map-detail" data-map-detail aria-live="polite">
-        <div class="ngi-map-detail-head"><span class="ngi-kicker">MARKET INTELLIGENCE</span><strong>${esc(selectedRegion ? (coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.name || selectedRegion) : '시장 선택 대기')}</strong></div>
+        <div class="ngi-map-detail-head"><span class="ngi-kicker">MARKET INTELLIGENCE</span><strong>${esc(selectedRegion ? (localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === selectedRegion)) || coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.name || selectedRegion) : '시장 선택 대기')}</strong></div>
         <p class="ngi-map-detail-summary" data-map-summary>${esc(selectedRegion ? '선택 시장의 수집 현황을 불러왔습니다.' : '지도에서 국가를 선택하면 수집 상태와 해당 시장의 트렌드를 이 패널에서 확인할 수 있습니다.')}</p>
         <div class="ngi-map-detail-metrics">
           <div><small>최신 신호</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.signal_count ?? (selectedRegion ? selectedMarketTrends.length : null))}</strong></div>
@@ -362,7 +374,7 @@
       replaySummary.innerHTML = rows.length
         ? `<span class="ngi-replay-total">${number(rows.reduce((sum, row) => sum + Number(row.observation_count), 0))} observations · ${number(rows.length)} markets</span><div>${rows.map((row) => {
             const code = String(row.region).toUpperCase();
-            const marketName = coverageByRegion.get(code)?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code;
+            const marketName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || coverageByRegion.get(code)?.name || code;
             return `<button type="button" data-replay-region="${esc(code)}"><strong>${esc(marketName)}</strong><span>${esc(code)} · ${number(row.observation_count)} observations</span></button>`;
           }).join("")}</div>`
         : '<span class="ngi-replay-total">이 날짜에 저장된 시장별 관측이 없습니다.</span>';
@@ -608,13 +620,14 @@
               const code = String(point.dataset.mapCountry || "").toUpperCase();
               if (!configuredMarkets.has(code)) {
                 const country = NEXUS_WORLD_COUNTRIES.find((item) => item.code === code);
+                requestSequence += 1;
                 root.querySelectorAll(".ngi-country-shape").forEach((shape) => { const selected = shape.dataset.mapCountry === code; shape.classList.toggle("is-selected", selected); shape.setAttribute("aria-pressed", String(selected)); });
                 root.querySelectorAll(".ngi-map-point").forEach((marker) => marker.classList.toggle("is-selected", marker.dataset.mapCountry === code));
                 const detail = root.querySelector("[data-map-detail]");
                 if (detail) {
                   const heading = detail.querySelector(".ngi-map-detail-head strong"); const summary = detail.querySelector("[data-map-summary]");
                   const metrics = detail.querySelector(".ngi-map-detail-metrics"); const trends = detail.querySelector(".ngi-map-detail-trends"); const analysis = detail.querySelector(".ngi-market-analysis");
-                  if (heading) heading.textContent = country?.name || code;
+                  if (heading) heading.textContent = localizedCountryName(country) || code;
                   if (summary) summary.textContent = "현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.";
                   if (metrics) metrics.innerHTML = '<div><small>최신 신호</small><strong>—</strong></div><div><small>이력 관측</small><strong>—</strong></div><div><small>수집 소스</small><strong>—</strong></div>';
                   if (trends) trends.innerHTML = "<p>이 국가의 수집 데이터가 구성되어 있지 않습니다.</p>";
