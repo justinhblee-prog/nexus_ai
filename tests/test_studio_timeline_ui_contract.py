@@ -73,6 +73,10 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("studioUndoStack=studioUndoStack.filter(snapshot=>!containsAsset(snapshot))", self.workspace)
         self.assertIn("pruneStudioHistoryForDeletedAsset(assetId)", self.workspace)
 
+    def test_undo_warns_before_discarding_unsaved_subtitle_edits(self):
+        self.assertIn("function studioHasUnsavedCueEdits()", self.workspace)
+        self.assertIn("저장되지 않은 자막 수정은 취소됩니다.", self.workspace)
+
     def test_local_tts_and_asr_remain_loopback_only(self):
         self.assertIn("127.0.0.1:8766/synthesize", self.workspace)
         self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
