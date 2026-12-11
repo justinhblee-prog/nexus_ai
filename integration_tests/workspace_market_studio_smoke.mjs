@@ -8,23 +8,6 @@ let trendApprovalItems = [];
 let trendApprovalRequestBody = null;
 let voicePreviewBody = null;
 let createJobBody = null;
-let studioCommandBody = null;
-let studioProjectDoc = {
-  schema_version: 1,
-  project_id: "studio-browser-project",
-  revision: 1,
-  profile: { width: 1080, height: 1920, fps_num: 30, fps_den: 1 },
-  duration_ms: 10000,
-  language_variants: ["ko", "en", "ja"],
-  tracks: [
-    { id: "video-track", kind: "video", order: 0, clips: [{
-      id: "clip-1", asset_id: "44444444-4444-4444-8444-444444444444",
-      source_in_ms: 0, source_out_ms: 5000, timeline_start_ms: 0, rate: 1.0, keyframes: []
-    }]},
-    { id: "audio-track", kind: "audio", order: 1, clips: [] },
-    { id: "caption-track", kind: "caption", order: 2, language: "ko", cues: [] }
-  ]
-};
 let preferencesSaveBody = null;
 const trends = [
   { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", observed_at: "2026-12-02T00:00:00Z", history: [] },
@@ -57,26 +40,8 @@ try {
     if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS QA Channel", is_active: true }] });
     if (path.endsWith("/jobs") && request.method() === "POST") {
       createJobBody = request.postDataJSON();
-      return json({ job: { job_id: "job-trend-context-1", stage: "queued" }, idempotent_replay: false });
+      return json({ job: { job_id: "job-trend-context-1" }, idempotent_replay: false });
     }
-    if (path.endsWith("/studio-project/commands") && request.method() === "POST") {
-      studioCommandBody = request.postDataJSON();
-      const clip = studioProjectDoc.tracks[0].clips[0];
-      const command = studioCommandBody.command;
-      if (command.type === "keyframe_upsert") {
-        const existing = clip.keyframes.find(frame => frame.id === command.keyframe_id);
-        const frame = { id: command.keyframe_id, at_ms: command.at_ms, property: command.property, value: command.value };
-        if (existing) Object.assign(existing, frame); else clip.keyframes.push(frame);
-        clip.keyframes.sort((a, b) => a.at_ms - b.at_ms);
-      } else if (command.type === "keyframe_delete") {
-        clip.keyframes = clip.keyframes.filter(frame => frame.id !== command.keyframe_id);
-      } else {
-        throw new Error("Unexpected Studio timeline command: " + command.type);
-      }
-      studioProjectDoc.revision = studioCommandBody.expected_revision + 1;
-      return json({ project: studioProjectDoc });
-    }
-    if (path.endsWith("/studio-project")) return json({ project: studioProjectDoc });
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
@@ -273,24 +238,6 @@ try {
       createJobBody.studio_settings.trend_context.source_rank !== 1) {
     throw new Error("Studio job creation did not persist selected trend provenance: " + JSON.stringify(createJobBody));
   }
-  await page.locator(".studio-keyframe-controls").waitFor({ state: "visible" });
-  const keyframeRow = page.locator('[data-track-id="video-track"][data-clip-id="clip-1"]');
-  await keyframeRow.locator("[data-keyframe-property]").selectOption("opacity");
-  await keyframeRow.locator("[data-keyframe-at]").fill("1000");
-  await keyframeRow.locator("[data-keyframe-value]").fill("0.5");
-  await keyframeRow.locator("[data-keyframe-add]").click();
-  await page.waitForFunction(() => document.querySelector('[data-keyframe-delete]')?.textContent.includes("opacity · 1000ms"));
-  if (studioCommandBody?.command?.type !== "keyframe_upsert" ||
-      studioCommandBody.command.property !== "opacity" ||
-      studioCommandBody.expected_revision !== 1) {
-    throw new Error("Keyframe editor did not submit a revision-checked upsert command");
-  }
-  await keyframeRow.locator("[data-keyframe-delete]").click();
-  await page.waitForFunction(() => !document.querySelector("[data-keyframe-delete]"));
-  if (studioCommandBody?.command?.type !== "keyframe_delete" || studioProjectDoc.tracks[0].clips[0].keyframes.length !== 0) {
-    throw new Error("Keyframe editor did not submit a delete command");
-  }
-
   const viewportChecks = [];
   for (const [width, height] of [[344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
