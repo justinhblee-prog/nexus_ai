@@ -1,39 +1,26 @@
-## Current authoritative handover — 2026-12-11 — PR #175 latest validated code
+## Current authoritative handover — 2026-12-11 — PR #175 latest branch tip
 
 ### Repository and Preview
-- Canonical repo `justinhblee-prog/nexus_ai`; never use retired Shorts repo.
-- Draft PR [#175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, latest validated code HEAD `578f3a70646b743b08e109665e0acb40d397c739`, base `3b77131c1333a0b50e3ef2f614f0bfac46faa7f0`. OPEN / DRAFT / UNMERGED.
-- Vercel Preview READY: https://neural-network-dv1a7bkjm-justinhblee-9540.vercel.app, application code SHA `6d94a8c3`. Subsequent commits are migration filename/test/docs changes only; runtime code unchanged. No Production deployment. Docs/test-only Vercel checks remain rate-limited; do not retry or upgrade.
-- Latest validated code CI all SUCCESS: [NEXUS validation 48785368530](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48785368530), [UI/runtime 48785368596](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48785368596), [Graphify 48785368593](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48785368593), [Supabase local migrations 48785368507](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48785368507). 1,161 Python tests; Graphify 3,540 nodes / 8,012 edges / 302 source files; browser interactions and KO/EN/JA locale persistence, desktop/mobile, 30-output dry run, real MP4, Windows encrypted backup/restore, fresh DB replay, PKCE, RLS, asset and trend-context RPC isolation, scheduled claims, ACL checks and DB lint all passed.
+- Canonical repository: `justinhblee-prog/nexus_ai`; never use the retired Shorts repository.
+- Draft PR [#175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, exact branch tip `85881e6edacd07717d209b458b0d3f0a232430e7`, base `integration/nexus-combined-runtime-studio-20261210` at `3b77131c1333a0b50e3ef2f614f0bfac46faa7f0`. Compare: 42 ahead / 0 behind. OPEN / DRAFT / UNMERGED.
+- Exact-tip Preview READY: https://neural-network-cntf5f5mz-justinhblee-9540.vercel.app — deployment `dpl_FqBgJNiMeyADKLUYzMFAXAUC33nV`, source SHA exactly matches `85881e6...`. No Production deploy.
+- Exact-tip CI: NEXUS validation [48791542547](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48791542547), UI/runtime [48791542883](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48791542883), Graphify [48791542557](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48791542557), isolated Supabase [48791542718](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48791542718) — all SUCCESS. Coverage includes Python/frontend syntax, Playwright interactions, desktop/mobile, real MP4, Windows encrypted backup/restore, Graphify integrity/privacy, fresh isolated DB replay, RLS/ACL and DB lint.
+- Recent retained runtime error/fatal query for this Preview returned no matching records. This is not authenticated end-to-end acceptance.
 
-### Implemented
-- Map-first Global Intelligence dashboard with country detail, cross-market/cross-language panels and selected-trend propagation; KO/EN/JA support and persistence tested in browser.
-- Global Intelligence legacy-schema fallback for SQLSTATE 42703/PGRST204.
-- Production approval 403 fix via member-checked `read_hosted_shorts_job_trend_context` RPC. RPC returns only minimal trend context; non-members denied; delegated editor review fails closed while migration is absent; owner/admin access retained.
-- PostgreSQL integration tests verify workspace isolation, non-member denial, and RPC ACLs. API regression test verifies missing RPC 404 fails closed. Stale direct-settings SELECT fixtures removed.
+### Integrated implementation
+- Map-first Global Intelligence dashboard, selected-country analysis based on measured data, and KO/EN/JA localization.
+- Vercel-hosted Studio project/timeline persistence, immutable revisions, timeline editing, private job-scoped asset upload/preview/delete, atomic detach and durable cleanup retry journal.
+- Subtitle cue editing, SRT/VTT import/export, optional local WhisperX transcription, local Qwen3-TTS adapter and multilingual KO/EN/JA voice/dubbing paths.
+- Hosted renderer for video/image/audio tracks and timed captions; real MP4 render and inspection pass in CI.
+- Member-scoped trend-context RPC for delegated production review; non-members denied and delegated editor review fails closed until live migration is approved/applied. Human approval remains mandatory.
 
-### Live migration history — reconciled, not yet applied
-- Read-only reconciliation: 62 repo migration files / 55 live ledger entries. All 55 applied entries now have exact version+name file paths and matching SQL blob contents in the repository. Two previously live-only migrations recovered from historical branches; 26 mismatched filename prefixes aligned to live versions; 16 tests updated to new paths. Zero live-only entries and zero applied version/name mismatches remain.
-- Seven migrations pending, in order: `nexus_naver_search_trend_budget`, `nexus_multilingual_topic_identity`, `nexus_studio_asset_job_isolation`, `nexus_studio_asset_atomic_delete`, `nexus_studio_asset_storage_cleanup_retry`, `nexus_studio_asset_registration_atomic`, `nexus_member_scoped_studio_trend_context`.
-- Isolated fresh-DB migration replay, PKCE/RLS/Studio/trend-context/asset/scheduled-upload integration tests and DB lint pass. **No live migration was applied.** Before live rollout: verify current restorable backup, use an approved change window, run read-only production preflight, apply only the seven pending migrations in order, and verify schema/RLS/ACLs afterward.
-- Live preflight confirms required trend/approval tables exist and approval RLS is enabled; canonical topic columns and new member-scoped trend-context RPC are absent. Settings table remains private to service_role, which is expected. This explains current Global Intelligence legacy fallback and delegated-review fail-closed behavior.
+### Live database and remaining acceptance
+- Read-only live migration reconciliation: 62 repository files / 55 live entries; all 55 applied entries match exact repo version/name/SQL. Seven pending migrations remain: Naver search trend budget, multilingual topic identity, Studio asset job isolation, atomic asset delete, asset cleanup retry, atomic asset registration, member-scoped Studio trend context. Isolated replay passes; no live migration applied.
+- Live trend snapshot: 1,100 signals / 10,000 observations / 46 markets. Last successful daily scan 2026-12-10; worker disabled.
+- Supabase advisor reports 14 authenticated-executable SECURITY DEFINER findings, 14 RLS-enabled/no-policy informational findings and leaked-password protection disabled. Two private TikTok tables have RLS disabled but no anon/authenticated table grants in the read-only check; review as defense-in-depth, no automatic toggle.
+- Outstanding: authenticated Studio save/reopen and private asset lifecycle; authenticated Global Intelligence request; approved live migration rollout with verified backup/window; user-device Windows/Ollama/WhisperX/Qwen3-TTS; explicitly authorized private-only YouTube E2E; TikTok app/creator approval. Google OAuth already complete.
+- No live DB writes/migrations, Auth/ACL/credential changes, worker activation, provider upload/publication, merge, main write, force-push/history rewrite, Production deployment, paid upgrade or Cloudflare work.
 
-### Live data and remaining acceptance
-- Live trend snapshot: 1,100 signals / 10,000 observations / 46 markets. Last successful daily scan 2026-12-10 03:04:59 UTC: 1,036 items, 94 sources succeeded, 0 failed. No 12/11 scan claim; trend worker disabled.
-- Supabase advisor: leaked-password protection disabled; 14 existing authenticated-executable SECURITY DEFINER warnings and private RLS/performance notices. Review individually; no blanket revokes.
-- Still requires: authenticated Studio save/reopen/private asset lifecycle; authenticated Global Intelligence request after migration; user-device Windows/Ollama/WhisperX/Qwen3-TTS acceptance; explicitly approved private-only YouTube E2E; TikTok app/creator approval and provider E2E. Google OAuth already complete.
-- Live migrations, Auth/ACL/credential changes, worker activation and provider publication remain approval-gated.
-
-### Safety
-No live DB writes/migrations, Auth/ACL/credential changes, worker activation, provider upload/publication, merge, main write, force-push/history rewrite, Production deployment, paid upgrade, or Cloudflare work.
-
----
-
----
-
----
-
----
 
 ## Current authoritative handover — 2026-12-11 — PR #174 exact HEAD
 
