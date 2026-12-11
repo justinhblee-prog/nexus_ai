@@ -1,5 +1,6 @@
 """Regression checks for the Global Intelligence loading experience."""
 from pathlib import Path
+import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -215,3 +216,53 @@ def test_dynamic_copy_translation_is_shared_by_text_and_accessibility_attributes
     assert "const translated=translateText(core);" in source
     assert "const next=translateText(state.source);" in source
     assert "const attributes=['title','placeholder','aria-label'];" in source
+
+
+class TestDynamicGlobalIntelligenceI18n(unittest.TestCase):
+    def setUp(self):
+        self.source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+
+    def test_remaining_dynamic_labels_have_english_and_japanese_translations(self):
+        import json
+        import re
+
+        match = re.search(r"const dictionaries=(\{.*?\});", self.source, re.S)
+        self.assertIsNotNone(match)
+        dictionaries = json.loads(match.group(1))
+        required_copy = (
+            "공개 피드 수집 상태", "성공 소스", "실패 소스",
+            "날짜별 시장 관측 재생", "전체 작업 진행 현황",
+            "워크스페이스 작업 API와 승인 목록 기준", "수집·제작 실패",
+            "승인 요청", "승인·전결 관리 ↗", "국가 간 공통 관측 트렌드",
+            "다국어 동일 주제 분석", "다국어 엔티티 검토 후보",
+            "지역별 주요 관측", "수집 소스 상태", "수집된 주요 신호",
+            "글로벌 관측 추이", "국가별 수집 현황", "수집된 트렌드 신호",
+            "전체 카테고리", "필터 초기화", "관측 출처 ↗",
+            "식별 근거 ↗", "원문 링크 미제공",
+        )
+        for locale in ("en", "ja"):
+            for phrase in required_copy:
+                self.assertTrue(dictionaries[locale].get(phrase), f"Missing {locale}: {phrase}")
+                self.assertNotEqual(dictionaries[locale][phrase], phrase)
+
+    def test_dynamic_count_and_evidence_patterns_cover_both_locales(self):
+        required_patterns = (
+            r"/^변화율 측정 (\d+) \/ (\d+)$/",
+            r"/^(\d+)개 국가 경계 · (\d+)개 수집 대상 시장$/",
+            r"/^(\d+)개 작업$/",
+            r"/^(\d+)개 시장 · (\d+)개 출처$/",
+            r"/^(\d+)개 표시 \/ 조회된 (\d+)개 · 전체 관측 (\d+)개$/",
+            r"/^검증 방식: (.+) · 동일 엔티티 식별이며 전파 인과관계가 아닙니다$/",
+            r"/^시장 간 매칭 기준: (.+) · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다\.$/",
+            r"/^저장된 기록 (\d+)건 · 전파 경로 아님$/",
+        )
+        for pattern in required_patterns:
+            self.assertIn(pattern, self.source)
+        for translation in ("Measured change", "変化率の測定", "country outlines", "か国の国境"):
+            self.assertIn(translation, self.source)
+
+    def test_dynamic_translation_is_shared_by_text_and_accessibility_attributes(self):
+        self.assertIn("function translateText(core)", self.source)
+        self.assertIn("const translated=translateText(core);", self.source)
+        self.assertIn("const next=translateText(state.source);", self.source)
+        self.assertIn("const attributes=['title','placeholder','aria-label'];", self.source)
