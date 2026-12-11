@@ -48,7 +48,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('.ngi-category-track i', self.css)
 
     def test_dashboard_shows_actual_coverage_note_and_cross_market_regions(self):
-        self.assertIn('global.coverage_note', self.js)
+        self.assertIn('국가별 미관측은 트렌드 부재를 의미하지 않습니다', self.js)
         self.assertIn('item.regions', self.js)
         self.assertIn('cross_market_topics', self.api)
 
@@ -382,7 +382,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("aspect-ratio: 2 / 1;", self.css)
         self.assertIn('data-map-detail aria-live="polite"', self.js)
         self.assertIn('url.searchParams.set("region", region)', self.js)
-        self.assertIn("const market = (data.country_coverage || []).find", self.js)
+        self.assertIn("render(detached, data, selectTrend, pipeline, normalizedRegion, () => {}, fetchEvidence)", self.js)
 
     def test_global_map_can_render_explicit_demo_data_without_api_fetch(self):
         self.assertIn('sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null', (ROOT / "workspace.html").read_text(encoding="utf-8"))
