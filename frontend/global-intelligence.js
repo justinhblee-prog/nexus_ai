@@ -163,7 +163,7 @@
       const x = 20 + (coordinates[0] + 180) / 360 * 960;
       const y = 18 + (90 - coordinates[1]) / 180 * 464;
       const status = country ? (country.coverage_status || "not_observed") : "not_configured";
-      const knownName = country?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code;
+      const knownName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || country?.name || code;
       return { code, name: knownName, x, y, status, signals: signalCount(country?.signal_count), observations: signalCount(country?.observation_count) };
     });
     const countryShapes = NEXUS_WORLD_COUNTRIES.map((country) => {
@@ -180,11 +180,11 @@
     const mapMarkup = `<section class="ngi-section ngi-market-map" aria-label="Interactive world market map">
       <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL MARKET MAP</span><h3>국가별 시장 신호 지도</h3><p class="ngi-disclaimer">국가를 선택하면 기존 수집 대상 시장의 트렌드와 수집 상태를 확인할 수 있습니다.</p></div><span>${number(NEXUS_WORLD_COUNTRIES.length)}개 국가 경계 · ${number(mapPoints.length)}개 수집 대상 시장</span></div>
       <div class="ngi-map-layout"><div class="ngi-map-frame"><svg class="ngi-world-map" viewBox="0 0 1000 500" role="group" aria-label="Interactive global market collection map">
-        <defs><pattern id="ngi-map-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="ngi-map-gridline" fill="none"/></pattern><linearGradient id="ngi-map-land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#244968"/><stop offset="1" stop-color="#10283e"/></linearGradient></defs>
+        <defs><pattern id="ngi-map-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="ngi-map-gridline" fill="none"/></pattern><linearGradient id="ngi-map-land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#244968"/><stop offset="1" stop-color="#10283e"/></linearGradient><marker id="ngi-map-route-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#63d9ff"/></marker></defs>
         <rect width="1000" height="500" fill="url(#ngi-map-grid)"/>
         <g class="ngi-graticule"><path d="M0 125H1000M0 250H1000M0 375H1000M250 0V500M500 0V500M750 0V500"/></g>
         <g class="ngi-country-shapes" fill-rule="evenodd">${countryShapes}</g>
-        <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g>
+        <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g><g class="ngi-map-propagation-routes" data-map-propagation-routes aria-hidden="true"></g>
         <text class="ngi-map-label" x="115" y="275">AMERICAS</text><text class="ngi-map-label" x="475" y="55">EUROPE / AFRICA</text><text class="ngi-map-label" x="770" y="300">ASIA PACIFIC</text>
       </svg></div>
       <aside class="ngi-map-detail" data-map-detail aria-live="polite">
@@ -414,7 +414,7 @@
         const rawSignals = market?.signal_count;
         const signals = rawSignals === null || rawSignals === undefined || rawSignals === "" || !Number.isFinite(Number(rawSignals))
           ? null : Number(rawSignals);
-        return { code, name: market?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code,
+        return { code, name: localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || market?.name || code,
           status: market?.coverage_status || null, signals };
       });
       const hasMultiMarketObservation = marketNames.length > 1;
@@ -426,11 +426,34 @@
           if (aValid && a._time !== b._time) return a._time - b._time;
           return String(a.region || "").localeCompare(String(b.region || ""));
         });
+
+      // Draw only timestamp-backed observation order. This is a visual sequence of evidence,
+      // not a claim that one market caused another market's trend.
+      const routeCodes = [];
+      rawEvidenceTimeline.forEach((entry) => {
+        const code = String(entry.region || "").trim().toUpperCase();
+        if (entry.timestamp_basis === "source_observed_at" && Number.isFinite(entry._time)
+          && NEXUS_MARKET_COORDINATES[code] && routeCodes[routeCodes.length - 1] !== code) routeCodes.push(code);
+      });
+      const routeMarkup = routeCodes.slice(1).map((code, index) => {
+        const from = NEXUS_MARKET_COORDINATES[routeCodes[index]];
+        const to = NEXUS_MARKET_COORDINATES[code];
+        const x1 = 20 + (from[0] + 180) / 360 * 960, y1 = 18 + (90 - from[1]) / 180 * 464;
+        const x2 = 20 + (to[0] + 180) / 360 * 960, y2 = 18 + (90 - to[1]) / 180 * 464;
+        const bend = Math.max(-34, Math.min(34, (x2 - x1) * 0.08));
+        const title = routeCodes[index] + " → " + code;
+        return `<path class="ngi-propagation-route" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#ngi-map-route-arrow)"><title>${esc(title)}</title></path>`;
+      }).join("");
+      const routeLayer = root.querySelector("[data-map-propagation-routes]");
+      if (routeLayer) routeLayer.innerHTML = routeMarkup;
+      const routeSummary = routeCodes.length > 1
+        ? "지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다. 인과적 전파를 확정하지 않습니다."
+        : "출처 관측 시각이 포함된 복수 시장 기록이 부족해 지도 경로를 표시하지 않습니다.";
       const earliestEvidenceTime = rawEvidenceTimeline.find((entry) => Number.isFinite(entry._time))?._time ?? null;
       const firstObservedByMarket = new Set();
       const evidenceTimeline = rawEvidenceTimeline.map((entry, index) => {
         const code = String(entry.region || "").trim().toUpperCase();
-        const marketName = coverageByRegion.get(code)?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)?.name || code || "시장 미확인";
+        const marketName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || coverageByRegion.get(code)?.name || code || "시장 미확인";
         const sourceName = entry.source_name || "출처 미확인";
         const timestampBasisLabel = entry.timestamp_basis === "source_observed_at"
           ? "출처 관측 시각" : "신호 저장 시각 · 출처 관측 시각 미제공";
@@ -454,10 +477,10 @@
         const signalText = market.signals === null ? "수치 미제공" : number(market.signals) + " signals";
         return `<article class="ngi-propagation-node"><span>${esc(market.code)}</span><strong>${esc(market.name)}</strong><small>${esc(coverageText)} · ${esc(signalText)}</small></article>`;
       }).join("");
-      const originName = coverageByRegion.get(marketCode)?.name || NEXUS_WORLD_COUNTRIES.find((item) => item.code === marketCode)?.name || marketCode || "시장 미확인";
+      const originName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === marketCode)) || coverageByRegion.get(marketCode)?.name || marketCode || "시장 미확인";
       propagationPanel.innerHTML = `<div class="ngi-section-head"><div><span class="ngi-kicker">SELECTED SIGNAL / ${esc(marketCode || "GLOBAL")}</span><h3>${esc(topic || "제목 미확인")}</h3></div><span class="ngi-propagation-state">${hasMultiMarketObservation ? "다중 시장 공통 관측" : "단일 시장 관측"}</span></div>
         <div class="ngi-propagation-origin"><span class="ngi-origin-pulse"></span><div><small>SELECTED OBSERVATION · 최초 발원 확정 아님</small><strong>${esc(originName)}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${esc(trend.observed_at || "관측 시각 미제공")} · ${esc(({success:"수집 성공",failed:"수집 실패",unknown:"상태 미확인"})[trend.source_status] || "상태 미확인")}</span></div></div>
-        <p class="ngi-propagation-match">시장 간 매칭 기준: ${esc(matchMethod)} · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다.</p>
+        <p class="ngi-propagation-match">시장 간 매칭 기준: ${esc(matchMethod)} · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다.</p><p class="ngi-disclaimer">${esc(routeSummary)}</p>
         ${multilingualPanel}
         ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 제목(공백·대소문자 정규화)이 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.</p>${evidenceTimeline ? `<div class="ngi-evidence-timeline" aria-label="Chronological source observations"><div class="ngi-evidence-heading"><strong>관측 기록 타임라인</strong><span>시간순 정렬 · 전파 경로 아님</span></div><div class="ngi-evidence-replay" data-evidence-replay><div class="ngi-evidence-replay-head"><strong>관측 순서 탐색</strong><span>저장된 기록 ${number(rawEvidenceTimeline.length)}건 · 전파 경로 아님</span></div><div class="ngi-evidence-replay-controls"><button type="button" data-evidence-prev disabled>이전</button><input type="range" min="0" max="${Math.max(0, rawEvidenceTimeline.length - 1)}" step="1" value="0" data-evidence-scrubber aria-label="관측 기록 순서 선택"><button type="button" data-evidence-next ${rawEvidenceTimeline.length < 2 ? "disabled" : ""}>다음</button><output data-evidence-position>1 / ${number(rawEvidenceTimeline.length)}</output></div><p data-evidence-context aria-live="polite">첫 번째 기록을 선택했습니다. 순서는 관측 시각의 정렬이며 전파 경로를 의미하지 않습니다.</p></div>${evidenceTimeline}</div>` : ""}` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
         <div class="ngi-propagation-actions"><button type="button" data-propagation-focus="${esc(marketCode)}" ${marketCode ? "" : "disabled"}>관측 시장 지도에서 보기</button>${data.gdelt_evidence_enabled ? '<button type="button" data-gdelt-evidence>선택 트렌드 뉴스 근거 조회 · 최근 7일</button>' : ""}<span>관측 사실과 전파 가설을 분리해 표시합니다.</span></div>${data.gdelt_evidence_enabled ? '<div class="ngi-gdelt-evidence" data-gdelt-results aria-live="polite"></div>' : ""}`;
