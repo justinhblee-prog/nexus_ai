@@ -31,6 +31,10 @@
    [/^이번 요청에서 검사한 시장: (.+?)(?: · 대체 수집 대상: (.+))?$/, (markets,fallback)=>`今回のリクエストで確認した市場: ${markets}${fallback?` · 代替収集対象: ${fallback}`:''}`]
   ]
  };
+ dictionaries.en["선택 국가 데이터를 불러오는 중…"]="Loading selected market data…";
+ dictionaries.ja["선택 국가 데이터를 불러오는 중…"]="選択した市場データを読み込み中…";
+ dictionaries.en["국가 데이터를 불러오지 못했습니다. "]="Could not load market data. ";
+ dictionaries.ja["국가 데이터를 불러오지 못했습니다. "]="市場データを読み込めませんでした。";
  function translateText(core){
   if(activeLocale==='ko')return core;
   const exact=dictionaries[activeLocale]?.[core];
