@@ -1584,3 +1584,16 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Live rollout still requires verified restorable backup and approved change window; run read-only preflight, apply only seven pending migrations in chronological order, verify schema/RLS/ACLs, then perform authenticated Studio/Global Intelligence E2E. Trend worker remains disabled.
 - Remaining device/provider acceptance: Windows/Ollama/WhisperX/Qwen3-TTS, explicitly approved private-only YouTube E2E, TikTok app/creator approval. Auth settings and ACL changes remain separately approval-gated.
 - Safety unchanged: no live DB mutation, Auth/ACL/credential changes, worker activation, provider publication, merge, main write, force-push, Production deployment, paid upgrade or Cloudflare work.
+
+
+---
+
+## NEXUS-PR175-EXACT-TIP-PREVIEW-AND-TRACK-RECONCILIATION-20261211
+
+- Current integrated candidate: PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`, exact branch tip `85881e6edacd07717d209b458b0d3f0a232430e7`; base integration branch at `3b77131c1333a0b50e3ef2f614f0bfac46faa7f0`. Compare confirms 42 commits ahead / 0 behind. PR remains OPEN / DRAFT / UNMERGED.
+- Exact-tip Vercel Preview is READY at https://neural-network-cntf5f5mz-justinhblee-9540.vercel.app (deployment `dpl_FqBgJNiMeyADKLUYzMFAXAUC33nV`, source SHA exactly equals branch tip).
+- Exact-tip workflows all SUCCESS: NEXUS validation `48791542547`, UI/runtime `48791542883`, Graphify `48791542557`, isolated Supabase `48791542718`. Job-level validation passed for Python/frontend syntax, browser interactions, desktop/mobile, real MP4 render/inspection, Windows encrypted backup/isolated restore, Graphify integrity/privacy, fresh isolated migration replay, RLS/ACL and DB lint.
+- Issue #54 was reconciled with current implementation: Studio is integrated in the Vercel-first candidate via PR #174/#175; remaining waveform/keyframe and full responsive polish, speech/device quality, product-wide localization, authenticated real-user workflow and live/provider acceptance remain open.
+- Issue #24 was updated with current integration baseline and parallel execution rule; historical PR #22–#33 notes remain historical.
+- Live Supabase remains read-only: 55 applied entries match exact repository SQL; seven pending migrations; no live migration or worker activation. Auth/ACL changes remain owner-approved only.
+- Safety unchanged: no merge/main write, force-push/history rewrite, Production deployment, live DB mutation, Auth/ACL/credential changes, worker activation, provider upload/publication, paid upgrade or Cloudflare deployment.
