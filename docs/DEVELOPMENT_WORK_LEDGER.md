@@ -1,6 +1,6 @@
 ## NEXUS-ARTICLE-HISTORY-SOURCE-URL-ISOLATION-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: current trend rows preserve distinct same-title article URLs, but historical observations were grouped only by market, source name, and normalized title. Distinct articles from one feed therefore inherited each other's history and could produce misleading per-article comparisons.
 - Fix: include the normalized source URL in both historical observation indexing and current-item lookup. Rows without a source URL match only other URL-less rows; no ambiguous fallback to a different article is attempted.
 - Track/write sets: backend read model `hosted_trend_store.py`; regression test `tests/test_hosted_trend_store.py`.
@@ -11,7 +11,7 @@
 
 ## NEXUS-MARKET-FRESHNESS-KPI-CLARITY-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: the map and country cards distinguished fresh signals from historical-only signals, but the top-level observed-market KPI still presented the historical signal footprint without showing the fresh subset. This could make a stale-only market count look current at a glance.
 - Fix: retain the historical observed-market total for continuity, and show fresh-observed and stale-only market counts directly beneath it. Missing summary fields remain unknown (`—`) rather than being fabricated as zero.
 - Track/write sets: frontend `frontend/global-intelligence.js` and `frontend/global-intelligence.css`; UI contract `tests/test_global_intelligence_ui.py`.
@@ -21,7 +21,7 @@
 
 ## NEXUS-MAP-STALE-ONLY-SHAPE-STATUS-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: the map marker used each market's raw coverage status, but the SVG country-shape allowlist omitted `stale_only`; countries with historical-only signals were therefore painted as `not_observed` on the main map while their marker/card showed stale-only.
 - Fix: preserve `stale_only` as a first-class country-shape status and add a UI contract assertion so map polygons, markers, and market cards agree.
 - Track/write sets: frontend `frontend/global-intelligence.js`; UI contract `tests/test_global_intelligence_ui.py`.
@@ -31,7 +31,7 @@
 
 ## NEXUS-MARKET-COVERAGE-STALE-ONLY-STATUS-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: a market with retained signal rows but a failed latest source scan was labeled `observed`, visually implying fresh coverage despite zero fresh signals.
 - Fix: market coverage now distinguishes fresh `observed` from `stale_only`; global summary separately reports fresh-observed and stale-only market counts while retaining historical observed counts. The map/detail label explicitly warns that only historical signals remain.
 - Track/write sets: backend aggregation `hosted_trend_store.py`; UI label `frontend/global-intelligence.js`; regression test `tests/test_hosted_trend_store.py`.
@@ -42,7 +42,7 @@
 
 ## NEXUS-IDENTITY-CANDIDATE-PROVENANCE-DEDUP-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: cross-language candidate mining deduplicated observations by market, language, topic, and source name while omitting source URL. Distinct articles from the same feed could collapse into one arbitrary evidence record, weakening provenance and reviewability.
 - Fix: include normalized source URL in the observation identity and deterministic ordering. Exact duplicate rows still collapse; distinct article URLs remain separate review candidates.
 - Track/write sets: data-intelligence backend `trend_identity_candidates.py`; regression tests `tests/test_trend_identity_candidates.py`.
@@ -53,7 +53,7 @@
 
 ## NEXUS-IDENTITY-REVIEW-SOURCE-URL-FRESHNESS-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: candidate approval previously matched current local trend rows by period, market, source name, and topic but did not compare the source URL captured in candidate evidence. A source URL could change after candidate creation and still be stamped as human-verified.
 - Fix: approval now requires the current source row URL to exactly match the validated HTTPS URL in the candidate evidence. A changed or replaced source link leaves the candidate pending and rolls back every identity stamp.
 - Track/write sets: data-intelligence backend `trend_identity_candidates.py`; regression tests `tests/test_trend_identity_candidates.py`.
@@ -64,7 +64,7 @@
 
 ## NEXUS-MARKET-SCOPE-OVERLAP-GUARD-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Scope: cross-market exact-title overlap and evidence rails must count only the configured country/market allowlist. `GLOBAL`, `UN`, and unrecognized region codes remain source observations but cannot manufacture multi-market spread, market counts, or propagation evidence.
 - Track: backend/data intelligence; write sets `hosted_trend_store.py` and `tests/test_hosted_trend_store.py`.
 - Implementation commit: `30560da6670a16afae9c1b62f35632e4302d3d7d`; regression test commit: `0f90345c87bce5dbf3eebff12d530d3973e8d9cc`.
@@ -1465,3 +1465,21 @@ This entry supersedes older dashboard Preview and integration-candidate status a
 - A direct source audit finds no duplicate `on*` assignments across the 49 audited workspace element/event pairs. Exact-head acceptance: **VERIFIED** on `1877e50fd08d4d7584d802f738fd1b71ecc04dcf`: NEXUS validation #48681415888 (1,113 Python tests), UI/runtime #48681415923, isolated Supabase #48681415912, and Graphify #48681415894 all **SUCCESS** with matching `head_sha`. Vercel Preview `dpl_EAuz25XTJ3WSWBGzdC9Y8dHyZuoq` is READY; `/healthz` and `/` returned HTTP 200; served HTML contains one assignment each for Studio create, voice preview, voice rate, and voice pitch; no runtime logs were returned.
 - Safety: no authenticated job creation, live data mutation, worker activation, upload, merge, or deployment action.
 - Final reconciliation: `1877e50fd08d4d7584d802f738fd1b71ecc04dcf` is the latest code/test head with all four required exact-head workflows successful; the subsequent documentation-only reconciliation is recorded in the current PR history. Cloudflare Worker build remains a separate blocked/not-deployed integration; Vercel Preview is healthy.
+
+
+## NEXUS-PR174-EXACT-HEAD-RECONCILIATION-20261211 — latest integrated candidate
+
+- **Status: VERIFIED (repository code, regression suite, UI/runtime, isolated database validation, Graphify, and Vercel Preview); real-user/provider/live-database acceptance remains separately gated.**
+- Canonical repository: `justinhblee-prog/nexus_ai`; [Draft PR #174](https://github.com/justinhblee-prog/nexus_ai/pull/174), branch `integration/nexus-combined-runtime-studio-20261210`, base `feat/nexus-global-intelligence-command-center-20261208`.
+- Exact current PR HEAD: `5d2e3acf84a3f5e1f84809dbb0c59cca064eb9d7`. PR remains **OPEN / DRAFT / UNMERGED / mergeable**.
+- All four required PR-triggered workflows completed **SUCCESS** on this exact SHA (verified through each run's `head_sha`):
+  - NEXUS validation [#48682131409](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48682131409).
+  - UI/runtime [#48682131363](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48682131363).
+  - Isolated Supabase migration/RLS validation [#48682131437](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48682131437).
+  - Graphify code-only validation [#48682131377](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48682131377).
+- The exact-SHA Vercel Preview is **READY**: deployment `dpl_9xix1kszHdKPAQSSUxez2jCr46iF`, [Preview URL](https://neural-network-77nya58x7-justinhblee-9540.vercel.app). Deployment metadata confirms the same branch and commit. The separate Vercel free daily build-quota failure comment does not invalidate this already-READY deployment; no upgrade or quota workaround was used.
+- The seven active implementation entries at the top of this ledger (article-history source URL isolation, market freshness KPI clarity, stale-only map shape status, stale-only market coverage, candidate provenance deduplication, source-URL freshness on identity approval, and market-scope overlap guard) are now **VERIFIED** against the exact current PR head. The atomic multilingual identity review entry is likewise included in the current Python regression suite and exact-head NEXUS validation.
+- The four workflows collectively cover backend compilation/Python regression, frontend syntax and browser/runtime interactions, desktop/mobile UI, Windows encrypted backup/isolated restore, production runtime image/MP4 rendering, empty-database migration replay, synthetic two-user RLS and Studio asset/scheduled-upload isolation, ACL/schema lint, and code-only graph/privacy checks. Do not reinterpret isolated two-user RLS fixtures as authenticated hosted-user E2E.
+- Remaining gates are distinct and unchanged: authenticated hosted Studio save/reload + private-media lifecycle; reproduction of the previously reported signed-in Global Intelligence HTTP 400 with sanitized request evidence; owner-approved live Supabase migrations and separately authorized trend-worker activation; user-device local Windows/Ollama/TTS acceptance; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E. Existing Google OAuth remains completed; do not request re-consent without provider evidence.
+- Vercel runtime-log connector access previously returned 403; this is a tooling permission limitation, not evidence of Preview failure. Do not infer the cause of the authenticated HTTP 400 without a real authenticated request and provider error code.
+- Safety: no merge, main write, force-push, history rewrite, Production deployment, live Supabase mutation, hosted worker activation, credential change, public provider upload/publishing, paid upgrade, or Cloudflare work.
