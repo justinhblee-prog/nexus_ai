@@ -242,7 +242,9 @@ try {
       const form = document.querySelector("#create-form .form");
       const planner = document.querySelector("#production-plan-form");
       const editor = document.querySelector(".studio-editor");
-      const rects = [form, planner, editor].filter(Boolean).map(node => {
+      const mediaBin = document.querySelector(".studio-media-bin");
+      const keyframeControls = document.querySelector(".studio-keyframe-controls");
+      const rects = [form, planner, editor, mediaBin, keyframeControls].filter(Boolean).map(node => {
         const rect = node.getBoundingClientRect();
         return { left: rect.left, right: rect.right, width: rect.width, scrollWidth: node.scrollWidth, clientWidth: node.clientWidth };
       });
