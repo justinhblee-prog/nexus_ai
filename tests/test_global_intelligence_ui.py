@@ -312,6 +312,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('is-market-first', self.js)
         self.assertIn('is-earliest-record', self.js)
         self.assertIn("최초 관측", self.js)
+        self.assertNotIn("EARLIEST OBSERVED", self.css)
         self.assertIn("prefers-reduced-motion: no-preference", self.css)
 
     def test_selected_trend_propagation_panel_uses_observed_market_evidence_only(self):
