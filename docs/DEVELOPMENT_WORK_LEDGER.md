@@ -1597,3 +1597,13 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Issue #24 was updated with current integration baseline and parallel execution rule; historical PR #22–#33 notes remain historical.
 - Live Supabase remains read-only: 55 applied entries match exact repository SQL; seven pending migrations; no live migration or worker activation. Auth/ACL changes remain owner-approved only.
 - Safety unchanged: no merge/main write, force-push/history rewrite, Production deployment, live DB mutation, Auth/ACL/credential changes, worker activation, provider upload/publication, paid upgrade or Cloudflare deployment.
+
+
+## Exact-tip Vercel Preview verification — 2026-12-12
+
+- PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211` exact tip: `483bff361f16fc319826e3b791c95390600cf56b`.
+- Exact-tip Vercel Preview is READY: https://neural-network-bt52om913-justinhblee-9540.vercel.app (deployment `dpl_9qct8P9fXqWbTgxg3awX6oYiT6A1`). Source SHA verified exactly; Vercel Preview-only environment values were set for Supabase URL, publishable key, and hosted auth enablement. Production and other branches were not changed.
+- Live HTTP smoke: app root 200; `/api/hosted/auth-config` 200; unauthenticated `/api/hosted/me` and `/api/hosted/workspaces` return 401 with `Valid Supabase bearer token required`. This proves the hosted configuration endpoint and unauthenticated denial only; it does not prove a real signed-in user journey.
+- Exact-tip CI: 1,183 Python tests; frontend syntax; UI/runtime browser tests and real MP4 rendering; Windows encrypted backup/restore; Graphify 3,582 nodes / 8,101 edges / 305 source files; isolated Supabase migration replay and DB lint all passed.
+- PR #175 remains Draft/Open/Unmerged. Seven live migrations remain pending and were not applied. Live Auth/ACL settings, worker activation, YouTube private E2E, TikTok approval, Production deployment, and merge remain separately gated. No Cloudflare deployment.
+- Next acceptance work: signed-in Preview session through trend → project → private media → timeline/keyframes → subtitles/dubbing → render/download → policy/review; Windows local speech stack/device acceptance; final product-wide dynamic KO/EN/JA accessibility/copy audit. Do not label these complete from CI or anonymous HTTP checks.
