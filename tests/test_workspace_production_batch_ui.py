@@ -27,7 +27,9 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
         studio = html.split('<section class="view" id="view-studio">', 1)[1].split(
             '<section class="view" id="view-review">', 1
         )[0]
-        self.assertIn('class="market-hero"', dashboard)
+        self.assertIn('id="global-intelligence-root"', dashboard)
+        self.assertNotIn('class="market-hero"', dashboard)
+        self.assertNotIn('class="nexus-global-banner"', dashboard)
         self.assertNotIn('id="production-planner"', dashboard)
         self.assertIn('id="production-planner"', studio)
         self.assertIn('id="studio-script"', studio)
@@ -56,12 +58,11 @@ class WorkspaceProductionBatchUiTests(unittest.TestCase):
 
 
     def test_market_freshness_identifies_mixed_shared_and_fallback_feeds(self):
-        html = pathlib.Path("workspace.html").read_text(encoding="utf-8")
-        self.assertIn("저장 + 실시간 공개 피드", html)
-        self.assertIn("result.fallback_scan?.status", html)
-        self.assertIn("보충 ", html)
-        self.assertIn("출처 상태 미확인", html)
-        self.assertIn("t.source_status==='failed'", html)
+        source = pathlib.Path("frontend/global-intelligence.js").read_text(encoding="utf-8")
+        self.assertIn("data.fallback_scan || data.scan", source)
+        self.assertIn("source_summary", source)
+        self.assertIn("failedSourceEntries", source)
+        self.assertIn("scan.status", source)
 
 if __name__ == "__main__":
     unittest.main()
