@@ -8,6 +8,8 @@ from unittest.mock import Mock, patch
 from uuid import UUID
 
 from fastapi import HTTPException
+
+from supabase_rest import SupabaseRestError
 from starlette.requests import Request
 
 
@@ -314,6 +316,9 @@ if __name__ == "__main__":
             [],
             [{"production_approval_mode": "delegated"}],
         ]
+        client.rpc.side_effect = SupabaseRestError(
+            404, "Requested workspace operation was not found", provider_code="PGRST202"
+        )
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
             self.api, "_require_workspace_member", return_value="editor"
         ), patch.object(self.api, "_hosted_user_has_delegated_authority") as delegated_check:
@@ -325,3 +330,46 @@ if __name__ == "__main__":
         delegated_check.assert_not_called()
         queried_tables = [call.args[0] for call in client.select.call_args_list]
         self.assertNotIn("shorts_job_studio_settings", queried_tables)
+
+
+    def test_delegated_production_review_uses_minimal_member_scoped_context_rpc(self):
+        client = Mock()
+        approval = {
+            "approval_id": str(APPROVAL_ID),
+            "job_id": "66666666-6666-4666-8666-666666666666",
+            "requested_by": DELEGATE_ID,
+            "status": "pending",
+        }
+        job = {
+            "job_id": approval["job_id"],
+            "channel_id": "77777777-7777-4777-8777-777777777777",
+            "topic": "AI agents",
+            "title": "AI agents",
+            "stage": "queued",
+            "created_by": DELEGATE_ID,
+        }
+        client.select.side_effect = [
+            [approval],
+            [job],
+            [],
+            [{"production_approval_mode": "delegated"}],
+        ]
+        client.rpc.return_value = [{
+            "job_id": approval["job_id"],
+            "trend_context": {"region": "KR", "category": "technology"},
+        }]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True) as delegated_check:
+            result = self.api.hosted_production_approvals_list(
+                WORKSPACE_ID, self.request(method="GET")
+            )
+        self.assertTrue(result["items"][0]["can_review"])
+        self.assertTrue(result["delegated_review_context_available"])
+        client.rpc.assert_called_once_with("read_hosted_shorts_job_trend_context", {
+            "p_workspace_id": WORKSPACE_ID,
+            "p_job_ids": [approval["job_id"]],
+        })
+        scope = delegated_check.call_args.args[3]
+        self.assertEqual(scope["country_code"], "KR")
+        self.assertEqual(scope["category"], "technology")
