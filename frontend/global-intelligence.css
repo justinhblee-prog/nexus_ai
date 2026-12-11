@@ -982,3 +982,23 @@
   #global-intelligence-root .ngi-market-map{padding:12px}
   #global-intelligence-root .ngi-market-map .ngi-map-frame{padding:4px}
 }
+
+/* Selected-market intelligence brief: only measured values are aggregated. */
+#global-intelligence-root .ngi-market-analysis{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:#060a14}
+#global-intelligence-root .ngi-market-analysis-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+#global-intelligence-root .ngi-market-analysis-head strong,#global-intelligence-root .ngi-market-leaders>strong{font-size:12px}
+#global-intelligence-root .ngi-market-analysis-head span,#global-intelligence-root .ngi-market-analysis p{font-size:10px;color:var(--muted)}
+#global-intelligence-root .ngi-market-analysis-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#global-intelligence-root .ngi-market-analysis-grid>div{min-width:0;padding:8px;border-radius:8px;background:#0b101d}
+#global-intelligence-root .ngi-market-analysis-grid small{display:block;color:var(--muted);font-size:9px}
+#global-intelligence-root .ngi-market-analysis-grid strong{display:block;margin-top:3px;font-size:15px;overflow-wrap:anywhere}
+#global-intelligence-root .ngi-market-analysis p{margin:8px 0}
+#global-intelligence-root .ngi-market-leaders{display:grid;gap:8px;margin-top:8px}
+#global-intelligence-root .ngi-market-leaders article{display:grid;gap:5px}
+#global-intelligence-root .ngi-market-leaders article>div{display:flex;justify-content:space-between;gap:8px;font-size:10px}
+#global-intelligence-root .ngi-market-leaders article>div strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#global-intelligence-root .ngi-market-leaders article>div span{flex:none;color:var(--muted)}
+#global-intelligence-root .ngi-market-leaders i{display:block;height:4px;border-radius:9px;background:var(--line);overflow:hidden}
+#global-intelligence-root .ngi-market-leaders em{display:block;height:100%;border-radius:9px;background:var(--accent,#5b91ff)}
+#global-intelligence-root .ngi-market-leaders .is-falling em{background:#ff7185}
+#global-intelligence-root .ngi-market-analysis-empty{font-size:10px;color:var(--muted)}
