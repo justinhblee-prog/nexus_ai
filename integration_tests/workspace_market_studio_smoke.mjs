@@ -172,6 +172,13 @@ try {
   if (!japaneseCountryCoverage.includes("カナダ") || !japaneseCountryCoverage.includes("ドイツ")) {
     throw new Error("Japanese UI locale did not translate configured country labels");
   }
+  const japaneseIntelligenceText = await radar.innerText();
+  if (!japaneseIntelligenceText.includes("178か国の国境 · 収集対象市場 46件")) {
+    throw new Error("Japanese UI locale did not translate interpolated map coverage counts");
+  }
+  if (!japaneseIntelligenceText.includes("2市場 · 2情報源") || !japaneseIntelligenceText.includes("0件のジョブ")) {
+    throw new Error("Japanese UI locale did not translate interpolated cross-market and workflow counts");
+  }
   await page.locator("#studio-project-status").evaluate(el => { el.textContent = "영상 생성"; });
   await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "動画生成中");
   await page.locator("#studio-project-status").evaluate(el => { el.textContent = "예약을 취소했습니다."; });
