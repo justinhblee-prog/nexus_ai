@@ -129,6 +129,8 @@ try {
       (await page.locator(".studio-media-bin h4").innerText()) !== "Media bin") {
     throw new Error("English UI locale did not translate media bin controls");
   }
+  await page.locator("#studio-project-status").evaluate(el => { el.textContent = "작업 준비"; });
+  await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "Preparing job");
   const englishLocaleResponse = await englishLocaleSave;
   if (!englishLocaleResponse.ok() || preferencesSaveBody?.locale !== "en") {
     throw new Error("English UI locale was not persisted to workspace preferences");
@@ -143,6 +145,8 @@ try {
       (await page.locator(".studio-media-bin h4").innerText()) !== "メディアライブラリ") {
     throw new Error("Japanese UI locale did not translate media bin controls");
   }
+  await page.locator("#studio-project-status").evaluate(el => { el.textContent = "영상 생성"; });
+  await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "動画生成中");
   await japaneseLocaleSave;
   const koreanLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("ko");
