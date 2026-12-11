@@ -59,7 +59,9 @@ try {
       return json({ approval });
     }
     if (path.endsWith("/trend-approvals")) return json({ items: trendApprovalItems });
-    if (path.endsWith("/intelligence")) return json({
+    if (path.endsWith("/intelligence")) {
+      if (url.searchParams.get("region") === "KR") await new Promise(resolve => setTimeout(resolve, 350));
+      return json({
       as_of: "2026-12-02T00:00:00Z",
       trends: [
         { country_code: "KR", topic: "Korea AI Creator Trend", category: "technology", source: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", source_status: "success", velocity_pct: 12.5, observed_at: "2026-12-02T00:00:00Z" },
@@ -93,7 +95,8 @@ try {
       category_summary: [{ category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
       global_timeseries: [], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" },
       fallback_scan: null, fallback_scanned_regions: [], fallback_regions: []
-    });
+      });
+    }
     if (path.endsWith("/trends")) return json({ items: trends, market_summary: {
       KR: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
       US: { signal_count: 1, source_count: 1, growth_signal_count: 0 },
@@ -224,6 +227,10 @@ try {
 
   await radar.locator(".ngi-market-map").evaluate(el => { window.__nexusMapBeforeCountrySelect = el; });
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await radar.locator(".ngi-detail-loading").waitFor({ state: "visible" });
+  const mapStayedMountedWhileLoading = await radar.locator(".ngi-market-map").evaluate(el => el === window.__nexusMapBeforeCountrySelect);
+  if (!mapStayedMountedWhileLoading) throw new Error("The world map must remain mounted while selected-market data is loading");
+  if (!(await radar.locator("[data-map-detail]").getAttribute("aria-busy"))) throw new Error("Selected-market detail must expose its busy state while loading");
   await page.waitForFunction(() => document.querySelector(".ngi-map-detail")?.textContent.includes("Korea AI Creator Trend"));
   const mapStayedMounted = await radar.locator(".ngi-market-map").evaluate(el => el === window.__nexusMapBeforeCountrySelect);
   if (!mapStayedMounted) throw new Error("Selecting a country remounted or navigated away from the world map");
