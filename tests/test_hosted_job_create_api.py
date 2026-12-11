@@ -607,6 +607,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             ],
             [{"production_approval_mode": "delegated"}],
         ]
+        client.rpc.return_value = [{"job_id": job_id, "trend_context": {"region": "KR", "category": "Technology"}}]
         with (
             patch.object(self.api, "_hosted_rest_client", return_value=client),
             patch.object(self.api, "_require_workspace_member", return_value="editor"),
