@@ -113,7 +113,7 @@ class StudioKeyframeContractTests(unittest.TestCase):
     def test_non_finite_values_and_duplicate_ids_are_rejected(self):
         document = project()
         document["tracks"][0]["clips"][0]["keyframes"] = [
-            {"id": "clip-1", "at_ms": 10, "property": "opacity", "value": float("nan")}
+            {"id": "kf-1", "at_ms": 10, "property": "opacity", "value": float("nan")}
         ]
         with self.assertRaises(ProjectValidationError):
             validate_project_document(document)
