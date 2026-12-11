@@ -317,3 +317,12 @@ def test_market_metrics_and_evidence_timestamps_follow_selected_locale():
     assert 'const activeLocale = () => window.NEXUS_I18N?.getLocale?.()' in source
     assert 'new Intl.NumberFormat(activeLocale(),' in source
     assert 'new Intl.DateTimeFormat(activeLocale(),' in source
+
+
+def test_locale_change_relabels_map_tooltips_and_refreshes_selected_market_metrics():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'document.addEventListener("nexus:localechange"' in source
+    assert 'node.querySelector("title")' in source
+    assert 'localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code))' in source
+    assert 'render(detached, currentData, selectTrend, pipeline, currentRegion' in source
+    assert 'liveDetail.replaceWith(nextDetail)' in source
