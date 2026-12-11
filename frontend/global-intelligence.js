@@ -584,9 +584,9 @@
         if (region && market && detailSummary) {
           detailSummary.textContent = coverageLabel(market.coverage_status);
         } else if (region && detailSummary && configuredMarkets.has(region)) {
-          detailSummary.textContent = region + " · 설정된 수집 대상 시장입니다. 아직 관측 데이터가 반환되지 않았습니다.";
+          detailSummary.textContent = "설정된 수집 대상 시장입니다. 아직 관측 데이터가 반환되지 않았습니다.";
         } else if (region && detailSummary) {
-          detailSummary.textContent = region + " · 현재 구성된 수집 대상 시장에 포함되지 않았습니다.";
+          detailSummary.textContent = "현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.";
         }
         root.querySelectorAll("[data-map-country]").forEach((point) => {
           const selectCountry = () => {
