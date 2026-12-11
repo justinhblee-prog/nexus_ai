@@ -145,6 +145,8 @@ try {
   }
   await page.locator("#studio-project-status").evaluate(el => { el.textContent = "작업 준비"; });
   await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "Preparing job");
+  await page.locator("#studio-project-status").evaluate(el => { el.textContent = "예약 시간을 변경했습니다."; });
+  await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "Scheduled time updated.");
   const englishLocaleResponse = await englishLocaleSave;
   if (!englishLocaleResponse.ok() || preferencesSaveBody?.locale !== "en") {
     throw new Error("English UI locale was not persisted to workspace preferences");
@@ -165,6 +167,8 @@ try {
   }
   await page.locator("#studio-project-status").evaluate(el => { el.textContent = "영상 생성"; });
   await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "動画生成中");
+  await page.locator("#studio-project-status").evaluate(el => { el.textContent = "예약을 취소했습니다."; });
+  await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "スケジュールをキャンセルしました。");
   await japaneseLocaleSave;
   const koreanLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("ko");
