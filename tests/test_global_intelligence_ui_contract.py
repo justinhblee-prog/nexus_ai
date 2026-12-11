@@ -310,3 +310,10 @@ def test_duplicate_country_collection_card_is_removed_from_map_first_dashboard()
     assert 'aria-label="Country coverage"' not in source
     assert '글로벌 트렌드 확산 지도' in source
     assert '날짜별 관측 기록 재생' in source
+
+
+def test_market_metrics_and_evidence_timestamps_follow_selected_locale():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'const activeLocale = () => window.NEXUS_I18N?.getLocale?.()' in source
+    assert 'new Intl.NumberFormat(activeLocale(),' in source
+    assert 'new Intl.DateTimeFormat(activeLocale(),' in source
