@@ -1,3 +1,39 @@
+## Current authoritative handover — 2026-12-11 — PR #175 exact HEAD
+
+### Repository and preview
+- Canonical repository: `justinhblee-prog/nexus_ai`; do not use the retired Shorts repository.
+- Draft PR [#175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, HEAD `59e2ff28caa902f8ad12eb1370ea90dec2f3c35b`, base integration HEAD `3b77131c1333a0b50e3ef2f614f0bfac46faa7f0`. OPEN / DRAFT / UNMERGED.
+- Exact-head Vercel Preview READY: https://neural-network-119x9wkin-justinhblee-9540.vercel.app. Root, JS, CSS, locale bundle, and healthz returned 200. No Production deployment.
+- Exact-head CI passed: NEXUS validation 48779148611 (1,160 Python tests), Graphify 48779148582 (3,530 nodes / 7,990 edges / 298 source files), NEXUS UI/runtime 48779148663 (desktop/mobile browser tests, Windows backup/restore, actual MP4 render). Render used libx264 fallback after NVENC was unavailable.
+
+### Work completed in PR #175
+- World map is now the primary full-width dashboard surface; country detail is adjacent; comparison panels follow the map.
+- Selected-trend propagation panel is mounted into the dashboard; causal direction is not invented without evidence.
+- English and Japanese propagation-panel strings added; Korean strings retained.
+- Added regression tests for Supabase PostgREST undefined-column SQLSTATE 42703 and the legacy trend projection fallback.
+- PR #175 remains a draft follow-up; do not merge or write to main without explicit authorization.
+
+### Live Supabase read-only audit
+- Project ACTIVE_HEALTHY, PostgreSQL 17.11.
+- 55 live migration ledger entries; 59 migration files in repository. Six repository migrations pending: Naver search trend budget, multilingual topic identity, Studio asset job isolation, atomic asset delete, Storage cleanup retry, and atomic asset registration. Two live-only migration ledger entries need source reconciliation: `nexus_workspace_aurora_theme` and `nexus_approval_rls_initplan_fix`.
+- Trend store contains 1,100 current signals and 10,000 observations across 46 markets. Last successful daily scan was 1,036 items / 94 sources successful / 0 failed at 2026-12-10 03:04:59 UTC. This is historical success, not proof of a fresh 2026-12-11 scan.
+- Global Intelligence 400s traced in Supabase logs to missing `canonical_topic_id` columns in both trend tables (SQLSTATE 42703); corresponding identity migration is pending. Code supports legacy projection fallback and PR #175 adds 42703 regression coverage. The recorded failures predate the exact-head Preview. A real authenticated post-deploy request remains unverified.
+- Supabase advisor reports leaked-password protection disabled and 14 authenticated-executable SECURITY DEFINER functions. Review individual RPC authorization; do not blanket-revoke. Auth setting and live grants remain approval-gated.
+
+### Remaining acceptance that requires owner/device/provider access
+- Authenticated Studio save/reopen and real private asset upload/delete/retry against the live schema.
+- Authenticated Global Intelligence request on exact-head Preview.
+- User-device Windows/Ollama/WhisperX/Qwen3-TTS hardware acceptance.
+- Explicitly approved private-only YouTube E2E.
+- TikTok app/creator approval and provider E2E.
+- Apply the six pending migrations only after owner-approved rollout window, backup, and rollback plan; keep worker disabled until separately approved.
+- Do not change leaked-password protection, Auth/ACL/grants, credentials, worker activation, or provider publication without explicit approval.
+
+### Safety
+No live DB writes/migrations, worker activation, Auth/ACL/credential changes, provider upload/publication, merge, main write, Production deployment, paid upgrade, or Cloudflare work.
+
+---
+
 ## Current authoritative handover — 2026-12-11 — PR #174 exact HEAD
 
 ### Repository and exact-head validation
