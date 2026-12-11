@@ -76,8 +76,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("ngi-kpi-detail", self.css)
 
     def test_source_kpi_does_not_claim_observed_sources_are_active(self):
-        self.assertIn("OBSERVED SOURCES", self.js)
-        self.assertNotIn("ACTIVE SOURCES", self.js)
+        self.assertIn("관측 출처", self.js)
+        self.assertNotIn("활성 출처", self.js)
 
     def test_dashboard_displays_on_demand_scanned_market_scope(self):
         self.assertIn("fallback_scanned_regions", self.js)
@@ -124,7 +124,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(".studio-editor>aside", self.css)
         self.assertIn(".studio-stage-phone", self.css)
         self.assertIn("콘텐츠 편집 작업 공간", workspace)
-        self.assertIn("EDITING WORKSPACE", workspace)
+        self.assertIn("편집 작업 공간", workspace)
 
     def test_operations_layout_places_navigation_on_the_right(self):
         self.assertIn(':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 218px}', self.css)
@@ -193,7 +193,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_world_map_is_primary_and_country_selection_calls_region_api(self):
         self.assertIn("ngi-map-intelligence", self.js)
-        self.assertIn("GLOBAL RISING SIGNALS", self.js)
+        self.assertIn("글로벌 상승 신호", self.js)
         self.assertIn("data-cross-topic", self.js)
         self.assertIn("relatedTrend = trends.find", self.js)
         self.assertIn("if (relatedTrend) el.addEventListener", self.js)
@@ -212,14 +212,14 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("시장별 관측 출처", self.js)
         self.assertIn("동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다", self.js)
         self.assertIn("cross_language_topics", self.js)
-        self.assertIn("VERIFIED CANONICAL ENTITY", self.js)
+        self.assertIn("검증된 표준 주제", self.js)
         self.assertIn("data-canonical-topic", self.js)
         self.assertIn("canonical_identity_metadata_available", self.js)
         self.assertIn("다국어 식별 메타데이터 스키마가 아직 활성화되지 않았습니다", self.js)
         self.assertIn("showPropagation(relatedTrend)", self.js)
         self.assertIn("현재 표시된 신호 목록에서 이 canonical ID", self.js)
         self.assertIn("crossLanguageMarkup", self.js)
-        self.assertIn("VERIFIED CANONICAL ENTITY", self.js)
+        self.assertIn("검증된 표준 주제", self.js)
         self.assertIn("canonicalEvidence.map", self.js)
         self.assertIn("동일 canonical ID와 검증 근거로 연결된 현지어 관측입니다", self.js)
         self.assertIn("noopener noreferrer", self.js)
@@ -311,7 +311,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("기준 기록 이후", self.js)
         self.assertIn('is-market-first', self.js)
         self.assertIn('is-earliest-record', self.js)
-        self.assertIn("EARLIEST OBSERVED", self.css)
+        self.assertIn("최초 관측", self.css)
         self.assertIn("prefers-reduced-motion: no-preference", self.css)
 
     def test_selected_trend_propagation_panel_uses_observed_market_evidence_only(self):
@@ -404,12 +404,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_global_intelligence_shows_unverified_multilingual_entity_candidates_separately(self):
         self.assertIn("identity_candidates", self.js)
-        self.assertIn("ENTITY CANDIDATE RADAR", self.js)
+        self.assertIn("주제 식별 후보", self.js)
         self.assertIn("pending_human_review", self.js)
         self.assertIn("공통 고유명사 기반의 조사 후보", self.js)
         self.assertIn("canonical ID를 부여하지 않으며 전파 증거로 취급하지 않습니다", self.js)
         self.assertIn(".ngi-identity-candidate-grid", self.css)
-        self.assertIn("HUMAN REVIEW REQUIRED", self.js)
+        self.assertIn("사람 검토 필요", self.js)
 
     def test_demo_preview_topic_queue_and_save_form_are_read_only(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
@@ -501,7 +501,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_map_and_global_intelligence_kickers_have_korean_source_copy_and_locale_translations(self):
         source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
         locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
-        for english_label in ("COLLECTOR HEALTH", "MARKET HISTORY REPLAY", "AMERICAS", "EUROPE / AFRICA", "ASIA PACIFIC", "SELECTED SIGNAL"):
+        for english_label in ("수집 소스 상태", "시장 관측 이력 재생", "아메리카", "유럽·아프리카", "아시아·태평양", "선택 트렌드"):
             self.assertNotIn(english_label, source)
         for korean_label in ("아메리카", "유럽·아프리카", "아시아·태평양", "시장 분석", "선택 트렌드"):
             self.assertIn(korean_label, source)
