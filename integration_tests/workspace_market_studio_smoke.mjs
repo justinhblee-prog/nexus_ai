@@ -125,6 +125,10 @@ try {
   if (!(await page.locator("#studio-dubbing-panel h4").innerText()).includes("Generate multilingual AI dubbing track")) {
     throw new Error("English UI locale did not translate Studio controls");
   }
+  if ((await page.locator("#studio-media-bin-search").getAttribute("placeholder")) !== "Search media type or ID" ||
+      (await page.locator(".studio-media-bin h4").innerText()) !== "Media bin") {
+    throw new Error("English UI locale did not translate media bin controls");
+  }
   const englishLocaleResponse = await englishLocaleSave;
   if (!englishLocaleResponse.ok() || preferencesSaveBody?.locale !== "en") {
     throw new Error("English UI locale was not persisted to workspace preferences");
@@ -134,6 +138,10 @@ try {
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ja");
   if (!(await page.locator("#studio-dubbing-panel h4").innerText()).includes("多言語AI吹き替えトラックを生成")) {
     throw new Error("Japanese UI locale did not translate Studio controls");
+  }
+  if ((await page.locator("#studio-media-bin-search").getAttribute("placeholder")) !== "メディアの種類またはIDを検索" ||
+      (await page.locator(".studio-media-bin h4").innerText()) !== "メディアライブラリ") {
+    throw new Error("Japanese UI locale did not translate media bin controls");
   }
   await japaneseLocaleSave;
   const koreanLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
