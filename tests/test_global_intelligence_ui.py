@@ -452,5 +452,14 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertEqual(duplicates, [], "each workspace DOM event handler must have one assignment")
 
 
+    def test_intelligence_api_error_displays_only_allowlisted_public_details(self):
+        self.assertIn('const errorPayload = await response.json()', self.js)
+        self.assertIn('const detail = typeof errorPayload?.detail === "string" ? errorPayload.detail : ""', self.js)
+        self.assertIn('safeDetails.has(detail)', self.js)
+        self.assertIn('"Supabase rejected the workspace data request"', self.js)
+        self.assertIn('"Workspace access denied by Supabase RLS"', self.js)
+        self.assertIn('let message = "Intelligence API returned " + response.status', self.js)
+
+
 if __name__ == "__main__":
     unittest.main()
