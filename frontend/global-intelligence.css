@@ -1002,3 +1002,10 @@
 #global-intelligence-root .ngi-market-leaders em{display:block;height:100%;border-radius:9px;background:var(--accent,#5b91ff)}
 #global-intelligence-root .ngi-market-leaders .is-falling em{background:#ff7185}
 #global-intelligence-root .ngi-market-analysis-empty{font-size:10px;color:var(--muted)}
+
+/* Inline market loading preserves the world map while the right rail refreshes. */
+#global-intelligence-root .ngi-map-detail[aria-busy="true"]{position:relative}
+#global-intelligence-root .ngi-detail-loading{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--accent) 8%,var(--inset));color:var(--muted);font-size:10px}
+#global-intelligence-root .ngi-detail-loading:before{content:"";width:12px;height:12px;flex:0 0 12px;border:2px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);border-radius:50%;animation:ngi-detail-spin .75s linear infinite}
+@keyframes ngi-detail-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-detail-loading:before{animation:none}}
