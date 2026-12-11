@@ -292,3 +292,14 @@ def test_world_map_country_names_use_active_ko_en_ja_locale():
     assert "const localizedCountryName = (country) =>" in source
     assert "new Intl.DisplayNames([locale], { type: \"region\" })" in source
     assert "window.NEXUS_I18N?.getLocale?.()" in source
+
+
+def test_selected_trend_draws_only_timestamp_backed_observation_routes_on_world_map():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    assert 'data-map-propagation-routes' in source
+    assert 'entry.timestamp_basis === "source_observed_at"' in source
+    assert 'const routeCodes = []' in source
+    assert 'ngi-propagation-route' in source and 'marker-end="url(#ngi-map-route-arrow)"' in source
+    assert "does not establish causal propagation" in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    assert "@keyframes ngi-route-flow" in styles
