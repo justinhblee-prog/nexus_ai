@@ -582,6 +582,7 @@
       if (typeof onSelect === "function") onSelect(trend);
     };
     let requestSequence = 0;
+    let currentRegion = "", currentData = null;
     const fetchIntelligence = async (region) => {
       const url = new URL(baseUrl, window.location.origin);
       if (region) url.searchParams.set("region", region);
@@ -601,6 +602,7 @@
     };
     const load = async (region = "", options = {}) => {
       const normalizedRegion = String(region || "").trim().toUpperCase();
+      currentRegion = normalizedRegion;
       const requestId = ++requestSequence;
       const existingDetail = root.querySelector("[data-map-detail]");
       const initialLoad = Boolean(options.initial) || !existingDetail;
@@ -623,6 +625,7 @@
       try {
         const data = await fetchIntelligence(normalizedRegion);
         if (requestId !== requestSequence) return data;
+        currentData = data;
         if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
         const fetchEvidence = async (trend) => {
           const url = new URL(baseUrl + "/news-evidence", window.location.origin);
@@ -682,6 +685,26 @@
         throw error;
       }
     };
+    document.addEventListener("nexus:localechange", () => {
+      root.querySelectorAll("[data-map-country]").forEach((node) => {
+        const code = String(node.dataset.mapCountry || "").toUpperCase();
+        const label = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code));
+        const title = node.querySelector("title");
+        if (title && label) title.textContent = label;
+        if (node.hasAttribute("aria-label") && label) node.setAttribute("aria-label", label);
+      });
+      if (currentData) {
+        const detached = document.createElement("div");
+        render(detached, currentData, selectTrend, pipeline, currentRegion, () => {}, async () => ({ items: [] }));
+        const nextDetail = detached.querySelector("[data-map-detail]");
+        const liveDetail = root.querySelector("[data-map-detail]");
+        if (nextDetail && liveDetail) {
+          liveDetail.replaceWith(nextDetail);
+          window.NEXUS_I18N?.apply(nextDetail);
+        }
+      }
+      window.NEXUS_I18N?.apply(root);
+    });
     return load("", { initial: true });
   }
   window.NexusGlobalIntelligence = { mount, render };
