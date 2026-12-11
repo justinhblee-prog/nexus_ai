@@ -25,5 +25,6 @@ class StudioAssetCleanupRetryMigrationTests(unittest.TestCase):
         self.assertIn("REVOKE ALL ON private.studio_asset_storage_cleanup FROM PUBLIC, anon, authenticated", self.sql)
         self.assertIn("auth.role() <> 'service_role'", self.sql)
         self.assertIn("TO service_role", self.sql)
-        self.assertNotIn("TO authenticated;", self.sql.split("finish_hosted_studio_asset_cleanup(uuid, boolean, text)")[-1])
+        self.assertIn("GRANT EXECUTE ON FUNCTION public.finish_hosted_studio_asset_cleanup(uuid, boolean, text) TO service_role", self.sql)
+        self.assertIn("REVOKE ALL ON FUNCTION public.finish_hosted_studio_asset_cleanup(uuid, boolean, text) FROM PUBLIC, anon, authenticated", self.sql)
         self.assertIn("finish_hosted_studio_asset_cleanup(uuid, boolean, text)", self.sql)
