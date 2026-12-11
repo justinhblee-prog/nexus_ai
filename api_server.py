@@ -1828,12 +1828,6 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
             "limit": "100",
         }) or []
-        # shorts_job_studio_settings is deliberately inaccessible to authenticated
-        # table reads (the migration grants SELECT only to service_role). Do not
-        # bypass that boundary: owner/admin review does not need delegated scope,
-        # and delegated reviewers must fail closed until a member-scoped read RPC
-        # is deployed.
-        delegated_scope_context_available = False
         settings_by_job = {}
         variants = client.select("shorts_job_platform_variants", {
             "select": "job_id,platform_id,target_channel_id", "workspace_id": f"eq.{workspace_id}",
@@ -1848,6 +1842,30 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             "select": "production_approval_mode", "workspace_id": f"eq.{workspace_id}", "limit": "1",
         }) or []
         mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
+        # Studio settings are service_role-only. Delegated production review needs
+        # only the minimal trend context, so retrieve it through a membership-
+        # checked RPC rather than opening direct table SELECT to authenticated.
+        delegated_scope_context_available = mode != "delegated" or role in ("owner", "admin")
+        if mode == "delegated" and role == "editor" and job_ids:
+            try:
+                context_rows = client.rpc("read_hosted_shorts_job_trend_context", {
+                    "p_workspace_id": workspace_id,
+                    "p_job_ids": job_ids,
+                }) or []
+                if not isinstance(context_rows, list):
+                    raise HTTPException(status_code=502, detail="위임 승인 범위 정보를 확인할 수 없습니다.")
+                settings_by_job = {
+                    str(row["job_id"]): {"trend_context": row.get("trend_context") or {}}
+                    for row in context_rows
+                    if isinstance(row, dict) and row.get("job_id")
+                }
+                delegated_scope_context_available = True
+            except SupabaseRestError as exc:
+                if exc.status_code != 404:
+                    raise
+                # The additive RPC migration is not deployed yet. Keep delegated
+                # approval fail-closed while preserving owner/admin queue access.
+                delegated_scope_context_available = False
         items = []
         for approval in approvals:
             job = jobs_by_id.get(str(approval["job_id"]))
