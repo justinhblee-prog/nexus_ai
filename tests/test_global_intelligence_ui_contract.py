@@ -74,3 +74,19 @@ def test_english_and_japanese_locale_dictionaries_have_matching_keys():
     english_keys = set(key_pattern.findall(match.group(1)))
     japanese_keys = set(key_pattern.findall(match.group(2)))
     assert english_keys == japanese_keys
+
+
+def test_global_map_headings_and_legend_are_localized():
+    source = (ROOT / "frontend/i18n.js").read_text(encoding="utf-8")
+
+    for phrase in (
+        "GLOBAL MARKET MAP",
+        "국가별 시장 신호 지도",
+        "국가를 선택하면 기존 수집 대상 시장의 트렌드와 수집 상태를 확인할 수 있습니다.",
+        "최신 신호 관측",
+        "과거 신호만 있음",
+        "수집 실패",
+        "수집 대상 미설정",
+        "수집 대상 · 아직 미관측",
+    ):
+        assert phrase in source
