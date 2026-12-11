@@ -488,5 +488,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion:reduce", self.workspace)
 
 
+    def test_country_panel_requests_reuse_short_lived_shared_trend_snapshot_after_membership_check(self):
+        api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+        self.assertIn("_HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS = 20", api)
+        self.assertIn("def _cached_hosted_workspace_trends", api)
+        self.assertIn("copy.deepcopy(cached[1])", api)
+        self.assertIn('trend_data = _cached_hosted_workspace_trends(workspace_id, request, period="daily")', api)
+        endpoint = api.split('def hosted_workspace_global_intelligence', 1)[1].split('@app.get("/api/hosted/workspaces/{workspace_id}/analytics")', 1)[0]
+        self.assertLess(endpoint.index("_require_workspace_member"), endpoint.index("_cached_hosted_workspace_trends"))
+
+
 if __name__ == "__main__":
     unittest.main()
