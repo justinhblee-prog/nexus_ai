@@ -170,9 +170,10 @@ try {
       (await page.locator(".studio-media-bin h4").innerText()) !== "メディアライブラリ") {
     throw new Error("Japanese UI locale did not translate media bin controls");
   }
-  const japaneseCountryCoverage = await page.locator("[aria-label=\"Country coverage\"]").innerText();
-  if (!japaneseCountryCoverage.includes("カナダ") || !japaneseCountryCoverage.includes("ドイツ")) {
-    throw new Error("Japanese UI locale did not translate configured country labels");
+  const japaneseCanadaLabel = await radar.locator('[data-map-country="CA"] title').first().textContent();
+  const japaneseGermanyLabel = await radar.locator('[data-map-country="DE"] title').first().textContent();
+  if (japaneseCanadaLabel !== "カナダ" || japaneseGermanyLabel !== "ドイツ") {
+    throw new Error("Japanese UI locale did not translate map country tooltips");
   }
   const japaneseIntelligenceText = await radar.innerText();
   if (!japaneseIntelligenceText.includes("178か国の国境 · 収集対象市場 46件")) {
@@ -210,7 +211,7 @@ try {
   if (!(await radar.locator('[aria-label="Cross market topics"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
   if (!(await radar.locator('[aria-label="Category intelligence"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
   if (!(await radar.locator('[aria-label="Global observation timeline"]').innerText()).includes("실제 관측 이력이 쌓이면")) throw new Error("Empty observation history was not presented honestly");
-  if (!(await radar.locator('[aria-label="Country coverage"]').innerText()).includes("독일")) throw new Error("Unobserved market coverage did not render");
+  if ((await radar.locator('[data-map-country="DE"] title').first().textContent()) !== "독일") throw new Error("Korean UI locale did not translate map country tooltips");
 
   await radar.locator("[data-open-operations]").click();
   await page.waitForFunction(() => document.querySelector("#view-operations")?.classList.contains("active"));
@@ -221,9 +222,15 @@ try {
   await page.locator('[data-view="dashboard"]').click();
   await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
 
+  await radar.locator(".ngi-market-map").evaluate(el => { window.__nexusMapBeforeCountrySelect = el; });
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
-  if (await radar.locator('[data-filter="country"]').inputValue() !== "KR") throw new Error("Selecting a country on the world map did not filter its trend signals");
-  if (await radar.locator(".ngi-trend:visible").count() !== 1) throw new Error("Country selection did not isolate the matching trend");
+  await page.waitForFunction(() => document.querySelector(".ngi-map-detail")?.textContent.includes("Korea AI Creator Trend"));
+  const mapStayedMounted = await radar.locator(".ngi-market-map").evaluate(el => el === window.__nexusMapBeforeCountrySelect);
+  if (!mapStayedMounted) throw new Error("Selecting a country remounted or navigated away from the world map");
+  const selectedCountryDetail = await radar.locator(".ngi-map-detail").innerText();
+  if (!selectedCountryDetail.includes("대한민국") || !selectedCountryDetail.includes("Korea AI Creator Trend")) {
+    throw new Error("Country selection did not update the right-side market detail panel");
+  }
   await radar.locator('[data-select="0"]').click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (!trendApprovalRequestBody || trendApprovalRequestBody.topic !== "Korea AI Creator Trend" ||
