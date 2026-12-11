@@ -41,6 +41,10 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         cls.env_patch.stop()
         sys.modules.pop("api_server", None)
 
+    def setUp(self):
+        self.api._HOSTED_TREND_SNAPSHOT_CACHE.clear()
+
+
     def request(self):
         path = f"/api/hosted/workspaces/{WORKSPACE_ID}/intelligence"
         return Request({
