@@ -118,5 +118,50 @@ class StudioKeyframeRenderIntegrationTests(unittest.TestCase):
                 rendered.close()
 
 
+    def test_rotation_keyframe_changes_encoded_mp4_geometry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "white-square.png"
+            output = root / "rotation.mp4"
+            Image.new("RGB", (120, 120), (255, 255, 255)).save(source)
+            project = {
+                "schema_version": 1,
+                "project_id": "keyframe-rotation-integration",
+                "revision": 1,
+                "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+                "duration_ms": 1000,
+                "language_variants": ["en"],
+                "tracks": [{
+                    "id": "video-track",
+                    "kind": "image",
+                    "order": 0,
+                    "clips": [{
+                        "id": "clip-1",
+                        "asset_id": "image-1",
+                        "source_in_ms": 0,
+                        "source_out_ms": 1000,
+                        "timeline_start_ms": 0,
+                        "rate": 1.0,
+                        "keyframes": [
+                            {"id": "rotation-start", "at_ms": 0, "property": "rotation", "value": 0},
+                            {"id": "rotation-end", "at_ms": 1000, "property": "rotation", "value": 90},
+                        ],
+                    }],
+                }],
+            }
+            render_studio_timeline(project, {"image-1": str(source)}, str(output))
+            rendered = VideoFileClip(str(output))
+            try:
+                first = rendered.get_frame(0.1)
+                last = rendered.get_frame(0.85)
+                first_y = np.where(np.mean(first, axis=2) > 100)[0]
+                last_y = np.where(np.mean(last, axis=2) > 100)[0]
+                self.assertGreater(len(first_y), 100)
+                self.assertGreater(len(last_y), 100)
+                self.assertLess(int(last_y.max() - last_y.min()), int(first_y.max() - first_y.min()) * 0.85)
+            finally:
+                rendered.close()
+
+
 if __name__ == "__main__":
     unittest.main()
