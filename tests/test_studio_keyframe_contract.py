@@ -108,6 +108,7 @@ class StudioKeyframeContractTests(unittest.TestCase):
             "studio-media-bin-search", "data-bin-preview", "data-bin-insert",
             "data-bin-delete", "refreshStudioMediaBin",
             "type:'keyframe_upsert'", "type:'keyframe_delete'",
+            "renderStudioCues();void refreshStudioMediaBin();syncStudioHistoryControls()",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, workspace)
