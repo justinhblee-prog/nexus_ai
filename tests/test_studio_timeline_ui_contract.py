@@ -114,10 +114,10 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
     def test_audio_timeline_waveform_uses_real_private_asset_audio(self):
         for marker in (
-            "async function loadStudioAudioWaveform(assetId,jobId)",
+            "async function loadStudioAudioWaveform(assetId,jobId,workspaceId)",
             "decodeAudioData(bytes)",
             "getChannelData(0)",
-            "async function hydrateStudioAudioWaveforms(root,jobId)",
+            "async function hydrateStudioAudioWaveforms(root,jobId,workspaceId=active.workspace_id)",
             "studio-audio-waveform",
             "signed-url",
             "activeStudioProjectJobId!==jobId",
