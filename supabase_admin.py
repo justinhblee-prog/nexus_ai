@@ -66,6 +66,7 @@ _ALLOWED_RPCS = {
     "get_tiktok_inbox_delivery",
     "list_tiktok_inbox_deliveries",
     "reserve_naver_search_trend_request",
+    "finish_hosted_studio_asset_cleanup",
 }
 
 
@@ -147,6 +148,22 @@ class SupabaseAdminRestClient:
             raise ValueError("Unsupported Supabase admin RPC")
         return self._call("POST", f"rpc/{quote(name, safe='')}", payload=payload)
 
+
+    def finish_hosted_studio_asset_cleanup(self, cleanup_id, success, error_code=None):
+        value = str(cleanup_id)
+        if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value):
+            raise ValueError("Studio cleanup ID is invalid")
+        if not isinstance(success, bool):
+            raise ValueError("Studio cleanup outcome must be boolean")
+        if error_code is not None and (
+            not isinstance(error_code, str) or not re.fullmatch(r"[a-z0-9_]{1,64}", error_code)
+        ):
+            raise ValueError("Studio cleanup error code is invalid")
+        return self.rpc("finish_hosted_studio_asset_cleanup", {
+            "p_cleanup_id": value,
+            "p_success": success,
+            "p_error_code": error_code,
+        }) is True
 
     def reserve_naver_search_trend_request(self, month, budget):
         if not isinstance(month, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
