@@ -159,5 +159,11 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
 
 
+    def test_stale_upload_save_result_does_not_delete_a_possibly_referenced_asset(self):
+        self.assertIn("return null;activeStudioProject=result.project", self.workspace)
+        self.assertIn("if(projectSaved===null){uploadedAssetId=null;return}", self.workspace)
+
+
+
 if __name__ == "__main__":
     unittest.main()
