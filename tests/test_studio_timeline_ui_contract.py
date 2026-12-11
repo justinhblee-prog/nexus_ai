@@ -106,6 +106,12 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, i18n)
 
+    def test_storyboard_and_script_placeholders_have_ko_en_ja_copy(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        self.assertIn('"장면 1 · 오프닝 / 화면 아이디어', i18n)
+        self.assertIn('"Hook\\nAn attention-grabbing line in the first 2 seconds', i18n)
+        self.assertIn('"Hook\\n最初の2秒で注意を引く一文', i18n)
+
     def test_local_tts_and_asr_remain_loopback_only(self):
         self.assertIn("127.0.0.1:8766/synthesize", self.workspace)
         self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
