@@ -65,6 +65,9 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.workspace)
 
+    def test_switching_projects_clears_previous_undo_redo_history(self):
+        self.assertIn("activeStudioProject=null;resetStudioHistory(null);renderStudioCues()", self.workspace)
+
     def test_local_tts_and_asr_remain_loopback_only(self):
         self.assertIn("127.0.0.1:8766/synthesize", self.workspace)
         self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
