@@ -165,5 +165,13 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
 
 
+    def test_timeline_preview_and_waveform_requests_are_workspace_scoped(self):
+        self.assertIn("activeStudioProject!==project)return;const url=signed.url", self.workspace)
+        self.assertIn("async function loadStudioAudioWaveform(assetId,jobId,workspaceId)", self.workspace)
+        self.assertIn("workspaceId+':'+jobId+':'+assetId", self.workspace)
+        self.assertIn("active.workspace_id!==workspaceId)continue", self.workspace)
+
+
+
 if __name__ == "__main__":
     unittest.main()
