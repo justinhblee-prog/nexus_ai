@@ -108,6 +108,9 @@
  dictionaries.en["게시"]="Published";
  dictionaries.ja["게시"]="公開済み";
 
+ dictionaries.en["활성 출처"]="Active sources"; dictionaries.ja["활성 출처"]="有効な情報源";
+ dictionaries.en["편집 작업 공간"]="Editing workspace"; dictionaries.ja["편집 작업 공간"]="編集ワークスペース";
+ dictionaries.en["최초 관측"]="Earliest observation"; dictionaries.ja["최초 관측"]="最初の観測";
  function translateText(core){
   if(activeLocale==='ko')return core;
   const exact=dictionaries[activeLocale]?.[core];
