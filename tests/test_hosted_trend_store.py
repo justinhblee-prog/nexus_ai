@@ -538,3 +538,22 @@ def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creat
         "2026-12-09T08:00:00Z", "2026-12-09T09:00:00Z",
     ]
     assert all(entry["timestamp_basis"] == "source_observed_at" for entry in evidence)
+
+
+def test_falls_back_to_legacy_projection_for_postgres_undefined_column_sqlstate():
+    client = Mock()
+    missing_column = lambda: SupabaseRestError(
+        400, "Supabase rejected the workspace data request", provider_code="42703"
+    )
+    client.select.side_effect = [
+        missing_column(),
+        [{"region": "KR", "topic": "Topic", "source_name": "KR"}],
+        [{"status": "success", "source_summary": {}}],
+        missing_column(),
+        [],
+    ]
+    result = read_shared_trends(client)
+    assert result["items"][0]["topic"] == "Topic"
+    assert result["cross_language_topics"] == []
+    assert result["canonical_identity_metadata_available"] is False
+    assert client.select.call_count == 5
