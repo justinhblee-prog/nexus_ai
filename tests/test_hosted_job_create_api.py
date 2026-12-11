@@ -583,6 +583,29 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertNotIn("shorts_job_studio_settings", [call.args[0] for call in client.select.call_args_list])
 
 
+    def test_delegated_production_review_fails_closed_when_context_rpc_is_not_deployed(self):
+        approval_id = "55555555-5555-4555-8555-555555555555"
+        other_user = "66666666-6666-4666-8666-666666666666"
+        job_id = "77777777-7777-4777-8777-777777777777"
+        client = Mock()
+        client.select.side_effect = [
+            [{"approval_id": approval_id, "job_id": job_id,
+              "requested_by": other_user, "status": "pending"}],
+            [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
+              "title": "Queue test", "stage": "production_approval_pending", "created_by": other_user}],
+            [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
+            [{"production_approval_mode": "delegated"}],
+        ]
+        client.rpc.side_effect = SupabaseRestError(404, "RPC not found")
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"), \
+             patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True) as delegated:
+            result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
+        self.assertFalse(result["delegated_review_context_available"])
+        self.assertFalse(result["items"][0]["can_review"])
+        delegated.assert_not_called()
+
+
     def test_production_approval_queue_scopes_all_variant_target_channels(self):
         approval_id = "55555555-5555-4555-8555-555555555555"
         other_user = "66666666-6666-4666-8666-666666666666"
