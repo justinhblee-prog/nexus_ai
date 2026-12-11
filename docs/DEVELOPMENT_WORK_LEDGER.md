@@ -1,6 +1,6 @@
 ## NEXUS-MAP-INLINE-LOADING-REGRESSION-20261212
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending for commit `3ec359242007c421f7bc2bc68058bf80bd8424e8`.**
+- **Status: VERIFIED — exact implementation commit `3ec359242007c421f7bc2bc68058bf80bd8424e8`; all four NEXUS-owned workflows passed on that exact commit.**
 - Finding: existing map selection already keeps the map mounted and refreshes the right-side detail panel, but the browser smoke test waited only for the final content. It did not prove the loading indicator/busy state was visible during a delayed request.
 - Change: the KR intelligence fixture now delays its response; the browser test asserts the inline loading indicator and `aria-busy` state appear while the same world-map DOM node remains mounted, then verifies the selected market detail completes without navigation/remount.
 - Acceptance: delayed selected-market request shows loading feedback, preserves map identity, exposes busy state, and resolves into the KR-only detail panel.
