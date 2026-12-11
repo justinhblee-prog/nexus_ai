@@ -4,7 +4,7 @@ import unittest
 
 class AtomicStudioJobMigrationTests(unittest.TestCase):
     def test_create_and_studio_settings_share_one_transaction(self):
-        migration = Path("supabase/migrations/20261202031100_nexus_atomic_studio_job_create.sql").read_text()
+        migration = Path("supabase/migrations/20261204142008_nexus_atomic_studio_job_create.sql").read_text()
         self.assertIn("public.create_hosted_shorts_job(", migration)
         self.assertIn("public.save_hosted_shorts_job_studio_settings(", migration)
         self.assertIn("FOR UPDATE SKIP LOCKED", migration)

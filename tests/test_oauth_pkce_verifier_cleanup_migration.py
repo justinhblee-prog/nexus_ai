@@ -3,7 +3,7 @@ import unittest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase" / "migrations" / "20261129140000_nexus_oauth_pkce_verifier_cleanup.sql"
+MIGRATION = ROOT / "supabase" / "migrations" / "20261204141851_nexus_oauth_pkce_verifier_cleanup.sql"
 
 
 class OAuthPKCEVerifierCleanupMigrationTests(unittest.TestCase):

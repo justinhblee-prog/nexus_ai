@@ -244,7 +244,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
         self.assertIn("No Supabase writes were made", workflow)
 
     def test_observation_migration_region_constraint_matches_all_collector_markets(self):
-        migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
+        migration = Path("supabase/migrations/20261204142005_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
         constraint = migration.split("region text NOT NULL CHECK (region IN (", 1)[1].split("))", 1)[0]
         allowed_regions = {part.strip().strip("'") for part in constraint.split(",")}
         self.assertEqual(allowed_regions, set(OBSERVATION_REGIONS))

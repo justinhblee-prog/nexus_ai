@@ -3,7 +3,7 @@ import unittest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase" / "migrations" / "20261129160000_nexus_approved_private_job_schedules.sql"
+MIGRATION = ROOT / "supabase" / "migrations" / "20261204141854_nexus_approved_private_job_schedules.sql"
 
 
 class ApprovedPrivateScheduleMigrationTests(unittest.TestCase):
