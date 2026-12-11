@@ -35,6 +35,10 @@
  dictionaries.ja["선택 국가 데이터를 불러오는 중…"]="選択した市場データを読み込み中…";
  dictionaries.en["국가 데이터를 불러오지 못했습니다. "]="Could not load market data. ";
  dictionaries.ja["국가 데이터를 불러오지 못했습니다. "]="市場データを読み込めませんでした。";
+ dictionaries.en["지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다. 인과적 전파를 확정하지 않습니다."]="Map routes connect markets in source-observed timestamp order; they do not establish causal propagation.";
+ dictionaries.ja["지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다. 인과적 전파를 확정하지 않습니다."]="地図の経路は情報源の観測時刻順に市場を結んだもので、因果的な伝播を示すものではありません。";
+ dictionaries.en["출처 관측 시각이 포함된 복수 시장 기록이 부족해 지도 경로를 표시하지 않습니다."]="Not enough multi-market records with source-observed timestamps to draw a map route.";
+ dictionaries.ja["출처 관측 시각이 포함된 복수 시장 기록이 부족해 지도 경로를 표시하지 않습니다."]="情報源の観測時刻を含む複数市場の記録が不足しているため、地図経路を表示しません。";
  function translateText(core){
   if(activeLocale==='ko')return core;
   const exact=dictionaries[activeLocale]?.[core];
