@@ -105,7 +105,7 @@ try {
     ], category_summary: [
       { category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }
     ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" }, observation_store_available: false });
-    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { layout: "intelligence", theme: "light", accent: "#e60023", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
+    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { locale: "ko", layout: "intelligence", theme: "light", accent: "#e60023", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
     if (path.endsWith("/preferences") && request.method() === "PUT") { preferencesSaveBody = request.postDataJSON(); return json({ ok: true }); }
     if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
     if (path.endsWith("/schedules")) return json({ items: [] });
@@ -118,6 +118,28 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
+  await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
+  const englishLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#header-locale").selectOption("en");
+  await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "en");
+  if (!(await page.locator("#studio-dubbing-panel h4").innerText()).includes("Generate multilingual AI dubbing track")) {
+    throw new Error("English UI locale did not translate Studio controls");
+  }
+  const englishLocaleResponse = await englishLocaleSave;
+  if (!englishLocaleResponse.ok() || preferencesSaveBody?.locale !== "en") {
+    throw new Error("English UI locale was not persisted to workspace preferences");
+  }
+  const japaneseLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#header-locale").selectOption("ja");
+  await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ja");
+  if (!(await page.locator("#studio-dubbing-panel h4").innerText()).includes("多言語AI吹き替えトラックを生成")) {
+    throw new Error("Japanese UI locale did not translate Studio controls");
+  }
+  await japaneseLocaleSave;
+  const koreanLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
+  await page.locator("#header-locale").selectOption("ko");
+  await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
+  await koreanLocaleSave;
   await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
   if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
   const themeSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
@@ -182,6 +204,13 @@ try {
   if (!(await page.locator("#voice-preview-audio").getAttribute("src")).startsWith("data:audio/mpeg;base64,")) {
     throw new Error("Voice preview audio was not attached to the audio player");
   }
+  for (const voice of ["en-US-JennyNeural", "ja-JP-KeitaNeural"]) {
+    await page.locator("#studio-voice").selectOption(voice);
+    await page.locator("#voice-preview-generate").click();
+    await page.waitForFunction(() => document.querySelector("#voice-preview-status")?.textContent.includes("음성 샘플 생성 완료"));
+    if (voicePreviewBody?.voice_profile !== voice) throw new Error("Voice preview rejected supported locale profile " + voice);
+  }
+  await page.locator("#studio-voice").selectOption("ko-KR-InJoonNeural");
 
   const createResponse = page.waitForResponse(response =>
     response.url().includes("/api/hosted/workspaces/") &&
