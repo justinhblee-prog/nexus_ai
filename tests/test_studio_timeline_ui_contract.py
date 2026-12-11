@@ -88,6 +88,12 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, i18n)
 
+    def test_history_restore_ignores_stale_responses_after_project_switch(self):
+        self.assertIn("studioHistoryRequestId=0", self.workspace)
+        self.assertIn("studioHistoryRequestId++;studioHistoryBusy=false", self.workspace)
+        self.assertIn("activeStudioProjectJobId!==targetJobId", self.workspace)
+        self.assertIn("||studioHistoryBusy)return false", self.workspace)
+
     def test_local_tts_and_asr_remain_loopback_only(self):
         self.assertIn("127.0.0.1:8766/synthesize", self.workspace)
         self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
