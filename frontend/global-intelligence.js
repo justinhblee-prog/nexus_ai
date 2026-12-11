@@ -149,7 +149,7 @@
     }).join("");
     const mapMarkup = `<section class="ngi-section ngi-market-map" aria-label="Interactive world market map">
       <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL MARKET MAP</span><h3>국가별 시장 신호 지도</h3><p class="ngi-disclaimer">국가를 선택하면 기존 수집 대상 시장의 트렌드와 수집 상태를 확인할 수 있습니다.</p></div><span>${number(NEXUS_WORLD_COUNTRIES.length)}개 국가 경계 · ${number(mapPoints.length)}개 수집 대상 시장</span></div>
-      <div class="ngi-map-frame"><svg class="ngi-world-map" viewBox="0 0 1000 500" role="group" aria-label="178개 국가 경계와 글로벌 트렌드 수집 현황 지도">
+      <div class="ngi-map-layout"><div class="ngi-map-frame"><svg class="ngi-world-map" viewBox="0 0 1000 500" role="group" aria-label="178개 국가 경계와 글로벌 트렌드 수집 현황 지도">
         <defs><pattern id="ngi-map-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="ngi-map-gridline" fill="none"/></pattern><linearGradient id="ngi-map-land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#244968"/><stop offset="1" stop-color="#10283e"/></linearGradient></defs>
         <rect width="1000" height="500" fill="url(#ngi-map-grid)"/>
         <g class="ngi-graticule"><path d="M0 125H1000M0 250H1000M0 375H1000M250 0V500M500 0V500M750 0V500"/></g>
@@ -157,8 +157,17 @@
         <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)} 시장 선택 · 최신 신호 ${number(point.signals)}개 · 이력 관측 ${number(point.observations)}개" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)} · 최신 신호 ${number(point.signals)}개 · 이력 관측 ${number(point.observations)}개 · ${esc(coverageLabel(point.status))}</title></g>`).join("")}</g>
         <text class="ngi-map-label" x="115" y="275">AMERICAS</text><text class="ngi-map-label" x="475" y="55">EUROPE / AFRICA</text><text class="ngi-map-label" x="770" y="300">ASIA PACIFIC</text>
       </svg></div>
+      <aside class="ngi-map-detail" data-map-detail aria-live="polite">
+        <div class="ngi-map-detail-head"><span class="ngi-kicker">MARKET INTELLIGENCE</span><strong>${esc(selectedRegion ? (coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.name || selectedRegion) : '시장 선택 대기')}</strong></div>
+        <p class="ngi-map-detail-summary" data-map-summary>${esc(selectedRegion ? '선택 시장의 수집 현황을 불러왔습니다.' : '지도에서 국가를 선택하면 수집 상태와 해당 시장의 트렌드를 이 패널에서 확인할 수 있습니다.')}</p>
+        <div class="ngi-map-detail-metrics">
+          <div><small>최신 신호</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.signal_count ?? trends.length)}</strong></div>
+          <div><small>이력 관측</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.observation_count)}</strong></div>
+          <div><small>수집 소스</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.successful_source_count)}</strong></div>
+        </div>
+        <div class="ngi-map-detail-trends">${selectedRegion ? (trends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || '제목 미확인')}</strong><span>${esc(trend.source || '출처 미확인')} · ${pct(trend.velocity_pct)}</span></article>`).join('') || '<p>선택 시장에서 반환된 트렌드 신호가 없습니다.</p>') : '<p>국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다.</p>'}</div>
+      </aside></div>
       <div class="ngi-map-legend"><span class="is-observed">최신 신호 관측</span><span class="is-stale">과거 신호만 있음</span><span class="is-scanned">수집 완료 · 신호 없음</span><span class="is-failed">수집 실패</span><span class="is-idle">수집 대상 미설정</span><span class="is-not-observed">수집 대상 · 아직 미관측</span></div>
-      <div class="ngi-map-detail" data-map-detail aria-live="polite">지도에서 국가를 선택하면 해당 시장의 수집 결과와 트렌드 목록을 확인할 수 있습니다.</div>
     </section>`;
     const jobs = Array.isArray(pipeline.jobs) ? pipeline.jobs : [];
     const overview = pipeline.overview && typeof pipeline.overview === "object" ? pipeline.overview : {};
@@ -571,12 +580,13 @@
         const detail = root.querySelector("[data-map-detail]");
         const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
         const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === region);
-        if (region && market && detail) {
-          detail.textContent = (market.name || region) + " · 최신 신호 " + number(market.signal_count) + "개 · 이력 관측 " + number(market.observation_count) + "개 · 이력 소스 " + number(market.observation_source_count) + "개 · 수집 소스 " + number(market.successful_source_count) + "/" + number(market.configured_source_count) + " 성공 · " + coverageLabel(market.coverage_status);
-        } else if (region && detail && configuredMarkets.has(region)) {
-          detail.textContent = region + " · 설정된 수집 대상 시장입니다. 아직 관측 데이터가 반환되지 않았습니다.";
-        } else if (region && detail) {
-          detail.textContent = region + " · 현재 구성된 수집 대상 시장에 포함되지 않았습니다. 지도에서 국가 위치는 확인할 수 있지만 수집 신호는 표시되지 않습니다.";
+        const detailSummary = detail?.querySelector("[data-map-summary]");
+        if (region && market && detailSummary) {
+          detailSummary.textContent = (market.name || region) + " · " + coverageLabel(market.coverage_status) + " · 최신 신호 " + number(market.signal_count) + "개 · 이력 관측 " + number(market.observation_count) + "개 · 이력 소스 " + number(market.observation_source_count) + "개 · 수집 소스 " + number(market.successful_source_count) + "/" + number(market.configured_source_count) + " 성공";
+        } else if (region && detailSummary && configuredMarkets.has(region)) {
+          detailSummary.textContent = region + " · 설정된 수집 대상 시장입니다. 아직 관측 데이터가 반환되지 않았습니다.";
+        } else if (region && detailSummary) {
+          detailSummary.textContent = region + " · 현재 구성된 수집 대상 시장에 포함되지 않았습니다.";
         }
         root.querySelectorAll("[data-map-country]").forEach((point) => {
           const selectCountry = () => {
@@ -590,7 +600,16 @@
               });
               root.querySelectorAll(".ngi-map-point").forEach((marker) => marker.classList.toggle("is-selected", marker.dataset.mapCountry === code));
               const mapDetail = root.querySelector("[data-map-detail]");
-              if (mapDetail) mapDetail.textContent = (country?.name || code) + " · 현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.";
+              if (mapDetail) {
+                const heading = mapDetail.querySelector(".ngi-map-detail-head strong");
+                const summary = mapDetail.querySelector("[data-map-summary]");
+                const metrics = mapDetail.querySelector(".ngi-map-detail-metrics");
+                const trendList = mapDetail.querySelector(".ngi-map-detail-trends");
+                if (heading) heading.textContent = country?.name || code;
+                if (summary) summary.textContent = "현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.";
+                if (metrics) metrics.innerHTML = '<div><small>최신 신호</small><strong>—</strong></div><div><small>이력 관측</small><strong>—</strong></div><div><small>수집 소스</small><strong>—</strong></div>';
+                if (trendList) trendList.innerHTML = '<p>이 국가의 수집 데이터가 구성되어 있지 않습니다.</p>';
+              }
               return;
             }
             load(code);
