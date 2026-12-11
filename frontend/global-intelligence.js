@@ -665,7 +665,7 @@
           const detached = document.createElement("div");
           render(detached, data, selectTrend, pipeline, normalizedRegion, () => {}, fetchEvidence);
           const nextDetail = detached.querySelector("[data-map-detail]"); const liveDetail = root.querySelector("[data-map-detail]");
-          if (nextDetail && liveDetail) { liveDetail.innerHTML = nextDetail.innerHTML; liveDetail.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(liveDetail); }
+          if (nextDetail && liveDetail) { liveDetail.replaceWith(nextDetail); nextDetail.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(nextDetail); }
           root.querySelectorAll("[data-map-country]").forEach((point) => { const selected = String(point.dataset.mapCountry || "").toUpperCase() === normalizedRegion; point.classList.toggle("is-selected", selected); if (point.classList.contains("ngi-country-shape")) point.setAttribute("aria-pressed", String(selected)); });
         }
         return data;
