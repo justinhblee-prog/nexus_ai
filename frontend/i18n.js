@@ -39,6 +39,10 @@
  dictionaries.ja["지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다. 인과적 전파를 확정하지 않습니다."]="地図の経路は情報源の観測時刻順に市場を結んだもので、因果的な伝播を示すものではありません。";
  dictionaries.en["출처 관측 시각이 포함된 복수 시장 기록이 부족해 지도 경로를 표시하지 않습니다."]="Not enough multi-market records with source-observed timestamps to draw a map route.";
  dictionaries.ja["출처 관측 시각이 포함된 복수 시장 기록이 부족해 지도 경로를 표시하지 않습니다."]="情報源の観測時刻を含む複数市場の記録が不足しているため、地図経路を表示しません。";
+ dictionaries.en["글로벌 트렌드 확산 지도"]="Global Trend Spread Map";
+ dictionaries.ja["글로벌 트렌드 확산 지도"]="グローバルトレンド拡散マップ";
+ dictionaries.en["날짜별 관측 기록 재생"]="Replay Daily Market Observations";
+ dictionaries.ja["날짜별 관측 기록 재생"]="日別市場観測の再生";
  function translateText(core){
   if(activeLocale==='ko')return core;
   const exact=dictionaries[activeLocale]?.[core];
