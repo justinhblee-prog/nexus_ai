@@ -77,6 +77,17 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("function studioHasUnsavedCueEdits()", self.workspace)
         self.assertIn("저장되지 않은 자막 수정은 취소됩니다.", self.workspace)
 
+    def test_timeline_history_controls_have_ko_en_ja_copy(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        for marker in (
+            '"실행 취소":"Undo"',
+            '"다시 실행":"Redo"',
+            '"실행 취소":"元に戻す"',
+            '"다시 실행":"やり直す"',
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, i18n)
+
     def test_local_tts_and_asr_remain_loopback_only(self):
         self.assertIn("127.0.0.1:8766/synthesize", self.workspace)
         self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
