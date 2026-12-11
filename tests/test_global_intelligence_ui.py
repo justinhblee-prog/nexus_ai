@@ -61,7 +61,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('render(root, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence);', self.js)
         self.assertIn('() => load(normalizedRegion, { initial: true })', self.js)
         self.assertIn('const detached = document.createElement("div")', self.js)
-        self.assertIn('liveDetail.innerHTML = nextDetail.innerHTML', self.js)
+        self.assertIn('liveDetail.replaceWith(nextDetail)', self.js)
 
     def test_filter_feedback_reports_zero_matches_and_can_reset(self):
         self.assertIn('class="ngi-filter-summary" aria-live="polite"', self.js)
@@ -245,7 +245,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("selectedMarketTrends.slice(0, 4)", self.js)
         self.assertIn("?.observation_count", self.js)
         self.assertIn("?.successful_source_count", self.js)
-        self.assertIn("liveDetail.innerHTML = nextDetail.innerHTML", self.js)
+        self.assertIn("liveDetail.replaceWith(nextDetail)", self.js)
         self.assertIn("liveDetail.removeAttribute(\"aria-busy\")", self.js)
         self.assertNotIn('number(market.signal_count || 0)', self.js)
         self.assertNotIn('coverageLabel(market.coverage_status || "not_observed")', self.js)
