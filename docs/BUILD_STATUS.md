@@ -774,3 +774,10 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - The exact-tip Vercel Preview refresh was blocked by the Free daily deployment limit (HTTP 402, `api-deployments-free-per-day`, 24-hour retry). The latest READY Preview remains on application commit `483bff3` and does not contain the dynamic-localization follow-up. No paid upgrade or alternate host was attempted; Vercel remains the target.
 - The existing Preview smoke check returned root 200, auth-config 200, and anonymous hosted API 401 as expected. It is not authenticated-user acceptance.
 - Still gated: signed-in full creator journey; user-device WhisperX/Qwen3-TTS acceptance; live rollout of seven pending migrations; explicit private-only YouTube E2E authorization; TikTok app/creator approval. No live DB writes/migrations, worker activation, provider publication, Production deployment or merge.
+
+
+## Preview follow-up correction — 2026-12-12
+
+- Latest READY branch Preview: https://neural-network-bm4rg3kfi-justinhblee-9540.vercel.app, deployment `dpl_F2u7uhuD2ehCVD32apMSyX9ULLbF`, source commit `1c46151862179b3134c535d33c87c542eac4be93`. This Preview includes the base dynamic Global Intelligence count formatters but predates the later embedded-label translation refinement and EN/JA dynamic-count browser assertions in application/test tip `dd4ee0a1c4c23218a96b8142fa23a9838b082434`.
+- A manual deployment request for the newer tip was rejected by Vercel with HTTP 402 `api-deployments-free-per-day` and a 24-hour retry window. No paid upgrade or alternative host was attempted.
+- Latest READY Preview HTTP checks: root 200; `/api/hosted/auth-config` 200; unauthenticated `/api/hosted/me` and `/api/hosted/workspaces` 401 with `Valid Supabase bearer token required`. No authenticated-user journey was performed.
