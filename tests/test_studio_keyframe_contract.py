@@ -115,10 +115,28 @@ class StudioKeyframeContractTests(unittest.TestCase):
     def test_non_finite_values_and_duplicate_ids_are_rejected(self):
         document = project()
         document["tracks"][0]["clips"][0]["keyframes"] = [
-            {"id": "kf-1", "at_ms": 10, "property": "opacity", "value": float("nan")}
+            {"id": "kf-nan", "at_ms": 10, "property": "opacity", "value": float("nan")}
         ]
         with self.assertRaises(ProjectValidationError):
             validate_project_document(document)
+
+        document = project()
+        document["tracks"][0]["clips"][0]["keyframes"] = [
+            {"id": "kf-duplicate", "at_ms": 10, "property": "opacity", "value": 0.5},
+            {"id": "kf-duplicate", "at_ms": 20, "property": "scale_x", "value": 1.5},
+        ]
+        with self.assertRaises(ProjectValidationError):
+            validate_project_document(document)
+
+    def test_keyframe_commands_reject_out_of_clip_time_and_unsupported_properties(self):
+        for command in (
+            {"type": "keyframe_upsert", "keyframe_id": "kf-1", "at_ms": 5001, "property": "opacity", "value": 1},
+            {"type": "keyframe_upsert", "keyframe_id": "kf-2", "at_ms": 100, "property": "shader_code", "value": 1},
+        ):
+            with self.subTest(command=command), self.assertRaises(ProjectValidationError):
+                apply_timeline_command(project(), {
+                    **command, "track_id": "video-track", "clip_id": "clip-1",
+                })
 
 
 if __name__ == "__main__":
