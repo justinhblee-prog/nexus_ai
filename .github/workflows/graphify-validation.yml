@@ -3,10 +3,28 @@ name: Graphify Local Knowledge Graph Validation
 on:
   pull_request:
     paths:
+      # Graphify indexes the whole repository, so rebuild when any supported
+      # application, test, configuration, or database source changes.
+      - "**/*.py"
+      - "**/*.js"
+      - "**/*.jsx"
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "**/*.sql"
+      - "**/*.ps1"
+      - "**/*.html"
+      - "**/*.css"
+      - "**/*.toml"
+      - "**/*.yml"
+      - "**/*.yaml"
+      - "**/*.json"
+      - "**/*.md"
+      - "frontend/**"
+      - "supabase/**"
+      - "scripts/**"
+      - "tests/**"
       - "AGENTS.md"
       - ".gitignore"
-      - "scripts/setup-graphify.ps1"
-      - "docs/GRAPHIFY_LOCAL_KNOWLEDGE_GRAPH.md"
       - ".github/workflows/graphify-validation.yml"
   workflow_dispatch:
 
