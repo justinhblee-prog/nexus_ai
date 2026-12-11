@@ -1446,11 +1446,11 @@ This entry supersedes older dashboard Preview and integration-candidate status a
 
 ## NEXUS-STUDIO-CREATE-HANDOFF-20261211 — open the editor after hosted job creation
 
-- **Status: IMPLEMENTED_UNVERIFIED.** PR #174 branch `integration/nexus-combined-runtime-studio-20261210`; implementation commit `9b06e388a0c928c95bcfe45eb3d45488eb32e7e9`; regression test commit `af3cd19a7f1d75e782c0c877811c852b898863d0`; governance reconciliation commit `e17d1f3bb625770838d22fd65d1f52e97cfbd448`.
+- **Status: IMPLEMENTED_UNVERIFIED.** PR #174 branch `integration/nexus-combined-runtime-studio-20261210`; implementation commit `9b06e388a0c928c95bcfe45eb3d45488eb32e7e9`; regression test commit `8db04149628612f689521191442dabbe0b020c62`; governance reconciliation commit `e17d1f3bb625770838d22fd65d1f52e97cfbd448`.
 - Review of the exact deployed HTML found two competing submit-handler assignments for the Studio create form. The final active handler created the hosted job but did not open its Studio project; the earlier, overwritten handler contained a duplicated project-load call. The topic-queue handler was also assigned twice.
 - Removed the obsolete duplicate assignments and made the single authoritative create handler call `loadStudioProject(job_id, stage)` exactly once after a confirmed job response, before refreshing workspace data.
 - Added a regression contract asserting one create-form handler and exactly one post-create project handoff.
 - Updated `AGENTS.md` active branch/PR pointers from stale PR #11 to the observed current PR #174 and its explicit stack base.
 - Changed paths: `workspace.html`, `tests/test_global_intelligence_ui.py`, `AGENTS.md`, `docs/DEVELOPMENT_WORK_LEDGER.md`.
-- Exact-head CI and browser acceptance for this change: **pending**. The preceding SHA `b7919da...` had 1,111 Python tests and all three required workflows green; its Vercel Preview was READY and `/healthz` returned HTTP 200. That Preview is not evidence for the new code SHA.
+- Exact-head CI and browser acceptance for this change: **pending**. The first regression-test placement was outside the unittest class and therefore was not discovered; this was corrected in `8db04149628612f689521191442dabbe0b020c62` by placing the test inside the suite class before the module entry point. The preceding SHA `b7919da...` had 1,111 Python tests and all three required workflows green; its Vercel Preview was READY and `/healthz` returned HTTP 200. That Preview is not evidence for the new code SHA.
 - Safety: no authenticated job was created, no live data was changed, and no worker, upload, or deployment action was activated. PR remains Draft/Open/Unmerged.
