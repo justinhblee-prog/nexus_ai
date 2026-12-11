@@ -1,36 +1,40 @@
-## Current authoritative handover — 2026-12-11 — PR #175 exact HEAD
+## Current authoritative handover — 2026-12-11 — PR #175 latest code HEAD
 
-### Repository and preview
-- Canonical repository: `justinhblee-prog/nexus_ai`; do not use the retired Shorts repository.
-- Draft PR [#175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, HEAD `59e2ff28caa902f8ad12eb1370ea90dec2f3c35b`, base integration HEAD `3b77131c1333a0b50e3ef2f614f0bfac46faa7f0`. OPEN / DRAFT / UNMERGED.
-- Exact-head Vercel Preview READY: https://neural-network-119x9wkin-justinhblee-9540.vercel.app. Root, JS, CSS, locale bundle, and healthz returned 200. No Production deployment.
-- Exact-head CI passed: NEXUS validation 48779148611 (1,160 Python tests), Graphify 48779148582 (3,530 nodes / 7,990 edges / 298 source files), NEXUS UI/runtime 48779148663 (desktop/mobile browser tests, Windows backup/restore, actual MP4 render). Render used libx264 fallback after NVENC was unavailable.
+### Repository and Preview
+- Canonical repository: `justinhblee-prog/nexus_ai`; never use the retired Shorts repository.
+- Draft PR [#175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, latest code HEAD `928a0ecc4b40aae5769c55428ab20883ad4b5fb9`, base `3b77131c1333a0b50e3ef2f614f0bfac46faa7f0`. OPEN / DRAFT / UNMERGED.
+- Last READY Preview: https://neural-network-119x9wkin-justinhblee-9540.vercel.app (code commit `59e2ff28`). Dashboard assets and healthz returned 200. Later commits are not deployed: Vercel status is rate-limited for 24 hours. No Production deployment.
+- Latest NEXUS validation [48781158966](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48781158966) SUCCESS, 1,160 Python tests. Graphify [48781054484](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48781054484) SUCCESS, 3,530 nodes / 7,990 edges / 298 source files. Isolated Supabase migrations [48780763470](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48780763470) SUCCESS: all repository migrations replayed from empty local DB, RLS/PKCE/Studio/scheduled-claim/ACL checks and DB lint passed. MP4 render and Windows encrypted backup/restore passed. The earlier UI regression run failed on a stale test fixture; the fixture was corrected and the latest full suite passed.
 
-### Work completed in PR #175
-- World map is now the primary full-width dashboard surface; country detail is adjacent; comparison panels follow the map.
-- Selected-trend propagation panel is mounted into the dashboard; causal direction is not invented without evidence.
-- English and Japanese propagation-panel strings added; Korean strings retained.
-- Added regression tests for Supabase PostgREST undefined-column SQLSTATE 42703 and the legacy trend projection fallback.
-- PR #175 remains a draft follow-up; do not merge or write to main without explicit authorization.
+### Implemented
+- Map-first world dashboard, adjacent country detail, cross-market/cross-language panels below the map.
+- Selected-trend propagation panel mounted in the dashboard DOM; no unsupported causal arrows.
+- KO source strings retained; EN/JA propagation panel strings added.
+- Trend identity fallback handles SQLSTATE 42703 / PGRST204 with regression coverage.
+- Production approval API no longer reads service_role-only `shorts_job_studio_settings` directly. It uses a new member-scoped RPC that returns only trend context. If the migration is absent, delegated approval fails closed; owner/admin queues remain accessible.
+- New migration `20261211140000_nexus_member_scoped_studio_trend_context.sql` creates the RPC. Local isolated migration replay and lint passed. This migration has NOT been applied to live Supabase.
 
-### Live Supabase read-only audit
-- Project ACTIVE_HEALTHY, PostgreSQL 17.11.
-- 55 live migration ledger entries; 59 migration files in repository. Six repository migrations pending: Naver search trend budget, multilingual topic identity, Studio asset job isolation, atomic asset delete, Storage cleanup retry, and atomic asset registration. Two live-only migration ledger entries need source reconciliation: `nexus_workspace_aurora_theme` and `nexus_approval_rls_initplan_fix`.
-- Trend store contains 1,100 current signals and 10,000 observations across 46 markets. Last successful daily scan was 1,036 items / 94 sources successful / 0 failed at 2026-12-10 03:04:59 UTC. This is historical success, not proof of a fresh 2026-12-11 scan.
-- Global Intelligence 400s traced in Supabase logs to missing `canonical_topic_id` columns in both trend tables (SQLSTATE 42703); corresponding identity migration is pending. Code supports legacy projection fallback and PR #175 adds 42703 regression coverage. The recorded failures predate the exact-head Preview. A real authenticated post-deploy request remains unverified.
-- Supabase advisor reports leaked-password protection disabled and 14 authenticated-executable SECURITY DEFINER functions. Review individual RPC authorization; do not blanket-revoke. Auth setting and live grants remain approval-gated.
+### Live Supabase facts (read-only)
+- ACTIVE_HEALTHY / PostgreSQL 17.11; 55 applied migration ledger entries; 60 migration files in repository; 7 pending migrations; 2 live-only ledger entries require source reconciliation.
+- Pending: Naver trend budget; multilingual topic identity; Studio asset job isolation; atomic asset delete; Storage cleanup retry; atomic asset registration; member-scoped Studio trend context.
+- Live trend data: 1,100 current signals / 10,000 observations / 46 markets. Last successful daily scan: 1,036 items, 94 sources successful, 0 failed, 2026-12-10 03:04:59 UTC. Do not claim a new scan on 2026-12-11.
+- Global Intelligence 400s were caused by missing `canonical_topic_id` columns (SQLSTATE 42703); application fallback is covered by tests. Authenticated post-deployment acceptance remains unverified.
+- Production approvals 403 was caused by an authenticated direct SELECT against a table intentionally granted only to service_role. New RPC-based code fixes the access pattern; the RPC migration remains pending live.
+- Supabase advisor: leaked-password protection disabled; 14 existing authenticated-executable SECURITY DEFINER functions flagged. Review individually; no blanket grant revocation.
 
-### Remaining acceptance that requires owner/device/provider access
-- Authenticated Studio save/reopen and real private asset upload/delete/retry against the live schema.
-- Authenticated Global Intelligence request on exact-head Preview.
+### Owner / device / provider acceptance still required
+- Authenticated Studio save/reopen and private asset upload/delete/retry against live schema.
+- Authenticated Global Intelligence request on the latest deployed Preview.
 - User-device Windows/Ollama/WhisperX/Qwen3-TTS hardware acceptance.
 - Explicitly approved private-only YouTube E2E.
-- TikTok app/creator approval and provider E2E.
-- Apply the six pending migrations only after owner-approved rollout window, backup, and rollback plan; keep worker disabled until separately approved.
-- Do not change leaked-password protection, Auth/ACL/grants, credentials, worker activation, or provider publication without explicit approval.
+- TikTok app approval, creator permissions and provider E2E.
+- Live migration rollout requires owner-approved window, verified backup, and rollback plan. Trend worker activation requires separate approval.
+- Do not change leaked-password protection, Auth settings, grants/ACL, credentials, workers, or provider publication without explicit approval.
 
 ### Safety
-No live DB writes/migrations, worker activation, Auth/ACL/credential changes, provider upload/publication, merge, main write, Production deployment, paid upgrade, or Cloudflare work.
+No live DB writes/migrations, Auth/ACL/credential changes, worker activation, provider upload/publication, merge, main write, Production deployment, paid upgrade, or Cloudflare work.
+
+---
 
 ---
 
