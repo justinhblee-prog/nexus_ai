@@ -236,7 +236,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn("number(country.signal_count || 0)", self.js)
 
     def test_selected_market_detail_preserves_unknown_metrics_and_coverage(self):
-        self.assertIn("?.signal_count ?? (selectedRegion ? trends.length : null)", self.js)
+        self.assertIn("?.signal_count ?? (selectedRegion ? selectedMarketTrends.length : null)", self.js)
+        self.assertIn("const selectedMarketTrends = selectedRegion", self.js)
+        self.assertIn("trends.filter((trend)", self.js)
+        self.assertIn("selectedMarketTrends.slice(0, 4)", self.js)
         self.assertIn("?.observation_count", self.js)
         self.assertIn("?.successful_source_count", self.js)
         self.assertIn("detailSummary.textContent = coverageLabel(market.coverage_status);", self.js)
