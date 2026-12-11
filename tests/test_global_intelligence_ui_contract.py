@@ -123,3 +123,27 @@ def test_selected_trend_propagation_panel_is_mounted_in_dashboard_dom():
     assert 'const propagationPanel = root.querySelector("[data-propagation-panel]")' in source
     assert 'const showPropagation = (trend) =>' in source
     assert 'propagationPanel.innerHTML =' in source
+
+
+def test_selected_market_analysis_uses_measured_momentum_and_source_data():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    assert "const selectedMarketMomentum = selectedMarketTrends" in source
+    assert "selectedMarketMomentum.filter((trend) => trend._velocity > 0)" in source
+    assert "selectedMarketMomentum.filter((trend) => trend._velocity < 0)" in source
+    assert "selectedMarketSources" in source and "selectedMarketLeadingCategory" in source
+    assert "selectedMarketLeaders" in source and "${selectedMarketAnalysisMarkup}" in source
+    assert ".ngi-market-analysis-grid" in styles
+    assert "변화율 자료 미제공" in source
+
+
+def test_unconfigured_country_clears_selected_market_analysis():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'const analysis = mapDetail.querySelector(".ngi-market-analysis")' in source
+    assert "if (analysis) analysis.innerHTML" in source
+
+
+def test_selected_market_analysis_copy_is_localized_in_english_and_japanese():
+    source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    for phrase in ("시장 변화 분석", "변화율 측정", "상승 신호", "하락 신호", "주요 카테고리", "관측 출처 수", "시장 내 주요 변화 신호"):
+        assert phrase in source
