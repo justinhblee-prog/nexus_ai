@@ -223,7 +223,11 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         asset_id = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
         storage_key = f"{WORKSPACE_ID}/{JOB_ID}/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.mp4"
         client = Mock()
-        client.rpc.return_value = {"deleted": True, "storage_key": storage_key}
+        client.rpc.side_effect = [
+            {"deleted": True, "cleanup_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+             "cleanup_status": "pending", "storage_key": storage_key},
+            True,
+        ]
         admin = Mock()
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with patch.object(self.api, "_require_workspace_member", return_value="editor"):
@@ -238,6 +242,8 @@ class HostedStudioProjectApiTests(unittest.TestCase):
             "p_asset_id": str(asset_id),
         })
         admin.delete_storage_object.assert_called_once_with(storage_key)
+        self.assertEqual(client.rpc.call_args_list[1].args[0], "finish_hosted_studio_asset_cleanup")
+        self.assertTrue(client.rpc.call_args_list[1].args[1]["p_success"])
         admin.delete_asset.assert_not_called()
 
     def test_delete_asset_rejects_concurrent_project_reference(self):
