@@ -7,7 +7,7 @@ $env:GRAPHIFY_BACKEND = "none"
 $env:GRAPHIFY_QUERY_LOG_DISABLE = "1"
 
 if (-not (Get-Command graphify -ErrorAction SilentlyContinue)) {
-    throw "Graphify CLI not found. Install Python 3.11.5-3.14 and uv, then run: uv tool install graphifyy[mcp]"
+    throw "Graphify CLI not found. Install Python 3.11.5-3.14 and uv, then run: uv tool install "graphifyy[mcp,sql]""
 }
 
 $version = (& graphify --version 2>&1 | Out-String).Trim()
