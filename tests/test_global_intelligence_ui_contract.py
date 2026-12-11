@@ -182,6 +182,38 @@ def test_remaining_global_intelligence_dynamic_copy_is_translated_in_english_and
         "관측 출처 ↗",
         "식별 근거 ↗",
         "원문 링크 미제공",
+        "글로벌 트렌드 확산 지도",
+        "날짜별 관측 기록 재생",
+        "데이터 불러오는 중…",
+        "시장 관측 이력 재생",
+        "글로벌 상승 신호",
+        "표준 주제 식별 분석",
+        "사람 검토 필요",
+        "주제 식별 후보",
+        "트렌드 확산 분석",
+        "지역별 신호",
+        "출처 네트워크",
+        "발견된 주제",
+        "작업 진행 관리",
+        "NEXUS / 신호 인텔리전스",
+        "발견 신호",
+        "시장 수집 범위",
+        "글로벌 신호 변화",
+        "콘텐츠 카테고리 분포",
+        "출처 기반 트렌드 탐색",
+        "검증된 표준 주제",
+        "선택 트렌드",
+        "관측 신호 · 최초 발원 확정 아님",
+        "아메리카",
+        "유럽·아프리카",
+        "아시아·태평양",
+        "시장 분석",
+        "세계 시장 지도",
+        "탐색",
+        "제작",
+        "활성 출처",
+        "편집 작업 공간",
+        "최초 관측",
     )
     for locale in ("en", "ja"):
         for phrase in required_copy:
@@ -205,6 +237,9 @@ def test_dynamic_global_intelligence_counts_and_evidence_copy_have_locale_format
         assert pattern in source
 
     assert "function translateText(core)" in source
+    assert "translate:translateText" in source
+    assert "Failed to load country data. " in source
+    assert "window.NEXUS_I18N?.translate?.(\"국가 데이터를 불러오지 못했습니다. \")" in (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     assert "const translated=translateText(core);" in source
     assert "Measured change" in source
     assert "変化率の測定" in source
