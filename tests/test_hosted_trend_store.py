@@ -333,11 +333,14 @@ def test_conflicting_canonical_labels_are_withheld_from_cross_language_groups():
 
 def test_falls_back_to_legacy_select_when_identity_migration_is_not_applied():
     client = Mock()
+    missing_column = lambda: SupabaseRestError(
+        400, "Supabase rejected the workspace data request", provider_code="PGRST204"
+    )
     client.select.side_effect = [
-        SupabaseRestError(400, "Supabase rejected the workspace data request"),
+        missing_column(),
         [{"region": "KR", "topic": "Topic", "source_name": "KR"}],
         [{"status": "success", "source_summary": {}}],
-        SupabaseRestError(400, "Supabase rejected the workspace data request"),
+        missing_column(),
         [],
     ]
     result = read_shared_trends(client)
@@ -345,6 +348,38 @@ def test_falls_back_to_legacy_select_when_identity_migration_is_not_applied():
     assert result["cross_language_topics"] == []
     assert result["canonical_identity_metadata_available"] is False
     assert client.select.call_count == 5
+
+
+def test_does_not_retry_identity_projection_for_unrelated_bad_request():
+    client = Mock()
+    client.select.side_effect = SupabaseRestError(
+        400, "Supabase rejected the workspace data request", provider_code="PGRST100"
+    )
+    try:
+        read_shared_trends(client)
+    except SupabaseRestError as exc:
+        assert exc.provider_code == "PGRST100"
+    else:
+        raise AssertionError("unrelated PostgREST 400 must propagate")
+    assert client.select.call_count == 1
+
+
+def test_does_not_retry_observation_projection_for_unrelated_bad_request():
+    client = Mock()
+    client.select.side_effect = [
+        [],
+        [],
+        SupabaseRestError(
+            400, "Supabase rejected the workspace data request", provider_code="PGRST100"
+        ),
+    ]
+    try:
+        read_shared_trends(client)
+    except SupabaseRestError as exc:
+        assert exc.provider_code == "PGRST100"
+    else:
+        raise AssertionError("unrelated observation PostgREST 400 must propagate")
+    assert client.select.call_count == 3
 
 
 
