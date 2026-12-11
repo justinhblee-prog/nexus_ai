@@ -285,3 +285,10 @@ def test_country_detail_loading_is_inline_and_reduced_motion_safe():
     assert ".ngi-detail-loading" in styles
     assert "@keyframes ngi-detail-spin" in styles
     assert "@media(prefers-reduced-motion:reduce)" in styles
+
+
+def test_world_map_country_names_use_active_ko_en_ja_locale():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert "const localizedCountryName = (country) =>" in source
+    assert "new Intl.DisplayNames([locale], { type: \"region\" })" in source
+    assert "window.NEXUS_I18N?.getLocale?.()" in source
