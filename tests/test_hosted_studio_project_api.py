@@ -225,7 +225,7 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         upload = Mock()
         upload.filename = "sample.mp4"
         upload.content_type = "video/mp4"
-        upload.read = AsyncMock(return_value=b"\\x00\\x00\\x00\\x18ftypisom" + b"x" * 32)
+        upload.read = AsyncMock(return_value=bytes.fromhex("000000186674797069736f6d") + b"x" * 32)
         upload.close = AsyncMock()
         request = self.request()
         request.form = AsyncMock(return_value={"file": upload})
