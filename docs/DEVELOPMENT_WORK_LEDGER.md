@@ -1436,10 +1436,21 @@ This entry supersedes older dashboard Preview and integration-candidate status a
 
 ## NEXUS-POSTGREST-IDENTITY-FALLBACK-20261211 — narrow schema-compatibility fallback
 
-- **Status: IMPLEMENTED_UNVERIFIED.** PR #174 integrated branch; code commit `a5bcf25e9a4afe37ba689539f7b0dce2884c5d54`; regression-test commit `a7248073b0ac02cb96c4b9004da189520a3f36d4`.
+- **Status: VERIFIED.** PR #174 integrated branch; code commit `a5bcf25e9a4afe37ba689539f7b0dce2884c5d54`; regression-test commit `a7248073b0ac02cb96c4b9004da189520a3f36d4`; exact-head NEXUS validation #48677958456, UI/runtime #48677958497, and isolated Supabase migration validation #48677958484 all **SUCCESS** on `b7919da26f2e410639cd1d307abdd5bc67e60b71`.
 - Review found both optional canonical-identity projection fallbacks treated every PostgREST HTTP 400 as evidence that optional columns were absent. This could hide malformed filters or unrelated query defects by issuing a second, legacy-shaped request.
 - Both fallback paths now retry only for stable missing-column provider codes `42703` (PostgreSQL undefined_column) or `PGRST204` (PostgREST schema-cache column missing). Other 400 errors propagate unchanged.
 - Updated the legacy-migration regression fixture to use `PGRST204`; added separate regressions proving unrelated `PGRST100` errors propagate without a retry for both the current-signal projection and observation-history projection.
 - Changed paths: `hosted_trend_store.py`, `tests/test_hosted_trend_store.py`.
-- Exact-head CI and focused test execution: **pending** for the resulting integrated HEAD. Do not mark VERIFIED until NEXUS validation and UI/runtime checks complete on the exact PR head; isolated Supabase migration validation is also required by the integrated PR contract.
+- Exact-head acceptance: **VERIFIED** on `b7919da26f2e410639cd1d307abdd5bc67e60b71`; all three required workflows passed. NEXUS Python suite reported 1,111 tests; UI/runtime verified hosted API, all eight workspace views, mobile layout, trend-to-Studio approval handoff, storyboard, voice preview, and a production-image MP4 render; isolated Supabase migration replay, tenant isolation, Studio asset isolation, scheduled-upload safety, and schema lint passed.
 - Safety: read-only application code only; no live Supabase writes/migrations, worker activation, publishing, credential changes, merge, or deployment.
+
+## NEXUS-STUDIO-CREATE-HANDOFF-20261211 — open the editor after hosted job creation
+
+- **Status: IMPLEMENTED_UNVERIFIED.** PR #174 branch `integration/nexus-combined-runtime-studio-20261210`; implementation commit `9b06e388a0c928c95bcfe45eb3d45488eb32e7e9`; regression test commit `af3cd19a7f1d75e782c0c877811c852b898863d0`; governance reconciliation commit `e17d1f3bb625770838d22fd65d1f52e97cfbd448`.
+- Review of the exact deployed HTML found two competing submit-handler assignments for the Studio create form. The final active handler created the hosted job but did not open its Studio project; the earlier, overwritten handler contained a duplicated project-load call. The topic-queue handler was also assigned twice.
+- Removed the obsolete duplicate assignments and made the single authoritative create handler call `loadStudioProject(job_id, stage)` exactly once after a confirmed job response, before refreshing workspace data.
+- Added a regression contract asserting one create-form handler and exactly one post-create project handoff.
+- Updated `AGENTS.md` active branch/PR pointers from stale PR #11 to the observed current PR #174 and its explicit stack base.
+- Changed paths: `workspace.html`, `tests/test_global_intelligence_ui.py`, `AGENTS.md`, `docs/DEVELOPMENT_WORK_LEDGER.md`.
+- Exact-head CI and browser acceptance for this change: **pending**. The preceding SHA `b7919da...` had 1,111 Python tests and all three required workflows green; its Vercel Preview was READY and `/healthz` returned HTTP 200. That Preview is not evidence for the new code SHA.
+- Safety: no authenticated job was created, no live data was changed, and no worker, upload, or deployment action was activated. PR remains Draft/Open/Unmerged.
