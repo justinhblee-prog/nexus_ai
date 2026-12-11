@@ -129,6 +129,7 @@ try {
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
+  await radar.locator('[data-map-country="CA"] title').first().waitFor({ state: "attached" });
   const englishLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("en");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "en");
