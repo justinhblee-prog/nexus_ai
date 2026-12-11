@@ -1461,9 +1461,17 @@ def hosted_topic_queue_delete(workspace_id: str, topic_id: UUID, request: Reques
         _hosted_rest_error(exc)
 
 
+def _workspace_preferences_locale_missing(exc: SupabaseRestError) -> bool:
+    """Detect only a missing optional locale column on the existing preferences table."""
+    return (
+        exc.table == "workspace_preferences"
+        and exc.provider_code in {"42703", "PGRST204"}
+    )
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/preferences")
 def hosted_workspace_preferences_get(workspace_id: str, request: Request):
-    """Read this verified user's appearance preferences for a member workspace."""
+    """Read appearance preferences, remaining compatible before the additive locale migration."""
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
@@ -1474,20 +1482,44 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
     }
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        rows = client.select("workspace_preferences", {
-            "select": "locale,layout,theme,accent,card,density,font,chart,updated_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
+        locale_persisted = True
+        try:
+            rows = client.select("workspace_preferences", {
+                "select": "locale,layout,theme,accent,card,density,font,chart,updated_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "user_id": f"eq.{user_id}",
+                "limit": "1",
+            }) or []
+        except SupabaseRestError as exc:
+            if not _workspace_preferences_locale_missing(exc):
+                raise
+            locale_persisted = False
+            rows = client.select("workspace_preferences", {
+                "select": "layout,theme,accent,card,density,font,chart,updated_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "user_id": f"eq.{user_id}",
+                "limit": "1",
+            }) or []
         if not rows:
-            return {"settings": defaults, "configured": False, "storage": "server"}
-        settings = {key: rows[0][key] for key in defaults}
+            return {
+                "settings": defaults,
+                "configured": False,
+                "storage": "server",
+                "locale_persisted": locale_persisted,
+            }
+        settings = {
+            key: rows[0][key]
+            for key in defaults
+            if key != "locale" or locale_persisted
+        }
+        if not locale_persisted:
+            settings["locale"] = "ko"
         return {
             "settings": settings,
             "configured": True,
             "updated_at": rows[0].get("updated_at"),
             "storage": "server",
+            "locale_persisted": locale_persisted,
         }
     except SupabaseRestError as exc:
         if exc.status_code == 404:
@@ -1502,7 +1534,7 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
 def hosted_workspace_preferences_put(
     workspace_id: str, req: HostedWorkspacePreferencesReq, request: Request
 ):
-    """Persist allowlisted appearance settings under the verified user/workspace pair."""
+    """Persist allowlisted preferences; keep locale browser-local until its additive migration exists."""
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
@@ -1517,6 +1549,22 @@ def hosted_workspace_preferences_put(
         "workspace_id": f"eq.{workspace_id}",
         "user_id": f"eq.{user_id}",
     }
+
+    def save_values(values: dict, row_payload: dict, existing: bool):
+        if existing:
+            return client.update("workspace_preferences", filters, {
+                **values, "updated_at": payload["updated_at"],
+            }) or []
+        try:
+            return client.insert("workspace_preferences", row_payload) or []
+        except SupabaseRestError as insert_error:
+            # Resolve a concurrent first-save race without widening the RLS scope.
+            if insert_error.status_code != 409:
+                raise
+            return client.update("workspace_preferences", filters, {
+                **values, "updated_at": payload["updated_at"],
+            }) or []
+
     try:
         _require_workspace_member(client, workspace_id, user_id)
         existing = client.select("workspace_preferences", {
@@ -1524,20 +1572,16 @@ def hosted_workspace_preferences_put(
             **filters,
             "limit": "1",
         }) or []
-        if existing:
-            rows = client.update("workspace_preferences", filters, {
-                **settings, "updated_at": payload["updated_at"],
-            }) or []
-        else:
-            try:
-                rows = client.insert("workspace_preferences", payload) or []
-            except SupabaseRestError as insert_error:
-                # Resolve a concurrent first-save race without widening the RLS scope.
-                if insert_error.status_code != 409:
-                    raise
-                rows = client.update("workspace_preferences", filters, {
-                    **settings, "updated_at": payload["updated_at"],
-                }) or []
+        locale_persisted = True
+        try:
+            rows = save_values(settings, payload, bool(existing))
+        except SupabaseRestError as exc:
+            if not _workspace_preferences_locale_missing(exc):
+                raise
+            locale_persisted = False
+            legacy_settings = {key: value for key, value in settings.items() if key != "locale"}
+            legacy_payload = {key: value for key, value in payload.items() if key != "locale"}
+            rows = save_values(legacy_settings, legacy_payload, bool(existing))
         if not rows:
             raise HTTPException(status_code=403, detail="워크스페이스 설정 저장 권한이 없습니다.")
         return {
@@ -1545,6 +1589,7 @@ def hosted_workspace_preferences_put(
             "settings": settings,
             "updated_at": payload["updated_at"],
             "storage": "server",
+            "locale_persisted": locale_persisted,
         }
     except SupabaseRestError as exc:
         if exc.status_code == 404:

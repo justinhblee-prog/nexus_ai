@@ -105,8 +105,8 @@ try {
     ], category_summary: [
       { category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }
     ], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" }, observation_store_available: false });
-    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { locale: "ko", layout: "intelligence", theme: "light", accent: "#e60023", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" } });
-    if (path.endsWith("/preferences") && request.method() === "PUT") { preferencesSaveBody = request.postDataJSON(); return json({ ok: true }); }
+    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { locale: "ko", layout: "intelligence", theme: "light", accent: "#e60023", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" }, locale_persisted: true });
+    if (path.endsWith("/preferences") && request.method() === "PUT") { preferencesSaveBody = request.postDataJSON(); return json({ ok: true, locale_persisted: true }); }
     if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
     if (path.endsWith("/schedules")) return json({ items: [] });
     if (path.endsWith("/voice-preview") && request.method() === "POST") {

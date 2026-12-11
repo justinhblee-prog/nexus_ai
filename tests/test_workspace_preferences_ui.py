@@ -54,6 +54,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("NEXUS_I18N.setLocale(settings.locale||'ko')", self.html)
         self.assertIn("settings.locale=window.NEXUS_I18N", self.html)
         self.assertIn("locale:localStorage.getItem('nexus-locale')", self.html)
+        self.assertIn("result.locale_persisted===false", self.html)
+        self.assertIn("server-locale-local", self.html)
         self.assertIn('locale: str = Field(default="ko", pattern="^(ko|en|ja)$")', self.api)
 
     def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):

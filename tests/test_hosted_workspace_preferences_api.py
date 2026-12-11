@@ -128,6 +128,35 @@ class HostedWorkspacePreferencesApiTests(unittest.TestCase):
         with self.assertRaises(Exception):
             self.api.HostedVoicePreviewReq(text="NEXUS voice test", voice_profile="fr-FR-invalid")
 
+
+    def test_get_falls_back_to_browser_locale_when_additive_column_is_not_live_yet(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            SupabaseRestError(400, "missing column", provider_code="42703", table="workspace_preferences", operation="GET"),
+            [{"layout": "global", "theme": "navy", "accent": "#4d8dff", "card": "rounded", "density": "comfortable", "font": "pretendard", "chart": "expanded"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_preferences_get(WORKSPACE_ID, self.request())
+        self.assertTrue(result["configured"])
+        self.assertFalse(result["locale_persisted"])
+        self.assertEqual(result["settings"]["locale"], "ko")
+        self.assertEqual(result["settings"]["layout"], "global")
+
+    def test_put_retries_legacy_preferences_without_locale_until_migration_is_applied(self):
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], []]
+        client.insert.side_effect = [
+            SupabaseRestError(400, "schema cache missing column", provider_code="PGRST204", table="workspace_preferences", operation="POST"),
+            [{"layout": "global"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_workspace_preferences_put(WORKSPACE_ID, self.payload("en"), self.request())
+        self.assertTrue(result["saved"])
+        self.assertFalse(result["locale_persisted"])
+        self.assertEqual(len(client.insert.call_args_list), 2)
+        self.assertNotIn("locale", client.insert.call_args_list[1].args[1])
+
     def test_missing_migration_fails_closed_with_actionable_status(self):
         client = Mock()
         client.select.side_effect = [[{"role": "owner"}], SupabaseRestError(404, "missing relation")]
