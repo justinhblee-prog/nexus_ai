@@ -22,3 +22,24 @@ def test_global_intelligence_loading_animation_respects_reduced_motion():
     assert "animation:ngi-loading-sheen" in styles
     assert "@media(prefers-reduced-motion:reduce)" in styles
     assert "#global-intelligence-root .ngi-loading-skeleton span{animation:none" in styles
+
+
+def test_country_selection_renders_adjacent_market_intelligence_panel():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+
+    assert 'class="ngi-map-layout"' in source
+    assert 'class="ngi-map-detail" data-map-detail' in source
+    assert 'data-map-summary' in source
+    assert 'ngi-map-detail-metrics' in source
+    assert 'ngi-map-detail-trends' in source
+    assert 'point.addEventListener("click", selectCountry)' in source
+    assert '.ngi-market-map .ngi-map-layout{display:grid' in styles
+    assert '@media(max-width:760px){.ngi-market-map .ngi-map-layout' in styles
+
+
+def test_unconfigured_country_does_not_show_invented_market_signals():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert "국가 경계만 표시하며 수집 신호를 추정하지 않습니다." in source
+    assert 'if (metrics) metrics.innerHTML' in source
