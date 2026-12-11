@@ -1484,16 +1484,36 @@ This entry supersedes older dashboard Preview and integration-candidate status a
 - Vercel runtime-log connector access previously returned 403; this is a tooling permission limitation, not evidence of Preview failure. Do not infer the cause of the authenticated HTTP 400 without a real authenticated request and provider error code.
 - Safety: no merge, main write, force-push, history rewrite, Production deployment, live Supabase mutation, hosted worker activation, credential change, public provider upload/publishing, paid upgrade, or Cloudflare work.
 
+## Authoritative NEXUS integration status — 2026-12-11
 
-## Authoritative NEXUS integration status — 2026-12-11 (supersedes earlier entries)
+Implementation snapshot: `67aaddf2839ae19003c42d72c0d43edc5f4b7c8c` on `integration/nexus-combined-runtime-studio-20261210`. Draft PR [#174](https://github.com/justinhblee-prog/nexus_ai/pull/174), base `feat/nexus-global-intelligence-command-center-20261208`, remains **OPEN / DRAFT / UNMERGED**.
 
-- Canonical repository: `justinhblee-prog/nexus_ai`; active branch `integration/nexus-combined-runtime-studio-20261210`; Draft PR [#174](https://github.com/justinhblee-prog/nexus_ai/pull/174), base `feat/nexus-global-intelligence-command-center-20261208`; exact current head `1f0db92ff1f91a9517746a234010830d72827f55`. PR is **OPEN / DRAFT / UNMERGED** and mergeable.
-- Exact-head GitHub Actions all **SUCCESS**:
-  - NEXUS validation [48705581892](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48705581892): frontend syntax + **1,115 Python tests passed**.
-  - UI/runtime [48705581952](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48705581952): regression/browser validation, 8 desktop screenshots + mobile dashboard screenshot, Windows encrypted backup/isolated restore, production runtime image, real MP4 render/inspection.
-  - Isolated Supabase validation [48705582003](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48705582003): complete repository migration replay from empty isolated DB; PKCE concurrency; synthetic two-user RLS; tenant-scoped platform variant; Studio settings/history; scheduled-upload claim/cancel/recovery; admin ACL; `supabase db lint --fail-on error` with **No schema errors found**.
-  - Graphify [48705581957](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48705581957): **3,361 nodes, 7,615 edges, 279 source files**; sanitized visualization artifact [16483855172](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48705581957/artifacts/16483855172).
-- Graphify workflow triggers were expanded to rebuild on application, frontend, tests, scripts, configuration, and Supabase SQL changes. Graphify's SQL parser extra is installed. It still reports seven source files with no extracted symbols, including two SQL DDL files; migration correctness is independently verified by the passing isolated Supabase replay/lint. Do not claim every DDL statement is represented in the graph.
-- Exact-head Vercel Preview: **READY**, deployment [dpl_3Ucvx4oyfqFsyVG8gZdy599Ex1gu](https://vercel.com/justinhblee-9540/neural-network/3Ucvx4oyfqFsyVG8gZdy599Ex1gu), [Preview URL](https://neural-network-fwptz1nn4-justinhblee-9540.vercel.app), source SHA matches this head.
-- Remaining acceptance gates: authenticated hosted Studio save/reload and private-media lifecycle; reproduce the reported authenticated Global Intelligence HTTP 400 with safe request evidence; owner-approved live Supabase migration and separately authorized trend-worker activation; user-device Windows/Ollama/local TTS acceptance; explicitly authorized private-only YouTube E2E. Human approval remains mandatory before publishing. Google OAuth is already completed; do not request re-consent without provider evidence.
-- Scope and safety: Vercel is the sole active hosting/Preview target. Ignore unrelated Cloudflare bot build failures; no Cloudflare work is required. No merge, main write, force-push, history rewrite, Production deployment, live Supabase mutation, hosted worker activation, credential/Auth/ACL change, provider upload/publication, or paid upgrade.
+### Completed in this integration pass
+
+- Graphify CI now rebuilds for application, frontend, tests, scripts, configuration, and Supabase SQL changes. Exact-head graph: **3,475 nodes, 7,878 edges, 292 source files**. Sanitized visualization artifact [16485415330](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127907/artifacts/16485415330).
+- NEXUS workspace UI now has Korean / English / Japanese locale selection backed by an allowlisted translation layer. User locale is included in workspace preferences and the additive migration `20261203210000_nexus_workspace_ui_locale.sql`.
+- Hosted voice-preview validation now accepts the seven offered KO/EN/JA Edge voice profiles; Playwright browser coverage exercises English/Japanese UI copy and multilingual voice choices.
+- Backward compatibility is preserved before the locale migration is applied to the live database: the API retries preference reads/writes without only the missing locale column, other appearance preferences continue to save server-side, and UI locale remains browser-local with an explicit status message until migration approval/application.
+- Optional local-only WhisperX ASR and Qwen3-TTS services are now included. They bind to loopback ports 8765/8766, have separate optional dependency files, origin-scoped CORS / Private Network Access handling, bounded uploads and model requests, and a local smoke benchmark requiring explicit model-download acknowledgement. They are not imported into Vercel/serverless startup and are not auto-started.
+- Production Docker image includes Noto CJK fonts for Japanese caption rendering. Local speech-service setup is documented in [LOCAL_STUDIO_SPEECH_SERVICES.md](LOCAL_STUDIO_SPEECH_SERVICES.md).
+
+### Exact-head verification — implementation snapshot `67aaddf2839ae19003c42d72c0d43edc5f4b7c8c`
+
+All four GitHub Actions workflows completed **SUCCESS**:
+
+- NEXUS validation [48708127846](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127846): **1,141 Python tests passed** and frontend syntax validation passed.
+- NEXUS UI/runtime [48708127930](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127930): regression suite, browser interactions, all workspace views, multilingual Studio smoke checks, 8 desktop screenshots + mobile dashboard screenshot, Windows encrypted backup/restore, production runtime image, and real MP4 render/inspection passed. Screenshot artifact [16484372311](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127930/artifacts/16484372311).
+- Isolated Supabase validation [48708127928](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127928): complete migration replay from empty isolated DB, PKCE concurrency, synthetic two-user RLS, tenant-scoped Studio/platform data, scheduled-upload lifecycle, admin ACL, and `supabase db lint --fail-on error` passed with **No schema errors found**.
+- Graphify [48708127907](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127907): **SUCCESS**, 3,475 nodes / 7,878 edges / 292 source files.
+- Vercel Preview for this implementation snapshot: **READY**, deployment [dpl_75EVvCXUbxK2YWHeEXW4UWDdnFvV](https://vercel.com/justinhblee-9540/neural-network/75EVvCXUbxK2YWHeEXW4UWDdnFvV), [Preview URL](https://neural-network-ibkoihrca-justinhblee-9540.vercel.app). Runtime warning/error query returned no records for the sampled recent window.
+
+### Known limitations and remaining acceptance gates
+
+- Graphify still reports seven files with no extracted symbols, including two SQL DDL files. Do not claim all DDL statements are represented in the graph; migration correctness is independently covered by isolated Supabase replay/lint.
+- The locale migration is present and passes isolated validation, but **has not been applied to the live Supabase project**. Until an owner explicitly approves that live migration, the API preserves existing preference saves and stores the selected UI language in the browser only.
+- Still requires authenticated hosted Studio save/reload and private-media lifecycle acceptance; reproduction of the reported authenticated Global Intelligence HTTP 400 with safe request evidence; owner-approved live Supabase migration and separately authorized trend-worker activation; user-device Windows/Ollama/WhisperX/Qwen3-TTS hardware acceptance; and explicitly authorized private-only YouTube end-to-end acceptance.
+- Google OAuth is already completed; do not request re-consent without provider evidence. Human approval remains mandatory before publishing.
+
+### Governance
+
+Vercel is the sole active hosting/Preview target. No Cloudflare work is required. No merge, main write, force-push, history rewrite, Production deployment, live Supabase mutation, hosted worker activation, credential/Auth/ACL change, provider upload/publication, or paid upgrade was performed.
