@@ -61,6 +61,20 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Workspace job not found' USING ERRCODE = 'P0002';
   END IF;
+
+  -- Recheck after acquiring the job lock. Concurrent DELETE requests may both
+  -- have missed the first lookup; the lock makes the second lookup serialize.
+  SELECT cleanup_id, storage_key, status
+    INTO v_cleanup_id, v_storage_key, v_cleanup_status
+  FROM private.studio_asset_storage_cleanup
+  WHERE workspace_id = p_workspace_id AND job_id = p_job_id AND asset_id = p_asset_id;
+  IF FOUND THEN
+    RETURN jsonb_build_object(
+      'deleted', true, 'cleanup_id', v_cleanup_id,
+      'storage_key', v_storage_key, 'cleanup_status', v_cleanup_status
+    );
+  END IF;
+
   IF v_stage <> 'queued' THEN
     RAISE EXCEPTION 'Studio assets are locked after approval or render handoff'
       USING ERRCODE = '23503';
