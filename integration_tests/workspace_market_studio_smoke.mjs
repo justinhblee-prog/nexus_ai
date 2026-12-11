@@ -228,6 +228,8 @@ try {
   await radar.locator(".ngi-market-map").evaluate(el => { window.__nexusMapBeforeCountrySelect = el; });
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
   await radar.locator(".ngi-detail-loading").waitFor({ state: "visible" });
+  const marketLoadingText = await radar.locator(".ngi-detail-loading").innerText();
+  if (!marketLoadingText.includes("선택 국가 데이터를 불러오는 중")) throw new Error("Selected-market loading feedback did not explain which data is being fetched");
   const mapStayedMountedWhileLoading = await radar.locator(".ngi-market-map").evaluate(el => el === window.__nexusMapBeforeCountrySelect);
   if (!mapStayedMountedWhileLoading) throw new Error("The world map must remain mounted while selected-market data is loading");
   if (!(await radar.locator("[data-map-detail]").getAttribute("aria-busy"))) throw new Error("Selected-market detail must expose its busy state while loading");
