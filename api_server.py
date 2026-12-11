@@ -1157,19 +1157,19 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
         storage_key = f"{workspace_id}/{job_id}/{asset_id}-source.{extension}"
         admin = SupabaseAdminRestClient()
         admin.upload_storage_object(storage_key, content, content_type)
-        rows = admin.create_asset({
-            "workspace_id": workspace_id,
-            "created_by": request.state.hosted_user["user_id"],
-            "asset_kind": asset_kind,
-            "storage_key": storage_key,
-            "media_type": content_type,
-            "size_bytes": len(content),
-            "checksum_sha256": hashlib.sha256(content).hexdigest(),
-        }) or []
-        if not rows or not rows[0].get("asset_id"):
+        registered = client.rpc("register_hosted_studio_asset", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_asset_kind": asset_kind,
+            "p_storage_key": storage_key,
+            "p_media_type": content_type,
+            "p_size_bytes": len(content),
+            "p_checksum_sha256": hashlib.sha256(content).hexdigest(),
+        })
+        if not isinstance(registered, dict) or not registered.get("asset_id"):
             raise HTTPException(status_code=502, detail="Studio media metadata could not be confirmed")
         return {"asset": {
-            "asset_id": rows[0]["asset_id"],
+            "asset_id": registered["asset_id"],
             "media_type": content_type,
             "size_bytes": len(content),
             "asset_kind": asset_kind,
@@ -1178,11 +1178,24 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
         if storage_key:
             try:
                 cleanup = SupabaseAdminRestClient()
+                # A registration response can be lost after the SQL transaction
+                # commits. Remove both the possible metadata row and object.
                 cleanup.delete_asset(storage_key)
                 cleanup.delete_storage_object(storage_key)
             except Exception:
-                logger.warning("Could not clean up Studio upload after rejected metadata for job %s", job_id)
+                logger.warning("Could not clean up Studio upload after rejection for job %s", job_id)
         raise
+    except SupabaseRestError as exc:
+        if storage_key:
+            try:
+                cleanup = SupabaseAdminRestClient()
+                cleanup.delete_asset(storage_key)
+                cleanup.delete_storage_object(storage_key)
+            except Exception:
+                logger.warning("Could not clean up unregistered Studio upload for job %s", job_id)
+        if exc.status_code == 409:
+            raise HTTPException(status_code=409, detail="Studio job is no longer editable") from exc
+        _hosted_rest_error(exc)
     except SupabaseAdminError as exc:
         if storage_key:
             try:

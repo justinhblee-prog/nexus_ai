@@ -188,8 +188,8 @@ class HostedStudioProjectApiTests(unittest.TestCase):
             [{"job_id": str(JOB_ID), "stage": "queued"}],
             [],
         ]
+        client.rpc.return_value = {"asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}
         admin = Mock()
-        admin.create_asset.return_value = [{"asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}]
         upload = Mock()
         upload.filename = "sample.mp4"
         upload.content_type = "video/mp4"
@@ -204,7 +204,40 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(result["asset"]["asset_id"], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
         self.assertEqual(result["asset"]["asset_kind"], "source_video")
         admin.upload_storage_object.assert_called_once()
-        admin.create_asset.assert_called_once()
+        client.rpc.assert_called_once()
+        self.assertEqual(client.rpc.call_args.args[0], "register_hosted_studio_asset")
+        self.assertEqual(client.rpc.call_args.args[1]["p_workspace_id"], WORKSPACE_ID)
+        self.assertEqual(client.rpc.call_args.args[1]["p_job_id"], str(JOB_ID))
+        self.assertEqual(client.rpc.call_args.args[1]["p_asset_kind"], "source_video")
+        self.assertEqual(client.rpc.call_args.args[1]["p_media_type"], "video/mp4")
+        self.assertEqual(client.rpc.call_args.args[1]["p_size_bytes"], 44)
+        admin.create_asset.assert_not_called()
+        upload.close.assert_awaited_once()
+
+    def test_asset_upload_cleans_storage_if_atomic_registration_rejects_locked_job(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [],
+        ]
+        client.rpc.side_effect = SupabaseRestError(409, "job is no longer queued")
+        admin = Mock()
+        upload = Mock()
+        upload.filename = "sample.mp4"
+        upload.content_type = "video/mp4"
+        upload.read = AsyncMock(return_value=b"\\x00\\x00\\x00\\x18ftypisom" + b"x" * 32)
+        upload.close = AsyncMock()
+        request = self.request()
+        request.form = AsyncMock(return_value={"file": upload})
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    with self.assertRaises(HTTPException) as raised:
+                        asyncio.run(self.api.hosted_studio_asset_upload(WORKSPACE_ID, JOB_ID, request))
+        self.assertEqual(raised.exception.status_code, 409)
+        admin.upload_storage_object.assert_called_once()
+        admin.delete_asset.assert_called_once_with(admin.upload_storage_object.call_args.args[0])
+        admin.delete_storage_object.assert_called_once_with(admin.upload_storage_object.call_args.args[0])
         upload.close.assert_awaited_once()
 
     def test_asset_upload_rejects_viewer_before_reading_or_storage(self):
