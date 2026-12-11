@@ -12,6 +12,8 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from starlette.requests import Request
 
+from supabase_rest import SupabaseRestError
+
 
 USER_ID = "11111111-1111-4111-8111-111111111111"
 WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
