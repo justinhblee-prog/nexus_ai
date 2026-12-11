@@ -266,3 +266,5 @@ class TestDynamicGlobalIntelligenceI18n(unittest.TestCase):
         self.assertIn("const translated=translateText(core);", self.source)
         self.assertIn("const next=translateText(state.source);", self.source)
         self.assertIn("const attributes=['title','placeholder','aria-label'];", self.source)
+        self.assertIn("translateText(method)", self.source)
+        self.assertIn("translateText(label)", self.source)
