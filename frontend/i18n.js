@@ -67,7 +67,7 @@
   let state=states[attribute];
   if(!state){state={source:current,last:current};states[attribute]=state}
   else if(current!==state.last){state.source=current}
-  const next=activeLocale==='ko'?state.source:(dictionaries[activeLocale]?.[state.source]||state.source);
+  const next=translateText(state.source);
   if(current!==next)element.setAttribute(attribute,next);
   state.last=next;
  }
