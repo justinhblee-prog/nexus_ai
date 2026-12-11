@@ -1,0 +1,96 @@
+import unittest
+
+from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
+
+
+def project():
+    return {
+        "schema_version": 1,
+        "project_id": "project-1",
+        "revision": 1,
+        "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
+        "duration_ms": 10000,
+        "language_variants": ["ko"],
+        "tracks": [{
+            "id": "video-track",
+            "kind": "video",
+            "order": 0,
+            "clips": [{
+                "id": "clip-1",
+                "asset_id": "asset-1",
+                "source_in_ms": 0,
+                "source_out_ms": 5000,
+                "timeline_start_ms": 0,
+                "rate": 1.0,
+                "keyframes": [],
+            }],
+        }],
+    }
+
+
+class StudioKeyframeContractTests(unittest.TestCase):
+    def test_valid_keyframes_are_preserved_and_normalized(self):
+        document = project()
+        document["tracks"][0]["clips"][0]["keyframes"] = [
+            {"id": "kf-1", "at_ms": 100, "property": "opacity", "value": 0.5},
+            {"id": "kf-2", "at_ms": 4000, "property": "position_x", "value": -120},
+        ]
+        result = validate_project_document(document)
+        self.assertEqual(result["tracks"][0]["clips"][0]["keyframes"], document["tracks"][0]["clips"][0]["keyframes"])
+
+    def test_keyframe_command_upserts_and_sorts(self):
+        result = apply_timeline_command(project(), {
+            "type": "keyframe_upsert", "track_id": "video-track", "clip_id": "clip-1",
+            "keyframe_id": "kf-late", "at_ms": 900, "property": "opacity", "value": 1,
+        })
+        result = apply_timeline_command(result, {
+            "type": "keyframe_upsert", "track_id": "video-track", "clip_id": "clip-1",
+            "keyframe_id": "kf-early", "at_ms": 100, "property": "opacity", "value": 0,
+        })
+        frames = result["tracks"][0]["clips"][0]["keyframes"]
+        self.assertEqual([frame["id"] for frame in frames], ["kf-early", "kf-late"])
+
+    def test_keyframe_command_updates_existing_identity(self):
+        document = project()
+        document["tracks"][0]["clips"][0]["keyframes"] = [
+            {"id": "kf-1", "at_ms": 100, "property": "opacity", "value": 0.5}
+        ]
+        result = apply_timeline_command(document, {
+            "type": "keyframe_upsert", "track_id": "video-track", "clip_id": "clip-1",
+            "keyframe_id": "kf-1", "at_ms": 200, "property": "opacity", "value": 1,
+        })
+        self.assertEqual(len(result["tracks"][0]["clips"][0]["keyframes"]), 1)
+        self.assertEqual(result["tracks"][0]["clips"][0]["keyframes"][0]["at_ms"], 200)
+
+    def test_keyframe_delete_is_scoped_to_target_clip(self):
+        document = project()
+        document["tracks"][0]["clips"][0]["keyframes"] = [
+            {"id": "kf-1", "at_ms": 100, "property": "opacity", "value": 0.5}
+        ]
+        result = apply_timeline_command(document, {
+            "type": "keyframe_delete", "track_id": "video-track", "clip_id": "clip-1",
+            "keyframe_id": "kf-1",
+        })
+        self.assertEqual(result["tracks"][0]["clips"][0]["keyframes"], [])
+
+    def test_invalid_property_and_out_of_clip_time_are_rejected(self):
+        for frame in (
+            {"id": "kf-1", "at_ms": 10, "property": "filter_sql", "value": 1},
+            {"id": "kf-1", "at_ms": 5001, "property": "opacity", "value": 1},
+        ):
+            document = project()
+            document["tracks"][0]["clips"][0]["keyframes"] = [frame]
+            with self.subTest(frame=frame), self.assertRaises(ProjectValidationError):
+                validate_project_document(document)
+
+    def test_non_finite_values_and_duplicate_ids_are_rejected(self):
+        document = project()
+        document["tracks"][0]["clips"][0]["keyframes"] = [
+            {"id": "clip-1", "at_ms": 10, "property": "opacity", "value": float("nan")}
+        ]
+        with self.assertRaises(ProjectValidationError):
+            validate_project_document(document)
+
+
+if __name__ == "__main__":
+    unittest.main()
