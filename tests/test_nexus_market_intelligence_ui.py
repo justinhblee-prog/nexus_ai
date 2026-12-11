@@ -9,35 +9,37 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        cls.js = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
 
     def test_country_market_panels_and_filters_are_present(self):
         for region in ("KR", "US", "JP", "GB"):
             self.assertIn("'" + region + "'", self.html)
             self.assertIn('value="' + region + '"', self.html)
         self.assertIn("function renderMarketIntelligence()", self.html)
-        self.assertIn("market.signal_count", self.html)
-        self.assertIn("market.source_count", self.html)
+        self.assertIn("market?.signal_count", self.js)
+        self.assertIn("market?.observation_count", self.js)
+        self.assertIn("successful_source_count", self.js)
         self.assertIn("실시간 공개 피드", self.html)
         self.assertIn("현재 시점 스냅샷만 제공", self.html)
         self.assertIn("signal_count", self.html)
         self.assertIn('id="trend-source-filter"', self.html)
         self.assertIn("source===", self.html)
-        self.assertIn("growth_signal_count", self.html)
+        self.assertIn("velocity_pct", self.js)
         self.assertIn("function trendSparkline(item)", self.html)
         self.assertIn("b.closest('.item')?.querySelector", self.html)
         self.assertIn("동일 출처 성장", self.html)
 
     def test_dashboard_discloses_worker_activation_and_missing_live_scan(self):
-        self.assertIn('id="market-operational-status"', self.html)
-        self.assertIn("data.overview?.worker_activation?.trends", self.html)
-        self.assertIn("수집 워커 비활성", self.html)
-        self.assertIn("프로세스 상태 미확인", self.html)
-        self.assertIn("아직 저장된 트렌드 스캔이 없습니다.", self.html)
+        self.assertNotIn('id="market-operational-status"', self.html)
+        self.assertIn("worker_activation", self.api)
+        self.assertIn("fallback_scan", self.js)
+        self.assertIn("source_summary", self.js)
 
     def test_market_rank_is_not_misrepresented_as_cross_source_viral_rank(self):
-        self.assertIn("ranking_basis", self.html) if "ranking_basis" in self.html else self.assertIn("출처 내 순위", self.html)
-        self.assertIn("국가 간 종합 순위 아님", self.html)
-        self.assertIn("성장률 데이터 없음", self.html)
+        self.assertIn("서로 다른 소스 간 직접 비교하지 않습니다", self.js)
+        self.assertIn("변화율 자료 미제공", self.js)
+        self.assertIn("timestamp_basis", self.js)
 
     def test_selected_signal_moves_to_studio_and_is_submitted_with_script(self):
         self.assertIn("data-start-trend=", self.html)
@@ -71,20 +73,13 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
 
 
     def test_global_coverage_and_cross_market_analytics_are_present(self):
-        self.assertIn('id="global-market-kpis"', self.html)
-        self.assertIn('id="country-coverage-list"', self.html)
-        self.assertIn("coverageCodes=[...new Set([...Object.keys(nameMap)", self.html)
-        self.assertIn("'not_observed'", self.html)
-        self.assertIn('<details class="coverage-details" open>', self.html)
-        self.assertIn('configured_region_codes', self.html) if 'configured_region_codes' in self.html else self.assertIn('coverageRows', self.html)
-        self.assertIn('id="cross-market-topics"', self.html)
-        self.assertIn('id="category-breakdown"', self.html)
-        self.assertIn('category_summary', self.html)
-        self.assertIn('global_summary', self.html)
-        self.assertIn('configured_market_count', self.html)
-        self.assertIn('cross_market_topics', self.html)
-        self.assertIn('coverage_status', self.html)
-        self.assertIn('미관측 시장은 트렌드가 없다는 뜻이 아닙니다', self.html)
+        self.assertIn('data-map-detail aria-live="polite"', self.js)
+        self.assertIn('country_coverage', self.js)
+        self.assertIn('coverage_status', self.js)
+        self.assertIn('cross_market_topics', self.js)
+        self.assertIn('market_timeseries', self.js)
+        self.assertIn('market_evidence', self.js)
+        self.assertNotIn('id="country-coverage-list"', self.html)
 
 
     def test_mobile_trend_cards_keep_text_column_full_width(self):
