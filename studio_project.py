@@ -246,10 +246,19 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
         right["id"] = _identifier(command.get("new_clip_id"), "new_clip_id")
         if any(item["id"] == right["id"] for item in clips):
             raise ProjectValidationError("duplicate_project_element_id")
-        right["source_in_ms"] = split_at
-        right["timeline_start_ms"] = clip["timeline_start_ms"] + round(
+        split_offset_ms = round(
             (split_at - clip["source_in_ms"]) / clip.get("rate", 1.0)
         )
+        right["source_in_ms"] = split_at
+        right["timeline_start_ms"] = clip["timeline_start_ms"] + split_offset_ms
+        # Keyframe times are clip-local. Keep identities unique while moving
+        # right-side keyframes to the new clip's local zero point.
+        original_keyframes = clip.get("keyframes", [])
+        clip["keyframes"] = [item for item in original_keyframes if item["at_ms"] < split_offset_ms]
+        right["keyframes"] = [
+            {**item, "at_ms": item["at_ms"] - split_offset_ms}
+            for item in original_keyframes if item["at_ms"] >= split_offset_ms
+        ]
         clip["source_out_ms"] = split_at
         clips.insert(clip_index + 1, right)
     else:
