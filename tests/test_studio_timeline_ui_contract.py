@@ -130,5 +130,34 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
 
 
+    def test_media_bin_and_preview_ignore_stale_project_responses(self):
+        for marker in (
+            "studioMediaBinRequestId=0",
+            "studioMediaPreviewRequestId=0",
+            "requestId!==studioMediaBinRequestId",
+            "requestId!==studioMediaPreviewRequestId",
+            "activeStudioProjectJobId!==jobId",
+            "active.workspace_id!==workspaceId",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
+    def test_media_upload_and_insert_remain_scoped_to_original_project(self):
+        for marker in (
+            "const sameProject=()=>activeStudioProjectJobId===jobId&&active.workspace_id===workspaceId&&activeStudioProject===project",
+            "encodeURIComponent(workspaceId)+'/jobs/'+encodeURIComponent(jobId)+'/studio-assets'",
+            "studioBinAssetDuration(assetId,kind,workspaceId,jobId)",
+            "if(!sameProject())return",
+            "await cleanupUploaded()",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
+    def test_stale_project_save_response_cannot_replace_selected_project(self):
+        self.assertIn("const jobId=activeStudioProjectJobId,workspaceId=active.workspace_id,project=activeStudioProject", self.workspace)
+        self.assertIn("if(activeStudioProjectJobId!==jobId||active.workspace_id!==workspaceId||activeStudioProject!==project)return false", self.workspace)
+
+
+
 if __name__ == "__main__":
     unittest.main()
