@@ -549,105 +549,107 @@
       root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
       if (typeof onSelect === "function") onSelect(trend);
     };
-    const load = async (region = "") => {
-      root.innerHTML = '<div class="ngi-loading ngi-loading-state" role="status" aria-live="polite" aria-busy="true"><span class="ngi-loading-label">글로벌 트렌드 데이터를 불러오는 중…</span><div class="ngi-loading-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>';
-      try {
-        const url = new URL(baseUrl, window.location.origin);
-        if (region) url.searchParams.set("region", region);
-        let data;
-        if (sampleData && typeof sampleData === "object") {
-          data = sampleData;
-        } else {
-          const response = await fetch(url.toString(), {
-            credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken }
-          });
-          if (!response.ok) {
-            let message = "Intelligence API returned " + response.status;
-            try {
-              const errorPayload = await response.json();
-              const detail = typeof errorPayload?.detail === "string" ? errorPayload.detail : "";
-              const safeDetails = new Set([
-                "Workspace access denied by Supabase RLS",
-                "Requested workspace data was not found",
-                "Workspace data conflicts with an existing record",
-                "Supabase rejected the workspace data request",
-                "Supabase data service is temporarily unavailable"
-              ]);
-              if (safeDetails.has(detail)) message = detail;
-            } catch (_) {}
-            throw new Error(message);
-          }
-          data = await response.json();
-        }
-        if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
-        render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion), async (trend) => {
-          const evidenceUrl = new URL(baseUrl + "/news-evidence", window.location.origin);
-          evidenceUrl.searchParams.set("query", String(trend?.topic || ""));
-          evidenceUrl.searchParams.set("timespan", "7d");
-          evidenceUrl.searchParams.set("limit", "30");
-          const evidenceResponse = await fetch(evidenceUrl.toString(), {
-            credentials: "include",
-            headers: { Accept: "application/json", Authorization: "Bearer " + accessToken }
-          });
-          if (!evidenceResponse.ok) throw new Error(evidenceResponse.status === 404
-            ? "뉴스 근거 조회가 비활성화되어 있습니다."
-            : evidenceResponse.status === 403 ? "이 작업공간의 뉴스 근거 조회 권한을 확인할 수 없습니다."
-              : "뉴스 근거 조회에 실패했습니다. 잠시 후 다시 시도해 주세요.");
-          return evidenceResponse.json();
-        });
-        root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
-        const detail = root.querySelector("[data-map-detail]");
-        const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
-        const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === region);
-        const detailSummary = detail?.querySelector("[data-map-summary]");
-        if (region && market && detailSummary) {
-          detailSummary.textContent = coverageLabel(market.coverage_status);
-        } else if (region && detailSummary && configuredMarkets.has(region)) {
-          detailSummary.textContent = "설정된 수집 대상 시장입니다. 아직 관측 데이터가 반환되지 않았습니다.";
-        } else if (region && detailSummary) {
-          detailSummary.textContent = "현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.";
-        }
+    let requestSequence = 0;
+    const fetchIntelligence = async (region) => {
+      const url = new URL(baseUrl, window.location.origin);
+      if (region) url.searchParams.set("region", region);
+      if (sampleData && typeof sampleData === "object") return sampleData;
+      const response = await fetch(url.toString(), { credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken } });
+      if (!response.ok) {
+        let message = "Intelligence API returned " + response.status;
+        try {
+          const payload = await response.json();
+          const detail = typeof payload?.detail === "string" ? payload.detail : "";
+          const safe = new Set(["Workspace access denied by Supabase RLS","Requested workspace data was not found","Workspace data conflicts with an existing record","Supabase rejected the workspace data request","Supabase data service is temporarily unavailable"]);
+          if (safe.has(detail)) message = detail;
+        } catch (_) {}
+        throw new Error(message);
+      }
+      return response.json();
+    };
+    const load = async (region = "", options = {}) => {
+      const normalizedRegion = String(region || "").trim().toUpperCase();
+      const requestId = ++requestSequence;
+      const existingDetail = root.querySelector("[data-map-detail]");
+      const initialLoad = Boolean(options.initial) || !existingDetail;
+      if (initialLoad) {
+        root.innerHTML = '<div class="ngi-loading ngi-loading-state" role="status" aria-live="polite" aria-busy="true"><span class="ngi-loading-label">글로벌 트렌드 데이터를 불러오는 중…</span><div class="ngi-loading-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>';
+      } else {
+        existingDetail.setAttribute("aria-busy", "true");
+        existingDetail.querySelector(".ngi-detail-loading")?.remove();
+        const loading = document.createElement("div");
+        loading.className = "ngi-detail-loading";
+        loading.setAttribute("role", "status"); loading.setAttribute("aria-live", "polite");
+        loading.textContent = "선택 국가 데이터를 불러오는 중…";
+        existingDetail.appendChild(loading);
         root.querySelectorAll("[data-map-country]").forEach((point) => {
-          const selectCountry = () => {
-            const code = String(point.dataset.mapCountry || "").toUpperCase();
-            if (!configuredMarkets.has(code)) {
-              const country = NEXUS_WORLD_COUNTRIES.find((item) => item.code === code);
-              root.querySelectorAll(".ngi-country-shape").forEach((shape) => {
-                const selected = shape.dataset.mapCountry === code;
-                shape.classList.toggle("is-selected", selected);
-                shape.setAttribute("aria-pressed", String(selected));
-              });
-              root.querySelectorAll(".ngi-map-point").forEach((marker) => marker.classList.toggle("is-selected", marker.dataset.mapCountry === code));
-              const mapDetail = root.querySelector("[data-map-detail]");
-              if (mapDetail) {
-                const heading = mapDetail.querySelector(".ngi-map-detail-head strong");
-                const summary = mapDetail.querySelector("[data-map-summary]");
-                const metrics = mapDetail.querySelector(".ngi-map-detail-metrics");
-                const trendList = mapDetail.querySelector(".ngi-map-detail-trends");
-                const analysis = mapDetail.querySelector(".ngi-market-analysis");
-                if (heading) heading.textContent = country?.name || code;
-                if (summary) summary.textContent = "현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.";
-                if (metrics) metrics.innerHTML = '<div><small>최신 신호</small><strong>—</strong></div><div><small>이력 관측</small><strong>—</strong></div><div><small>수집 소스</small><strong>—</strong></div>';
-                if (trendList) trendList.innerHTML = '<p>이 국가의 수집 데이터가 구성되어 있지 않습니다.</p>';
-                if (analysis) analysis.innerHTML = '<p>이 국가의 수집 데이터가 구성되어 있지 않습니다.</p>';
-              }
-              return;
-            }
-            load(code);
-          };
-          point.addEventListener("click", selectCountry);
-          point.addEventListener("keydown", (event) => {
-            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectCountry(); }
-          });
+          const selected = String(point.dataset.mapCountry || "").toUpperCase() === normalizedRegion;
+          point.classList.toggle("is-selected", selected);
+          if (point.classList.contains("ngi-country-shape")) point.setAttribute("aria-pressed", String(selected));
         });
+      }
+      try {
+        const data = await fetchIntelligence(normalizedRegion);
+        if (requestId !== requestSequence) return data;
+        if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
+        const fetchEvidence = async (trend) => {
+          const url = new URL(baseUrl + "/news-evidence", window.location.origin);
+          url.searchParams.set("query", String(trend?.topic || "")); url.searchParams.set("timespan", "7d"); url.searchParams.set("limit", "30");
+          const response = await fetch(url.toString(), { credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken } });
+          if (!response.ok) throw new Error(response.status === 404 ? "뉴스 근거 조회가 비활성화되어 있습니다." : response.status === 403 ? "이 작업공간의 뉴스 근거 조회 권한을 확인할 수 없습니다." : "뉴스 근거 조회에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+          return response.json();
+        };
+        if (initialLoad) {
+          render(root, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence);
+          root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
+          const configuredMarkets = new Set(Object.keys(NEXUS_MARKET_COORDINATES));
+          root.querySelectorAll("[data-map-country]").forEach((point) => {
+            const selectCountry = () => {
+              const code = String(point.dataset.mapCountry || "").toUpperCase();
+              if (!configuredMarkets.has(code)) {
+                const country = NEXUS_WORLD_COUNTRIES.find((item) => item.code === code);
+                root.querySelectorAll(".ngi-country-shape").forEach((shape) => { const selected = shape.dataset.mapCountry === code; shape.classList.toggle("is-selected", selected); shape.setAttribute("aria-pressed", String(selected)); });
+                root.querySelectorAll(".ngi-map-point").forEach((marker) => marker.classList.toggle("is-selected", marker.dataset.mapCountry === code));
+                const detail = root.querySelector("[data-map-detail]");
+                if (detail) {
+                  const heading = detail.querySelector(".ngi-map-detail-head strong"); const summary = detail.querySelector("[data-map-summary]");
+                  const metrics = detail.querySelector(".ngi-map-detail-metrics"); const trends = detail.querySelector(".ngi-map-detail-trends"); const analysis = detail.querySelector(".ngi-market-analysis");
+                  if (heading) heading.textContent = country?.name || code;
+                  if (summary) summary.textContent = "현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.";
+                  if (metrics) metrics.innerHTML = '<div><small>최신 신호</small><strong>—</strong></div><div><small>이력 관측</small><strong>—</strong></div><div><small>수집 소스</small><strong>—</strong></div>';
+                  if (trends) trends.innerHTML = "<p>이 국가의 수집 데이터가 구성되어 있지 않습니다.</p>";
+                  if (analysis) analysis.innerHTML = "<p>이 국가의 수집 데이터가 구성되어 있지 않습니다.</p>";
+                  detail.querySelector(".ngi-detail-loading")?.remove(); detail.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(detail);
+                }
+                return;
+              }
+              load(code);
+            };
+            point.addEventListener("click", selectCountry);
+            point.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectCountry(); } });
+          });
+        } else {
+          const detached = document.createElement("div");
+          render(detached, data, selectTrend, pipeline, normalizedRegion, () => {}, fetchEvidence);
+          const nextDetail = detached.querySelector("[data-map-detail]"); const liveDetail = root.querySelector("[data-map-detail]");
+          if (nextDetail && liveDetail) { liveDetail.innerHTML = nextDetail.innerHTML; liveDetail.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(liveDetail); }
+          root.querySelectorAll("[data-map-country]").forEach((point) => { const selected = String(point.dataset.mapCountry || "").toUpperCase() === normalizedRegion; point.classList.toggle("is-selected", selected); if (point.classList.contains("ngi-country-shape")) point.setAttribute("aria-pressed", String(selected)); });
+        }
         return data;
       } catch (error) {
-        root.innerHTML = '<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>' + esc(error.message) + '</p><button type="button" data-retry>다시 시도</button></div>';
-        root.querySelector("[data-retry]")?.addEventListener("click", () => load(region));
+        if (requestId !== requestSequence) return null;
+        if (initialLoad) {
+          root.innerHTML = '<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>' + esc(error.message) + '</p><button type="button" data-retry>다시 시도</button></div>';
+          root.querySelector("[data-retry]")?.addEventListener("click", () => load(normalizedRegion, { initial: true }));
+        } else {
+          const detail = root.querySelector("[data-map-detail]"); detail?.querySelector(".ngi-detail-loading")?.remove();
+          const summary = detail?.querySelector("[data-map-summary]"); if (summary) summary.textContent = "국가 데이터를 불러오지 못했습니다. " + error.message;
+          detail?.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(detail || root);
+        }
         throw error;
       }
     };
-    return load("");
+    return load("", { initial: true });
   }
   window.NexusGlobalIntelligence = { mount, render };
 })();
