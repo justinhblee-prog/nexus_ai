@@ -1009,3 +1009,8 @@
 #global-intelligence-root .ngi-detail-loading:before{content:"";width:12px;height:12px;flex:0 0 12px;border:2px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);border-radius:50%;animation:ngi-detail-spin .75s linear infinite}
 @keyframes ngi-detail-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-detail-loading:before{animation:none}}
+
+/* Selected-trend map routes use source-observed timestamps and remain explicitly non-causal. */
+#global-intelligence-root .ngi-propagation-route{fill:none;stroke:#63d9ff;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:7 7;opacity:.95;filter:drop-shadow(0 0 5px #63d9ff99);animation:ngi-route-flow 1.4s linear infinite}
+@keyframes ngi-route-flow{to{stroke-dashoffset:-28}}
+@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-propagation-route{animation:none}}
