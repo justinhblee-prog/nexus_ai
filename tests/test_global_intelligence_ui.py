@@ -246,7 +246,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("?.observation_count", self.js)
         self.assertIn("?.successful_source_count", self.js)
         self.assertIn("liveDetail.replaceWith(nextDetail)", self.js)
-        self.assertIn("liveDetail.removeAttribute(\"aria-busy\")", self.js)
+        self.assertIn("nextDetail.removeAttribute(\"aria-busy\")", self.js)
         self.assertNotIn('number(market.signal_count || 0)', self.js)
         self.assertNotIn('coverageLabel(market.coverage_status || "not_observed")', self.js)
 
