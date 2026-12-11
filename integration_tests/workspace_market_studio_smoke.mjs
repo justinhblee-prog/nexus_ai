@@ -73,7 +73,16 @@ try {
         "ZA","NG","EG","AE","SA","NZ","IE","PT","IL","HK","TW","PK","BD","KE"
       ].map(region => ({
         region,
-        name: ({KR:"대한민국",US:"미국",JP:"일본",GB:"영국",DE:"독일"})[region] || region,
+        name: ({
+          KR:"대한민국",US:"미국",JP:"일본",GB:"영국",CA:"캐나다",AU:"호주",DE:"독일",
+          FR:"프랑스",ES:"스페인",IT:"이탈리아",BR:"브라질",MX:"멕시코",IN:"인도",
+          ID:"인도네시아",SG:"싱가포르",MY:"말레이시아",TH:"태국",PH:"필리핀",VN:"베트남",
+          TR:"튀르키예",NL:"네덜란드",SE:"스웨덴",NO:"노르웨이",DK:"덴마크",FI:"핀란드",
+          PL:"폴란드",CH:"스위스",AT:"오스트리아",BE:"벨기에",AR:"아르헨티나",CL:"칠레",
+          CO:"콜롬비아",ZA:"남아프리카공화국",NG:"나이지리아",EG:"이집트",AE:"아랍에미리트",
+          SA:"사우디아라비아",NZ:"뉴질랜드",IE:"아일랜드",PT:"포르투갈",IL:"이스라엘",
+          HK:"홍콩",TW:"대만",PK:"파키스탄",BD:"방글라데시",KE:"케냐"
+        })[region] || region,
         coverage_status: ["KR","US","JP","GB"].includes(region) ? "observed" : "not_observed",
         signal_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
         successful_source_count: ["KR","US","JP","GB"].includes(region) ? 1 : 0,
