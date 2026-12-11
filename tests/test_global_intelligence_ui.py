@@ -498,5 +498,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertLess(endpoint.index("_require_workspace_member"), endpoint.index("_cached_hosted_workspace_trends"))
 
 
+    def test_map_and_global_intelligence_kickers_have_korean_source_copy_and_locale_translations(self):
+        source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        for english_label in ("COLLECTOR HEALTH", "MARKET HISTORY REPLAY", "AMERICAS", "EUROPE / AFRICA", "ASIA PACIFIC", "SELECTED SIGNAL"):
+            self.assertNotIn(english_label, source)
+        for korean_label in ("아메리카", "유럽·아프리카", "아시아·태평양", "시장 분석", "선택 트렌드"):
+            self.assertIn(korean_label, source)
+            self.assertIn(korean_label, locale)
+
+
 if __name__ == "__main__":
     unittest.main()
