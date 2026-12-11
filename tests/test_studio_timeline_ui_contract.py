@@ -189,5 +189,17 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
 
 
+    def test_project_load_and_subtitle_import_ignore_stale_responses(self):
+        for marker in (
+            "studioProjectLoadRequestId=0",
+            "const requestId=++studioProjectLoadRequestId,workspaceId=active.workspace_id",
+            "requestId!==studioProjectLoadRequestId||activeStudioProjectJobId!==id||active.workspace_id!==workspaceId",
+            "const targetJobId=activeStudioProjectJobId,targetWorkspaceId=active.workspace_id,targetProject=activeStudioProject",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
+
+
 if __name__ == "__main__":
     unittest.main()
