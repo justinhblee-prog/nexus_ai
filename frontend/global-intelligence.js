@@ -582,7 +582,7 @@
         const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === region);
         const detailSummary = detail?.querySelector("[data-map-summary]");
         if (region && market && detailSummary) {
-          detailSummary.textContent = (market.name || region) + " · " + coverageLabel(market.coverage_status) + " · 최신 신호 " + number(market.signal_count) + "개 · 이력 관측 " + number(market.observation_count) + "개 · 이력 소스 " + number(market.observation_source_count) + "개 · 수집 소스 " + number(market.successful_source_count) + "/" + number(market.configured_source_count) + " 성공";
+          detailSummary.textContent = coverageLabel(market.coverage_status);
         } else if (region && detailSummary && configuredMarkets.has(region)) {
           detailSummary.textContent = region + " · 설정된 수집 대상 시장입니다. 아직 관측 데이터가 반환되지 않았습니다.";
         } else if (region && detailSummary) {
