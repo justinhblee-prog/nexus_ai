@@ -268,3 +268,20 @@ class TestDynamicGlobalIntelligenceI18n(unittest.TestCase):
         self.assertIn("const attributes=['title','placeholder','aria-label'];", self.source)
         self.assertIn("translateText(method)", self.source)
         self.assertIn("translateText(label)", self.source)
+
+
+def test_country_selection_refreshes_only_the_detail_panel_and_keeps_map_mounted():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'const existingDetail = root.querySelector("[data-map-detail]")' in source
+    assert 'const detached = document.createElement("div")' in source
+    assert 'liveDetail.innerHTML = nextDetail.innerHTML' in source
+    assert 'return load("", { initial: true });' in source
+    assert 'existingDetail.appendChild(loading)' in source
+    assert 'if (requestId !== requestSequence) return data' in source
+
+
+def test_country_detail_loading_is_inline_and_reduced_motion_safe():
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    assert ".ngi-detail-loading" in styles
+    assert "@keyframes ngi-detail-spin" in styles
+    assert "@media(prefers-reduced-motion:reduce)" in styles
