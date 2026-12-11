@@ -1433,3 +1433,13 @@ This entry supersedes older dashboard Preview and integration-candidate status a
 - Vercel Preview is **READY** at [neural-network-fmr784g39-justinhblee-9540.vercel.app](https://neural-network-fmr784g39-justinhblee-9540.vercel.app), deployment `dpl_CRGQ7Jo2GbN1nyCNu7Yx1yxNYWbB`, built from app-source commit `4ff5020fdb85a3d45055ade78497d4f5c46c60a8`. The exact test head `f872a7a3...` adds a browser assertion and waits for the asynchronous global-region refresh after filter reset; no application source changed after the Preview source commit.
 - Backend/live-data boundary: existing hosted Global Intelligence API is reused. Live Supabase remains read-only; no live migrations, data writes, worker activation, or public publishing were performed. The persisted public trend tables remain unpopulated and live collector activation remains owner-gated; do not claim persistent live ingestion is complete.
 - No merge, main write, force-push, Production deployment, live Supabase mutation, worker activation, public upload, paid upgrade, or credential change.
+
+## NEXUS-POSTGREST-IDENTITY-FALLBACK-20261211 — narrow schema-compatibility fallback
+
+- **Status: IMPLEMENTED_UNVERIFIED.** PR #174 integrated branch; code commit `a5bcf25e9a4afe37ba689539f7b0dce2884c5d54`; regression-test commit `a7248073b0ac02cb96c4b9004da189520a3f36d4`.
+- Review found both optional canonical-identity projection fallbacks treated every PostgREST HTTP 400 as evidence that optional columns were absent. This could hide malformed filters or unrelated query defects by issuing a second, legacy-shaped request.
+- Both fallback paths now retry only for stable missing-column provider codes `42703` (PostgreSQL undefined_column) or `PGRST204` (PostgREST schema-cache column missing). Other 400 errors propagate unchanged.
+- Updated the legacy-migration regression fixture to use `PGRST204`; added separate regressions proving unrelated `PGRST100` errors propagate without a retry for both the current-signal projection and observation-history projection.
+- Changed paths: `hosted_trend_store.py`, `tests/test_hosted_trend_store.py`.
+- Exact-head CI and focused test execution: **pending** for the resulting integrated HEAD. Do not mark VERIFIED until NEXUS validation and UI/runtime checks complete on the exact PR head; isolated Supabase migration validation is also required by the integrated PR contract.
+- Safety: read-only application code only; no live Supabase writes/migrations, worker activation, publishing, credential changes, merge, or deployment.
