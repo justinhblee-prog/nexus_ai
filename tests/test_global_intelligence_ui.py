@@ -426,3 +426,16 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_hosted_job_creation_opens_its_studio_project_once(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        handlers = [
+            line for line in workspace.splitlines()
+            if line.startswith("$('create-form').onsubmit=")
+        ]
+        self.assertEqual(len(handlers), 1, "the Studio create form must have one authoritative submit handler")
+        self.assertEqual(
+            handlers[0].count("await loadStudioProject(result.job.job_id,result.job.stage)"),
+            1,
+            "a newly created hosted job must open its Studio project exactly once",
+        )
