@@ -82,7 +82,7 @@ def test_global_map_headings_and_legend_are_localized():
 
     for phrase in (
         "GLOBAL MARKET MAP",
-        "국가별 시장 신호 지도",
+        "글로벌 트렌드 확산 지도",
         "국가를 선택하면 기존 수집 대상 시장의 트렌드와 수집 상태를 확인할 수 있습니다.",
         "최신 신호 관측",
         "과거 신호만 있음",
@@ -303,3 +303,10 @@ def test_selected_trend_draws_only_timestamp_backed_observation_routes_on_world_
     assert 'ngi-propagation-route' in source and 'marker-end="url(#ngi-map-route-arrow)"' in source
     assert "does not establish causal propagation" in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
     assert "@keyframes ngi-route-flow" in styles
+
+
+def test_duplicate_country_collection_card_is_removed_from_map_first_dashboard():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'aria-label="Country coverage"' not in source
+    assert '글로벌 트렌드 확산 지도' in source
+    assert '날짜별 관측 기록 재생' in source
