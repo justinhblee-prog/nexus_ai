@@ -201,5 +201,12 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
 
 
+    def test_local_asr_result_and_error_are_scoped_to_originating_workspace(self):
+        self.assertIn("targetWorkspaceId=active.workspace_id,targetProject=activeStudioProject", self.workspace)
+        self.assertIn("active.workspace_id!==targetWorkspaceId||activeStudioProject!==targetProject", self.workspace)
+        self.assertIn("active.workspace_id===targetWorkspaceId&&activeStudioProject===targetProject)$('studio-project-status').textContent='로컬 ASR 오류:", self.workspace)
+
+
+
 if __name__ == "__main__":
     unittest.main()
