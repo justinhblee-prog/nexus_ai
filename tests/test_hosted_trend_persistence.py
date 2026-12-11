@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 from hosted_trend_store import read_shared_trends
 from hosted_trend_worker import OBSERVATION_REGIONS, persist_period
 from supabase_admin import SupabaseAdminError
+from supabase_rest import SupabaseRestError
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 
 
@@ -199,6 +200,36 @@ class SharedTrendStoreTests(unittest.TestCase):
             set(result["global_summary"]["configured_region_codes"]),
         )
         self.assertTrue(all(item["coverage_status"] == "not_observed" for item in result["country_coverage"]))
+
+
+    def test_reader_falls_back_to_legacy_projection_only_for_missing_identity_columns(self):
+        client = Mock()
+        client.select.side_effect = [
+            SupabaseRestError(400, "column canonical_topic_id does not exist", provider_code="42703"),
+            [],
+            [],
+            SupabaseRestError(400, "column canonical_topic_id does not exist", provider_code="PGRST204"),
+            [],
+        ]
+        result = read_shared_trends(client)
+        self.assertEqual(result["items"], [])
+        self.assertFalse(result["canonical_identity_metadata_available"])
+        self.assertEqual(client.select.call_count, 5)
+        signal_fallback = client.select.call_args_list[1].args[1]
+        observation_fallback = client.select.call_args_list[4].args[1]
+        self.assertNotIn("canonical_topic_id", signal_fallback["select"])
+        self.assertNotIn("canonical_topic_id", observation_fallback["select"])
+
+    def test_reader_does_not_hide_unrelated_postgrest_bad_request(self):
+        client = Mock()
+        error = SupabaseRestError(
+            400, "invalid filter syntax", provider_code="PGRST100"
+        )
+        client.select.side_effect = error
+        with self.assertRaises(SupabaseRestError) as raised:
+            read_shared_trends(client)
+        self.assertIs(raised.exception, error)
+        client.select.assert_called_once()
 
 
 class SharedTrendPersistenceTests(unittest.TestCase):
