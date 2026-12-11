@@ -424,9 +424,6 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertEqual(values, ["spotify", "pinterest", "runwayml", "apple"])
         self.assertNotIn("aurora", workspace.lower())
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_hosted_job_creation_opens_its_studio_project_once(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         handlers = [
@@ -439,3 +436,7 @@ if __name__ == "__main__":
             1,
             "a newly created hosted job must open its Studio project exactly once",
         )
+
+
+if __name__ == "__main__":
+    unittest.main()
