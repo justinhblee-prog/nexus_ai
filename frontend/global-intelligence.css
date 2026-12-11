@@ -933,3 +933,52 @@
 .ngi-map-detail-trends article strong{font-size:12px;overflow-wrap:anywhere}
 .ngi-map-detail-trends article span,.ngi-map-detail-trends p{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
 @media(max-width:760px){.ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr)}.ngi-market-map .ngi-map-frame,.ngi-market-map .ngi-world-map{min-height:240px}.ngi-market-map .ngi-map-detail{min-height:180px}}
+
+
+/* Agreed NEXUS command-center hierarchy: the world map is the primary workspace.
+   Keep country intelligence beside the map; move cross-market comparisons below it
+   so they never compete with or shrink the map into a secondary card. */
+#global-intelligence-root .ngi-map-intelligence{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:16px;
+  align-items:stretch;
+}
+#global-intelligence-root .ngi-market-map{
+  padding:clamp(16px,2vw,26px);
+  background:
+    radial-gradient(ellipse at 50% 45%,#287acb24,transparent 62%),
+    linear-gradient(145deg,#0b192c,#060c17);
+  border-color:#31517b;
+}
+#global-intelligence-root .ngi-market-map .ngi-map-layout{
+  grid-template-columns:minmax(0,1.72fr) minmax(270px,.78fr);
+  gap:16px;
+}
+#global-intelligence-root .ngi-market-map .ngi-map-frame{
+  min-height:clamp(390px,40vw,560px);
+}
+#global-intelligence-root .ngi-market-map .ngi-world-map{
+  min-height:clamp(360px,36vw,520px);
+}
+#global-intelligence-root .ngi-cross-market,
+#global-intelligence-root .ngi-cross-language{
+  width:100%;
+}
+#global-intelligence-root .ngi-cross-market .ngi-overlap-grid{
+  grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+}
+@media(max-width:900px){
+  #global-intelligence-root .ngi-market-map .ngi-map-layout{
+    grid-template-columns:minmax(0,1fr);
+  }
+  #global-intelligence-root .ngi-market-map .ngi-map-frame,
+  #global-intelligence-root .ngi-market-map .ngi-world-map{
+    min-height:0;
+    aspect-ratio:2 / 1;
+  }
+}
+@media(max-width:620px){
+  #global-intelligence-root .ngi-market-map{padding:12px}
+  #global-intelligence-root .ngi-market-map .ngi-map-frame{padding:4px}
+}
