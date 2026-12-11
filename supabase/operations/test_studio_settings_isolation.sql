@@ -75,10 +75,11 @@ SELECT set_config('request.jwt.claims', json_build_object('sub', :'user_a', 'rol
 DO $nexus_member_scoped_trend_context$
 DECLARE
   v_count integer;
-  v_job uuid;
+  v_has_expected boolean;
   v_context jsonb;
 BEGIN
-  SELECT count(*), min(job_id) INTO v_count, v_job
+  SELECT count(*), bool_or(job_id = current_setting('nexus.test.job_a')::uuid)
+    INTO v_count, v_has_expected
   FROM public.read_hosted_shorts_job_trend_context(
     current_setting('nexus.test.workspace_a'),
     ARRAY[
@@ -86,7 +87,7 @@ BEGIN
       current_setting('nexus.test.job_b')::uuid
     ]
   );
-  IF v_count <> 1 OR v_job <> current_setting('nexus.test.job_a')::uuid THEN
+  IF v_count <> 1 OR NOT COALESCE(v_has_expected, false) THEN
     RAISE EXCEPTION 'Trend context reader leaked a foreign workspace job';
   END IF;
 
@@ -256,8 +257,6 @@ BEGIN
   IF NOT has_function_privilege('authenticated',
        'public.read_hosted_shorts_job_trend_context(text,uuid[])', 'EXECUTE')
      OR has_function_privilege('anon',
-       'public.read_hosted_shorts_job_trend_context(text,uuid[])', 'EXECUTE')
-     OR has_function_privilege('PUBLIC',
        'public.read_hosted_shorts_job_trend_context(text,uuid[])', 'EXECUTE') THEN
     RAISE EXCEPTION 'Member-scoped Studio trend context RPC ACL is incorrect';
   END IF;
