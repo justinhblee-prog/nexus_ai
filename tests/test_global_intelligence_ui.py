@@ -57,9 +57,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_country_filter_includes_unobserved_markets_and_retry_keeps_pipeline(self):
         self.assertIn('...coverage.map(country => country.region)', self.js)
-        self.assertIn('render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion), async (trend) => {', self.js)
-        self.assertIn('() => load(region)', self.js)
-        self.assertIn('const market = (data.country_coverage || []).find', self.js)
+        self.assertIn('render(root, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence);', self.js)
+        self.assertIn('() => load(normalizedRegion, { initial: true })', self.js)
+        self.assertIn('const detached = document.createElement("div")', self.js)
+        self.assertIn('liveDetail.innerHTML = nextDetail.innerHTML', self.js)
 
     def test_filter_feedback_reports_zero_matches_and_can_reset(self):
         self.assertIn('class="ngi-filter-summary" aria-live="polite"', self.js)
@@ -197,6 +198,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("if (relatedTrend) el.addEventListener", self.js)
         self.assertIn("Global Command Center", self.js)
         self.assertIn('url.searchParams.set("region", region)', self.js)
+        self.assertIn('render(detached, data, selectTrend, pipeline, normalizedRegion, () => {}, fetchEvidence)', self.js)
         self.assertIn("onRegionSelect?.(countryFilter.value)", self.js)
         self.assertIn("selectedRegion", self.js)
         self.assertIn("#global-intelligence-root .ngi-map-intelligence", self.css)
@@ -242,7 +244,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("selectedMarketTrends.slice(0, 4)", self.js)
         self.assertIn("?.observation_count", self.js)
         self.assertIn("?.successful_source_count", self.js)
-        self.assertIn("detailSummary.textContent = coverageLabel(market.coverage_status);", self.js)
+        self.assertIn("liveDetail.innerHTML = nextDetail.innerHTML", self.js)
+        self.assertIn("liveDetail.removeAttribute(\"aria-busy\")", self.js)
         self.assertNotIn('number(market.signal_count || 0)', self.js)
         self.assertNotIn('coverageLabel(market.coverage_status || "not_observed")', self.js)
 
@@ -456,9 +459,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
 
     def test_intelligence_api_error_displays_only_allowlisted_public_details(self):
-        self.assertIn('const errorPayload = await response.json()', self.js)
-        self.assertIn('const detail = typeof errorPayload?.detail === "string" ? errorPayload.detail : ""', self.js)
-        self.assertIn('safeDetails.has(detail)', self.js)
+        self.assertIn('const payload = await response.json()', self.js)
+        self.assertIn('const detail = typeof payload?.detail === "string" ? payload.detail : ""', self.js)
+        self.assertIn('safe.has(detail)', self.js)
         self.assertIn('"Supabase rejected the workspace data request"', self.js)
         self.assertIn('"Workspace access denied by Supabase RLS"', self.js)
         self.assertIn('let message = "Intelligence API returned " + response.status', self.js)
