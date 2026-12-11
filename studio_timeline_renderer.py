@@ -262,6 +262,7 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                     continue
                 if kind == "image":
                     source = ImageClip(source_path)
+                    opened.append(source)
                     clip = source.with_duration(duration)
                 else:
                     source = VideoFileClip(source_path)
