@@ -1244,11 +1244,37 @@ def hosted_studio_asset_delete(workspace_id: str, job_id: UUID, asset_id: UUID, 
         })
         if not isinstance(result, dict) or result.get("deleted") is not True:
             raise HTTPException(status_code=502, detail="Studio media deletion could not be confirmed")
+        cleanup_id = str(result.get("cleanup_id") or "")
+        cleanup_status = str(result.get("cleanup_status") or "pending")
         storage_key = str(result.get("storage_key") or "")
-        if not storage_key.startswith(f"{workspace_id}/{job_id}/"):
-            raise HTTPException(status_code=502, detail="Studio media deletion returned an invalid storage key")
-        SupabaseAdminRestClient().delete_storage_object(storage_key)
-        return {"deleted": True}
+        if not cleanup_id or not storage_key.startswith(f"{workspace_id}/{job_id}/"):
+            raise HTTPException(status_code=502, detail="Studio media deletion returned an invalid cleanup record")
+        if cleanup_status == "completed":
+            return {"deleted": True, "cleanup_status": "completed"}
+        try:
+            SupabaseAdminRestClient().delete_storage_object(storage_key)
+        except SupabaseAdminError as exc:
+            # The database queue row survives this failure. Repeating the same
+            # DELETE request resumes the exact object cleanup without requiring
+            # the already-deleted shorts_assets row.
+            try:
+                client.rpc("finish_hosted_studio_asset_cleanup", {
+                    "p_cleanup_id": cleanup_id,
+                    "p_success": False,
+                    "p_error_code": "storage_delete_failed",
+                })
+            except SupabaseRestError:
+                logger.warning("Studio cleanup retry state could not be updated for job %s", job_id)
+            raise HTTPException(
+                status_code=502,
+                detail="Studio media was detached safely; storage cleanup is queued for retry",
+            ) from exc
+        client.rpc("finish_hosted_studio_asset_cleanup", {
+            "p_cleanup_id": cleanup_id,
+            "p_success": True,
+            "p_error_code": None,
+        })
+        return {"deleted": True, "cleanup_status": "completed"}
     except HTTPException:
         raise
     except SupabaseRestError as exc:
