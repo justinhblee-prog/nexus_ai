@@ -65,6 +65,8 @@ _ALLOWED_RPCS = {
     "record_tiktok_inbox_status",
     "get_tiktok_inbox_delivery",
     "list_tiktok_inbox_deliveries",
+    "reserve_naver_search_trend_request",
+    "finish_hosted_studio_asset_cleanup",
 }
 
 
@@ -145,6 +147,33 @@ class SupabaseAdminRestClient:
         if name not in _ALLOWED_RPCS:
             raise ValueError("Unsupported Supabase admin RPC")
         return self._call("POST", f"rpc/{quote(name, safe='')}", payload=payload)
+
+
+    def finish_hosted_studio_asset_cleanup(self, cleanup_id, success, error_code=None):
+        value = str(cleanup_id)
+        if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", value):
+            raise ValueError("Studio cleanup ID is invalid")
+        if not isinstance(success, bool):
+            raise ValueError("Studio cleanup outcome must be boolean")
+        if error_code is not None and (
+            not isinstance(error_code, str) or not re.fullmatch(r"[a-z0-9_]{1,64}", error_code)
+        ):
+            raise ValueError("Studio cleanup error code is invalid")
+        return self.rpc("finish_hosted_studio_asset_cleanup", {
+            "p_cleanup_id": value,
+            "p_success": success,
+            "p_error_code": error_code,
+        }) is True
+
+    def reserve_naver_search_trend_request(self, month, budget):
+        if not isinstance(month, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+            raise ValueError("NAVER trend budget month is invalid")
+        if isinstance(budget, bool) or not isinstance(budget, int) or not 1 <= budget <= 50000:
+            raise ValueError("NAVER trend monthly budget is invalid")
+        return self.rpc("reserve_naver_search_trend_request", {
+            "p_month": month,
+            "p_budget": budget,
+        }) is True
 
     def store_oauth_state(self, state_hash, user_id, workspace_id, redirect_uri, return_uri, code_verifier, expires_at, provider="youtube"):
         if provider not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:
@@ -394,7 +423,7 @@ class SupabaseAdminRestClient:
         }) is True
 
     def download_storage_object(self, storage_key):
-        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}\.mp4", storage_key):
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}(?:\.mp4|-source\.(?:mp4|png|jpg|mp3|wav))", storage_key):
             raise ValueError("Storage key is invalid")
         url_path = quote(storage_key, safe="/")
         headers = {
@@ -445,7 +474,7 @@ class SupabaseAdminRestClient:
         })
 
     def upload_storage_object(self, storage_key, content, content_type="video/mp4"):
-        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}\.mp4", storage_key):
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}(?:\.mp4|-source\.(?:mp4|png|jpg|mp3|wav))", storage_key):
             raise ValueError("Storage key is invalid")
         url_path = quote(storage_key, safe="/")
         headers = {
@@ -467,6 +496,76 @@ class SupabaseAdminRestClient:
         if response.status_code not in (200, 201):
             raise SupabaseAdminError("Rendered media could not be stored", response.status_code if 400 <= response.status_code < 500 else 502)
         return storage_key
+
+    def get_job_studio_project(self, job_id, workspace_id):
+        rows = self._call(
+            "GET", "shorts_job_studio_projects",
+            params={
+                "select": "document,revision,project_id",
+                "job_id": f"eq.{job_id}",
+                "workspace_id": f"eq.{workspace_id}",
+                "limit": "1",
+            },
+        ) or []
+        if not rows:
+            return None
+        document = rows[0].get("document")
+        return document if isinstance(document, dict) else None
+
+    def get_studio_asset(self, asset_id, workspace_id, job_id=None):
+        rows = self._call(
+            "GET", "shorts_assets",
+            params={
+                "select": "asset_id,storage_key,media_type,size_bytes",
+                "asset_id": f"eq.{asset_id}",
+                "workspace_id": f"eq.{workspace_id}",
+                "deleted_at": "is.null",
+                "limit": "1",
+            },
+        ) or []
+        if not rows:
+            raise SupabaseAdminError("Studio media asset is unavailable", 404)
+        row = rows[0]
+        storage_key = str(row.get("storage_key") or "")
+        if job_id is not None and not storage_key.startswith(f"{workspace_id}/{job_id}/"):
+            raise SupabaseAdminError("Studio media asset is outside the requested job", 403)
+        row["content"] = self.download_storage_object(storage_key)
+        return row
+
+    def get_job_studio_project(self, job_id, workspace_id):
+        rows = self._call(
+            "GET", "shorts_job_studio_projects",
+            params={
+                "select": "document,revision,project_id",
+                "job_id": f"eq.{job_id}",
+                "workspace_id": f"eq.{workspace_id}",
+                "limit": "1",
+            },
+        ) or []
+        if not rows:
+            return None
+        document = rows[0].get("document")
+        return document if isinstance(document, dict) else None
+
+    def get_studio_asset(self, asset_id, workspace_id, job_id=None):
+        rows = self._call(
+            "GET", "shorts_assets",
+            params={
+                "select": "asset_id,storage_key,media_type,size_bytes",
+                "asset_id": f"eq.{asset_id}",
+                "workspace_id": f"eq.{workspace_id}",
+                "deleted_at": "is.null",
+                "limit": "1",
+            },
+        ) or []
+        if not rows:
+            raise SupabaseAdminError("Studio media asset is unavailable", 404)
+        row = rows[0]
+        storage_key = str(row.get("storage_key") or "")
+        if job_id is not None and not storage_key.startswith(f"{workspace_id}/{job_id}/"):
+            raise SupabaseAdminError("Studio media asset is outside the requested job", 403)
+        row["content"] = self.download_storage_object(storage_key)
+        return row
 
     def get_job_studio_settings(self, job_id, workspace_id):
         try:
@@ -509,7 +608,7 @@ class SupabaseAdminRestClient:
         )
 
     def create_signed_url(self, storage_key, expires_in=300):
-        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}\.mp4", storage_key):
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}(?:\.mp4|-source\.(?:mp4|png|jpg|mp3|wav))", storage_key):
             raise ValueError("Storage key is invalid")
         path = quote(storage_key, safe="/")
         headers = {
@@ -540,7 +639,7 @@ class SupabaseAdminRestClient:
         return f"{self.base_url}/storage/v1" + (signed if signed.startswith("/") else "/" + signed)
 
     def delete_storage_object(self, storage_key):
-        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}\.mp4", storage_key):
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}(?:\.mp4|-source\.(?:mp4|png|jpg|mp3|wav))", storage_key):
             raise ValueError("Storage key is invalid")
         headers = {
             "apikey": self.service_key,
@@ -557,7 +656,10 @@ class SupabaseAdminRestClient:
             )
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase media cleanup is temporarily unavailable") from exc
-        if response.status_code not in (200, 204):
+        # DELETE is idempotent for our exact object key: a prior successful
+        # request may have removed the object before its queue acknowledgement
+        # was persisted, so a subsequent retry treats 404 as already complete.
+        if response.status_code not in (200, 204, 404):
             raise SupabaseAdminError("Supabase media cleanup failed", response.status_code if 400 <= response.status_code < 500 else 502)
         return True
 

@@ -43,7 +43,20 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
-        self.assertIn("const defaultSettings={layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
+        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
+
+
+    def test_korean_english_japanese_ui_locale_is_available_and_persisted(self):
+        self.assertIn('<script src="/frontend/i18n.js"></script>', self.html)
+        self.assertIn('id="header-locale"', self.html)
+        for locale in ("ko", "en", "ja"):
+            self.assertIn('value="' + locale + '"', self.html)
+        self.assertIn("NEXUS_I18N.setLocale(settings.locale||'ko')", self.html)
+        self.assertIn("settings.locale=window.NEXUS_I18N", self.html)
+        self.assertIn("locale:localStorage.getItem('nexus-locale')", self.html)
+        self.assertIn("result.locale_persisted===false", self.html)
+        self.assertIn("server-locale-local", self.html)
+        self.assertIn('locale: str = Field(default="ko", pattern="^(ko|en|ja)$")', self.api)
 
     def test_discovery_selection_carries_market_and_source_provenance_into_persisted_studio_job(self):
         self.assertIn('id="studio-source-context"', self.html)

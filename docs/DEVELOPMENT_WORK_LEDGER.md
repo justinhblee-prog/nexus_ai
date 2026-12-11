@@ -1,6 +1,6 @@
 ## NEXUS-ARTICLE-HISTORY-SOURCE-URL-ISOLATION-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: current trend rows preserve distinct same-title article URLs, but historical observations were grouped only by market, source name, and normalized title. Distinct articles from one feed therefore inherited each other's history and could produce misleading per-article comparisons.
 - Fix: include the normalized source URL in both historical observation indexing and current-item lookup. Rows without a source URL match only other URL-less rows; no ambiguous fallback to a different article is attempted.
 - Track/write sets: backend read model `hosted_trend_store.py`; regression test `tests/test_hosted_trend_store.py`.
@@ -11,7 +11,7 @@
 
 ## NEXUS-MARKET-FRESHNESS-KPI-CLARITY-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: the map and country cards distinguished fresh signals from historical-only signals, but the top-level observed-market KPI still presented the historical signal footprint without showing the fresh subset. This could make a stale-only market count look current at a glance.
 - Fix: retain the historical observed-market total for continuity, and show fresh-observed and stale-only market counts directly beneath it. Missing summary fields remain unknown (`—`) rather than being fabricated as zero.
 - Track/write sets: frontend `frontend/global-intelligence.js` and `frontend/global-intelligence.css`; UI contract `tests/test_global_intelligence_ui.py`.
@@ -21,7 +21,7 @@
 
 ## NEXUS-MAP-STALE-ONLY-SHAPE-STATUS-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: the map marker used each market's raw coverage status, but the SVG country-shape allowlist omitted `stale_only`; countries with historical-only signals were therefore painted as `not_observed` on the main map while their marker/card showed stale-only.
 - Fix: preserve `stale_only` as a first-class country-shape status and add a UI contract assertion so map polygons, markers, and market cards agree.
 - Track/write sets: frontend `frontend/global-intelligence.js`; UI contract `tests/test_global_intelligence_ui.py`.
@@ -31,7 +31,7 @@
 
 ## NEXUS-MARKET-COVERAGE-STALE-ONLY-STATUS-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: a market with retained signal rows but a failed latest source scan was labeled `observed`, visually implying fresh coverage despite zero fresh signals.
 - Fix: market coverage now distinguishes fresh `observed` from `stale_only`; global summary separately reports fresh-observed and stale-only market counts while retaining historical observed counts. The map/detail label explicitly warns that only historical signals remain.
 - Track/write sets: backend aggregation `hosted_trend_store.py`; UI label `frontend/global-intelligence.js`; regression test `tests/test_hosted_trend_store.py`.
@@ -42,7 +42,7 @@
 
 ## NEXUS-IDENTITY-CANDIDATE-PROVENANCE-DEDUP-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: cross-language candidate mining deduplicated observations by market, language, topic, and source name while omitting source URL. Distinct articles from the same feed could collapse into one arbitrary evidence record, weakening provenance and reviewability.
 - Fix: include normalized source URL in the observation identity and deterministic ordering. Exact duplicate rows still collapse; distinct article URLs remain separate review candidates.
 - Track/write sets: data-intelligence backend `trend_identity_candidates.py`; regression tests `tests/test_trend_identity_candidates.py`.
@@ -53,7 +53,7 @@
 
 ## NEXUS-IDENTITY-REVIEW-SOURCE-URL-FRESHNESS-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Finding: candidate approval previously matched current local trend rows by period, market, source name, and topic but did not compare the source URL captured in candidate evidence. A source URL could change after candidate creation and still be stamped as human-verified.
 - Fix: approval now requires the current source row URL to exactly match the validated HTTPS URL in the candidate evidence. A changed or replaced source link leaves the candidate pending and rolls back every identity stamp.
 - Track/write sets: data-intelligence backend `trend_identity_candidates.py`; regression tests `tests/test_trend_identity_candidates.py`.
@@ -64,7 +64,7 @@
 
 ## NEXUS-MARKET-SCOPE-OVERLAP-GUARD-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI pending.**
+- **Status: VERIFIED — exact PR #174 HEAD CI passed.**
 - Scope: cross-market exact-title overlap and evidence rails must count only the configured country/market allowlist. `GLOBAL`, `UN`, and unrecognized region codes remain source observations but cannot manufacture multi-market spread, market counts, or propagation evidence.
 - Track: backend/data intelligence; write sets `hosted_trend_store.py` and `tests/test_hosted_trend_store.py`.
 - Implementation commit: `30560da6670a16afae9c1b62f35632e4302d3d7d`; regression test commit: `0f90345c87bce5dbf3eebff12d530d3973e8d9cc`.
@@ -1433,3 +1433,99 @@ This entry supersedes older dashboard Preview and integration-candidate status a
 - Vercel Preview is **READY** at [neural-network-fmr784g39-justinhblee-9540.vercel.app](https://neural-network-fmr784g39-justinhblee-9540.vercel.app), deployment `dpl_CRGQ7Jo2GbN1nyCNu7Yx1yxNYWbB`, built from app-source commit `4ff5020fdb85a3d45055ade78497d4f5c46c60a8`. The exact test head `f872a7a3...` adds a browser assertion and waits for the asynchronous global-region refresh after filter reset; no application source changed after the Preview source commit.
 - Backend/live-data boundary: existing hosted Global Intelligence API is reused. Live Supabase remains read-only; no live migrations, data writes, worker activation, or public publishing were performed. The persisted public trend tables remain unpopulated and live collector activation remains owner-gated; do not claim persistent live ingestion is complete.
 - No merge, main write, force-push, Production deployment, live Supabase mutation, worker activation, public upload, paid upgrade, or credential change.
+
+## NEXUS-POSTGREST-IDENTITY-FALLBACK-20261211 — narrow schema-compatibility fallback
+
+- **Status: VERIFIED.** PR #174 integrated branch; code commit `a5bcf25e9a4afe37ba689539f7b0dce2884c5d54`; regression-test commit `a7248073b0ac02cb96c4b9004da189520a3f36d4`; exact-head NEXUS validation #48677958456, UI/runtime #48677958497, and isolated Supabase migration validation #48677958484 all **SUCCESS** on `b7919da26f2e410639cd1d307abdd5bc67e60b71`.
+- Review found both optional canonical-identity projection fallbacks treated every PostgREST HTTP 400 as evidence that optional columns were absent. This could hide malformed filters or unrelated query defects by issuing a second, legacy-shaped request.
+- Both fallback paths now retry only for stable missing-column provider codes `42703` (PostgreSQL undefined_column) or `PGRST204` (PostgREST schema-cache column missing). Other 400 errors propagate unchanged.
+- Updated the legacy-migration regression fixture to use `PGRST204`; added separate regressions proving unrelated `PGRST100` errors propagate without a retry for both the current-signal projection and observation-history projection.
+- Changed paths: `hosted_trend_store.py`, `tests/test_hosted_trend_store.py`.
+- Exact-head acceptance: **VERIFIED** on `b7919da26f2e410639cd1d307abdd5bc67e60b71`; all three required workflows passed. NEXUS Python suite reported 1,111 tests; UI/runtime verified hosted API, all eight workspace views, mobile layout, trend-to-Studio approval handoff, storyboard, voice preview, and a production-image MP4 render; isolated Supabase migration replay, tenant isolation, Studio asset isolation, scheduled-upload safety, and schema lint passed.
+- Safety: read-only application code only; no live Supabase writes/migrations, worker activation, publishing, credential changes, merge, or deployment.
+
+## NEXUS-STUDIO-CREATE-HANDOFF-20261211 — open the editor after hosted job creation
+
+- **Status: VERIFIED.** PR #174 branch `integration/nexus-combined-runtime-studio-20261210`; implementation commit `9b06e388a0c928c95bcfe45eb3d45488eb32e7e9`; regression test commit `8db04149628612f689521191442dabbe0b020c62`; governance reconciliation commit `e17d1f3bb625770838d22fd65d1f52e97cfbd448`; exact-head acceptance on `97048792bda0cd86d3c6c048885db291f71c4f9e` passed.
+- Review of the exact deployed HTML found two competing submit-handler assignments for the Studio create form. The final active handler created the hosted job but did not open its Studio project; the earlier, overwritten handler contained a duplicated project-load call. The topic-queue handler was also assigned twice.
+- Removed the obsolete duplicate assignments and made the single authoritative create handler call `loadStudioProject(job_id, stage)` exactly once after a confirmed job response, before refreshing workspace data.
+- Added a regression contract asserting one create-form handler and exactly one post-create project handoff.
+- Updated `AGENTS.md` active branch/PR pointers from stale PR #11 to the observed current PR #174 and its explicit stack base.
+- Changed paths: `workspace.html`, `tests/test_global_intelligence_ui.py`, `AGENTS.md`, `docs/DEVELOPMENT_WORK_LEDGER.md`.
+- Exact-head acceptance: **VERIFIED** on `97048792bda0cd86d3c6c048885db291f71c4f9e`. NEXUS validation #48679512341 passed with 1,112 Python tests, including the create-handoff regression; UI/runtime #48679512204 passed (desktop/mobile workspace views, Studio and trend approval browser flows, Windows backup/restore, production-image MP4 render); isolated Supabase migration validation #48679512245 passed (empty-database migration replay, PKCE concurrency, two-user RLS, Studio asset isolation, scheduled upload safety, admin ACL and schema lint); Graphify #48679512218 passed. The exact-head Vercel Preview `dpl_UFYK9wc87pUryKPeYUvJVEEuYGvg` is READY; `/healthz` and `/` returned HTTP 200; served HTML contains exactly one create handler and one project handoff. Runtime log query returned no records.
+- Safety: no authenticated job was created, no live data was changed, and no worker, upload, or deployment action was activated. PR remains Draft/Open/Unmerged.
+- Final reconciliation on `97048792bda0cd86d3c6c048885db291f71c4f9e`: PR #174 exact-head NEXUS, UI/runtime, isolated Supabase, and Graphify workflows all succeeded; 1,112 Python tests executed. Exact-head Vercel Preview is READY and public liveness/page smoke returned HTTP 200. `docs/BUILD_STATUS.md` and `docs/PROJECT_HANDOVER_CURRENT.md` now carry the same superseding status.
+
+## NEXUS-STUDIO-HANDLER-DEDUP-20261211 — remove overwritten voice controls
+
+- **Status: VERIFIED.** PR #174 branch `integration/nexus-combined-runtime-studio-20261210`; UI cleanup commits `ceef176a71959e73b55bdeeef8f357e52dd34322` and `1408eb61749523cada4ffdf1b7c3faf8756f10ca`; regression-test commits `65189f7d90d3cd8f9f1f5292d8ccb9ee2764f7f9` and `f024c5dba8589090a4bdbf37ebb01d6c8b009516`; exact-head acceptance on `1877e50fd08d4d7584d802f738fd1b71ecc04dcf` passed.
+- A full workspace DOM event-assignment audit found the voice-preview button and voice rate/pitch controls were assigned twice. The later assignments silently overwrote identical earlier handlers, so behavior was currently duplicated in source but only one copy ran.
+- Removed the overwritten copies and added a regression test that scans all simple workspace DOM event assignments and fails on duplicate element/event pairs. The previous Studio-create handoff fix remains intact.
+- Changed paths: `workspace.html`, `tests/test_global_intelligence_ui.py`, `docs/DEVELOPMENT_WORK_LEDGER.md`.
+- A direct source audit finds no duplicate `on*` assignments across the 49 audited workspace element/event pairs. Exact-head acceptance: **VERIFIED** on `1877e50fd08d4d7584d802f738fd1b71ecc04dcf`: NEXUS validation #48681415888 (1,113 Python tests), UI/runtime #48681415923, isolated Supabase #48681415912, and Graphify #48681415894 all **SUCCESS** with matching `head_sha`. Vercel Preview `dpl_EAuz25XTJ3WSWBGzdC9Y8dHyZuoq` is READY; `/healthz` and `/` returned HTTP 200; served HTML contains one assignment each for Studio create, voice preview, voice rate, and voice pitch; no runtime logs were returned.
+- Safety: no authenticated job creation, live data mutation, worker activation, upload, merge, or deployment action.
+- Final reconciliation: `1877e50fd08d4d7584d802f738fd1b71ecc04dcf` is the latest code/test head with all four required exact-head workflows successful; the subsequent documentation-only reconciliation is recorded in the current PR history. Cloudflare Worker build remains a separate blocked/not-deployed integration; Vercel Preview is healthy.
+
+
+## NEXUS-PR174-EXACT-HEAD-RECONCILIATION-20261211 — latest integrated candidate
+
+- **Status: VERIFIED (repository code, regression suite, UI/runtime, isolated database validation, Graphify, and Vercel Preview); real-user/provider/live-database acceptance remains separately gated.**
+- Canonical repository: `justinhblee-prog/nexus_ai`; [Draft PR #174](https://github.com/justinhblee-prog/nexus_ai/pull/174), branch `integration/nexus-combined-runtime-studio-20261210`, base `feat/nexus-global-intelligence-command-center-20261208`.
+- Exact application/test HEAD validated: `5d2e3acf84a3f5e1f84809dbb0c59cca064eb9d7`. This ledger reconciliation is documentation-only and does not change the validated application/test tree. PR remains **OPEN / DRAFT / UNMERGED / mergeable**.
+- All four required PR-triggered workflows completed **SUCCESS** on this exact application/test SHA (verified through each run's `head_sha`):
+  - NEXUS validation [#48682131409](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48682131409).
+  - UI/runtime [#48682131363](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48682131363).
+  - Isolated Supabase migration/RLS validation [#48682131437](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48682131437).
+  - Graphify code-only validation [#48682131377](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48682131377).
+- The exact-SHA Vercel Preview is **READY**: deployment `dpl_9xix1kszHdKPAQSSUxez2jCr46iF`, [Preview URL](https://neural-network-77nya58x7-justinhblee-9540.vercel.app). Deployment metadata confirms the same branch and commit. The separate Vercel free daily build-quota failure comment does not invalidate this already-READY deployment; no upgrade or quota workaround was used.
+- The seven active implementation entries at the top of this ledger (article-history source URL isolation, market freshness KPI clarity, stale-only map shape status, stale-only market coverage, candidate provenance deduplication, source-URL freshness on identity approval, and market-scope overlap guard) are now **VERIFIED** against the exact validated application/test SHA. The atomic multilingual identity review entry is likewise included in the Python regression suite and NEXUS validation on the exact application/test SHA.
+- The four workflows collectively cover backend compilation/Python regression, frontend syntax and browser/runtime interactions, desktop/mobile UI, Windows encrypted backup/isolated restore, production runtime image/MP4 rendering, empty-database migration replay, synthetic two-user RLS and Studio asset/scheduled-upload isolation, ACL/schema lint, and code-only graph/privacy checks. Do not reinterpret isolated two-user RLS fixtures as authenticated hosted-user E2E.
+- Remaining gates are distinct and unchanged: authenticated hosted Studio save/reload + private-media lifecycle; reproduction of the previously reported signed-in Global Intelligence HTTP 400 with sanitized request evidence; owner-approved live Supabase migrations and separately authorized trend-worker activation; user-device local Windows/Ollama/TTS acceptance; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E. Existing Google OAuth remains completed; do not request re-consent without provider evidence.
+- Vercel runtime-log connector access previously returned 403; this is a tooling permission limitation, not evidence of Preview failure. Do not infer the cause of the authenticated HTTP 400 without a real authenticated request and provider error code.
+- Safety: no merge, main write, force-push, history rewrite, Production deployment, live Supabase mutation, hosted worker activation, credential change, public provider upload/publishing, paid upgrade, or Cloudflare work.
+
+## Authoritative NEXUS integration status — 2026-12-11
+
+Implementation snapshot: `67aaddf2839ae19003c42d72c0d43edc5f4b7c8c` on `integration/nexus-combined-runtime-studio-20261210`. Draft PR [#174](https://github.com/justinhblee-prog/nexus_ai/pull/174), base `feat/nexus-global-intelligence-command-center-20261208`, remains **OPEN / DRAFT / UNMERGED**.
+
+### Completed in this integration pass
+
+- Graphify CI now rebuilds for application, frontend, tests, scripts, configuration, and Supabase SQL changes. Exact-head graph: **3,475 nodes, 7,878 edges, 292 source files**. Sanitized visualization artifact [16485415330](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127907/artifacts/16485415330).
+- NEXUS workspace UI now has Korean / English / Japanese locale selection backed by an allowlisted translation layer. User locale is included in workspace preferences and the additive migration `20261203210000_nexus_workspace_ui_locale.sql`.
+- Hosted voice-preview validation now accepts the seven offered KO/EN/JA Edge voice profiles; Playwright browser coverage exercises English/Japanese UI copy and multilingual voice choices.
+- Backward compatibility is preserved before the locale migration is applied to the live database: the API retries preference reads/writes without only the missing locale column, other appearance preferences continue to save server-side, and UI locale remains browser-local with an explicit status message until migration approval/application.
+- Optional local-only WhisperX ASR and Qwen3-TTS services are now included. They bind to loopback ports 8765/8766, have separate optional dependency files, origin-scoped CORS / Private Network Access handling, bounded uploads and model requests, and a local smoke benchmark requiring explicit model-download acknowledgement. They are not imported into Vercel/serverless startup and are not auto-started.
+- Production Docker image includes Noto CJK fonts for Japanese caption rendering. Local speech-service setup is documented in [LOCAL_STUDIO_SPEECH_SERVICES.md](LOCAL_STUDIO_SPEECH_SERVICES.md).
+
+### Exact-head verification — implementation snapshot `67aaddf2839ae19003c42d72c0d43edc5f4b7c8c`
+
+All four GitHub Actions workflows completed **SUCCESS**:
+
+- NEXUS validation [48708127846](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127846): **1,141 Python tests passed** and frontend syntax validation passed.
+- NEXUS UI/runtime [48708127930](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127930): regression suite, browser interactions, all workspace views, multilingual Studio smoke checks, 8 desktop screenshots + mobile dashboard screenshot, Windows encrypted backup/restore, production runtime image, and real MP4 render/inspection passed. Screenshot artifact [16484372311](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127930/artifacts/16484372311).
+- Isolated Supabase validation [48708127928](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127928): complete migration replay from empty isolated DB, PKCE concurrency, synthetic two-user RLS, tenant-scoped Studio/platform data, scheduled-upload lifecycle, admin ACL, and `supabase db lint --fail-on error` passed with **No schema errors found**.
+- Graphify [48708127907](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48708127907): **SUCCESS**, 3,475 nodes / 7,878 edges / 292 source files.
+- Vercel Preview for this implementation snapshot: **READY**, deployment [dpl_75EVvCXUbxK2YWHeEXW4UWDdnFvV](https://vercel.com/justinhblee-9540/neural-network/75EVvCXUbxK2YWHeEXW4UWDdnFvV), [Preview URL](https://neural-network-ibkoihrca-justinhblee-9540.vercel.app). Runtime warning/error query returned no records for the sampled recent window.
+
+### Known limitations and remaining acceptance gates
+
+- Graphify still reports seven files with no extracted symbols, including two SQL DDL files. Do not claim all DDL statements are represented in the graph; migration correctness is independently covered by isolated Supabase replay/lint.
+- The locale migration is present and passes isolated validation, but **has not been applied to the live Supabase project**. Until an owner explicitly approves that live migration, the API preserves existing preference saves and stores the selected UI language in the browser only.
+- Still requires authenticated hosted Studio save/reload and private-media lifecycle acceptance; reproduction of the reported authenticated Global Intelligence HTTP 400 with safe request evidence; owner-approved live Supabase migration and separately authorized trend-worker activation; user-device Windows/Ollama/WhisperX/Qwen3-TTS hardware acceptance; and explicitly authorized private-only YouTube end-to-end acceptance.
+- Google OAuth is already completed; do not request re-consent without provider evidence. Human approval remains mandatory before publishing.
+
+### Governance
+
+Vercel is the sole active hosting/Preview target. No Cloudflare work is required. No merge, main write, force-push, history rewrite, Production deployment, live Supabase mutation, hosted worker activation, credential/Auth/ACL change, provider upload/publication, or paid upgrade was performed.
+
+
+## Authoritative NEXUS integration status — 2026-12-11 (exact PR #174 HEAD `4c2fa84d72b56d762633b8dabb78b2a486898822`)
+
+- Canonical source: `justinhblee-prog/nexus_ai`, branch `integration/nexus-combined-runtime-studio-20261210`, Draft PR [#174](https://github.com/justinhblee-prog/nexus_ai/pull/174), base `feat/nexus-global-intelligence-command-center-20261208`. PR remains **OPEN / DRAFT / UNMERGED**.
+- Exact-head GitHub Actions all completed **SUCCESS** for SHA `4c2fa84d72b56d762633b8dabb78b2a486898822`: NEXUS validation [48710680064](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48710680064), UI/runtime [48710680109](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48710680109), isolated Supabase migration validation [48710680161](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48710680161), and Graphify [48710680034](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48710680034). Job-level checks passed for Python tests, frontend syntax, browser interactions/screenshots, Windows encrypted backup/isolated restore, production runtime image and real MP4 render, full isolated migration replay/RLS/ACL/DB lint, and Graphify integrity/privacy validation.
+- Graphify report for this integration: 3,475 nodes, 7,878 edges, 292 source files. Seven files have no extracted symbols, including SQL DDL files; do not claim all DDL statements are represented in the graph. SQL correctness is separately validated by isolated migration replay/lint.
+- Studio private-media cleanup hardening is included in this exact head: asset-row detachment and durable cleanup-journal insertion are transactional; repeated DELETE requests resume a pending Storage deletion; concurrent deletes serialize on the job row; missing Storage objects are idempotent; completion/failure acknowledgement is service-role-only. Retry is request-driven by repeating DELETE; this is **not** an autonomous background worker. Migration `20261211120000_nexus_studio_asset_storage_cleanup_retry.sql` is branch-only and has **not** been applied to live Supabase.
+- Vercel is the sole active hosting/Preview target. Exact-head deployment lookup returned no Preview. The latest READY branch Preview is deployment `dpl_5rUJ9W2uxETQBQq3Cv8phuhs1XFt`, source SHA `f662820b9cdb86ebe24dd7dacbbfe37721e52da`, which is 17 commits behind the current head; it is not evidence for this code. Vercel reported `api-deployments-free-per-day` and “try again in 24 hours” at 2026-12-10 14:57:55 UTC. Do not retry before 2026-12-11 14:57:55 UTC (2026-12-11 23:57:55 KST); no paid upgrade or alternate deployment path.
+- Runtime review: the previously observed `workspace_approval_policies` and `workspace_trend_approvals` unsupported-table failures belong to an older deployment; both tables are present in the current PostgREST allowlist and regression coverage passes. No matching current-preview authenticated request was available to reproduce the user's reported Global Intelligence HTTP 400. Do not claim live authenticated acceptance from CI or unauthenticated health checks.
+- Live Supabase was not modified. Remaining owner-controlled acceptance: authenticated hosted Studio save/reload and private-media lifecycle; authenticated Global Intelligence request reproduction; approval and safe rollout of pending live migrations; separately authorized trend-worker activation and real trend persistence; user-device Windows/Ollama/WhisperX/Qwen3-TTS acceptance; explicitly authorized private-only YouTube end-to-end test. Google OAuth is already complete. Human approval remains mandatory before publishing.
+- No merge, main write, force-push/history rewrite, Production deployment, live Supabase mutation, worker activation, credential/Auth/ACL change, provider upload/publication, paid upgrade, or Cloudflare deployment was performed. Cloudflare bot status is an external GitHub App check and is not a NEXUS deployment requirement.

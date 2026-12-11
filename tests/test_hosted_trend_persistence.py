@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 from hosted_trend_store import read_shared_trends
 from hosted_trend_worker import OBSERVATION_REGIONS, persist_period
 from supabase_admin import SupabaseAdminError
+from supabase_rest import SupabaseRestError
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 
 
@@ -201,6 +202,36 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertTrue(all(item["coverage_status"] == "not_observed" for item in result["country_coverage"]))
 
 
+    def test_reader_falls_back_to_legacy_projection_only_for_missing_identity_columns(self):
+        client = Mock()
+        client.select.side_effect = [
+            SupabaseRestError(400, "column canonical_topic_id does not exist", provider_code="42703"),
+            [],
+            [],
+            SupabaseRestError(400, "column canonical_topic_id does not exist", provider_code="PGRST204"),
+            [],
+        ]
+        result = read_shared_trends(client)
+        self.assertEqual(result["items"], [])
+        self.assertFalse(result["canonical_identity_metadata_available"])
+        self.assertEqual(client.select.call_count, 5)
+        signal_fallback = client.select.call_args_list[1].args[1]
+        observation_fallback = client.select.call_args_list[4].args[1]
+        self.assertNotIn("canonical_topic_id", signal_fallback["select"])
+        self.assertNotIn("canonical_topic_id", observation_fallback["select"])
+
+    def test_reader_does_not_hide_unrelated_postgrest_bad_request(self):
+        client = Mock()
+        error = SupabaseRestError(
+            400, "invalid filter syntax", provider_code="PGRST100"
+        )
+        client.select.side_effect = error
+        with self.assertRaises(SupabaseRestError) as raised:
+            read_shared_trends(client)
+        self.assertIs(raised.exception, error)
+        client.select.assert_called_once()
+
+
 class SharedTrendPersistenceTests(unittest.TestCase):
     def test_free_collector_workflow_is_scheduled_and_secret_guarded(self):
         workflow = Path(".github/workflows/nexus-public-trend-collector.yml").read_text(encoding="utf-8")
@@ -239,7 +270,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             """)
             rows = [
                 ("daily", "KR", 1, "Korea topic", "Feed KR", None, 10, "points", None, None, None, "2026-11-28T00:00:00"),
-                ("daily", "CA", 2, "Canada topic", "Feed CA", None, 15, "points", None, None, None, "2026-11-28T00:00:00"),
+                ("daily", "CA", 2, "Canada topic", "Feed CA", "http://example.test/ca", 15, "points", None, None, None, "2026-11-28T00:00:00"),
                 ("daily", "KE", 3, "Kenya topic", "Feed KE", None, 18, "points", None, None, None, "2026-11-28T00:00:00"),
                 ("daily", "GLOBAL", 4, "Global topic", "Feed Global", None, 20, "points", None, None, None, "2026-11-28T00:00:00"),
             ]
@@ -259,8 +290,10 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual(persist_period(admin, "daily", str(path)), 4)
             signal_rows = admin.upsert_public_trend_signals.call_args.args[0]
             self.assertEqual({item["region"] for item in signal_rows}, {"KR", "CA", "KE", "GLOBAL"})
+            self.assertIsNone(next(item for item in signal_rows if item["region"] == "CA")["source_url"])
             observation_rows = admin.insert_public_trend_observations.call_args.args[0]
             self.assertEqual([item["region"] for item in observation_rows], ["KR", "CA", "KE"])
+            self.assertIsNone(next(item for item in observation_rows if item["region"] == "CA")["source_url"])
 
     def test_persist_period_upserts_source_rows_and_scan_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -303,6 +336,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual(payload[0]["source_url"], "https://example.test")
             scan = admin.upsert_public_trend_scan.call_args.args[0]
             self.assertEqual(scan["status"], "partial")
+            self.assertRegex(scan["updated_at"], r"^\d{4}-\d{2}-\d{2}T")
             self.assertEqual(scan["source_summary"]["Feed"]["status"], "success")
             observations = admin.insert_public_trend_observations.call_args.args[0]
             self.assertEqual(observations[0]["source_name"], "Feed")
@@ -541,6 +575,49 @@ class SharedTrendPersistenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             persist_period(Mock(), "monthly", "unused.db")
 
+
+class HostedTrendWorkerStorageTests(unittest.TestCase):
+    def test_enabled_worker_refuses_unmounted_ephemeral_storage_before_connecting(self):
+        import os
+        import hosted_trend_worker as worker
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "studio_data.db")
+            with patch.dict(os.environ, {
+                "NEXUS_TREND_WORKER_ENABLED": "true",
+                "NEXUS_TREND_RADAR_DB_PATH": path,
+            }, clear=True), patch.object(os.path, "ismount", return_value=False), patch.object(worker, "SupabaseAdminRestClient") as admin_factory:
+                with self.assertRaisesRegex(RuntimeError, "not a mounted volume"):
+                    worker.run_worker()
+            admin_factory.assert_not_called()
+
+    def test_enabled_worker_requires_absolute_database_path(self):
+        import os
+        import hosted_trend_worker as worker
+
+        with patch.dict(os.environ, {
+            "NEXUS_TREND_WORKER_ENABLED": "true",
+            "NEXUS_TREND_RADAR_DB_PATH": "data/studio_data.db",
+        }, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "absolute NEXUS_TREND_RADAR_DB_PATH"):
+                worker._require_persistent_storage()
+
+    def test_disabled_worker_does_not_require_storage_or_connect_supabase(self):
+        import os
+        import hosted_trend_worker as worker
+
+        with patch.dict(os.environ, {"NEXUS_TREND_WORKER_ENABLED": "false"}, clear=True), patch.object(worker, "SupabaseAdminRestClient") as admin_factory:
+            worker.run_worker()
+        admin_factory.assert_not_called()
+
+    def test_storage_preflight_accepts_existing_mounted_writable_volume(self):
+        import os
+        import hosted_trend_worker as worker
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "studio_data.db")
+            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": path}, clear=True), patch.object(os.path, "ismount", return_value=True):
+                self.assertEqual(worker._require_persistent_storage(), path)
 
 if __name__ == "__main__":
     unittest.main()

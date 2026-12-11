@@ -14,9 +14,8 @@ from hosted_auth import (
     HostedAuthConfigurationError, HostedAuthError, extract_bearer_token,
     is_hosted_auth_enabled, public_auth_config, verify_access_token,
 )
-# Vercel's hosted ASGI runtime does not render local media or run the local
-# analytics/radar workers. Avoid importing MoviePy, Google client libraries,
-# and local schedulers on every serverless cold start.
+# Hosted ASGI runtimes do not render local media or run local analytics/radar
+# workers. Avoid importing the local video stack and schedulers in hosted mode.
 if is_hosted_auth_enabled():
     # Trend ingestion is read-only and lightweight; hosted requests may use it for a
     # cached public-feed fallback without loading the local video/analytics stack.
@@ -40,6 +39,7 @@ from platform_delivery_store import (
 from platform_delivery_state import advance_delivery_session, new_delivery_session
 from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
+from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 from hosted_trend_store import read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
@@ -155,7 +155,7 @@ async def enforce_local_origin_and_session(request, call_next):
     # hosted UI traffic to the configured canonical origin before loading the
     # page, so a Google OAuth callback returns to the same origin that owns the
     # initiating login session.
-    if is_hosted_auth_enabled() and request.method in ("GET", "HEAD") and not path.startswith("/api/"):
+    if is_hosted_auth_enabled() and request.method in ("GET", "HEAD") and path != "/healthz" and not path.startswith("/api/"):
         canonical_app_url = os.getenv("NEXUS_HOSTED_APP_URL", "").strip().rstrip("/")
         canonical = urlparse(canonical_app_url)
         canonical_host = (canonical.hostname or "").lower()
@@ -174,6 +174,8 @@ async def enforce_local_origin_and_session(request, call_next):
             return RedirectResponse(url=target, status_code=307)
     if is_hosted_auth_enabled():
         if path in {"/api/hosted/auth-config", "/api/session/status"} and request.method == "GET":
+            return await call_next(request)
+        if path == "/api/health" and request.method == "GET":
             return await call_next(request)
         if path in {"/api/hosted/youtube/callback", "/api/hosted/tiktok/callback"} and request.method == "GET":
             return await call_next(request)
@@ -334,6 +336,7 @@ class HostedApprovalDelegationReq(BaseModel):
 
 
 class HostedWorkspacePreferencesReq(BaseModel):
+    locale: str = Field(default="ko", pattern="^(ko|en|ja)$")
     layout: str = Field(default="intelligence", pattern="^(intelligence|creator|global|operations)$")
     theme: str = Field(default="navy", pattern="^(black|charcoal|navy|light)$")
     accent: str = Field(default="#4d8dff", pattern="^#[0-9A-Fa-f]{6}$")
@@ -388,7 +391,7 @@ class HostedVoicePreviewReq(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     voice_profile: str = Field(
         default="ko-KR-SunHiNeural",
-        pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural)$",
+        pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural|en-US-JennyNeural|en-US-GuyNeural|ja-JP-NanamiNeural|ja-JP-KeitaNeural)$",
     )
     voice_rate: int = Field(default=12, ge=-20, le=30)
     voice_pitch: int = Field(default=2, ge=-10, le=10)
@@ -967,6 +970,339 @@ def hosted_workspace_channels(workspace_id: str, request: Request):
         _hosted_rest_error(exc)
 
 
+class HostedStudioTimelineCommandReq(BaseModel):
+    expected_revision: int = Field(ge=1)
+    command: dict
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedStudioProjectSaveReq(BaseModel):
+    expected_revision: int = Field(ge=0)
+    project: dict
+
+    class Config:
+        extra = "forbid"
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
+def hosted_studio_project_get(workspace_id: str, job_id: UUID, request: Request):
+    """Load the versioned editor document through a membership-checked SQL RPC."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        project = client.rpc("load_hosted_studio_project", {
+            "p_workspace_id": workspace_id, "p_job_id": str(job_id),
+        })
+        return {"project": project, "revision": project.get("revision", 0) if isinstance(project, dict) else 0}
+    except SupabaseRestError as exc:
+        if "Workspace job not found" in str(exc):
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        _hosted_rest_error(exc)
+
+
+@app.put("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
+def hosted_studio_project_save(
+    workspace_id: str, job_id: UUID, req: HostedStudioProjectSaveReq, request: Request
+):
+    """Validate and atomically persist a workspace-owned immutable project revision."""
+    _validate_workspace_id(workspace_id)
+    try:
+        project = validate_project_document(req.project)
+    except ProjectValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if len(str(project).encode("utf-8")) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Studio project exceeds the 2 MiB limit")
+    client = _hosted_rest_client(request)
+    try:
+        result = client.rpc("save_hosted_studio_project", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_expected_revision": req.expected_revision,
+            "p_document": project,
+        })
+        if not isinstance(result, dict) or result.get("saved") is not True:
+            raise HTTPException(status_code=503, detail="Studio project save could not be confirmed")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        message = str(exc).lower()
+        if "revision conflict" in message:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
+        if "workspace job not found" in message:
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        if "unavailable workspace asset" in message:
+            raise HTTPException(status_code=403, detail="Studio project references an asset outside this workspace") from exc
+        if "locked after approval or render handoff" in message:
+            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project/commands")
+def hosted_studio_project_command(
+    workspace_id: str, job_id: UUID, req: HostedStudioTimelineCommandReq, request: Request
+):
+    """Apply a deterministic clip edit and persist it as the next immutable revision."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        current = client.rpc("load_hosted_studio_project", {
+            "p_workspace_id": workspace_id, "p_job_id": str(job_id),
+        })
+        if not isinstance(current, dict):
+            raise HTTPException(status_code=409, detail="Initialize the Studio project before editing clips")
+        if current.get("revision") != req.expected_revision:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision")
+        try:
+            updated = apply_timeline_command(current, req.command)
+        except ProjectValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        result = client.rpc("save_hosted_studio_project", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_expected_revision": req.expected_revision,
+            "p_document": updated,
+        })
+        if not isinstance(result, dict) or result.get("saved") is not True:
+            raise HTTPException(status_code=503, detail="Studio timeline edit could not be confirmed")
+        return result
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        message = str(exc).lower()
+        if "revision conflict" in message:
+            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
+        if "workspace job not found" in message:
+            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+        if "locked after approval or render handoff" in message:
+            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets")
+async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: Request):
+    """Upload a bounded private Studio source asset after membership and job-stage checks."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        role = _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor access is required")
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,stage",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        if str(jobs[0].get("stage") or "") != "queued":
+            raise HTTPException(status_code=409, detail="Studio assets are locked after approval or render handoff")
+        existing_assets = client.select("shorts_assets", {
+            "select": "asset_id,size_bytes",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
+            "deleted_at": "is.null",
+            "limit": "33",
+        }) or []
+        if len(existing_assets) >= 32:
+            raise HTTPException(status_code=409, detail="A Studio job can contain at most 32 source assets")
+        existing_bytes = sum(max(0, int(row.get("size_bytes") or 0)) for row in existing_assets)
+        if existing_bytes >= 250 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Studio source assets exceed the 250 MB job limit")
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+    upload = None
+    storage_key = None
+    try:
+        form = await request.form()
+        upload = form.get("file")
+        if upload is None or not hasattr(upload, "read") or not hasattr(upload, "filename"):
+            raise HTTPException(status_code=422, detail="A Studio media file is required")
+        content_type = str(getattr(upload, "content_type", "") or "").lower().strip()
+        allowed_types = {
+            "video/mp4": ("source_video", "mp4"),
+            "image/png": ("image", "png"),
+            "image/jpeg": ("image", "jpg"),
+            "audio/mpeg": ("audio", "mp3"),
+            "audio/wav": ("audio", "wav"),
+            "audio/x-wav": ("audio", "wav"),
+        }
+        media = allowed_types.get(content_type)
+        if not media:
+            raise HTTPException(status_code=415, detail="Only MP4, PNG, JPEG, MP3, and WAV assets are supported")
+        content = await upload.read(50 * 1024 * 1024 + 1)
+        if not content:
+            raise HTTPException(status_code=422, detail="Studio media file is empty")
+        if len(content) > 50 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Studio media files must be 50 MB or smaller")
+        if existing_bytes + len(content) > 250 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Studio source assets exceed the 250 MB job limit")
+        valid_signature = (
+            content_type == "video/mp4" and len(content) >= 12 and content[4:8] == b"ftyp"
+            or content_type == "image/png" and content.startswith(b"\x89PNG\r\n\x1a\n")
+            or content_type == "image/jpeg" and content.startswith(b"\xff\xd8\xff")
+            or content_type == "audio/mpeg" and (content.startswith(b"ID3") or (len(content) > 1 and content[0] == 0xFF and content[1] & 0xE0 == 0xE0))
+            or content_type in {"audio/wav", "audio/x-wav"} and len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WAVE"
+        )
+        if not valid_signature:
+            raise HTTPException(status_code=415, detail="Media content does not match its declared file type")
+        asset_id = secrets.token_hex(16)
+        asset_kind, extension = media
+        storage_key = f"{workspace_id}/{job_id}/{asset_id}-source.{extension}"
+        admin = SupabaseAdminRestClient()
+        admin.upload_storage_object(storage_key, content, content_type)
+        registered = client.rpc("register_hosted_studio_asset", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_asset_kind": asset_kind,
+            "p_storage_key": storage_key,
+            "p_media_type": content_type,
+            "p_size_bytes": len(content),
+            "p_checksum_sha256": hashlib.sha256(content).hexdigest(),
+        })
+        if not isinstance(registered, dict) or not registered.get("asset_id"):
+            raise HTTPException(status_code=502, detail="Studio media metadata could not be confirmed")
+        return {"asset": {
+            "asset_id": registered["asset_id"],
+            "media_type": content_type,
+            "size_bytes": len(content),
+            "asset_kind": asset_kind,
+        }}
+    except HTTPException:
+        if storage_key:
+            try:
+                cleanup = SupabaseAdminRestClient()
+                # A registration response can be lost after the SQL transaction
+                # commits. Remove both the possible metadata row and object.
+                cleanup.delete_asset(storage_key)
+                cleanup.delete_storage_object(storage_key)
+            except Exception:
+                logger.warning("Could not clean up Studio upload after rejection for job %s", job_id)
+        raise
+    except SupabaseRestError as exc:
+        if storage_key:
+            try:
+                cleanup = SupabaseAdminRestClient()
+                cleanup.delete_asset(storage_key)
+                cleanup.delete_storage_object(storage_key)
+            except Exception:
+                logger.warning("Could not clean up unregistered Studio upload for job %s", job_id)
+        if exc.status_code == 409:
+            raise HTTPException(status_code=409, detail="Studio job is no longer editable") from exc
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        if storage_key:
+            try:
+                cleanup = SupabaseAdminRestClient()
+                cleanup.delete_asset(storage_key)
+                cleanup.delete_storage_object(storage_key)
+            except Exception:
+                logger.warning("Could not clean up failed Studio upload for job %s", job_id)
+        raise HTTPException(status_code=502, detail="Studio media upload could not be stored") from exc
+    finally:
+        if upload is not None and hasattr(upload, "close"):
+            await upload.close()
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}/signed-url")
+def hosted_studio_asset_signed_url(workspace_id: str, job_id: UUID, asset_id: UUID, request: Request):
+    """Issue a short-lived private-media URL scoped to the exact workspace job."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        rows = client.select("shorts_assets", {
+            "select": "storage_key,media_type",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
+            "asset_id": f"eq.{asset_id}",
+            "deleted_at": "is.null",
+            "limit": "1",
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=404, detail="Studio media asset not found")
+        signed_url = SupabaseAdminRestClient().create_signed_url(rows[0]["storage_key"], 300)
+        return {"url": signed_url, "media_type": rows[0].get("media_type") or ""}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=502, detail="Studio media preview is temporarily unavailable") from exc
+
+
+@app.delete("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}")
+def hosted_studio_asset_delete(workspace_id: str, job_id: UUID, asset_id: UUID, request: Request):
+    """Atomically delete only an unreferenced asset belonging to this queued job."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        role = _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor access is required")
+
+        # The RPC locks the job row, checks the current project references, and
+        # deletes the asset row in one transaction. Separate REST reads followed
+        # by deletion allowed a concurrent project save to create a dangling ref.
+        result = client.rpc("delete_hosted_studio_asset", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_asset_id": str(asset_id),
+        })
+        if not isinstance(result, dict) or result.get("deleted") is not True:
+            raise HTTPException(status_code=502, detail="Studio media deletion could not be confirmed")
+        cleanup_id = str(result.get("cleanup_id") or "")
+        cleanup_status = str(result.get("cleanup_status") or "pending")
+        storage_key = str(result.get("storage_key") or "")
+        if not cleanup_id or not storage_key.startswith(f"{workspace_id}/{job_id}/"):
+            raise HTTPException(status_code=502, detail="Studio media deletion returned an invalid cleanup record")
+        if cleanup_status == "completed":
+            return {"deleted": True, "cleanup_status": "completed"}
+        admin = SupabaseAdminRestClient()
+        try:
+            admin.delete_storage_object(storage_key)
+        except SupabaseAdminError as exc:
+            # The database queue row survives this failure. Repeating the same
+            # DELETE request resumes the exact object cleanup without requiring
+            # the already-deleted shorts_assets row.
+            try:
+                admin.finish_hosted_studio_asset_cleanup(
+                    cleanup_id, success=False, error_code="storage_delete_failed"
+                )
+            except SupabaseAdminError:
+                logger.warning("Studio cleanup retry state could not be updated for job %s", job_id)
+            raise HTTPException(
+                status_code=502,
+                detail="Studio media was detached safely; storage cleanup is queued for retry",
+            ) from exc
+        if not admin.finish_hosted_studio_asset_cleanup(cleanup_id, success=True):
+            raise HTTPException(
+                status_code=502,
+                detail="Studio media was removed; cleanup acknowledgement is queued for retry",
+            )
+        return {"deleted": True, "cleanup_status": "completed"}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        # PostgREST deliberately sanitizes database exception text. Use its
+        # HTTP status contract rather than matching hidden SQL error messages.
+        if exc.status_code == 409:
+            raise HTTPException(
+                status_code=409,
+                detail="Studio media is referenced or the job is no longer editable",
+            ) from exc
+        if exc.status_code == 404:
+            raise HTTPException(status_code=404, detail="Studio media asset or job not found") from exc
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=502, detail="Studio media cleanup is temporarily unavailable") from exc
+
 @app.get("/api/hosted/workspaces/{workspace_id}/jobs")
 def hosted_workspace_jobs(
     workspace_id: str,
@@ -1163,33 +1499,65 @@ def hosted_topic_queue_delete(workspace_id: str, topic_id: UUID, request: Reques
         _hosted_rest_error(exc)
 
 
+def _workspace_preferences_locale_missing(exc: SupabaseRestError) -> bool:
+    """Detect only a missing optional locale column on the existing preferences table."""
+    return (
+        exc.table == "workspace_preferences"
+        and exc.provider_code in {"42703", "PGRST204"}
+    )
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/preferences")
 def hosted_workspace_preferences_get(workspace_id: str, request: Request):
-    """Read this verified user's appearance preferences for a member workspace."""
+    """Read appearance preferences, remaining compatible before the additive locale migration."""
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     defaults = {
-        "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
+        "locale": "ko", "layout": "intelligence", "theme": "navy", "accent": "#4d8dff",
         "card": "rounded", "density": "comfortable", "font": "pretendard",
         "chart": "expanded",
     }
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        rows = client.select("workspace_preferences", {
-            "select": "layout,theme,accent,card,density,font,chart,updated_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{user_id}",
-            "limit": "1",
-        }) or []
+        locale_persisted = True
+        try:
+            rows = client.select("workspace_preferences", {
+                "select": "locale,layout,theme,accent,card,density,font,chart,updated_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "user_id": f"eq.{user_id}",
+                "limit": "1",
+            }) or []
+        except SupabaseRestError as exc:
+            if not _workspace_preferences_locale_missing(exc):
+                raise
+            locale_persisted = False
+            rows = client.select("workspace_preferences", {
+                "select": "layout,theme,accent,card,density,font,chart,updated_at",
+                "workspace_id": f"eq.{workspace_id}",
+                "user_id": f"eq.{user_id}",
+                "limit": "1",
+            }) or []
         if not rows:
-            return {"settings": defaults, "configured": False, "storage": "server"}
-        settings = {key: rows[0][key] for key in defaults}
+            return {
+                "settings": defaults,
+                "configured": False,
+                "storage": "server",
+                "locale_persisted": locale_persisted,
+            }
+        settings = {
+            key: rows[0][key]
+            for key in defaults
+            if key != "locale" or locale_persisted
+        }
+        if not locale_persisted:
+            settings["locale"] = "ko"
         return {
             "settings": settings,
             "configured": True,
             "updated_at": rows[0].get("updated_at"),
             "storage": "server",
+            "locale_persisted": locale_persisted,
         }
     except SupabaseRestError as exc:
         if exc.status_code == 404:
@@ -1204,7 +1572,7 @@ def hosted_workspace_preferences_get(workspace_id: str, request: Request):
 def hosted_workspace_preferences_put(
     workspace_id: str, req: HostedWorkspacePreferencesReq, request: Request
 ):
-    """Persist allowlisted appearance settings under the verified user/workspace pair."""
+    """Persist allowlisted preferences; keep locale browser-local until its additive migration exists."""
     _validate_workspace_id(workspace_id)
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
@@ -1219,6 +1587,22 @@ def hosted_workspace_preferences_put(
         "workspace_id": f"eq.{workspace_id}",
         "user_id": f"eq.{user_id}",
     }
+
+    def save_values(values: dict, row_payload: dict, existing: bool):
+        if existing:
+            return client.update("workspace_preferences", filters, {
+                **values, "updated_at": payload["updated_at"],
+            }) or []
+        try:
+            return client.insert("workspace_preferences", row_payload) or []
+        except SupabaseRestError as insert_error:
+            # Resolve a concurrent first-save race without widening the RLS scope.
+            if insert_error.status_code != 409:
+                raise
+            return client.update("workspace_preferences", filters, {
+                **values, "updated_at": payload["updated_at"],
+            }) or []
+
     try:
         _require_workspace_member(client, workspace_id, user_id)
         existing = client.select("workspace_preferences", {
@@ -1226,20 +1610,16 @@ def hosted_workspace_preferences_put(
             **filters,
             "limit": "1",
         }) or []
-        if existing:
-            rows = client.update("workspace_preferences", filters, {
-                **settings, "updated_at": payload["updated_at"],
-            }) or []
-        else:
-            try:
-                rows = client.insert("workspace_preferences", payload) or []
-            except SupabaseRestError as insert_error:
-                # Resolve a concurrent first-save race without widening the RLS scope.
-                if insert_error.status_code != 409:
-                    raise
-                rows = client.update("workspace_preferences", filters, {
-                    **settings, "updated_at": payload["updated_at"],
-                }) or []
+        locale_persisted = True
+        try:
+            rows = save_values(settings, payload, bool(existing))
+        except SupabaseRestError as exc:
+            if not _workspace_preferences_locale_missing(exc):
+                raise
+            locale_persisted = False
+            legacy_settings = {key: value for key, value in settings.items() if key != "locale"}
+            legacy_payload = {key: value for key, value in payload.items() if key != "locale"}
+            rows = save_values(legacy_settings, legacy_payload, bool(existing))
         if not rows:
             raise HTTPException(status_code=403, detail="워크스페이스 설정 저장 권한이 없습니다.")
         return {
@@ -1247,6 +1627,7 @@ def hosted_workspace_preferences_put(
             "settings": settings,
             "updated_at": payload["updated_at"],
             "storage": "server",
+            "locale_persisted": locale_persisted,
         }
     except SupabaseRestError as exc:
         if exc.status_code == 404:
@@ -3223,7 +3604,7 @@ def hosted_youtube_callback(
 ):
     # Correlate OAuth failures without logging authorization codes, state,
     # PKCE verifiers, provider identities, or access/refresh tokens.
-    request_id = request.headers.get("x-vercel-id", "")
+    request_id = request.headers.get("x-request-id", "") or request.headers.get("cf-ray", "")
     if not re.fullmatch(r"[A-Za-z0-9:._-]{1,128}", request_id):
         request_id = "unavailable"
     stage = "validate_callback"
@@ -3235,8 +3616,8 @@ def hosted_youtube_callback(
         stage = "consume_state"
         admin = SupabaseAdminRestClient()
         state_data = admin.consume_oauth_state(state_hash)
-        if not state_data:
-            raise HTTPException(status_code=400, detail="OAuth state is invalid, expired, or already consumed")
+        if not state_data or state_data.get("provider") != "youtube":
+            raise HTTPException(status_code=400, detail="YouTube OAuth state is invalid, expired, or already consumed")
         stage = "validate_oauth_configuration"
         config = GoogleOAuthConfig.from_env()
         expected_return_uri = f"{config.app_url}/signup"
@@ -4055,7 +4436,7 @@ def hosted_cancel_job_schedule(workspace_id: str, schedule_id: UUID, request: Re
 
 
 # Local filesystem output is used only by the desktop/loopback studio.
-# Hosted Vercel requests use Supabase Storage and must not write to the read-only bundle.
+# Hosted requests use Supabase Storage and must not write to the application bundle.
 if not is_hosted_auth_enabled():
     os.makedirs("export", exist_ok=True)
     os.makedirs("output", exist_ok=True)
@@ -4781,8 +5162,8 @@ class DeliverySessionCreateReq(BaseModel):
 @app.get("/")
 def serve_home():
     # Resolve UI files relative to this module, not the process working directory.
-    # Vercel's serverless runtime and local test runners may start from different
-    # directories; a relative FileResponse path can otherwise fail after routing.
+    # Hosted runtimes and local test runners may start from different directories;
+    # resolve page assets relative to this module.
     app_dir = Path(__file__).resolve().parent
     # Hosted SaaS users enter through the Supabase-authenticated workspace UI.
     # The legacy single-operator dashboard remains available only in local mode.
@@ -4795,6 +5176,18 @@ def serve_home():
     if legacy_page.is_file():
         return FileResponse(str(legacy_page))
     return {"status": "OK"}
+
+@app.get("/healthz")
+def healthz():
+    """Return process liveness without exposing configuration or account state."""
+    return {"status": "ok"}
+
+
+@app.get("/api/health")
+def api_health():
+    """Return hosted API liveness without exposing configuration or account state."""
+    return {"status": "ok"}
+
 
 @app.get("/api/session/status")
 def session_status(request: Request):

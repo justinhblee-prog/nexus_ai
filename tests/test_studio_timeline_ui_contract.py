@@ -1,0 +1,61 @@
+from pathlib import Path
+import unittest
+
+
+class StudioTimelineUiContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.workspace = Path("workspace.html").read_text(encoding="utf-8")
+
+    def test_studio_editor_markup_is_present(self):
+        for marker in (
+            'id="view-studio"',
+            'id="studio-timeline-panel"',
+            'id="studio-timeline-visual"',
+            'id="studio-media-upload"',
+            'id="studio-cue-rows"',
+            'id="studio-dub-generate"',
+            'id="studio-asr-generate"',
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
+    def test_jobs_expose_studio_editor_entry(self):
+        self.assertIn("data-studio-project=", self.workspace)
+        self.assertIn("data-studio-stage=", self.workspace)
+        self.assertIn("stage==='queued'&&['owner','admin','editor'].includes(active.member_role)", self.workspace)
+        self.assertIn("loadStudioProject(b.dataset.studioProject,b.dataset.studioStage)", self.workspace)
+
+    def test_project_and_timeline_use_hosted_api(self):
+        for marker in (
+            "/studio-project",
+            "/commands",
+            "expected_revision",
+            "async function loadStudioProject",
+            "async function saveStudioProject",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
+    def test_media_uses_private_hosted_asset_api_only(self):
+        for marker in (
+            "/studio-assets",
+            "/signed-url",
+            "method:'DELETE'",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+        self.assertNotIn("sb.storage.from('nexus-shorts')", self.workspace)
+        self.assertNotIn('sb.storage.from("nexus-shorts")', self.workspace)
+
+    def test_explicit_oauth_return_view_is_not_overridden(self):
+        self.assertIn("const hasExplicitView=Boolean(requestedView&&validViews.has(requestedView))", self.workspace)
+        self.assertIn("if(!hasExplicitView)go('studio')", self.workspace)
+
+    def test_local_tts_and_asr_remain_loopback_only(self):
+        self.assertIn("127.0.0.1:8766/synthesize", self.workspace)
+        self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
+
+
+if __name__ == "__main__":
+    unittest.main()

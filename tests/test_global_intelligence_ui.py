@@ -236,9 +236,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn("number(country.signal_count || 0)", self.js)
 
     def test_selected_market_detail_preserves_unknown_metrics_and_coverage(self):
-        self.assertIn('number(market.signal_count) + "개 신호', self.js)
-        self.assertIn('number(market.successful_source_count) + "/" + number(market.configured_source_count)', self.js)
-        self.assertIn('coverageLabel(market.coverage_status);', self.js)
+        self.assertIn("?.signal_count ?? (selectedRegion ? selectedMarketTrends.length : null)", self.js)
+        self.assertIn("const selectedMarketTrends = selectedRegion", self.js)
+        self.assertIn("trends.filter((trend)", self.js)
+        self.assertIn("selectedMarketTrends.slice(0, 4)", self.js)
+        self.assertIn("?.observation_count", self.js)
+        self.assertIn("?.successful_source_count", self.js)
+        self.assertIn("detailSummary.textContent = coverageLabel(market.coverage_status);", self.js)
         self.assertNotIn('number(market.signal_count || 0)', self.js)
         self.assertNotIn('coverageLabel(market.coverage_status || "not_observed")', self.js)
 
@@ -271,6 +275,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_dashboard_replays_persisted_market_history_by_date(self):
         self.assertIn('data.market_timeseries', self.js)
+        self.assertIn(r'/^\d{4}-\d{2}-\d{2}$/', self.js)
+        self.assertNotIn(r'/^\\d{4}-\\d{2}-\\d{2}$/', self.js)
         self.assertIn('data-market-replay', self.js)
         self.assertIn('data-replay-day', self.js)
         self.assertIn('data-replay-region', self.js)
@@ -279,6 +285,18 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('미수집 날짜·시장은 0으로 보간하지 않습니다', self.js)
         self.assertIn('.ngi-replay-summary', self.css)
         self.assertIn('.ngi-map-point.is-replay-active', self.css)
+
+    def test_selected_trend_evidence_timeline_can_be_scrubbed_without_claiming_causality(self):
+        self.assertIn('data-evidence-replay', self.js)
+        self.assertIn('data-evidence-scrubber', self.js)
+        self.assertIn('data-evidence-prev', self.js)
+        self.assertIn('data-evidence-next', self.js)
+        self.assertIn('renderEvidenceStep', self.js)
+        self.assertIn('if (focusButton) focusButton.disabled = !focusMarketCode;', self.js)
+        self.assertIn('is-evidence-active', self.js)
+        self.assertIn('시간순 재생은 전파 경로를 뜻하지 않습니다.', self.js)
+        self.assertIn('.ngi-evidence-event.is-replay-active', self.css)
+        self.assertIn('.ngi-map-point.is-evidence-active', self.css)
 
     def test_selected_trend_timeline_marks_earliest_and_first_observation_per_market(self):
         self.assertIn("rawEvidenceTimeline", self.js)
@@ -408,6 +426,43 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         values = re.findall(r'<option value="([^"]+)"', match.group(0))
         self.assertEqual(values, ["spotify", "pinterest", "runwayml", "apple"])
         self.assertNotIn("aurora", workspace.lower())
+
+    def test_hosted_job_creation_opens_its_studio_project_once(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        handlers = [
+            line for line in workspace.splitlines()
+            if line.startswith("$('create-form').onsubmit=")
+        ]
+        self.assertEqual(len(handlers), 1, "the Studio create form must have one authoritative submit handler")
+        self.assertEqual(
+            handlers[0].count("await loadStudioProject(result.job.job_id,result.job.stage)"),
+            1,
+            "a newly created hosted job must open its Studio project exactly once",
+        )
+
+
+    def test_workspace_dom_event_handlers_are_assigned_once(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        assignments = re.findall(
+            r"\$\('([^']+)'\)\.(on(?:click|submit|change|input|keydown|keyup|focus|blur))\s*=",
+            workspace,
+        )
+        counts = {}
+        for target, event in assignments:
+            key = f"{target}.{event}"
+            counts[key] = counts.get(key, 0) + 1
+        duplicates = sorted(key for key, count in counts.items() if count > 1)
+        self.assertEqual(duplicates, [], "each workspace DOM event handler must have one assignment")
+
+
+    def test_intelligence_api_error_displays_only_allowlisted_public_details(self):
+        self.assertIn('const errorPayload = await response.json()', self.js)
+        self.assertIn('const detail = typeof errorPayload?.detail === "string" ? errorPayload.detail : ""', self.js)
+        self.assertIn('safeDetails.has(detail)', self.js)
+        self.assertIn('"Supabase rejected the workspace data request"', self.js)
+        self.assertIn('"Workspace access denied by Supabase RLS"', self.js)
+        self.assertIn('let message = "Intelligence API returned " + response.status', self.js)
+
 
 if __name__ == "__main__":
     unittest.main()

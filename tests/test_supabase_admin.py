@@ -18,6 +18,57 @@ ENV = {
 
 
 class SupabaseAdminClientTests(unittest.TestCase):
+
+    def test_studio_project_and_job_scoped_asset_are_loaded_from_private_storage(self):
+        http = Mock()
+        project_response = Mock(status_code=200)
+        project_response.json.return_value = [{
+            "project_id": "project-1", "revision": 1,
+            "document": {"schema_version": 1, "project_id": "project-1", "revision": 1, "tracks": []},
+        }]
+        asset_response = Mock(status_code=200)
+        asset_response.json.return_value = [{
+            "asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "storage_key": "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-source.png",
+            "media_type": "image/png", "size_bytes": 1200,
+        }]
+        storage_response = Mock(status_code=200)
+        storage_response.content = b"private-image-bytes"
+        http.side_effect = [project_response, asset_response, storage_response]
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        project = client.get_job_studio_project(
+            "22222222-2222-4222-8222-222222222222",
+            "wsp_11111111-1111-4111-8111-111111111111",
+        )
+        self.assertEqual(project["project_id"], "project-1")
+        asset = client.get_studio_asset(
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "wsp_11111111-1111-4111-8111-111111111111",
+            "22222222-2222-4222-8222-222222222222",
+        )
+        self.assertEqual(asset["media_type"], "image/png")
+        self.assertEqual(asset["content"], b"private-image-bytes")
+        self.assertIn("/storage/v1/object/authenticated/nexus-shorts/", http.call_args.args[1])
+
+    def test_studio_asset_download_rejects_another_jobs_storage_prefix(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = [{
+            "asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "storage_key": "wsp_11111111-1111-4111-8111-111111111111/33333333-3333-4333-8333-333333333333/asset.png",
+            "media_type": "image/png", "size_bytes": 1200,
+        }]
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        client.download_storage_object = Mock()
+        with self.assertRaises(SupabaseAdminError):
+            client.get_studio_asset(
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "wsp_11111111-1111-4111-8111-111111111111",
+                "22222222-2222-4222-8222-222222222222",
+            )
+        client.download_storage_object.assert_not_called()
+
     def test_requires_server_side_admin_key_and_accepts_legacy_or_opaque_secret(self):
         with self.assertRaises(SupabaseAdminError):
             SupabaseAdminRestClient({"NEXUS_SUPABASE_URL": ENV["NEXUS_SUPABASE_URL"]})
@@ -63,6 +114,24 @@ class SupabaseAdminClientTests(unittest.TestCase):
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
         with self.assertRaises(ValueError):
             client.rpc("drop_everything", {})
+
+    def test_naver_trend_budget_reservation_uses_atomic_service_rpc(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = True
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        self.assertTrue(client.reserve_naver_search_trend_request("2026-12", 1000))
+        self.assertTrue(http.call_args.args[1].endswith("/rpc/reserve_naver_search_trend_request"))
+        self.assertEqual(http.call_args.kwargs["json"], {"p_month": "2026-12", "p_budget": 1000})
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
+
+    def test_naver_trend_budget_reservation_rejects_invalid_inputs(self):
+        client = SupabaseAdminRestClient(ENV, http_request=Mock())
+        for month, budget in (("2026-13", 10), ("2026-12", 0), ("2026-12", 50001), ("2026-12", True)):
+            with self.subTest(month=month, budget=budget):
+                with self.assertRaises(ValueError):
+                    client.reserve_naver_search_trend_request(month, budget)
 
     def test_upsert_credential_encodes_ciphertext_as_bytea_hex(self):
         http = Mock()
@@ -144,6 +213,39 @@ class SupabaseAdminClientTests(unittest.TestCase):
                 "queued",
                 "approved",
             )
+
+    def test_studio_cleanup_acknowledgement_uses_service_role_rpc(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = True
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        self.assertTrue(client.finish_hosted_studio_asset_cleanup(
+            "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", success=False,
+            error_code="storage_delete_failed",
+        ))
+        self.assertIn("/rpc/finish_hosted_studio_asset_cleanup", http.call_args.args[1])
+        self.assertEqual(http.call_args.kwargs["json"], {
+            "p_cleanup_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "p_success": False, "p_error_code": "storage_delete_failed",
+        })
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"],
+                         "Bearer " + ENV["NEXUS_SUPABASE_SERVICE_ROLE_KEY"])
+        for bad_id, success, error in (("../../cleanup", True, None),
+                                       ("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", 1, None),
+                                       ("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", False, "bad error!")):
+            with self.subTest(bad_id=bad_id, success=success, error=error):
+                with self.assertRaises(ValueError):
+                    client.finish_hosted_studio_asset_cleanup(bad_id, success, error)
+
+    def test_studio_storage_delete_treats_missing_object_as_idempotent_success(self):
+        http = Mock()
+        http.return_value = Mock(status_code=404)
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        key = "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/" + "a" * 32 + "-source.mp4"
+        self.assertTrue(client.delete_storage_object(key))
+        self.assertEqual(http.call_args.args[0], "DELETE")
+        self.assertIn("/storage/v1/object/nexus-shorts", http.call_args.args[1])
 
     def test_storage_object_paths_are_tenant_scoped_and_canonical(self):
         client = SupabaseAdminRestClient(ENV, http_request=Mock())
