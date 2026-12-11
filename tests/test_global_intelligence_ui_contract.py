@@ -207,3 +207,11 @@ def test_dynamic_global_intelligence_counts_and_evidence_copy_have_locale_format
     assert "const translated=translateText(core);" in source
     assert "Measured change" in source
     assert "変化率の測定" in source
+
+
+def test_dynamic_copy_translation_is_shared_by_text_and_accessibility_attributes():
+    source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+
+    assert "const translated=translateText(core);" in source
+    assert "const next=translateText(state.source);" in source
+    assert "const attributes=['title','placeholder','aria-label'];" in source
