@@ -639,7 +639,10 @@ class SupabaseAdminRestClient:
             )
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase media cleanup is temporarily unavailable") from exc
-        if response.status_code not in (200, 204):
+        # DELETE is idempotent for our exact object key: a prior successful
+        # request may have removed the object before its queue acknowledgement
+        # was persisted, so a subsequent retry treats 404 as already complete.
+        if response.status_code not in (200, 204, 404):
             raise SupabaseAdminError("Supabase media cleanup failed", response.status_code if 400 <= response.status_code < 500 else 502)
         return True
 
