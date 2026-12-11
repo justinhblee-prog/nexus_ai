@@ -681,7 +681,7 @@
           root.querySelector("[data-retry]")?.addEventListener("click", () => load(normalizedRegion, { initial: true }));
         } else {
           const detail = root.querySelector("[data-map-detail]"); detail?.querySelector(".ngi-detail-loading")?.remove();
-          const summary = detail?.querySelector("[data-map-summary]"); if (summary) summary.textContent = "국가 데이터를 불러오지 못했습니다. " + error.message;
+          const summary = detail?.querySelector("[data-map-summary]"); if (summary) summary.textContent = (window.NEXUS_I18N?.translate?.("국가 데이터를 불러오지 못했습니다. ") || "국가 데이터를 불러오지 못했습니다. ") + error.message;
           detail?.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(detail || root);
         }
         throw error;
