@@ -603,6 +603,7 @@
     const load = async (region = "", options = {}) => {
       const normalizedRegion = String(region || "").trim().toUpperCase();
       currentRegion = normalizedRegion;
+      currentData = null;
       const requestId = ++requestSequence;
       const existingDetail = root.querySelector("[data-map-detail]");
       const initialLoad = Boolean(options.initial) || !existingDetail;
@@ -644,6 +645,7 @@
               if (!configuredMarkets.has(code)) {
                 const country = NEXUS_WORLD_COUNTRIES.find((item) => item.code === code);
                 requestSequence += 1;
+                currentRegion = code; currentData = null;
                 root.querySelectorAll(".ngi-country-shape").forEach((shape) => { const selected = shape.dataset.mapCountry === code; shape.classList.toggle("is-selected", selected); shape.setAttribute("aria-pressed", String(selected)); });
                 root.querySelectorAll(".ngi-map-point").forEach((marker) => marker.classList.toggle("is-selected", marker.dataset.mapCountry === code));
                 const detail = root.querySelector("[data-map-detail]");
@@ -702,6 +704,10 @@
           liveDetail.replaceWith(nextDetail);
           window.NEXUS_I18N?.apply(nextDetail);
         }
+      } else if (currentRegion) {
+        const heading = root.querySelector(".ngi-map-detail-head strong");
+        const label = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === currentRegion));
+        if (heading && label) heading.textContent = label;
       }
       window.NEXUS_I18N?.apply(root);
     });
