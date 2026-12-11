@@ -113,3 +113,13 @@ def test_agreed_dashboard_uses_map_first_command_center_hierarchy():
     assert "class=\"ngi-cross-language\"" in source
     assert "@media(max-width:900px)" in styles
     assert "@media(max-width:620px)" in styles
+
+
+def test_selected_trend_propagation_panel_is_mounted_in_dashboard_dom():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert 'data-propagation-panel' in source
+    assert '<div class="ngi-map-intelligence">${mapMarkup}${trendPropagationPanel}' in source
+    assert 'const propagationPanel = root.querySelector("[data-propagation-panel]")' in source
+    assert 'const showPropagation = (trend) =>' in source
+    assert 'propagationPanel.innerHTML =' in source
