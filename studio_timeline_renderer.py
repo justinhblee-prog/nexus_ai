@@ -139,6 +139,71 @@ def overlay_studio_captions(video_path: str, project: dict, caption_language: st
                 pass
 
 
+def _keyframe_value(keyframes: list[dict], prop: str, time_ms: float, default: float) -> float:
+    frames = sorted(
+        (frame for frame in keyframes if frame.get("property") == prop),
+        key=lambda frame: int(frame.get("at_ms") or 0),
+    )
+    if not frames or time_ms < int(frames[0].get("at_ms") or 0):
+        return default
+    for left, right in zip(frames, frames[1:]):
+        left_time = int(left.get("at_ms") or 0)
+        right_time = int(right.get("at_ms") or 0)
+        if left_time <= time_ms <= right_time:
+            span = right_time - left_time
+            if span <= 0:
+                return float(right.get("value", default))
+            ratio = (time_ms - left_time) / span
+            return float(left.get("value", default)) + (
+                float(right.get("value", default)) - float(left.get("value", default))
+            ) * ratio
+    return float(frames[-1].get("value", default))
+
+
+def _apply_visual_keyframes(clip, clip_doc: dict, width: int, height: int, duration: float):
+    """Apply clip-local interpolated transform/opacity keyframes during rendering."""
+    keyframes = clip_doc.get("keyframes") or []
+    if not keyframes:
+        return clip
+
+    import numpy as np
+    from PIL import Image
+    from moviepy import VideoClip
+
+    def compose_frame(t: float, want_mask: bool = False):
+        local_ms = max(0.0, min(float(t), max(0.0, duration - 0.000001))) * 1000
+        scale_x = max(0.01, min(20.0, _keyframe_value(keyframes, "scale_x", local_ms, 1.0)))
+        scale_y = max(0.01, min(20.0, _keyframe_value(keyframes, "scale_y", local_ms, 1.0)))
+        opacity = max(0.0, min(1.0, _keyframe_value(keyframes, "opacity", local_ms, 1.0)))
+        offset_x = _keyframe_value(keyframes, "position_x", local_ms, 0.0)
+        offset_y = _keyframe_value(keyframes, "position_y", local_ms, 0.0)
+        rotation = _keyframe_value(keyframes, "rotation", local_ms, 0.0)
+        frame_time = min(max(0.0, float(t)), max(0.0, duration - 0.000001))
+        frame = Image.fromarray(np.asarray(clip.get_frame(frame_time)).astype("uint8")).convert("RGBA")
+        target_size = (
+            max(1, min(width * 20, round(frame.width * scale_x))),
+            max(1, min(height * 20, round(frame.height * scale_y))),
+        )
+        if frame.size != target_size:
+            frame = frame.resize(target_size, Image.Resampling.LANCZOS)
+        if abs(rotation) > 0.0001:
+            frame = frame.rotate(-rotation, resample=Image.Resampling.BICUBIC, expand=True)
+        alpha = frame.getchannel("A").point(lambda value: round(value * opacity))
+        frame.putalpha(alpha)
+        canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        x = round((width - frame.width) / 2 + offset_x)
+        y = round((height - frame.height) / 2 + offset_y)
+        canvas.alpha_composite(frame, (x, y))
+        pixels = np.asarray(canvas)
+        if want_mask:
+            return pixels[:, :, 3].astype("float32") / 255.0
+        return pixels[:, :, :3]
+
+    video = VideoClip(frame_function=lambda t: compose_frame(t), duration=duration)
+    mask = VideoClip(frame_function=lambda t: compose_frame(t, True), is_mask=True, duration=duration)
+    return video.with_mask(mask)
+
+
 def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_path: str, voice_audio_path: str | None = None, caption_language: str | None = None):
     """Render media clips and timed caption cues from the canonical project document."""
     from moviepy import AudioFileClip, ColorClip, CompositeAudioClip, CompositeVideoClip, ImageClip, VideoFileClip
@@ -209,7 +274,9 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
                     if clip.audio is not None:
                         audio_layers.append(clip.audio.with_start(start))
                     clip = clip.without_audio()
-                clip = _cover(clip, width, height).with_start(start)
+                clip = _cover(clip, width, height)
+                clip = _apply_visual_keyframes(clip, clip_doc, width, height, duration)
+                clip = clip.with_start(start)
                 video_layers.append(clip)
 
         # Narration is a separate mix layer: an explicit music/SFX track must
