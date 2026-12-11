@@ -43,6 +43,8 @@
  dictionaries.ja["글로벌 트렌드 확산 지도"]="グローバルトレンド拡散マップ";
  dictionaries.en["날짜별 관측 기록 재생"]="Replay Daily Market Observations";
  dictionaries.ja["날짜별 관측 기록 재생"]="日別市場観測の再生";
+ dictionaries.en["데이터 불러오는 중…"]="Loading data…";
+ dictionaries.ja["데이터 불러오는 중…"]="データを読み込み中…";
  function translateText(core){
   if(activeLocale==='ko')return core;
   const exact=dictionaries[activeLocale]?.[core];
