@@ -438,5 +438,19 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         )
 
 
+    def test_workspace_dom_event_handlers_are_assigned_once(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        assignments = re.findall(
+            r"\\$\\('([^']+)'\\)\\.(on(?:click|submit|change|input|keydown|keyup|focus|blur))\\s*=",
+            workspace,
+        )
+        counts = {}
+        for target, event in assignments:
+            key = f"{target}.{event}"
+            counts[key] = counts.get(key, 0) + 1
+        duplicates = sorted(key for key, count in counts.items() if count > 1)
+        self.assertEqual(duplicates, [], "each workspace DOM event handler must have one assignment")
+
+
 if __name__ == "__main__":
     unittest.main()
