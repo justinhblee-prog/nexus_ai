@@ -105,6 +105,8 @@ class StudioKeyframeContractTests(unittest.TestCase):
         for marker in (
             "data-keyframe-property", "data-keyframe-at", "data-keyframe-value",
             "data-keyframe-add", "data-keyframe-delete",
+            "studio-media-bin-search", "data-bin-preview", "data-bin-insert",
+            "data-bin-delete", "refreshStudioMediaBin",
             "type:'keyframe_upsert'", "type:'keyframe_delete'",
         ):
             with self.subTest(marker=marker):
