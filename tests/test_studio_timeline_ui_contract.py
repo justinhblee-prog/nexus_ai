@@ -112,6 +112,19 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn('"Hook\\nAn attention-grabbing line in the first 2 seconds', i18n)
         self.assertIn('"Hook\\n最初の2秒で注意を引く一文', i18n)
 
+    def test_audio_timeline_waveform_uses_real_private_asset_audio(self):
+        for marker in (
+            "async function loadStudioAudioWaveform(assetId,jobId)",
+            "decodeAudioData(bytes)",
+            "getChannelData(0)",
+            "async function hydrateStudioAudioWaveforms(root,jobId)",
+            "studio-audio-waveform",
+            "signed-url",
+            "activeStudioProjectJobId!==jobId",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
     def test_local_tts_and_asr_remain_loopback_only(self):
         self.assertIn("127.0.0.1:8766/synthesize", self.workspace)
         self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
