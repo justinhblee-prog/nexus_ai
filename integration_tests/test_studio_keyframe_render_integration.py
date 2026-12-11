@@ -109,9 +109,10 @@ class StudioKeyframeRenderIntegrationTests(unittest.TestCase):
                 last_bright = np.mean(last, axis=2) > 70
                 self.assertGreater(int(last_bright.sum()), int(first_bright.sum()) * 2)
                 self.assertGreater(float(last.mean()), float(first.mean()) + 15)
-                # At 90-degree rotation the transformed portrait no longer fills
-                # the top-left corner; this checks rotation in the encoded frames.
-                self.assertGreater(float(first[0, 0].mean()), float(last[0, 0].mean()) + 20)
+                first_y, first_x = np.where(first_bright)
+                last_y, last_x = np.where(last_bright)
+                self.assertGreater(float(last_y.mean()), float(first_y.mean()) + 80)
+                self.assertGreater(float(last_x.max() - last_x.min()), float(first_x.max() - first_x.min()) * 1.2)
                 self.assertAlmostEqual(rendered.duration, 1.0, delta=0.15)
             finally:
                 rendered.close()
