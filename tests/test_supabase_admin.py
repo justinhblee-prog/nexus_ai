@@ -214,6 +214,15 @@ class SupabaseAdminClientTests(unittest.TestCase):
                 "approved",
             )
 
+    def test_studio_storage_delete_treats_missing_object_as_idempotent_success(self):
+        http = Mock()
+        http.return_value = Mock(status_code=404)
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        key = "wsp_11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/" + "a" * 32 + "-source.mp4"
+        self.assertTrue(client.delete_storage_object(key))
+        self.assertEqual(http.call_args.args[0], "DELETE")
+        self.assertIn("/storage/v1/object/nexus-shorts", http.call_args.args[1])
+
     def test_storage_object_paths_are_tenant_scoped_and_canonical(self):
         client = SupabaseAdminRestClient(ENV, http_request=Mock())
         with self.assertRaises(ValueError):
