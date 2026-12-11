@@ -83,6 +83,33 @@ class StudioKeyframeContractTests(unittest.TestCase):
             with self.subTest(frame=frame), self.assertRaises(ProjectValidationError):
                 validate_project_document(document)
 
+    def test_split_partitions_clip_local_keyframes_without_duplicate_ids(self):
+        document = project()
+        document["tracks"][0]["clips"][0]["keyframes"] = [
+            {"id": "kf-left", "at_ms": 1000, "property": "opacity", "value": 0.5},
+            {"id": "kf-right", "at_ms": 3000, "property": "opacity", "value": 1},
+        ]
+        result = apply_timeline_command(document, {
+            "type": "split", "track_id": "video-track", "clip_id": "clip-1",
+            "source_at_ms": 2000, "new_clip_id": "clip-2",
+        })
+        left, right = result["tracks"][0]["clips"]
+        self.assertEqual([item["id"] for item in left["keyframes"]], ["kf-left"])
+        self.assertEqual(right["keyframes"], [
+            {"id": "kf-right", "at_ms": 1000, "property": "opacity", "value": 1}
+        ])
+
+    def test_keyframe_controls_are_wired_to_revision_checked_commands(self):
+        from pathlib import Path
+        workspace = Path("workspace.html").read_text(encoding="utf-8")
+        for marker in (
+            "data-keyframe-property", "data-keyframe-at", "data-keyframe-value",
+            "data-keyframe-add", "data-keyframe-delete",
+            "type:'keyframe_upsert'", "type:'keyframe_delete'",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, workspace)
+
     def test_non_finite_values_and_duplicate_ids_are_rejected(self):
         document = project()
         document["tracks"][0]["clips"][0]["keyframes"] = [
