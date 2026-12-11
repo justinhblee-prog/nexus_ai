@@ -28,15 +28,19 @@ _IDENTITY_COLUMNS = (
 )
 
 
+def _is_missing_identity_column_error(exc: SupabaseRestError) -> bool:
+    """Allow legacy projection fallback only for a confirmed missing-column error."""
+    return exc.status_code == 400 and exc.provider_code in {"42703", "PGRST204"}
+
+
 def _select_with_identity_fallback(client, table: str, params: dict, legacy_columns: str):
     """Read optional identity metadata while remaining compatible with pre-migration DBs."""
     try:
         return client.select(table, params), True
     except SupabaseRestError as exc:
-        # SupabaseRestError intentionally sanitizes provider details, so the
-        # public message cannot identify the missing optional column. Retry the
-        # legacy projection for any 400 from this identity-extended SELECT.
-        if exc.status_code != 400:
+        # A generic 400 can indicate malformed filters or another real query
+        # defect. Only the two stable missing-column codes justify fallback.
+        if not _is_missing_identity_column_error(exc):
             raise
         fallback = dict(params)
         selected = str(fallback.get("select") or "")
@@ -191,10 +195,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             )
             observation_identity_available = True
         except SupabaseRestError as exc:
-            # Provider error details are deliberately sanitized. This SELECT
-            # differs only by optional identity columns, so retry its legacy shape
-            # on a 400 and let any remaining error propagate unchanged.
-            if exc.status_code != 400:
+            # Retry only when PostgREST explicitly reports a missing optional
+            # identity column. Other 400s must remain visible to the caller.
+            if not _is_missing_identity_column_error(exc):
                 raise
             legacy_params = dict(observation_params)
             legacy_params["select"] = ",".join(
