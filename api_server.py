@@ -1,4 +1,4 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy
 import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
@@ -5945,6 +5945,28 @@ def hosted_workspace_gdelt_news_evidence(
         _hosted_rest_error(exc)
 
 
+_HOSTED_TREND_SNAPSHOT_CACHE = {}
+_HOSTED_TREND_SNAPSHOT_CACHE_LOCK = threading.Lock()
+_HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS = 20
+
+
+def _cached_hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily") -> dict:
+    """Reuse shared public trend data briefly across country-panel requests.
+
+    The caller must verify the requesting user's workspace membership first.
+    Cached rows are shared public trend data, never tenant-specific workspace data.
+    """
+    now = time.monotonic()
+    with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
+        cached = _HOSTED_TREND_SNAPSHOT_CACHE.get(period)
+        if cached and now - cached[0] < _HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS:
+            return copy.deepcopy(cached[1])
+    result = hosted_workspace_trends(workspace_id, request, period=period)
+    with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
+        _HOSTED_TREND_SNAPSHOT_CACHE[period] = (time.monotonic(), copy.deepcopy(result))
+    return result
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
 def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
@@ -5969,7 +5991,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # Use the same membership-checked trend reader as the workspace Trends
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
-        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
+        trend_data = _cached_hosted_workspace_trends(workspace_id, request, period="daily")
         items = trend_data.get("items") or []
         rows = [{
             **item,
