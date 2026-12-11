@@ -553,10 +553,10 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             approvals,
             [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
               "title": "Queue test", "stage": "production_approval_pending", "created_by": other_user}],
-            [{"job_id": job_id, "settings": {"trend_context": {"region": "KR", "category": "Technology"}}}],
             [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
             [{"production_approval_mode": "delegated"}],
         ]
+        client.rpc.return_value = [{"job_id": job_id, "trend_context": {"region": "KR", "category": "Technology"}}]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="editor"), \
              patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True):
@@ -600,10 +600,6 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 "job_id": job_id, "channel_id": primary_channel,
                 "topic": "Multi-channel scope", "title": "Multi-channel scope",
                 "stage": "production_approval_pending", "created_by": other_user,
-            }],
-            [{
-                "job_id": job_id,
-                "settings": {"trend_context": {"region": "KR", "category": "Technology"}},
             }],
             [
                 {"job_id": job_id, "platform_id": "youtube", "target_channel_id": target_channels[0]},
