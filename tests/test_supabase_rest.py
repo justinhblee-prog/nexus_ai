@@ -409,3 +409,21 @@ class SupabaseRestClientTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_postgrest_undefined_column_sqlstate_is_preserved_for_legacy_projection_fallback(self):
+        http = Mock()
+        response = Mock(status_code=400)
+        response.json.return_value = {
+            "code": "42703",
+            "message": "column public_trend_signals.canonical_topic_id does not exist",
+            "details": None,
+            "hint": None,
+        }
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        with self.assertRaises(SupabaseRestError) as raised:
+            client.select("public_trend_signals", {"select": "canonical_topic_id"})
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(raised.exception.provider_code, "42703")
+        self.assertEqual(raised.exception.public_message, "Supabase rejected the workspace data request")
