@@ -379,6 +379,10 @@
  dictionaries.ja["연관 트렌드 정보가 없습니다."]="関連トレンド情報がありません。";
 
  // Global diffusion map: keep dynamic evidence and playback copy localized in all supported locales.
+ dictionaries.en["원문 ↗"]="Original ↗";
+ dictionaries.ja["원문 ↗"]="原文 ↗";
+ dictionaries.en["· 최초 관측"]="· First observed";
+ dictionaries.ja["· 최초 관측"]="· 初回観測";
  const mapCopy = {
   "다중 시장 공통 관측":["Shared observation across markets","複数市場で共通して観測"],
   "단일 시장 관측":["Single-market observation","単一市場での観測"],
