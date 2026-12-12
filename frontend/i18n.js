@@ -447,4 +447,6 @@
  dictionaries.ja["Selected trend propagation"]="選択したトレンドの拡散分析";
  dictionaries.ja["Markets with the same observed topic"]="同じトピックが観測された市場";
  dictionaries.ja["Chronological source observations"]="出典の時系列観測";
+ dictionaries.en["Markets with the same observed topic"]="Markets with the same observed topic";
+ dictionaries.en["Chronological source observations"]="Chronological source observations";
 })();
