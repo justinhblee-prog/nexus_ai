@@ -121,16 +121,26 @@ def merge_fallback_cross_market_topics(existing_topics, fallback_items):
                 or normalize_source_url(entry.get("source_url"))
             )
         }
+        # A URL-only citation is still an attributable source. Use its
+        # normalized URL as identity when the provider name is unavailable.
         sources = {
-            str(entry.get("source_name") or "").strip()
-            for entry in evidence if str(entry.get("source_name") or "").strip()
+            ("name", str(entry.get("source_name") or "").strip())
+            if str(entry.get("source_name") or "").strip()
+            else ("url", normalize_source_url(entry.get("source_url")))
+            for entry in evidence
+            if str(entry.get("source_name") or "").strip()
+            or normalize_source_url(entry.get("source_url"))
         }
+        try:
+            persisted_source_count = max(0, int(bucket.get("source_count") or 0))
+        except (TypeError, ValueError, OverflowError):
+            persisted_source_count = 0
         merged.append({
             **bucket,
             "regions": regions,
             "market_count": len(regions),
             "markets_without_source_evidence": sorted(set(regions) - evidence_regions),
-            "source_count": max(len(sources), int(bucket.get("source_count") or 0)),
+            "source_count": max(len(sources), persisted_source_count),
             "market_evidence": evidence,
         })
     merged.sort(key=lambda entry: (
