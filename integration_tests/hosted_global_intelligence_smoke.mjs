@@ -300,7 +300,8 @@ try {
       source: i18n.translate("출처"),
       sourceLink: i18n.translate("출처 ↗"),
       observedSourceLink: i18n.translate("관측 출처 ↗"),
-      identityEvidenceLink: i18n.translate("식별 근거 ↗")
+      identityEvidenceLink: i18n.translate("식별 근거 ↗"),
+      staleBadge: i18n.translate("· 이전 관측")
     };
     i18n.setLocale("ja");
     const jaValues = {
@@ -310,7 +311,8 @@ try {
       previous: i18n.translate("이전"),
       sourceLink: i18n.translate("출처 ↗"),
       observedSourceLink: i18n.translate("관측 출처 ↗"),
-      identityEvidenceLink: i18n.translate("식별 근거 ↗")
+      identityEvidenceLink: i18n.translate("식별 근거 ↗"),
+      staleBadge: i18n.translate("· 이전 관측")
     };
     i18n.setLocale("ko");
     return { en, enValues, jaValues };
@@ -323,7 +325,8 @@ try {
       localeChecks.enValues.source !== "Source" ||
       localeChecks.enValues.sourceLink !== "Source ↗" ||
       localeChecks.enValues.observedSourceLink !== "Observed source ↗" ||
-      localeChecks.enValues.identityEvidenceLink !== "Identity evidence ↗") {
+      localeChecks.enValues.identityEvidenceLink !== "Identity evidence ↗" ||
+      localeChecks.enValues.staleBadge !== "· Historical observation") {
     throw new Error("English market coverage localization or singular labels are incorrect: " + JSON.stringify(localeChecks.enValues));
   }
   if (localeChecks.jaValues.coverage !== "新規シグナル: 2 / 全5件" ||
@@ -332,7 +335,8 @@ try {
       localeChecks.jaValues.previous !== "前へ" ||
       localeChecks.jaValues.sourceLink !== "出典 ↗" ||
       localeChecks.jaValues.observedSourceLink !== "観測元 ↗" ||
-      localeChecks.jaValues.identityEvidenceLink !== "識別根拠 ↗") {
+      localeChecks.jaValues.identityEvidenceLink !== "識別根拠 ↗" ||
+      localeChecks.jaValues.staleBadge !== "· 過去の観測") {
     throw new Error("Japanese market coverage localization or Previous label is incorrect: " + JSON.stringify(localeChecks.jaValues));
   }
 
