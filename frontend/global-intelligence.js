@@ -532,24 +532,26 @@
       const routeSummary = routeCodes.length > 1
         ? "지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다. 인과적 전파를 확정하지 않습니다."
         : "출처 관측 시각이 포함된 복수 시장 기록이 부족해 지도 경로를 표시하지 않습니다.";
-      const earliestEvidenceTime = rawEvidenceTimeline.find((entry) => Number.isFinite(entry._time))?._time ?? null;
+      const earliestEvidenceTime = rawEvidenceTimeline.find((entry) =>
+        entry.timestamp_basis === "source_observed_at" && Number.isFinite(entry._time))?._time ?? null;
       const firstObservedByMarket = new Set();
       const evidenceTimeline = rawEvidenceTimeline.map((entry, index) => {
         const code = String(entry.region || "").trim().toUpperCase();
         const marketName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || coverageByRegion.get(code)?.name || code || "시장 미확인";
         const sourceName = entry.source_name || "출처 미확인";
-        const timestampBasisLabel = entry.timestamp_basis === "source_observed_at"
+        const isSourceObservation = entry.timestamp_basis === "source_observed_at" && Number.isFinite(entry._time);
+        const timestampBasisLabel = isSourceObservation
           ? "출처 관측 시각" : "신호 저장 시각 · 출처 관측 시각 미제공";
         const recordedAt = entry.recorded_at || "";
         const sourceUrl = safeUrl(entry.source_url);
-        const firstInMarket = !firstObservedByMarket.has(code);
-        firstObservedByMarket.add(code);
-        const isEarliestRecord = Number.isFinite(entry._time) && entry._time === earliestEvidenceTime;
-        const elapsedMinutes = Number.isFinite(entry._time) && earliestEvidenceTime !== null
+        const firstInMarket = isSourceObservation && !firstObservedByMarket.has(code);
+        if (isSourceObservation) firstObservedByMarket.add(code);
+        const isEarliestRecord = isSourceObservation && entry._time === earliestEvidenceTime;
+        const elapsedMinutes = isSourceObservation && earliestEvidenceTime !== null
           ? Math.max(0, Math.round((entry._time - earliestEvidenceTime) / 60000)) : null;
-        const sequenceLabel = !Number.isFinite(entry._time) ? "기록 시각 미확인"
-          : isEarliestRecord ? "시간상 가장 이른 기록"
-            : firstInMarket ? "이 시장의 첫 관측" : "추가 관측";
+        const sequenceLabel = !isSourceObservation ? "저장 시각만 확인 · 출처 관측 순서 미확인"
+          : isEarliestRecord ? "시간상 가장 이른 출처 관측"
+            : firstInMarket ? "이 시장의 첫 출처 관측" : "추가 출처 관측";
         const elapsedLabel = elapsedMinutes === null ? "" : elapsedMinutes < 60
           ? ` · 기준 기록 이후 ${elapsedMinutes}분`
           : ` · 기준 기록 이후 ${(elapsedMinutes / 60).toFixed(1)}시간`;
