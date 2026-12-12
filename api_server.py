@@ -40,7 +40,7 @@ from platform_delivery_state import advance_delivery_session, new_delivery_sessi
 from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
-from hosted_trend_store import read_shared_trends
+from hosted_trend_store import merge_fallback_cross_market_topics, read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
@@ -2332,6 +2332,9 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         stored_budget = max(0, 100 - len(fallback_items))
         result["items"] = stored_items[:stored_budget] + fallback_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
+        result["cross_market_topics"] = merge_fallback_cross_market_topics(
+            result.get("cross_market_topics"), fallback_items
+        )
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
         _hosted_refresh_display_summary(result)
         return result
