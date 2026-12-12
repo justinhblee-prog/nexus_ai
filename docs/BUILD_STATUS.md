@@ -1,3 +1,20 @@
+## Authoritative status — 2026-12-12 — exact PR #175 HEAD verified
+
+- Canonical project: `justinhblee-prog/nexus_ai`; current candidate is [PR #175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, exact HEAD `c1748043d6013659318c526c85d496d98bde79b4`. PR remains **OPEN / DRAFT / UNMERGED**. The retired Shorts repository is not used.
+- All four NEXUS-owned workflows completed **SUCCESS on this exact HEAD**:
+  - NEXUS validation [48986775376](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48986775376): **1,254 Python tests passed**, frontend JavaScript syntax passed.
+  - UI/runtime [48986775396](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48986775396): browser interaction and responsive validation passed; production runtime image build and real MP4 render/inspection passed; Windows encrypted backup and isolated restore passed. Desktop/mobile workspace screenshots were captured as artifact [16622196978](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48986775396/artifacts/16622196978).
+  - Graphify [48986775323](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48986775323): graph integrity/privacy checks passed (**3,673 nodes / 8,237 edges / 305 source files**).
+  - Isolated Supabase [48986775334](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48986775334): fresh migration replay, tenant/RLS and privileged ACL integration checks passed; `supabase db lint --fail-on error` reported **No schema errors found**.
+- Latest Global Intelligence changes preserve the mounted world map while updating only the selected-country detail panel, guard against stale country responses, display measured source/market evidence and timestamp provenance, and avoid inventing causal propagation routes. Studio project/workspace async responses are isolated; real audio waveform, clip keyframes/render interpolation, private media-bin workflows and revision-safe history are covered by contract, browser and render integration tests.
+- Visual evidence: the UI/runtime workflow produced desktop and mobile screenshots. These are CI preview captures, not a signed-in production session or physical-device acceptance.
+- Vercel: GitHub reports the Free daily deployment rate limit for this exact HEAD (`build-rate-limit`). No paid upgrade was made. Do not present an older Preview as containing this HEAD. No Production deployment or alias promotion.
+- Remaining owner/device acceptance: real signed-in trend → project → private media → edit/render/review journey; physical Windows GPU/Ollama/WhisperX/Qwen3-TTS quality and latency; explicit approval/change window and restorable backup before the seven pending live Supabase migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E.
+- Live Supabase was not changed by these CI checks. Trend workers remain disabled. Human approval remains mandatory before publishing.
+- Safety: no live DB migration/write, Auth/ACL/credential change, worker activation, provider publication, merge, main-branch write, force-push/history rewrite, Production deployment, paid upgrade, or Cloudflare deployment.
+
+---
+
 ## Authoritative status — 2026-12-11 — PR #175 current application/test snapshot
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; never use the retired Shorts repository. Current integration candidate: [PR #175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, latest application/test snapshot `85881e6edacd07717d209b458b0d3f0a232430e7`, based on `integration/nexus-combined-runtime-studio-20261210` at `3b77131c1333a0b50e3ef2f614f0bfac46faa7f0`. PR remains OPEN / DRAFT / UNMERGED. Later branch commits in this status-reconciliation batch are documentation-only; application/runtime code is unchanged.
