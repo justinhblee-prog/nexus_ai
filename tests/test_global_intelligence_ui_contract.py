@@ -15,7 +15,7 @@ def test_global_intelligence_loading_state_is_accessible():
     assert 'aria-busy="true"' in source
     assert 'class="ngi-loading-skeleton" aria-hidden="true"' in source
     assert "window.NEXUS_I18N?.apply(root)" in source
-    assert 'data-i18n="글로벌 트렌드 데이터를 불러오는 중…"'> in source
+    assert 'data-i18n="글로벌 트렌드 데이터를 불러오는 중…"' in source
     assert 'loading.setAttribute("data-i18n", "선택 국가 데이터를 불러오는 중…")' in source
     assert 'window.NEXUS_I18N?.translate?.("선택 국가 데이터를 불러오는 중…")' in source
 
