@@ -655,6 +655,10 @@
  dictionaries.ja["관측 시장 지도에서 보기"]="観測市場マップで表示";
  dictionaries.en["관측 사실과 전파 가설을 분리해 표시합니다."]="Observed facts and propagation hypotheses are displayed separately.";
  dictionaries.ja["관측 사실과 전파 가설을 분리해 표시합니다."]="観測事実と拡散仮説を分けて表示します。";
+ dictionaries.en["지도 연결선은 명시적 출처 연결과 근거 ID가 확인된 관계만 표시합니다."]="Map connections show only relationships backed by explicit source links and evidence IDs.";
+ dictionaries.ja["지도 연결선은 명시적 출처 연결과 근거 ID가 확인된 관계만 표시합니다."]="地図の接続線は、明示的な出典リンクと証拠 ID が確認できる関係のみを表示します。";
+ dictionaries.en["국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다. 관측 타임라인은 별도로 확인할 수 있습니다."]="No evidence-backed relationship between markets is available, so no propagation route is drawn. Review the observation timeline separately.";
+ dictionaries.ja["국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다. 관측 타임라인은 별도로 확인할 수 있습니다."]="市場間の関係を裏付ける証拠がないため、拡散経路は描画しません。観測タイムラインは別途確認できます。";
  dictionaries.en["글로벌 트렌드 데이터를 불러오는 중…"]="Loading global trend data…";
  dictionaries.ja["글로벌 트렌드 데이터를 불러오는 중…"]="グローバルトレンドデータを読み込んでいます…";
  dictionaries.en["이 국가의 수집 데이터가 구성되어 있지 않습니다."]="Collection data is not configured for this country.";
