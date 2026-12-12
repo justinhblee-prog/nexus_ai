@@ -303,7 +303,10 @@ try {
       identityEvidenceLink: i18n.translate("식별 근거 ↗"),
       staleBadge: i18n.translate("· 이전 관측"),
       marketMetric: i18n.translate("3개 시장"),
-      signalMetric: i18n.translate("8개 신호 · 3개 시장")
+      signalMetric: i18n.translate("8개 신호 · 3개 시장"),
+      worldwide: i18n.translate("전 세계"), titleFallback: i18n.translate("제목 미확인"),
+      scoreFallback: i18n.translate("출처 점수"), sourcesFallback: i18n.translate("수집 소스"),
+      gdeltAction: i18n.translate("선택 트렌드 뉴스 근거 조회 · 최근 7일")
     };
     i18n.setLocale("ja");
     const jaValues = {
@@ -316,7 +319,10 @@ try {
       identityEvidenceLink: i18n.translate("식별 근거 ↗"),
       staleBadge: i18n.translate("· 이전 관측"),
       marketMetric: i18n.translate("3개 시장"),
-      signalMetric: i18n.translate("8개 신호 · 3개 시장")
+      signalMetric: i18n.translate("8개 신호 · 3개 시장"),
+      worldwide: i18n.translate("전 세계"), titleFallback: i18n.translate("제목 미확인"),
+      scoreFallback: i18n.translate("출처 점수"), sourcesFallback: i18n.translate("수집 소스"),
+      gdeltAction: i18n.translate("선택 트렌드 뉴스 근거 조회 · 최근 7일")
     };
     i18n.setLocale("ko");
     return { en, enValues, jaValues };
