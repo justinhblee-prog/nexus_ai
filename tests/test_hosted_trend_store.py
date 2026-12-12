@@ -668,3 +668,20 @@ def test_url_only_sources_are_counted_in_market_and_cross_market_summaries():
     assert result["country_coverage"][1]["observation_source_count"] == 1
     overlap = next(item for item in result["cross_market_topics"] if item["topic"] == "AI agents")
     assert overlap["source_count"] == 2
+
+def test_cross_market_source_count_dedupes_case_variants_of_same_provider_name():
+    existing = [{
+        "topic": "Case-insensitive source",
+        "regions": ["KR", "US"],
+        "source_count": 0,
+        "market_evidence": [
+            {"region": "KR", "source_name": "Google Trends", "source_url": "https://trends.google.com/a"},
+            {"region": "US", "source_name": "google trends", "source_url": "https://trends.google.com/b"},
+        ],
+    }]
+
+    merged = merge_fallback_cross_market_topics(existing, [])
+
+    topic = next(item for item in merged if item["topic"] == "Case-insensitive source")
+    assert topic["source_count"] == 1
+    assert topic["markets_without_source_evidence"] == []
