@@ -410,6 +410,14 @@
           wordInsight.innerHTML = `<strong>${esc(term)}</strong><span>${number(related.length)}개 관측 · ${number(marketCodes.length)}개 국가</span><small>${marketNames.map(esc).join(" · ") || "국가 정보 미제공"}</small><p>${titles.map(esc).join(" / ") || "연관 트렌드 정보가 없습니다."}</p>`;
           window.NEXUS_I18N?.apply(wordInsight);
         }
+        // A word-cloud selection must surface its underlying evidence in the intelligence
+        // detail panel, not stop at a decorative count summary.
+        if (related.length) showPropagation(related[0]);
+        else {
+          const panel = dashboard.querySelector("[data-propagation-panel]");
+          if (panel) panel.innerHTML = '<div class="ngi-section-head"><div><span class="ngi-kicker">선택 단어</span><h3>' + esc(term) + '</h3></div></div><div class="ngi-propagation-empty">이 단어와 연결된 개별 관측 신호가 없습니다.</div>';
+        }
+        }
       });
     });
     const countryFilter = root.querySelector('[data-filter="country"]');
