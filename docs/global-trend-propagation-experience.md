@@ -133,9 +133,11 @@ The schema is illustrative. Do not persist or expose a field as observed unless 
 
 ## Current evidence-timeline implementation
 
-The selected-trend panel currently renders a **chronological source-observation ledger** from the available cross-market evidence records. Entries are ordered by parsed ISO-8601 record time, with missing or malformed timestamps placed last. Each entry retains its market, source name, timestamp, and validated source link when available.
+The selected-trend panel renders a **chronological source-observation ledger** from the available cross-market evidence records. Entries are ordered by parsed ISO-8601 record time, with missing or malformed timestamps placed last. Each entry retains its market, source name, timestamp, and validated source link when available.
 
-This ledger is intentionally labelled **observation order — not a propagation path**. It does not draw directional arcs, infer a causal origin, or claim that an earlier recorded observation transmitted the topic to a later market. Those capabilities remain gated on explicit source-linked relationships or defensible canonical topic/entity evidence. The current cross-market match remains normalized exact-title overlap only: trim leading/trailing whitespace, collapse internal whitespace, and compare case-insensitively. This is a conservative lexical match, not semantic/entity resolution; different-language or paraphrased titles do not match.
+The ledger is labelled **observation order — not a propagation path**. Timestamp order alone never creates a directional map connection. The map renderer now draws an arc only when the API supplies an explicit relationship with distinct supported market coordinates, `kind` equal to `source_link` or `documented_association`, `status=observed_relationship`, and at least one non-empty immutable `evidence_ids` entry. Inferred relationships, analyst hypotheses, exact-title overlap, shared timestamps, and missing evidence IDs are not drawn as observed routes. Each accepted arc exposes its evidence count in the SVG title.
+
+The current API does not yet emit this relationship collection for ordinary exact-title overlap groups. Therefore those groups continue to show their country nodes and chronological source ledger, but **no directional arc is drawn** until source-linked relationship evidence is actually available. The current cross-market match remains normalized exact-title overlap only: trim leading/trailing whitespace, collapse internal whitespace, and compare case-insensitively. This is a conservative lexical match, not semantic/entity resolution; different-language or paraphrased titles do not match.
 
 ## Optional multilingual news evidence adapter: GDELT DOC 2.0
 
