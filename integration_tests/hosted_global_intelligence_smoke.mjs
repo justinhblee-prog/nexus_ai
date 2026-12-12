@@ -170,15 +170,21 @@ try {
     throw new Error("Pointer-based country selection replaced the mounted world map");
   }
 
+  const krMarketResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/intelligence") && url.searchParams.get("region") === "KR";
+  }, { timeout: 10000 });
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
-  await radar.locator(".ngi-market-words-head strong").filter({ hasText: "국가별 주요 단어" }).waitFor({ state: "visible" });
-  // The heading is present in the initial detail before the selected-market
-  // request completes. Wait for the country-specific refresh before asserting
-  // that its word cloud has replaced the previous market's content.
+  await krMarketResponse;
+  // Do not treat an old, already-idle detail panel as completion. The selected
+  // country's request must finish and its heading/word cloud must be rendered.
   await page.waitForFunction(() => {
     const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
-    return detail && !detail.hasAttribute("aria-busy");
+    return detail
+      && !detail.hasAttribute("aria-busy")
+      && !detail.querySelector(".ngi-detail-loading")
+      && detail.querySelector(".ngi-map-detail-head strong")?.textContent.includes("대한민국");
   }, null, { timeout: 10000 });
   if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Selecting a country replaced the primary world map");
