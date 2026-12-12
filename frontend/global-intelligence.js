@@ -86,7 +86,7 @@
       AU:[134,-25],NZ:[174,-41]
     };
 
-  function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect, onFetchNewsEvidence) {
+  function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect, onFetchNewsEvidence, mapRoot = root) {
     const trends = Array.isArray(data.trends) ? data.trends : [];
     const selectedMarketTrends = selectedRegion
       ? trends.filter((trend) => String(trend.country_code || trend.region || "").trim().toUpperCase() === selectedRegion)
@@ -527,7 +527,7 @@
         const title = routeCodes[index] + " → " + code;
         return `<path class="ngi-propagation-route" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#ngi-map-route-arrow)"><title>${esc(title)}</title></path>`;
       }).join("");
-      const routeLayer = root.querySelector("[data-map-propagation-routes]");
+      const routeLayer = mapRoot.querySelector("[data-map-propagation-routes]");
       if (routeLayer) routeLayer.innerHTML = routeMarkup;
       const routeSummary = routeCodes.length > 1
         ? "지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다. 인과적 전파를 확정하지 않습니다."
@@ -590,9 +590,9 @@
           focusMarketCode = /^[A-Z]{2}$/.test(code) ? code : marketCode;
           const focusButton = propagationPanel.querySelector("[data-propagation-focus]");
           if (focusButton) focusButton.disabled = !focusMarketCode;
-          root.querySelectorAll(".ngi-map-point.is-evidence-active").forEach((point) => point.classList.remove("is-evidence-active"));
+          mapRoot.querySelectorAll(".ngi-map-point.is-evidence-active").forEach((point) => point.classList.remove("is-evidence-active"));
           if (/^[A-Z]{2}$/.test(code)) {
-            root.querySelector(`.ngi-map-point[data-map-country="${code}"]`)?.classList.add("is-evidence-active");
+            mapRoot.querySelector(`.ngi-map-point[data-map-country="${code}"]`)?.classList.add("is-evidence-active");
           }
           position.textContent = `${index + 1} / ${events.length}`;
           const time = active.querySelector("time")?.textContent || "기록 시각 미제공";
@@ -760,7 +760,7 @@
           });
         } else {
           const detached = document.createElement("div");
-          render(detached, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence);
+          render(detached, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence, root);
           const nextDetail = detached.querySelector("[data-map-detail]"); const liveDetail = root.querySelector("[data-map-detail]");
           const nextWordCloud = detached.querySelector("[data-map-word-cloud]"); const liveWordCloud = root.querySelector("[data-map-word-cloud]");
           const nextPropagationPanel = detached.querySelector("[data-propagation-panel]"); const livePropagationPanel = root.querySelector("[data-propagation-panel]");
