@@ -124,6 +124,26 @@ class HostedIntelligenceTests(unittest.TestCase):
         })
         self.assertEqual(item["observed_at"], timestamp)
 
+    def test_normalize_trend_rejects_malformed_provider_observation_time(self):
+        for timestamp in ("not-a-timestamp", "2026-02-30T12:00:00Z", " 2026-12-03T09:30:00Z"):
+            with self.subTest(timestamp=timestamp):
+                item = normalize_trend({"topic": "Invalid provider time", "observed_at": timestamp})
+                self.assertEqual(item["observed_at"], "")
+
+    def test_snapshot_as_of_compares_timezone_offsets_as_instants(self):
+        result = build_intelligence_snapshot([
+            {"topic": "Later local clock", "observed_at": "2026-12-03T10:00:00+09:00"},
+            {"topic": "Later instant", "observed_at": "2026-12-03T02:00:00Z"},
+        ])
+        self.assertEqual(result["as_of"], "2026-12-03T02:00:00Z")
+
+    def test_snapshot_as_of_ignores_malformed_provider_timestamps(self):
+        result = build_intelligence_snapshot([
+            {"topic": "Invalid timestamp", "observed_at": "zzzz"},
+        ])
+        self.assertIsNone(result["as_of"])
+        self.assertEqual(result["trends"][0]["observed_at"], "")
+
     def test_zero_source_rank_is_preserved_instead_of_falling_back(self):
         item = normalize_trend({"topic": "A", "source_rank": 0, "rank_no": 7})
         self.assertEqual(item["source_rank"], 0)
