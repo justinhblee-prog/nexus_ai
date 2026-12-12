@@ -83,7 +83,7 @@ try {
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({ items: [] });
-    if (path.endsWith("/intelligence")) { intelligenceFetches += 1; return json(intelligence); }
+    if (path.endsWith("/intelligence")) { intelligenceFetches += 1; if (url.searchParams.get("region") === "US") await new Promise(resolve => setTimeout(resolve, 300)); return json(intelligence); }
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
       approvalRequests.push(request.postDataJSON());
       return json({ approval: {
@@ -130,6 +130,26 @@ try {
   if (!(await radar.locator(".ngi-market-word").count())) {
     throw new Error("Selected-country word cloud did not refresh in the right-side detail");
   }
+
+  // Race two country requests: the older US response is deliberately slower.
+  // The newer KR selection must remain authoritative without replacing the map.
+  const mapNodeBeforeRace = await radar.locator(".ngi-world-map").evaluate(node => node);
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').click();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await page.waitForFunction(() => {
+    const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
+    return detail && !detail.hasAttribute("aria-busy");
+  }, null, { timeout: 10000 });
+  if (await radar.locator('.ngi-country-shape[data-map-country="KR"].is-selected').count() !== 1) {
+    throw new Error("A stale country response overrode the latest selected market");
+  }
+  if (await radar.locator(".ngi-world-map").evaluate(node => node) !== mapNodeBeforeRace) {
+    throw new Error("Rapid country selection replaced the mounted world map");
+  }
+  if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes("대한민국")) {
+    throw new Error("Rapid country selection did not preserve the latest country detail");
+  }
+
   if (!(await radar.innerText()).includes("81") || !(await radar.innerText()).includes("Google Trends index")) {
     throw new Error("Source-local score and score label were not displayed");
   }
