@@ -202,6 +202,18 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertEqual(len(configured), 46)
         self.assertEqual(mapped, configured)
 
+    def test_country_refresh_keeps_map_mounted_and_announces_inline_loading(self):
+        load_start = self.js.indexOf('const load = async (region = "", options = {})')
+        load_end = self.js.indexOf('const fetchEvidence = async (trend)', load_start)
+        load_block = self.js[load_start:load_end]
+        self.assertIn('existingDetail.setAttribute("aria-busy", "true")', load_block)
+        self.assertIn('loading.className = "ngi-detail-loading"', load_block)
+        self.assertIn('loading.setAttribute("role", "status")', load_block)
+        self.assertIn('loading.setAttribute("aria-live", "polite")', load_block)
+        self.assertIn('existingDetail.appendChild(loading)', load_block)
+        self.assertNotIn('root.innerHTML =', load_block[load_block.index('} else {'):])
+        self.assertIn('root.querySelectorAll("[data-map-country]")', load_block)
+
     def test_world_map_is_primary_and_country_selection_calls_region_api(self):
         self.assertIn("ngi-map-intelligence", self.js)
         self.assertIn("글로벌 상승 신호", self.js)
