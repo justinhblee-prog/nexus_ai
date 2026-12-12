@@ -444,4 +444,7 @@
  dictionaries.ja["원문 근거 미제공"]="原文の根拠はありません";
  dictionaries.ja["원문 링크 미제공"]="原文リンクはありません";
  dictionaries.ja["글로벌 트렌드 인텔리전스 대시보드"]="グローバルトレンドインテリジェンスダッシュボード";
+ dictionaries.ja["Selected trend propagation"]="選択したトレンドの拡散分析";
+ dictionaries.ja["Markets with the same observed topic"]="同じトピックが観測された市場";
+ dictionaries.ja["Chronological source observations"]="出典の時系列観測";
 })();
