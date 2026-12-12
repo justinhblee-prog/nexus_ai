@@ -550,3 +550,23 @@ def test_locale_change_relabels_map_tooltips_and_refreshes_selected_market_metri
     assert 'localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code))' in source
     assert 'render(detached, currentData, selectTrend, pipeline, currentRegion' in source
     assert 'liveDetail.replaceWith(nextDetail)' in source
+
+class TestGlobalIntelligenceFunctionContracts(unittest.TestCase):
+    """Run pytest-style module contracts under the repository's unittest CI."""
+
+    pass
+
+
+def _bind_global_intelligence_contract(test):
+    def run(self):
+        test()
+    return run
+
+
+for _contract_name, _contract_test in tuple(globals().items()):
+    if _contract_name.startswith("test_") and callable(_contract_test):
+        setattr(
+            TestGlobalIntelligenceFunctionContracts,
+            _contract_name,
+            _bind_global_intelligence_contract(_contract_test),
+        )
