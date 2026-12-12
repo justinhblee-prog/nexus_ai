@@ -223,5 +223,20 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
 
 
+    def test_primary_navigation_labels_have_ko_en_ja_translations(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        labels = {
+            "글로벌 인텔리전스": ("Global Intelligence", "グローバルインテリジェンス"),
+            "국가·트렌드 탐색": ("Country & Trend Discovery", "国・トレンド探索"),
+            "검토 및 승인 센터": ("Review & Approval Center", "レビュー・承認センター"),
+            "성과 및 수익 분석": ("Performance & Revenue Analytics", "パフォーマンス・収益分析"),
+        }
+        for korean, (english, japanese) in labels.items():
+            with self.subTest(label=korean):
+                self.assertIn(f'dictionaries.en["{korean}"]="{english}"', i18n)
+                self.assertIn(f'dictionaries.ja["{korean}"]="{japanese}"', i18n)
+                self.assertIn(korean, self.workspace)
+
+
 if __name__ == "__main__":
     unittest.main()
