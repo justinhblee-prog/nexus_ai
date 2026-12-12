@@ -11,6 +11,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.js = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        cls.i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
         cls.css = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
         cls.api = (ROOT / "api_server.py").read_text(encoding="utf-8")
         cls.workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
@@ -646,8 +647,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('data-i18n="개별 출처 근거 미확인 시장"', self.js)
         dictionary = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
         key = json.dumps("개별 출처 근거 미확인 시장", ensure_ascii=False)
-        self.assertIn('dictionaries.en[' + key + ']', dictionary)
-        self.assertIn('dictionaries.ja[' + key + ']', dictionary)
+        self.assertIn('"개별 출처 근거 미확인 시장":"Markets without individual source evidence"', dictionary)
+        self.assertIn('"개별 출처 근거 미확인 시장":"個別の情報源根拠がない市場"', dictionary)
 
 
 if __name__ == "__main__":
