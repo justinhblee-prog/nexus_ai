@@ -850,4 +850,30 @@
  dictionaries.ja["수집 대상 미설정"]="収集対象未設定";
  dictionaries.en["수집 대상 · 아직 미관측"]="Configured · not yet observed";
  dictionaries.ja["수집 대상 · 아직 미관측"]="収集対象・未観測";
+
+ // Global Intelligence evidence and dashboard copy — explicit KO/EN/JA coverage.
+ dictionaries.en["국가 간 공통 관측 트렌드"]="Commonly observed trends across markets";
+ dictionaries.ja["국가 간 공통 관측 트렌드"]="国をまたいで共通観測されたトレンド";
+ dictionaries.en["동일 제목의 다중 국가 관측입니다. 동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다."]="The same title was observed in multiple markets. Simultaneous observations alone do not establish a propagation path or causality between countries.";
+ dictionaries.ja["동일 제목의 다중 국가 관측입니다. 동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다."]="同じタイトルが複数の市場で観測されました。同時観測だけでは、国をまたぐ拡散経路や因果関係は証明されません。";
+ dictionaries.en["시장 목록 중 일부는 출처별 근거가 없습니다."]="Some markets in this list do not have individual source evidence.";
+ dictionaries.ja["시장 목록 중 일부는 출처별 근거가 없습니다."]="この一覧の一部の市場には、個別の情報源による根拠がありません。";
+ dictionaries.en["트렌드 선택 대기"]="Waiting for a trend selection";
+ dictionaries.ja["트렌드 선택 대기"]="トレンドの選択待ち";
+ dictionaries.en["트렌드를 선택하면 실제 관측 시장과 출처를 연결합니다. 시간 순서와 전파 근거가 확인되지 않은 시장 간 방향성은 임의로 그리지 않습니다."]="Select a trend to connect markets and sources with actual observations. No directional links are drawn between markets unless chronology and propagation evidence are verified.";
+ dictionaries.ja["트렌드를 선택하면 실제 관측 시장과 출처를 연결합니다. 시간 순서와 전파 근거가 확인되지 않은 시장 간 방향성은 임의로 그리지 않습니다."]="トレンドを選択すると、実際に観測された市場と情報源を結び付けます。時系列と拡散の根拠が確認されない限り、市場間の方向を示す線は描画しません。";
+ dictionaries.en["실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다."]="The total count of stored market observations; this is not a view count or popularity score.";
+ dictionaries.ja["실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다."]="保存された市場別観測件数の合計であり、閲覧数や人気スコアではありません。";
+ dictionaries.en["국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다."]="No observation in a country does not mean a trend is absent. Scores and rankings from different sources are not directly comparable.";
+ dictionaries.ja["국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다."]="ある国で未観測であっても、トレンドが存在しないことを意味しません。異なる情報源のスコアや順位を直接比較することはできません。";
+ dictionaries.en["동일 canonical ID와 검증 근거로 연결된 현지어 관측입니다. 이는 엔티티 동일성 근거이며 국가 간 전파 순서를 뜻하지 않습니다."]="These local-language observations are linked by the same canonical ID and verification evidence. This supports entity identity, not the order of spread between countries.";
+ dictionaries.ja["동일 canonical ID와 검증 근거로 연결된 현지어 관측입니다. 이는 엔티티 동일성 근거이며 국가 간 전파 순서를 뜻하지 않습니다."]="同じcanonical IDと検証根拠で結び付けられた各言語の観測です。これはエンティティの同一性を裏付けますが、国をまたぐ拡散順序を示すものではありません。";
+ dictionaries.en["현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다."]="The available data does not confirm this topic across multiple markets. This does not mean other markets have no data; verifiable evidence is insufficient.";
+ dictionaries.ja["현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다."]="現在のデータでは、このトピックが複数市場で観測された関係を確認できません。他市場にデータがないという意味ではなく、検証可能な根拠が不足しています。";
+ dictionaries.en["국가"]="Country"; dictionaries.ja["국가"]="国";
+ dictionaries.en["카테고리"]="Category"; dictionaries.ja["카테고리"]="カテゴリ";
+ dictionaries.en["필터 초기화"]="Reset filters"; dictionaries.ja["필터 초기화"]="フィルターをリセット";
+ dictionaries.en["다음"]="Next"; dictionaries.ja["다음"]="次へ";
+ dictionaries.en["링크 미제공"]="Link unavailable"; dictionaries.ja["링크 미제공"]="リンクなし";
+
 })();
