@@ -570,15 +570,6 @@ def _bind_global_intelligence_contract(test):
     return run
 
 
-for _contract_name, _contract_test in tuple(globals().items()):
-    if _contract_name.startswith("test_") and callable(_contract_test):
-        setattr(
-            TestGlobalIntelligenceFunctionContracts,
-            _contract_name,
-            _bind_global_intelligence_contract(_contract_test),
-        )
-
-
 def test_global_intelligence_accessible_aria_labels_are_localized_in_japanese():
     source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
     expected = {
@@ -589,3 +580,11 @@ def test_global_intelligence_accessible_aria_labels_are_localized_in_japanese():
 
     for phrase, translation in expected.items():
         assert f'dictionaries.ja["{phrase}"]="{translation}"' in source
+
+for _contract_name, _contract_test in tuple(globals().items()):
+    if _contract_name.startswith("test_") and callable(_contract_test):
+        setattr(
+            TestGlobalIntelligenceFunctionContracts,
+            _contract_name,
+            _bind_global_intelligence_contract(_contract_test),
+        )
