@@ -121,6 +121,13 @@
  dictionaries.en["활성 출처"]="Active sources"; dictionaries.ja["활성 출처"]="有効な情報源";
  dictionaries.en["편집 작업 공간"]="Editing workspace"; dictionaries.ja["편집 작업 공간"]="編集ワークスペース";
  dictionaries.en["최초 관측"]="Earliest observation"; dictionaries.ja["최초 관측"]="最初の観測";
+ dictionaries.en["자동"]="Auto"; dictionaries.ja["자동"]="自動";
+ dictionaries.en["비공개 미디어 미리보기"]="Private media preview"; dictionaries.ja["비공개 미디어 미리보기"]="非公開メディアのプレビュー";
+ dictionaries.en["프로젝트 이미지 미리보기"]="Project image preview"; dictionaries.ja["프로젝트 이미지 미리보기"]="プロジェクト画像のプレビュー";
+ dictionaries.en["키프레임 속성"]="Keyframe property"; dictionaries.ja["키프레임 속성"]="キーフレーム属性";
+ dictionaries.en["클립 시작 기준 키프레임 시간(ms)"]="Keyframe time from clip start (ms)"; dictionaries.ja["클립 시작 기준 키프레임 시간(ms)"]="クリップ開始からのキーフレーム時間 (ms)";
+ dictionaries.en["키프레임 값"]="Keyframe value"; dictionaries.ja["키프레임 값"]="キーフレーム値";
+
  function translateText(core){
   if(activeLocale==='ko')return core;
   const exact=dictionaries[activeLocale]?.[core];
@@ -165,7 +172,7 @@
   if(applying)return;applying=true;
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   let node;while((node=walker.nextNode()))translateNode(node);
-  const attributes=['title','placeholder','aria-label'];
+  const attributes=['title','placeholder','aria-label','alt'];
   if(root.nodeType===Node.ELEMENT_NODE){
    attributes.forEach(attribute=>translateAttribute(root,attribute));
    root.querySelectorAll('[title],[placeholder],[aria-label]').forEach(element=>{
