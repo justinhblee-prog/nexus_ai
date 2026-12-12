@@ -332,7 +332,10 @@ try {
       localeChecks.enValues.identityEvidenceLink !== "Identity evidence ↗" ||
       localeChecks.enValues.staleBadge !== "· Historical observation" ||
       localeChecks.enValues.marketMetric !== "3 markets" ||
-      localeChecks.enValues.signalMetric !== "8 signals · 3 markets") {
+      localeChecks.enValues.signalMetric !== "8 signals · 3 markets" ||
+      localeChecks.enValues.worldwide !== "Worldwide" || localeChecks.enValues.titleFallback !== "Title unavailable" ||
+      localeChecks.enValues.scoreFallback !== "Source score" || localeChecks.enValues.sourcesFallback !== "Collection sources" ||
+      localeChecks.enValues.gdeltAction !== "Retrieve news evidence for selected trend · last 7 days") {
     throw new Error("English market coverage localization or singular labels are incorrect: " + JSON.stringify(localeChecks.enValues));
   }
   if (localeChecks.jaValues.coverage !== "新規シグナル: 2 / 全5件" ||
