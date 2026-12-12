@@ -181,7 +181,7 @@ try {
     throw new Error("Country loading status did not switch to English");
   }
   await page.evaluate(() => window.NEXUS_I18N.setLocale("ja"));
-  if (!(await radar.locator(".ngi-detail-loading").innerText()).includes("選択した国のデータを読み込み中")) {
+  if (!(await radar.locator(".ngi-detail-loading").innerText()).includes("選択した市場データを読み込み中…")) {
     throw new Error("Country loading status did not switch to Japanese");
   }
   await page.evaluate(() => window.NEXUS_I18N.setLocale("ko"));
