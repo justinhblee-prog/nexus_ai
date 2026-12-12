@@ -604,3 +604,8 @@ def test_browser_smoke_exercises_real_pointer_hit_inside_country_shape():
     assert 'usaPath.click({ position: pointerTarget })' in smoke
     assert "A real pointer click inside the USA country shape did not select that country" in smoke
 
+def test_decorative_propagation_routes_do_not_block_country_pointer_hits():
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+
+    assert ".ngi-map-propagation-routes{pointer-events:none}" in styles
+
