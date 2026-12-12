@@ -239,6 +239,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('entry.timestamp_basis === "source_observed_at"', self.js)
         self.assertIn("recordedTimeLabel(entry.recorded_at)", self.js)
         self.assertIn("ngi-overlap-source", self.js)
+        self.assertIn("markets_without_source_evidence", self.js)
+        self.assertIn("시장 목록 중 일부는 출처별 근거가 없습니다.", self.js)
         self.assertIn("신호 저장 시각 · 출처 관측 시각 미제공", self.js)
         self.assertIn("동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다", self.js)
         self.assertIn("cross_language_topics", self.js)
