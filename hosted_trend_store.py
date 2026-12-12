@@ -112,6 +112,11 @@ def merge_fallback_cross_market_topics(existing_topics, fallback_items):
             str(entry.get("region") or ""),
             str(entry.get("source_name") or ""),
         ))
+        evidence_regions = {
+            str(entry.get("region") or "").strip().upper()
+            for entry in evidence
+            if str(entry.get("region") or "").strip().upper() in REGIONS
+        }
         sources = {
             str(entry.get("source_name") or "").strip()
             for entry in evidence if str(entry.get("source_name") or "").strip()
@@ -120,6 +125,7 @@ def merge_fallback_cross_market_topics(existing_topics, fallback_items):
             **bucket,
             "regions": regions,
             "market_count": len(regions),
+            "markets_without_source_evidence": sorted(set(regions) - evidence_regions),
             "source_count": max(len(sources), int(bucket.get("source_count") or 0)),
             "market_evidence": evidence,
         })
