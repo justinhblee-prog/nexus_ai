@@ -584,6 +584,16 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('dictionaries.en["· 이전 관측"]="· Historical observation"', locale)
         self.assertIn('dictionaries.ja["· 이전 관측"]="· 過去の観測"', locale)
 
+    def test_global_intelligence_metric_units_use_localized_korean_source_copy(self):
+        source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        for korean_copy in ("개 시장", "개 출처", "개 표시", "개 신호", "개 관측", "출처 점수", "순위"):
+            self.assertIn(korean_copy, source)
+        self.assertIn(r"/^(\\d+)개 시장$/", locale)
+        self.assertIn(r"/^(\\d+)개 신호 · (\\d+)개 시장$/", locale)
+        self.assertIn(r"/^(\\d+)개 관측 · (\\d+)개 시장$/", locale)
+        self.assertIn(r"/^(\\d+)개 시장$/", locale)
+
 
 if __name__ == "__main__":
     unittest.main()
