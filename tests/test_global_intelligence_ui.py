@@ -577,6 +577,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'dictionaries.en["{korean_label}"]', locale)
             self.assertIn(f'dictionaries.ja["{korean_label}"]', locale)
 
+    def test_stale_trend_card_observation_badge_is_localized(self):
+        source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        self.assertIn('" · 이전 관측"', source)
+        self.assertIn('dictionaries.en["· 이전 관측"]="· Historical observation"', locale)
+        self.assertIn('dictionaries.ja["· 이전 관측"]="· 過去の観測"', locale)
+
 
 if __name__ == "__main__":
     unittest.main()
