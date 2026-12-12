@@ -612,26 +612,42 @@
       propagationPanel.querySelector("[data-gdelt-evidence]")?.addEventListener("click", async (event) => {
         const button = event.currentTarget;
         const results = propagationPanel.querySelector("[data-gdelt-results]");
-        if (!results || typeof onFetchNewsEvidence !== "function") return;
+        if (!results || typeof onFetchNewsEvidence !== "function" || button.disabled) return;
+        const translate = (copy) => window.NEXUS_I18N?.translate?.(copy) || copy;
+        const requestToken = String((Number(results.dataset.requestToken) || 0) + 1);
+        results.dataset.requestToken = requestToken;
         button.disabled = true;
-        button.textContent = "뉴스 근거 조회 중…";
-        results.textContent = "GDELT 뉴스 출처를 조회하고 있습니다. 요청 간격 제한이 적용됩니다.";
+        button.setAttribute("aria-busy", "true");
+        button.dataset.i18n = "뉴스 근거 조회 중…";
+        button.textContent = translate("뉴스 근거 조회 중…");
+        results.dataset.i18n = "GDELT 뉴스 출처를 조회하고 있습니다. 요청 간격 제한이 적용됩니다.";
+        results.textContent = translate(results.dataset.i18n);
         try {
           const payload = await onFetchNewsEvidence(trend);
+          if (!results.isConnected || results.dataset.requestToken !== requestToken) return;
           const entries = Array.isArray(payload.items) ? payload.items : [];
           if (!entries.length) {
-            results.textContent = "선택한 기간에 확인 가능한 뉴스 기사 근거가 없습니다.";
+            results.dataset.i18n = "선택한 기간에 확인 가능한 뉴스 기사 근거가 없습니다.";
+            results.textContent = translate(results.dataset.i18n);
             return;
           }
+          delete results.dataset.i18n;
           results.innerHTML = entries.map((entry) => {
             const url = safeUrl(entry.source_url);
-            return `<article class="ngi-gdelt-item"><div><strong>${esc(entry.title || "제목 미확인")}</strong><small>${esc(entry.source_country || "출처 국가 미제공")} · ${esc(entry.language || "언어 미제공")} · ${esc(entry.seen_at || "관측 시각 미제공")}</small></div>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">원문 ↗</a>` : '<span>원문 링크 미제공</span>'}</article>`;
-          }).join("") + '<p class="ngi-disclaimer">기사 언급 근거이며, 트렌드 발원·인기도·국가 간 전파 인과관계를 증명하지 않습니다. 결과는 저장되지 않았습니다.</p>';
+            return `<article class="ngi-gdelt-item"><div><strong>${esc(entry.title || translate("제목 미확인"))}</strong><small>${esc(entry.source_country || translate("출처 국가 미제공"))} · ${esc(entry.language || translate("언어 미제공"))} · ${esc(entry.seen_at || translate("관측 시각 미제공"))}</small></div>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(translate("원문 ↗"))}</a>` : `<span>${esc(translate("원문 링크 미제공"))}</span>`}</article>`;
+          }).join("") + `<p class="ngi-disclaimer">${esc(translate("기사 언급 근거이며, 트렌드 발원·인기도·국가 간 전파 인과관계를 증명하지 않습니다. 결과는 저장되지 않았습니다."))}</p>`;
         } catch (error) {
-          results.textContent = error?.message || "뉴스 근거를 조회하지 못했습니다.";
+          if (!results.isConnected || results.dataset.requestToken !== requestToken) return;
+          const message = error?.message || "뉴스 근거를 조회하지 못했습니다.";
+          results.dataset.i18n = message;
+          results.textContent = translate(message);
         } finally {
-          button.disabled = false;
-          button.textContent = "다시 조회 · 최근 7일";
+          if (results.isConnected && results.dataset.requestToken === requestToken) {
+            button.disabled = false;
+            button.removeAttribute("aria-busy");
+            button.dataset.i18n = "다시 조회 · 최근 7일";
+            button.textContent = translate(button.dataset.i18n);
+          }
         }
       });
     };
