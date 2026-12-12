@@ -126,7 +126,7 @@ try {
   if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Selecting a country replaced the primary world map");
   }
-  if (!(await radar.locator(".ngi-market-words").innerText()).trim()) {
+  if (!(await radar.locator(".ngi-market-word").count())) {
     throw new Error("Selected-country word cloud did not refresh in the right-side detail");
   }
   if (!(await radar.innerText()).includes("81") || !(await radar.innerText()).includes("Google Trends index")) {
