@@ -123,7 +123,7 @@ try {
   }
 
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
-  await page.waitForFunction(() => !document.querySelector("#global-intelligence-root [data-map-detail]")?.hasAttribute("aria-busy"));
+  await radar.locator(".ngi-market-words-head strong").filter({ hasText: "국가별 주요 단어" }).waitFor({ state: "visible" });
   if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Selecting a country replaced the primary world map");
   }
