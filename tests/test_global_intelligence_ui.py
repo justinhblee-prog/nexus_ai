@@ -203,6 +203,20 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertEqual(len(configured), 46)
         self.assertEqual(mapped, configured)
 
+    def test_market_observation_replay_counts_are_localized_in_ko_en_ja(self):
+        replay_start = self.js.find("const renderReplayDay = (index) =>")
+        replay_end = self.js.find("replayControl?.addEventListener", replay_start)
+        self.assertGreaterEqual(replay_start, 0)
+        replay = self.js[replay_start:replay_end]
+        self.assertIn('tr(`${number(rows.reduce((sum, row) => sum + Number(row.observation_count), 0))}개 관측 · ${number(rows.length)}개 시장`)', replay)
+        self.assertIn('tr(`${number(row.observation_count)}건 관측`)', replay)
+        self.assertNotIn('observations</span>', replay)
+        locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        self.assertIn('Observations: ${observations} · Markets: ${markets}', locale)
+        self.assertIn('${count} observations', locale)
+        self.assertIn('観測: ${observations} · 市場: ${markets}', locale)
+        self.assertIn('${count}件の観測', locale)
+
     def test_country_refresh_keeps_map_mounted_and_announces_inline_loading(self):
         load_start = self.js.find('const load = async (region = "", options = {})')
         load_end = self.js.find('const fetchEvidence = async (trend)', load_start)
