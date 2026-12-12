@@ -160,7 +160,7 @@
         <line x1="0" y1="18" x2="720" y2="18" class="ngi-chart-grid"/><line x1="0" y1="80" x2="720" y2="80" class="ngi-chart-grid"/><line x1="0" y1="142" x2="720" y2="142" class="ngi-chart-grid"/>
         <polygon points="${coordinates.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ")} 720,142 0,142" class="ngi-timeline-area"/>
         <path d="${line}" class="ngi-timeline-line"/>
-        ${coordinates.map(({x:cx,y:cy,point}) => `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" class="ngi-timeline-dot"><title>${esc(point.date)} · ${number(point.observation_count)} observations</title></circle>`).join("")}
+        ${coordinates.map(({x:cx,y:cy,point}) => `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" class="ngi-timeline-dot"><title>${esc(point.date)} · ${number(point.observation_count)}개 관측</title></circle>`).join("")}
         ${[0, Math.floor((timeline.length - 1) / 2), timeline.length - 1].filter((index, position, values) => values.indexOf(index) === position).map((index) => `<text x="${x(index).toFixed(1)}" y="174" text-anchor="${index === 0 ? "start" : index === timeline.length - 1 ? "end" : "middle"}" class="ngi-chart-label">${esc(timeline[index].date.slice(5))}</text>`).join("")}
       </svg>`;
     })() : '<div class="ngi-empty">실제 관측 이력이 쌓이면 날짜별 글로벌 추이가 표시됩니다. 아직 그래프를 만들 관측 데이터가 없습니다.</div>';
@@ -178,10 +178,10 @@
       const delta = Number(trend.velocity_pct);
       const direction = Number.isFinite(delta) ? (delta >= 0 ? "up" : "down") : "flat";
       return `<article class="ngi-trend" data-index="${index}">
-        <div class="ngi-trend-top"><span class="ngi-country">${esc(trend.country_code || "GLOBAL")}</span><span class="ngi-source">${esc(trend.source || "Unknown source")}</span></div>
-        <h3>${esc(trend.topic || "Untitled trend")}</h3>
+        <div class="ngi-trend-top"><span class="ngi-country">${esc(trend.country_code || "전 세계")}</span><span class="ngi-source">${esc(trend.source || "출처 미확인")}</span></div>
+        <h3>${esc(trend.topic || "제목 미확인")}</h3>
         <p>${esc(trend.category || "카테고리 미분류")} · ${esc(trend.source_status || "출처 상태 미확인")}${trend.stale ? " · 이전 관측" : ""}</p>
-        <div class="ngi-signal"><strong>${number(trend.source_score)}</strong><span>${esc(trend.source_score_label || "source score")} · rank ${number(trend.source_rank)}</span><b class="ngi-${direction}">${pct(trend.velocity_pct)}</b></div>
+        <div class="ngi-signal"><strong>${number(trend.source_score)}</strong><span>${esc(trend.source_score_label || "출처 점수")} · 순위 ${number(trend.source_rank)}</span><b class="ngi-${direction}">${pct(trend.velocity_pct)}</b></div>
         <div class="ngi-card-actions"><button type="button" data-select="${index}" aria-label="1차 승인 요청: ${esc(trend.topic || "트렌드")}">1차 승인 요청</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
       </article>`;
     }).join("");
@@ -361,17 +361,17 @@
       <div class="ngi-propagation-empty">트렌드 카드를 선택해 글로벌 전파 분석을 시작하세요.</div>
     </section>`;
     const intelligencePanels = `<section class="ngi-intelligence-panels" aria-label="Global intelligence breakdown">
-      <article class="ngi-intel-panel ngi-intel-regions"><div class="ngi-panel-heading"><div><span class="ngi-kicker">지역별 신호</span><h3>지역별 주요 관측</h3></div><span>${number(regionalLeaders.length)} markets</span></div>
+      <article class="ngi-intel-panel ngi-intel-regions"><div class="ngi-panel-heading"><div><span class="ngi-kicker">지역별 신호</span><h3>지역별 주요 관측</h3></div><span>${number(regionalLeaders.length)}개 시장</span></div>
         ${regionalRows || '<p class="ngi-panel-empty">실제 관측된 지역 데이터가 아직 없습니다.</p>'}</article>
-      <article class="ngi-intel-panel ngi-intel-sources"><div class="ngi-panel-heading"><div><span class="ngi-kicker">출처 네트워크</span><h3>수집 소스 상태</h3></div><span>${number(sourceEntries.length)} sources</span></div>
+      <article class="ngi-intel-panel ngi-intel-sources"><div class="ngi-panel-heading"><div><span class="ngi-kicker">출처 네트워크</span><h3>수집 소스 상태</h3></div><span>${number(sourceEntries.length)}개 출처</span></div>
         ${sourceRows || '<p class="ngi-panel-empty">확인된 소스 상태가 없습니다.</p>'}</article>
-      <article class="ngi-intel-panel ngi-intel-signals"><div class="ngi-panel-heading"><div><span class="ngi-kicker">발견된 주제</span><h3>수집된 주요 신호</h3></div><span>${number(trends.length)} loaded</span></div>
+      <article class="ngi-intel-panel ngi-intel-signals"><div class="ngi-panel-heading"><div><span class="ngi-kicker">발견된 주제</span><h3>수집된 주요 신호</h3></div><span>${number(trends.length)}개 표시</span></div>
         ${signalHighlights || '<p class="ngi-panel-empty">실제 수집된 트렌드 신호가 아직 없습니다.</p>'}</article>
     </section>`;
     const categoryRows = categories.slice(0, 8).map((item) => {
       const count = Number(item.signal_count) || 0;
       const width = Math.max(0, Math.min(100, count / maxCategorySignals * 100));
-      return `<div class="ngi-category"><div class="ngi-category-top"><strong>${esc(item.category === "Unclassified" ? "미분류" : item.category)}</strong><span>${number(count)} signals · ${number(item.market_count)} markets</span></div><div class="ngi-category-track"><i style="width:${width.toFixed(1)}%"></i></div></div>`;
+      return `<div class="ngi-category"><div class="ngi-category-top"><strong>${esc(item.category === "Unclassified" ? "미분류" : item.category)}</strong><span>${number(count)}개 신호 · ${number(item.market_count)}개 시장</span></div><div class="ngi-category-track"><i style="width:${width.toFixed(1)}%"></i></div></div>`;
     }).join("");
     root.innerHTML = `
       <section class="ngi-shell" aria-label="글로벌 트렌드 인텔리전스 대시보드">
@@ -391,7 +391,7 @@
         ${sourceHealthPanel}
                 ${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence"><div class="ngi-section-head"><div><span class="ngi-kicker">콘텐츠 카테고리 분포</span><h3>카테고리별 신호 분포</h3></div><span>상위 ${number(Math.min(8, categories.length))}개 카테고리</span></div><div class="ngi-category-grid">${categoryRows}</div></section>` : ""}
 
-        <div class="ngi-section-head ngi-trend-heading"><div><span class="ngi-kicker">출처 기반 트렌드 탐색</span><h3>수집된 트렌드 신호</h3></div><span>${number(total)} signals</span></div>
+        <div class="ngi-section-head ngi-trend-heading"><div><span class="ngi-kicker">출처 기반 트렌드 탐색</span><h3>수집된 트렌드 신호</h3></div><span>${number(total)}개 신호</span></div>
         <div class="ngi-toolbar"><label>국가 <select data-filter="country"><option value="">전체 국가</option>${[...new Set([...trends.map(t=>t.country_code), ...coverage.map(country => country.region)].filter(Boolean).map(code => String(code).toUpperCase()))].sort().map(c=>`<option value="${esc(c)}"${c === selectedRegion ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label><label>카테고리 <select data-filter="category"><option value="">전체 카테고리</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>필터 초기화</button></div>
         <div class="ngi-grid">${cards || '<div class="ngi-empty">표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.</div>'}<div class="ngi-filter-empty" role="status" hidden>조건에 맞는 트렌드가 없습니다. 필터를 변경하거나 초기화하세요.</div></div>
         <footer class="ngi-foot">국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다.</footer>
@@ -455,7 +455,7 @@
       const rows = replayByDate.get(date) || [];
       replayDate.textContent = date;
       replaySummary.innerHTML = rows.length
-        ? `<span class="ngi-replay-total">${number(rows.reduce((sum, row) => sum + Number(row.observation_count), 0))} observations · ${number(rows.length)} markets</span><div>${rows.map((row) => {
+        ? `<span class="ngi-replay-total">${number(rows.reduce((sum, row) => sum + Number(row.observation_count), 0))}개 관측 · ${number(rows.length)}개 시장</span><div>${rows.map((row) => {
             const code = String(row.region).toUpperCase();
             const marketName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || coverageByRegion.get(code)?.name || code;
             return `<button type="button" data-replay-region="${esc(code)}"><strong>${esc(marketName)}</strong><span>${esc(code)} · ${number(row.observation_count)} observations</span></button>`;
