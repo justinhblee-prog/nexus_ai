@@ -712,3 +712,39 @@ def test_url_only_same_market_signals_keep_distinct_articles_and_rank_cohorts():
     assert result["market_summary"]["KR"]["source_count"] == 2
     assert [item["source_rank_percentile"] for item in result["items"]] == [None, None]
 
+def test_url_only_observations_are_counted_in_timeseries_and_attached_to_signal_history():
+    client = Mock()
+    client.select.side_effect = [
+        [{
+            "region": "KR", "topic": "AI agents", "source_name": "",
+            "source_url": "https://feed.example/ai-agents",
+            "created_at": "2026-12-10T10:00:00Z", "rank_no": 1,
+            "source_score": 80, "source_score_label": "index",
+        }],
+        [{
+            "status": "success", "completed_at": "2026-12-10T12:00:00Z",
+            "source_summary": {},
+        }],
+        [
+            {
+                "region": "KR", "topic": "AI agents", "source_name": "",
+                "source_url": "https://feed.example/ai-agents",
+                "observed_at": "2026-12-09T10:00:00Z",
+                "source_score": 60, "source_score_label": "index",
+            },
+            {
+                "region": "KR", "topic": "AI agents", "source_name": "",
+                "source_url": "https://feed.example/ai-agents",
+                "observed_at": "2026-12-10T09:00:00Z",
+                "source_score": 75, "source_score_label": "index",
+            },
+        ],
+    ]
+
+    result = read_shared_trends(client)
+
+    assert result["market_timeseries"][0]["source_count"] == 1
+    assert result["global_timeseries"][0]["source_count"] == 1
+    assert result["country_coverage"][0]["observation_source_count"] == 1
+    assert len(result["items"][0]["history"]) == 2
+
