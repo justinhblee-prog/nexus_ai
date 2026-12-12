@@ -179,7 +179,7 @@ class TestGlobalIntelligenceDynamicCopyTranslations(unittest.TestCase):
         dictionaries = json.loads(match.group(1))
         # The dictionaries are extended by assignments later in i18n.js.
         # Include those runtime additions rather than testing only the literal.
-        assignment_pattern = r'dictionaries\\.(en|ja)\\[("(?:[^"\\\\]|\\\\.)*")\\]\\s*=\\s*("(?:[^"\\\\]|\\\\.)*")\\s*;'
+        assignment_pattern = r'dictionaries\.(en|ja)\[("(?:[^"\\]|\\.)*")\]\s*=\s*("(?:[^"\\]|\\.)*")\s*;'
         for locale, raw_key, raw_value in re.findall(assignment_pattern, source):
             dictionaries[locale][json.loads(raw_key)] = json.loads(raw_value)
     
