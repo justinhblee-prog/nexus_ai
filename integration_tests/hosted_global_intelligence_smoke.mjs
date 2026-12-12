@@ -21,7 +21,7 @@ const intelligence = {
   }],
   trends: [
     {
-      topic: "NEXUS Global Radar Signal",
+      topic: "NEXUS Global Radar Signal 인공지능",
       country_code: "KR",
       category: "technology",
       source: "Google Trends KR",
