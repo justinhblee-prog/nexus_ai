@@ -1,3 +1,17 @@
+## NEXUS-EVIDENCE-GATED-MARKET-RELATIONSHIPS-20261213
+
+- **Status: IMPLEMENTED — awaiting exact-head CI.** PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Finding: the map connected consecutive markets from a timestamp-sorted observation ledger. Although the copy disclaimed causality, drawing directional arrows from chronological order still visually suggested a propagation path without relationship evidence.
+- Change: remove timestamp-derived route construction. Draw a directional arc only when an API relationship has distinct supported market coordinates, kind `source_link` or `documented_association`, status `observed_relationship`, and at least one non-empty immutable evidence ID. Inferred/hypothesis relationships, exact-title overlap and timestamps alone are rejected. Evidence count is exposed in the route title.
+- Empty state: when no qualifying relationships are present, draw no map route and explain that cross-market relationship evidence is unavailable; retain the separate chronological source-observation timeline.
+- Localization: added explicit KO/EN/JA copy for evidence-backed routes and the no-route state.
+- Tests: replaced the timestamp-route contract with an evidence-ID/status/kind gate; existing browser smoke continues to cover map DOM preservation, right-rail-only updates, request races, inline loading and locale changes.
+- Track/write set: `frontend/global-intelligence.js`, `frontend/i18n.js`, `tests/test_global_intelligence_ui_contract.py`, `docs/global-trend-propagation-experience.md`.
+- Commits: `ee6b7aecd4edf1b75f21a9bc47a03df0b9c85068` (experience contract), `a96180a` (renderer), `dd8186f` (contract test), `55f5dd1` (KO/EN/JA strings).
+- Safety: feature-branch code/docs/tests only. No provider calls, live DB mutation/migration, worker activation, merge, main write, deployment, publication, paid service, or approval-gate changes.
+
+---
+
 ## NEXUS-GLOBAL-INTELLIGENCE-KO-EN-JA-COPY-COVERAGE-20261212
 
 - **Status: VERIFIED — exact PR #175 head `258d160ff9e8cf63df6d43af7ae8323773de0865`; all four NEXUS-owned workflows SUCCESS.**
