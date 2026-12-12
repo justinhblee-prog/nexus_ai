@@ -460,7 +460,7 @@ def test_global_word_cloud_is_the_primary_world_map_visual():
     styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
     assert "const tokenizeTrendTopic = (value) =>" in source
     assert "const collectTrendWords = (items) =>" in source
-    assert "new Intl.Segmenter(activeLocale(), { granularity: \\"word\\" })" in source
+    assert 'new Intl.Segmenter(activeLocale(), { granularity: "word" })' in source
     assert "data-map-word-cloud" in source
     assert 'data-map-word="${esc(word.term)}"' in source
     assert "data-word-market-codes=" in source
