@@ -219,7 +219,7 @@
       placedWordBoxes.push({ ...position, width: boxWidth, height: boxHeight });
       const marketClass = word.marketCount >= 4 ? "is-global" : word.marketCount >= 2 ? "is-multi" : "is-local";
       const selectedClass = selectedRegion && word.marketCodes.includes(selectedRegion) ? " is-selected-market" : "";
-      return `<span class="ngi-map-word ${marketClass}${selectedClass}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" style="left:${(position.x / 1000 * 100).toFixed(2)}%;top:${(position.y / 500 * 100).toFixed(2)}%;--word-size:${fontSize}px;--word-delay:${(index % 9) * 0.13}s" title="${esc(word.term)} · ${number(word.count)}개 관측 · ${number(word.marketCount)}개 국가">${esc(word.term)}</span>`;
+      return `<button type="button" class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="${esc(word.term)}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" aria-pressed="false" style="left:${(position.x / 1000 * 100).toFixed(2)}%;top:${(position.y / 500 * 100).toFixed(2)}%;--word-size:${fontSize}px;--word-delay:${(index % 9) * 0.13}s" title="${esc(word.term)} · ${number(word.count)}개 관측 · ${number(word.marketCount)}개 국가">${esc(word.term)}</button>`;
     }).join("");
     const marketWordSource = selectedRegion ? selectedMarketTrends : trends;
     const marketWordStats = collectTrendWords(marketWordSource).slice(0, 8);
@@ -752,7 +752,9 @@
           const detached = document.createElement("div");
           render(detached, data, selectTrend, pipeline, normalizedRegion, () => {}, fetchEvidence);
           const nextDetail = detached.querySelector("[data-map-detail]"); const liveDetail = root.querySelector("[data-map-detail]");
+          const nextWordCloud = detached.querySelector("[data-map-word-cloud]"); const liveWordCloud = root.querySelector("[data-map-word-cloud]");
           if (nextDetail && liveDetail) { liveDetail.replaceWith(nextDetail); nextDetail.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(nextDetail); }
+          if (nextWordCloud && liveWordCloud) liveWordCloud.replaceWith(nextWordCloud);
           root.querySelectorAll("[data-map-country]").forEach((point) => { const selected = String(point.dataset.mapCountry || "").toUpperCase() === normalizedRegion; point.classList.toggle("is-selected", selected); if (point.classList.contains("ngi-country-shape")) point.setAttribute("aria-pressed", String(selected)); });
           root.querySelectorAll("[data-word-market-codes]").forEach((word) => {
             word.classList.toggle("is-selected-market", String(word.dataset.wordMarketCodes || "").split(",").includes(normalizedRegion));
