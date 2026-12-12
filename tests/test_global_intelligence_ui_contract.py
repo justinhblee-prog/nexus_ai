@@ -730,7 +730,8 @@ def test_map_and_big_data_keyword_visualization_are_separate_layers():
     assert 'data-map-word-cloud' not in map_markup
     assert 'ngi-map-word-cloud' not in map_markup
     assert 'const wordAnalyticsMarkup =' in source
-    analytics_end = source.index('const jobs = Array.isArray(pipeline.jobs)', map_end)\n    assert 'data-map-word-cloud' in source[map_end:analytics_end]
+    analytics_end = source.index('const jobs = Array.isArray(pipeline.jobs)', map_end)
+    assert 'data-map-word-cloud' in source[map_end:analytics_end]
     assert 'class="ngi-word-analytics-layout"' in source
     assert 'class="ngi-word-ranking"' in source
     assert '$' + '{wordAnalyticsMarkup}' in source
