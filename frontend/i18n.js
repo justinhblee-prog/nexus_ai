@@ -954,24 +954,3 @@
   dictionaries.ja["국가 간 트렌드 전파 경로와 시장별 관측 신호"]="国間のトレンド拡散経路と市場別の観測シグナル";
 
 })();
-
-  dictionaries.en["국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다."]="The map shows country signals and evidence-backed propagation routes. Keyword analytics is presented separately below.";
-  dictionaries.ja["국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다."]="地図には各国のシグナルと根拠が確認された拡散経路を表示します。キーワード分析は下部に分けて表示します。";
-  dictionaries.en["실제 관측 키워드 분석"]="Observed keyword analytics";
-  dictionaries.ja["실제 관측 키워드 분석"]="実測キーワード分析";
-  dictionaries.en["수집된 트렌드 제목에서 추출한 키워드입니다. 크기는 관측 트렌드 수, 국가 수는 해당 키워드가 관측된 시장 수를 나타냅니다."]="Keywords extracted from collected trend titles. Size reflects the number of observed trends; country count reflects markets where the keyword appeared.";
-  dictionaries.ja["수집된 트렌드 제목에서 추출한 키워드입니다. 크기는 관측 트렌드 수, 국가 수는 해당 키워드가 관측된 시장 수를 나타냅니다."]="収集したトレンドタイトルから抽出したキーワードです。サイズは観測トレンド数、国数はそのキーワードが観測された市場数を示します。";
-  dictionaries.en["개 키워드"]=" keywords";
-  dictionaries.ja["개 키워드"]="件のキーワード";
-  dictionaries.en["실제 관측 키워드 시각화"]="Observed keyword visualization";
-  dictionaries.ja["실제 관측 키워드 시각화"]="実測キーワードの可視化";
-  dictionaries.en["관측 빈도 상위 키워드"]="Most frequently observed keywords";
-  dictionaries.ja["관측 빈도 상위 키워드"]="観測頻度の高いキーワード";
-  dictionaries.en["분석할 실제 키워드 데이터가 없습니다."]="No observed keyword data is available to analyze.";
-  dictionaries.ja["분석할 실제 키워드 데이터가 없습니다."]="分析可能な実測キーワードデータはありません。";
-  dictionaries.en["개국"]=" markets";
-  dictionaries.ja["개국"]="市場";
-
-
-  dictionaries.en["국가 간 트렌드 전파 경로와 시장별 관측 신호"]="Trend propagation routes between countries and observed market signals";
-  dictionaries.ja["국가 간 트렌드 전파 경로와 시장별 관측 신호"]="国間のトレンド拡散経路と市場別の観測シグナル";
