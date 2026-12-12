@@ -116,6 +116,10 @@ def merge_fallback_cross_market_topics(existing_topics, fallback_items):
             str(entry.get("region") or "").strip().upper()
             for entry in evidence
             if str(entry.get("region") or "").strip().upper() in REGIONS
+            and (
+                str(entry.get("source_name") or "").strip()
+                or normalize_source_url(entry.get("source_url"))
+            )
         }
         sources = {
             str(entry.get("source_name") or "").strip()
