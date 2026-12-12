@@ -119,14 +119,14 @@
 
  // Interpolated country coverage values must translate as a whole text node.
  dynamicPatterns.en.push(
-  [/^(\\d+) 신규 신호 \\/ (\\d+) 전체 신호$/, (fresh,total)=>`Fresh signals: ${fresh} / ${total} total signals`],
-  [/^(\\d+) 이전 신호$/, count=>`Stale signals: ${count}`],
-  [/^(\\d+)\\/(\\d+) 수집 출처$/, (ready,total)=>`Sources: ${ready}/${total}`]
+  [/^(\d+) 신규 신호 \/ (\d+) 전체 신호$/, (fresh,total)=>`Fresh signals: ${fresh} / ${total} total signals`],
+  [/^(\d+) 이전 신호$/, count=>`Stale signals: ${count}`],
+  [/^(\d+)\/(\d+) 수집 출처$/, (ready,total)=>`Sources: ${ready}/${total}`]
  );
  dynamicPatterns.ja.push(
-  [/^(\\d+) 신규 신호 \\/ (\\d+) 전체 신호$/, (fresh,total)=>`新規シグナル: ${fresh} / 全${total}件`],
-  [/^(\\d+) 이전 신호$/, count=>`過去のシグナル: ${count}`],
-  [/^(\\d+)\\/(\\d+) 수집 출처$/, (ready,total)=>`収集ソース: ${ready}/${total}`]
+  [/^(\d+) 신규 신호 \/ (\d+) 전체 신호$/, (fresh,total)=>`新規シグナル: ${fresh} / 全${total}件`],
+  [/^(\d+) 이전 신호$/, count=>`過去のシグナル: ${count}`],
+  [/^(\d+)\/(\d+) 수집 출처$/, (ready,total)=>`収集ソース: ${ready}/${total}`]
  );
 
  dictionaries.en["선택 국가 데이터를 불러오는 중…"]="Loading selected market data…";
