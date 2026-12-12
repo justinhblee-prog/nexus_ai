@@ -1,3 +1,22 @@
+## Authoritative status — 2026-12-13 — exact PR #175 HEAD verified
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; current exact HEAD before this documentation update: `91a31456019c2c100a7d89cecb292018467a5db5`. PR remains **OPEN / DRAFT / UNMERGED**. The retired Shorts repository is not used.
+- Latest Global Intelligence localization follow-up:
+  - `e5c1d1891fccb30d7761a6405b6b43875b712c57`: localize global map headings, accessibility labels, regional labels, metrics, word-cloud and legend copy through the active KO/EN/JA locale.
+  - `85a013d3bc2ac517df46b6f9a150478002cd48c0`: add English and Japanese translations for the map copy.
+  - `2dc72e031d89193dfd8c907b8dd096286155c852`: add a locale contract test.
+  - `91a31456019c2c100a7d89cecb292018467a5db5`: align the existing word-cloud contract assertion with the localized accessible label.
+- All four NEXUS-owned workflows completed **SUCCESS on exact HEAD `91a3145`**:
+  - NEXUS validation [48990863393](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48990863393): **1,255 Python tests passed**, frontend syntax passed.
+  - UI/runtime [48990863388](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48990863388): governance, module compilation, regression tests, browser interaction and responsive screenshots passed; production runtime image and real MP4 render/inspection passed; Windows encrypted backup/restore passed.
+  - Graphify [48990863420](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48990863420): code graph integrity/privacy checks passed.
+  - Isolated Supabase [48990863392](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48990863392): fresh empty-database migration replay, PKCE concurrency, two-user RLS, platform variant isolation, Studio settings/history, scheduled upload recovery, privileged ACL and DB lint passed.
+- These checks are isolated CI verification only. No live Supabase migration/write, worker activation, provider publication, Auth/ACL/credential mutation, merge, main write, force-push, Production deployment, paid upgrade, or Cloudflare deployment was performed.
+- Vercel Preview for this exact HEAD remains uncreated because the Hobby/Free daily deployment limit rejected recent deployments. Existing Preview URLs must not be represented as containing this HEAD. No upgrade or alternate hosting path was used.
+- Remaining acceptance gates: real signed-in trend-to-Studio-to-review journey; physical Windows GPU/Ollama/WhisperX/Qwen3-TTS quality and latency; owner-approved restorable-backup/change window for seven pending live Supabase migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E. Human approval remains mandatory before publishing.
+
+---
+
 ## Authoritative status — 2026-12-12 — exact PR #175 HEAD verified
 
 - Canonical project: `justinhblee-prog/nexus_ai`; current candidate is [PR #175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, exact HEAD `c1748043d6013659318c526c85d496d98bde79b4`. PR remains **OPEN / DRAFT / UNMERGED**. The retired Shorts repository is not used.
