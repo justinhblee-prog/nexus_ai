@@ -267,7 +267,7 @@
     const wordAnalyticsMarkup = `<section class="ngi-section ngi-word-analytics" aria-label="Observed keyword analytics">
       <div class="ngi-section-head"><div><span class="ngi-kicker">OBSERVED VOCABULARY / DATA LAYER</span><h3>${esc(tr("실제 관측 키워드 분석"))}</h3><p class="ngi-disclaimer">${esc(tr("수집된 트렌드 제목에서 추출한 키워드입니다. 크기는 관측 트렌드 수, 국가 수는 해당 키워드가 관측된 시장 수를 나타냅니다."))}</p></div><span>${number(globalWordStats.length)}${esc(tr("개 키워드"))}</span></div>
       <div class="ngi-word-analytics-layout">
-        <div class="ngi-map-word-cloud" data-map-word-cloud aria-label="${esc(tr("실제 관측 키워드 시각화"))}">${globalWordMarkup || `<div class="ngi-word-cloud-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</div>`}</div>
+        <div class="ngi-map-word-cloud" data-map-word-cloud aria-label="${esc(tr(selectedRegion ? "선택 국가 트렌드 단어 구름" : "전 세계 트렌드 단어 구름"))}">${globalWordMarkup || `<div class="ngi-word-cloud-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</div>`}</div>
         <aside class="ngi-word-ranking"><strong>${esc(tr("관측 빈도 상위 키워드"))}</strong>${globalWordStats.slice(0,8).map((word,index)=>`<div class="ngi-word-rank"><span>${String(index+1).padStart(2,"0")}</span><b>${esc(word.term)}</b><i><em style="width:${Math.max(4,word.count/Math.max(1,globalWordStats[0]?.count||1)*100).toFixed(1)}%"></em></i><small>${number(word.count)} · ${number(word.marketCount)}${esc(tr("개국"))}</small></div>`).join("") || `<p class="ngi-panel-empty">${esc(tr("분석할 실제 키워드 데이터가 없습니다."))}</p>`}</aside>
       </div>
     </section>`;
