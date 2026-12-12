@@ -344,6 +344,11 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('is-market-first', self.js)
         self.assertIn('is-earliest-record', self.js)
         self.assertIn("최초 관측", self.js)
+        self.assertIn('entry.timestamp_basis === "source_observed_at" && Number.isFinite(entry._time)', self.js)
+        self.assertIn('const isSourceObservation = entry.timestamp_basis === "source_observed_at" && Number.isFinite(entry._time);', self.js)
+        self.assertIn('저장 시각만 확인 · 출처 관측 순서 미확인', self.js)
+        self.assertIn('시간상 가장 이른 출처 관측', self.js)
+        self.assertIn('이 시장의 첫 출처 관측', self.js)
         self.assertNotIn("EARLIEST OBSERVED", self.css)
         self.assertIn("prefers-reduced-motion: no-preference", self.css)
 
