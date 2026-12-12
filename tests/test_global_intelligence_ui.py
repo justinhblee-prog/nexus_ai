@@ -241,6 +241,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("ngi-overlap-source", self.js)
         self.assertIn("markets_without_source_evidence", self.js)
         self.assertIn("시장 목록 중 일부는 출처별 근거가 없습니다.", self.js)
+        self.assertIn('"시장 목록 중 일부는 출처별 근거가 없습니다.":["Some listed markets do not have individual source evidence.","一覧の一部市場には個別の情報源根拠がありません。"]', self.i18n)
         self.assertIn("신호 저장 시각 · 출처 관측 시각 미제공", self.js)
         self.assertIn("동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다", self.js)
         self.assertIn("cross_language_topics", self.js)
