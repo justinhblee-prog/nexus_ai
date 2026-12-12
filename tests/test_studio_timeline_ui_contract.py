@@ -238,5 +238,30 @@ class StudioTimelineUiContractTests(unittest.TestCase):
                 self.assertIn(korean, self.workspace)
 
 
+    def test_remaining_visible_workspace_status_copy_has_ko_en_ja_translations(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        labels = {
+            "미디어가 없습니다.": ("No media available.", "メディアはありません。"),
+            "편집할 프로젝트가 없습니다.": ("No project to edit.", "編集するプロジェクトがありません。"),
+            "성과 데이터 연결 대기": ("Waiting for analytics data connection", "分析データの接続待ち"),
+            "조회수 · 28일": ("Views · 28 days", "視聴回数 · 28日"),
+            "시청 시간 · 분": ("Watch time · minutes", "総再生時間 · 分"),
+            "참여율": ("Engagement rate", "エンゲージメント率"),
+            "먼저 채널을 연결하세요": ("Connect a channel first", "先にチャンネルを接続してください"),
+            "승인된 비공개 작업 선택": ("Select an approved private job", "承認済みの非公開ジョブを選択"),
+            "트렌드 승인 요청을 불러오는 중입니다.": ("Loading trend approval requests…", "トレンド承認リクエストを読み込み中です…"),
+            "제작 시작 승인 요청을 불러오는 중입니다.": ("Loading production-start approval requests…", "制作開始承認リクエストを読み込み中です…"),
+            "승인 이력을 불러오는 중입니다.": ("Loading approval history…", "承認履歴を読み込み中です…"),
+            "위임 내역을 불러오는 중입니다.": ("Loading delegation history…", "委任履歴を読み込み中です…"),
+            "로컬 NEXUS API(8503)에 연결할 수 없습니다. 로컬 서버와 Ollama 실행 상태를 확인하세요.": ("Cannot connect to the local NEXUS API (8503). Check that the local server and Ollama are running.", "ローカルNEXUS API（8503）に接続できません。ローカルサーバーとOllamaの起動状態を確認してください。"),
+            "선택한 트렌드와 국가·출처·원천 지표를 Studio 제작 브리프에 연결했습니다.": ("The selected trend, country, source, and original metrics are linked to the Studio production brief.", "選択したトレンド、国、ソース、元の指標をStudio制作ブリーフに紐付けました。"),
+        }
+        for korean, (english, japanese) in labels.items():
+            with self.subTest(label=korean):
+                self.assertIn(f'dictionaries.en[{json.dumps(korean, ensure_ascii=False)}]={json.dumps(english, ensure_ascii=False)}', i18n)
+                self.assertIn(f'dictionaries.ja[{json.dumps(korean, ensure_ascii=False)}]={json.dumps(japanese, ensure_ascii=False)}', i18n)
+                self.assertIn(korean, self.workspace)
+
+
 if __name__ == "__main__":
     unittest.main()
