@@ -602,6 +602,26 @@ def test_fallback_market_signals_join_exact_title_overlap_without_claiming_sourc
     assert existing[0]["regions"] == ["KR", "US"]
 
 
+def test_url_only_source_counts_as_attributed_source_and_malformed_count_is_safe():
+    existing = [{
+        "topic": "URL only source",
+        "regions": ["KR", "US"],
+        "source_count": "not-a-number",
+        "market_evidence": [{
+            "region": "KR",
+            "source_name": "",
+            "source_url": "https://news.example/story",
+            "recorded_at": "2026-12-10T09:00:00Z",
+        }],
+    }]
+
+    merged = merge_fallback_cross_market_topics(existing, [])
+
+    topic = next(item for item in merged if item["topic"] == "URL only source")
+    assert topic["markets_without_source_evidence"] == ["US"]
+    assert topic["source_count"] == 1
+
+
 def test_market_without_source_attribution_is_not_counted_as_evidence():
     existing = [{
         "topic": "Sparse provenance",
