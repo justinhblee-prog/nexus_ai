@@ -257,7 +257,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         article_identity = (
             ("url", item["source_url"]) if item["source_url"]
             else ("source", source_name.casefold()) if source_name
-            else ("unattributed", len(all_items))
+            else ("unattributed",)
         )
         dedupe_key = (region, normalized, article_identity)
         if not topic or dedupe_key in seen:
