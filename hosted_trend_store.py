@@ -133,12 +133,9 @@ def merge_fallback_cross_market_topics(existing_topics, fallback_items):
         # A URL-only citation is still an attributable source. Use its
         # normalized URL as identity when the provider name is unavailable.
         sources = {
-            ("name", str(entry.get("source_name") or "").strip())
-            if str(entry.get("source_name") or "").strip()
-            else ("url", normalize_source_url(entry.get("source_url")))
+            identity
             for entry in evidence
-            if str(entry.get("source_name") or "").strip()
-            or normalize_source_url(entry.get("source_url"))
+            if (identity := _source_identity(entry)) is not None
         }
         try:
             persisted_source_count = max(0, int(bucket.get("source_count") or 0))
