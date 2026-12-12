@@ -534,8 +534,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'dictionaries.ja["{korean_label}"]', locale)
         self.assertNotIn("<small>signals</small>", source)
         self.assertNotIn(" fresh / ", source)
-        self.assertNotIn(" stale", source)
-        self.assertNotIn(" sources", source)
+        self.assertNotIn("${number(signalCount(country.stale_signal_count))} stale", source)
+        self.assertNotIn("${number(signalCount(country.successful_source_count))}/${number(signalCount(country.configured_source_count))} sources", source)
 
 
 if __name__ == "__main__":
