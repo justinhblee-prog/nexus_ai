@@ -1,4 +1,4 @@
-.ngi-map-points text{pointer-events:none}
+.ngi-map-points circle,.ngi-map-points text{pointer-events:none}
 /* NEXUS Global Intelligence dashboard */
 .ngi-shell{display:grid;gap:18px;color:var(--text,#f4f7fb)}
 .ngi-header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:24px;border:1px solid var(--line,#263c5d);border-radius:18px;background:radial-gradient(ellipse at 85% 0%,#1b477766,transparent 50%),var(--panel,#0b101d)}
