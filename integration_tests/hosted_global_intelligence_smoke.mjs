@@ -301,7 +301,7 @@ try {
       sourceLink: i18n.translate("출처 ↗"),
       observedSourceLink: i18n.translate("관측 출처 ↗"),
       identityEvidenceLink: i18n.translate("식별 근거 ↗"),
-      staleBadge: i18n.translate("· 이전 관측")
+      staleBadge: i18n.translate("· 이전 관측"),\n      marketMetric: i18n.translate("3개 시장"),\n      signalMetric: i18n.translate("8개 신호 · 3개 시장")
     };
     i18n.setLocale("ja");
     const jaValues = {
@@ -326,7 +326,7 @@ try {
       localeChecks.enValues.sourceLink !== "Source ↗" ||
       localeChecks.enValues.observedSourceLink !== "Observed source ↗" ||
       localeChecks.enValues.identityEvidenceLink !== "Identity evidence ↗" ||
-      localeChecks.enValues.staleBadge !== "· Historical observation") {
+      localeChecks.enValues.staleBadge !== "· Historical observation" ||\n      localeChecks.enValues.marketMetric !== "3 markets" ||\n      localeChecks.enValues.signalMetric !== "8 signals · 3 markets") {
     throw new Error("English market coverage localization or singular labels are incorrect: " + JSON.stringify(localeChecks.enValues));
   }
   if (localeChecks.jaValues.coverage !== "新規シグナル: 2 / 全5件" ||
@@ -336,7 +336,7 @@ try {
       localeChecks.jaValues.sourceLink !== "出典 ↗" ||
       localeChecks.jaValues.observedSourceLink !== "観測元 ↗" ||
       localeChecks.jaValues.identityEvidenceLink !== "識別根拠 ↗" ||
-      localeChecks.jaValues.staleBadge !== "· 過去の観測") {
+      localeChecks.jaValues.staleBadge !== "· 過去の観測" ||\n      localeChecks.jaValues.marketMetric !== "3市場" ||\n      localeChecks.jaValues.signalMetric !== "8件のシグナル · 3市場") {
     throw new Error("Japanese market coverage localization or Previous label is incorrect: " + JSON.stringify(localeChecks.jaValues));
   }
 
