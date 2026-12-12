@@ -49,6 +49,54 @@
    [/^이번 요청에서 검사한 시장: (.+?)(?: · 대체 수집 대상: (.+))?$/, (markets,fallback)=>`今回のリクエストで確認した市場: ${markets}${fallback?` · 代替収集対象: ${fallback}`:''}`]
   ]
  };
+
+ // Complete the dynamic and empty-state copy used by the map-first intelligence view.
+ const intelligenceCopy = {
+  "변화율이 실제 제공된 신호만 집계합니다.":["Only signals with an explicitly supplied change rate are counted.","変化率が明示されたシグナルのみを集計します。"],
+  "시장 내 주요 변화 신호":["Leading changes in this market","この市場の主な変化シグナル"],
+  "변화율 자료 미제공":["Change-rate data unavailable","変化率データなし"],
+  "시장 관측 이력 재생":["Replay market observation history","市場観測履歴を再生"],
+  "날짜별 관측 기록 재생":["Replay daily observations","日別観測記録を再生"],
+  "저장된 일별 관측만 표시합니다. 미수집 날짜·시장은 0으로 보간하지 않습니다.":["Only saved daily observations are shown. Uncollected dates and markets are not interpolated as zero.","保存済みの日次観測のみ表示します。未収集の日付や市場をゼロとして補間しません。"],
+  "실제 관측 이력이 쌓이면 날짜별 글로벌 추이가 표시됩니다. 아직 그래프를 만들 관측 데이터가 없습니다.":["Daily global trends will appear as observations accumulate. There is not enough observed data to plot yet.","観測履歴が蓄積されると日別の世界的な推移が表示されます。グラフに必要な観測データはまだありません。"],
+  "이 날짜에 저장된 시장별 관측이 없습니다.":["No market observations were saved for this date.","この日に保存された市場別観測はありません。"],
+  "선택 단어":["Selected term","選択した単語"],
+  "이 단어와 연결된 개별 관측 신호가 없습니다.":["No individual observed signals are linked to this term.","この単語に関連付けられた個別の観測シグナルはありません。"],
+  "현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.":["The available data does not confirm this topic across multiple markets. This does not mean other markets have no data; the available evidence is insufficient.","現在のデータでは、このトピックが複数市場で観測された関係を確認できません。他市場にデータがないという意味ではなく、確認できる根拠が不足しています。"],
+  "첫 번째 기록을 선택했습니다. 순서는 관측 시각의 정렬이며 전파 경로를 의미하지 않습니다.":["The first record is selected. Records are ordered by observation time; this does not indicate a propagation path.","最初の記録を選択しました。記録は観測時刻順であり、拡散経路を示すものではありません。"],
+  "관측 기록 순서 선택":["Select observation order","観測記録の順序を選択"],
+  "다음":["Next","次へ"],
+  "이전":["Previous","前へ"],
+  "관측 사실과 전파 가설을 분리해 표시합니다.":["Observed facts are shown separately from propagation hypotheses.","観測事実と拡散仮説を分けて表示します。"],
+  "뉴스 근거 조회 중…":["Loading news evidence…","ニュース根拠を読み込み中…"],
+  "GDELT 뉴스 출처를 조회하고 있습니다. 요청 간격 제한이 적용됩니다.":["Querying GDELT news sources. Request rate limits apply.","GDELTニュースソースを検索しています。リクエスト間隔の制限が適用されます。"],
+  "글로벌 트렌드 데이터를 불러오는 중…":["Loading global trend data…","グローバルトレンドデータを読み込み中…"],
+  "트렌드 데이터를 불러오지 못했습니다.":["Could not load trend data.","トレンドデータを読み込めませんでした。"],
+  "국가 데이터를 불러오지 못했습니다.":["Could not load market data.","市場データを読み込めませんでした。"],
+  "트렌드 카드를 선택해 글로벌 전파 분석을 시작하세요.":["Select a trend card to start global observation analysis.","トレンドカードを選択してグローバル観測分析を開始してください。"],
+  "트렌드를 선택하면 실제 관측 시장과 출처를 연결합니다. 시간 순서와 전파 근거가 확인되지 않은 시장 간 방향성은 임의로 그리지 않습니다.":["Selecting a trend connects markets and sources with actual observations. Directional links are not drawn without verified timing and propagation evidence.","トレンドを選択すると実際に観測された市場と情報源を結び付けます。時系列と拡散根拠が確認できない市場間の方向性は描画しません。"]
+ };
+ for (const [ko, values] of Object.entries(intelligenceCopy)) {
+  dictionaries.en[ko] = values[0];
+  dictionaries.ja[ko] = values[1];
+ }
+ dynamicPatterns.en.push(
+  [/^최신 신호 (\\d+) · 과거 신호만 (\\d+)$/, (fresh, stale)=>`Fresh signals: ${fresh} · historical only: ${stale}`],
+  [/^상위 (\\d+)개 카테고리$/, count=>`Top ${count} categories`],
+  [/^(\\d+) \\/ (\\d+)$/, (current,total)=>`${current} / ${total}`],
+  [/^관측 기록 (\\d+)\\/(\\d+)\\. 시간순 재생은 전파 경로를 뜻하지 않습니다\\.$/, (current,total)=>`Observation ${current}/${total}. Chronological playback does not indicate a propagation path.`],
+  [/^(.+) · (\\d+)분$/, (market,minutes)=>`${translateText(market)} · ${minutes} min`],
+  [/^(.+) · (\\d+)개 관측$/, (term,count)=>`${translateText(term)} · ${count} observations`]
+ );
+ dynamicPatterns.ja.push(
+  [/^최신 신호 (\\d+) · 과거 신호만 (\\d+)$/, (fresh, stale)=>`最新シグナル: ${fresh} · 過去の観測のみ: ${stale}`],
+  [/^상위 (\\d+)개 카테고리$/, count=>`上位${count}カテゴリ`],
+  [/^(\\d+) \\/ (\\d+)$/, (current,total)=>`${current} / ${total}`],
+  [/^관측 기록 (\\d+)\\/(\\d+)\\. 시간순 재생은 전파 경로를 뜻하지 않습니다\\.$/, (current,total)=>`観測記録 ${current}/${total}。時系列再生は拡散経路を示しません。`],
+  [/^(.+) · (\\d+)분$/, (market,minutes)=>`${translateText(market)} · ${minutes}分`],
+  [/^(.+) · (\\d+)개 관측$/, (term,count)=>`${translateText(term)} · ${count}件の観測`]
+ );
+
  dictionaries.en["선택 국가 데이터를 불러오는 중…"]="Loading selected market data…";
  dictionaries.ja["선택 국가 데이터를 불러오는 중…"]="選択した市場データを読み込み中…";
  dictionaries.en["국가 데이터를 불러오지 못했습니다. "]="Could not load market data. ";
