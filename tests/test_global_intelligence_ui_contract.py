@@ -597,8 +597,8 @@ class TestGlobalIntelligenceFunctionContracts(unittest.TestCase):
 ]
         for korean in required:
             with self.subTest(korean=korean):
-                self.assertIn(f'dictionaries.en[\"{korean}\']=', source)
-                self.assertIn(f'dictionaries.ja[\"{korean}\']=', source)
+                self.assertIn(f'dictionaries.en["{korean}"]=', source)
+                self.assertIn(f'dictionaries.ja["{korean}"]=', source)
 
 
 def _bind_global_intelligence_contract(test):
