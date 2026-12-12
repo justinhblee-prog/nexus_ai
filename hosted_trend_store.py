@@ -28,6 +28,109 @@ _IDENTITY_COLUMNS = (
 )
 
 
+def merge_fallback_cross_market_topics(existing_topics, fallback_items):
+    """Include on-demand market signals in exact-title overlap without inventing source times.
+
+    Existing persisted observation evidence is retained. Fallback timestamps are explicitly
+    marked as signal-record creation times, so consumers must not draw source-observation
+    propagation paths from them.
+    """
+    buckets = {}
+    for raw in existing_topics if isinstance(existing_topics, list) else []:
+        if not isinstance(raw, dict):
+            continue
+        topic = str(raw.get("topic") or "").strip()
+        key = " ".join(topic.casefold().split())
+        if not key:
+            continue
+        bucket = dict(raw)
+        bucket["regions"] = sorted({
+            str(code).strip().upper()
+            for code in (raw.get("regions") or [])
+            if str(code).strip().upper() in REGIONS
+        })
+        bucket["market_evidence"] = [
+            dict(entry) for entry in (raw.get("market_evidence") or [])
+            if isinstance(entry, dict)
+        ]
+        buckets[key] = bucket
+
+    for item in fallback_items if isinstance(fallback_items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        region = str(item.get("region") or "").strip().upper()
+        topic = str(item.get("topic") or "").strip()
+        key = " ".join(topic.casefold().split())
+        if region not in REGIONS or not key:
+            continue
+        bucket = buckets.setdefault(key, {
+            "topic": topic,
+            "match_method": "normalized_exact_title",
+            "regions": [],
+            "market_count": 0,
+            "source_count": 0,
+            "market_evidence": [],
+        })
+        if not bucket.get("topic"):
+            bucket["topic"] = topic
+        source_name = str(item.get("source_name") or "").strip() or None
+        source_url = normalize_source_url(item.get("source_url")) or None
+        recorded_at = item.get("created_at")
+        evidence = {
+            "region": region,
+            "source_name": source_name,
+            "source_url": source_url,
+            "recorded_at": recorded_at,
+            "timestamp_basis": "signal_record_created_at",
+        }
+        evidence_key = (region, source_name, source_url, str(recorded_at or ""))
+        present = {
+            (str(entry.get("region") or "").upper(), entry.get("source_name"),
+             entry.get("source_url"), str(entry.get("recorded_at") or ""))
+            for entry in bucket["market_evidence"]
+        }
+        if evidence_key not in present:
+            bucket["market_evidence"].append(evidence)
+
+    merged = []
+    for bucket in buckets.values():
+        regions = sorted({
+            str(code).strip().upper()
+            for code in (bucket.get("regions") or [])
+            if str(code).strip().upper() in REGIONS
+        } | {
+            str(entry.get("region") or "").strip().upper()
+            for entry in bucket.get("market_evidence", [])
+            if str(entry.get("region") or "").strip().upper() in REGIONS
+        })
+        if len(regions) < 2:
+            continue
+        evidence = bucket.get("market_evidence") or []
+        evidence.sort(key=lambda entry: (
+            _parse_timestamp(entry.get("recorded_at")) is None,
+            _parse_timestamp(entry.get("recorded_at")) or datetime.max.replace(tzinfo=timezone.utc),
+            str(entry.get("region") or ""),
+            str(entry.get("source_name") or ""),
+        ))
+        sources = {
+            str(entry.get("source_name") or "").strip()
+            for entry in evidence if str(entry.get("source_name") or "").strip()
+        }
+        merged.append({
+            **bucket,
+            "regions": regions,
+            "market_count": len(regions),
+            "source_count": max(len(sources), int(bucket.get("source_count") or 0)),
+            "market_evidence": evidence,
+        })
+    merged.sort(key=lambda entry: (
+        -int(entry.get("market_count") or 0),
+        -int(entry.get("source_count") or 0),
+        str(entry.get("topic") or "").casefold(),
+    ))
+    return merged[:20]
+
+
 def _is_missing_identity_column_error(exc: SupabaseRestError) -> bool:
     """Allow legacy projection fallback only for a confirmed missing-column error."""
     return exc.status_code == 400 and exc.provider_code in {"42703", "PGRST204"}
