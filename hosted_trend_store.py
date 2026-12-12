@@ -125,10 +125,7 @@ def merge_fallback_cross_market_topics(existing_topics, fallback_items):
             str(entry.get("region") or "").strip().upper()
             for entry in evidence
             if str(entry.get("region") or "").strip().upper() in REGIONS
-            and (
-                str(entry.get("source_name") or "").strip()
-                or normalize_source_url(entry.get("source_url"))
-            )
+            and _source_identity(entry) is not None
         }
         # A URL-only citation is still an attributable source. Use its
         # normalized URL as identity when the provider name is unavailable.
@@ -635,8 +632,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         bucket = category_buckets.setdefault(category, {"regions": set(), "sources": set(), "signal_count": 0})
         bucket["signal_count"] += 1
         bucket["regions"].add(item["region"])
-        if item.get("source_name"):
-            bucket["sources"].add(str(item["source_name"]))
+        source_identity = _source_identity(item)
+        if source_identity:
+            bucket["sources"].add(source_identity)
     category_summary = [
         {"category": category, "signal_count": bucket["signal_count"],
          "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]),
