@@ -178,7 +178,6 @@
  }
  window.NEXUS_I18N={setLocale,getLocale:()=>activeLocale,translate:translateText,apply,localeNames};
  document.addEventListener('DOMContentLoaded',()=>{apply();observer=new MutationObserver(records=>{for(const record of records){if(record.type==='characterData')translateNode(record.target);record.addedNodes.forEach(node=>{if(node.nodeType===Node.TEXT_NODE)translateNode(node);else if(node.nodeType===Node.ELEMENT_NODE)apply(node)})}});observer.observe(document.body,{childList:true,subtree:true,characterData:true})});
-})();
 
  // Studio, review, and media-bin static workspace copy (KO -> EN/JA).
  dictionaries.en["미디어 유형 또는 ID 검색"]="Search media type or ID";
@@ -239,3 +238,4 @@
  dictionaries.ja["빠른 레이아웃 전환"]="レイアウトのクイック切替";
  dictionaries.en["주 메뉴"]="Main menu";
  dictionaries.ja["주 메뉴"]="メインメニュー";
+})();
