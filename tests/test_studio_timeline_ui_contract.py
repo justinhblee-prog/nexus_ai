@@ -112,6 +112,21 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn('"Hook\\nAn attention-grabbing line in the first 2 seconds', i18n)
         self.assertIn('"Hook\\n最初の2秒で注意を引く一文', i18n)
 
+    def test_media_preview_alt_and_keyframe_accessibility_copy_has_ko_en_ja(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        for korean in (
+            "자동",
+            "비공개 미디어 미리보기",
+            "프로젝트 이미지 미리보기",
+            "키프레임 속성",
+            "클립 시작 기준 키프레임 시간(ms)",
+            "키프레임 값",
+        ):
+            with self.subTest(korean=korean):
+                self.assertIn(f'dictionaries.en[{korean!r}]', i18n)
+                self.assertIn(f'dictionaries.ja[{korean!r}]', i18n)
+        self.assertIn("const attributes=['title','placeholder','aria-label','alt']", i18n)
+
     def test_audio_timeline_waveform_uses_real_private_asset_audio(self):
         for marker in (
             "async function loadStudioAudioWaveform(assetId,jobId,workspaceId)",
