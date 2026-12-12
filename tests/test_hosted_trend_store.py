@@ -588,6 +588,7 @@ def test_fallback_market_signals_join_exact_title_overlap_without_claiming_sourc
     ai_agents = next(item for item in merged if item["topic"] == "AI agents")
     assert ai_agents["regions"] == ["JP", "KR", "US"]
     assert ai_agents["market_count"] == 3
+    assert ai_agents["markets_without_source_evidence"] == ["US"]
     assert {item["region"] for item in ai_agents["market_evidence"]} == {"JP", "KR"}
     jp_evidence = next(item for item in ai_agents["market_evidence"] if item["region"] == "JP")
     assert jp_evidence["timestamp_basis"] == "signal_record_created_at"
@@ -595,6 +596,7 @@ def test_fallback_market_signals_join_exact_title_overlap_without_claiming_sourc
 
     normalized = next(item for item in merged if item["topic"] == "New exact title")
     assert normalized["regions"] == ["DE", "FR"]
+    assert normalized["markets_without_source_evidence"] == []
     assert all(item["timestamp_basis"] == "signal_record_created_at" for item in normalized["market_evidence"])
     assert all("GLOBAL" not in item["regions"] for item in merged)
     assert existing[0]["regions"] == ["KR", "US"]
