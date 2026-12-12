@@ -82,6 +82,13 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn('id="country-coverage-list"', self.html)
 
 
+    def test_dashboard_is_map_first_and_word_cloud_follows_selected_market(self):
+        self.assertIn("const wordCloudItems = selectedRegion ? selectedMarketTrends : trends;", self.js)
+        self.assertIn("선택 국가 트렌드 단어 구름", self.js)
+        self.assertIn("#view-dashboard>#metrics", (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8"))
+        self.assertIn("#view-dashboard>#dashboard-main", (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8"))
+        self.assertIn(".ngi-map-word-cloud", (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8"))
+
     def test_mobile_trend_cards_keep_text_column_full_width(self):
         self.assertIn("@media(max-width:680px)", self.html)
         self.assertIn("#trends .trend{grid-template-columns:minmax(0,1fr);width:100%;min-width:0}", self.html)
