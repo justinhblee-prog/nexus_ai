@@ -432,6 +432,7 @@
   "관측 신호 · 최초 발원 확정 아님":["Observed signal · origin not established","観測シグナル · 最初の発生源は未確定"],
   "시장 간 매칭 기준:":["Cross-market matching:","市場間の照合基準:"],
   "관측 기록 타임라인":["Observation timeline","観測タイムライン"],
+  "시장 목록 중 일부는 출처별 근거가 없습니다.":["Some listed markets do not have individual source evidence.","一覧の一部市場には個別の情報源根拠がありません。"],
   "시간순 정렬 · 전파 경로 아님":["Chronological order · not a propagation path","時系列順 · 拡散経路ではありません"],
   "관측 순서 탐색":["Explore observation order","観測順序を確認"],
   "관측 기록 순서 선택":["Choose observation record","観測記録の順序を選択"],
