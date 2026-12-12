@@ -1680,3 +1680,17 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
   - Isolated Supabase [48907996083](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48907996083): fresh migration replay, PKCE concurrency, two-user RLS isolation, platform variant isolation, Studio settings/trend history, scheduled upload claim/cancel/recovery, privileged ACL checks and database lint passed; **No schema errors found**.
 - Vercel Preview alias `neural-network-git-fix-nexus-discussed-a9dfb5-justinhblee-9540.vercel.app` now resolves to READY deployment `dpl_39Qdbr9bPre27LdXo8HY6ZYzg958`, built from this exact application/test HEAD. This is Preview only; no Production deployment.
 - No live Supabase mutation/migration, worker activation, public provider upload/post, PR merge, main write, force-push/history rewrite, paid upgrade or Cloudflare deployment was performed.
+
+## Superseding exact-HEAD verification — 2026-12-12, shared network loading coverage
+
+- Application/test HEAD: `c41803c3fb838780d49c77e16fa65487a831e20f`; PR #175 remains OPEN / DRAFT / UNMERGED.
+- Expanded the shared network activity indicator beyond same-origin `/api/*` requests. It now also tracks Supabase Auth/REST/Storage/Functions v1 calls and local NEXUS API, WhisperX/ASR, Qwen3-TTS, and Ollama loopback service requests (ports 8503, 8765, 8766, 11434).
+- The shared top progress animation remains delayed to avoid flicker, reference-counted across concurrent requests, and accessible via `role=status` / `aria-live`; EN/JA loading copy is already localized.
+- Added browser regression coverage proving EN and JA loading messages, visibility/accessibility state, concurrent request reference counting, and Supabase signed-media request tracking.
+- Exact-HEAD CI completed SUCCESS across all four NEXUS-owned workflows:
+  - NEXUS validation [48908656940](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48908656940): **1,201 Python tests** and frontend syntax passed.
+  - UI/runtime [48908656959](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48908656959): **1,201 regression tests** (8 skipped), browser interaction/locale/loading/responsive checks passed, production-image MP4 integration **6/6**, Windows encrypted backup and isolated restore passed.
+  - Graphify [48908656945](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48908656945): **3,619 nodes / 8,148 edges / 305 source files**, integrity and privacy-exclusion validation passed.
+  - Isolated Supabase [48908656999](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48908656999): fresh migration replay, PKCE concurrency, two-user RLS isolation, platform variant isolation, Studio settings/trend history, scheduled upload claim/cancel/recovery, privileged ACL checks and DB lint passed; **No schema errors found**.
+- Vercel Preview alias `neural-network-git-fix-nexus-discussed-a9dfb5-justinhblee-9540.vercel.app` remains READY on deployment `dpl_39Qdbr9bPre27LdXo8HY6ZYzg958`, source SHA `1bbde7fad3d3ba09dcf1a9c435836e796c830da9`. It does **not yet include** this latest network-tracking change. No separate deployment was forced; preserve the grouped Preview update approach.
+- No live Supabase mutation/migration, worker activation, public provider upload/post, PR merge, main write, force-push/history rewrite, Production deployment, paid upgrade or Cloudflare deployment was performed.
