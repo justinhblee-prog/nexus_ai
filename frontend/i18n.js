@@ -184,7 +184,7 @@
  dictionaries.ja["미디어 유형 또는 ID 검색"]="メディアの種類またはIDを検索";
  dictionaries.en["미디어 보관함 검색"]="Search media library";
  dictionaries.ja["미디어 보관함 검색"]="メディアライブラリを検索";
- dictionaries.en["미디어 보관함"]="Media library";
+ dictionaries.en["미디어 보관함"]="Media bin";
  dictionaries.ja["미디어 보관함"]="メディアライブラリ";
  dictionaries.en["프로젝트를 불러오면 업로드된 미디어가 표시됩니다."]="Uploaded media appears when a project is loaded.";
  dictionaries.ja["프로젝트를 불러오면 업로드된 미디어가 표시됩니다."]="プロジェクトを読み込むとアップロード済みメディアが表示されます。";
