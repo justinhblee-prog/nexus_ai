@@ -840,3 +840,16 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
   - Isolated Supabase [48925845773](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48925845773): fresh migration replay, PKCE concurrency, two-user RLS, Studio asset isolation, scheduled upload claim/cancel/recovery, privileged ACL checks, and DB lint passed; **No schema errors found**.
 - Remaining external/device gates: real signed-in creator journey and private media lifecycle on deployed Preview; user's Windows GPU/Ollama/WhisperX/Qwen3-TTS acceptance; approved rollout window and restorable backup for seven pending live Supabase migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E.
 - PR remains Draft/Open/Unmerged. No Vercel deployment, live Supabase mutation/migration, worker activation, provider upload/publication, Production deployment, merge, or paid upgrade was performed.
+
+## Superseding verification — 2026-12-12, latest PR #175 exact HEAD
+
+- Exact branch HEAD: `fd3cdee8914236d0c0999a96b6a3e59a49b821fe`. PR #175 remains OPEN / DRAFT / UNMERGED.
+- Global Intelligence contract tests are now all discoverable by the unittest CI runner. The dynamic locale contract is a TestCase method, and the 25 standalone UI contract functions are adapted into unittest methods; the EN/JA dictionaries are checked after runtime assignments as well as initial dictionary literals.
+- Added the missing EN translation for the Global Intelligence word-cloud explanation. Exact-HEAD Python suite: **1,236 tests passed**.
+- All four NEXUS-owned exact-HEAD workflows completed SUCCESS:
+  - NEXUS validation [48939541400](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48939541400): Python tests and frontend syntax passed.
+  - UI/runtime [48939541407](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48939541407): browser validation, production-image MP4 render integration, and Windows encrypted backup/isolated restore passed.
+  - Graphify [48939541437](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48939541437): graph validation passed.
+  - Isolated Supabase [48939541523](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48939541523): fresh local migration replay and DB lint passed.
+- These checks do not replace authenticated real-user acceptance or physical Windows GPU / WhisperX / Qwen3-TTS acceptance. Seven pending live Supabase migrations still require an explicit approved change window and verified restorable backup. Private-only YouTube E2E requires explicit authorization; TikTok app/creator approval remains outstanding.
+- No live migration, worker activation, provider publication, merge, Production deployment, paid upgrade, or Cloudflare deployment was performed.
