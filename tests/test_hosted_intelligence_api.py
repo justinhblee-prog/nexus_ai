@@ -358,5 +358,42 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             make_client.assert_not_called()
 
 
+    def test_endpoint_preserves_cross_market_source_evidence_disclosures(self):
+        client = Mock()
+        cross_market_topics = [{
+            "topic": "AI agents",
+            "regions": ["JP", "KR", "US"],
+            "market_count": 3,
+            "source_count": 2,
+            "markets_without_source_evidence": ["US"],
+            "market_evidence": [
+                {"region": "KR", "source_name": "KR Feed", "timestamp_basis": "source_observed_at"},
+                {"region": "JP", "source_name": "JP Feed", "timestamp_basis": "signal_record_created_at"},
+            ],
+        }]
+        trend_data = {
+            "items": [],
+            "cross_market_topics": cross_market_topics,
+            "scope": "shared_public_signals",
+        }
+
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+
+        self.assertEqual(result["cross_market_topics"], cross_market_topics)
+        self.assertEqual(
+            result["cross_market_topics"][0]["markets_without_source_evidence"],
+            ["US"],
+        )
+        self.assertEqual(
+            {item["timestamp_basis"] for item in result["cross_market_topics"][0]["market_evidence"]},
+            {"source_observed_at", "signal_record_created_at"},
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
