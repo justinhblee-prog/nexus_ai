@@ -581,11 +581,11 @@ for _contract_name, _contract_test in tuple(globals().items()):
 
 def test_global_intelligence_accessible_aria_labels_are_localized_in_japanese():
     source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    expected = {
+        "Selected trend propagation": "選択したトレンドの拡散分析",
+        "Markets with the same observed topic": "同じトピックが観測された市場",
+        "Chronological source observations": "出典の時系列観測",
+    }
 
-    for phrase in (
-        "Selected trend propagation",
-        "Markets with the same observed topic",
-        "Chronological source observations",
-    ):
-        assert f'dictionaries.ja["{phrase}"]' in source
-        assert f'dictionaries.ja["{phrase}"]!="{phrase}"' not in source
+    for phrase, translation in expected.items():
+        assert f'dictionaries.ja["{phrase}"]="{translation}"' in source
