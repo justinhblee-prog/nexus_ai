@@ -725,12 +725,12 @@ def test_map_and_big_data_keyword_visualization_are_separate_layers():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
     map_start = source.index('const mapMarkup =')
-    map_end = source.index('const jobs = Array.isArray(pipeline.jobs)', map_start)
+    map_end = source.index('const wordAnalyticsMarkup =', map_start)
     map_markup = source[map_start:map_end]
     assert 'data-map-word-cloud' not in map_markup
     assert 'ngi-map-word-cloud' not in map_markup
     assert 'const wordAnalyticsMarkup =' in source
-    assert 'data-map-word-cloud' in source[source.index('const wordAnalyticsMarkup ='):map_end]
+    analytics_end = source.index('const jobs = Array.isArray(pipeline.jobs)', map_end)\n    assert 'data-map-word-cloud' in source[map_end:analytics_end]
     assert 'class="ngi-word-analytics-layout"' in source
     assert 'class="ngi-word-ranking"' in source
     assert '$' + '{wordAnalyticsMarkup}' in source
