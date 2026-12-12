@@ -779,3 +779,24 @@
  dictionaries.ja["선택 트렌드 뉴스 근거 조회 · 최근 7일"]="選択したトレンドのニュース根拠を取得・過去7日間";
 })();
 
+
+ dictionaries.en["작업공간 모드"]="Workspace mode";
+ dictionaries.ja["작업공간 모드"]="ワークスペースモード";
+ dictionaries.en["NEXUS 작업공간 모드"]="NEXUS workspace mode";
+ dictionaries.ja["NEXUS 작업공간 모드"]="NEXUSワークスペースモード";
+ dictionaries.en["인텔리전스 · 전략 대시보드"]="Intelligence · Strategy dashboard";
+ dictionaries.ja["인텔리전스 · 전략 대시보드"]="インテリジェンス · 戦略ダッシュボード";
+ dictionaries.en["크리에이터 · 제작 워크스페이스"]="Creator · Production workspace";
+ dictionaries.ja["크리에이터 · 제작 워크스페이스"]="クリエイター · 制作ワークスペース";
+ dictionaries.en["글로벌 분석 · 시장 비교"]="Global Analytics · Market comparison";
+ dictionaries.ja["글로벌 분석 · 시장 비교"]="グローバル分析 · 市場比較";
+ dictionaries.en["이그제큐티브 · 운영 관제"]="Executive · Operations console";
+ dictionaries.ja["이그제큐티브 · 운영 관제"]="エグゼクティブ · 運用コンソール";
+ dictionaries.en["인텔리전스 · 국가별 트렌드와 기회 지표를 우선합니다."]="Intelligence · prioritizes country trends and opportunity indicators.";
+ dictionaries.ja["인텔리전스 · 국가별 트렌드와 기회 지표를 우선합니다."]="インテリジェンス · 国別トレンドと機会指標を優先します。";
+ dictionaries.en["크리에이터 · 선택한 트렌드를 브리프와 제작 흐름으로 연결합니다."]="Creator · connects selected trends to briefs and production.";
+ dictionaries.ja["크리에이터 · 선택한 트렌드를 브리프와 제작 흐름으로 연결합니다."]="クリエイター · 選択したトレンドをブリーフと制作フローに接続します。";
+ dictionaries.en["글로벌 분석 · 국가·출처·점수·변화를 비교합니다."]="Global Analytics · compares markets, sources, scores, and changes.";
+ dictionaries.ja["글로벌 분석 · 국가·출처·점수·변화를 비교합니다."]="グローバル分析 · 市場・ソース・スコア・変化を比較します。";
+ dictionaries.en["이그제큐티브 · 작업 큐·승인·운영 안정성을 우선합니다."]="Executive · prioritizes job queues, approvals, and operational reliability.";
+ dictionaries.ja["이그제큐티브 · 작업 큐·승인·운영 안정성을 우선합니다."]="エグゼクティブ · ジョブキュー・承認・運用の安定性を優先します。";

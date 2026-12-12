@@ -63,5 +63,26 @@ class ConfiguredCountryLocalizationTests(unittest.TestCase):
                 self.assertIn(f'dictionaries.ja[{json.dumps(korean, ensure_ascii=False)}]=', source)
 
 
+    def test_header_workspace_modes_use_product_language_in_all_locales(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "workspace.html").read_text(encoding="utf-8")
+        source = (root / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        labels = [
+            ("인텔리전스 · 전략 대시보드", "Intelligence · Strategy dashboard", "インテリジェンス · 戦略ダッシュボード"),
+            ("크리에이터 · 제작 워크스페이스", "Creator · Production workspace", "クリエイター · 制作ワークスペース"),
+            ("글로벌 분석 · 시장 비교", "Global Analytics · Market comparison", "グローバル分析 · 市場比較"),
+            ("이그제큐티브 · 운영 관제", "Executive · Operations console", "エグゼクティブ · 運用コンソール"),
+        ]
+        for korean, english, japanese in labels:
+            with self.subTest(korean=korean):
+                self.assertIn(korean, html)
+                self.assertIn(f'dictionaries.en[{json.dumps(korean, ensure_ascii=False)}]=', source)
+                self.assertIn(f'dictionaries.ja[{json.dumps(korean, ensure_ascii=False)}]=', source)
+        self.assertIn('aria-label="작업공간 모드"', html)
+        self.assertNotIn("A · 왼쪽 메뉴</option>", html)
+        self.assertNotIn("D · 오른쪽 메뉴</option>", html)
+
+
+
 if __name__ == "__main__":
     unittest.main()
