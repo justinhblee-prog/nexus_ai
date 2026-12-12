@@ -659,5 +659,24 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('"개별 출처 근거 미확인 시장":"個別の情報源根拠がない市場"', dictionary)
 
 
+
+    def test_global_intelligence_dashboard_evidence_copy_has_explicit_en_ja_translations(self):
+        locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        required = (
+            "국가 간 공통 관측 트렌드",
+            "동일 제목의 다중 국가 관측입니다. 동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다.",
+            "시장 목록 중 일부는 출처별 근거가 없습니다.",
+            "트렌드 선택 대기",
+            "트렌드를 선택하면 실제 관측 시장과 출처를 연결합니다. 시간 순서와 전파 근거가 확인되지 않은 시장 간 방향성은 임의로 그리지 않습니다.",
+            "실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다.",
+            "국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다.",
+            "동일 canonical ID와 검증 근거로 연결된 현지어 관측입니다. 이는 엔티티 동일성 근거이며 국가 간 전파 순서를 뜻하지 않습니다.",
+            "현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.",
+            "국가", "카테고리", "필터 초기화", "다음", "링크 미제공",
+        )
+        for copy in required:
+            self.assertIn(f'dictionaries.en[{json.dumps(copy, ensure_ascii=False)}]', locale, copy)
+            self.assertIn(f'dictionaries.ja[{json.dumps(copy, ensure_ascii=False)}]', locale, copy)
+
 if __name__ == "__main__":
     unittest.main()
