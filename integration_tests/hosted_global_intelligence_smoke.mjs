@@ -136,6 +136,45 @@ try {
   if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
   if (await radar.locator('a[href^="javascript:"], a[href*="@example.com"]').count()) throw new Error("Unsafe or credentialed source URL was rendered as a clickable link");
 
+
+  // Verify the rendered locale formatter handles interpolated market counts and
+  // does not confuse the stale-signal label with the Previous navigation label.
+  const localeChecks = await page.evaluate(() => {
+    const i18n = window.NEXUS_I18N;
+    const en = i18n.setLocale("en");
+    const enValues = {
+      coverage: i18n.translate("2 신규 신호 / 5 전체 신호"),
+      stale: i18n.translate("3 이전 신호"),
+      sources: i18n.translate("2/4 수집 출처"),
+      previous: i18n.translate("이전"),
+      signal: i18n.translate("신호"),
+      source: i18n.translate("출처")
+    };
+    i18n.setLocale("ja");
+    const jaValues = {
+      coverage: i18n.translate("2 신규 신호 / 5 전체 신호"),
+      stale: i18n.translate("3 이전 신호"),
+      sources: i18n.translate("2/4 수집 출처"),
+      previous: i18n.translate("이전")
+    };
+    i18n.setLocale("ko");
+    return { en, enValues, jaValues };
+  });
+  if (localeChecks.enValues.coverage !== "Fresh signals: 2 / 5 total signals" ||
+      localeChecks.enValues.stale !== "Stale signals: 3" ||
+      localeChecks.enValues.sources !== "Sources: 2/4" ||
+      localeChecks.enValues.previous !== "Previous" ||
+      localeChecks.enValues.signal !== "Signal" ||
+      localeChecks.enValues.source !== "Source") {
+    throw new Error("English market coverage localization or singular labels are incorrect: " + JSON.stringify(localeChecks.enValues));
+  }
+  if (localeChecks.jaValues.coverage !== "新規シグナル: 2 / 全5件" ||
+      localeChecks.jaValues.stale !== "過去のシグナル: 3" ||
+      localeChecks.jaValues.sources !== "収集ソース: 2/4" ||
+      localeChecks.jaValues.previous !== "前へ") {
+    throw new Error("Japanese market coverage localization or Previous label is incorrect: " + JSON.stringify(localeChecks.jaValues));
+  }
+
   // Exercise the actual filter controls, including a valid zero-result combination.
   await radar.locator('[data-filter="country"]').selectOption("KR");
   await radar.locator('[data-filter="category"]').selectOption("finance");
