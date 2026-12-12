@@ -296,4 +296,44 @@
  dictionaries.ja["국가 정보 미제공"]="市場情報がありません";
  dictionaries.en["연관 트렌드 정보가 없습니다."]="No related trend details are available."; 
  dictionaries.ja["연관 트렌드 정보가 없습니다."]="関連トレンド情報がありません。";
+
+ // Global diffusion map: keep dynamic evidence and playback copy localized in all supported locales.
+ const mapCopy = {
+  "다중 시장 공통 관측":["Shared observation across markets","複数市場で共通して観測"],
+  "단일 시장 관측":["Single-market observation","単一市場での観測"],
+  "관측 신호 · 최초 발원 확정 아님":["Observed signal · origin not established","観測シグナル · 最初の発生源は未確定"],
+  "시장 간 매칭 기준:":["Cross-market matching:","市場間の照合基準:"],
+  "의미 기반 주제 군집이나 전파 인과관계가 아닙니다.":"This is not a semantic topic cluster or evidence of causal propagation.",
+  "동일 제목(공백·대소문자 정규화)이 ":"The same normalized title (whitespace and case) was observed in ",
+  "개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.":" markets. This is a lexical match only; it does not prove cross-country propagation order, causality, or semantic identity.",
+  "관측 기록 타임라인":["Observation timeline","観測タイムライン"],
+  "시간순 정렬 · 전파 경로 아님":["Chronological order · not a propagation path","時系列順 · 拡散経路ではありません"],
+  "관측 순서 탐색":["Explore observation order","観測順序を確認"],
+  "이전":["Previous","前へ"],
+  "다음":["Next","次へ"],
+  "첫 번째 기록을 선택했습니다. 순서는 관측 시각의 정렬이며 전파 경로를 의미하지 않습니다.":["First record selected. The order follows observation timestamps and does not indicate a propagation path.","最初の記録を選択しました。順序は観測時刻によるもので、拡散経路を示すものではありません。"],
+  "지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다. 인과적 전파를 확정하지 않습니다.":["Map lines connect markets in timestamp order where source-observed times are available. They do not establish causal propagation.","地図上の線は、出典の観測時刻がある市場を時系列で結んだものです。因果的な拡散を示すものではありません。"],
+  "출처 관측 시각이 포함된 복수 시장 기록이 부족해 지도 경로를 표시하지 않습니다.":["Not enough multi-market records with source-observed timestamps are available to draw map lines.","出典の観測時刻を含む複数市場の記録が不足しているため、地図上の線は表示しません。"],
+  "출처 관측 시각":["Source-observed time","出典の観測時刻"],
+  "신호 저장 시각 · 출처 관측 시각 미제공":["Signal saved time · source-observed time unavailable","シグナル保存時刻 · 出典の観測時刻なし"],
+  "기록 시각 미확인":["Record time unavailable","記録時刻不明"],
+  "시간상 가장 이른 기록":["Earliest timestamped record","時刻上、最も早い記録"],
+  "이 시장의 첫 관측":["First observation in this market","この市場での初回観測"],
+  "추가 관측":["Additional observation","追加観測"],
+  "최초 관측":["First observed","初回観測"],
+  "관측 시장 지도에서 보기":["View on market map","市場マップで表示"],
+  "링크 미제공":["Link unavailable","リンクなし"],
+  "국가 정보 미제공":["Market information unavailable","市場情報がありません"],
+  "연관 트렌드 정보가 없습니다.":["No related trend details are available.","関連トレンド情報がありません。"]
+ };
+ for (const [ko, values] of Object.entries(mapCopy)) {
+  dictionaries.en[ko] = values[0];
+  dictionaries.ja[ko] = values[1];
+ }
+ dynamicPatterns.en.push(
+  [/^동일 제목\(공백·대소문자 정규화\)이 (\\d+)개 시장에서 관측되었습니다\. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다\.$/, count=>`The same normalized title was observed in ${count} markets. This is a lexical match only; it does not prove cross-country propagation order, causality, or semantic identity.`]
+ );
+ dynamicPatterns.ja.push(
+  [/^동일 제목\(공백·대소문자 정규화\)이 (\\d+)개 시장에서 관측되었습니다\. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다\.$/, count=>`同じ正規化タイトルが${count}市場で観測されました。これは語彙上の一致であり、国間の拡散順序・因果関係・意味上の同一性を証明するものではありません。`]
+ );
 })();
