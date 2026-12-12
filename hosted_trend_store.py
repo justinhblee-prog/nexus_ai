@@ -448,8 +448,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         status = source_status.get("status") if isinstance(source_status, dict) else None
         item["source_status"] = status or "unknown"
         item["stale"] = status != "success"
+        # Use the same stable article key as the observation index above.
+        # Provider labels may be absent or renamed between collection runs.
         key = (
-            item["region"], source_name.strip().casefold(),
+            item["region"],
             " ".join(str(item.get("topic") or "").casefold().split()),
             normalize_source_url(item.get("source_url")) or None,
         )
