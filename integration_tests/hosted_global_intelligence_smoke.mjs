@@ -177,7 +177,13 @@ try {
     throw new Error("Selecting a country replaced the primary world map");
   }
   if (!(await radar.locator(".ngi-market-word").count())) {
-    throw new Error("Selected-country word cloud did not refresh in the right-side detail");
+    const diagnostic = await radar.locator(".ngi-map-detail").evaluate(node => ({
+      text: node.innerText,
+      html: node.querySelector(".ngi-market-word-list")?.innerHTML,
+      selectedCountry: document.querySelector('.ngi-country-shape.is-selected')?.getAttribute("data-map-country"),
+      selectedMarkers: [...document.querySelectorAll(".ngi-map-point.is-selected")].map(point => point.getAttribute("data-map-country"))
+    }));
+    throw new Error("Selected-country word cloud did not refresh in the right-side detail: " + JSON.stringify(diagnostic));
   }
 
   // Race two country requests: the older US response is deliberately slower.
