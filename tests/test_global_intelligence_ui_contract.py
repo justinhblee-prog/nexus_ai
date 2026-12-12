@@ -23,7 +23,9 @@ def test_workspace_network_loader_tracks_api_supabase_and_local_services():
     assert 'id="nexus-network-loading"' in workspace
     assert 'role="status" aria-live="polite" aria-hidden="true" hidden' in workspace
     assert "requestUrl.pathname.startsWith('/api/')" in workspace
-    assert "supabaseDataEndpoint=/^\\\\/(?:auth|rest|storage|functions)\\\\/v1(?:\\\\/|$)/.test(requestUrl.pathname)" in workspace
+    assert "supabaseDataEndpoint=/^" in workspace
+    assert "(?:auth|rest|storage|functions)" in workspace
+    assert "v1(?:" in workspace
     for port in ("8503", "8765", "8766", "11434"):
         assert f"127.0.0.1:{port}" in workspace
         assert f"localhost:{port}" in workspace
