@@ -646,7 +646,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     category_summary.sort(key=lambda row: (-row["signal_count"], -row["market_count"], row["category"].casefold()))
     observed_regions = sorted({region for region, market in market_summary.items() if market.get("signal_count", 0) > 0} | {item["region"] for item in all_items})
     observed_signal_count = len(all_items)
-    observed_source_count = len({str(item.get("source_name")) for item in all_items if item.get("source_name")})
+    observed_source_count = len({identity for item in all_items if (identity := _source_identity(item))})
     observed_market_count = sum(1 for region in REGIONS if market_summary.get(region, {}).get("signal_count", 0) > 0)
     coverage_pct = round(observed_market_count / len(REGIONS) * 100, 1) if REGIONS else 0.0
     global_summary = {
