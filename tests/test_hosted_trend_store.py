@@ -273,7 +273,7 @@ def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
     client = Mock()
     client.select.side_effect = [
         [
-            {"region": "KR", "topic": "인공지능 에이전트", "source_name": "KR Feed",
+            {"region": "KR", "topic": "인공지능 에이전트", "source_name": "",
              "source_url": "https://example.kr/a", "created_at": "2026-12-09T00:00:00Z", "rank_no": 1,
              "canonical_topic_id": "nexus:ai-agent", "canonical_topic_label": "AI agent",
              "canonical_topic_language": "ko", "canonical_topic_match_method": "curated_alias_registry",
@@ -307,6 +307,7 @@ def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
     assert group["languages"] == ["en", "ja", "ko"]
     assert group["regions"] == ["JP", "KR", "US"]
     assert group["market_count"] == 3
+    assert group["source_count"] == 3
     assert group["relationship_claim"] == "verified_entity_identity_only"
     assert [entry["region"] for entry in group["market_evidence"]] == ["KR", "US", "JP"]
     assert result["items"][-1].get("canonical_topic_id") is None
