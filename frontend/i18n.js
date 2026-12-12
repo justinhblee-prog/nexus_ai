@@ -769,5 +769,11 @@
  dictionaries.ja["개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다."]="市場で観測されました。これは語句上の共通観測であり、国をまたぐ拡散順序・因果関係・意味的な同一トピックを証明するものではありません。";
  dictionaries.en["· 이전 관측"]="· Historical observation";
  dictionaries.ja["· 이전 관측"]="· 過去の観測";
+ dictionaries.en["전 세계"]="Worldwide"; dictionaries.ja["전 세계"]="全世界";
+ dictionaries.en["제목 미확인"]="Title unavailable"; dictionaries.ja["제목 미확인"]="タイトル不明";
+ dictionaries.en["출처 점수"]="Source score"; dictionaries.ja["출처 점수"]="ソーススコア";
+ dictionaries.en["수집 소스"]="Collection sources"; dictionaries.ja["수집 소스"]="収集ソース";
+ dictionaries.en["선택 트렌드 뉴스 근거 조회 · 최근 7일"]="Retrieve news evidence for selected trend · last 7 days";
+ dictionaries.ja["선택 트렌드 뉴스 근거 조회 · 최근 7일"]="選択したトレンドのニュース根拠を取得・過去7日間";
 })();
 
