@@ -89,6 +89,8 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("if (related.length) showPropagation(related[0]);", self.js)
         self.assertIn("이 단어와 연결된 개별 관측 신호가 없습니다.", self.js)
         self.assertIn("liveWordCloud.replaceWith(nextWordCloud)", self.js)
+        self.assertIn("const nextPropagationPanel = detached.querySelector", self.js)
+        self.assertIn("livePropagationPanel.replaceWith(nextPropagationPanel)", self.js)
         self.assertIn("overlapsCountryTarget", self.js)
         self.assertIn('aria-label="${selectedRegion ? "선택 국가 트렌드 단어 구름" : "전 세계 트렌드 단어 구름"}">'.replace("\\", ""), self.js)
         self.assertIn("선택 국가 트렌드 단어 구름", self.js)
