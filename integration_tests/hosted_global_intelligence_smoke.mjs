@@ -186,11 +186,11 @@ try {
     return { locale: window.NEXUS_I18N.getLocale(), translated: window.NEXUS_I18N.translate("선택 국가 데이터를 불러오는 중…") };
   });
   const englishLoadingText = await radar.locator(".ngi-detail-loading").innerText();
-  if (!englishLoadingText.includes("Loading selected market data…")) {
+  if (!englishLoadingText.includes("Loading data for the selected country…")) {
     throw new Error("Country loading status did not switch to English: " + JSON.stringify({ englishLoadingProbe, englishLoadingText }));
   }
   await page.evaluate(() => window.NEXUS_I18N.setLocale("ja"));
-  if (!(await radar.locator(".ngi-detail-loading").innerText()).includes("選択した市場データを読み込み中…")) {
+  if (!(await radar.locator(".ngi-detail-loading").innerText()).includes("選択した国のデータを読み込み中…")) {
     throw new Error("Country loading status did not switch to Japanese");
   }
   await page.evaluate(() => window.NEXUS_I18N.setLocale("ko"));
