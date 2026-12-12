@@ -642,3 +642,11 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+    def test_cross_market_panel_names_markets_missing_individual_source_evidence(self):
+        self.assertIn("shared?.markets_without_source_evidence", self.js)
+        self.assertIn("marketsWithoutEvidenceLabel", self.js)
+        self.assertIn('data-i18n="개별 출처 근거 미확인 시장"', self.js)
+        dictionary = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        key = json.dumps("개별 출처 근거 미확인 시장", ensure_ascii=False)
+        self.assertIn('dictionaries.en[' + key + ']', dictionary)
+        self.assertIn('dictionaries.ja[' + key + ']', dictionary)
