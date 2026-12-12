@@ -218,7 +218,7 @@
       placedWordBoxes.push({ ...position, width: boxWidth, height: boxHeight });
       const marketClass = word.marketCount >= 4 ? "is-global" : word.marketCount >= 2 ? "is-multi" : "is-local";
       const selectedClass = selectedRegion && word.marketCodes.includes(selectedRegion) ? " is-selected-market" : "";
-      return `<button type="button" class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" style="left:${(position.x / 1000 * 100).toFixed(2)}%;top:${(position.y / 500 * 100).toFixed(2)}%;--word-size:${fontSize}px;--word-delay:${(index % 9) * 0.13}s" title="${esc(word.term)} · ${number(word.count)}개 관측 · ${number(word.marketCount)}개 국가" aria-label="${esc(word.term)} · ${number(word.count)}개 관측 · ${number(word.marketCount)}개 국가" aria-pressed="false">${esc(word.term)}</button>`;
+      return `<span class="ngi-map-word ${marketClass}${selectedClass}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" style="left:${(position.x / 1000 * 100).toFixed(2)}%;top:${(position.y / 500 * 100).toFixed(2)}%;--word-size:${fontSize}px;--word-delay:${(index % 9) * 0.13}s" title="${esc(word.term)} · ${number(word.count)}개 관측 · ${number(word.marketCount)}개 국가">${esc(word.term)}</span>`;
     }).join("");
     const marketWordSource = selectedRegion ? selectedMarketTrends : trends;
     const marketWordStats = collectTrendWords(marketWordSource).slice(0, 8);
@@ -243,7 +243,7 @@
         <g class="ngi-country-shapes" fill-rule="evenodd">${countryShapes}</g>
         <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g><g class="ngi-map-propagation-routes" data-map-propagation-routes aria-hidden="true"></g>
         <text class="ngi-map-label" x="115" y="275">아메리카</text><text class="ngi-map-label" x="475" y="55">유럽·아프리카</text><text class="ngi-map-label" x="770" y="300">아시아·태평양</text>
-      </svg><div class="ngi-map-word-cloud" data-map-word-cloud aria-label="전 세계 트렌드 단어 구름">${globalWordMarkup || '<div class="ngi-word-cloud-empty">아직 수집된 트렌드 단어가 없습니다.</div>'}</div></div>
+      </svg><div class="ngi-map-word-cloud" data-map-word-cloud aria-label="전 세계 트렌드 단어 구름" aria-hidden="true">${globalWordMarkup || '<div class="ngi-word-cloud-empty">아직 수집된 트렌드 단어가 없습니다.</div>'}</div></div>
       <aside class="ngi-map-detail" data-map-detail aria-live="polite">
         <div class="ngi-map-detail-head"><span class="ngi-kicker">시장 분석</span><strong>${esc(selectedRegion ? (localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === selectedRegion)) || coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.name || selectedRegion) : '시장 선택 대기')}</strong></div>
         <p class="ngi-map-detail-summary" data-map-summary>${esc(selectedRegion ? '선택 시장의 수집 현황을 불러왔습니다.' : '지도에서 국가를 선택하면 수집 상태와 해당 시장의 트렌드를 이 패널에서 확인할 수 있습니다.')}</p>
