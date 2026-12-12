@@ -93,7 +93,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("livePropagationPanel.replaceWith(nextPropagationPanel)", self.js)
         self.assertIn("normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence", self.js)
         self.assertIn("overlapsCountryTarget", self.js)
-        self.assertIn('aria-label="${selectedRegion ? "선택 국가 트렌드 단어 구름" : "전 세계 트렌드 단어 구름"}">'.replace("\\", ""), self.js)
+        self.assertIn('aria-label="${esc(tr(selectedRegion ? "선택 국가 트렌드 단어 구름" : "전 세계 트렌드 단어 구름"))}"', self.js)
         self.assertIn("선택 국가 트렌드 단어 구름", self.js)
         self.assertIn("#view-dashboard>#metrics", (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8"))
         self.assertIn("#view-dashboard>#dashboard-main", (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8"))
