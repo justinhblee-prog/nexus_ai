@@ -210,11 +210,14 @@
       const fontSize = Math.round(Math.min(27, Math.max(12, 12 + Math.log2(word.count + 1) * 3.4)));
       const boxWidth = Math.min(220, Math.max(54, [...word.term].length * fontSize * 0.66 + 24)), boxHeight = fontSize + 18;
       let position = { x: centerX, y: centerY };
-      for (let attempt = 0; attempt < 34; attempt += 1) {
-        const radius = attempt === 0 ? 0 : 18 + Math.ceil(attempt / 6) * 22, angle = index * 2.399963 + attempt * 2.399963;
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        const radius = attempt === 0 ? 0 : 18 + Math.ceil(attempt / 6) * 18, angle = index * 2.399963 + attempt * 2.399963;
         const candidate = { x: Math.max(48, Math.min(952, centerX + Math.cos(angle) * radius)), y: Math.max(58, Math.min(458, centerY + Math.sin(angle) * radius)) };
-        const overlaps = placedWordBoxes.some((box) => Math.abs(candidate.x - box.x) < (boxWidth + box.width) / 2 + 9 && Math.abs(candidate.y - box.y) < (boxHeight + box.height) / 2 + 7);
-        position = candidate; if (!overlaps) break;
+        const overlapsWord = placedWordBoxes.some((box) => Math.abs(candidate.x - box.x) < (boxWidth + box.width) / 2 + 9 && Math.abs(candidate.y - box.y) < (boxHeight + box.height) / 2 + 7);
+        // Keep interactive labels away from the configured country hit targets so a word
+        // never blocks the map control underneath it (especially dense East Asia markers).
+        const overlapsCountryTarget = mapPoints.some((point) => Math.hypot(candidate.x - point.x, candidate.y - point.y) < Math.max(42, boxWidth / 2 + 22));
+        position = candidate; if (!overlapsWord && !overlapsCountryTarget) break;
       }
       placedWordBoxes.push({ ...position, width: boxWidth, height: boxHeight });
       const marketClass = word.marketCount >= 4 ? "is-global" : word.marketCount >= 2 ? "is-multi" : "is-local";
