@@ -94,6 +94,15 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#view-dashboard>#dashboard-main", (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8"))
         self.assertIn(".ngi-map-word-cloud", (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8"))
 
+    def test_global_diffusion_evidence_and_playback_copy_is_localized(self):
+        i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        for phrase in ("관측 기록 타임라인", "시간순 정렬 · 전파 경로 아님", "지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다.", "출처 관측 시각이 포함된 복수 시장 기록이 부족해 지도 경로를 표시하지 않습니다.", "관측 순서 탐색"):
+            self.assertIn(phrase, i18n)
+        self.assertIn('dictionaries.en[ko] = values[0]', i18n)
+        self.assertIn('dictionaries.ja[ko] = values[1]', i18n)
+        self.assertIn('dynamicPatterns.en.push', i18n)
+        self.assertIn('dynamicPatterns.ja.push', i18n)
+
     def test_mobile_trend_cards_keep_text_column_full_width(self):
         self.assertIn("@media(max-width:680px)", self.html)
         self.assertIn("#trends .trend{grid-template-columns:minmax(0,1fr);width:100%;min-width:0}", self.html)
