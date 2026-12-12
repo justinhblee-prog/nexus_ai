@@ -641,14 +641,6 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'dictionaries.ja["{label}"]', locale)
 
 
-    def test_cross_language_cards_show_timestamp_provenance_and_recorded_time(self):
-        self.assertIn('const isSourceObservation = entry.timestamp_basis === "source_observed_at";', self.js)
-        self.assertIn('const timestampBasisLabel = isSourceObservation', self.js)
-        self.assertIn('recordedTimeLabel(entry.recorded_at)', self.js)
-        self.assertIn('<div class="ngi-overlap-source">${sourceMarkup}${timestampMarkup}</div>', self.js)
-        self.assertIn('신호 저장 시각 · 출처 관측 시각 미제공', self.js)
-        self.assertIn('출처 관측 시각', self.i18n)
-
     def test_cross_market_panel_names_markets_missing_individual_source_evidence(self):
         self.assertIn("shared?.markets_without_source_evidence", self.js)
         self.assertIn("marketsWithoutEvidenceLabel", self.js)

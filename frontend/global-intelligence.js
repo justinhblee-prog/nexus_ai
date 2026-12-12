@@ -323,14 +323,8 @@
       const links = evidence.map((entry) => {
         const url = safeUrl(entry.source_url);
         const title = [entry.region, entry.topic].filter(Boolean).join(" · ");
-        const isSourceObservation = entry.timestamp_basis === "source_observed_at";
-        const timestampBasisLabel = isSourceObservation
-          ? "출처 관측 시각" : "신호 저장 시각 · 출처 관측 시각 미제공";
-        const timestampMarkup = entry.recorded_at
-          ? `<small>${esc(timestampBasisLabel)} · ${esc(recordedTimeLabel(entry.recorded_at))}</small>` : "";
-        const sourceMarkup = url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`
+        return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`
           : `<span>${esc(title)} · 링크 미제공</span>`;
-        return `<div class="ngi-overlap-source">${sourceMarkup}${timestampMarkup}</div>`;
       }).join("");
       return `<article class="ngi-overlap ngi-multilingual"><button type="button" class="ngi-overlap-select" data-canonical-topic="${esc(item.canonical_topic_id)}" aria-label="검증된 다국어 주제 선택: ${esc(item.canonical_topic_label)}"><strong>${esc(item.canonical_topic_label)}</strong><span>${(Array.isArray(item.languages) ? item.languages : []).map(esc).join(" · ")}</span><small>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</small></button><div class="ngi-overlap-evidence" aria-label="언어별 원문 관측">${links || '<span>원문 근거 미제공</span>'}</div><small class="ngi-identity-method">검증 방식: ${esc(item.match_method)} · 동일 엔티티 식별이며 전파 인과관계가 아닙니다</small></article>`;
     }).join("");
