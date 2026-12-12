@@ -39,11 +39,11 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
                        "시장별 출처 근거 미제공", "원문 근거 미제공", "원문 링크 미제공",
                        "글로벌 트렌드 인텔리전스 대시보드"):
             self.assertIn(json.dumps(source, ensure_ascii=False) + \":\", dictionary)
-        for locale in ("en", "ja"):
-            section = re.search(r'"' + locale + r'":\\{([\\s\\S]*?)\\},?"' + ("ja" if locale == "en" else "ko") + r'":', dictionary)
-            self.assertIsNotNone(section)
+        english = dictionary.split('"en":{', 1)[1].split('},"ja":', 1)[0]
+        japanese = dictionary.split('"ja":{', 1)[1].split('},"ko":', 1)[0]
+        for section in (english, japanese):
             for source in ("아메리카", "유럽·아프리카", "아시아·태평양", "국가별 트렌드 단어", "시장별 출처 근거 미제공"):
-                self.assertIn(json.dumps(source, ensure_ascii=False) + \":\", section.group(1))
+                self.assertIn(json.dumps(source, ensure_ascii=False) + ":", section)
 
     def test_dashboard_renders_real_global_observation_timeline(self):
         self.assertIn('Array.isArray(data.global_timeseries)', self.js)
