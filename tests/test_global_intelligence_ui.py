@@ -525,5 +525,18 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(korean_label, locale)
 
 
+    def test_market_coverage_metrics_use_korean_source_copy_with_en_ja_translations(self):
+        source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        for korean_label in ("신호", "신규 /", "이전", "출처"):
+            self.assertIn(korean_label, source)
+            self.assertIn(f'dictionaries.en["{korean_label}"]', locale)
+            self.assertIn(f'dictionaries.ja["{korean_label}"]', locale)
+        self.assertNotIn("<small>signals</small>", source)
+        self.assertNotIn(" fresh / ", source)
+        self.assertNotIn(" stale", source)
+        self.assertNotIn(" sources", source)
+
+
 if __name__ == "__main__":
     unittest.main()
