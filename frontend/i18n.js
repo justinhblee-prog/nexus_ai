@@ -13,6 +13,8 @@
    [/^(\d+)개 작업$/, a=>`${a} jobs`],
    [/^(\d+)개 시장 · (\d+)개 출처$/, (a,b)=>`${a} markets · ${b} sources`],
    [/^(.+)개 관측 · (.+)개 국가$/, (a,b)=>`${a} observations · ${b} markets`],
+   [/^(\\d+)개 단어$/, count=>`${count} words`],
+   [/^(.+) · (.+)개 관측 · (.+)개 국가$/, (term,count,markets)=>`${term} · ${count} observations · ${markets} markets`],
    [/^(\d+)개 표시 \/ 조회된 (\d+)개 · 전체 관측 (\d+)개$/, (a,b,c)=>`${a} shown / ${b} loaded · ${c} total observations`],
    [/^(.+) · 링크 미제공$/, label=>`${translateText(label)} · link unavailable`],
    [/^검증 방식: (.+) · 동일 엔티티 식별이며 전파 인과관계가 아닙니다$/, method=>`Verification: ${translateText(method)} · entity identity only; not propagation causality`],
@@ -33,6 +35,8 @@
    [/^(\d+)개 작업$/, a=>`${a}件のジョブ`],
    [/^(\d+)개 시장 · (\d+)개 출처$/, (a,b)=>`${a}市場 · ${b}情報源`],
    [/^(.+)개 관측 · (.+)개 국가$/, (a,b)=>`${a}件の観測 · ${b}市場`],
+   [/^(\\d+)개 단어$/, count=>`${count}ワード`],
+   [/^(.+) · (.+)개 관측 · (.+)개 국가$/, (term,count,markets)=>`${term} · ${count}件の観測 · ${markets}市場`],
    [/^(\d+)개 표시 \/ 조회된 (\d+)개 · 전체 관측 (\d+)개$/, (a,b,c)=>`${a}件表示 / ${b}件取得 · 観測合計 ${c}件`],
    [/^(.+) · 링크 미제공$/, label=>`${translateText(label)} · リンクなし`],
    [/^검증 방식: (.+) · 동일 엔티티 식별이며 전파 인과관계가 아닙니다$/, method=>`検証方法: ${translateText(method)} · エンティティの同一性のみを示し、伝播の因果関係ではありません`],
@@ -260,6 +264,10 @@
  dictionaries.en["주 메뉴"]="Main menu";
  dictionaries.ja["주 메뉴"]="メインメニュー";
  dictionaries.en["글로벌 트렌드 인텔리전스"]="Global Trend Intelligence";
+ dictionaries.en["단어 크기 = 관측 건수 · 색상과 강조 = 관측 국가 수 · 단어를 누르면 관련 시장과 트렌드를 확인할 수 있습니다."]="Word size reflects observed records; color and emphasis show the number of markets. Select a word to inspect related markets and trends.";
+ dictionaries.ja["단어 크기 = 관측 건수 · 색상과 강조 = 관측 국가 수 · 단어를 누르면 관련 시장과 트렌드를 확인할 수 있습니다."]="単語の大きさは観測件数、色と強調は観測市場数を示します。単語を選ぶと関連市場とトレンドを確認できます。";
+ dictionaries.en["전 세계 트렌드 단어 구름"]="Global trend word cloud";
+ dictionaries.ja["전 세계 트렌드 단어 구름"]="世界のトレンドワードクラウド";
  dictionaries.ja["글로벌 트렌드 인텔리전스"]="グローバルトレンドインテリジェンス";
  dictionaries.en["전 세계 핵심 단어와 국가별 확산 흐름"]="Global keywords and country-level spread";
  dictionaries.ja["전 세계 핵심 단어와 국가별 확산 흐름"]="世界の主要キーワードと国別の拡散";
