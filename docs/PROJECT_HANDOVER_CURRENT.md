@@ -1,3 +1,22 @@
+## Current authoritative handover — 2026-12-13 — propagation evidence gate
+
+### Repository and review state
+- Canonical repository: `justinhblee-prog/nexus_ai`; use no retired Shorts repository.
+- Current candidate: Draft PR [#175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, base `integration/nexus-combined-runtime-studio-20261210`. Keep OPEN / DRAFT / UNMERGED.
+
+### Global Intelligence acceptance
+- Country selection preserves the mounted map and updates the right-side analysis rail. Inline loading, request-race protection, and KO/EN/JA loading-state localization are covered by browser smoke tests.
+- A chronological observation ledger is not a propagation path. The UI now renders directional map arcs only from explicit source-linked/documented relationships carrying `observed_relationship` status and immutable evidence IDs. Exact-title matches and timestamp order alone never create arcs.
+- The current trend API does not yet provide those relationship records for ordinary cross-market exact-title groups. Consequently the truthful current UI is market nodes + source timeline + an explicit no-evidence route state; evidence-backed route ingestion remains unfinished.
+- KO/EN/JA strings and static contract coverage were added. See `docs/global-trend-propagation-experience.md` and the newest entry in `docs/DEVELOPMENT_WORK_LEDGER.md`.
+
+### Safety and remaining acceptance
+- CI must pass on the final exact PR head before treating this change as verified. Do not treat an older Vercel Preview as containing the latest commit; the Free daily deployment limit has previously blocked new Preview builds.
+- Real signed-in hosted journey, physical Windows GPU/Ollama/WhisperX/Qwen3-TTS acceptance, owner-approved live Supabase migration window, private-only YouTube E2E authorization, and TikTok app/creator approval remain separate gates.
+- No live DB writes/migrations, worker activation, Auth/ACL/credential changes, provider publication, Production deployment, merge, main-branch write, force-push/history rewrite, paid upgrade, or alternate hosting. Human approval remains mandatory before publishing.
+
+---
+
 ## Current authoritative handover — 2026-12-11 — PR #175 current application/test snapshot
 
 ### Repository and Preview
