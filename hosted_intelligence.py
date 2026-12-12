@@ -101,14 +101,15 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
 def build_intelligence_snapshot(rows: Iterable[dict[str, Any]], *, limit: int = 100) -> dict[str, Any]:
     """Return normalized trends and aggregate counts without inventing measurements."""
     safe_limit = max(1, min(int(limit), 500))
-    trends = [item for row in rows if (item := normalize_trend(row)) is not None][:safe_limit]
+    normalized_trends = [item for row in rows if (item := normalize_trend(row)) is not None]
+    trends = normalized_trends[:safe_limit]
     country_counts = Counter(item["country_code"] or "GLOBAL" for item in trends)
     region_counts = [
         {"country_code": country, "trend_count": count}
         for country, count in sorted(country_counts.items(), key=lambda pair: (-pair[1], pair[0]))
     ]
     observed = []
-    for item in trends:
+    for item in normalized_trends:
         if not item["observed_at"]:
             continue
         parsed = datetime.fromisoformat(item["observed_at"].replace("Z", "+00:00"))
