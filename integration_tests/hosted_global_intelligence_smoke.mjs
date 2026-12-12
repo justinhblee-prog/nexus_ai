@@ -133,7 +133,7 @@ try {
 
   // Race two country requests: the older US response is deliberately slower.
   // The newer KR selection must remain authoritative without replacing the map.
-  const mapNodeBeforeRace = await radar.locator(".ngi-world-map").evaluate(node => node);
+  await radar.locator(".ngi-world-map").evaluate(node => { node.dataset.raceIdentity = "preserve-map"; });
   await radar.locator('.ngi-country-shape[data-map-country="US"]').click();
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
   await page.waitForFunction(() => {
@@ -143,7 +143,7 @@ try {
   if (await radar.locator('.ngi-country-shape[data-map-country="KR"].is-selected').count() !== 1) {
     throw new Error("A stale country response overrode the latest selected market");
   }
-  if (await radar.locator(".ngi-world-map").evaluate(node => node) !== mapNodeBeforeRace) {
+  if (await radar.locator('.ngi-world-map[data-race-identity="preserve-map"]').count() !== 1) {
     throw new Error("Rapid country selection replaced the mounted world map");
   }
   if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes("대한민국")) {
