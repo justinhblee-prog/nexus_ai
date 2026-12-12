@@ -217,6 +217,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn('root.innerHTML =', load_block[load_block.index('} else {'):])
         self.assertIn('root.querySelectorAll("[data-map-country]")', load_block)
 
+    def test_map_country_controls_expose_and_update_pressed_state_accessibly(self):
+        self.assertIn('role="button" tabindex="0" aria-pressed="${point.code === selectedRegion}"', self.js)
+        self.assertIn('point.setAttribute("aria-pressed", String(selected));', self.js)
+        self.assertIn('marker.setAttribute("aria-pressed", String(selected));', self.js)
+        self.assertIn('event.key === "Enter" || event.key === " "', self.js)
+        self.assertIn('loading.setAttribute("aria-live", "polite")', self.js)
+
     def test_world_map_is_primary_and_country_selection_calls_region_api(self):
         self.assertIn("ngi-map-intelligence", self.js)
         self.assertIn("글로벌 상승 신호", self.js)
