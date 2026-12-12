@@ -626,6 +626,18 @@ for _contract_name, _contract_test in tuple(globals().items()):
             _bind_global_intelligence_contract(_contract_test),
         )
 
+
+def test_global_intelligence_source_link_and_first_observation_suffix_are_localized():
+    source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    expected = {
+        "원문 ↗": ("Original ↗", "原文 ↗"),
+        "· 최초 관측": ("· First observed", "· 初回観測"),
+    }
+    for korean, (english, japanese) in expected.items():
+        assert f'dictionaries.en["{korean}"]="{english}"' in source
+        assert f'dictionaries.ja["{korean}"]="{japanese}"' in source
+
+
 def test_browser_smoke_exercises_real_pointer_hit_inside_country_shape():
     smoke = (ROOT / "integration_tests" / "hosted_global_intelligence_smoke.mjs").read_text(encoding="utf-8")
 
