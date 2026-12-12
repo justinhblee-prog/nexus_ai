@@ -123,8 +123,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             "키프레임 값",
         ):
             with self.subTest(korean=korean):
-                self.assertIn(f'dictionaries.en[{korean!r}]', i18n)
-                self.assertIn(f'dictionaries.ja[{korean!r}]', i18n)
+                self.assertIn(f'dictionaries.en["{korean}"]', i18n)
+                self.assertIn(f'dictionaries.ja["{korean}"]', i18n)
         self.assertIn("const attributes=['title','placeholder','aria-label','alt']", i18n)
 
     def test_audio_timeline_waveform_uses_real_private_asset_audio(self):
