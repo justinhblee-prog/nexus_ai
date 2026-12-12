@@ -353,7 +353,10 @@ try {
       localeChecks.jaValues.identityEvidenceLink !== "識別根拠 ↗" ||
       localeChecks.jaValues.staleBadge !== "· 過去の観測" ||
       localeChecks.jaValues.marketMetric !== "3市場" ||
-      localeChecks.jaValues.signalMetric !== "8件のシグナル · 3市場") {
+      localeChecks.jaValues.signalMetric !== "8件のシグナル · 3市場" ||
+      localeChecks.jaValues.worldwide !== "全世界" || localeChecks.jaValues.titleFallback !== "タイトル不明" ||
+      localeChecks.jaValues.scoreFallback !== "ソーススコア" || localeChecks.jaValues.sourcesFallback !== "収集ソース" ||
+      localeChecks.jaValues.gdeltAction !== "選択したトレンドのニュース根拠を取得・過去7日間") {
     throw new Error("Japanese market coverage localization or Previous label is incorrect: " + JSON.stringify(localeChecks.jaValues));
   }
 
