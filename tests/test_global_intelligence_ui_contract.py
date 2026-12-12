@@ -16,6 +16,23 @@ def test_global_intelligence_loading_state_is_accessible():
     assert 'class="ngi-loading-skeleton" aria-hidden="true"' in source
 
 
+def test_workspace_network_loader_tracks_api_supabase_and_local_services():
+    workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+    i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+
+    assert 'id="nexus-network-loading"' in workspace
+    assert 'role="status" aria-live="polite" aria-hidden="true" hidden' in workspace
+    assert "requestUrl.pathname.startsWith('/api/')" in workspace
+    assert "supabaseDataEndpoint=/^\\\\/(?:auth|rest|storage|functions)\\\\/v1(?:\\\\/|$)/.test(requestUrl.pathname)" in workspace
+    for port in ("8503", "8765", "8766", "11434"):
+        assert f"127.0.0.1:{port}" in workspace
+        assert f"localhost:{port}" in workspace
+    assert "activeNetworkRequests+=1" in workspace
+    assert "activeNetworkRequests=Math.max(0,activeNetworkRequests-1)" in workspace
+    assert 'dictionaries.en["데이터 불러오는 중…"]' in i18n
+    assert 'dictionaries.ja["데이터 불러오는 중…"]' in i18n
+
+
 def test_global_intelligence_loading_animation_respects_reduced_motion():
     styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
 
