@@ -108,6 +108,22 @@ class HostedIntelligenceTests(unittest.TestCase):
         ])
         self.assertEqual(result["as_of"], "2026-12-03T09:00:00Z")
 
+    def test_normalize_trend_does_not_treat_storage_creation_as_observation_time(self):
+        item = normalize_trend({
+            "topic": "Stored row",
+            "created_at": "2026-12-03T10:00:00Z",
+        })
+        self.assertEqual(item["observed_at"], "")
+
+    def test_normalize_trend_preserves_explicit_provider_observation_time(self):
+        timestamp = "2026-12-03T09:30:00Z"
+        item = normalize_trend({
+            "topic": "Provider observed row",
+            "created_at": "2026-12-03T10:00:00Z",
+            "observed_at": timestamp,
+        })
+        self.assertEqual(item["observed_at"], timestamp)
+
     def test_zero_source_rank_is_preserved_instead_of_falling_back(self):
         item = normalize_trend({"topic": "A", "source_rank": 0, "rank_no": 7})
         self.assertEqual(item["source_rank"], 0)
