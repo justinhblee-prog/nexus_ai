@@ -84,6 +84,9 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
 
     def test_dashboard_is_map_first_and_word_cloud_follows_selected_market(self):
         self.assertIn("const wordCloudItems = selectedRegion ? selectedMarketTrends : trends;", self.js)
+        self.assertIn('class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="', self.js)
+        self.assertIn("const nextWordCloud = detached.querySelector", self.js)
+        self.assertIn("liveWordCloud.replaceWith(nextWordCloud)", self.js)
         self.assertIn("선택 국가 트렌드 단어 구름", self.js)
         self.assertIn("#view-dashboard>#metrics", (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8"))
         self.assertIn("#view-dashboard>#dashboard-main", (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8"))
