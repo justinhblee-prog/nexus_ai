@@ -720,3 +720,37 @@ def test_global_map_labels_and_region_names_use_active_locale():
     ):
         assert f'tr("{key}")' in source or f'tr(\'{key}\')' in source
     assert 'aria-label="${esc(tr("세계 시장 지도"))}"' in source
+
+def test_map_and_big_data_keyword_visualization_are_separate_layers():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    map_start = source.index('const mapMarkup =')
+    map_end = source.index('const jobs = Array.isArray(pipeline.jobs)', map_start)
+    map_markup = source[map_start:map_end]
+    assert 'data-map-word-cloud' not in map_markup
+    assert 'ngi-map-word-cloud' not in map_markup
+    assert 'const wordAnalyticsMarkup =' in source
+    assert 'data-map-word-cloud' in source[source.index('const wordAnalyticsMarkup ='):map_end]
+    assert 'class="ngi-word-analytics-layout"' in source
+    assert 'class="ngi-word-ranking"' in source
+    assert '$' + '{wordAnalyticsMarkup}' in source
+    assert 'collectTrendWords(wordCloudItems)' in source
+    assert 'word.count' in source and 'word.marketCount' in source
+    assert '#global-intelligence-root .ngi-word-analytics .ngi-map-word-cloud' in styles
+    assert 'prefers-reduced-motion:reduce' in styles
+    assert 'position:relative;inset:auto;transform:none' in styles
+
+
+def test_keyword_analytics_copy_is_localized_for_all_supported_locales():
+    source = (ROOT / "frontend/i18n.js").read_text(encoding="utf-8")
+    required = (
+        "국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다.",
+        "실제 관측 키워드 분석",
+        "수집된 트렌드 제목에서 추출한 키워드입니다. 크기는 관측 트렌드 수, 국가 수는 해당 키워드가 관측된 시장 수를 나타냅니다.",
+        "실제 관측 키워드 시각화",
+        "관측 빈도 상위 키워드",
+        "분석할 실제 키워드 데이터가 없습니다.",
+    )
+    for phrase in required:
+        assert 'dictionaries.en["' + phrase + '"]' in source
+        assert 'dictionaries.ja["' + phrase + '"]' in source
