@@ -203,8 +203,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertEqual(mapped, configured)
 
     def test_country_refresh_keeps_map_mounted_and_announces_inline_loading(self):
-        load_start = self.js.indexOf('const load = async (region = "", options = {})')
-        load_end = self.js.indexOf('const fetchEvidence = async (trend)', load_start)
+        load_start = self.js.find('const load = async (region = "", options = {})')
+        load_end = self.js.find('const fetchEvidence = async (trend)', load_start)
+        self.assertGreaterEqual(load_start, 0)
+        self.assertGreater(load_end, load_start)
         load_block = self.js[load_start:load_end]
         self.assertIn('existingDetail.setAttribute("aria-busy", "true")', load_block)
         self.assertIn('loading.className = "ngi-detail-loading"', load_block)
