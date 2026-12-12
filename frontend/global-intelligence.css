@@ -1103,3 +1103,50 @@
 #global-intelligence-root .ngi-overlap-source{display:grid;gap:2px;min-width:0;max-width:100%}
 #global-intelligence-root .ngi-overlap-source small{font-size:9px;line-height:1.4;color:var(--ngi-muted,#94a3b8);letter-spacing:0}
 #global-intelligence-root .ngi-overlap-source a,#global-intelligence-root .ngi-overlap-source span{overflow-wrap:anywhere}
+
+
+/* Separate the map's geographic signal from the vocabulary/data visualization layer. */
+#global-intelligence-root .ngi-word-analytics{
+  border-color:#29435a;
+  background:radial-gradient(ellipse at 8% 0%,#1a526b30,transparent 44%),linear-gradient(145deg,#0b1421,#080e19);
+}
+#global-intelligence-root .ngi-word-analytics .ngi-section-head h3{font-size:20px}
+#global-intelligence-root .ngi-word-analytics-layout{
+  display:grid;grid-template-columns:minmax(0,1.65fr) minmax(250px,.75fr);gap:18px;align-items:stretch;
+}
+#global-intelligence-root .ngi-word-analytics .ngi-map-word-cloud{
+  position:relative;inset:auto;transform:none;aspect-ratio:auto;min-height:260px;
+  display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;
+  gap:9px 11px;padding:22px;border:1px solid #203b52;border-radius:13px;
+  background:radial-gradient(ellipse at 50% 48%,#16415b55,transparent 68%),#060d18;
+  pointer-events:auto;
+}
+#global-intelligence-root .ngi-word-analytics .ngi-map-word{
+  position:relative;inset:auto;transform:none;display:inline-flex;flex-direction:column;align-items:center;gap:3px;
+  max-width:100%;overflow:visible;white-space:normal;padding:9px 12px;
+  border:1px solid #294d65;border-radius:10px;background:#0b1b2a;color:#9deaff;
+  box-shadow:0 5px 18px #0005;animation:ngi-word-breathe 5s ease-in-out infinite;
+}
+#global-intelligence-root .ngi-word-analytics .ngi-map-word strong{font-size:var(--word-size,14px);line-height:1.2}
+#global-intelligence-root .ngi-word-analytics .ngi-map-word small{font-size:9px;font-weight:600;color:#91aabe;text-shadow:none;letter-spacing:0}
+#global-intelligence-root .ngi-word-analytics .ngi-map-word.is-global{border-color:#35718a;background:#0b2635;color:#79e8ff}
+#global-intelligence-root .ngi-word-analytics .ngi-map-word.is-multi{border-color:#356c5c;background:#0b211d;color:#9de5c4}
+#global-intelligence-root .ngi-word-analytics .ngi-map-word.is-local{border-color:#514574;background:#19152b;color:#d3c3ff}
+#global-intelligence-root .ngi-word-analytics .ngi-map-word.is-selected,
+#global-intelligence-root .ngi-word-analytics .ngi-map-word:hover,
+#global-intelligence-root .ngi-word-analytics .ngi-map-word:focus-visible{
+  transform:translateY(-2px);border-color:#f4cf79;background:#182b3c;color:#fff;outline:none;
+}
+#global-intelligence-root .ngi-word-ranking{
+  display:grid;align-content:start;gap:10px;padding:15px;border:1px solid #20364d;border-radius:13px;background:#070e19;
+}
+#global-intelligence-root .ngi-word-ranking>strong{font-size:12px;color:#d8e8f5;margin-bottom:2px}
+#global-intelligence-root .ngi-word-rank{display:grid;grid-template-columns:22px minmax(70px,.75fr) minmax(55px,1fr) auto;align-items:center;gap:8px;min-width:0}
+#global-intelligence-root .ngi-word-rank>span{font-size:9px;color:#6e8ba5;font-variant-numeric:tabular-nums}
+#global-intelligence-root .ngi-word-rank>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#d8eaf7}
+#global-intelligence-root .ngi-word-rank>i{height:5px;overflow:hidden;border-radius:99px;background:#17283a}
+#global-intelligence-root .ngi-word-rank>i em{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#3e9cbd,#79e5d1)}
+#global-intelligence-root .ngi-word-rank>small{font-size:9px;color:#8ea6bb;white-space:nowrap}
+@media(max-width:900px){#global-intelligence-root .ngi-word-analytics-layout{grid-template-columns:minmax(0,1fr)}#global-intelligence-root .ngi-word-ranking{grid-template-columns:1fr 1fr}#global-intelligence-root .ngi-word-ranking>strong{grid-column:1/-1}}
+@media(max-width:620px){#global-intelligence-root .ngi-word-analytics .ngi-map-word-cloud{min-height:210px;padding:12px;gap:6px}#global-intelligence-root .ngi-word-analytics .ngi-map-word{padding:7px 9px}#global-intelligence-root .ngi-word-ranking{grid-template-columns:1fr}#global-intelligence-root .ngi-word-ranking>strong{grid-column:auto}#global-intelligence-root .ngi-word-rank{grid-template-columns:20px minmax(60px,.8fr) minmax(40px,1fr) auto}}
+@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-word-analytics .ngi-map-word{animation:none;transition:none}}
