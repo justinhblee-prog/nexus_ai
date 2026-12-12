@@ -410,6 +410,10 @@ class TestDynamicGlobalIntelligenceI18n(unittest.TestCase):
             r"/^검증 방식: (.+) · 동일 엔티티 식별이며 전파 인과관계가 아닙니다$/",
             r"/^시장 간 매칭 기준: (.+) · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다\.$/",
             r"/^저장된 기록 (\d+)건 · 전파 경로 아님$/",
+        r"/^1차 승인 요청: (.+)$/",
+        r"/^관측 출처 열기: (.+)$/",
+        r"/^공통 관측 트렌드 선택: (.+)$/",
+        r"/^검증된 다국어 주제 선택: (.+)$/",
         )
         for pattern in required_patterns:
             self.assertIn(pattern, self.source)
