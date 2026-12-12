@@ -528,28 +528,33 @@
           return String(a.region || "").localeCompare(String(b.region || ""));
         });
 
-      // Draw only timestamp-backed observation order. This is a visual sequence of evidence,
-      // not a claim that one market caused another market's trend.
-      const routeCodes = [];
-      rawEvidenceTimeline.forEach((entry) => {
-        const code = String(entry.region || "").trim().toUpperCase();
-        if (entry.timestamp_basis === "source_observed_at" && Number.isFinite(entry._time)
-          && NEXUS_MARKET_COORDINATES[code] && routeCodes[routeCodes.length - 1] !== code) routeCodes.push(code);
-      });
-      const routeMarkup = routeCodes.slice(1).map((code, index) => {
-        const from = NEXUS_MARKET_COORDINATES[routeCodes[index]];
-        const to = NEXUS_MARKET_COORDINATES[code];
+      // A timestamp sequence is not a relationship. Draw a directional arc only when
+      // the API supplies an explicit, source-backed relationship with immutable evidence IDs.
+      const supportedRelationships = (Array.isArray(shared?.relationships) ? shared.relationships : [])
+        .filter((relationship) => {
+          const from = String(relationship?.from_market || "").trim().toUpperCase();
+          const to = String(relationship?.to_market || "").trim().toUpperCase();
+          const evidenceIds = Array.isArray(relationship?.evidence_ids)
+            ? relationship.evidence_ids.filter((id) => typeof id === "string" && id.trim()) : [];
+          return from !== to && NEXUS_MARKET_COORDINATES[from] && NEXUS_MARKET_COORDINATES[to]
+            && ["source_link", "documented_association"].includes(relationship?.kind)
+            && relationship?.status === "observed_relationship" && evidenceIds.length > 0;
+        });
+      const routeMarkup = supportedRelationships.map((relationship) => {
+        const fromCode = String(relationship.from_market).trim().toUpperCase();
+        const toCode = String(relationship.to_market).trim().toUpperCase();
+        const from = NEXUS_MARKET_COORDINATES[fromCode], to = NEXUS_MARKET_COORDINATES[toCode];
         const x1 = 20 + (from[0] + 180) / 360 * 960, y1 = 18 + (90 - from[1]) / 180 * 464;
         const x2 = 20 + (to[0] + 180) / 360 * 960, y2 = 18 + (90 - to[1]) / 180 * 464;
         const bend = Math.max(-34, Math.min(34, (x2 - x1) * 0.08));
-        const title = routeCodes[index] + " → " + code;
-        return `<path class="ngi-propagation-route" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#ngi-map-route-arrow)"><title>${esc(title)}</title></path>`;
+        const title = `${fromCode} → ${toCode} · ${relationship.evidence_ids.length}개 근거`;
+        return `<path class="ngi-propagation-route is-evidence-backed" data-evidence-count="${relationship.evidence_ids.length}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#ngi-map-route-arrow)"><title>${esc(title)}</title></path>`;
       }).join("");
       const routeLayer = mapRoot.querySelector("[data-map-propagation-routes]");
       if (routeLayer) routeLayer.innerHTML = routeMarkup;
-      const routeSummary = routeCodes.length > 1
-        ? "지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다. 인과적 전파를 확정하지 않습니다."
-        : "출처 관측 시각이 포함된 복수 시장 기록이 부족해 지도 경로를 표시하지 않습니다.";
+      const routeSummary = supportedRelationships.length
+        ? tr("지도 연결선은 명시적 출처 연결과 근거 ID가 확인된 관계만 표시합니다.")
+        : tr("국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다. 관측 타임라인은 별도로 확인할 수 있습니다.");
       const earliestEvidenceTime = rawEvidenceTimeline.find((entry) =>
         entry.timestamp_basis === "source_observed_at" && Number.isFinite(entry._time))?._time ?? null;
       const firstObservedByMarket = new Set();
