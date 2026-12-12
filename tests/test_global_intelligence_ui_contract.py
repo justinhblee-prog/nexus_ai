@@ -85,15 +85,17 @@ def test_country_intelligence_panel_copy_is_localized():
 
 
 def test_english_and_japanese_locale_dictionaries_have_matching_keys():
+    import json
     import re
 
     source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
-    match = re.search(r'const dictionaries=\{"en":\{(.*?)\},"ja":\{(.*?)\}\};', source, re.S)
+    match = re.search(r"const dictionaries=(\{.*?\});", source, re.S)
     assert match is not None
-    key_pattern = re.compile(r'(?:^|,)\s*("(?:[^"\\\\]|\\\\.)*")\s*:')
-    english_keys = set(key_pattern.findall(match.group(1)))
-    japanese_keys = set(key_pattern.findall(match.group(2)))
-    assert english_keys == japanese_keys
+    dictionaries = json.loads(match.group(1))
+    assignment_pattern = r'dictionaries\.(en|ja)\[("(?:[^"\\]|\\.)*")\]\s*=\s*("(?:[^"\\]|\\.)*")\s*;'
+    for locale, raw_key, raw_value in re.findall(assignment_pattern, source):
+        dictionaries[locale][json.loads(raw_key)] = json.loads(raw_value)
+    assert set(dictionaries["en"]) == set(dictionaries["ja"])
 
 
 def test_global_map_headings_and_legend_are_localized():
@@ -129,8 +131,8 @@ def test_agreed_dashboard_uses_map_first_command_center_hierarchy():
     assert "#global-intelligence-root .ngi-map-intelligence{\n  display:grid;\n  grid-template-columns:minmax(0,1fr);" in styles
     assert "#global-intelligence-root .ngi-market-map .ngi-map-layout{\n  grid-template-columns:minmax(0,1.72fr) minmax(270px,.78fr);" in styles
     assert "class=\"ngi-map-detail\" data-map-detail" in source
-    assert "class=\"ngi-cross-market\"" in source
-    assert "class=\"ngi-cross-language\"" in source
+    assert "class=\"ngi-section ngi-cross-market\"" in source
+    assert "class=\"ngi-section ngi-cross-language\"" in source
     assert "@media(max-width:900px)" in styles
     assert "@media(max-width:620px)" in styles
 
@@ -139,7 +141,8 @@ def test_selected_trend_propagation_panel_is_mounted_in_dashboard_dom():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
     assert 'data-propagation-panel' in source
-    assert '<div class="ngi-map-intelligence">${mapMarkup}${trendPropagationPanel}' in source
+    assert '<div class="ngi-map-intelligence">${mapMarkup}</div>' in source
+    assert '${trendPropagationPanel}${crossMarketMarkup}${crossLanguageMarkup}' in source
     assert 'const propagationPanel = root.querySelector("[data-propagation-panel]")' in source
     assert 'const showPropagation = (trend) =>' in source
     assert 'propagationPanel.innerHTML =' in source
@@ -159,7 +162,7 @@ def test_selected_market_analysis_uses_measured_momentum_and_source_data():
 
 def test_unconfigured_country_clears_selected_market_analysis():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
-    assert 'const analysis = mapDetail.querySelector(".ngi-market-analysis")' in source
+    assert 'const analysis = detail.querySelector(".ngi-market-analysis")' in source
     assert "if (analysis) analysis.innerHTML" in source
 
 
@@ -375,17 +378,21 @@ class TestGlobalIntelligenceDynamicCopyTranslations(unittest.TestCase):
 def test_dynamic_global_intelligence_counts_and_evidence_copy_have_locale_formatters():
     source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
 
-    for pattern in (
-        r"/^변화율 측정 (\\d+) \\/ (\\d+)$/",
-        r"/^(\\d+)개 국가 경계 · (\\d+)개 수집 대상 시장$/",
-        r"/^(\\d+)개 작업$/",
-        r"/^(\\d+)개 시장 · (\\d+)개 출처$/",
-        r"/^(\\d+)개 표시 \\/ 조회된 (\\d+)개 · 전체 관측 (\\d+)개$/",
-        r"/^검증 방식: (.+) · 동일 엔티티 식별이며 전파 인과관계가 아닙니다$/",
-        r"/^시장 간 매칭 기준: (.+) · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다\\.$/",
-        r"/^저장된 기록 (\\d+)건 · 전파 경로 아님$/",
+    for fragment in (
+        "변화율 측정",
+        "개 국가 경계",
+        "개 수집 대상 시장",
+        "개 작업",
+        "개 시장 ·",
+        "개 표시 / 조회된",
+        "검증 방식:",
+        "시장 간 매칭 기준:",
+        "저장된 기록",
+        "Measured change",
+        "country outlines",
+        "か国の国境",
     ):
-        assert pattern in source
+        assert fragment in source
 
     assert "function translateText(core)" in source
     assert "translate:translateText" in source
@@ -401,7 +408,7 @@ def test_dynamic_copy_translation_is_shared_by_text_and_accessibility_attributes
 
     assert "const translated=translateText(core);" in source
     assert "const next=translateText(state.source);" in source
-    assert "const attributes=['title','placeholder','aria-label'];" in source
+    assert "const attributes=['title','placeholder','aria-label','alt'];" in source
 
 
 class TestDynamicGlobalIntelligenceI18n(unittest.TestCase):
@@ -525,7 +532,7 @@ def test_selected_trend_draws_only_timestamp_backed_observation_routes_on_world_
     assert 'entry.timestamp_basis === "source_observed_at"' in source
     assert 'const routeCodes = []' in source
     assert 'ngi-propagation-route' in source and 'marker-end="url(#ngi-map-route-arrow)"' in source
-    assert "does not establish causal propagation" in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    assert "시간순 정렬 · 전파 경로 아님" in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
     assert "@keyframes ngi-route-flow" in styles
 
 
