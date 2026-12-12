@@ -295,7 +295,7 @@
       return `<article class="ngi-market ${statusClass}">
         <div class="ngi-market-head"><strong>${esc(country.name || country.region)}</strong><span>${esc(country.region)}</span></div>
         <b class="ngi-market-count">${number(signalCount(country.signal_count))} <small>신호</small></b>
-        <div class="ngi-market-meta"><span>${number(signalCount(country.fresh_signal_count))} 신규 / ${number(signalCount(country.signal_count))} 신호</span><span>${number(signalCount(country.stale_signal_count))} 이전</span><span>${number(signalCount(country.successful_source_count))}/${number(signalCount(country.configured_source_count))} 출처</span></div>
+        <div class="ngi-market-meta"><span>${number(signalCount(country.fresh_signal_count))} 신규 신호 / ${number(signalCount(country.signal_count))} 전체 신호</span><span>${number(signalCount(country.stale_signal_count))} 이전 신호</span><span>${number(signalCount(country.successful_source_count))}/${number(signalCount(country.configured_source_count))} 수집 출처</span></div>
         <small class="ngi-market-status">${coverageLabel(status)}</small>
       </article>`;
     }).join("");
