@@ -69,7 +69,7 @@ try {
       createJobBody = request.postDataJSON();
       return json({ job: { job_id: "job-trend-context-1", stage: "queued" }, idempotent_replay: false });
     }
-    if (path.endsWith("/studio-project") && request.method() === "GET") return json({ project: null });
+    if (path.endsWith("/studio-project") && request.method() === "GET") return json({ project: studioProjectSaved ? structuredClone(studioProjectSaved) : null });
     if (path.endsWith("/studio-project") && request.method() === "PUT") {
       const body = request.postDataJSON();
       studioProjectSaved = { ...body.project, revision: Number(body.expected_revision || 0) + 1 };
@@ -470,6 +470,25 @@ try {
   if (studioAssetUploadCount !== 1 || studioProjectSaved?.revision !== 2 ||
       !studioProjectSaved.tracks.some(track => (track.clips || []).some(clip => clip.asset_id === uploadedStudioAssetId))) {
     throw new Error("Studio private upload did not register the asset and persist its timeline clip");
+  }
+
+  // Re-open the same job through the real Studio loader. The mock API returns
+  // the server-persisted revision rather than a fresh empty project, proving
+  // that upload + timeline insertion survive a project reload.
+  await page.evaluate(async () => {
+    if (typeof loadStudioProject !== "function") throw new Error("Studio project loader is not reachable");
+    await loadStudioProject("job-trend-context-1", "queued");
+  });
+  await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent.includes("프로젝트를 불러왔습니다"));
+  const reopenedProject = await page.evaluate(() => ({
+    revision: activeStudioProject?.revision,
+    uploadedClipPresent: activeStudioProject?.tracks?.some(track =>
+      (track.clips || []).some(clip => clip.asset_id === "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+    )
+  }));
+  if (reopenedProject.revision !== 2 || !reopenedProject.uploadedClipPresent ||
+      !(await page.locator("#studio-media-track-rows tr[data-track-id] [data-clip-delete]").count())) {
+    throw new Error("Reopening the Studio project did not restore its saved revision and uploaded timeline clip");
   }
   await uploadedAssetRow.locator("[data-bin-preview]").click();
   await page.locator("#studio-media-preview img").waitFor({ state: "visible", timeout: 10000 });
