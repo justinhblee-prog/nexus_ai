@@ -304,7 +304,13 @@
       const evidenceLinks = evidence.map((entry) => {
         const url = safeUrl(entry.source_url);
         const label = [entry.region, entry.source_name || "출처 미확인"].filter(Boolean).join(" · ");
-        return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="관측 출처 열기: ${esc(label)}">${esc(label)} ↗</a>` : `<span>${esc(label)} · 링크 미제공</span>`;
+        const timestampBasisLabel = entry.timestamp_basis === "source_observed_at"
+          ? "출처 관측 시각" : "신호 저장 시각 · 출처 관측 시각 미제공";
+        const timestampLabel = recordedTimeLabel(entry.recorded_at);
+        const timestampMarkup = `<small>${esc(timestampBasisLabel)} · ${esc(timestampLabel)}</small>`;
+        return url
+          ? `<div class="ngi-overlap-source"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="관측 출처 열기: ${esc(label)}">${esc(label)} ↗</a>${timestampMarkup}</div>`
+          : `<div class="ngi-overlap-source"><span>${esc(label)} · 링크 미제공</span>${timestampMarkup}</div>`;
       }).join("");
       return `<article class="ngi-overlap"><button type="button" class="ngi-overlap-select" data-cross-topic="${esc(item.topic)}" aria-label="공통 관측 트렌드 선택: ${esc(item.topic)}"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small></button><div class="ngi-overlap-evidence" aria-label="시장별 관측 출처">${evidenceLinks || '<span>시장별 출처 근거 미제공</span>'}</div></article>`;
     }).join("");
