@@ -95,23 +95,51 @@
   [/^관측 기록 (\d+)\/(\d+)\. 시간순 재생은 전파 경로를 뜻하지 않습니다\.$/, (current,total)=>`Observation ${current}/${total}. Chronological playback does not indicate a propagation path.`],
   [/^(.+) · (\d+)분$/, (market,minutes)=>`${translateText(market)} · ${minutes} min`],
   [/^(.+) · (\d+)개 관측$/, (term,count)=>`${translateText(term)} · ${count} observations`]
- );
- 
-  [/^(\\d+)개 시장$/, count=>`${count}市場`],
-  [/^(\\d+)개 출처$/, count=>`${count}情報源`],
-  [/^(\\d+)개 표시$/, count=>`${count}件読み込み`],
-  [/^(\\d+)개 신호$/, count=>`${count}件のシグナル`],
-  [/^(\\d+)개 관측$/, count=>`${count}件の観測`],
-  [/^(\\d+)개 신호 · (\\d+)개 시장$/, (signals,markets)=>`${signals}件のシグナル · ${markets}市場`],
-  [/^(\\d+)개 관측 · (\\d+)개 시장$/, (observations,markets)=>`${observations}件の観測 · ${markets}市場`]
-,  [/^최신 신호 (\d+) · 과거 신호만 (\d+)$/, (fresh, stale)=>`最新シグナル: ${fresh} · 過去の観測のみ: ${stale}`],
-  [/^상위 (\d+)개 카테고리$/, count=>`上位${count}カテゴリ`],
-  [/^(\d+) \/ (\d+)$/, (current,total)=>`${current} / ${total}`],
-  [/^관측 기록 (\d+)\/(\d+)\. 시간순 재생은 전파 경로를 뜻하지 않습니다\.$/, (current,total)=>`観測記録 ${current}/${total}。時系列再生は拡散経路を示しません。`],
-  [/^(.+) · (\d+)분$/, (market,minutes)=>`${translateText(market)} · ${minutes}分`],
-  [/^(.+) · (\d+)개 관측$/, (term,count)=>`${translateText(term)} · ${count}件の観測`]
+,
+  [/^(\d+)개 시장$/, count=>count + " markets"],
+  [/^(\d+)개 출처$/, count=>count + " sources"],
+  [/^(\d+)개 표시$/, count=>count + " loaded"],
+  [/^(\d+)개 신호$/, count=>count + " signals"],
+  [/^(\d+)개 관측$/, count=>count + " observations"],
+  [/^(\d+)개 신호 · (\d+)개 시장$/, (signals,markets)=>signals + " signals · " + markets + " markets"],
+  [/^(\d+)개 관측 · (\d+)개 시장$/, (observations,markets)=>observations + " observations · " + markets + " markets"]
  );
 
+ dynamicPatterns.ja.push(
+  [/^1차 승인 요청: (.+)$/, topic=>"一次承認を申請: " + translateText(topic)],
+  [/^관측 출처 열기: (.+)$/, label=>"出典の観測を開く: " + translateText(label)],
+  [/^공통 관측 트렌드 선택: (.+)$/, topic=>"共通観測トレンドを選択: " + translateText(topic)],
+  [/^검증된 다국어 주제 선택: (.+)$/, topic=>"検証済み多言語トピックを選択: " + translateText(topic)],
+  [/^변화율 측정 (\d+) \/ (\d+)$/, (a,b)=>"変化率の測定 " + a + " / " + b],
+  [/^(\d+)개 국가 경계 · (\d+)개 수집 대상 시장$/, (a,b)=>a + "か国の国境 · 収集対象市場 " + b + "件"],
+  [/^(\d+)개 작업$/, a=>a + "件のジョブ"],
+  [/^(\d+)개 시장 · (\d+)개 출처$/, (a,b)=>a + "市場 · " + b + "情報源"],
+  [/^(.+)개 관측 · (.+)개 국가$/, (a,b)=>a + "件の観測 · " + b + "市場"],
+  [/^(\d+)개 단어$/, count=>count + "ワード"],
+  [/^(.+) · (.+)개 관측 · (.+)개 국가$/, (term,count,markets)=>term + " · " + count + "件の観測 · " + markets + "市場"],
+  [/^(.+) · (.+)개 관측$/, (term,count)=>term + " · " + count + "件の観測"],
+  [/^(\d+)개 표시 \/ 조회된 (\d+)개 · 전체 관측 (\d+)개$/, (a,b,c)=>a + "件表示 / " + b + "件取得 · 観測合計 " + c + "件"],
+  [/^(.+) · 링크 미제공$/, label=>translateText(label) + " · リンクなし"],
+  [/^검증 방식: (.+) · 동일 엔티티 식별이며 전파 인과관계가 아닙니다$/, method=>"検証方法: " + translateText(method) + " · エンティティの同一性のみを示し、伝播の因果関係ではありません"],
+  [/^· 기준 기록 이후 (\d+)분$/, minutes=>"· 基準記録から" + minutes + "分後"],
+  [/^· 기준 기록 이후 ([\d.]+)시간$/, hours=>"· 基準記録から" + hours + "時間後"],
+  [/^시장 간 매칭 기준: (.+) · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다\.$/, method=>"市場間の照合基準: " + translateText(method) + " · 意味的なトピック分類や伝播の因果関係ではありません。"],
+  [/^저장된 기록 (\d+)건 · 전파 경로 아님$/, count=>"保存済み記録: " + count + "件 · 伝播経路ではありません"],
+  [/^이번 요청에서 검사한 시장: (.+?)(?: · 대체 수집 대상: (.+))?$/, (markets,fallback)=>"今回のリクエストで確認した市場: " + markets + (fallback ? " · 代替収集対象: " + fallback : "")],
+  [/^최신 신호 (\d+) · 과거 신호만 (\d+)$/, (fresh,stale)=>"最新シグナル: " + fresh + " · 過去の観測のみ: " + stale],
+  [/^상위 (\d+)개 카테고리$/, count=>"上位" + count + "カテゴリ"],
+  [/^(\d+) \/ (\d+)$/, (current,total)=>current + " / " + total],
+  [/^관측 기록 (\d+)\/(\d+)\. 시간순 재생은 전파 경로를 뜻하지 않습니다\.$/, (current,total)=>"観測記録 " + current + "/" + total + "。時系列再生は拡散経路を示しません。"],
+  [/^(.+) · (\d+)분$/, (market,minutes)=>translateText(market) + " · " + minutes + "分"],
+  [/^(.+) · (\d+)개 관측$/, (term,count)=>translateText(term) + " · " + count + "件の観測"],
+  [/^(\d+)개 시장$/, count=>count + "市場"],
+  [/^(\d+)개 출처$/, count=>count + "情報源"],
+  [/^(\d+)개 표시$/, count=>count + "件読み込み"],
+  [/^(\d+)개 신호$/, count=>count + "件のシグナル"],
+  [/^(\d+)개 관측$/, count=>count + "件の観測"],
+  [/^(\d+)개 신호 · (\d+)개 시장$/, (signals,markets)=>signals + "件のシグナル · " + markets + "市場"],
+  [/^(\d+)개 관측 · (\d+)개 시장$/, (observations,markets)=>observations + "件の観測 · " + markets + "市場"]
+ );
 
  // Keep singular navigation/source labels distinct from market-coverage metric labels.
  dictionaries.en["신규 신호 /"]="fresh signals /";
