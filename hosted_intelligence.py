@@ -6,6 +6,7 @@ The API layer can call build_intelligence_snapshot() after applying workspace au
 from __future__ import annotations
 
 from collections import Counter
+from datetime import datetime, timezone
 from math import isfinite
 from typing import Any, Iterable
 
@@ -45,6 +46,17 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
     return candidate[:limit]
 
 
+def _provider_timestamp(value: Any) -> str:
+    """Keep only parseable provider timestamps; never synthesize observation time."""
+    if not isinstance(value, str) or not value or value != value.strip() or len(value) > 40:
+        return ""
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    return value
+
+
 def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     """Normalize a provider row while retaining only safe, displayable fields."""
     if not isinstance(row, dict):
@@ -76,7 +88,7 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "source_status": _text(row.get("source_status"), 32),
         "stale": bool(row.get("stale", False)),
         "velocity_pct": velocity,
-        "observed_at": _text(row.get("observed_at"), 40),
+        "observed_at": _provider_timestamp(row.get("observed_at")),
     }
     # Import lazily to keep the URL normalizer usable by the identity module itself.
     from trend_identity import normalize_topic_identity
@@ -95,9 +107,17 @@ def build_intelligence_snapshot(rows: Iterable[dict[str, Any]], *, limit: int = 
         {"country_code": country, "trend_count": count}
         for country, count in sorted(country_counts.items(), key=lambda pair: (-pair[1], pair[0]))
     ]
-    observed = [item["observed_at"] for item in trends if item["observed_at"]]
+    observed = []
+    for item in trends:
+        if not item["observed_at"]:
+            continue
+        parsed = datetime.fromisoformat(item["observed_at"].replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        observed.append((parsed.astimezone(timezone.utc), item["observed_at"]))
+    as_of = max(observed, key=lambda entry: entry[0])[1] if observed else None
     return {
-        "as_of": max(observed) if observed else None,
+        "as_of": as_of,
         "total": len(trends),
         "regions": region_counts,
         "trends": trends,
