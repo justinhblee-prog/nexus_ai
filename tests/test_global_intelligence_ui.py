@@ -288,6 +288,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('snapshot["gdelt_evidence_enabled"]', self.api)
         self.assertIn('GDELT 뉴스 출처를 조회하고 있습니다', self.js)
         self.assertIn('결과는 저장되지 않았습니다', self.js)
+        self.assertIn('results.dataset.requestToken = requestToken', self.js)
+        self.assertIn('!results.isConnected || results.dataset.requestToken !== requestToken', self.js)
+        self.assertIn('window.NEXUS_I18N?.translate?.(copy)', self.js)
+        self.assertIn('button.setAttribute("aria-busy", "true")', self.js)
+        self.assertIn('button.removeAttribute("aria-busy")', self.js)
+        self.assertIn('button.dataset.i18n = "다시 조회 · 최근 7일"', self.js)
 
     def test_dashboard_replays_persisted_market_history_by_date(self):
         self.assertIn('data.market_timeseries', self.js)
