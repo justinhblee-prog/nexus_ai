@@ -463,6 +463,7 @@ def test_global_dashboard_shell_is_korean_and_compact_above_map():
     styles = (ROOT / "workspace.html").read_text(encoding="utf-8")
     assert '<small>글로벌 트렌드 인텔리전스</small>' in workspace
     assert '<h1 id="heading">대시보드</h1>' in workspace
+    assert "dashboard:'대시보드'" in workspace
     assert "NEXUS / 글로벌 트렌드 인텔리전스" in workspace
     assert ".top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px}" in styles
 
