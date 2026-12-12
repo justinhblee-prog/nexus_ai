@@ -359,7 +359,12 @@ try {
   if (!crossMarketBox || crossMarketBox.y < mapBox.y + mapBox.height - 8) throw new Error("Cross-market details must follow the full-width PC world map");
   if (!(await radar.locator('[aria-label="Cross market topics"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
   if (!(await radar.locator('[aria-label="Category intelligence"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
-  if (!(await radar.locator('[aria-label="Global observation timeline"]').innerText()).includes("실제 관측 이력이 쌓이면")) throw new Error("Empty observation history was not presented honestly");
+  const observationTimeline = radar.locator(".ngi-timeline");
+  if (await observationTimeline.count() !== 1 ||
+      !(await observationTimeline.getAttribute("aria-label"))?.includes("날짜별 전체 시장 관측 건수") ||
+      !(await observationTimeline.innerText()).includes("실제 관측 이력이 쌓이면")) {
+    throw new Error("Localized observation timeline or honest empty-history state did not render");
+  }
   if ((await radar.locator('[data-map-country="DE"] title').first().textContent()) !== "독일") throw new Error("Korean UI locale did not translate map country tooltips");
 
   await radar.locator("[data-open-operations]").click();
