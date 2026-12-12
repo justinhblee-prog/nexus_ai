@@ -254,9 +254,12 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         # Keep distinct source articles even when a feed repeats the same title.
         # URL-only records must retain their URL in the key; otherwise unrelated
         # providers with blank source_name collapse into one market signal.
-        dedupe_key = (
-            region, source_name.casefold(), normalized, item["source_url"]
+        article_identity = (
+            ("url", item["source_url"]) if item["source_url"]
+            else ("source", source_name.casefold()) if source_name
+            else ("unattributed", len(all_items))
         )
+        dedupe_key = (region, normalized, article_identity)
         if not topic or dedupe_key in seen:
             continue
         seen.add(dedupe_key)
@@ -396,39 +399,36 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         for _, bucket in sorted(global_timeseries_buckets.items())
     ]
 
+    def history_key(item):
+        region = str(item.get("region") or "").upper()
+        topic = " ".join(str(item.get("topic") or "").casefold().split())
+        article_url = normalize_source_url(item.get("source_url"))
+        source_identity = _source_identity(item)
+        if not region or not topic or not (article_url or source_identity):
+            # Without an article URL or attributable source there is no safe
+            # way to associate an observation with a current signal.
+            return None
+        identity = ("url", article_url) if article_url else ("source", source_identity)
+        return region, topic, identity
+
     history_by_key = {}
     for observation in observations:
-        # Source URL is part of article identity. Same-title articles from one
-        # feed must not inherit each other's historical measurements.
-        observation_url = normalize_source_url(observation.get("source_url")) or None
-        # The normalized article URL is the stable article identity.
-        # Provider display names can be absent or change between scans.
-        key = (
-            str(observation.get("region") or "").upper(),
-            " ".join(str(observation.get("topic") or "").casefold().split()),
-            observation_url,
-        )
+        # Prefer the normalized article URL so provider display-name changes
+        # do not break continuity. Without a URL, fall back to source identity.
+        key = history_key(observation)
+        if key is None:
+            continue
         stamp = _parse_timestamp(observation.get("observed_at"))
         if not stamp or (current_scan_at and stamp > current_scan_at):
             continue
         history_by_key.setdefault(key, []).append((stamp, observation))
 
     def earliest_observation_for_item(item):
-        key = (
-            str(item.get("region") or "").upper(),
-            " ".join(str(item.get("topic") or "").casefold().split()),
-            normalize_source_url(item.get("source_url")) or None,
-        )
-        matches = history_by_key.get(key, [])
+        matches = history_by_key.get(history_key(item), []) if history_key(item) else []
         return min(matches, key=lambda pair: pair[0])[1] if matches else None
 
     def latest_observation_for_item(item):
-        key = (
-            str(item.get("region") or "").upper(),
-            " ".join(str(item.get("topic") or "").casefold().split()),
-            normalize_source_url(item.get("source_url")) or None,
-        )
-        matches = history_by_key.get(key, [])
+        matches = history_by_key.get(history_key(item), []) if history_key(item) else []
         return max(matches, key=lambda pair: pair[0])[1] if matches else None
 
     for item in all_items:
