@@ -277,6 +277,14 @@
  dictionaries.en["세계 시장 지도"]="World market map";
  dictionaries.ja["세계 시장 지도"]="世界市場マップ";
  dictionaries.en["글로벌 트렌드 인텔리전스 대시보드"]="Global Trend Intelligence dashboard";
+ dictionaries.en["신호"]="signals";
+ dictionaries.en["신규 /"]="fresh /";
+ dictionaries.en["이전"]="stale";
+ dictionaries.en["출처"]="sources";
+ dictionaries.ja["신호"]="シグナル";
+ dictionaries.ja["신규 /"]="新規 /";
+ dictionaries.ja["이전"]="過去";
+ dictionaries.ja["출처"]="出典";
  dictionaries.ja["글로벌 트렌드 인텔리전스 대시보드"]="グローバルトレンドインテリジェンスダッシュボード";
  dictionaries.en["NEXUS / 글로벌 트렌드 인텔리전스"]="NEXUS / GLOBAL TREND INTELLIGENCE";
  dictionaries.ja["NEXUS / 글로벌 트렌드 인텔리전스"]="NEXUS / グローバルトレンドインテリジェンス";
