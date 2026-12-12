@@ -951,3 +951,7 @@
   dictionaries.ja["분석할 실제 키워드 데이터가 없습니다."]="分析可能な実測キーワードデータはありません。";
   dictionaries.en["개국"]=" markets";
   dictionaries.ja["개국"]="市場";
+
+
+  dictionaries.en["국가 간 트렌드 전파 경로와 시장별 관측 신호"]="Trend propagation routes between countries and observed market signals";
+  dictionaries.ja["국가 간 트렌드 전파 경로와 시장별 관측 신호"]="国間のトレンド拡散経路と市場別の観測シグナル";
